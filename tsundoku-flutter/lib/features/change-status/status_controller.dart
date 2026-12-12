@@ -19,6 +19,7 @@ import '../../shared/types/models.dart';
 import '../drop-reason/drop_reason_prompt.dart';
 import '../prefetch-details/media_detail_prefetch.dart';
 import '../update-progress/optimistic_progress.dart';
+import '../update-progress/series_progress_controller.dart';
 
 typedef OnStatusChanged = void Function(MediaItem item, MediaStatus newStatus);
 
@@ -71,7 +72,13 @@ CardStatusState createCardStatus(CardStatusOptions options) {
     }
     options.getOnStatusChange?.call()?.call(current, newStatus);
     try {
-      await ref.read(apiClientProvider).updateStatus(item.id, newStatus);
+      if (item.type == MediaType.tvshow) {
+        await ref
+            .read(seriesProgressControllerProvider)
+            .changeSeriesStatus(item.id, newStatus);
+      } else {
+        await ref.read(apiClientProvider).updateStatus(item.id, newStatus);
+      }
       if (!isCurrent()) return;
       options.getOnProgressCommitted()();
       if (newStatus == MediaStatus.dropped) {

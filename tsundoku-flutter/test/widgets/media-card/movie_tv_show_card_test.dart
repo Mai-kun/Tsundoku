@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -19,6 +20,8 @@ import 'package:tsundoku_flutter/widgets/media-card/card_types.dart';
 import 'package:tsundoku_flutter/widgets/media-card/card_progress_controls.dart';
 import 'package:tsundoku_flutter/widgets/media-card/movie_card.dart';
 import 'package:tsundoku_flutter/widgets/media-card/tv_show_card.dart';
+
+import '../../support/series_progress_server.dart';
 
 /// Widget-тесты `MovieCard.svelte` (0/1 toggle) и `TvShowCard.svelte`
 /// (оптимистичный счётчик серий / hover-бейдж без onEpisodeStep).
@@ -181,6 +184,152 @@ void main() {
   });
 
   group('TvShowCard', () {
+    testWidgets('series card coalesces a same-season burst before promotion', (
+      tester,
+    ) async {
+      final server = SeriesProgressServer(seasonLengths: [2, 1]);
+      final providers = ProviderContainer(
+        overrides: [apiClientProvider.overrideWithValue(server.api)],
+      );
+      addTearDown(providers.dispose);
+      final controller = providers.read(seriesProgressControllerProvider);
+      final item = server.detail;
+      controller.stepSeriesEpisodes(item, 1);
+      controller.stepSeriesEpisodes(item, 1);
+      await flushPendingProgressWrites();
+
+      expect(server.writes, [
+        ('s1', 2),
+        ('status', MediaStatus.inProgress.value),
+      ]);
+      expect(server.episodes, [2, 0]);
+      expect(server.seasonStatuses.first, MediaStatus.planned);
+      expect(server.status, MediaStatus.inProgress);
+    });
+
+    testWidgets(
+      'series card rebases coalesced progress after Completed reset',
+      (tester) async {
+        final server = SeriesProgressServer(
+          status: MediaStatus.completed,
+          seasonLengths: [2, 1],
+        );
+        server.episodes[1] = 1;
+        final providers = ProviderContainer(
+          overrides: [apiClientProvider.overrideWithValue(server.api)],
+        );
+        addTearDown(providers.dispose);
+        final controller = providers.read(seriesProgressControllerProvider);
+        final staleCard = server.detail.copyWithFields(totalEpisodesWatched: 0);
+        controller.stepSeriesEpisodes(staleCard, 1);
+        controller.stepSeriesEpisodes(staleCard, 1);
+        await flushPendingProgressWrites();
+
+        expect(server.writes, [
+          ('status', MediaStatus.inProgress.value),
+          ('s1', 2),
+        ]);
+        expect(server.episodes, [2, 0]);
+        expect(server.status, MediaStatus.inProgress);
+      },
+    );
+
+    testWidgets('series card queued writes stop on container disposal', (
+      tester,
+    ) async {
+      final server = SeriesProgressServer();
+      final providers = ProviderContainer(
+        overrides: [apiClientProvider.overrideWithValue(server.api)],
+      );
+      final controller = providers.read(seriesProgressControllerProvider);
+      final firstWrite = server.gates[('s1', 1)] = Completer<bool>();
+      final item = server.detail;
+      controller.stepSeriesEpisodes(item, 1);
+      final flush = flushPendingProgressWrites();
+      await tester.pump();
+      controller.stepSeriesEpisodes(item, 1);
+      final toast = providers.read(toastStoreProvider).single;
+
+      providers.dispose();
+      toast.undo!();
+      firstWrite.complete(true);
+      await flush;
+
+      expect(server.writes, [('s1', 1)]);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Keep Status after card commit updates the parent and reload', (
+      tester,
+    ) async {
+      final server = SeriesProgressServer(status: MediaStatus.onHold);
+      final providers = ProviderContainer(
+        overrides: [apiClientProvider.overrideWithValue(server.api)],
+      );
+      addTearDown(providers.dispose);
+      final controller = providers.read(seriesProgressControllerProvider);
+      final statuses = <MediaStatus>[];
+
+      expect(
+        controller.stepSeriesEpisodes(
+          server.detail,
+          1,
+          onStatusChange: (_, status) => statuses.add(status),
+        ),
+        1,
+      );
+      final flush = flushPendingProgressWrites();
+      await tester.pump();
+      await flush;
+      final toast = providers.read(toastStoreProvider).single;
+      toast.actions.single.onClick();
+      toast.undo!();
+      await tester.pump();
+
+      expect(server.episodes, [1, 0]);
+      expect(server.status, MediaStatus.onHold);
+      expect(statuses, [MediaStatus.inProgress, MediaStatus.onHold]);
+    });
+
+    testWidgets('card Keep Status serializes a later cross-season step', (
+      tester,
+    ) async {
+      final server = SeriesProgressServer(status: MediaStatus.onHold);
+      final providers = ProviderContainer(
+        overrides: [apiClientProvider.overrideWithValue(server.api)],
+      );
+      addTearDown(providers.dispose);
+      final controller = providers.read(seriesProgressControllerProvider);
+      final firstWrite = server.gates[('s1', 1)] = Completer<bool>();
+      final item = server.detail;
+
+      expect(controller.stepSeriesEpisodes(item, 1), 1);
+      final firstFlush = flushPendingProgressWrites();
+      await tester.pump();
+      providers.read(toastStoreProvider).single.actions.single.onClick();
+      expect(
+        controller.stepSeriesEpisodes(
+          item.copyWithFields(totalEpisodesWatched: 1),
+          1,
+        ),
+        2,
+      );
+      final secondFlush = flushPendingProgressWrites();
+      await tester.pump();
+      expect(server.writes, [('s1', 1)]);
+      firstWrite.complete(true);
+      await tester.pumpAndSettle();
+      await firstFlush;
+      await secondFlush;
+
+      expect(server.episodes, [1, 1]);
+      expect(server.status, MediaStatus.onHold);
+      expect(
+        server.writes.indexOf(('status', MediaStatus.onHold.value)),
+        lessThan(server.writes.indexOf(('s2', 1))),
+      );
+    });
+
     test('a rapid episode burst crosses seasons and promotes once', () async {
       final item = mediaItem('tvshow', {
         'status': 0,
@@ -231,9 +380,6 @@ void main() {
           },
           {
             '/api/seasons/s2/progress': {'currentEpisode': 1},
-          },
-          {
-            '/api/media/m1/status': {'status': MediaStatus.inProgress.value},
           },
         ],
       );

@@ -36,6 +36,16 @@ The probe injects failures with SQLite triggers, checks parent rows, season rows
 history, and restarts the server to inspect the resulting database through the API.
 It also verifies the request order for first-episode promotion, Keep Status, and Undo.
 
+Run the detail and library-card progress fixtures from `tsundoku-flutter`.
+
+```text
+flutter test --no-enable-impeller test/features/update-progress/progress_controller_test.dart test/views/media_detail_view_test.dart test/widgets/media-card/movie_tv_show_card_test.dart
+```
+
+The async barriers let tests hold a progress request while the widget navigates away or
+the user invokes a second action. Run `task gate` from the repository root for full
+deterministic coverage and the recorded Flutter golden policy.
+
 ## Verify the published NativeAOT statistics path
 
 Run on each target OS in a disposable checkout. Set the RID and executable filename for the host. A Debug `dotnet test` run checks aggregation logic on CoreCLR. The separate probe starts the published executable over HTTP and can catch code generation failures specific to NativeAOT.

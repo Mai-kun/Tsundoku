@@ -11,9 +11,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/features/drop-reason/drop_reason_prompt.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
+import 'package:tsundoku_flutter/shared/ui/toast.dart';
 import 'package:tsundoku_flutter/views/media_detail_view.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_characteristics_panel.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_header.dart';
@@ -22,6 +24,8 @@ import 'package:tsundoku_flutter/widgets/media-detail/detail_tabs.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/notes_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/quotes_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/tabs/overview_tab.dart';
+
+import '../support/series_progress_server.dart';
 
 class StubAdapter implements HttpClientAdapter {
   final FutureOr<ResponseBody> Function(RequestOptions options) handler;
@@ -80,19 +84,25 @@ void main() {
 
   Future<ProviderContainer> pumpView(
     WidgetTester tester, {
-    required FutureOr<ResponseBody> Function(RequestOptions options) handler,
+    FutureOr<ResponseBody> Function(RequestOptions options)? handler,
+    TsundokuApi? api,
+    ProviderContainer? existingContainer,
+    VoidCallback? onUpdate,
     Size size = const Size(1440, 900),
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
-    final adapter = StubAdapter(handler);
-    dio.httpClientAdapter = adapter;
-    final container = ProviderContainer(
-      overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
-    );
-    addTearDown(container.dispose);
+    if (handler != null) dio.httpClientAdapter = StubAdapter(handler);
+    final container =
+        existingContainer ??
+        ProviderContainer(
+          overrides: [
+            apiClientProvider.overrideWithValue(api ?? TsundokuApi(dio)),
+          ],
+        );
+    if (existingContainer == null) addTearDown(container.dispose);
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -104,7 +114,7 @@ void main() {
               mediaId: 'm1',
               refreshKey: 0,
               onBack: () {},
-              onUpdate: () {},
+              onUpdate: onUpdate ?? () {},
               onDelete: (_) async {},
               onEdit: (_) {},
               onOpenRelated: (_) {},
@@ -121,6 +131,215 @@ void main() {
     }
     return container;
   }
+
+  OverviewTab overview(WidgetTester tester) =>
+      tester.widget<OverviewTab>(find.byType(OverviewTab));
+
+  testWidgets(
+    'series Keep Status retains episodes and drop info after reload',
+    (tester) async {
+      final server = SeriesProgressServer(
+        status: MediaStatus.dropped,
+        dropReason: 'other',
+        dropNotes: 'Original note',
+      );
+      final firstWrite = server.gates[('s1', 1)] = Completer<bool>();
+      final container = await pumpView(tester, api: server.api);
+
+      overview(tester).onStep(1);
+      await tester.pump();
+      expect(overview(tester).progressValue, 1);
+      final toast = container.read(toastStoreProvider).single;
+      toast.actions.single.onClick();
+      await tester.pump();
+      expect(server.writes, [('s1', 1)]);
+      firstWrite.complete(true);
+      await tester.pumpAndSettle();
+
+      expect(server.writes, [('s1', 1), ('status', MediaStatus.dropped.value)]);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpView(tester, api: server.api);
+      expect(overview(tester).progressValue, 1);
+      expect(overview(tester).media.status, MediaStatus.dropped);
+      expect(overview(tester).media.dropReason, 'other');
+      expect(overview(tester).media.dropNotes, 'Original note');
+      expect(
+        overview(tester).media.seasons!.first.status,
+        MediaStatus.inProgress,
+      );
+      await flushTimers(tester);
+    },
+  );
+
+  testWidgets('series Undo waits for the cross-season burst and rewinds it', (
+    tester,
+  ) async {
+    final server = SeriesProgressServer();
+    final firstWrite = server.gates[('s1', 1)] = Completer<bool>();
+    final container = await pumpView(tester, api: server.api);
+    overview(tester).onStep(1);
+    await tester.pump();
+    overview(tester).onStep(1);
+    await tester.pump();
+    expect(overview(tester).progressValue, 2);
+    final toast = container.read(toastStoreProvider).single;
+    toast.undo!();
+    toast.undo!();
+    toast.actions.single.onClick();
+    await tester.pump();
+    expect(server.writes, [('s1', 1)]);
+
+    firstWrite.complete(true);
+    await tester.pumpAndSettle();
+    expect(server.writes, [
+      ('s1', 1),
+      ('s2', 1),
+      ('s2', 0),
+      ('s1', 0),
+      ('status', MediaStatus.planned.value),
+    ]);
+    expect(overview(tester).progressValue, 0);
+    expect(overview(tester).media.status, MediaStatus.planned);
+    expect(overview(tester).media.seasons!.map((s) => s.status), [
+      MediaStatus.inProgress,
+      MediaStatus.inProgress,
+    ]);
+    await flushTimers(tester);
+  });
+
+  testWidgets('series Undo failure reconciles the partially persisted result', (
+    tester,
+  ) async {
+    final server = SeriesProgressServer();
+    final statusWrite = server.gates[('status', MediaStatus.planned.value)] =
+        Completer<bool>();
+    final container = await pumpView(tester, api: server.api);
+    overview(tester).onStep(1);
+    await tester.pumpAndSettle();
+    container.read(toastStoreProvider).single.undo!();
+    await tester.pump();
+    expect(server.writes.last, ('status', MediaStatus.planned.value));
+    statusWrite.complete(false);
+    await tester.pumpAndSettle();
+
+    expect(overview(tester).progressValue, 0);
+    expect(overview(tester).media.status, MediaStatus.inProgress);
+    expect(container.read(toastStoreProvider).last.type, ToastType.error);
+    await flushTimers(tester);
+  });
+
+  testWidgets('series promotion toast can Undo after reopening detail', (
+    tester,
+  ) async {
+    final server = SeriesProgressServer();
+    final firstWrite = server.gates[('s1', 1)] = Completer<bool>();
+    var libraryRefreshes = 0;
+    final container = await pumpView(
+      tester,
+      api: server.api,
+      onUpdate: () => libraryRefreshes++,
+    );
+    overview(tester).onStep(1);
+    await tester.pump();
+    final toast = container.read(toastStoreProvider).single;
+    await tester.pumpWidget(const SizedBox.shrink());
+    await pumpView(tester, existingContainer: container);
+    expect(overview(tester).progressValue, 1);
+    toast.undo!();
+    await tester.pump();
+    expect(server.writes, [('s1', 1)]);
+    firstWrite.complete(true);
+    await tester.pumpAndSettle();
+
+    expect(server.episodes, [0, 0]);
+    expect(server.status, MediaStatus.planned);
+    expect(overview(tester).progressValue, 0);
+    expect(overview(tester).media.status, MediaStatus.planned);
+    expect(libraryRefreshes, 1);
+    expect(tester.takeException(), isNull);
+    await flushTimers(tester);
+  });
+
+  testWidgets(
+    'series failed write with unavailable reload uses known progress',
+    (tester) async {
+      final server = SeriesProgressServer();
+      final firstWrite = server.gates[('s1', 1)] = Completer<bool>();
+      await pumpView(tester, api: server.api);
+      overview(tester).onStep(1);
+      await tester.pump();
+      overview(tester).onStep(1);
+      await tester.pump();
+      server.rejectReads = true;
+      firstWrite.complete(false);
+      await tester.pumpAndSettle();
+
+      expect(overview(tester).progressValue, 0);
+      expect(server.episodes, [0, 1]);
+      server.rejectReads = false;
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpView(tester, api: server.api);
+      expect(overview(tester).progressValue, 1);
+      await flushTimers(tester);
+    },
+  );
+
+  testWidgets('series counter and explicit status follow the pending step', (
+    tester,
+  ) async {
+    final server = SeriesProgressServer();
+    final firstWrite = server.gates[('s1', 1)] = Completer<bool>();
+    final container = await pumpView(tester, api: server.api);
+    overview(tester).onStep(1);
+    await tester.pump();
+    final outdatedToast = container.read(toastStoreProvider).single;
+    overview(tester).onCounterChange(3);
+    await tester.pump();
+    final sidebar = tester.widget<DetailSidebar>(find.byType(DetailSidebar));
+    final statusWrite = sidebar.onChangeStatus(MediaStatus.onHold);
+    outdatedToast.undo!();
+    await tester.pump();
+    expect(server.writes, [('s1', 1)]);
+    firstWrite.complete(true);
+    await tester.pumpAndSettle();
+    await statusWrite;
+
+    expect(server.writes, [
+      ('s1', 1),
+      ('s2', 2),
+      ('status', MediaStatus.onHold.value),
+    ]);
+    expect(server.episodes, [1, 2]);
+    expect(overview(tester).progressValue, 3);
+    expect(overview(tester).media.status, MediaStatus.onHold);
+    await flushTimers(tester);
+  });
+
+  testWidgets('series queued edits and old toast stop on session change', (
+    tester,
+  ) async {
+    final server = SeriesProgressServer();
+    final firstWrite = server.gates[('s1', 1)] = Completer<bool>();
+    final container = await pumpView(tester, api: server.api);
+    overview(tester).onStep(1);
+    await tester.pump();
+    overview(tester).onStep(1);
+    await tester.pump();
+    final toast = container.read(toastStoreProvider).first;
+    container.read(serverSessionProvider.notifier).activate((
+      profileId: 'other',
+      url: 'http://example.test',
+      token: null,
+    ));
+    await tester.pumpWidget(const SizedBox.shrink());
+    toast.undo!();
+    firstWrite.complete(true);
+    await tester.pumpAndSettle();
+
+    expect(server.writes, [('s1', 1)]);
+    expect(tester.takeException(), isNull);
+    await flushTimers(tester);
+  });
 
   testWidgets('saves notes inline and keeps the draft after a failed write', (
     tester,

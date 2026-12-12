@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -52,20 +53,21 @@ MediaItem book({int currentPage = 0, int totalPages = 100}) {
   });
 }
 
-/// Полный цикл контроллеров прогресса/статуса. Тесты — реальный event loop:
-/// дебаунс сокращён до 50ms, ожидание 120ms (надёжнее fakeAsync: dio
-/// завершается через макро-таски).
+/// Keep the real debounce timer and wait for the write or controller callback.
 void main() {
   const debounceDelay = Duration(milliseconds: 50);
-  const settle = Duration(milliseconds: 120);
 
   late StubAdapter adapter;
   late TsundokuApi api;
   late ProviderContainer container;
+  late Completer<void> promotedStatus;
+  late Completer<void> restoredStatus;
   final sentPayloads = <Map<String, dynamic>>[];
 
   setUp(() {
     sentPayloads.clear();
+    promotedStatus = Completer<void>();
+    restoredStatus = Completer<void>();
     adapter = StubAdapter((options) {
       if (options.method == 'PUT' && options.path.endsWith('/progress')) {
         sentPayloads.add({
@@ -79,6 +81,12 @@ void main() {
           'path': options.path,
           'status': options.data['status'],
         });
+        if (options.data['status'] == 0 && !restoredStatus.isCompleted) {
+          restoredStatus.complete();
+        }
+        if (options.data['status'] == 1 && !promotedStatus.isCompleted) {
+          promotedStatus.complete();
+        }
         return jsonBody(null, 200);
       }
       return jsonBody(null);
@@ -95,6 +103,7 @@ void main() {
   group('CardProgressState (step/debounce/promotion)', () {
     test('step: оптимистичный шаг → debounce PUT с payload 1-в-1', () async {
       var item = book();
+      final committed = Completer<void>();
       final ctrl = container.read(
         Provider<CardProgressState>((ref) {
           return CardProgressState(
@@ -102,7 +111,7 @@ void main() {
               getItem: () => item,
               getOnProgress: () =>
                   (id, value) => api.setProgress(id, value),
-              getOnProgressCommitted: () => () {},
+              getOnProgressCommitted: () => committed.complete,
               showPromotionToast: (_) {},
               ref: container,
               delayOverride: debounceDelay,
@@ -115,11 +124,7 @@ void main() {
       ctrl.step(1);
       expect(ctrl.value, 1);
 
-      await Future<void>.delayed(settle);
-      // ignore: avoid_print
-      print(
-        'DIAG seen=${adapter.seen.map((o) => o.method + o.path).toList()} ctrlValue=${ctrl.value}',
-      );
+      await committed.future;
       final put = adapter.seen.firstWhere(
         (o) => o.path == '/api/media/m1/progress' && o.method == 'PUT',
       );
@@ -133,6 +138,7 @@ void main() {
 
     test('burst кликов: дебаунс отправляет последнее значение', () async {
       var item = book();
+      final committed = Completer<void>();
       final ctrl = container.read(
         Provider<CardProgressState>((ref) {
           return CardProgressState(
@@ -140,7 +146,7 @@ void main() {
               getItem: () => item,
               getOnProgress: () =>
                   (id, value) => api.setProgress(id, value),
-              getOnProgressCommitted: () => () {},
+              getOnProgressCommitted: () => committed.complete,
               showPromotionToast: (_) {},
               ref: container,
               delayOverride: debounceDelay,
@@ -155,7 +161,7 @@ void main() {
       ctrl.step(1);
       expect(ctrl.value, 3);
 
-      await Future<void>.delayed(settle);
+      await committed.future;
       final progressPuts = adapter.seen
           .where((o) => o.path == '/api/media/m1/progress' && o.method == 'PUT')
           .toList();
@@ -172,6 +178,7 @@ void main() {
       () async {
         var item = book();
         final toasts = <StatusPromotionToastSpec>[];
+        final committed = Completer<void>();
         final ctrl = container.read(
           Provider<CardProgressState>((ref) {
             return CardProgressState(
@@ -179,7 +186,7 @@ void main() {
                 getItem: () => item,
                 getOnProgress: () =>
                     (id, value) => api.setProgress(id, value),
-                getOnProgressCommitted: () => () {},
+                getOnProgressCommitted: () => committed.complete,
                 showPromotionToast: toasts.add,
                 ref: container,
                 delayOverride: debounceDelay,
@@ -196,7 +203,7 @@ void main() {
         expect(toasts.single.showOk, isTrue);
         expect(toasts.single.actions.single.id, 'keepStatus');
 
-        await Future<void>.delayed(settle);
+        await Future.wait([committed.future, promotedStatus.future]);
         // Статус оптимистично переведён в InProgress (rule 1) и persisted:
         expect(sentPayloads.any((p) => p['status'] == 1), isTrue);
       },
@@ -225,7 +232,7 @@ void main() {
       ctrl.step(1);
       // Пользователь жмёт Undo ПОСЛЕ показа тоста:
       toasts.single.undo();
-      await Future<void>.delayed(settle);
+      await restoredStatus.future;
 
       expect(
         sentPayloads.any(
@@ -266,7 +273,7 @@ void main() {
 
       ctrl.step(1);
       toasts.single.actions.single.onClick(); // keepStatus
-      await Future<void>.delayed(settle);
+      await restoredStatus.future;
 
       expect(
         sentPayloads.any((p) => p['status'] == 0),
@@ -289,6 +296,7 @@ void main() {
       'ошибка сети: откат к snapshot, optimistic снят, error выставлен',
       () async {
         var item = book(currentPage: 2);
+        final rolledBack = Completer<void>();
         final errorAdapter = StubAdapter((options) {
           if (options.path == '/api/media/m1/progress') {
             return jsonBody({'detail': 'network down'}, 500);
@@ -318,9 +326,14 @@ void main() {
           }),
         );
         ctrl.onItemReplaced(item);
+        ctrl.addChangeListener(() {
+          if (ctrl.error != null && !rolledBack.isCompleted) {
+            rolledBack.complete();
+          }
+        });
         ctrl.step(1);
 
-        await Future<void>.delayed(settle);
+        await rolledBack.future;
         expect(ctrl.error, isA<ApiError>(), reason: 'ошибка выставлена');
         expect(ctrl.value, 2, reason: 'откат к pendingSnapshot (2)');
         expect(

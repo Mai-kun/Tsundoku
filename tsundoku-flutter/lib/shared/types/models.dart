@@ -1018,6 +1018,9 @@ class MediaDetail extends MediaItem {
     required this.seasons,
   });
 
+  @override
+  MediaDetail clearDropReasons() => copyWithFields(clearDropInfo: true);
+
   /// Returns a detail instance and preserves its detail-only fields.
   @override
   MediaDetail copyWithFields({
@@ -1033,6 +1036,7 @@ class MediaDetail extends MediaItem {
     String? lastActivityAt,
     String? dropReason,
     String? dropNotes,
+    bool clearDropInfo = false,
     String? coverUrl,
     String? createdAt,
     String? updatedAt,
@@ -1121,8 +1125,8 @@ class MediaDetail extends MediaItem {
       finishedAt: finishedAt ?? this.finishedAt,
       steamLastPlayedAt: steamLastPlayedAt ?? this.steamLastPlayedAt,
       lastActivityAt: lastActivityAt ?? this.lastActivityAt,
-      dropReason: dropReason ?? this.dropReason,
-      dropNotes: dropNotes ?? this.dropNotes,
+      dropReason: dropReason ?? (clearDropInfo ? null : this.dropReason),
+      dropNotes: dropNotes ?? (clearDropInfo ? null : this.dropNotes),
       coverUrl: coverUrl ?? this.coverUrl,
       isCoverBlurred: isCoverBlurred,
       coverBlurOverride: coverBlurOverride,

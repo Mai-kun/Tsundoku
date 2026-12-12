@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../entities/media/model/progress_rules.dart';
@@ -13,30 +15,71 @@ import '../prefetch-details/media_detail_prefetch.dart';
 import 'optimistic_progress.dart';
 import 'status_promotion_toast.dart';
 
-class SeriesStepContext {
-  final MediaItem item;
-  final int previousTotal;
-  final MediaStatus? previousStatus;
-  final void Function(String id)? onCommitted;
-  final void Function(MediaItem item, MediaStatus status)? onStatusChange;
-  final void Function(int revertedTotal)? onReverted;
+typedef _DetailChanged = void Function(MediaDetail detail);
+typedef _DetailSaved = void Function(MediaDetail detail, Object? error);
+typedef _DetailListener = ({_DetailChanged changed, _DetailSaved saved});
 
-  const SeriesStepContext({
-    required this.item,
-    required this.previousTotal,
-    required this.previousStatus,
-    required this.onCommitted,
-    required this.onStatusChange,
-    required this.onReverted,
+int _episodeTotal(List<TvSeason> seasons) =>
+    seasons.fold(0, (total, season) => total + season.currentEpisode);
+
+List<TvSeason> _applySteps(
+  List<TvSeason> seasons,
+  List<SeriesEpisodeStep> steps,
+) {
+  final episodes = {
+    for (final step in steps) step.seasonId: step.currentEpisode,
+  };
+  return [
+    for (final season in seasons)
+      if (episodes[season.id] case final value?)
+        TvSeason.fromJson({...season.toJson(), 'currentEpisode': value})
+      else
+        season,
+  ];
+}
+
+class _SeriesEdit {
+  final MediaItem before;
+  final MediaItem after;
+  final void Function(MediaItem)? onChanged;
+  final void Function(MediaItem, Object?)? onSaved;
+  final void Function()? onCommitted;
+  final bool refreshAfterWrite;
+
+  const _SeriesEdit({
+    required this.before,
+    required this.after,
+    this.onChanged,
+    this.onSaved,
+    this.onCommitted,
+    required this.refreshAfterWrite,
   });
+}
+
+class _SeriesPromotion {
+  final String toastId;
+  _SeriesEdit latest;
+
+  _SeriesPromotion(this.toastId, this.latest);
+}
+
+class _PendingSeriesEdit {
+  final MediaItem knownBeforeWrites;
+  _SeriesEdit latest;
+  Object? failure;
+
+  _PendingSeriesEdit(this.knownBeforeWrites, this.latest);
 }
 
 class SeriesProgressController {
   final Ref _ref;
   final int _serverRevision;
-  ProviderContainer get ref => _ref.container;
-  final Map<String, SeriesStepContext> _contexts = {};
+  ProviderContainer get _container => _ref.container;
+  final Map<String, _PendingSeriesEdit> _pending = {};
   final Map<String, ProgressDebouncer> _debouncers = {};
+  final Map<String, Future<void>> _writes = {};
+  final Map<String, _SeriesPromotion> _promotions = {};
+  final Map<String, Set<_DetailListener>> _detailListeners = {};
 
   SeriesProgressController(this._ref, this._serverRevision);
 
@@ -45,103 +88,208 @@ class SeriesProgressController {
 
   void _dispose() {
     for (final debouncer in _debouncers.values) {
-      debouncer.cancel().ignore();
+      unawaited(debouncer.cancel());
     }
     _debouncers.clear();
-    _contexts.clear();
+    _pending.clear();
+    _promotions.clear();
+    _detailListeners.clear();
   }
 
-  ProgressDebouncer _getDebouncer(String id) => _debouncers.putIfAbsent(
-    id,
-    () => ProgressDebouncer(
-      ProgressDebounceOptions(
-        send: (id, value) =>
-            _writeTotal(ref.read(apiClientProvider), id, value),
-        onCommitted: (id, value) {
-          if (!_isCurrent) return;
-          resolveOptimisticProgress(ref, id, value);
-          ref.read(mediaDetailCacheProvider).invalidate(id);
-          if (_debouncers[id]?.hasPending ?? false) return;
-          _contexts.remove(id)?.onCommitted?.call(id);
-          _debouncers.remove(id);
-        },
-        onError: (id, failure) {
-          if (!_isCurrent) return;
-          ref.read(mediaDetailCacheProvider).invalidate(id);
-          if (_debouncers[id]?.hasPending ?? false) return;
-          final context = _contexts.remove(id);
-          _debouncers.remove(id);
-          clearOptimisticProgress(ref, id);
-          if (context == null) return;
-          final previousStatus = context.previousStatus;
-          if (previousStatus != null) {
-            final reverted = writeCardProgress(
-              context.item,
-              context.previousTotal,
-            ).copyWithFields(status: previousStatus);
-            context.onStatusChange?.call(reverted, previousStatus);
-          }
-          context.onReverted?.call(context.previousTotal);
-          context.onCommitted?.call(id);
-          _showFailure(failure);
-        },
-      ),
-    ),
-  );
+  void Function() listenToDetail(
+    String id, {
+    required void Function(MediaDetail detail) onChanged,
+    required void Function(MediaDetail detail, Object? error) onSaved,
+  }) {
+    final listener = (changed: onChanged, saved: onSaved);
+    final listeners = _detailListeners.putIfAbsent(id, () => {});
+    listeners.add(listener);
+    return () {
+      listeners.remove(listener);
+      if (listeners.isEmpty) _detailListeners.remove(id);
+    };
+  }
+
+  /// Each title has one queue. Navigation leaves it running. A server-data
+  /// revision change stops its unsent requests, including a multi-season write.
+  Future<void> _enqueue(String id, Future<void> Function() send) {
+    final previous = _writes[id] ?? Future<void>.value();
+    final write = previous.then((_) async {
+      if (_isCurrent) await send();
+    });
+    final tail = write.then<void>((_) {}, onError: (Object _) {});
+    _writes[id] = tail;
+    unawaited(
+      tail.whenComplete(() {
+        if (identical(_writes[id], tail)) _writes.remove(id);
+      }),
+    );
+    return write;
+  }
+
+  void _flushCard(String id) => unawaited(_debouncers[id]?.flush());
+
+  void _dismissPromotion(String id) {
+    if (_promotions.remove(id) case final promotion?) {
+      _ref.read(toastStoreProvider.notifier).dismiss(promotion.toastId);
+    }
+  }
 
   void _showFailure(Object error) {
-    ref
+    _ref
         .read(toastStoreProvider.notifier)
         .show(
           ToastOptions(
-            title: ref.read(tProvider).toast.actionFailed,
-            description: errorMessage(error, ref.read(i18nProvider)),
+            title: _ref.read(tProvider).toast.actionFailed,
+            description: errorMessage(error, _ref.read(i18nProvider)),
             type: ToastType.error,
           ),
         );
+  }
+
+  void _presentDetail(MediaDetail detail) {
+    final id = detail.id;
+    _ref.read(mediaDetailCacheProvider).set(id, detail);
+    for (final listener
+        in _detailListeners[id]?.toList() ?? <_DetailListener>[]) {
+      listener.changed(detail);
+    }
+  }
+
+  Future<MediaDetail?> _loadStored(TsundokuApi api, String id) async {
+    try {
+      return await api.getMediaItem(id);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _publish(_SeriesEdit edit) {
+    final item = edit.after;
+    final id = item.id;
+    _pending
+            .putIfAbsent(id, () => _PendingSeriesEdit(edit.before, edit))
+            .latest =
+        edit;
+    if (_promotions[id] case final promotion?) promotion.latest = edit;
+    final count = item.totalEpisodesWatched ?? 0;
+    applyOptimisticProgress(_container, id, count);
+    final cache = _ref.read(mediaDetailCacheProvider);
+    final cached = cache.peek(id);
+    MediaDetail? detail;
+    if (edit.refreshAfterWrite && item is MediaDetail) {
+      detail = item;
+    } else if (cached != null) {
+      final seasons = cached.seasons;
+      detail = cached.copyWithFields(
+        status: item.status,
+        totalEpisodesWatched: count,
+        seasons: seasons == null
+            ? null
+            : _applySteps(seasons, seriesStepsToTotal(seasons, count)),
+      );
+    }
+    if (detail != null) _presentDetail(detail);
+  }
+
+  Future<void> _writeEdit(
+    TsundokuApi api,
+    _SeriesEdit edit,
+    Future<void> Function() send, {
+    bool reconcile = false,
+  }) async {
+    final id = edit.after.id;
+    Object? error;
+    try {
+      await send();
+    } catch (failure) {
+      error = failure;
+    }
+    if (!_isCurrent) return;
+    final pending = _pending[id];
+    if (error != null) {
+      pending?.failure = error;
+      _showFailure(error);
+    }
+    if (pending == null || !identical(pending.latest, edit)) return;
+
+    final writeFailure = pending.failure;
+    MediaDetail? stored;
+    if (reconcile ||
+        edit.refreshAfterWrite ||
+        writeFailure != null ||
+        _detailListeners.containsKey(id)) {
+      stored = await _loadStored(api, id);
+    }
+    if (!_isCurrent || !identical(_pending[id]?.latest, edit)) return;
+    _pending.remove(id);
+
+    final cache = _ref.read(mediaDetailCacheProvider);
+    if (stored != null) {
+      cache.set(id, stored);
+    } else {
+      cache.invalidate(id);
+    }
+    final result =
+        stored ??
+        (writeFailure == null ? edit.after : pending.knownBeforeWrites);
+    final reportedError = error ?? (stored == null ? writeFailure : null);
+    clearOptimisticProgress(_container, id);
+    if (result is MediaDetail) {
+      for (final listener
+          in _detailListeners[id]?.toList() ?? <_DetailListener>[]) {
+        listener.saved(result, reportedError);
+      }
+    }
+    edit.onSaved?.call(result, reportedError);
+    edit.onCommitted?.call();
+  }
+
+  Future<void> _writeSteps(
+    TsundokuApi api,
+    List<SeriesEpisodeStep> steps,
+  ) async {
+    for (final step in steps) {
+      if (!_isCurrent) return;
+      await api.setSeasonProgress(step.seasonId, step.currentEpisode);
+    }
   }
 
   Future<void> _writeTotal(
     TsundokuApi api,
     String id,
     int value, {
-    MediaStatus? status,
+    bool promote = false,
   }) async {
-    // Fetch persisted season values because the prefetched detail can already
-    // contain optimistic edits. A burst can update multiple seasons.
     final detail = await api.getMediaItem(id);
+    if (!_isCurrent) return;
     final seasons = detail.seasons ?? const <TvSeason>[];
     if (seasons.isEmpty) throw StateError('Series has no seasons');
-    for (final step in seriesStepsToTotal(seasons, value)) {
-      await api.setSeasonProgress(step.seasonId, step.currentEpisode);
-    }
-    if (status != null) await api.updateStatus(id, status);
-  }
 
-  void _patchCachedSeasonStep(String id, int delta, MediaStatus status) {
-    final cache = ref.read(mediaDetailCacheProvider);
-    final cached = cache.peek(id);
-    if (cached == null) return;
-    final seasons = cached.seasons;
-    final step = seasons == null ? null : nextSeriesEpisodeStep(seasons, delta);
-    cache.set(
-      id,
-      cached.copyWithFields(
-        status: status,
-        seasons: step == null
-            ? seasons
-            : [
-                for (final season in seasons!)
-                  if (season.id == step.seasonId)
-                    TvSeason.fromJson({
-                      ...season.toJson(),
-                      'currentEpisode': step.currentEpisode,
-                    })
-                  else
-                    season,
-              ],
-      ),
-    );
+    var steps = seriesStepsToTotal(seasons, value);
+    final serverWillPromote =
+        _episodeTotal(seasons) == 0 && steps.firstOrNull?.currentEpisode == 1;
+    final explicitPromotion =
+        promote &&
+        detail.status != MediaStatus.inProgress &&
+        !serverWillPromote;
+    // Leaving Completed resets progress. If a coalesced write needs the
+    // explicit transition, apply it before writing the desired episodes.
+    final promotesBeforeProgress =
+        explicitPromotion && detail.status == MediaStatus.completed;
+    if (promotesBeforeProgress) {
+      await api.updateStatus(id, MediaStatus.inProgress);
+      final reset = _applySteps(seasons, [
+        for (final season in seasons)
+          if (season.currentEpisode != 0)
+            SeriesEpisodeStep(seasonId: season.id, currentEpisode: 0),
+      ]);
+      steps = seriesStepsToTotal(reset, value);
+    }
+    await _writeSteps(api, steps);
+    if (_isCurrent && explicitPromotion && !promotesBeforeProgress) {
+      await api.updateStatus(id, MediaStatus.inProgress);
+    }
   }
 
   int? stepSeriesEpisodes(
@@ -152,105 +300,240 @@ class SeriesProgressController {
     void Function(int revertedTotal)? onReverted,
   }) {
     if (!_isCurrent) return null;
-    final existing = _contexts[item.id];
-    final baseline = existing?.item ?? item;
-    final current = baseline.totalEpisodesWatched ?? 0;
+    final id = item.id;
+    final previous = _pending[id]?.latest.after ?? item;
+    final current = previous.totalEpisodesWatched ?? 0;
     final next = clampProgress(current + delta, item.totalEpisodesCount);
     if (next == current) return null;
 
-    final api = ref.read(apiClientProvider);
-    final shouldPromote =
+    final promote =
         shouldPromoteToInProgress(current, next) &&
-        baseline.status != MediaStatus.inProgress;
-    final nextStatus = shouldPromote ? MediaStatus.inProgress : baseline.status;
-    final stepped = writeCardProgress(
-      baseline,
-      next,
-    ).copyWithFields(status: nextStatus);
-    final context = SeriesStepContext(
-      item: stepped,
-      previousTotal: existing?.previousTotal ?? current,
-      previousStatus:
-          existing?.previousStatus ?? (shouldPromote ? baseline.status : null),
-      onCommitted: onCommitted,
-      onStatusChange: onStatusChange,
-      onReverted: onReverted,
+        previous.status != MediaStatus.inProgress;
+    final updated = item.copyWithFields(
+      totalEpisodesWatched: next,
+      status: promote ? MediaStatus.inProgress : previous.status,
     );
-    _contexts[item.id] = context;
-    applyOptimisticProgress(ref, item.id, next);
-    updateCachedDetailProgressRef(ref, item.id, next);
-    _patchCachedSeasonStep(item.id, delta, nextStatus);
-    final debouncer = _getDebouncer(item.id);
-    debouncer.schedule(
-      item.id,
-      next,
-      send: (id, value) => _writeTotal(
-        api,
-        id,
-        value,
-        // A 0 → N coalesced request may not trigger the server's 0 → 1 rule.
-        status: context.previousStatus != null ? MediaStatus.inProgress : null,
+    final debouncing = _debouncers.containsKey(id);
+    final edit = _SeriesEdit(
+      before: debouncing ? _pending[id]!.knownBeforeWrites : previous,
+      after: updated,
+      refreshAfterWrite: false,
+      onChanged: (changed) {
+        onReverted?.call(changed.totalEpisodesWatched ?? 0);
+        onStatusChange?.call(changed, changed.status);
+      },
+      onCommitted: onCommitted == null ? null : () => onCommitted(id),
+      onSaved: (stored, _) {
+        if (stored.totalEpisodesWatched != updated.totalEpisodesWatched) {
+          onReverted?.call(stored.totalEpisodesWatched ?? 0);
+        }
+        if (stored.status != updated.status) {
+          onStatusChange?.call(stored, stored.status);
+        }
+      },
+    );
+    _publish(edit);
+    if (promote) {
+      onStatusChange?.call(updated, updated.status);
+      _showPromotion(edit);
+    }
+    final api = _ref.read(apiClientProvider);
+    final retainFirstEpisode = _promotions.containsKey(id);
+    final debouncer = _debouncers.putIfAbsent(
+      id,
+      () => ProgressDebouncer(
+        ProgressDebounceOptions(
+          send: (id, value) async {},
+          onCommitted: (id, value) {},
+        ),
       ),
     );
-
-    if (shouldPromote) {
-      onStatusChange?.call(stepped, nextStatus);
-      notifyAutoInProgress(
-        stepped,
-        baseline.status,
-        t: ref.read(tProvider),
-        show: (spec) => ref
-            .read(toastStoreProvider.notifier)
-            .show(statusPromotionOptions(spec)),
-        handlers: StatusPromotionHandlers(
-          undo: () => _settlePromotion(api, item, baseline.status, 0, context),
-          keepStatus: () =>
-              _settlePromotion(api, item, baseline.status, null, context),
-        ),
-      );
-    }
+    debouncer.schedule(
+      id,
+      next,
+      send: (id, value) {
+        _debouncers.remove(id);
+        return _enqueue(
+          id,
+          () => _writeEdit(
+            api,
+            edit,
+            () => _writeTotal(api, id, value, promote: retainFirstEpisode),
+          ),
+        );
+      },
+    );
     return next;
   }
 
-  Future<void> _settlePromotion(
-    TsundokuApi api,
-    MediaItem item,
-    MediaStatus status,
-    int? override,
-    SeriesStepContext origin,
-  ) async {
-    if (!_isCurrent) return;
-    final pending = _contexts.remove(item.id);
-    if (override == null && pending == null) {
+  /// Detail retains its own season presentation and supplies exact season
+  /// edits. Only the overview stepper offers the promotion toast.
+  Future<void> writeDetailEpisodes(
+    MediaDetail item,
+    List<SeriesEpisodeStep> steps, {
+    void Function()? onSuccess,
+    void Function()? onCommitted,
+    bool showPromotion = false,
+  }) async {
+    if (!_isCurrent || steps.isEmpty) return;
+    final id = item.id;
+    final seasons = item.seasons ?? const <TvSeason>[];
+    final updatedSeasons = _applySteps(seasons, steps);
+    final count = _episodeTotal(updatedSeasons);
+    final promote =
+        shouldPromoteToInProgress(_episodeTotal(seasons), count) &&
+        item.status != MediaStatus.inProgress;
+    final updated = item.copyWithFields(
+      seasons: updatedSeasons,
+      totalEpisodesWatched: count,
+      status: promote ? MediaStatus.inProgress : item.status,
+    );
+    final edit = _SeriesEdit(
+      before: item.copyWithFields(totalEpisodesWatched: _episodeTotal(seasons)),
+      after: updated,
+      onCommitted: onCommitted,
+      onSaved: (_, error) {
+        if (error == null) onSuccess?.call();
+      },
+      refreshAfterWrite: true,
+    );
+    _flushCard(id);
+    if (!showPromotion) _dismissPromotion(id);
+    _publish(edit);
+    final api = _ref.read(apiClientProvider);
+    final write = _enqueue(
+      id,
+      () => _writeEdit(api, edit, () => _writeSteps(api, steps)),
+    );
+    if (promote && showPromotion) _showPromotion(edit);
+    await write;
+  }
+
+  Future<void> changeSeriesStatus(String id, MediaStatus status) {
+    if (!_isCurrent) return Future<void>.value();
+    _flushCard(id);
+    _dismissPromotion(id);
+    if (_pending.remove(id) != null) {
+      clearOptimisticProgress(_container, id);
+    }
+    final api = _ref.read(apiClientProvider);
+    return _enqueue(id, () async {
       try {
-        await api.updateStatus(item.id, status);
-        if (!_isCurrent) return;
-        ref.read(mediaDetailCacheProvider).invalidate(item.id);
-        origin.onCommitted?.call(item.id);
-      } catch (error) {
-        if (_isCurrent) _showFailure(error);
+        await api.updateStatus(id, status);
+      } finally {
+        if (_isCurrent && !_pending.containsKey(id)) {
+          final stored = _detailListeners.containsKey(id)
+              ? await _loadStored(api, id)
+              : null;
+          if (_isCurrent && !_pending.containsKey(id)) {
+            if (stored != null) {
+              _presentDetail(stored);
+            } else {
+              _ref.read(mediaDetailCacheProvider).invalidate(id);
+            }
+          }
+        }
       }
+    });
+  }
+
+  void _showPromotion(_SeriesEdit origin) {
+    final id = origin.after.id;
+    final visible = _ref
+        .read(toastStoreProvider)
+        .map((toast) => toast.id)
+        .toSet();
+    _promotions.removeWhere(
+      (_, promotion) => !visible.contains(promotion.toastId),
+    );
+    _dismissPromotion(id);
+    late final String toastId;
+    notifyAutoInProgress(
+      origin.after,
+      origin.before.status,
+      t: _ref.read(tProvider),
+      show: (spec) {
+        toastId = _ref
+            .read(toastStoreProvider.notifier)
+            .show(statusPromotionOptions(spec));
+        _promotions[id] = _SeriesPromotion(toastId, origin);
+      },
+      handlers: StatusPromotionHandlers(
+        undo: () => _settlePromotion(origin, toastId, undo: true),
+        keepStatus: () => _settlePromotion(origin, toastId),
+      ),
+    );
+  }
+
+  void _settlePromotion(
+    _SeriesEdit origin,
+    String toastId, {
+    bool undo = false,
+  }) {
+    final id = origin.after.id;
+    final promotion = _promotions[id];
+    if (!_isCurrent || promotion == null || promotion.toastId != toastId) {
       return;
     }
-    final current = pending ?? origin;
-    final value = override ?? current.item.totalEpisodesWatched ?? 0;
-    final inFlight = _debouncers.remove(item.id)?.cancel();
-    final changed = writeCardProgress(
-      current.item,
-      value,
-    ).copyWithFields(status: status);
-    clearOptimisticProgress(ref, item.id);
-    ref.read(mediaDetailCacheProvider).invalidate(item.id);
-    current.onReverted?.call(value);
-    current.onStatusChange?.call(changed, status);
-    try {
-      await inFlight;
-      if (!_isCurrent) return;
-      await _writeTotal(api, item.id, value, status: status);
-      if (_isCurrent) current.onCommitted?.call(item.id);
-    } catch (error) {
-      if (_isCurrent) _showFailure(error);
+    final latest = promotion.latest;
+    _dismissPromotion(id);
+    _flushCard(id);
+    final previous = origin.before;
+    final cache = _ref.read(mediaDetailCacheProvider);
+    final current = cache.peek(id) ?? latest.after;
+    final value = undo
+        ? previous.totalEpisodesWatched ?? 0
+        : current.totalEpisodesWatched ?? 0;
+    MediaItem updated = current.copyWithFields(
+      status: previous.status,
+      totalEpisodesWatched: value,
+      dropReason: previous.dropReason,
+      dropNotes: previous.dropNotes,
+    );
+    if (updated is MediaDetail && undo) {
+      final seasons = updated.seasons ?? const <TvSeason>[];
+      updated = updated.copyWithFields(
+        seasons: _applySteps(seasons, seriesStepsToTotal(seasons, value)),
+      );
     }
+    final edit = _SeriesEdit(
+      before: current,
+      after: updated,
+      onChanged: latest.onChanged,
+      onCommitted: latest.onCommitted,
+      onSaved: (stored, error) {
+        if (!latest.refreshAfterWrite) {
+          if (stored.status != updated.status ||
+              stored.totalEpisodesWatched != updated.totalEpisodesWatched) {
+            latest.onChanged?.call(stored);
+          }
+        }
+      },
+      refreshAfterWrite: true,
+    );
+    _publish(edit);
+    edit.onChanged?.call(updated);
+
+    final api = _ref.read(apiClientProvider);
+    unawaited(
+      _enqueue(
+        id,
+        () => _writeEdit(api, edit, () async {
+          if (undo) await _writeTotal(api, id, value);
+          if (!_isCurrent) return;
+          if (previous.status == MediaStatus.dropped) {
+            await api.updateStatusWithDropInfo(
+              id,
+              previous.status,
+              dropReason: previous.dropReason,
+              dropNotes: previous.dropNotes,
+            );
+          } else {
+            await api.updateStatus(id, previous.status);
+          }
+        }, reconcile: true),
+      ),
+    );
   }
 }
 

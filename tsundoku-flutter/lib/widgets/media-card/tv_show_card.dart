@@ -90,20 +90,30 @@ class _TvShowCardState extends ConsumerState<TvShowCard> {
     Future<void> stepEpisode(int delta) async {
       final onEpisodeStep = props.onEpisodeStep;
       if (onEpisodeStep == null) return;
+      bool showsSameItem() => mounted && widget.props.item.id == item.id;
       final next = ref
           .read(seriesProgressControllerProvider)
           .stepSeriesEpisodes(
             item.copyWithFields(totalEpisodesWatched: watched),
             delta,
-            onCommitted: (id) => props.onProgressCommitted?.call(),
-            onStatusChange: props.onStatusChange,
+            onCommitted: (_) => props.onProgressCommitted?.call(),
+            onStatusChange: (changed, status) {
+              if (showsSameItem()) {
+                widget.props.onStatusChange?.call(changed, status);
+              }
+            },
             onReverted: (reverted) {
-              if (mounted) setState(() => _localEpisodesWatched = reverted);
-              unawaited(Future.sync(() => onEpisodeStep(item, reverted)));
+              if (!showsSameItem()) return;
+              setState(() => _localEpisodesWatched = reverted);
+              unawaited(
+                Future.sync(
+                  () => widget.props.onEpisodeStep?.call(item, reverted),
+                ),
+              );
             },
           );
       if (next == null) return;
-      if (mounted) setState(() => _localEpisodesWatched = next);
+      if (showsSameItem()) setState(() => _localEpisodesWatched = next);
       await onEpisodeStep(item, next);
     }
 

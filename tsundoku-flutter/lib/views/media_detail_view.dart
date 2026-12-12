@@ -15,6 +15,7 @@ import '../features/drop-reason/drop_reason_prompt.dart';
 import '../features/franchises/franchise_dialogs.dart';
 import '../features/prefetch-details/media_detail_prefetch.dart';
 import '../features/update-progress/optimistic_progress.dart';
+import '../features/update-progress/series_progress_controller.dart';
 import '../features/update-progress/status_promotion_toast.dart';
 import '../shared/api/api.dart';
 import '../shared/api/server_session.dart';
@@ -621,10 +622,6 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
   _achievementsCache = createPrefetchCache(5 * 60 * 1000);
   final Set<String> _enrichedMediaIds = <String>{};
 
-  bool _seriesCommitBusy = false;
-  int? _seriesPendingValue;
-  int? _seriesBaseline;
-
   late final ProgressDebouncer _progressDebounce = ProgressDebouncer(
     ProgressDebounceOptions(
       send: (id, value) => ref.read(apiClientProvider).setProgress(id, value),
@@ -687,6 +684,21 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
   }
 
   final FocusNode _escapeFocus = FocusNode();
+  void Function()? _unlistenSeriesProgress;
+
+  void _listenSeriesProgress() {
+    _unlistenSeriesProgress?.call();
+    _unlistenSeriesProgress = ref
+        .read(seriesProgressControllerProvider)
+        .listenToDetail(
+          widget.mediaId,
+          onChanged: _paintSeries,
+          onSaved: (stored, error) {
+            if (!_isCurrentSeries(stored.id)) return;
+            _paintSeries(stored, error: error);
+          },
+        );
+  }
 
   @override
   void initState() {
@@ -694,6 +706,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     // Use a cached or initial item on the first frame and load missing details in the background.
     _trackedMediaId = widget.mediaId;
     _primeFromCacheOrInitial();
+    _listenSeriesProgress();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (isCurrentServerData) {
         if (!_hasCachedMedia) {
@@ -793,11 +806,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       _didSyncInitialMedia = true;
       final item = _media!;
       final info = readProgress(item, _t);
-      _progressValue = reconcileProgress(
-        _container,
-        item.id,
-        info?.current ?? 0,
-      );
+      final incoming = info?.current ?? 0;
+      _progressValue = item.type == MediaType.tvshow
+          ? incoming
+          : reconcileProgress(_container, item.id, incoming);
       _committedProgress = info?.current ?? 0;
       _pendingSnapshot = null;
       if (_hasCachedMedia) {
@@ -821,14 +833,16 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       if (isNew) {
         unawaited(_progressDebounce.flush());
         _primeFromCacheOrInitial();
+        _episodeBusy = '';
+        _statusBusy = false;
+        _listenSeriesProgress();
         if (_media != null) {
           final item = _media!;
           final info = readProgress(item, _t);
-          _progressValue = reconcileProgress(
-            _container,
-            item.id,
-            info?.current ?? 0,
-          );
+          final incoming = info?.current ?? 0;
+          _progressValue = item.type == MediaType.tvshow
+              ? incoming
+              : reconcileProgress(_container, item.id, incoming);
           _committedProgress = info?.current ?? 0;
           _pendingSnapshot = null;
           _didSyncInitialMedia = true;
@@ -849,6 +863,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
 
   @override
   void dispose() {
+    _unlistenSeriesProgress?.call();
     unawaited(_progressDebounce.flush());
     _ratingCloseTimer?.cancel();
     _escapeFocus.dispose();
@@ -2029,425 +2044,116 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     }
   }
 
-  Future<void> _stepEpisodeProgress(int delta) async {
-    final step = nextSeriesEpisodeStep(_seasons, delta);
-    if (step == null) return;
-    final target = _media;
-    if (target == null) return;
+  bool _isCurrentSeries(String id) =>
+      isCurrentServerData && widget.mediaId == id && _media?.id == id;
 
-    // Optimistic: bump the season row locally so the banner moves at once.
-    TvSeason? season;
-    int previousEpisode = 0;
-    final updatedSeasons = <TvSeason>[];
-    for (final s in _seasons) {
-      if (s.id == step.seasonId) {
-        season = s;
-        previousEpisode = s.currentEpisode;
-        updatedSeasons.add(
-          TvSeason(
-            id: s.id,
-            seasonNumber: s.seasonNumber,
-            title: s.title,
-            coverUrl: s.coverUrl,
-            currentEpisode: step.currentEpisode,
-            totalEpisodes: s.totalEpisodes,
-            status: s.status,
-            score: s.score,
-            notes: s.notes,
-            airDate: s.airDate,
-            episodesData: s.episodesData,
-            tvShowId: s.tvShowId,
-          ),
-        );
-      } else {
-        updatedSeasons.add(s);
-      }
-    }
-    final previousTotal = _seriesEpisodes.current;
-    if (isCurrentServerData) {
-      setState(() {
-        _media = target.copyWithFields(seasons: updatedSeasons);
-      });
-    }
-
-    // Rule 1 for the series total.
-    if (shouldPromoteToInProgress(previousTotal, previousTotal + delta) &&
-        target.status != MediaStatus.inProgress) {
-      final previousStatus = target.status;
-      final flipped = target.copyWithFields(
-        status: MediaStatus.inProgress,
-        seasons: updatedSeasons,
+  void _paintSeries(MediaDetail updated, {Object? error}) {
+    if (!_isCurrentSeries(updated.id)) return;
+    final current = _media!;
+    setState(() {
+      _media = current.copyWithFields(
+        status: updated.status,
+        totalEpisodesWatched: updated.totalEpisodesWatched,
+        seasons: updated.seasons,
+        dropReason: updated.dropReason,
+        dropNotes: updated.dropNotes,
+        clearDropInfo: true,
       );
-      setState(() => _statusValue = MediaStatus.inProgress);
-      notifyAutoInProgress(
-        flipped,
-        previousStatus,
-        show: (spec) => showStatusPromotionToast(ref, spec),
-        t: _t,
-        handlers: StatusPromotionHandlers(
-          undo: () => _revertSeriesPromotion(
-            flipped,
-            previousStatus,
-            season,
-            previousEpisode,
-          ),
-          keepStatus: () {
-            if (isCurrentServerData) {
-              setState(() {
-                _statusValue = previousStatus;
-                _media = flipped.copyWithFields(status: previousStatus);
-              });
-            }
-          },
-        ),
-      );
-    }
-    applyOptimisticProgress(_container, target.id, previousTotal + delta);
-
-    try {
-      await ref
-          .read(apiClientProvider)
-          .setSeasonProgress(step.seasonId, step.currentEpisode);
-      if (isCurrentServerData) widget.onUpdate();
-    } catch (error) {
-      if (!isCurrentServerData) return;
-      setState(() {
-        _media = target.copyWithFields(
-          status: _statusValue,
-          seasons: [
-            for (final s in updatedSeasons)
-              if (s.id == step.seasonId && season != null)
-                TvSeason(
-                  id: s.id,
-                  seasonNumber: s.seasonNumber,
-                  title: s.title,
-                  coverUrl: s.coverUrl,
-                  currentEpisode: previousEpisode,
-                  totalEpisodes: s.totalEpisodes,
-                  status: s.status,
-                  score: s.score,
-                  notes: s.notes,
-                  airDate: s.airDate,
-                  episodesData: s.episodesData,
-                  tvShowId: s.tvShowId,
-                )
-              else
-                s,
-          ],
-        );
-      });
-      writeCardProgress(target, previousTotal);
-      clearOptimisticProgress(_container, target.id);
-      setState(() => _progressError = error);
-      showToast(
-        ref,
-        ToastOptions(
-          title: _t.toast.actionFailed,
-          description: errorMessage(error, _t.locale),
-          type: ToastType.error,
-        ),
-      );
-    }
+      _statusValue = updated.status;
+      _progressError = error;
+    });
   }
 
-  /// Undo for a series step: after the in-flight season write settles, the
-  /// first season is zeroed and the previous status restored.
-  void _revertSeriesPromotion(
+  Future<void> _writeDetailSeries(
     MediaDetail target,
-    MediaStatus previousStatus,
-    TvSeason? season,
-    int previousEpisode,
-  ) {
-    setState(() {
-      _statusValue = previousStatus;
-      _media = target.copyWithFields(
-        status: previousStatus,
-        seasons: [
-          for (final s in target.seasons ?? const <TvSeason>[])
-            if (season != null && s.id == season.id)
-              _seasonWithEpisode(s, previousEpisode)
-            else
-              s,
-        ],
-      );
-    });
-    writeCardProgress(target, 0);
-    clearOptimisticProgress(_container, target.id);
-    unawaited(() async {
-      try {
-        final zero = _absoluteSeasonTarget(
-          target.seasons ?? const <TvSeason>[],
-          0,
-        );
-        if (zero != null) {
-          await ref
-              .read(apiClientProvider)
-              .setSeasonProgress(zero.seasonId, zero.currentEpisode);
-        }
-        if (isCurrentServerData) widget.onUpdate();
-      } catch (_) {}
-    }());
-    unawaited(
-      ref
-          .read(apiClientProvider)
-          .updateStatus(target.id, previousStatus)
-          .catchError((Object _) {}),
-    );
+    List<SeriesEpisodeStep> steps, {
+    bool showPromotion = false,
+    String? busy,
+    ToastOptions? success,
+  }) async {
+    if (steps.isEmpty) return;
+    if (busy != null) setState(() => _episodeBusy = busy);
+    try {
+      await ref
+          .read(seriesProgressControllerProvider)
+          .writeDetailEpisodes(
+            target,
+            steps,
+            showPromotion: showPromotion,
+            onCommitted: widget.onUpdate,
+            onSuccess: success == null
+                ? null
+                : () {
+                    if (_isCurrentSeries(target.id)) showToast(ref, success);
+                  },
+          );
+    } finally {
+      if (busy != null && _isCurrentSeries(target.id)) {
+        setState(() => _episodeBusy = '');
+      }
+    }
   }
 
   void _stepOverview(int delta) {
-    if (_isSeriesOverview) {
-      unawaited(_stepEpisodeProgress(delta));
+    final target = _media;
+    if (target != null && _isSeriesOverview) {
+      final step = nextSeriesEpisodeStep(_seasons, delta);
+      if (step != null) {
+        unawaited(_writeDetailSeries(target, [step], showPromotion: true));
+      }
       return;
     }
     _stepProgress(delta);
   }
 
-  /// Absolute per-season write used by the episodes tab.
   Future<void> _setSeasonProgressOf(String seasonId, int number) async {
-    final target = _seasonViews
-        .where((view) => view.season.id == seasonId)
-        .toList();
-    if (target.isEmpty) return;
-    await _setEpisodeProgress(target.first.season, number);
+    final target = _seasons
+        .where((season) => season.id == seasonId)
+        .firstOrNull;
+    if (target != null) await _setEpisodeProgress(target, number);
   }
 
   /// Marks every season of the series fully watched in one optimistic sweep.
   Future<void> _markAllSeries() async {
     final target = _media;
-    if (target == null) return;
-    final pending = <({TvSeason season, int previous})>[];
-    for (final season in _seasons) {
-      if (season.totalEpisodes > 0 &&
-          season.currentEpisode < season.totalEpisodes) {
-        pending.add((season: season, previous: season.currentEpisode));
-      }
-    }
-    if (pending.isEmpty) return;
-
-    final pendingCount = pending.length;
-    final optimisticSeasons = [
-      for (final s in _seasons)
-        if (pending.any((p) => p.season.id == s.id))
-          _seasonWithEpisode(s, s.totalEpisodes)
-        else
-          s,
-    ];
-    final optimisticMedia = target.copyWithFields(seasons: optimisticSeasons);
-    if (isCurrentServerData) {
-      setState(() {
-        _episodeBusy = 'mark-all';
-        _media = optimisticMedia;
-        _progressError = null;
-      });
-    }
-    final cache = _container.read(mediaDetailCacheProvider);
-    cache.set(target.id, optimisticMedia);
-    applyOptimisticProgress(
-      _container,
-      target.id,
-      _seriesEpisodesOf(optimisticSeasons).total,
-    );
-    try {
-      final api = ref.read(apiClientProvider);
-      if (pendingCount == 1) {
-        final p = pending[0];
-        await api.setSeasonProgress(p.season.id, p.season.totalEpisodes);
-      } else {
-        await Future.wait([
-          for (final p in pending)
-            api.setSeasonProgress(p.season.id, p.season.totalEpisodes),
-        ]);
-      }
-      if (isCurrentServerData) widget.onUpdate();
-    } catch (error) {
-      cache.set(target.id, target);
-      if (!isCurrentServerData) return;
-      setState(() {
-        _media = target;
-      });
-      clearOptimisticProgress(_container, target.id);
-      setState(() => _progressError = error);
-      showToast(
-        ref,
-        ToastOptions(
-          title: _t.toast.actionFailed,
-          description: errorMessage(error, _t.locale),
-          type: ToastType.error,
-        ),
-      );
-    } finally {
-      if (isCurrentServerData) setState(() => _episodeBusy = '');
-    }
+    if (target == null || _episodeBusy.isNotEmpty) return;
+    await _writeDetailSeries(target, [
+      for (final season in _seasons)
+        if (season.totalEpisodes > 0 &&
+            season.currentEpisode < season.totalEpisodes)
+          SeriesEpisodeStep(
+            seasonId: season.id,
+            currentEpisode: season.totalEpisodes,
+          ),
+    ], busy: 'mark-all');
   }
 
   /// Rolls every started season of the series back to zero.
   Future<void> _resetSeries() async {
     final target = _media;
-    if (target == null) return;
-    final pending = <({TvSeason season, int previous})>[];
-    for (final season in _seasons) {
-      if (season.currentEpisode > 0) {
-        pending.add((season: season, previous: season.currentEpisode));
-      }
-    }
-    if (pending.isEmpty) return;
-
-    final optimisticSeasons = [
-      for (final s in _seasons)
-        if (pending.any((p) => p.season.id == s.id))
-          _seasonWithEpisode(s, 0)
-        else
-          s,
-    ];
-    final optimisticMedia = target.copyWithFields(seasons: optimisticSeasons);
-    if (isCurrentServerData) {
-      setState(() {
-        _episodeBusy = 'reset-all';
-        _media = optimisticMedia;
-        _progressError = null;
-      });
-    }
-    final cache = _container.read(mediaDetailCacheProvider);
-    cache.set(target.id, optimisticMedia);
-    applyOptimisticProgress(_container, target.id, 0);
-    try {
-      final api = ref.read(apiClientProvider);
-      if (pending.length == 1) {
-        await api.setSeasonProgress(pending[0].season.id, 0);
-      } else {
-        await Future.wait([
-          for (final p in pending) api.setSeasonProgress(p.season.id, 0),
-        ]);
-      }
-      if (isCurrentServerData) widget.onUpdate();
-    } catch (error) {
-      cache.set(target.id, target);
-      if (!isCurrentServerData) return;
-      setState(() {
-        _media = target;
-      });
-      clearOptimisticProgress(_container, target.id);
-      setState(() => _progressError = error);
-      showToast(
-        ref,
-        ToastOptions(
-          title: _t.toast.actionFailed,
-          description: errorMessage(error, _t.locale),
-          type: ToastType.error,
-        ),
-      );
-    } finally {
-      if (isCurrentServerData) setState(() => _episodeBusy = '');
-    }
+    if (target == null || _episodeBusy.isNotEmpty) return;
+    await _writeDetailSeries(target, [
+      for (final season in _seasons)
+        if (season.currentEpisode > 0)
+          SeriesEpisodeStep(seasonId: season.id, currentEpisode: 0),
+    ], busy: 'reset-all');
   }
 
-  /// Absolute series-wide counter. The generic PUT /progress endpoint rejects
-  /// shows, so the desired total is distributed across the seasons in order.
-  Future<void> _commitSeriesCounter(int val) async {
+  /// Absolute series-wide counter distributed across known-length seasons.
+  Future<void> _commitSeriesCounter(int value) async {
     final target = _media;
     if (target == null || !_isSeriesOverview) return;
-    final max = _seriesEpisodes.total;
-    final desired = max > 0 ? val.clamp(0, max) : (val < 0 ? 0 : val);
-    if (_seriesBaseline == null) {
-      if (desired == _seriesEpisodes.current) return;
-      _seriesBaseline = _seriesEpisodes.current;
-    }
-
-    // Optimistic: fill the live seasons in order, so the counter moves at once.
-    var remaining = desired;
-    final optimisticSeasons = <TvSeason>[];
+    var remaining = clampProgress(value, _seriesEpisodes.total);
+    final steps = <SeriesEpisodeStep>[];
     for (final season in _seasons) {
-      final total = season.totalEpisodes;
-      if (total <= 0) {
-        optimisticSeasons.add(season);
-        continue;
-      }
-      final fill = remaining < total ? remaining : total;
+      if (season.totalEpisodes <= 0) continue;
+      final fill = remaining.clamp(0, season.totalEpisodes);
       remaining -= fill;
-      optimisticSeasons.add(
-        fill != season.currentEpisode
-            ? _seasonWithEpisode(season, fill)
-            : season,
-      );
-    }
-    if (isCurrentServerData) {
-      setState(
-        () => _media = target.copyWithFields(seasons: optimisticSeasons),
-      );
-    }
-    applyOptimisticProgress(
-      _container,
-      target.id,
-      desired - (remaining > 0 ? remaining : 0),
-    );
-
-    _seriesPendingValue = desired;
-    if (_seriesCommitBusy) return;
-    _seriesCommitBusy = true;
-    setState(() => _progressError = null);
-    try {
-      final api = ref.read(apiClientProvider);
-      while (isCurrentServerData && _seriesPendingValue != null) {
-        final value = _seriesPendingValue!;
-        _seriesPendingValue = null;
-        final step = _absoluteSeasonTarget(optimisticSeasons, value);
-        if (step == null) continue;
-        await api.setSeasonProgress(step.seasonId, step.currentEpisode);
-        if (isCurrentServerData) widget.onUpdate();
+      if (fill != season.currentEpisode) {
+        steps.add(SeriesEpisodeStep(seasonId: season.id, currentEpisode: fill));
       }
-    } catch (error) {
-      if (!isCurrentServerData) return;
-      // Roll the whole burst back to where the pointer interaction started.
-      if (_seriesBaseline != null) {
-        var rest = _seriesBaseline!;
-        final rolled = <TvSeason>[];
-        for (final season in optimisticSeasons) {
-          final total = season.totalEpisodes;
-          if (total <= 0) {
-            rolled.add(season);
-            continue;
-          }
-          final fill = rest < total ? rest : total;
-          rest -= fill;
-          rolled.add(_seasonWithEpisode(season, fill));
-        }
-        setState(() => _media = target.copyWithFields(seasons: rolled));
-      }
-      clearOptimisticProgress(_container, target.id);
-      setState(() => _progressError = error);
-      showToast(
-        ref,
-        ToastOptions(
-          title: _t.toast.actionFailed,
-          description: errorMessage(error, _t.locale),
-          type: ToastType.error,
-        ),
-      );
-    } finally {
-      _seriesCommitBusy = false;
-      _seriesPendingValue = null;
-      _seriesBaseline = null;
     }
-  }
-
-  /// Season write that puts the series at exactly `value` watched episodes.
-  ({String seasonId, int currentEpisode})? _absoluteSeasonTarget(
-    List<TvSeason> list,
-    int value,
-  ) {
-    if (list.isEmpty) return null;
-    var cumulative = 0;
-    for (final season in list) {
-      final total = season.totalEpisodes;
-      if (total <= 0 || value <= cumulative + total) {
-        final ep = value - cumulative;
-        return (seasonId: season.id, currentEpisode: ep > 0 ? ep : 0);
-      }
-      cumulative += total;
-    }
-    final last = list.last;
-    return (seasonId: last.id, currentEpisode: last.totalEpisodes);
+    await _writeDetailSeries(target, steps);
   }
 
   RelatedEntry _withRelationType(RelatedEntry e, String? relationType) =>
@@ -2556,6 +2262,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     final target = _media;
     if (target == null || _statusBusy) return;
     if (value == _statusValue) return;
+    final isSeries = target.type == MediaType.tvshow;
+    bool showsTarget() => isCurrentServerData && widget.mediaId == target.id;
 
     final previous = _statusValue;
     final previousCommitted = _committedProgress;
@@ -2568,10 +2276,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
 
     var nextMedia = target.copyWithFields(status: value);
     if (value != MediaStatus.dropped) {
-      nextMedia = _clearFields(nextMedia, const [
-        'dropReason',
-        'dropNotes',
-      ], const {});
+      nextMedia = nextMedia.clearDropReasons();
     }
     final cache = _container.read(mediaDetailCacheProvider);
     if (leavesCompleted) {
@@ -2600,8 +2305,14 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     });
 
     try {
-      await ref.read(apiClientProvider).updateStatus(target.id, value);
-      if (!isCurrentServerData) return;
+      if (isSeries) {
+        await ref
+            .read(seriesProgressControllerProvider)
+            .changeSeriesStatus(target.id, value);
+      } else {
+        await ref.read(apiClientProvider).updateStatus(target.id, value);
+      }
+      if (!showsTarget()) return;
       showToast(
         ref,
         ToastOptions(
@@ -2621,7 +2332,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
                 dropReason: nextMedia.dropReason,
                 dropNotes: nextMedia.dropNotes,
                 onSaved: (reason, notes) {
-                  if (!isCurrentServerData) return;
+                  if (!showsTarget()) return;
                   final updated = _media!.copyWithFields(
                     dropReason: reason,
                     dropNotes: notes,
@@ -2637,19 +2348,30 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       }
       widget.onUpdate();
     } catch (error) {
-      cache.set(target.id, target);
-      if (progressBeforeReset != null) {
-        updateCachedDetailProgress(cache, target.id, progressBeforeReset);
+      // The series queue may have already reloaded the stored episodes/status
+      // or a newer edit may own the display.
+      final needsRollback = !isSeries || identical(_media, nextMedia);
+      if (needsRollback) {
+        if (isSeries) {
+          cache.invalidate(target.id);
+        } else {
+          cache.set(target.id, target);
+          if (progressBeforeReset != null) {
+            updateCachedDetailProgress(cache, target.id, progressBeforeReset);
+          }
+        }
       }
-      if (isCurrentServerData) {
+      if (showsTarget()) {
         setState(() {
-          _statusValue = previous;
-          _media = target;
           _statusError = error;
-          if (leavesCompleted) {
-            _progressValue = progressBeforeReset ?? 0;
-            _committedProgress = previousCommitted;
-            _pendingSnapshot = previousPendingSnapshot;
+          if (needsRollback) {
+            _statusValue = previous;
+            _media = target;
+            if (leavesCompleted) {
+              _progressValue = progressBeforeReset ?? 0;
+              _committedProgress = previousCommitted;
+              _pendingSnapshot = previousPendingSnapshot;
+            }
           }
         });
         showToast(
@@ -2662,7 +2384,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
         );
       }
     } finally {
-      if (isCurrentServerData) setState(() => _statusBusy = false);
+      if (showsTarget()) setState(() => _statusBusy = false);
     }
   }
 
@@ -2939,167 +2661,48 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     }
   }
 
-  /// One write path for every episode toggle.
-  Future<void> _setEpisodeProgress(TvSeason target, int number) async {
-    if (_episodeBusy.isNotEmpty) return;
-
-    final current = target.currentEpisode;
-    // Clicking a watched episode unwatches back to the one before it; clicking
-    // an unwatched one marks everything up to and including it.
-    final nextVal = number <= current ? number - 1 : number;
-    final owner = _media;
-    final seriesTotalBefore = _seriesEpisodes.current;
-
-    final updatedSeasons = [
-      for (final s in _seasons)
-        if (s.id == target.id) _seasonWithEpisode(s, nextVal) else s,
-    ];
-    setState(() {
-      _episodeBusy = target.id;
-      _progressError = null;
-      _media = owner?.copyWithFields(seasons: updatedSeasons);
-    });
-
-    if (owner != null) {
-      // Rule 1: the exact 0 → 1 step of the series total flips the badge.
-      final seriesTotalAfter = seriesTotalBefore + (nextVal - current);
-      if (shouldPromoteToInProgress(seriesTotalBefore, seriesTotalAfter) &&
-          owner.status != MediaStatus.inProgress) {
-        setState(() {
-          _statusValue = MediaStatus.inProgress;
-          _media = owner.copyWithFields(
-            status: MediaStatus.inProgress,
-            seasons: updatedSeasons,
-          );
-        });
-      }
-      applyOptimisticProgress(_container, owner.id, seriesTotalAfter);
-    }
-
-    try {
-      await ref.read(apiClientProvider).setSeasonProgress(target.id, nextVal);
-      // Refresh only after the write landed.
-      if (isCurrentServerData) widget.onUpdate();
-    } catch (error) {
-      if (!isCurrentServerData) return;
-      setState(() {
-        _episodeBusy = '';
-        _media = owner?.copyWithFields(
-          seasons: [
-            for (final s in updatedSeasons)
-              if (s.id == target.id) _seasonWithEpisode(s, current) else s,
-          ],
-        );
-      });
-      if (owner != null) clearOptimisticProgress(_container, owner.id);
-      widget.onUpdate();
-      setState(() => _progressError = error);
-      showToast(
-        ref,
-        ToastOptions(
-          title: _t.toast.actionFailed,
-          description: errorMessage(error, _t.locale),
-          type: ToastType.error,
-        ),
-      );
-    } finally {
-      if (isCurrentServerData) setState(() => _episodeBusy = '');
-    }
+  /// Clicking a watched episode unwatches back to the one before it.
+  Future<void> _setEpisodeProgress(TvSeason season, int number) async {
+    final target = _media;
+    if (target == null || _episodeBusy.isNotEmpty) return;
+    final next = number <= season.currentEpisode ? number - 1 : number;
+    await _writeDetailSeries(target, [
+      SeriesEpisodeStep(seasonId: season.id, currentEpisode: next),
+    ], busy: season.id);
   }
 
-  Future<void> _toggleEpisodeOf(String seasonId, int number) async {
-    final views = _seasonViews
-        .where((view) => view.season.id == seasonId)
-        .toList();
-    if (views.isEmpty) return;
-    await _setEpisodeProgress(views.first.season, number);
-  }
+  Future<void> _toggleEpisodeOf(String seasonId, int number) =>
+      _setSeasonProgressOf(seasonId, number);
 
-  /// The banner's main action: marks the series-wide next episode as watched.
-  Future<void> _watchNextUp(NextUp target) async {
-    final views = _seasonViews
-        .where((view) => view.season.id == target.seasonId)
-        .toList();
-    if (views.isEmpty) return;
-    await _setEpisodeProgress(views.first.season, target.episodeNumber);
-  }
+  /// The banner's main action marks the series-wide next episode as watched.
+  Future<void> _watchNextUp(NextUp target) =>
+      _setSeasonProgressOf(target.seasonId, target.episodeNumber);
 
-  /// The season-header toggle is two-way: an unfinished season jumps to 100%
-  /// (status Completed), a finished one rolls back to 0.
   Future<void> _toggleSeasonCompleteOf(String seasonId) async {
-    final views = _seasonViews
-        .where((view) => view.season.id == seasonId)
-        .toList();
-    if (views.isEmpty) return;
-    final target = views.first.season;
-    final total = target.totalEpisodes;
-    if (total <= 0 || _episodeBusy.isNotEmpty) return;
-
-    final previous = target.currentEpisode;
-    final completing = previous < total;
-    final nextVal = completing ? total : 0;
-    final owner = _media;
-    final seriesTotalBefore = _seriesEpisodes.current;
-
-    final updatedSeasons = [
-      for (final s in _seasons)
-        if (s.id == target.id) _seasonWithEpisode(s, nextVal) else s,
-    ];
-    if (isCurrentServerData) {
-      setState(() {
-        _episodeBusy = target.id;
-        _progressError = null;
-        _media = owner?.copyWithFields(seasons: updatedSeasons);
-      });
+    final target = _media;
+    final season = _seasons.where((row) => row.id == seasonId).firstOrNull;
+    if (target == null ||
+        season == null ||
+        season.totalEpisodes <= 0 ||
+        _episodeBusy.isNotEmpty) {
+      return;
     }
-    if (owner != null) {
-      applyOptimisticProgress(
-        _container,
-        owner.id,
-        seriesTotalBefore + (nextVal - previous),
-      );
-    }
-
-    try {
-      await ref.read(apiClientProvider).setSeasonProgress(target.id, nextVal);
-      if (isCurrentServerData) {
-        widget.onUpdate();
-        showToast(
-          ref,
-          ToastOptions(
-            title: completing
-                ? _t.detail.markSeasonWatched
-                : _t.detail.resetSeason,
-            description: _t.toast.descUpdated,
-            type: completing ? ToastType.success : ToastType.warning,
-          ),
-        );
-      }
-    } catch (error) {
-      if (!isCurrentServerData) return;
-      setState(() {
-        _episodeBusy = '';
-        _media = owner?.copyWithFields(
-          seasons: [
-            for (final s in updatedSeasons)
-              if (s.id == target.id) _seasonWithEpisode(s, previous) else s,
-          ],
-        );
-      });
-      if (owner != null) clearOptimisticProgress(_container, owner.id);
-      widget.onUpdate();
-      setState(() => _progressError = error);
-      showToast(
-        ref,
-        ToastOptions(
-          title: _t.toast.actionFailed,
-          description: errorMessage(error, _t.locale),
-          type: ToastType.error,
+    final completing = season.currentEpisode < season.totalEpisodes;
+    await _writeDetailSeries(
+      target,
+      [
+        SeriesEpisodeStep(
+          seasonId: season.id,
+          currentEpisode: completing ? season.totalEpisodes : 0,
         ),
-      );
-    } finally {
-      if (isCurrentServerData) setState(() => _episodeBusy = '');
-    }
+      ],
+      busy: season.id,
+      success: ToastOptions(
+        title: completing ? _t.detail.markSeasonWatched : _t.detail.resetSeason,
+        description: _t.toast.descUpdated,
+        type: completing ? ToastType.success : ToastType.warning,
+      ),
+    );
   }
 
   // ------------------------------------------------------------------

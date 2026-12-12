@@ -7130,6 +7130,12 @@ class Translations$settingsModal$backup$en {
 	/// en: 'Database restored successfully. The page will reload...'
 	String get restoreSuccess => 'Database restored successfully. The page will reload...';
 
+	/// en: 'Backup verified'
+	String get restoreQueued => 'Backup verified';
+
+	/// en: 'Restart the Tsundoku server to apply the backup. Your current library stays active until then.'
+	String get restoreRestartDescription => 'Restart the Tsundoku server to apply the backup. Your current library stays active until then.';
+
 	/// en: 'Restore from Backup'
 	String get restoreTitle => 'Restore from Backup';
 
@@ -8622,6 +8628,9 @@ class Translations$settingsModal$update$unavailableReasons$en {
 	/// en: 'Application directory is not writable — download the update manually'
 	String get readOnly => 'Application directory is not writable — download the update manually';
 
+	/// en: 'Automatic installation requires a trusted release key and a signed archive'
+	String get signatureUnavailable => 'Automatic installation requires a trusted release key and a signed archive';
+
 	/// en: 'Auto-update is not supported on this OS — download manually'
 	String get unsupportedOs => 'Auto-update is not supported on this OS — download manually';
 }
@@ -9493,7 +9502,7 @@ extension on Translations {
 			'activity.timedOut' => 'Task timed out',
 			'activity.timeoutError' => 'The task exceeded its time limit',
 			'backgroundJobs.banner' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} title found where the match algorithm is not fully confident', other: 'Titles found where the match algorithm is not fully confident: ${count}', zero: 'No titles require match verification', ), 
-			'backgroundJobs.candidateCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} option', other: '${count} options', ),
+			'backgroundJobs.candidateCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} option', other: '${count} options', ), 
 			'backgroundJobs.choose' => 'Choose',
 			'backgroundJobs.close' => 'Close',
 			'backgroundJobs.delete' => 'Delete',
@@ -9764,7 +9773,7 @@ extension on Translations {
 			'detail.autoRefreshDone' => 'Auto-check finished',
 			'detail.autoRefreshFinished' => 'Release finished',
 			'detail.autoRefreshFinishedHint' => 'Auto-check disabled',
-			'detail.autoRefreshFixedInterval' => ({required num days}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(days, one: 'Every ${days} day', other: 'Every ${days} days', ),
+			'detail.autoRefreshFixedInterval' => ({required num days}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(days, one: 'Every ${days} day', other: 'Every ${days} days', ), 
 			'detail.autoRefreshHiatus' => 'On hiatus',
 			'detail.autoRefreshInterval' => ({required num days}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(days, one: 'every ${days} day', other: 'every ${days} days', ), 
 			'detail.autoRefreshSettings' => 'Configure auto-refresh',
@@ -9800,7 +9809,7 @@ extension on Translations {
 			'detail.eyebrow' => 'Media details',
 			'detail.factsChapters' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} chapter', other: '${count} chapters', ), 
 			'detail.factsEpisodes' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} episode', other: '${count} episodes', ), 
-			'detail.factsHours' => ({required num count, required String displayCount}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${displayCount} hour', other: '${displayCount} hours', ),
+			'detail.factsHours' => ({required num count, required String displayCount}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${displayCount} hour', other: '${displayCount} hours', ), 
 			'detail.factsMinPerEp' => ({required int minutes}) => '${minutes} min / ep',
 			'detail.factsMinutes' => ({required int minutes}) => '${minutes} min',
 			'detail.factsPages' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} page', other: '${count} pages', ), 
@@ -10194,7 +10203,7 @@ extension on Translations {
 			'franchise.collapseAll' => 'Collapse all',
 			'franchise.allParts' => 'All',
 			'franchise.characteristics' => 'Characteristics',
-			'franchise.partCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} part', other: '${count} parts', ),
+			'franchise.partCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} part', other: '${count} parts', ), 
 			'franchise.progressTitle' => 'Group progress',
 			'franchise.progressUnits' => 'Units tracked',
 			'franchise.titles' => 'Titles',
@@ -10245,7 +10254,7 @@ extension on Translations {
 			'franchiseDialog.fewMembers' => 'Fewer than two titles would remain. Ungroup to return all titles to the library.',
 			'franchiseDialog.ungroup' => 'Ungroup',
 			'franchiseNavigation.groupTitle' => 'Franchise group',
-			'franchiseNavigation.memberCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} member', other: '${count} members', ),
+			'franchiseNavigation.memberCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} member', other: '${count} members', ), 
 			'franchiseNavigation.inGroup' => ({required Object title}) => 'In the “${title}” group',
 			'franchiseNavigation.partOfGroup' => ({required Object title}) => 'Part of the “${title}” group',
 			'franchiseNavigation.manualGrouping' => 'Group titles…',
@@ -10699,9 +10708,9 @@ extension on Translations {
 			'importModal.preview.filterOnlyNew' => 'Only new',
 			'importModal.preview.filterNeedsReview' => 'Needs review',
 			'importModal.preview.removedWarning' => ({required String status}) => '⚠ Removed titles will be added as “${status}”',
-			'importModal.preview.importingCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: 'Importing… ${count} title', other: 'Importing… ${count} titles', ),
+			'importModal.preview.importingCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: 'Importing… ${count} title', other: 'Importing… ${count} titles', ), 
 			'importModal.preview.nothingSelected' => 'Nothing selected',
-			'importModal.preview.willImportCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} title will be added', other: '${count} titles will be added', ),
+			'importModal.preview.willImportCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} title will be added', other: '${count} titles will be added', ), 
 			'importModal.preview.selectGroupsOrTitles' => 'Select groups on the left or titles on the right',
 			'importModal.preview.importCountButton' => ({required int count}) => 'Import (${count})',
 			'importModal.preview.quickActions' => 'Quick actions',
@@ -10941,7 +10950,7 @@ extension on Translations {
 			'searchModal.quickSearchReading' => 'Reading',
 			'searchModal.quickSearchWatching' => 'Watching',
 			'searchModal.quickSearchPlaying' => 'Playing',
-			'searchModal.quickSearchParts' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} part', other: '${count} parts', ),
+			'searchModal.quickSearchParts' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} part', other: '${count} parts', ), 
 			'searchModal.offlineDatabaseName' => ({required String name}) => '💾 ${name} (Offline)',
 			'searchModal.countUnits.anime' => 'ep.',
 			'searchModal.countUnits.book' => 'pp.',
@@ -11172,6 +11181,8 @@ extension on Translations {
 			'settingsModal.backup.resetting' => 'Resetting media library...',
 			'settingsModal.backup.restoreDescription' => 'Restoring will completely replace the current database and saved covers with data from the archive. It is recommended to make a fresh backup first.',
 			'settingsModal.backup.restoreSuccess' => 'Database restored successfully. The page will reload...',
+			'settingsModal.backup.restoreQueued' => 'Backup verified',
+			'settingsModal.backup.restoreRestartDescription' => 'Restart the Tsundoku server to apply the backup. Your current library stays active until then.',
 			'settingsModal.backup.restoreTitle' => 'Restore from Backup',
 			'settingsModal.backup.restoring' => 'Restoring...',
 			'settingsModal.backup.selectFileButton' => 'Restore from file...',
@@ -11308,7 +11319,7 @@ extension on Translations {
 			'settingsModal.sources.offline.testSearchBtn' => 'Test',
 			'settingsModal.sources.offline.testSearchTooltip' => 'Test database search',
 			'settingsModal.sources.offline.title' => 'Local Offline Databases (Layer 0)',
-			'settingsModal.sources.offline.titleCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} title', other: '${count} titles', ),
+			'settingsModal.sources.offline.titleCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} title', other: '${count} titles', ), 
 			'settingsModal.sources.optionalKey' => 'API key optional',
 			'settingsModal.sources.optionalKeyHint' => 'API key is optional (search, covers & achievements work without it). Only needed for importing your library by SteamID',
 			'settingsModal.sources.providersCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} source', other: '${count} sources', zero: '0 sources', ), 
@@ -11426,6 +11437,7 @@ extension on Translations {
 			'settingsModal.update.unavailableReasons.noAssetLinuxAppImage' => 'No Linux AppImage found in the GitHub release — download manually',
 			'settingsModal.update.unavailableReasons.noAssetWindows' => 'No Windows archive found in the GitHub release — download manually',
 			'settingsModal.update.unavailableReasons.readOnly' => 'Application directory is not writable — download the update manually',
+			'settingsModal.update.unavailableReasons.signatureUnavailable' => 'Automatic installation requires a trusted release key and a signed archive',
 			'settingsModal.update.unavailableReasons.unsupportedOs' => 'Auto-update is not supported on this OS — download manually',
 			'settingsModal.update.upToDate' => 'You are running the latest version.',
 			'settingsModal.update.updateAvailable' => ({required String current, required String latest}) => 'Update available: ${current} → ${latest}',
@@ -11521,11 +11533,11 @@ extension on Translations {
 			'stats.badges.hundredClub.title' => 'Century Club',
 			'stats.badges.omnivore.description' => 'Be active in at least 4 media formats',
 			'stats.badges.omnivore.title' => 'Cultural Omnivore',
+			_ => null,
+		} ?? switch (path) {
 			'stats.badges.perfectionist.description' => 'Give a 10-star rating to at least 3 titles',
 			'stats.badges.perfectionist.title' => 'Perfectionist',
 			'stats.badges.streakMaster.description' => 'Maintain an activity streak of 7 days',
-			_ => null,
-		} ?? switch (path) {
 			'stats.badges.streakMaster.title' => 'Streak Master',
 			'stats.badges.timeKeeper.description' => 'Spend 100+ hours with media',
 			'stats.badges.timeKeeper.title' => 'Time Keeper',
@@ -11595,7 +11607,7 @@ extension on Translations {
 			'stats.scopeCompleted' => 'Completed only',
 			'stats.segmentTooltip' => ({required String label, required num count, required num percent}) => '${label}: ${count} (${percent}%)',
 			'stats.series' => 'TV shows',
-			'stats.streakDays' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} active day in a row', other: '${count} active days in a row', zero: '0 active days in a row', ),
+			'stats.streakDays' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} active day in a row', other: '${count} active days in a row', zero: '0 active days in a row', ), 
 			'stats.tabSummary' => 'Summary',
 			'stats.tabTaste' => 'Taste profile',
 			'stats.taste.comparisonDivider' => 'vs',
@@ -12035,11 +12047,11 @@ extension on Translations {
 			'views.yearSummaryCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} title', other: '${count} titles', zero: '0 titles', ), 
 			'views.calendarInDays' => ({required int days}) => 'In ${days} d.',
 			'views.calendarChapterUnit' => 'ch.',
+			_ => null,
+		} ?? switch (path) {
 			'views.calendarEpisodeUnit' => 'ep.',
 			'views.calendarSeriesUnit' => 'ep.',
 			'views.calendarPageUnit' => 'p.',
-			_ => null,
-		} ?? switch (path) {
 			'views.calendarBacklogRemaining' => ({required int count, required String unit}) => '${count} ${unit} left',
 			'views.calendarFinishFirst' => ({required String title}) => 'Finish first: ${title}',
 			'views.calendarRelease' => 'Release',

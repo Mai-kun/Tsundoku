@@ -155,6 +155,8 @@
     "resetting": "Resetting media library...",
     "restoreDescription": "Restoring will completely replace the current database and saved covers with data from the archive. It is recommended to make a fresh backup first.",
     "restoreSuccess": "Database restored successfully. The page will reload...",
+    "restoreQueued": "Backup verified",
+    "restoreRestartDescription": "Restart the Tsundoku server to apply the backup. Your current library stays active until then.",
     "restoreTitle": "Restore from Backup",
     "restoring": "Restoring...",
     "selectFileButton": "Restore from file...",
@@ -470,6 +472,7 @@
       "noAssetLinuxAppImage": "No Linux AppImage found in the GitHub release — download manually",
       "noAssetWindows": "No Windows archive found in the GitHub release — download manually",
       "readOnly": "Application directory is not writable — download the update manually",
+      "signatureUnavailable": "Automatic installation requires a trusted release key and a signed archive",
       "unsupportedOs": "Auto-update is not supported on this OS — download manually"
     },
     "upToDate": "You are running the latest version.",

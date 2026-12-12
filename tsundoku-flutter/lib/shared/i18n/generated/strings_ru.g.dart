@@ -3673,6 +3673,8 @@ class _Translations$settingsModal$backup$ru extends Translations$settingsModal$b
 	@override String get resetting => 'Очистка медиатеки...';
 	@override String get restoreDescription => 'Восстановление полностью заменит текущую базу данных и сохраненные обложки данными из архива. Рекомендуется сначала сделать свежий бэкап.';
 	@override String get restoreSuccess => 'База данных успешно восстановлена. Страница будет перезагружена...';
+	@override String get restoreQueued => 'Архив проверен';
+	@override String get restoreRestartDescription => 'Перезапустите сервер Tsundoku, чтобы применить бэкап. До перезапуска доступна текущая медиатека.';
 	@override String get restoreTitle => 'Восстановление из резервной копии';
 	@override String get restoring => 'Восстановление...';
 	@override String get selectFileButton => 'Восстановить из файла...';
@@ -4435,6 +4437,7 @@ class _Translations$settingsModal$update$unavailableReasons$ru extends Translati
 	@override String get noAssetLinuxAppImage => 'В релизе на GitHub не найден AppImage для Linux — скачайте вручную';
 	@override String get noAssetWindows => 'В релизе на GitHub не найден архив для Windows — скачайте вручную';
 	@override String get readOnly => 'Папка приложения недоступна для записи — скачайте обновление вручную';
+	@override String get signatureUnavailable => 'Для автоматической установки нужен доверенный ключ релиза и подписанный архив';
 	@override String get unsupportedOs => 'Автообновление не поддерживается на этой ОС — скачайте вручную';
 }
 
@@ -5021,7 +5024,7 @@ extension on TranslationsRu {
 			'activity.timedOut' => 'Таймаут выполнения',
 			'activity.timeoutError' => 'Превышено время ожидания задачи',
 			'backgroundJobs.banner' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: 'Найдено ${count} тайтла, где алгоритм сомневается в точном совпадении', many: 'Найдено ${count} тайтлов, где алгоритм сомневается в точном совпадении', one: 'Найден ${count} тайтл, где алгоритм сомневается в точном совпадении', other: 'Найдено ${count} тайтла, где алгоритм сомневается в точном совпадении', zero: 'Найдено тайтлов, где алгоритм сомневается в точном совпадении: ${count}', ), 
-			'backgroundJobs.candidateCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, one: '${count} вар.', other: '${count} вар.', ),
+			'backgroundJobs.candidateCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, one: '${count} вар.', other: '${count} вар.', ), 
 			'backgroundJobs.choose' => 'Выбрать',
 			'backgroundJobs.close' => 'Закрыть',
 			'backgroundJobs.delete' => 'Удалить',
@@ -5328,7 +5331,7 @@ extension on TranslationsRu {
 			'detail.eyebrow' => 'Карточка медиа',
 			'detail.factsChapters' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} главы', many: '${count} глав', one: '${count} глава', other: '${count} главы', zero: '${count} глав', ), 
 			'detail.factsEpisodes' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} серии', many: '${count} серий', one: '${count} серия', other: '${count} серии', zero: '${count} серий', ), 
-			'detail.factsHours' => ({required num count, required String displayCount}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${displayCount} часа', many: '${displayCount} часов', one: '${displayCount} час', other: '${displayCount} часа', zero: '${displayCount} часов', ),
+			'detail.factsHours' => ({required num count, required String displayCount}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${displayCount} часа', many: '${displayCount} часов', one: '${displayCount} час', other: '${displayCount} часа', zero: '${displayCount} часов', ), 
 			'detail.factsMinPerEp' => ({required int minutes}) => '${minutes} мин. / эп.',
 			'detail.factsMinutes' => ({required int minutes}) => '${minutes} мин.',
 			'detail.factsPages' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} страницы', many: '${count} страниц', one: '${count} страница', other: '${count} страницы', zero: '${count} страниц', ), 
@@ -5722,7 +5725,7 @@ extension on TranslationsRu {
 			'franchise.collapseAll' => 'Свернуть всё',
 			'franchise.allParts' => 'Все',
 			'franchise.characteristics' => 'Характеристики',
-			'franchise.partCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, one: '${count} часть', few: '${count} части', many: '${count} частей', other: '${count} части', ),
+			'franchise.partCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, one: '${count} часть', few: '${count} части', many: '${count} частей', other: '${count} части', ), 
 			'franchise.progressTitle' => 'Прогресс группы',
 			'franchise.progressUnits' => 'Единицы прогресса',
 			'franchise.titles' => 'Тайтлы',
@@ -5773,7 +5776,7 @@ extension on TranslationsRu {
 			'franchiseDialog.fewMembers' => 'В группе останется меньше двух тайтлов. Разгруппируйте её, чтобы вернуть все тайтлы в библиотеку.',
 			'franchiseDialog.ungroup' => 'Разгруппировать',
 			'franchiseNavigation.groupTitle' => 'Группа франшизы',
-			'franchiseNavigation.memberCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, one: '${count} участник', few: '${count} участника', many: '${count} участников', other: '${count} участника', ),
+			'franchiseNavigation.memberCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, one: '${count} участник', few: '${count} участника', many: '${count} участников', other: '${count} участника', ), 
 			'franchiseNavigation.inGroup' => ({required Object title}) => 'В группе «${title}»',
 			'franchiseNavigation.partOfGroup' => ({required Object title}) => 'Часть группы «${title}»',
 			'franchiseNavigation.manualGrouping' => 'Объединить в группу…',
@@ -6227,9 +6230,9 @@ extension on TranslationsRu {
 			'importModal.preview.filterOnlyNew' => 'Только новые',
 			'importModal.preview.filterNeedsReview' => 'Требует уточнения',
 			'importModal.preview.removedWarning' => ({required String status}) => '⚠ Удалённые будут добавлены как «${status}»',
-			'importModal.preview.importingCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, one: 'Импортируем… ${count} тайтл', few: 'Импортируем… ${count} тайтла', many: 'Импортируем… ${count} тайтлов', other: 'Импортируем… ${count} тайтлов', ),
+			'importModal.preview.importingCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, one: 'Импортируем… ${count} тайтл', few: 'Импортируем… ${count} тайтла', many: 'Импортируем… ${count} тайтлов', other: 'Импортируем… ${count} тайтлов', ), 
 			'importModal.preview.nothingSelected' => 'Ничего не выбрано',
-			'importModal.preview.willImportCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, one: 'Будет добавлен ${count} тайтл', few: 'Будет добавлено ${count} тайтла', many: 'Будет добавлено ${count} тайтлов', other: 'Будет добавлено ${count} тайтлов', ),
+			'importModal.preview.willImportCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, one: 'Будет добавлен ${count} тайтл', few: 'Будет добавлено ${count} тайтла', many: 'Будет добавлено ${count} тайтлов', other: 'Будет добавлено ${count} тайтлов', ), 
 			'importModal.preview.selectGroupsOrTitles' => 'Отметьте группы слева или тайтлы справа',
 			'importModal.preview.importCountButton' => ({required int count}) => 'Импортировать (${count})',
 			'importModal.preview.quickActions' => 'Быстрые действия',
@@ -6434,7 +6437,7 @@ extension on TranslationsRu {
 			'searchModal.quickSearchReading' => 'Читаю',
 			'searchModal.quickSearchWatching' => 'Смотрю',
 			'searchModal.quickSearchPlaying' => 'Играю',
-			'searchModal.quickSearchParts' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, one: '${count} часть', few: '${count} части', many: '${count} частей', other: '${count} части', ),
+			'searchModal.quickSearchParts' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, one: '${count} часть', few: '${count} части', many: '${count} частей', other: '${count} части', ), 
 			'searchModal.offlineDatabaseName' => ({required String name}) => '💾 ${name} (Офлайн)',
 			'searchModal.countUnits.anime' => 'эп.',
 			'searchModal.countUnits.book' => 'стр.',
@@ -6665,6 +6668,8 @@ extension on TranslationsRu {
 			'settingsModal.backup.resetting' => 'Очистка медиатеки...',
 			'settingsModal.backup.restoreDescription' => 'Восстановление полностью заменит текущую базу данных и сохраненные обложки данными из архива. Рекомендуется сначала сделать свежий бэкап.',
 			'settingsModal.backup.restoreSuccess' => 'База данных успешно восстановлена. Страница будет перезагружена...',
+			'settingsModal.backup.restoreQueued' => 'Архив проверен',
+			'settingsModal.backup.restoreRestartDescription' => 'Перезапустите сервер Tsundoku, чтобы применить бэкап. До перезапуска доступна текущая медиатека.',
 			'settingsModal.backup.restoreTitle' => 'Восстановление из резервной копии',
 			'settingsModal.backup.restoring' => 'Восстановление...',
 			'settingsModal.backup.selectFileButton' => 'Восстановить из файла...',
@@ -6801,7 +6806,7 @@ extension on TranslationsRu {
 			'settingsModal.sources.offline.testSearchBtn' => 'Тест',
 			'settingsModal.sources.offline.testSearchTooltip' => 'Тест поиска по базе',
 			'settingsModal.sources.offline.title' => 'Локальные офлайн-базы (Layer 0)',
-			'settingsModal.sources.offline.titleCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, one: '${count} тайтл', few: '${count} тайтла', many: '${count} тайтлов', other: '${count} тайтла', ),
+			'settingsModal.sources.offline.titleCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, one: '${count} тайтл', few: '${count} тайтла', many: '${count} тайтлов', other: '${count} тайтла', ), 
 			'settingsModal.sources.optionalKey' => 'Ключ необязателен',
 			'settingsModal.sources.optionalKeyHint' => 'Ключ необязателен (поиск, обложки и достижения работают без него). Нужен только для импорта вашей библиотеки по SteamID',
 			'settingsModal.sources.providersCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} источника', many: '${count} источников', one: '${count} источник', other: '${count} источника', zero: '${count} источников', ), 
@@ -6919,6 +6924,7 @@ extension on TranslationsRu {
 			'settingsModal.update.unavailableReasons.noAssetLinuxAppImage' => 'В релизе на GitHub не найден AppImage для Linux — скачайте вручную',
 			'settingsModal.update.unavailableReasons.noAssetWindows' => 'В релизе на GitHub не найден архив для Windows — скачайте вручную',
 			'settingsModal.update.unavailableReasons.readOnly' => 'Папка приложения недоступна для записи — скачайте обновление вручную',
+			'settingsModal.update.unavailableReasons.signatureUnavailable' => 'Для автоматической установки нужен доверенный ключ релиза и подписанный архив',
 			'settingsModal.update.unavailableReasons.unsupportedOs' => 'Автообновление не поддерживается на этой ОС — скачайте вручную',
 			'settingsModal.update.upToDate' => 'Установлена актуальная версия.',
 			'settingsModal.update.updateAvailable' => ({required String current, required String latest}) => 'Доступна версия: ${current} → ${latest}',
@@ -7049,11 +7055,11 @@ extension on TranslationsRu {
 			'stats.heatmapTotal' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} действия за год', many: '${count} действий за год', one: '${count} действие за год', other: '${count} действия за год', zero: '${count} действий за год', ), 
 			'stats.heroSubtitle' => ({required String days}) => 'Это ${days} дн. непрерывных историй, миров и приключений.',
 			'stats.heroTitle' => ({required String hours, required String titles}) => 'Вы провели ${hours} ч. за ${titles} тайтлами.',
+			_ => null,
+		} ?? switch (path) {
 			'stats.hours' => 'Часов в играх',
 			'stats.hoursFormattedValue' => ({required String hours}) => '${hours} ч.',
 			'stats.hoursShort' => 'ч.',
-			_ => null,
-		} ?? switch (path) {
 			'stats.hoursValue' => ({required num hours}) => '${hours} ч.',
 			'stats.inProgress' => 'В процессе',
 			'stats.inProgressItems' => 'В процессе',
@@ -7088,7 +7094,7 @@ extension on TranslationsRu {
 			'stats.scopeCompleted' => '✓ Только завершённые',
 			'stats.segmentTooltip' => ({required String label, required num count, required num percent}) => '${label}: ${count} (${percent}%)',
 			'stats.series' => 'Сериалы',
-			'stats.streakDays' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} дн. активности подряд', many: '${count} дн. активности подряд', one: '${count} дн. активности подряд', other: '${count} дн. активности подряд', zero: '${count} дн. активности подряд', ),
+			'stats.streakDays' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} дн. активности подряд', many: '${count} дн. активности подряд', one: '${count} дн. активности подряд', other: '${count} дн. активности подряд', zero: '${count} дн. активности подряд', ), 
 			'stats.tabSummary' => 'Сводка',
 			'stats.tabTaste' => 'Профиль вкуса',
 			'stats.taste.comparisonDivider' => 'и',

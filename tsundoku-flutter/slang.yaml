@@ -9,3 +9,4 @@ lazy: true
 translate_var: t
 string_interpolation: braces
 flat_map: true
+timestamp: false

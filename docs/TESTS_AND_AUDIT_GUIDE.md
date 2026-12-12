@@ -124,6 +124,26 @@ python3 scripts/verify_native_storage.py "$portable/Tsundoku" reports/linux-nati
 
 For the desktop check, start `Tsundoku --headless --host 127.0.0.1 --port <unused-port> --data-dir <new-fixture>` and launch `xvfb-run -a "$portable/ui/tsundoku_flutter" --url http://127.0.0.1:<unused-port>`. Record a visible window, successful requests from that client in the server log, SQLite `PRAGMA integrity_check`, and HTTP 204 plus zero process exit from `/api/system/shutdown`. Preserve `ldd` output and check for `not found`. Exercise `install-linux.sh`, `uninstall-linux.sh`, and `update-tsundoku.sh` only in the disposable account. The update script reads the account's default Tsundoku storage for its backup, so seed that location explicitly with synthetic data if verifying the backup behavior. A disposable runner without an active `tsundoku.service` exercises the update branch that leaves the service stopped.
 
+## Repeat the security gates
+
+Run the security and restore checks from a disposable checkout and keep synthetic data separate from any existing installation.
+
+```text
+dotnet test MediaTracker.Tests -c Debug --filter "Category!=LiveExternal"
+dotnet test MediaTracker.Tests -c Debug --filter "Category=LiveExternal"
+dotnet format --verify-no-changes
+dart run scripts/security_audit.dart --reports-dir=reports/security
+dotnet publish MediaTracker.Server -c Release -r <rid> -o reports/native-<rid> -p:TrimmerSingleWarn=false
+python scripts/verify_native_storage.py reports/native-<rid>/<executable> reports/native-storage-<rid>.log
+python scripts/verify_native_backup.py reports/native-<rid>/<executable> reports/native-backup-<rid>
+```
+
+Use `win-x64` and `Tsundoku.exe` on Windows. Use `linux-x64` and `Tsundoku` on a Linux host or Linux x64 WSL instance. The native storage test exercises authorization, revocation, rejection of disallowed image destinations and client log redaction before testing SQLite and statistics on a fresh process. The backup probe verifies archive, restart and rollback behavior against an independent fixture. For the portable bundle, also run `dart run scripts/smoke_test_artifact.dart <portable executable>`.
+
+From `tsundoku-flutter`, run `flutter analyze` and `flutter test test/architecture test/shared/api/server_connections_test.dart test/shared/ui/tsundoku_image_test.dart test/features/settings/backup_tab_test.dart test/features/settings/update_tab_test.dart`. The localization guard and the release build should use the current generated slang resources.
+
+Advisory queries report which versions they reached and flag unavailable lookups independently of drift. A clean result covers reported advisories within that dataset and run only. Signing regression tests use generated disposable keys. Hosted release verification requires a release with a matching detached signature and a public key provisioned separately. [Deployment and signing](../SECURITY.md), [Threat model and finding matrix](SECURITY_ASSESSMENT.md)
+
 ## Repeat the deployment gates
 
 Use an isolated checkout and an isolated Docker engine or temporary VM. The nginx probe needs Python, nginx and OpenSSL. Run from a Linux account without root privileges. It starts nginx on ephemeral loopback ports, creates a disposable certificate and tokens, and removes fixture data after testing.
@@ -159,6 +179,21 @@ The default workload runs one cycle per second. It lists and searches the fixtur
 Pass `--client /path/to/portable/ui/tsundoku_flutter` to sample a desktop Flutter process independently. Run this in a dedicated OS account with private app configuration and keychain. Use a disposable Xvfb or Wayland session on a headless Linux runner. This launches the UI and keeps the API workload active. Interact with the UI or use a separate automation harness when measuring user activity such as repeated profile switching. Observe a window and client requests before calling the graphical workload verified.
 
 The NativeAOT endpoint reports `GC.GetTotalMemory(false)` in MiB separately from working set. It estimates managed allocations without forcing a collection. Windows private commit and handles come from process counters. Linux RSS, descriptors and threads come from `/proc`, and private commit is unavailable in this probe. CPU is cumulative user and kernel time for each measured process. Divide its delta by wall time for the fraction of one logical CPU. Disk counters cover logical fixture file lengths. Inspect the server log for SQLite busy or locked errors and distinguish those observations from SQLite's internal successful lock activity. Job registry size differs from the number of managed tasks. Compare time series after warm-up, report the request rate and contention, and treat a plateau or short window as workload-specific evidence. The run exercises the local cover path and an offline provider. Live provider latency, external preview cache turnover, large collections and repeated client profile operations need separate runs.
+
+### NuGet advisories and drift
+
+```text
+dotnet sln MediaTracker.slnx list
+dotnet restore MediaTracker.slnx --force-evaluate -p:NuGetAudit=true -p:NuGetAuditMode=all
+dotnet package list --project MediaTracker.slnx --no-restore --include-transitive --format json --output-version 1
+dotnet package list --project MediaTracker.slnx --no-restore --include-transitive --vulnerable --format json --output-version 1
+dart run scripts/security_audit.dart --reports-dir=reports/dependency-audit
+python scripts/test_audit_tooling.py
+```
+
+Check that the inventory and advisory response include each solution project. If the advisory command fails, preserve its exit and output and repeat for each project with the same arguments. A successful response for a subset leaves the solution gate open.
+
+The audit records NuGet advisories and drift separately. Restore the solution before running it. Drift reads the SDK's resolved direct and transitive package inventory for all solution projects, then queries nuget.org's listed version metadata once per distinct ID. `possibleUpdates` compares the installed package with the latest publicly listed stable release. Compatibility, the project's allowable upgrade range, unlisted versions and private feeds are outside that result. A prerelease-only package and an unavailable or malformed response are reported separately. An unavailable package causes an incomplete drift result and a nonzero audit exit. [Package-list options](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-package-list), [NuGet metadata API](https://learn.microsoft.com/en-us/nuget/api/search-autocomplete-service-resource), [Transitive audit mode](https://learn.microsoft.com/en-us/dotnet/core/compatibility/sdk/10.0/nugetaudit-transitive-packages)
 
 ### Android runner
 

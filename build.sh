@@ -156,7 +156,7 @@ else
   SERVER_DLL="MediaTracker.Server/bin/Release/net10.0/Tsundoku.dll"
   [ -f "$SERVER_DLL" ] || SERVER_DLL="MediaTracker.Server/bin/Release/net10.0/linux-x64/Tsundoku.dll"
 fi
-dotnet "$SERVER_DLL" --export-openapi "$STAGE_DIR/openapi.json"
+dart run scripts/export_openapi.dart "$SERVER_DLL" "$STAGE_DIR/openapi.json"
 
 # 3. Монолитный NativeAOT-бинарник: Kestrel + трей + лаунчер
 if [ "$TARGET" = "windows" ]; then
@@ -179,6 +179,8 @@ else
     mv -- "$library" "$STAGE_DIR/lib/"
   done
 fi
+
+dart run scripts/check_openapi.dart docs/openapi.json "$STAGE_DIR/openapi.json" "$VERSION"
 
 # Keep portable databases and settings when replacing the shipped files.
 mkdir -p "$PORTABLE_DIR"

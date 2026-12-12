@@ -124,6 +124,10 @@ public static class MediaEndpoints
             catch (TaskCanceledException) when (!ct.IsCancellationRequested) { return Results.BadRequest(new ApiErrorDetail("External provider request timed out. Please try again.")); }
         }).DisableAntiforgery()
         .WithTags("Импорт / Import")
+        .Produces<ImportPreviewResponseDto>()
+        .Produces<ApiErrorDetail>(StatusCodes.Status400BadRequest)
+        .Produces(StatusCodes.Status429TooManyRequests)
+        .DescribeTokenAccess("A token must have write permission.")
         .WithSummary("Предпросмотр импорта из любого источника (9 провайдеров)")
         .WithDescription("Парсит файл или профиль (AniList, MangaLib/SocialLib, MAL, Shikimori, Steam, Letterboxd, Goodreads, Anixart, Custom) без записи в БД, возвращает список с SourceListName и IsExistingInLibrary.");
 
@@ -139,6 +143,10 @@ public static class MediaEndpoints
             catch (FormatException error) { return Results.BadRequest(new ApiErrorDetail(error.Message)); }
         })
         .WithTags("Импорт / Import")
+        .Produces<ImportResultDto>()
+        .Produces<ApiErrorDetail>(StatusCodes.Status400BadRequest)
+        .Produces(StatusCodes.Status429TooManyRequests)
+        .DescribeTokenAccess("A token must have write permission.")
         .WithSummary("Подтверждение и сохранение выбранных элементов импорта")
         .WithDescription("Принимает отмеченные пользователем элементы предпросмотра и сохраняет их в библиотеку с фоновым обогащением.");
 
@@ -172,6 +180,10 @@ public static class MediaEndpoints
             catch (HttpRequestException error) { return Results.BadRequest(new ApiErrorDetail($"Steam request failed: {error.Message}")); }
         }).DisableAntiforgery()
         .WithTags("Импорт / Import")
+        .Produces<ImportResultDto>()
+        .Produces<ApiErrorDetail>(StatusCodes.Status400BadRequest)
+        .Produces(StatusCodes.Status429TooManyRequests)
+        .DescribeTokenAccess("A token must have write permission.")
         .WithSummary("Пакетный импорт из файла")
         .WithDescription("Поддерживает форматы MAL/Shikimori (XML/JSON), Letterboxd (CSV), Goodreads (CSV), Steam (JSON), MangaLib (JSON/CSV), Anixart (CSV) и Custom (JSON/CSV).");
 

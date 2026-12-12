@@ -123,6 +123,8 @@ public static class SystemEndpoints
         app.MapGet("/api/system/updates/progress", ([FromServices] UpdateProgressTracker progressTracker) =>
             Results.Ok(progressTracker.GetSnapshot()))
             .WithTags("Система / System")
+            .Produces<UpdateInstallProgressDto>()
+            .DescribeTokenAccess("A token must have read permission.")
             .WithSummary("Получить текущий прогресс скачивания и установки обновления");
 
         app.MapPost("/api/system/updates/apply", async (
@@ -133,6 +135,8 @@ public static class SystemEndpoints
             return Results.Accepted();
         })
         .WithTags("Система / System")
+        .Produces(StatusCodes.Status202Accepted)
+        .DescribeTokenAccess("Outside a local desktop connection, an unrestricted administrator token is required. Any supplied token must be an unrestricted administrator token.")
         .WithSummary("Запустить скачивание и установку обновления в фоне");
 
         return app;

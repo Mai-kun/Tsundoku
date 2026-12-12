@@ -3,16 +3,152 @@
   "info": {
     "title": "Tsundoku API",
     "description": "Персональный автономный REST API для управления медиатекой (книги, манга, аниме, фильмы, сериалы, игры), интеграций с Home Assistant, ботами и скриптами автоматизации. Поддерживает Bearer/X-Api-Key авторизацию.",
-    "version": "v1"
+    "version": "0.9.0"
   },
   "paths": {
+    "/api/media/import/preview": {
+      "post": {
+        "tags": [
+          "Импорт / Import"
+        ],
+        "summary": "Предпросмотр импорта из любого источника (9 провайдеров)",
+        "description": "Парсит файл или профиль (AniList, MangaLib/SocialLib, MAL, Shikimori, Steam, Letterboxd, Goodreads, Anixart, Custom) без записи в БД, возвращает список с SourceListName и IsExistingInLibrary. Network authentication policy determines when a token is required. Public HTTPS ingress always requires a token. Supplied tokens must permit this endpoint. A token must have write permission.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPreviewResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          },
+          {
+            "ApiKey": [ ]
+          },
+          { }
+        ]
+      }
+    },
+    "/api/media/import/commit": {
+      "post": {
+        "tags": [
+          "Импорт / Import"
+        ],
+        "summary": "Подтверждение и сохранение выбранных элементов импорта",
+        "description": "Принимает отмеченные пользователем элементы предпросмотра и сохраняет их в библиотеку с фоновым обогащением. Network authentication policy determines when a token is required. Public HTTPS ingress always requires a token. Supplied tokens must permit this endpoint. A token must have write permission.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportCommitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          },
+          {
+            "ApiKey": [ ]
+          },
+          { }
+        ]
+      }
+    },
     "/api/media/import/file": {
       "post": {
         "tags": [
           "Импорт / Import"
         ],
         "summary": "Пакетный импорт из файла",
-        "description": "Поддерживает форматы MAL/Shikimori (XML/JSON), Letterboxd (CSV), Goodreads (CSV), Steam (JSON), MangaLib (JSON/CSV), Anixart (CSV) и Custom (JSON/CSV).",
+        "description": "Поддерживает форматы MAL/Shikimori (XML/JSON), Letterboxd (CSV), Goodreads (CSV), Steam (JSON), MangaLib (JSON/CSV), Anixart (CSV) и Custom (JSON/CSV). Network authentication policy determines when a token is required. Public HTTPS ingress always requires a token. Supplied tokens must permit this endpoint. A token must have write permission.",
         "requestBody": {
           "content": {
             "multipart/form-data": {
@@ -75,9 +211,58 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          },
+          {
+            "ApiKey": [ ]
+          },
+          { }
+        ]
       }
     },
     "/api/media/import/steam": {
@@ -191,7 +376,7 @@
           "Медиатека / Media"
         ],
         "summary": "Список тайтлов медиатеки",
-        "description": "Возвращает плоский список медиа с поддержкой фильтрации по типу, статусу, аниме-признаку, текстовому поиску и сортировке.",
+        "description": "Возвращает плоский список медиа с фильтрами по типу, статусу, аниме-признаку, подкатегории (sub) и внешнему источнику (source), текстовым поиском и сортировкой.",
         "parameters": [
           {
             "name": "type",
@@ -257,6 +442,34 @@
                 "string"
               ],
               "format": "int32"
+            }
+          },
+          {
+            "name": "sub",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "includeGroupMembers",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "includeSearchFields",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -504,6 +717,48 @@
         "responses": {
           "204": {
             "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/media/{id}/cover-blur": {
+      "patch": {
+        "tags": [
+          "Медиатека / Media"
+        ],
+        "summary": "Размытие обложки тайтла",
+        "description": "Значение null восстанавливает настройку источника.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCoverBlurRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverBlurStateDto"
+                }
+              }
+            }
           }
         }
       }
@@ -1556,6 +1811,253 @@
         }
       }
     },
+    "/api/franchises/{id}/details": {
+      "get": {
+        "tags": [
+          "Franchises"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FranchiseDetailsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/franchises": {
+      "post": {
+        "tags": [
+          "Franchises"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFranchiseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FranchiseIdDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/franchises/{id}": {
+      "put": {
+        "tags": [
+          "Franchises"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFranchiseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Franchises"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/franchises/suggestions": {
+      "get": {
+        "tags": [
+          "Franchises"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FranchiseSuggestionsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/franchises/suggestions/{id}/accept": {
+      "post": {
+        "tags": [
+          "Franchises"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FranchiseIdDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/franchises/suggestions/{id}/dismiss": {
+      "post": {
+        "tags": [
+          "Franchises"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/franchises/{id}/recommendations/{itemId}/blacklist": {
+      "post": {
+        "tags": [
+          "Franchises"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Franchises"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/lists": {
       "get": {
         "tags": [
@@ -1893,6 +2395,99 @@
         }
       }
     },
+    "/api/system/updates/progress": {
+      "get": {
+        "tags": [
+          "Система / System"
+        ],
+        "summary": "Получить текущий прогресс скачивания и установки обновления",
+        "description": "Network authentication policy determines when a token is required. Public HTTPS ingress always requires a token. Supplied tokens must permit this endpoint. A token must have read permission.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateInstallProgressDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          },
+          {
+            "ApiKey": [ ]
+          },
+          { }
+        ]
+      }
+    },
+    "/api/system/updates/apply": {
+      "post": {
+        "tags": [
+          "Система / System"
+        ],
+        "summary": "Запустить скачивание и установку обновления в фоне",
+        "description": "Network authentication policy determines when a token is required. Public HTTPS ingress always requires a token. Supplied tokens must permit this endpoint. Outside a local desktop connection, an unrestricted administrator token is required. Any supplied token must be an unrestricted administrator token.",
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          },
+          {
+            "ApiKey": [ ]
+          },
+          { }
+        ]
+      }
+    },
     "/api/seasons/{id}/progress": {
       "put": {
         "tags": [
@@ -2123,6 +2718,35 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "Внешний поиск / External"
+        ],
+        "summary": "Синхронизация достижений игры со Steam",
+        "parameters": [
+          {
+            "name": "mediaId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaDetailDto"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/external/games/related": {
@@ -2158,6 +2782,21 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "mediaId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -2272,6 +2911,28 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "mediaId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "externalSource",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -2291,18 +2952,112 @@
         }
       }
     },
+    "/api/settings": {
+      "get": {
+        "tags": [
+          "Настройки / Settings"
+        ],
+        "summary": "Режим подсчёта франшиз и размытие обложек по источникам",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Настройки / Settings"
+        ],
+        "summary": "Сохранить режим подсчёта франшиз и размытие обложек по источникам",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FranchiseCountingSettingsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/settings/reset": {
       "post": {
         "tags": [
           "Настройки / Settings"
         ],
         "summary": "Сброс данных медиатеки",
-        "description": "Удаляет данные медиатеки с возможностью сохранения настроек источников.",
+        "description": "Удаляет медиатеку или выбранную категорию.",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ResetDataRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/settings/reset/categories": {
+      "get": {
+        "tags": [
+          "Настройки / Settings"
+        ],
+        "summary": "Количество тайтлов для сброса категорий",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "pattern": "^-?(?:0|[1-9]\\d*)$",
+                    "type": [
+                      "integer",
+                      "string"
+                    ],
+                    "format": "int32"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings/reset/selected-categories": {
+      "post": {
+        "tags": [
+          "Настройки / Settings"
+        ],
+        "summary": "Сброс выбранных категорий медиатеки",
+        "description": "Принимает ожидаемое количество тайтлов для каждой выбранной категории и удаляет их в одной транзакции.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "pattern": "^-?(?:0|[1-9]\\d*)$",
+                  "type": [
+                    "integer",
+                    "string"
+                  ],
+                  "format": "int32"
+                }
               }
             }
           },
@@ -2436,6 +3191,96 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/settings/proxy": {
+      "get": {
+        "tags": [
+          "Настройки / Settings"
+        ],
+        "summary": "Настройки выборочного проксирования внешних источников",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Настройки / Settings"
+        ],
+        "summary": "Сохранить настройки прокси (пароль шифруется, снимок обновляется сразу)",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveProxySettingsCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/settings/proxy/test": {
+      "post": {
+        "tags": [
+          "Настройки / Settings"
+        ],
+        "summary": "Проверить прокси лёгким тестовым запросом (latency / статус)",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestProxyCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/settings/proxy/sources/{id}/toggle": {
+      "post": {
+        "tags": [
+          "Настройки / Settings"
+        ],
+        "summary": "Пустить конкретный источник через прокси одним кликом",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToggleSourceProxyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
           }
         }
       }
@@ -2622,6 +3467,60 @@
         }
       }
     },
+    "/api/settings/navigation-categories": {
+      "get": {
+        "tags": [
+          "Настройки / Settings"
+        ],
+        "summary": "Активные вынесенные категории навигации (подкатегории в сайдбаре)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PromotedSubcategory"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Настройки / Settings"
+        ],
+        "summary": "Сохранить вынесенные категории навигации (применяется без рестарта)",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveNavigationCategoriesCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PromotedSubcategory"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/settings/source-priority": {
       "get": {
         "tags": [
@@ -2736,22 +3635,19 @@
         }
       }
     },
-    "/api/settings/tokens": {
+    "/api/settings/api-tokens": {
       "get": {
         "tags": [
           "Настройки / Settings"
         ],
-        "summary": "Список активных API-токенов",
+        "summary": "Список API-токенов, их права и политика авторизации",
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ApiTokenDto"
-                  }
+                  "$ref": "#/components/schemas/ApiTokensResponse"
                 }
               }
             }
@@ -2762,7 +3658,7 @@
         "tags": [
           "Настройки / Settings"
         ],
-        "summary": "Создать персональный API-токен",
+        "summary": "Создать API-токен с гранулярными правами",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2787,7 +3683,46 @@
         }
       }
     },
-    "/api/settings/tokens/{id}": {
+    "/api/settings/api-tokens/{id}": {
+      "put": {
+        "tags": [
+          "Настройки / Settings"
+        ],
+        "summary": "Обновить имя и права существующего API-токена",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateApiTokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiTokenDto"
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "tags": [
           "Настройки / Settings"
@@ -2807,6 +3742,40 @@
         "responses": {
           "204": {
             "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/settings/auth-policy": {
+      "get": {
+        "tags": [
+          "Настройки / Settings"
+        ],
+        "summary": "Получить режим требования API-токена по IP",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Настройки / Settings"
+        ],
+        "summary": "Сохранить режим требования API-токена по IP (синхронизируется с settings.jsonc)",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthPolicyDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
           }
         }
       }
@@ -2831,7 +3800,7 @@
           "Настройки / Settings"
         ],
         "summary": "Восстановление из резервной копии",
-        "description": "Принимает ZIP-архив бэкапа и восстанавливает базу данных и медиафайлы.",
+        "description": "Проверяет ZIP-архив и применяет восстановление при следующем запуске сервера.",
         "requestBody": {
           "content": {
             "multipart/form-data": {
@@ -2976,10 +3945,55 @@
         "tags": [
           "Настройки / Settings"
         ],
-        "summary": "Пересканировать франшизы",
+        "summary": "Найти циклы по данным в библиотеке",
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FranchiseScanResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings/franchises/relations": {
+      "get": {
+        "tags": [
+          "Настройки / Settings"
+        ],
+        "summary": "Посчитать тайтлы для фоновой проверки связей",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FranchiseRelationCount"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Настройки / Settings"
+        ],
+        "summary": "Догрузить связи из API в фоне",
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FranchiseRelationJob"
+                }
+              }
+            }
           }
         }
       }
@@ -3058,6 +4072,116 @@
           "Настройки / Settings"
         ],
         "summary": "Очистить кэш поисковых запросов",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/settings/genres/quarantine": {
+      "get": {
+        "tags": [
+          "Настройки / Settings"
+        ],
+        "summary": "Топ нераспознанных жанровых тегов (карантин)",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Настройки / Settings"
+        ],
+        "summary": "Очистить карантин жанровых тегов",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/settings/unified": {
+      "get": {
+        "tags": [
+          "Настройки / Settings"
+        ],
+        "summary": "Полный снимок настроек из settings.jsonc",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Настройки / Settings"
+        ],
+        "summary": "Заменить весь файл настроек (валидация + атомарная запись settings.jsonc)",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TsundokuSettingsConfig"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Настройки / Settings"
+        ],
+        "summary": "Обновить секции настроек или отдельные поля через application/merge-patch+json",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            },
+            "application/merge-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/settings/unified/raw": {
+      "get": {
+        "tags": [
+          "Настройки / Settings"
+        ],
+        "summary": "Выгрузить сам файл settings.jsonc (с комментариями) для переноса между устройствами",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/settings/unified/import": {
+      "post": {
+        "tags": [
+          "Настройки / Settings"
+        ],
+        "summary": "Импортировать содержимое settings.jsonc (перенос настроек с другого устройства)",
         "responses": {
           "200": {
             "description": "OK"
@@ -3186,6 +4310,41 @@
         ],
         "summary": "Дедлайны по бэклогу",
         "description": "Тайтлы с релизом в ближайшие 30 дней, к которым нужно успеть: отстающие онгоинги и сиквелы с незавершенной предыдущей частью франшизы.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/media/{id}/auto-refresh": {
+      "put": {
+        "tags": [
+          "Календарь / Calendar"
+        ],
+        "summary": "Настройка автопроверки тайтла",
+        "description": "null — адаптивный интервал, 0 — отключить, 1, 3, 7 или 10 — интервал в днях.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAutoRefreshRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -3349,6 +4508,14 @@
             ],
             "format": "double"
           },
+          "totalMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
           "totalDays": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
             "type": [
@@ -3495,6 +4662,12 @@
               "$ref": "#/components/schemas/GenreStatDto"
             }
           },
+          "topAuthors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuthorStatDto"
+            }
+          },
           "topGenresByType": {
             "type": "object",
             "additionalProperties": {
@@ -3545,6 +4718,17 @@
           }
         }
       },
+      "ApiErrorDetail": {
+        "required": [
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "detail": {
+            "type": "string"
+          }
+        }
+      },
       "ApiTokenDto": {
         "required": [
           "id",
@@ -3552,7 +4736,12 @@
           "tokenPrefix",
           "createdAt",
           "lastUsedAt",
-          "expiresAt"
+          "expiresAt",
+          "canRead",
+          "canWrite",
+          "canDelete",
+          "endpointRuleMode",
+          "endpointScopes"
         ],
         "type": "object",
         "properties": {
@@ -3583,6 +4772,88 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "canRead": {
+            "type": "boolean"
+          },
+          "canWrite": {
+            "type": "boolean"
+          },
+          "canDelete": {
+            "type": "boolean"
+          },
+          "endpointRuleMode": {
+            "type": "string"
+          },
+          "endpointScopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ApiTokensResponse": {
+        "required": [
+          "authRequirementMode",
+          "tokens"
+        ],
+        "type": "object",
+        "properties": {
+          "authRequirementMode": {
+            "type": "string"
+          },
+          "tokens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiTokenDto"
+            }
+          }
+        }
+      },
+      "AppearanceSettings": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string"
+          },
+          "theme": {
+            "type": "string"
+          },
+          "accentColor": {
+            "type": "string"
+          },
+          "appIcon": {
+            "type": "string"
+          },
+          "quotesNotesSideBySide": {
+            "type": "boolean"
+          },
+          "quotesNotesRatio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "defaultCastSize": {
+            "type": "string"
+          },
+          "defaultStaffSize": {
+            "type": "string"
+          },
+          "castSizeByCategory": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "staffSizeByCategory": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         }
       },
@@ -3597,6 +4868,43 @@
             "type": "string"
           },
           "closeAction": {
+            "type": "string"
+          },
+          "franchiseCountingMode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AuthorStatDto": {
+        "required": [
+          "author",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "AuthPolicyDto": {
+        "required": [
+          "authRequirementMode"
+        ],
+        "type": "object",
+        "properties": {
+          "authRequirementMode": {
             "type": "string"
           }
         }
@@ -3697,6 +5005,24 @@
           }
         }
       },
+      "CoverBlurStateDto": {
+        "required": [
+          "isCoverBlurred",
+          "coverBlurOverride"
+        ],
+        "type": "object",
+        "properties": {
+          "isCoverBlurred": {
+            "type": "boolean"
+          },
+          "coverBlurOverride": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
       "CreateApiTokenRequest": {
         "required": [
           "name",
@@ -3715,6 +5041,31 @@
               "string"
             ],
             "format": "int32"
+          },
+          "canRead": {
+            "type": "boolean",
+            "default": true
+          },
+          "canWrite": {
+            "type": "boolean",
+            "default": true
+          },
+          "canDelete": {
+            "type": "boolean",
+            "default": true
+          },
+          "endpointRuleMode": {
+            "type": "string",
+            "default": "all"
+          },
+          "endpointScopes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -3723,7 +5074,12 @@
           "id",
           "name",
           "tokenPrefix",
-          "rawToken"
+          "rawToken",
+          "canRead",
+          "canWrite",
+          "canDelete",
+          "endpointRuleMode",
+          "endpointScopes"
         ],
         "type": "object",
         "properties": {
@@ -3739,6 +5095,45 @@
           },
           "rawToken": {
             "type": "string"
+          },
+          "canRead": {
+            "type": "boolean"
+          },
+          "canWrite": {
+            "type": "boolean"
+          },
+          "canDelete": {
+            "type": "boolean"
+          },
+          "endpointRuleMode": {
+            "type": "string"
+          },
+          "endpointScopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CreateFranchiseRequest": {
+        "required": [
+          "mediaItemIds"
+        ],
+        "type": "object",
+        "properties": {
+          "mediaItemIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -4508,6 +5903,12 @@
         ],
         "type": "object",
         "properties": {
+          "seriesTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "externalId": {
             "type": "string"
           },
@@ -4658,6 +6059,15 @@
               "string"
             ]
           },
+          "matchScore": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
           "runtimeMinutes": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
@@ -4734,6 +6144,12 @@
             ]
           },
           "externalSource": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "externalUrl": {
             "type": [
               "null",
               "string"
@@ -5026,6 +6442,858 @@
           }
         }
       },
+      "FranchiseCountingSettingsDto": {
+        "type": "object",
+        "properties": {
+          "franchiseCountingMode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "blurredCoverSources": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "FranchiseCoverDto": {
+        "required": [
+          "mediaId",
+          "title",
+          "coverUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "mediaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "coverUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isCoverBlurred": {
+            "type": "boolean"
+          },
+          "coverBlurOverride": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "FranchiseDetailsDto": {
+        "required": [
+          "summary",
+          "customTitle",
+          "customCoverUrl",
+          "userRatingOverride",
+          "updatedAt",
+          "pooledCovers",
+          "synopses",
+          "memberProgress",
+          "progress",
+          "quotes",
+          "notes",
+          "files",
+          "staff",
+          "cast",
+          "gallery",
+          "externalRatings",
+          "members",
+          "recommendations"
+        ],
+        "type": "object",
+        "properties": {
+          "summary": {
+            "$ref": "#/components/schemas/FranchiseSummaryDto"
+          },
+          "customTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "customCoverUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "userRatingOverride": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "pooledCovers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FranchiseCoverDto"
+            }
+          },
+          "synopses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FranchiseSynopsisDto"
+            }
+          },
+          "memberProgress": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FranchiseMemberProgressDto"
+            }
+          },
+          "progress": {
+            "$ref": "#/components/schemas/FranchiseProgressDto"
+          },
+          "quotes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FranchiseQuoteDto"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FranchiseNoteDto"
+            }
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FranchiseFileDto"
+            }
+          },
+          "staff": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExternalStaffMemberDto"
+            }
+          },
+          "cast": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CastMemberDto"
+            }
+          },
+          "gallery": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FranchiseGalleryDto"
+            }
+          },
+          "externalRatings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FranchiseExternalRatingDto"
+            }
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MediaListDto"
+            }
+          },
+          "recommendations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FranchiseRecommendationDto"
+            }
+          }
+        }
+      },
+      "FranchiseExternalRatingDto": {
+        "required": [
+          "source",
+          "rating",
+          "ratedMembers"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "rating": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "ratedMembers": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "FranchiseFileDto": {
+        "required": [
+          "mediaId",
+          "memberTitle",
+          "file"
+        ],
+        "type": "object",
+        "properties": {
+          "mediaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberTitle": {
+            "type": "string"
+          },
+          "file": {
+            "$ref": "#/components/schemas/MediaAttachmentDto"
+          }
+        }
+      },
+      "FranchiseGalleryDto": {
+        "required": [
+          "mediaId",
+          "memberTitle",
+          "image"
+        ],
+        "type": "object",
+        "properties": {
+          "mediaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberTitle": {
+            "type": "string"
+          },
+          "image": {
+            "$ref": "#/components/schemas/MediaGalleryItemDto"
+          }
+        }
+      },
+      "FranchiseIdDto": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "FranchiseMemberProgressDto": {
+        "required": [
+          "mediaId",
+          "title",
+          "orderIndex",
+          "completionStatus",
+          "currentProgress",
+          "totalProgress",
+          "userRating",
+          "coverUrl",
+          "timeSpentMinutes",
+          "progressUnit",
+          "externalRatings"
+        ],
+        "type": "object",
+        "properties": {
+          "mediaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "orderIndex": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "completionStatus": {
+            "$ref": "#/components/schemas/MediaStatus"
+          },
+          "currentProgress": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "totalProgress": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "userRating": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "coverUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "timeSpentMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "progressUnit": {
+            "type": "string"
+          },
+          "externalRatings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FranchiseExternalRatingDto"
+            }
+          },
+          "isCoverBlurred": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FranchiseNoteDto": {
+        "required": [
+          "mediaId",
+          "memberTitle",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "mediaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberTitle": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      },
+      "FranchiseProgressDto": {
+        "required": [
+          "completedMembers",
+          "totalMembers",
+          "sumCurrent",
+          "sumTotal",
+          "totalTimeMinutes"
+        ],
+        "type": "object",
+        "properties": {
+          "completedMembers": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "totalMembers": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "sumCurrent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "sumTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "totalTimeMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "FranchiseQuoteDto": {
+        "required": [
+          "mediaId",
+          "memberTitle",
+          "quote"
+        ],
+        "type": "object",
+        "properties": {
+          "mediaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberTitle": {
+            "type": "string"
+          },
+          "quote": {
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        }
+      },
+      "FranchiseRecommendationDto": {
+        "required": [
+          "mediaId",
+          "title",
+          "coverUrl",
+          "matchConfidence",
+          "evidenceSummary"
+        ],
+        "type": "object",
+        "properties": {
+          "mediaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "coverUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "matchConfidence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "evidenceSummary": {
+            "type": "string"
+          },
+          "isCoverBlurred": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FranchiseRelationCount": {
+        "required": [
+          "uncheckedCount"
+        ],
+        "type": "object",
+        "properties": {
+          "uncheckedCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "FranchiseRelationJob": {
+        "required": [
+          "jobId",
+          "uncheckedCount"
+        ],
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "uncheckedCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "FranchiseScanResult": {
+        "required": [
+          "scannedCount",
+          "suggestionsCreated",
+          "relationsUpdated"
+        ],
+        "type": "object",
+        "properties": {
+          "scannedCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "suggestionsCreated": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "relationsUpdated": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "FranchiseSuggestionDto": {
+        "required": [
+          "id",
+          "targetFranchiseId",
+          "mediaType",
+          "memberItemIds",
+          "matchConfidence",
+          "evidenceSummary",
+          "status",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetFranchiseId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "mediaType": {
+            "type": "string"
+          },
+          "memberItemIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "matchConfidence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "evidenceSummary": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "memberTitles": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "FranchiseSuggestionsDto": {
+        "required": [
+          "suggestions",
+          "pendingCount",
+          "clarificationCount"
+        ],
+        "type": "object",
+        "properties": {
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FranchiseSuggestionDto"
+            }
+          },
+          "pendingCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "clarificationCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "FranchiseSummaryDto": {
+        "required": [
+          "franchiseId",
+          "title",
+          "mediaType",
+          "memberCount",
+          "coverUrl",
+          "coverUrls",
+          "primaryCoverMediaId",
+          "startedAt",
+          "completedAt",
+          "sortActivityDate",
+          "completionStatus",
+          "releaseStatus",
+          "genres",
+          "formats",
+          "authors",
+          "totalChapters",
+          "totalPages",
+          "totalEpisodes",
+          "sumCurrent",
+          "sumTotal",
+          "userRating"
+        ],
+        "type": "object",
+        "properties": {
+          "franchiseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "mediaType": {
+            "type": "string"
+          },
+          "memberCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "coverUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "coverUrls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "primaryCoverMediaId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "sortActivityDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completionStatus": {
+            "$ref": "#/components/schemas/MediaStatus"
+          },
+          "releaseStatus": {
+            "type": "string"
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "formats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "authors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "totalChapters": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "totalPages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "totalEpisodes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "sumCurrent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "sumTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "userRating": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "isGroup": {
+            "type": "boolean"
+          },
+          "isCoverBlurred": {
+            "type": "boolean"
+          },
+          "coverMediaId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "FranchiseSynopsisDto": {
+        "required": [
+          "mediaId",
+          "title",
+          "orderIndex",
+          "synopsis"
+        ],
+        "type": "object",
+        "properties": {
+          "mediaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "orderIndex": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "synopsis": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "GameAchievementItem": {
         "required": [
           "name",
@@ -5054,6 +7322,15 @@
               "null",
               "string"
             ]
+          },
+          "globalPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         }
       },
@@ -5334,6 +7611,396 @@
         "type": "string",
         "format": "binary"
       },
+      "ImportCommitRequest": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ParsedMediaItemDto"
+            }
+          },
+          "skipDuplicates": {
+            "type": "boolean",
+            "default": true
+          },
+          "targetListId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "newListName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createCustomLists": {
+            "type": "boolean",
+            "default": false
+          },
+          "customFolderStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MediaStatus"
+              }
+            ]
+          },
+          "customFolderConfigs": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "totalPreviewCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "skippedItems": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ParsedMediaItemDto"
+            }
+          },
+          "steamId64": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "steamApiKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "syncSteamPlayer": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "ImportPreviewResponseDto": {
+        "required": [
+          "provider",
+          "items",
+          "totalCount",
+          "newCount",
+          "existingCount",
+          "countsByList",
+          "countsBySite"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ParsedMediaItemDto"
+            }
+          },
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "newCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "existingCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "countsByList": {
+            "type": "object",
+            "additionalProperties": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          "countsBySite": {
+            "type": "object",
+            "additionalProperties": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          "dumpUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dumpFileName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "probableDuplicateCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "steamId64": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ImportResultDto": {
+        "required": [
+          "totalFound",
+          "importedCount",
+          "skippedDuplicates",
+          "targetListId",
+          "targetListName"
+        ],
+        "type": "object",
+        "properties": {
+          "totalFound": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "importedCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "skippedDuplicates": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "targetListId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "targetListName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "skippedTitles": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "dumpUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dumpFileName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mergedCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "clarificationCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ImportResultItemDto"
+            }
+          }
+        }
+      },
+      "ImportResultItemDto": {
+        "required": [
+          "mediaItemId",
+          "title",
+          "type",
+          "resultKind"
+        ],
+        "type": "object",
+        "properties": {
+          "mediaItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "resultKind": {
+            "type": "string"
+          },
+          "coverUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "author": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceListName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "matchedLibraryItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "matchedLibraryTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "matchPercentage": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "JsonElement": { },
+      "LibraryViewSettings": {
+        "type": "object",
+        "properties": {
+          "defaultSort": {
+            "type": "string"
+          },
+          "sortDescending": {
+            "type": "boolean"
+          },
+          "defaultGroupBy": {
+            "type": "string"
+          },
+          "homeClampRows": {
+            "type": "boolean"
+          },
+          "sortPriorities": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SortPriorityRuleSetting"
+            }
+          },
+          "statusGroupOrder": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "LinkedSourceDto": {
         "required": [
           "source",
@@ -5424,13 +8091,13 @@
         }
       },
       "MangaLibProfileRequest": {
-        "required": [
-          "profileUrlOrId"
-        ],
         "type": "object",
         "properties": {
           "profileUrlOrId": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "siteIds": {
             "type": [
@@ -5871,6 +8538,36 @@
           "title": {
             "type": "string"
           },
+          "matchedAlternativeTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "searchTitles": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "searchSources": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "searchSynopsis": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "status": {
             "$ref": "#/components/schemas/MediaStatus"
           },
@@ -5894,6 +8591,13 @@
             "format": "date-time"
           },
           "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "steamLastPlayedAt": {
             "type": [
               "null",
               "string"
@@ -5972,6 +8676,22 @@
               "string"
             ]
           },
+          "isCoverBlurred": {
+            "type": "boolean"
+          },
+          "coverBlurOverride": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "coverMediaId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -5993,6 +8713,12 @@
               "string"
             ]
           },
+          "franchiseTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "franchiseOrder": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
@@ -6001,6 +8727,98 @@
               "string"
             ],
             "format": "int32"
+          },
+          "isGroup": {
+            "type": "boolean"
+          },
+          "memberCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "memberStatusCounts": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          "coverUrls": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "completionSortDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "sortActivityDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "userRating": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "userRatingOverride": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "sumCurrent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "sumTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
           },
           "platform": {
             "type": [
@@ -6165,6 +8983,15 @@
           "autoRefreshIntervalDays": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "autoRefreshOverrideDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
               "integer",
               "string"
             ],
@@ -6245,6 +9072,37 @@
           }
         }
       },
+      "MediaDetailSettings": {
+        "type": "object",
+        "properties": {
+          "voiceFavorites": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "customVoiceOptions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "autoRefreshIntervalDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "MediaGalleryItemDto": {
         "required": [
           "id",
@@ -6297,6 +9155,36 @@
           "title": {
             "type": "string"
           },
+          "matchedAlternativeTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "searchTitles": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "searchSources": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "searchSynopsis": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "status": {
             "$ref": "#/components/schemas/MediaStatus"
           },
@@ -6320,6 +9208,13 @@
             "format": "date-time"
           },
           "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "steamLastPlayedAt": {
             "type": [
               "null",
               "string"
@@ -6398,6 +9293,22 @@
               "string"
             ]
           },
+          "isCoverBlurred": {
+            "type": "boolean"
+          },
+          "coverBlurOverride": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "coverMediaId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -6419,6 +9330,12 @@
               "string"
             ]
           },
+          "franchiseTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "franchiseOrder": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
@@ -6427,6 +9344,98 @@
               "string"
             ],
             "format": "int32"
+          },
+          "isGroup": {
+            "type": "boolean"
+          },
+          "memberCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "memberStatusCounts": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          "coverUrls": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "completionSortDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "sortActivityDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "userRating": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "userRatingOverride": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "sumCurrent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "sumTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
           },
           "platform": {
             "type": [
@@ -6591,6 +9600,15 @@
           "autoRefreshIntervalDays": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "autoRefreshOverrideDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
               "integer",
               "string"
             ],
@@ -6706,6 +9724,22 @@
             ],
             "format": "int32"
           },
+          "onHoldItems": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "droppedItems": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
           "totalHoursPlayed": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
@@ -6787,6 +9821,530 @@
           }
         }
       },
+      "NetworkSettings": {
+        "type": "object",
+        "properties": {
+          "proxyEnabled": {
+            "type": "boolean"
+          },
+          "proxyUrl": {
+            "type": "string"
+          },
+          "proxyUsername": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "proxiedSources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "authRequirementMode": {
+            "type": "string"
+          }
+        }
+      },
+      "ParsedMediaItemDto": {
+        "required": [
+          "title",
+          "type",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MediaStatus"
+          },
+          "score": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "currentProgress": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "author": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "releaseYear": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "watchedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "externalId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "externalSource": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "coverUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "genres": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "releaseDate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "endDate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "releaseStatus": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "romajiTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "originalTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rating": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "ratingVotes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "studio": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "director": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "durationMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "platform": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currentVolumes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "totalVolumes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "folderName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isCustomFolder": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "previewId": {
+            "type": "string",
+            "default": ""
+          },
+          "sourceProvider": {
+            "type": "string",
+            "default": ""
+          },
+          "sourceSiteName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceListName": {
+            "type": "string",
+            "default": ""
+          },
+          "isExistingInLibrary": {
+            "type": "boolean",
+            "default": false
+          },
+          "alternativeTitles": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "malId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "externalUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "duplicateStatus": {
+            "type": "string",
+            "default": "NoMatch"
+          },
+          "matchedLibraryItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "matchedLibraryTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "matchedLibraryOriginalTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "matchedLibraryAuthor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "matchedLibraryReleaseYear": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "matchedLibraryTotalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "matchedLibraryScore": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "duplicateMatchReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "duplicateConfidence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "resolutionAction": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "playtimeMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "steamLastPlayedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PromotedSubcategory": {
+        "required": [
+          "id",
+          "label",
+          "icon",
+          "parentType",
+          "matchKind",
+          "matchValue"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "parentType": {
+            "type": "string"
+          },
+          "matchKind": {
+            "type": "string"
+          },
+          "matchValue": {
+            "type": "string"
+          }
+        }
+      },
+      "ProviderImportPreset": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string"
+          },
+          "lastUsername": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "selectedLists": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "selectedSites": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skipDuplicates": {
+            "type": "boolean"
+          },
+          "addToList": {
+            "type": "boolean"
+          },
+          "targetListId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "includeCustomFolders": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "syncAchievements": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "skipShortSessions": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
       "RadarAxisDto": {
         "required": [
           "genre",
@@ -6813,6 +10371,67 @@
               "string"
             ],
             "format": "double"
+          }
+        }
+      },
+      "ReadingAndPaceSettings": {
+        "type": "object",
+        "properties": {
+          "bookMinutesPerPage": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "mangaMinutesPerChapter": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "novelMinutesPerChapter": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "comicsMinutesPerChapter": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "defaultEpisodePace": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "defaultChapterPace": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "defaultPagePace": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -6881,6 +10500,21 @@
           "keepApiKeys": {
             "type": "boolean",
             "default": true
+          },
+          "mediaType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expectedCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -6925,6 +10559,59 @@
           }
         }
       },
+      "SaveNavigationCategoriesCommand": {
+        "required": [
+          "categories"
+        ],
+        "type": "object",
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromotedSubcategory"
+            }
+          }
+        }
+      },
+      "SaveProxySettingsCommand": {
+        "required": [
+          "enabled",
+          "proxyUrl",
+          "username",
+          "password",
+          "proxiedSources"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "proxyUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "username": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "proxiedSources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "SaveSourceKeyResponse": {
         "required": [
           "success",
@@ -6944,6 +10631,72 @@
               "null",
               "string"
             ]
+          },
+          "userId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "SearchAliasSetting": {
+        "required": [
+          "alias",
+          "target"
+        ],
+        "type": "object",
+        "properties": {
+          "alias": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          }
+        }
+      },
+      "SetAutoRefreshRequest": {
+        "required": [
+          "intervalDays"
+        ],
+        "type": "object",
+        "properties": {
+          "intervalDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "SetCoverBlurRequest": {
+        "type": "object",
+        "properties": {
+          "isCoverBlurred": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "SortPriorityRuleSetting": {
+        "type": "object",
+        "properties": {
+          "criterion": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "direction": {
+            "type": "string"
           }
         }
       },
@@ -6976,6 +10729,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -7033,6 +10792,76 @@
           "isScraper": {
             "type": "boolean",
             "default": false
+          },
+          "isProxied": {
+            "type": "boolean",
+            "default": false
+          },
+          "hasSession": {
+            "type": "boolean",
+            "default": false
+          },
+          "maskedSession": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "userId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "SourcesAndSearchSettings": {
+        "type": "object",
+        "properties": {
+          "categoryOrder": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "promotedSubcategories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromotedSubcategory"
+            }
+          },
+          "enabledSources": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "boolean"
+            }
+          },
+          "sourcePriorities": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "searchAliases": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SearchAliasSetting"
+            }
+          },
+          "autoExternalSearch": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -7085,7 +10914,7 @@
           },
           "syncAchievements": {
             "type": "boolean",
-            "default": false
+            "default": true
           }
         }
       },
@@ -7108,6 +10937,20 @@
           },
           "migrateExistingData": {
             "type": "boolean"
+          }
+        }
+      },
+      "StorageSettings": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string"
+          },
+          "customPath": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -7221,6 +11064,49 @@
           }
         }
       },
+      "TestProxyCommand": {
+        "required": [
+          "proxyUrl",
+          "username",
+          "password",
+          "useStoredPassword"
+        ],
+        "type": "object",
+        "properties": {
+          "proxyUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "username": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "useStoredPassword": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ToggleSourceProxyRequest": {
+        "required": [
+          "proxied"
+        ],
+        "type": "object",
+        "properties": {
+          "proxied": {
+            "type": "boolean"
+          }
+        }
+      },
       "ToggleSourceRequest": {
         "required": [
           "enabled"
@@ -7273,6 +11159,44 @@
         "properties": {
           "translatedText": {
             "type": "string"
+          }
+        }
+      },
+      "TsundokuSettingsConfig": {
+        "type": "object",
+        "properties": {
+          "$schema": {
+            "type": "string"
+          },
+          "window": {
+            "$ref": "#/components/schemas/WindowSettings"
+          },
+          "appearance": {
+            "$ref": "#/components/schemas/AppearanceSettings"
+          },
+          "storage": {
+            "$ref": "#/components/schemas/StorageSettings"
+          },
+          "network": {
+            "$ref": "#/components/schemas/NetworkSettings"
+          },
+          "sourcesAndSearch": {
+            "$ref": "#/components/schemas/SourcesAndSearchSettings"
+          },
+          "importPresets": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProviderImportPreset"
+            }
+          },
+          "readingAndPace": {
+            "$ref": "#/components/schemas/ReadingAndPaceSettings"
+          },
+          "mediaDetail": {
+            "$ref": "#/components/schemas/MediaDetailSettings"
+          },
+          "libraryView": {
+            "$ref": "#/components/schemas/LibraryViewSettings"
           }
         }
       },
@@ -7359,6 +11283,150 @@
           "tvShowId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "UpdateApiTokenRequest": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "canRead": {
+            "type": "boolean",
+            "default": true
+          },
+          "canWrite": {
+            "type": "boolean",
+            "default": true
+          },
+          "canDelete": {
+            "type": "boolean",
+            "default": true
+          },
+          "endpointRuleMode": {
+            "type": "string",
+            "default": "all"
+          },
+          "endpointScopes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "UpdateFranchiseRequest": {
+        "type": "object",
+        "properties": {
+          "customTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "primaryCoverMediaId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "customCoverUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "userRatingOverride": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "memberIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "addMemberIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "removeMemberIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "UpdateInstallProgressDto": {
+        "required": [
+          "stage",
+          "bytesReceived",
+          "totalBytes",
+          "percent"
+        ],
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string"
+          },
+          "bytesReceived": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "totalBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "percent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "errorMessage": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -7728,6 +11796,12 @@
               "string"
             ],
             "format": "int32"
+          },
+          "bookUnit": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -7769,6 +11843,51 @@
             ]
           }
         }
+      },
+      "WindowSettings": {
+        "type": "object",
+        "properties": {
+          "width": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "height": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "x": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "y": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "isMaximized": {
+            "type": "boolean"
+          },
+          "closeBehavior": {
+            "type": "string"
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -7801,6 +11920,9 @@
     },
     {
       "name": "История / History"
+    },
+    {
+      "name": "Franchises"
     },
     {
       "name": "Коллекции / Lists"

@@ -68,15 +68,79 @@ public class OpenApiDocumentTests : IClassFixture<CustomWebApplicationFactory>
         document.Components!.Schemas!.Should().NotBeEmpty();
         document.Components.Schemas.Should().ContainKey("CreateMediaRequest");
 
-        var specVersion = _factory.Services.GetRequiredService<IOptions<OpenApiOptions>>().Value.OpenApiVersion;
-        using var textWriter = new StringWriter();
-        var jsonWriter = new OpenApiJsonWriter(textWriter);
-        document.SerializeAs(specVersion, jsonWriter);
-
-        using var parsed = JsonDocument.Parse(textWriter.ToString());
+        using var parsed = Serialize(document);
         parsed.RootElement.TryGetProperty("openapi", out var version).Should().BeTrue();
         version.GetString().Should().StartWith("3.").And.NotBeNullOrEmpty();
         document.Info.Version.Should().Be(AppVersion.Current);
+    }
+
+    [Theory]
+    [InlineData("/api/media/import/preview", "post", "200", "ImportPreviewResponseDto")]
+    [InlineData("/api/media/import/commit", "post", "200", "ImportResultDto")]
+    [InlineData("/api/media/import/file", "post", "200", "ImportResultDto")]
+    [InlineData("/api/system/updates/progress", "get", "200", "UpdateInstallProgressDto")]
+    [InlineData("/api/system/updates/apply", "post", "202", null)]
+    public async Task Import_and_update_operations_document_method_response_and_token_policy(
+        string path, string method, string status, string? responseSchema)
+    {
+        using var parsed = Serialize(await GetDocumentAsync());
+        var operation = parsed.RootElement.GetProperty("paths").GetProperty(path).GetProperty(method);
+        var responses = operation.GetProperty("responses");
+        var success = responses.GetProperty(status);
+        if (responseSchema is null)
+        {
+            success.TryGetProperty("content", out _).Should().BeFalse();
+            responses.TryGetProperty("200", out _).Should().BeFalse();
+            operation.GetProperty("description").GetString().Should().Contain("unrestricted administrator token");
+        }
+        else
+        {
+            AssertSchema(success, "application/json", responseSchema);
+        }
+
+        if (path.StartsWith("/api/media/import/", StringComparison.Ordinal))
+        {
+            AssertSchema(responses.GetProperty("400"), "application/json", "ApiErrorDetail");
+            responses.TryGetProperty("429", out _).Should().BeTrue();
+        }
+
+        AssertSchema(responses.GetProperty("401"), "application/problem+json", "ProblemDetails");
+        AssertSchema(responses.GetProperty("403"), "application/problem+json", "ProblemDetails");
+        var alternatives = operation.GetProperty("security").EnumerateArray()
+            .Select(requirement => requirement.EnumerateObject().Select(scheme => scheme.Name).ToArray())
+            .ToArray();
+        alternatives.Should().HaveCount(3);
+        alternatives.Should().Contain(alternative => alternative.Length == 0);
+        alternatives.Should().Contain(alternative => alternative.Length == 1 && alternative[0] == "Bearer");
+        alternatives.Should().Contain(alternative => alternative.Length == 1 && alternative[0] == "ApiKey");
+        operation.GetProperty("description").GetString().Should().Contain("Network authentication policy");
+    }
+
+    [Theory]
+    [InlineData("ImportPreviewResponseDto", "items", "provider", "totalCount", "newCount", "existingCount")]
+    [InlineData("ImportResultDto", "items", "totalFound", "importedCount", "skippedDuplicates", "mergedCount")]
+    [InlineData("UpdateInstallProgressDto", "stage", "bytesReceived", "totalBytes", "percent", "errorMessage")]
+    public async Task Import_and_update_response_schemas_expose_the_public_fields(string schema, params string[] fields)
+    {
+        using var parsed = Serialize(await GetDocumentAsync());
+        var properties = parsed.RootElement.GetProperty("components").GetProperty("schemas")
+            .GetProperty(schema).GetProperty("properties");
+        properties.EnumerateObject().Select(property => property.Name).Should().Contain(fields);
+    }
+
+    private static void AssertSchema(JsonElement response, string contentType, string schema)
+    {
+        var reference = response.GetProperty("content").GetProperty(contentType)
+            .GetProperty("schema").GetProperty("$ref");
+        reference.GetString().Should().Be($"#/components/schemas/{schema}");
+    }
+
+    private JsonDocument Serialize(OpenApiDocument document)
+    {
+        var specVersion = _factory.Services.GetRequiredService<IOptions<OpenApiOptions>>().Value.OpenApiVersion;
+        using var textWriter = new StringWriter();
+        document.SerializeAs(specVersion, new OpenApiJsonWriter(textWriter));
+        return JsonDocument.Parse(textWriter.ToString());
     }
 
     private async Task<OpenApiDocument> GetDocumentAsync()

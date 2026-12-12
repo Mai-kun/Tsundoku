@@ -10,6 +10,7 @@ using MediaTracker.Server.Infrastructure.ExternalApis.Common.Proxy;
 using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Infrastructure.Security;
 using MediaTracker.Server.Infrastructure.Storage;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -435,6 +436,10 @@ public class SettingsJsoncTests : IDisposable
         }
 
         store.Current.LibraryView.DefaultGroupBy.Should().Be("type");
+
+        // The watcher publishes the snapshot before synchronizing SQLite. Wait for
+        // the serialized reload only after asserting that the watcher did publish it.
+        (await store.ReloadFromDiskAsync()).IsSuccess.Should().BeTrue();
     }
 
     [Fact]
@@ -558,7 +563,11 @@ public class SettingsJsoncTests : IDisposable
         var dataDir = Path.Combine(root, "data");
         Directory.CreateDirectory(appDir);
         Directory.CreateDirectory(dataDir);
-        var connectionString = $"Data Source={Path.Combine(dataDir, "tracker.db")}";
+        var connectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(dataDir, "tracker.db"),
+            Pooling = false,
+        }.ToString();
 
         // Legacy-ключи, из которых мигрирует settings.jsonc при первом старте.
         using (var db = new AppDbContext(connectionString))
@@ -624,16 +633,9 @@ public class SettingsJsoncTests : IDisposable
 
     public void Dispose()
     {
-        try
+        if (Directory.Exists(_root))
         {
-            if (Directory.Exists(_root))
-            {
-                Directory.Delete(_root, recursive: true);
-            }
-        }
-        catch
-        {
-            // Файлы ещё могут быть подхвачены вотчером соседнего теста — не роняем прогон.
+            Directory.Delete(_root, recursive: true);
         }
     }
 }

@@ -108,6 +108,7 @@ public class ImportRedesignTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
+    [Trait("Category", "LiveExternal")]
     public async Task AniListPreview_For4svfox_ReturnsRealListsWithoutError()
     {
         var res = await _client.PostAsJsonAsync("/api/media/import/preview", new ImportPreviewRequest(

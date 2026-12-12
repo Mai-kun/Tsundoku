@@ -84,9 +84,7 @@ public sealed class SearchCacheServiceTests : IDisposable
     public async Task TryGet_ExpiredEntry_ReturnsNullAndDeletesRow()
     {
         var key = SearchCacheService.BuildKey("all", "game", "portal");
-        await _service.SetAsync(key, SampleResults("Portal"), ttl: TimeSpan.FromMilliseconds(50));
-
-        await Task.Delay(120);
+        await _service.SetAsync(key, SampleResults("Portal"), ttl: TimeSpan.FromMinutes(-1));
 
         var cached = await _service.TryGetAsync(key);
         cached.Should().BeNull();
@@ -103,8 +101,7 @@ public sealed class SearchCacheServiceTests : IDisposable
 
         // Insert a row that is already past its expiry, exactly as a previous run would leave it.
         var staleKey = SearchCacheService.BuildKey("all", "movie", "stale");
-        await _service.SetAsync(staleKey, SampleResults("Stale"), ttl: TimeSpan.FromMilliseconds(50));
-        await Task.Delay(120);
+        await _service.SetAsync(staleKey, SampleResults("Stale"), ttl: TimeSpan.FromMinutes(-1));
 
         await _service.RemoveExpiredAsync();
 

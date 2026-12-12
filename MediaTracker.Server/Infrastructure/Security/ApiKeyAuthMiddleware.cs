@@ -30,7 +30,18 @@ public sealed class ApiKeyAuthMiddleware(RequestDelegate next)
         }
 
         var settings = context.RequestServices.GetService<IUnifiedSettingsService>();
-        var authMode = AuthRequirementModes.NormalizeOrDefault(settings?.Current?.Network?.AuthRequirementMode);
+        var authMode = context.RequestServices.GetService<RemoteIngressPolicy>()?.IsPublicRequest(context) == true
+            ? AuthRequirementModes.Always
+            : AuthRequirementModes.NormalizeOrDefault(settings?.Current?.Network?.AuthRequirementMode);
+        var (isLoopback, _) = ClassifyClientNetwork(context);
+        var isLocalDesktop = isLoopback && IsLoopbackHost(context.Request.Host.Host);
+
+        if (ApiEndpointScopes.RequiresLocalDesktop(path) && !isLocalDesktop)
+        {
+            await ReturnProblemAsync(context, StatusCodes.Status403Forbidden, "Forbidden",
+                "This endpoint requires a local desktop connection.");
+            return;
+        }
 
         var authHeader = context.Request.Headers.Authorization.ToString();
         var apiKeyHeader = context.Request.Headers["X-Api-Key"].ToString();
@@ -39,7 +50,8 @@ public sealed class ApiKeyAuthMiddleware(RequestDelegate next)
 
         if (!hasAuthHeader)
         {
-            if (IsTokenRequired(context, authMode))
+            if (IsTokenRequired(context, authMode) || (isLoopback && !isLocalDesktop) ||
+                (!isLocalDesktop && ApiEndpointScopes.RequiresAdministrator(path)))
             {
                 await ReturnProblemAsync(
                     context,
@@ -137,7 +149,8 @@ public sealed class ApiKeyAuthMiddleware(RequestDelegate next)
         // The framework populates RemoteIpAddress for explicitly trusted proxies.
         // Leftover forwarding headers must never grant the caller a more trusted identity.
         if (context.Request.Headers.ContainsKey("X-Forwarded-For")
-            || context.Request.Headers.ContainsKey("X-Real-IP"))
+            || context.Request.Headers.ContainsKey("X-Real-IP")
+            || context.Request.Headers.ContainsKey("Forwarded"))
         {
             return (false, false);
         }
@@ -150,6 +163,13 @@ public sealed class ApiKeyAuthMiddleware(RequestDelegate next)
         address is not null && address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
 
     private static bool IsLoopbackAddress(IPAddress address) => IPAddress.IsLoopback(address);
+
+    internal static bool IsLocalDesktopRequest(HttpContext context) =>
+        ClassifyClientNetwork(context).IsLoopback && IsLoopbackHost(context.Request.Host.Host);
+
+    private static bool IsLoopbackHost(string host) =>
+        host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
+        (IPAddress.TryParse(host, out var address) && IsLoopbackAddress(NormalizeIp(address)!));
 
     private static bool IsPrivateOrLanAddress(IPAddress address)
     {

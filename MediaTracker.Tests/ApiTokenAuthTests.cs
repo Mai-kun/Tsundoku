@@ -337,7 +337,7 @@ public class ApiTokenAuthTests : IClassFixture<IsolatedAuthWebApplicationFactory
             Name: "Counts", ExpiresInDays: null, CanRead: true, CanWrite: true,
             EndpointRuleMode: "allow_list", EndpointScopes: [counts, "media"]));
         var resetToken = await CreateTokenAsync(new CreateApiTokenRequest(
-            Name: "Reset", ExpiresInDays: null, CanRead: true, CanWrite: true,
+            Name: "Reset", ExpiresInDays: null, CanRead: true, CanWrite: true, CanDelete: true,
             EndpointRuleMode: "allow_list", EndpointScopes: [reset]));
         var staleCounts = new Dictionary<string, int> { ["game"] = int.MaxValue, ["book"] = int.MaxValue };
 

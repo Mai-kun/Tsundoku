@@ -334,6 +334,9 @@ try
 
     builder.Services.AddProblemDetails();
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+    var remoteHost = Environment.GetEnvironmentVariable("TSUNDOKU_REMOTE_HTTPS_HOST");
+    var remoteIngress = string.IsNullOrWhiteSpace(remoteHost) ? null : new RemoteIngressPolicy(remoteHost);
+    if (remoteIngress is not null) builder.Services.AddSingleton(remoteIngress);
 
     builder.Services.AddResponseCompression(options =>
     {
@@ -471,6 +474,19 @@ try
             forwarded.KnownProxies.Add(address);
         }
         app.UseForwardedHeaders(forwarded);
+    }
+
+    if (remoteIngress is not null)
+    {
+        app.Use(async (context, next) =>
+        {
+            if (remoteIngress.Allows(context))
+            {
+                await next(context);
+                return;
+            }
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        });
     }
 
     if (allowedOrigins.Length > 0)

@@ -58,6 +58,27 @@ public sealed class OperationalBudgetTests
         await excessive.Should().ThrowAsync<HttpRequestException>();
     }
 
+    [Fact]
+    public void RemoteIngressOnlyAcceptsHttpsOnTheConfiguredHostOrDirectLocalBootstrap()
+    {
+        var policy = new RemoteIngressPolicy("library.example.test");
+        var request = new DefaultHttpContext();
+        request.Connection.RemoteIpAddress = IPAddress.Parse("192.0.2.10");
+        request.Request.Host = new HostString("library.example.test");
+        request.Request.Scheme = "http";
+        policy.Allows(request).Should().BeFalse();
+        request.Request.Scheme = "https";
+        policy.Allows(request).Should().BeTrue();
+        request.Request.Host = new HostString("different.example.test");
+        policy.Allows(request).Should().BeFalse();
+        request.Request.Host = new HostString("localhost");
+        request.Connection.RemoteIpAddress = IPAddress.Loopback;
+        request.Request.Scheme = "http";
+        policy.Allows(request).Should().BeTrue();
+        request.Request.Headers["Forwarded"] = "for=192.0.2.10";
+        policy.Allows(request).Should().BeFalse();
+    }
+
     private sealed class ResponseHandler : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>

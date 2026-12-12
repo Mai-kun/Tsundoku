@@ -76,6 +76,30 @@ public sealed class TrustBoundaryTests
     }
 
     [Fact]
+    public void UnrestrictedAdministratorPermissionCannotBeDelegatedByAWriteToken()
+    {
+        var token = new ApiToken
+        {
+            Name = "Fixture",
+            TokenPrefix = "fixture",
+            TokenHash = "fixture",
+            CanRead = true,
+            CanWrite = true,
+            CanDelete = false,
+            EndpointRuleMode = "all",
+        };
+        ApiEndpointScopes.IsTokenAllowed(token, "POST", "/api/settings/tokens", out _).Should().BeFalse();
+        ApiEndpointScopes.IsTokenAllowed(token, "GET", "/api/settings/backup/export", out _).Should().BeFalse();
+        ApiEndpointScopes.IsTokenAllowed(token, "POST", "/api/settings/reset/selected-categories", out _).Should().BeFalse();
+        ApiEndpointScopes.IsTokenAllowed(token, "POST", "/api/media", out _).Should().BeTrue();
+        token.CanDelete = true;
+        ApiEndpointScopes.IsTokenAllowed(token, "POST", "/api/settings/tokens", out _).Should().BeTrue();
+        token.EndpointRuleMode = "allow_list";
+        token.EndpointScopesJson = "[\"settings\"]";
+        ApiEndpointScopes.IsTokenAllowed(token, "POST", "/api/settings/tokens", out _).Should().BeFalse();
+    }
+
+    [Fact]
     public void KeyLoadFailurePreservesTheExistingKeyFile()
     {
         using var directory = new TestDirectory();

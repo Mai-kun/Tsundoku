@@ -57,7 +57,28 @@ public static class ApiEndpointScopes
         "/api/settings/tokens",
         "/api/settings/auth-policy",
         "/api/settings/unified",
+        "/api/settings/backup",
+        "/api/settings/storage",
+        "/api/settings/proxy",
+        "/api/settings/update/apply",
+        "/api/system/updates/apply",
+        "/api/system/shutdown",
+        "/api/logs/latest",
+        "/api/logs/telemetry",
     ];
+
+    internal static bool RequiresAdministrator(string path) =>
+        PrivilegedSettingsPrefixes.Any(prefix => MatchesPrefix(path, prefix)) ||
+        (MatchesPrefix(path, "/api/settings/sources") && path.TrimEnd('/').EndsWith("/key", StringComparison.OrdinalIgnoreCase));
+
+    internal static bool RequiresLocalDesktop(string path) =>
+        MatchesPrefix(path, "/api/system/open-ui") || MatchesPrefix(path, "/api/system/open-logs") ||
+        MatchesPrefix(path, "/api/system/open-data-dir") || MatchesPrefix(path, "/api/system/reveal-in-explorer") ||
+        (MatchesPrefix(path, "/api/media") && path.Contains("/files/", StringComparison.OrdinalIgnoreCase) &&
+            path.TrimEnd('/').EndsWith("/open", StringComparison.OrdinalIgnoreCase)) ||
+        (MatchesPrefix(path, "/api/settings/sources") &&
+            (path.TrimEnd('/').EndsWith("/detect-token", StringComparison.OrdinalIgnoreCase) ||
+             path.TrimEnd('/').EndsWith("/open-login", StringComparison.OrdinalIgnoreCase)));
 
     public static (List<string> Normalized, string? Error) NormalizeScopes(IEnumerable<string>? scopes)
     {
@@ -164,24 +185,20 @@ public static class ApiEndpointScopes
         var ruleMode = EndpointRuleModes.NormalizeOrDefault(token.EndpointRuleMode);
         var scopes = ParseScopes(token.EndpointScopesJson);
 
-        // Prevent privilege escalation: only tokens with full write access to 'settings' can manage tokens/auth/unified config.
-        if (PrivilegedSettingsPrefixes.Any(prefix => MatchesPrefix(path, prefix)))
+        // A delegated token must not mint a more powerful token or replace its own policy.
+        if (RequiresAdministrator(path) &&
+            (!token.CanRead || !token.CanWrite || !token.CanDelete || ruleMode != EndpointRuleModes.All))
         {
-            var hasSettingsAccess = ruleMode switch
-            {
-                EndpointRuleModes.All => true,
-                EndpointRuleModes.AllowList => scopes.Any(s => string.Equals(s, "settings", StringComparison.OrdinalIgnoreCase)),
-                EndpointRuleModes.DenyList => !scopes.Any(s =>
-                    string.Equals(s, "settings", StringComparison.OrdinalIgnoreCase)
-                    || PrivilegedSettingsPrefixes.Any(p => MatchesPrefix(p, s))),
-                _ => false,
-            };
+            denialReason = "This endpoint requires an unrestricted administrator token.";
+            return false;
+        }
 
-            if (!token.CanWrite || !hasSettingsAccess)
-            {
-                denialReason = "Token requires full write access to 'settings' scope for token and security policy management.";
-                return false;
-            }
+        if (HttpMethods.IsPost(httpMethod) && !token.CanDelete &&
+            (path.TrimEnd('/').Equals("/api/settings/reset", StringComparison.OrdinalIgnoreCase) ||
+             path.TrimEnd('/').Equals("/api/settings/reset/selected-categories", StringComparison.OrdinalIgnoreCase)))
+        {
+            denialReason = "Token lacks 'canDelete' permission to reset library data.";
+            return false;
         }
 
         if (ruleMode == EndpointRuleModes.AllowList && !scopes.Any(s => MatchesScope(path, s)))

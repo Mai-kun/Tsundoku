@@ -1,0 +1,58 @@
+# Include from nginx's http context. Replace the hostname and managed certificate paths.
+server {
+    listen 80 default_server;
+    server_name _;
+    return 421;
+}
+
+server {
+    listen 80;
+    server_name tsundoku.example.org;
+    return 308 https://tsundoku.example.org$request_uri;
+}
+
+server {
+    listen 443 ssl default_server;
+    server_name _;
+    ssl_reject_handshake on;
+    return 421;
+}
+
+server {
+    listen 443 ssl;
+    server_name tsundoku.example.org;
+
+    ssl_certificate /etc/tsundoku/tls/fullchain.pem;
+    ssl_certificate_key /etc/tsundoku/tls/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
+    # Omit request paths and query strings from the access log. Image proxy
+    # queries can contain upstream credentials and library URLs.
+    access_log off;
+    error_log stderr crit;
+
+    # A host name is required even if TLS selected this server by SNI.
+    if ($host != tsundoku.example.org) { return 421; }
+
+    # Backup uploads are streamed to the backend and have their own format checks.
+    client_max_body_size 32769m;
+    location / {
+        proxy_pass http://127.0.0.1:5000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header Connection "";
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Forwarded "";
+        proxy_set_header X-Real-IP "";
+        proxy_set_header X-Forwarded-Host "";
+        proxy_set_header X-Forwarded-Port "";
+        proxy_set_header X-Forwarded-Prefix "";
+        proxy_set_header Upgrade "";
+        proxy_buffering off;
+        proxy_request_buffering off;
+        proxy_read_timeout 10m;
+    }
+
+}

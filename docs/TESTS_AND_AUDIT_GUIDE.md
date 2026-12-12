@@ -156,3 +156,86 @@ Start the normal image after recovery returns zero. Keep any `pending` directory
 to clear an error. For the first Phase 3.3 install on an older AppImage installation, use a
 trusted manual installation before opting into signed self-update. The earlier updater uses
 its own replacement mechanism for that initial transition.
+
+### Synthetic signed desktop rehearsal
+
+Use separate, disposable source copies for the installed and candidate versions. Publish with
+`-p:Version=0.9.0` for the installed fixture and `-p:Version=0.9.1` for the candidate, or choose
+two other increasing stable versions. Use dedicated profiles, data directories, and build outputs.
+On Windows, run the graphical fixture on a private desktop and use Flutter runner resources with
+a disposable storage identity. On Linux, use a dedicated user and an isolated Secret Service session
+for graphical tests. Run FUSE and extraction-mode AppImage cases separately.
+
+In the installed fixture source copy only, place
+`scripts/fixtures/Phase33ReleaseFixture.cs` in `MediaTracker.Server/` and insert
+`Phase33ReleaseFixture.Configure(builder);` immediately before `builder.Build()` in `Program.cs`.
+The helper serves predetermined release metadata and file streams from the fixture directory.
+The installed fixture still checks the repository, tag, asset name, hash, and trusted RSA public
+key through the normal updater. Build the candidate and any distributable artifact from source
+without this transport override.
+
+```bash
+python3 scripts/prepare_signed_desktop_fixture.py ./Tsundoku.AppImage ./fixture-release \
+  --asset-name Tsundoku.AppImage --tag v0.9.1
+export TSUNDOKU_PHASE33_FIXTURE_ROOT="$PWD/fixture-release"
+export TSUNDOKU_GITHUB_REPO=phase33-fixture/tsundoku
+export TSUNDOKU_UPDATE_PUBLIC_KEY_FILE="$TSUNDOKU_PHASE33_FIXTURE_ROOT/trusted.pem"
+export TSUNDOKU_ENABLE_SIGNED_SELF_UPDATE=1
+```
+
+For Windows, give the script the candidate ZIP and `--asset-name Tsundoku-Windows-x64.zip`.
+On a host where OpenSSL is outside PATH, pass its absolute path through `--openssl`. The script
+generates a disposable private key, verifies the signature with a separate public-key file, and
+discards the private key. Use fresh destinations for the `modified`, `corrupt-signature`,
+`wrong-tag` and `wrong-asset` variants. Use an older tag for the downgrade case, and sign a
+healthy package built with a different version to test post-launch version rejection.
+
+Launch the installed fixture against a disposable database. Send
+`POST /api/system/updates/apply` to its loopback server and observe
+`GET /api/system/updates/progress`, the worker log, the running version, the new window,
+and the library after each case. Record the PID and a filesystem observation before killing a
+process. To interrupt a fixture transfer deterministically, create an empty `pause-transfer` file
+in the fixture release directory. The test transport pauses after its first chunk. On restart,
+verify the application's owned `.tsundoku-update-transfer/active` directory under the selected
+data directory is removed, with no package journal published. A successful synthetic rehearsal
+exercises local transport substitution and real signature validation. A hosted release with a
+production trust anchor needs its own rehearsal.
+
+Run the graphical Windows harness with the installed fixture server, its isolated Flutter
+bundle, and a directory containing the signed release variants. Set the test runner's resource
+`CompanyName` to `TsundokuPhase33Fixture` followed by a unique 32-character lowercase hex suffix. Use
+that value for `--identity` and for both Windows Flutter bundles. The harness verifies the
+resource before starting the process. Its `--require-graceful` flag sets the `exit_all` close
+preference and requires zero exit codes from both old processes. `--timeout-ui` takes the
+isolated Flutter bundle built before managed close support and verifies that the active
+installation remains usable if that client refuses to close.
+Pass `--exercise-trial-interruption` with a signed windowless fixture to kill the updater
+after the candidate API starts and verify that an ordinary launch restores the previous
+visible Flutter window and its saved profile.
+
+```powershell
+python -B scripts/verify_windows_update.py ./old/Tsundoku.exe ./fixture-ui ./signed ./evidence `
+  --identity $fixtureIdentity --require-graceful --case signed-handoff --case failed-flutter
+```
+
+For Linux, build real Type 2 AppImages with the pinned tools and `AppRun` from `build.sh`.
+The installed image uses the fixture release transport. The candidate uses the regular server.
+Build the failing candidate with a disposable launcher that exits nonzero, or use a Flutter
+runner that stays alive without mapping a window to exercise the desktop readiness deadline.
+Use the `--desktop` flag under a graphical session with an isolated user profile. The FUSE
+run checks the runtime's actual mount in `/proc` and needs a working `/dev/fuse`. The
+extraction-mode run checks the runtime's temporary AppDir.
+Use `--expect-private-extraction --check-original-tmpdir` for the extraction-mode graphical
+rehearsal. This checks the private cache permissions, the restored temporary location in
+the server process and its live desktop activation socket.
+
+```bash
+python3 -B scripts/verify_appimage_update.py old.AppImage new.AppImage broken.AppImage evidence/extract
+python3 -B scripts/verify_appimage_update.py old.AppImage new.AppImage broken.AppImage evidence/fuse --fuse
+```
+
+Supply `--cross-fs` with a disposable directory on a second filesystem and `--low-space`
+with a dedicated bounded installation filesystem. The harness verifies that the cross-filesystem
+case spans two devices. To pause a specific replacement or rollback rename, compile
+`scripts/fixtures/AppImageRenameFault.c` as a shared library and pass it with `--rename-fixture`.
+The preload shim is a test fixture and is excluded from distributed packages.

@@ -116,8 +116,11 @@ public sealed class ResetDataHandler(
             apiOptions.Value.ClearKeys();
         }
 
-        ResetDirectory(appPaths.MediaDirectory);
-        ResetDirectory(appPaths.CoversDirectory);
+        using (await appPaths.LockMediaAsync(ct))
+        {
+            ResetDirectory(appPaths.MediaDirectory);
+            ResetDirectory(appPaths.CoversDirectory);
+        }
 
         SqliteConnection.ClearAllPools();
         await conn.ExecuteAsync("VACUUM;");

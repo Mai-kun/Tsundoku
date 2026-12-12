@@ -36,7 +36,7 @@ public interface IUnifiedSettingsService
     string SchemaFilePath { get; }
 
     /// <summary>Первичная загрузка: миграция из SQLite + storage-config.json при первом старте, иначе чтение файла.</summary>
-    Task InitializeAsync(CancellationToken ct = default);
+    Task InitializeAsync(CancellationToken ct = default, bool requireReadableFile = false);
 
     /// <summary>Валидирует конфиг и атомарно записывает settings.jsonc, затем синхронизирует legacy-хранилища.</summary>
     Task<Result<TsundokuSettingsConfig>> SaveAsync(TsundokuSettingsConfig config, CancellationToken ct = default);
@@ -134,7 +134,7 @@ public sealed class SettingsJsoncStore(
         _ioLock.Dispose();
     }
 
-    public async Task InitializeAsync(CancellationToken ct = default)
+    public async Task InitializeAsync(CancellationToken ct = default, bool requireReadableFile = false)
     {
         await _ioLock.WaitAsync(ct);
         try
@@ -142,6 +142,11 @@ public sealed class SettingsJsoncStore(
             if (_initialized)
             {
                 return;
+            }
+
+            if (requireReadableFile && !File.Exists(_settingsFilePath))
+            {
+                throw new IOException("The restored settings file is missing.");
             }
 
             if (appDirectoryOverride is null && !appPaths.IsDevSandboxEnabled && !File.Exists(_settingsFilePath))
@@ -159,6 +164,7 @@ public sealed class SettingsJsoncStore(
                 var loaded = await LoadCoreAsync(ct);
                 if (loaded.IsFailure)
                 {
+                    if (requireReadableFile) throw new IOException(loaded.Error?.Message);
                     // Битый файл не затираем: пользователь мог дописывать его прямо сейчас.
                     // Работаем на дефолтном снимке; правка файла подхватится вотчером.
                     Serilog.Log.Warning(

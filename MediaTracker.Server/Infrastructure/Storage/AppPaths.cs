@@ -14,13 +14,15 @@ public sealed class StorageConfig
 
 public sealed record ServerInstanceInfo(string Url, int Pid);
 
-public sealed class AppPaths
+public sealed class AppPaths : IDisposable
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true
     };
     private readonly bool _hasExplicitDataDir;
+    private readonly SemaphoreSlim _mediaWrites = new(1, 1);
+    internal bool StorageChangePending { get; set; }
 
     public static bool IsDevSandbox => DetectDevSandbox();
 
@@ -61,10 +63,39 @@ public sealed class AppPaths
         LogsDirectory = layout.LogsDirectory;
 
         Directory.CreateDirectory(DataDirectory);
-        Directory.CreateDirectory(CoversDirectory);
-        Directory.CreateDirectory(MediaDirectory);
+        // Recovery uses path presence to distinguish an old directory from one
+        // already moved into its journal. Startup creates these after recovery.
+        if (!new BackupRestoreTransaction(this).HasPending)
+        {
+            EnsureMediaDirectories();
+        }
         Directory.CreateDirectory(LogsDirectory);
     }
+
+    internal void EnsureMediaDirectories()
+    {
+        Directory.CreateDirectory(CoversDirectory);
+        Directory.CreateDirectory(MediaDirectory);
+    }
+
+    internal async ValueTask<IDisposable> LockMediaAsync(CancellationToken ct)
+    {
+        await _mediaWrites.WaitAsync(ct);
+        return new MediaLease(_mediaWrites);
+    }
+
+    internal IDisposable LockMedia()
+    {
+        _mediaWrites.Wait();
+        return new MediaLease(_mediaWrites);
+    }
+
+    private sealed class MediaLease(SemaphoreSlim semaphore) : IDisposable
+    {
+        public void Dispose() => semaphore.Release();
+    }
+
+    public void Dispose() => _mediaWrites.Dispose();
 
     public sealed record ResolvedStorageLayout(
         string RootDirectory,
@@ -211,11 +242,30 @@ public sealed class AppPaths
 
     public void SaveStorageConfig(string configPath, StorageConfig config)
     {
-        LockGuard?.ReleaseStorageLock();
         var dir = Path.GetDirectoryName(configPath);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-        File.WriteAllText(configPath, JsonSerializer.Serialize(config, AppJsonSerializerContext.Default.StorageConfig));
-        LockGuard?.TryAcquireStorageLock(configPath);
+        var temporary = configPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(stream, config, AppJsonSerializerContext.Default.StorageConfig);
+                stream.Flush(flushToDisk: true);
+            }
+            LockGuard?.ReleaseStorageLock();
+            try
+            {
+                File.Move(temporary, configPath, overwrite: true);
+            }
+            finally
+            {
+                LockGuard?.TryAcquireStorageLock(configPath);
+            }
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
     }
 
     /// <summary>
@@ -653,6 +703,7 @@ public sealed class FileLockGuard : IDisposable
     private FileStream? _storageLockStream;
     private FileStream? _dataLockStream;
     private bool _disposed;
+    internal bool HasDataLock => _dataLockStream is not null;
 
     public FileLockGuard(AppPaths paths)
     {
@@ -679,16 +730,19 @@ public sealed class FileLockGuard : IDisposable
         {
             Directory.CreateDirectory(dataDirectory);
             var sentinelPath = Path.Combine(dataDirectory, ".data.lock");
-            _dataLockStream = new FileStream(
+            var stream = new FileStream(
                 sentinelPath,
                 FileMode.OpenOrCreate,
                 FileAccess.ReadWrite,
-                FileShare.Read);
+                OperatingSystem.IsLinux() ? FileShare.ReadWrite : FileShare.Read);
 
-            if (OperatingSystem.IsLinux())
+            if (OperatingSystem.IsLinux() &&
+                MediaTracker.Server.Infrastructure.Desktop.LinuxFlock.TryLockExclusive(stream) is not true)
             {
-                MediaTracker.Server.Infrastructure.Desktop.LinuxFlock.TryLockExclusive(_dataLockStream);
+                stream.Dispose();
+                return;
             }
+            _dataLockStream = stream;
         }
         catch (Exception ex)
         {

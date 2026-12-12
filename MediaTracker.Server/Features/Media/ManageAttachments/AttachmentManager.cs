@@ -71,6 +71,7 @@ public sealed class AttachmentManager(
         // The id doubles as the on-disk name, so it is produced by the same sanitiser that wrote
         // the file and reconstructing media/{id}/files/{id} can never escape the folder.
         var attachmentId = $"{Guid.NewGuid():N}_{sanitized}";
+        using var storage = await appPaths.LockMediaAsync(ct);
         var filesDirectory = MediaFilesRoot(mediaId);
         Directory.CreateDirectory(filesDirectory);
         var filePath = Path.Combine(filesDirectory, attachmentId);
@@ -79,6 +80,7 @@ public sealed class AttachmentManager(
         {
             await using var target = File.Create(filePath);
             await file.CopyToAsync(target, ct);
+            target.Flush(flushToDisk: true);
         }
         catch (IOException ex)
         {
@@ -117,6 +119,7 @@ public sealed class AttachmentManager(
             return Failure(Error.NotFound($"Attachment '{fileId}' was not found on media item '{mediaId}'."));
         }
 
+        using var storage = await appPaths.LockMediaAsync(ct);
         attachments.Remove(removed);
         item.AttachmentsJson = MediaAttachmentCollection.SerializeAttachments(attachments);
         await SaveAsync(item);

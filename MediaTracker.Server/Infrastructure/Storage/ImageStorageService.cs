@@ -78,13 +78,14 @@ public sealed class ImageStorageService(
             // /media-assets static route resolve, so nesting another "cover" under GetCoverDirectory
             // used to write cover/cover/ while the browser asked for cover/ and got a 404.
             var coverDirectory = Path.Combine(appPaths.MediaDirectory, itemId.ToString(), folder);
-            Directory.CreateDirectory(coverDirectory);
 
             var originalPath = Path.Combine(coverDirectory, "original.webp");
             var thumbPath = Path.Combine(coverDirectory, "thumb.webp");
 
             await using var source = await response.Content.ReadAsStreamAsync(ct);
             using var buffered = await BufferAsync(LimitStream(source), ct);
+            using var storage = await appPaths.LockMediaAsync(ct);
+            Directory.CreateDirectory(coverDirectory);
 
             ct.ThrowIfCancellationRequested();
             SaveWebp(buffered, originalPath, MaxOriginalWidth, OriginalQuality);
@@ -265,9 +266,9 @@ public sealed class ImageStorageService(
             // A short hex chunk keeps the folder name short and cannot escape the media directory.
             var coverId = Guid.NewGuid().ToString("N")[..10];
             var variantDirectory = Path.Combine(appPaths.MediaDirectory, itemId.ToString(), "covers", coverId);
-            Directory.CreateDirectory(variantDirectory);
-
             using var buffered = await BufferAsync(LimitStream(content), ct);
+            using var storage = await appPaths.LockMediaAsync(ct);
+            Directory.CreateDirectory(variantDirectory);
 
             ct.ThrowIfCancellationRequested();
             SaveWebp(buffered, Path.Combine(variantDirectory, "original.webp"), MaxOriginalWidth, OriginalQuality);
@@ -314,9 +315,9 @@ public sealed class ImageStorageService(
             // Same short-hex folder scheme as the cover variants: cannot escape the media directory.
             var imgId = Guid.NewGuid().ToString("N")[..10];
             var imageDirectory = Path.Combine(appPaths.MediaDirectory, itemId.ToString(), "gallery", imgId);
-            Directory.CreateDirectory(imageDirectory);
-
             using var buffered = await BufferAsync(LimitStream(content), ct);
+            using var storage = await appPaths.LockMediaAsync(ct);
+            Directory.CreateDirectory(imageDirectory);
 
             ct.ThrowIfCancellationRequested();
             SaveWebp(buffered, Path.Combine(imageDirectory, "original.webp"), MaxGalleryOriginalWidth, GalleryOriginalQuality);
@@ -371,6 +372,7 @@ public sealed class ImageStorageService(
             return;
         }
 
+        using var storage = appPaths.LockMedia();
         if (Directory.Exists(folder))
         {
             Directory.Delete(folder, recursive: true);
@@ -408,8 +410,6 @@ public sealed class ImageStorageService(
         var targetWidth = frame.Width > maxWidth ? maxWidth : frame.Width;
 
         sourceStream.Position = 0;
-        using var outputStream = File.Create(outputPath);
-
         var settings = new ProcessImageSettings
         {
             Width = targetWidth,
@@ -426,15 +426,25 @@ public sealed class ImageStorageService(
             // Фоллбэк на дефолтные опции энкодера, если тип опций недоступен
         }
 
+        var temporary = outputPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            MagicImageProcessor.ProcessImage(sourceStream, outputStream, settings);
+            using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                MagicImageProcessor.ProcessImage(sourceStream, output, settings);
+                output.Flush(flushToDisk: true);
+            }
+            File.Move(temporary, outputPath, overwrite: true);
         }
         catch (Exception ex) when (ex is not IOException and not OperationCanceledException)
         {
             // Unsupported/corrupt input and codec failures must reach the existing catch chain,
             // which already logs them and returns null instead of crashing the request.
             throw new IOException($"Failed to process {frame.Width}x{frame.Height} image into WebP: {outputPath}.", ex);
+        }
+        finally
+        {
+            File.Delete(temporary);
         }
     }
 
@@ -445,6 +455,7 @@ public sealed class ImageStorageService(
             return;
         }
 
+        using var storage = appPaths.LockMedia();
         var legacy = localCoverUrl.StartsWith(CoversRoutePrefix, StringComparison.OrdinalIgnoreCase);
         var current = localCoverUrl.StartsWith(MediaAssetsRoutePrefix, StringComparison.OrdinalIgnoreCase);
 
@@ -486,6 +497,7 @@ public sealed class ImageStorageService(
             return;
         }
 
+        using var storage = appPaths.LockMedia();
         if (Directory.Exists(folder))
         {
             Directory.Delete(folder, recursive: true);

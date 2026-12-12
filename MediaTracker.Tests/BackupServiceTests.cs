@@ -3,15 +3,13 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using FluentAssertions;
-using MediaTracker.Server.Domain.Common;
-using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Infrastructure.Storage;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -19,9 +17,8 @@ namespace MediaTracker.Tests;
 
 /// <summary>
 /// Backup/restore endpoints touch real files (AppPaths.DatabaseFilePath, Media/Covers dirs).
-/// This factory redirects AppPaths to an isolated temp directory so restore never deletes or
-/// overwrites the real repo data directory while still running 100% production code over a
-/// real SQLite database (temp file via ConnectionStrings__DefaultConnection).
+/// The test host uses matching AppPaths and SQLite registrations in an isolated
+/// temporary directory, including the staging and previous-generation paths.
 /// </summary>
 public class BackupTestWebApplicationFactory : CustomWebApplicationFactory
 {
@@ -33,7 +30,13 @@ public class BackupTestWebApplicationFactory : CustomWebApplicationFactory
         base.ConfigureWebHost(builder);
         builder.ConfigureServices(services =>
         {
-            services.AddSingleton(new AppPaths(TestDataDirectory, isDevelopment: true));
+            services.AddSingleton(_ => new AppPaths(TestDataDirectory, isDevelopment: true, isDevSandbox: false));
+            services.RemoveAll<AppDbContext>();
+            services.AddScoped(sp => new AppDbContext(new SqliteConnectionStringBuilder
+            {
+                DataSource = sp.GetRequiredService<AppPaths>().DatabaseFilePath,
+                Pooling = false,
+            }.ToString()));
         });
     }
 
@@ -59,14 +62,14 @@ public class BackupTestWebApplicationFactory : CustomWebApplicationFactory
 
 public class BackupServiceTests : IClassFixture<BackupTestWebApplicationFactory>
 {
-    private readonly BackupTestWebApplicationFactory _factory;
+
     private readonly HttpClient _client;
     private readonly AppPaths _appPaths;
     private static readonly byte[] SqliteHeader = "SQLite format 3\0"u8.ToArray();
 
     public BackupServiceTests(BackupTestWebApplicationFactory factory)
     {
-        _factory = factory;
+
         _client = factory.CreateClient();
         _appPaths = factory.Services.GetRequiredService<AppPaths>();
     }
@@ -94,15 +97,12 @@ public class BackupServiceTests : IClassFixture<BackupTestWebApplicationFactory>
 
         ReadEntry(archive, "media/probe.txt").Should().Be("media-probe");
         ReadEntry(archive, "covers/cover-probe.txt").Should().Be("cover-probe");
+        ReadEntry(archive, "manifest.json").Should().Contain("sha256");
     }
 
     [Fact]
-    public async Task Restore_ValidArchive_ShouldRestoreDatabaseMediaAndCovers()
+    public async Task Restore_ValidArchive_ShouldStageAndInstallDatabaseMediaAndCovers()
     {
-        // Pre-create WAL/SHM so the service has to clean them up.
-        await File.WriteAllTextAsync(_appPaths.DatabaseFilePath + "-wal", "stale");
-        await File.WriteAllTextAsync(_appPaths.DatabaseFilePath + "-shm", "stale");
-
         var zipBytes = BuildZip(
             ("database.db", CreateSqliteDatabase()),
             ("media/restore-item.txt", "restored media"u8.ToArray()),
@@ -110,15 +110,17 @@ public class BackupServiceTests : IClassFixture<BackupTestWebApplicationFactory>
 
         var response = await PostBackup(zipBytes);
 
-        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
-
-        (await File.ReadAllTextAsync(Path.Combine(_appPaths.MediaDirectory, "restore-item.txt")))
+        response.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        File.Exists(Path.Combine(_appPaths.MediaDirectory, "restore-item.txt")).Should().BeFalse();
+        using var offline = new AppPaths(_appPaths.DataDirectory, isDevelopment: true, isDevSandbox: false);
+        var transaction = new BackupRestoreTransaction(offline);
+        (await transaction.InstallPendingAsync(NullLogger.Instance)).Should().BeTrue();
+        var retained = transaction.Commit();
+        (await File.ReadAllTextAsync(Path.Combine(offline.MediaDirectory, "restore-item.txt")))
             .Should().Be("restored media");
-        (await File.ReadAllTextAsync(Path.Combine(_appPaths.CoversDirectory, "cover.png")))
-            .Should().Be("\u0001\u0002\u0003");
-        File.Exists(_appPaths.DatabaseFilePath + "-wal").Should().BeFalse();
-        File.Exists(_appPaths.DatabaseFilePath + "-shm").Should().BeFalse();
-
+        (await File.ReadAllBytesAsync(Path.Combine(offline.CoversDirectory, "cover.png")))
+            .Should().Equal(1, 2, 3);
+        File.Exists(Path.Combine(retained, "previous", Path.GetFileName(offline.DatabaseFilePath))).Should().BeTrue();
         var marker = ReadRestoredMarker();
         marker.Should().Be(1L, "restored tracker.db must be the archive's database");
     }
@@ -172,25 +174,14 @@ public class BackupServiceTests : IClassFixture<BackupTestWebApplicationFactory>
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
-    /// <summary>
-    /// Covers the non-MemoryCache eviction branch (AdvancedStatsCalculator/TasteProfileCalculator/
-    /// SourcePriority cache keys) which the DI-backed endpoint cannot reach, using real DB code.
-    /// </summary>
     [Fact]
-    public async Task Restore_WithNonMemoryCache_ShouldInvalidateCachesAndSucceed()
+    public async Task Restore_DuplicateEntry_ShouldKeepTheCurrentLibrary()
     {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var loader = scope.ServiceProvider.GetRequiredService<StoredSettingsLoader>();
-        var service = new BackupService(
-            db, _appPaths, new FakeCache(), loader,
-            scope.ServiceProvider.GetRequiredService<MediaTracker.Server.Features.Settings.UnifiedConfig.IUnifiedSettingsService>(),
-            NullLogger<BackupService>.Instance);
-
-        using var backup = new MemoryStream(BuildZip(("database.db", CreateSqliteDatabase())));
-        var result = await service.RestoreBackupArchiveAsync(backup);
-
-        result.IsSuccess.Should().BeTrue();
+        var previous = await File.ReadAllBytesAsync(_appPaths.DatabaseFilePath);
+        var response = await PostBackup(BuildZip(("database.db", CreateSqliteDatabase()),
+            ("media/entry.txt", [1]), ("media/ENTRY.txt", [2])));
+        await ShouldBeBadRequestWithFormatError(response);
+        (await File.ReadAllBytesAsync(_appPaths.DatabaseFilePath)).Should().Equal(previous);
     }
 
     private async Task<HttpResponseMessage> PostBackup(byte[] zipBytes)
@@ -213,7 +204,7 @@ public class BackupServiceTests : IClassFixture<BackupTestWebApplicationFactory>
     private long ReadRestoredMarker()
     {
         using var conn = new SqliteConnection(
-            new SqliteConnectionStringBuilder { DataSource = _appPaths.DatabaseFilePath, Mode = SqliteOpenMode.ReadOnly }.ToString());
+            new SqliteConnectionStringBuilder { DataSource = _appPaths.DatabaseFilePath, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
         conn.Open();
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT id FROM marker";
@@ -235,6 +226,7 @@ public class BackupServiceTests : IClassFixture<BackupTestWebApplicationFactory>
             using (var conn = new SqliteConnection($"Data Source={path};Pooling=False"))
             {
                 conn.Open();
+                SqliteSchemaInitializer.InitializeAsync(conn, applyJournalMode: false).GetAwaiter().GetResult();
                 using var cmd = conn.CreateCommand();
                 cmd.CommandText = "CREATE TABLE marker(id INTEGER); INSERT INTO marker VALUES (1);";
                 cmd.ExecuteNonQuery();
@@ -265,23 +257,4 @@ public class BackupServiceTests : IClassFixture<BackupTestWebApplicationFactory>
         return stream.ToArray();
     }
 
-    private sealed class FakeCache : IMemoryCache
-    {
-        public bool TryGetValue(object key, out object? value)
-        {
-            value = null;
-            return false;
-        }
-
-        public ICacheEntry CreateEntry(object key) => throw new NotSupportedException();
-
-        public void Remove(object key)
-        {
-            // Synthetic cache: eviction is a no-op, the point is to exercise the else branch.
-        }
-
-        public void Dispose()
-        {
-        }
-    }
 }

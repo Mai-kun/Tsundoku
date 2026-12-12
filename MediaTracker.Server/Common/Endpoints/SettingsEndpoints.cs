@@ -443,11 +443,13 @@ public static class SettingsEndpoints
 
             await using var stream = backupFile.OpenReadStream();
             var result = await backupService.RestoreBackupArchiveAsync(stream, ct);
-            return result.ToHttpResult();
+            return result.IsSuccess ? Results.Accepted() : result.ToHttpResult();
         }).DisableAntiforgery()
+        .WithMetadata(new RequestSizeLimitAttribute(MediaTracker.Server.Infrastructure.Storage.BackupArchive.MaxArchiveBytes + 1024 * 1024),
+            new RequestFormLimitsAttribute { MultipartBodyLengthLimit = MediaTracker.Server.Infrastructure.Storage.BackupArchive.MaxArchiveBytes })
         .WithTags("Настройки / Settings")
         .WithSummary("Восстановление из резервной копии")
-        .WithDescription("Принимает ZIP-архив бэкапа и восстанавливает базу данных и медиафайлы.");
+        .WithDescription("Проверяет ZIP-архив и применяет восстановление при следующем запуске сервера.");
 
         group.MapGet("/export/json", async (
             [FromServices] AppDbContext db,
@@ -529,7 +531,7 @@ public static class SettingsEndpoints
             [FromBody] StorageRequest request,
             [FromServices] AppPaths currentPaths,
             [FromServices] AppDbContext dbContext,
-            [FromServices] IHostApplicationLifetime hostLifetime) =>
+            [FromServices] IHostApplicationLifetime hostLifetime, CancellationToken ct) =>
             {
                 if (currentPaths.IsDevSandboxEnabled)
                 {
@@ -548,8 +550,6 @@ public static class SettingsEndpoints
                 }
 
                 var configPath = AppPaths.GetWritableStorageConfigPath(request.Mode, currentPaths.IsDevSandboxEnabled);
-                // Captured BEFORE the config write: after it the first-run flag is already false.
-                var wasFirstRun = currentPaths.IsFirstRunSetupRequired;
 
                 string targetDataDir = request.Mode switch
                 {
@@ -569,93 +569,64 @@ public static class SettingsEndpoints
                     request.Mode,
                     currentPaths.IsDevSandboxEnabled);
 
-                if (request.MigrateExistingData && !string.Equals(targetDataDir, currentPaths.DataDirectory, StringComparison.OrdinalIgnoreCase))
+                using var media = await currentPaths.LockMediaAsync(ct);
+                if (new BackupRestoreTransaction(currentPaths).HasPending)
                 {
-                    Directory.CreateDirectory(targetLayout.RootDirectory);
+                    return Results.Conflict(new ApiErrorDetail("Перезапустите сервер, чтобы завершить восстановление перед переносом данных."));
+                }
+
+                var moving = request.MigrateExistingData && !BackupService.IsManagedPath(targetDataDir, currentPaths.DataDirectory);
+                using var destinationLock = moving ? new FileLockGuard(targetLayout.RootDirectory) : null;
+                if (moving)
+                {
+                    if (destinationLock?.HasDataLock != true || HasMigrationData(currentPaths, targetLayout))
+                    {
+                        return Results.Conflict(new ApiErrorDetail(
+                            "Каталог назначения занят или уже содержит данные Tsundoku. Выберите пустой каталог."));
+                    }
+
                     Directory.CreateDirectory(targetLayout.MediaDirectory);
                     Directory.CreateDirectory(targetLayout.CoversDirectory);
                     Directory.CreateDirectory(targetLayout.LogsDirectory);
 
-                    if (File.Exists(currentPaths.SettingsJsoncPath))
-                    {
-                        File.Copy(currentPaths.SettingsJsoncPath,
-                            Path.Combine(targetLayout.RootDirectory, SettingsJsoncStore.SettingsFileName), overwrite: true);
-                    }
-
-                    // 1. Database: flush WAL into main DB file and release all pooled SQLite handles
-                    //    before copying on Windows so no frames or file locks block migration.
                     if (File.Exists(currentPaths.DatabaseFilePath))
                     {
-                        var conn2 = dbContext.Connection;
-                        if (conn2.State != global::System.Data.ConnectionState.Open) await conn2.OpenAsync();
-                        using (var walCmd = conn2.CreateCommand())
+                        if (!BackupService.IsManagedPath(dbContext.Connection.DataSource, currentPaths.DatabaseFilePath))
                         {
-                            walCmd.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
-                            await walCmd.ExecuteNonQueryAsync();
+                            return Results.Conflict(new ApiErrorDetail("Текущая база данных находится вне каталога данных."));
                         }
-                        await conn2.CloseAsync();
-                        SqliteConnection.ClearAllPools();
-
-                        var targetDbPath = targetLayout.DatabaseFilePath;
-                        DeleteSqliteFileWithSidecars(targetDbPath);
-                        File.Copy(currentPaths.DatabaseFilePath, targetDbPath, overwrite: true);
+                        await BackupDatabase.SnapshotAsync(dbContext.Connection, targetLayout.DatabaseFilePath, ct);
+                        await BackupDatabase.ValidateAsync(targetLayout.DatabaseFilePath, files: null, migrate: false,
+                            expectedVersion: null, ct);
                     }
-
-                    // 1b. Search cache DB & preview images
                     if (File.Exists(currentPaths.SearchCacheDbPath))
                     {
-                        var cacheWalPath = currentPaths.SearchCacheDbPath + "-wal";
-                        if (File.Exists(cacheWalPath))
+                        using var cacheConnection = new SqliteConnection(new SqliteConnectionStringBuilder
                         {
-                            await using var cacheConn = new SqliteConnection(
-                                $"Data Source={currentPaths.SearchCacheDbPath};Pooling=False;Cache=Private;");
-                            await cacheConn.OpenAsync();
-                            await using var cacheWalCmd = cacheConn.CreateCommand();
-                            cacheWalCmd.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
-                            await cacheWalCmd.ExecuteNonQueryAsync();
-                        }
-                        SqliteConnection.ClearAllPools();
-
-                        var targetCacheDb = Path.Combine(targetLayout.RootDirectory, Path.GetFileName(currentPaths.SearchCacheDbPath));
-                        DeleteSqliteFileWithSidecars(targetCacheDb);
-                        File.Copy(currentPaths.SearchCacheDbPath, targetCacheDb, overwrite: true);
-                    }
-                    if (Directory.Exists(currentPaths.SearchImageCacheDirectory))
-                    {
-                        CopyDirectory(
-                            currentPaths.SearchImageCacheDirectory,
-                            Path.Combine(targetLayout.RootDirectory, Path.GetFileName(currentPaths.SearchImageCacheDirectory)));
+                            DataSource = currentPaths.SearchCacheDbPath,
+                            Mode = SqliteOpenMode.ReadOnly,
+                            Pooling = false,
+                        }.ToString());
+                        await BackupDatabase.SnapshotAsync(cacheConnection,
+                            Path.Combine(targetDataDir, Path.GetFileName(currentPaths.SearchCacheDbPath)), ct);
                     }
 
-                    // 2. Media, Covers and Logs
-                    if (Directory.Exists(currentPaths.MediaDirectory))
-                    {
-                        CopyDirectory(currentPaths.MediaDirectory, targetLayout.MediaDirectory);
-                    }
-                    if (Directory.Exists(currentPaths.CoversDirectory))
-                    {
-                        CopyDirectory(currentPaths.CoversDirectory, targetLayout.CoversDirectory);
-                    }
-                    if (Directory.Exists(currentPaths.LogsDirectory))
-                    {
-                        CopyDirectory(currentPaths.LogsDirectory, targetLayout.LogsDirectory);
-                    }
+                    CopyDirectory(currentPaths.MediaDirectory, targetLayout.MediaDirectory);
+                    CopyDirectory(currentPaths.CoversDirectory, targetLayout.CoversDirectory);
+                    CopyDirectory(currentPaths.LogsDirectory, targetLayout.LogsDirectory);
+                    CopyDirectory(currentPaths.SearchImageCacheDirectory,
+                        Path.Combine(targetDataDir, Path.GetFileName(currentPaths.SearchImageCacheDirectory)));
 
-                    // 3. Secret Key (and Dev Sandbox settings.jsonc)
-                    var oldSecretKey = Path.Combine(currentPaths.DataDirectory, ".secret.key");
-                    if (File.Exists(oldSecretKey))
+                    foreach (var name in new[] { ".secret.key", "settings.jsonc", "settings.schema.json" })
                     {
-                        File.Copy(oldSecretKey, Path.Combine(targetLayout.RootDirectory, ".secret.key"), overwrite: true);
-                    }
-                    if (currentPaths.IsDevSandboxEnabled)
-                    {
-                        foreach (var name in new[] { "settings.jsonc", "settings.schema.json" })
+                        var source = Path.Combine(currentPaths.DataDirectory, name);
+                        if (!File.Exists(source)) continue;
+                        BackupArchive.EnsureRegular(source);
+                        var target = Path.Combine(targetDataDir, name);
+                        File.Copy(source, target);
+                        if (name == ".secret.key" && !OperatingSystem.IsWindows())
                         {
-                            var srcSettings = Path.Combine(currentPaths.DataDirectory, name);
-                            if (File.Exists(srcSettings))
-                            {
-                                File.Copy(srcSettings, Path.Combine(targetLayout.RootDirectory, name), overwrite: true);
-                            }
+                            File.SetUnixFileMode(target, UnixFileMode.UserRead | UnixFileMode.UserWrite);
                         }
                     }
                 }
@@ -666,63 +637,11 @@ public static class SettingsEndpoints
                 var config = new StorageConfig { Mode = request.Mode, CustomPath = normalizedCustomPath };
                 currentPaths.SaveStorageConfig(configPath, config);
 
-                // Leaving the first run: the provisional database folder (created before the user
-                // chose a mode) holds nothing but the freshly seeded schema — the setup modal
-                // blocks any real use — and when migration was requested its copy already lives
-                // at the target. Remove the whole provisional folder so no stray Tsundoku dir
-                // lingers in the system location after the user picked a different home.
-                if (wasFirstRun
-                    && !string.Equals(targetDataDir, currentPaths.DataDirectory, StringComparison.OrdinalIgnoreCase))
-                {
-                    try
-                    {
-                        Directory.Delete(currentPaths.DataDirectory, recursive: true);
-                        Serilog.Log.Information(
-                            "[Storage] Removed the provisional first-run data folder {Path}",
-                            currentPaths.DataDirectory);
-                    }
-                    catch (Exception error)
-                    {
-                        Serilog.Log.Warning(error, "Failed to remove the provisional first-run data folder");
-                    }
-                }
-
-                if (!currentPaths.IsDevSandboxEnabled
-                    && string.Equals(request.Mode, "portable", StringComparison.OrdinalIgnoreCase))
-                {
-                    // Mode switch to portable: the previously created default-mode folder inside
-                    // LocalApplicationData must not linger. Only an accidentally created empty
-                    // folder (no files, only empty subfolders) is removed — user data is preserved.
-                    var legacyDir = AppPaths.GetSystemDataRoot();
-                    try
-                    {
-                        if (Directory.Exists(legacyDir)
-                            && !Directory.EnumerateFileSystemEntries(legacyDir).Any()
-                            && !string.Equals(configPath, Path.Combine(legacyDir, "storage.json"), StringComparison.OrdinalIgnoreCase))
-                        {
-                            foreach (var subDir in Directory.EnumerateDirectories(legacyDir))
-                            {
-                                if (!Directory.EnumerateFileSystemEntries(subDir).Any())
-                                {
-                                    Directory.Delete(subDir);
-                                }
-                            }
-                            if (!Directory.EnumerateFileSystemEntries(legacyDir).Any())
-                            {
-                                Directory.Delete(legacyDir);
-                            }
-                        }
-                    }
-                    catch (Exception error)
-                    {
-                        Serilog.Log.Warning(error, "Failed to clean up the legacy Tsundoku folder");
-                    }
-                }
-
                 var needsRestart = !string.Equals(targetDataDir, currentPaths.DataDirectory, StringComparison.OrdinalIgnoreCase);
 
                 if (needsRestart)
                 {
+                    currentPaths.StorageChangePending = true;
                     _ = Task.Run(async () =>
                     {
                         await Task.Delay(300);
@@ -938,37 +857,34 @@ public static class SettingsEndpoints
         return app;
     }
 
-    private static void DeleteSqliteFileWithSidecars(string dbPath)
+    private static bool HasMigrationData(AppPaths source, AppPaths.ResolvedStorageLayout target)
     {
-        foreach (var candidate in new[] { dbPath, dbPath + "-wal", dbPath + "-shm" })
+        foreach (var db in new[] { target.DatabaseFilePath, Path.Combine(target.RootDirectory, Path.GetFileName(source.SearchCacheDbPath)) })
         {
-            if (File.Exists(candidate))
-            {
-                File.Delete(candidate);
-            }
+            if (new[] { "", "-wal", "-shm", "-journal" }.Any(suffix => Path.Exists(db + suffix))) return true;
         }
+
+        return new[] { ".secret.key", "settings.jsonc", "settings.schema.json", ".restore-" + Path.GetFileName(target.DatabaseFilePath) }
+                .Any(name => Path.Exists(Path.Combine(target.RootDirectory, name)))
+            || new[] { target.MediaDirectory, target.CoversDirectory, target.LogsDirectory,
+                       Path.Combine(target.RootDirectory, Path.GetFileName(source.SearchImageCacheDirectory)) }
+                .Any(path => Path.Exists(path) && (!Directory.Exists(path) ||
+                    (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0 ||
+                    Directory.EnumerateFileSystemEntries(path).Any()));
     }
 
-    private static void CopyDirectory(string sourceDir, string targetDir)
+    private static void CopyDirectory(string source, string destination)
     {
-        Directory.CreateDirectory(targetDir);
-        foreach (var file in Directory.GetFiles(sourceDir))
+        if (!Directory.Exists(source)) return;
+        foreach (var (name, path) in BackupArchive.EnumerateAssets(source, "copy"))
         {
-            var destFile = Path.Combine(targetDir, Path.GetFileName(file));
-            using var sourceStream = new FileStream(
-                file,
-                FileMode.Open,
-                FileAccess.Read,
-                FileShare.ReadWrite | FileShare.Delete);
-            using var destStream = new FileStream(
-                destFile,
-                FileMode.Create,
-                FileAccess.Write,
-                FileShare.None);
-            sourceStream.CopyTo(destStream);
+            var target = Path.Combine(destination, name["copy/".Length..]);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            input.CopyTo(output);
+            output.Flush(flushToDisk: true);
         }
-        foreach (var directory in Directory.GetDirectories(sourceDir))
-            CopyDirectory(directory, Path.Combine(targetDir, Path.GetFileName(directory)));
     }
 
     private static async Task<IResult> DetectSocialLibSessionAsync(

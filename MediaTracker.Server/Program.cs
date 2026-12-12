@@ -23,6 +23,7 @@ using Dapper;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Data.Sqlite;
 
 using Microsoft.Extensions.FileProviders;
 using Serilog;
@@ -94,7 +95,7 @@ if (options.IsDevMode)
     builder.Environment.EnvironmentName = Environments.Development;
 }
 
-var appPaths = CreateAppPaths(options, isDevelopment);
+using var appPaths = CreateAppPaths(options, isDevelopment);
 
 if (options.ImportOfflineDb)
 {
@@ -128,7 +129,7 @@ if (options.ImportOfflineDb)
     return 0;
 }
 
-var fileLockGuard = new FileLockGuard(appPaths);
+using var fileLockGuard = new FileLockGuard(appPaths);
 appPaths.LockGuard = fileLockGuard;
 
 // Links for the tray menu, the launcher and /api/system/* endpoints.
@@ -253,6 +254,25 @@ try
     builder.Services.AddSingleton<UpdateProgressTracker>();
     builder.Services.AddScoped<IUpdateService, UpdateService>();
 
+    var connectionString = isContainer
+        ? builder.Configuration.GetConnectionString("DefaultConnection")
+            ?? new SqliteConnectionStringBuilder { DataSource = appPaths.DatabaseFilePath }.ToString()
+        : new SqliteConnectionStringBuilder { DataSource = appPaths.DatabaseFilePath }.ToString();
+    var restore = new BackupRestoreTransaction(appPaths);
+    var managedDatabase = BackupService.IsManagedPath(new SqliteConnectionStringBuilder(connectionString).DataSource,
+        appPaths.DatabaseFilePath);
+    if ((managedDatabase || restore.HasPending) && !fileLockGuard.HasDataLock)
+    {
+        throw new IOException("Unable to lock the data directory. Close the other server before opening this library.");
+    }
+    if (restore.HasPending && !managedDatabase)
+    {
+        throw new IOException("A restore is pending for the data directory. Start with its managed SQLite database to continue.");
+    }
+    var installedBackup = !exportMode && await restore.InstallPendingAsync(
+        new Serilog.Extensions.Logging.SerilogLoggerFactory(Log.Logger).CreateLogger("BackupRestore"));
+    appPaths.EnsureMediaDirectories();
+
     var seedCandidates = new[]
     {
         Path.Combine(AppContext.BaseDirectory, "seed.db"),
@@ -266,11 +286,6 @@ try
         Log.Information("Initializing database from seed: {SeedPath} -> {TargetPath}", seedPath, appPaths.DatabaseFilePath);
         File.Copy(seedPath, appPaths.DatabaseFilePath, overwrite: false);
     }
-
-    var connectionString = isContainer
-        ? builder.Configuration.GetConnectionString("DefaultConnection")
-            ?? $"Data Source={appPaths.DatabaseFilePath}"
-        : $"Data Source={appPaths.DatabaseFilePath}";
 
     builder.Services.AddTsundoku(connectionString);
 
@@ -365,7 +380,7 @@ try
         }
     }
 
-    var app = builder.Build();
+    await using var app = builder.Build();
 
     if (exportMode)
     {
@@ -405,7 +420,11 @@ try
 
     app.UseResponseCompression();
 
-    await InitializeDatabaseAsync(app);
+    await InitializeDatabaseAsync(app, installedBackup, installedBackup && restore.NeedsLegacySettings);
+    if (installedBackup)
+    {
+        Log.Information("Backup restore committed. Previous library retained in {Path}", restore.Commit());
+    }
     await BrowserLauncher.InitializeAsync(app.Services, app.Lifetime);
     // Окно Chromium, пережившее внутренний перезапуск (execv сохраняет child-процессы, но не
     // managed-состояние): усыновляем, чтобы закрытие окна и финальный выход работали как раньше.
@@ -592,7 +611,6 @@ try
     app.Lifetime.ApplicationStopping.Register(() =>
     {
         AppPaths.RemoveServerInstance(Environment.ProcessId, [appPaths.ServerInstanceFilePath]);
-        fileLockGuard.Dispose();
     });
     // The app window must never outlive the server: a kill/crash would otherwise leave an
     // orphaned window pointing at a dead port.
@@ -722,7 +740,7 @@ static void MapAllEndpoints(WebApplication app, DesktopLinks links, AppPaths app
     app.MapSystemEndpoints(links, appPaths);
 }
 
-static async Task InitializeDatabaseAsync(WebApplication app)
+static async Task InitializeDatabaseAsync(WebApplication app, bool installedBackup, bool restoreLegacySettings)
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -736,8 +754,9 @@ static async Task InitializeDatabaseAsync(WebApplication app)
 
     // Единый файл настроек settings.jsonc: миграция из SQLite + storage.json при первом старте,
     // иначе чтение файла (и запуск горячей перечитки с проталкиванием изменений в хендлеры).
-    await scope.ServiceProvider.GetRequiredService<MediaTracker.Server.Features.Settings.UnifiedConfig.IUnifiedSettingsService>()
-        .InitializeAsync();
+    var settings = scope.ServiceProvider.GetRequiredService<MediaTracker.Server.Features.Settings.UnifiedConfig.IUnifiedSettingsService>();
+    await settings.InitializeAsync(requireReadableFile: installedBackup && !restoreLegacySettings);
+    if (restoreLegacySettings) await settings.RestoreLegacySettingsAsync();
 
     // Self-heal at startup: rows parked in Syncing by a cancelled or crashed session (an in-memory
     // job queue does not survive a restart) would show a forever-spinning "синхронизация" badge.

@@ -28,20 +28,21 @@ public static class SqliteSchemaInitializer
     /// v8: remove scheduled update checks left on game rows.
     /// v9: per-item scheduled update check override.
     /// </summary>
-    private const int CurrentSchemaVersion = 9;
+    internal const int CurrentSchemaVersion = 9;
 
     /// <summary>
     /// Applies PRAGMA settings and creates all tables/indexes if they don't exist.
     /// <paramref name="connection"/> must already be open.
     /// </summary>
-    public static async Task InitializeAsync(DbConnection connection, CancellationToken ct = default, bool foreignKeys = true)
+    public static async Task InitializeAsync(DbConnection connection, CancellationToken ct = default,
+        bool foreignKeys = true, bool applyJournalMode = true)
     {
         // PRAGMA journal_mode = WAL is persistent, so only run once per process.
         // Other pragmas are per-connection and must be reapplied.
         // 4 MB page cache + 4 MB mmap: личная база медиатеки весит считанные мегабайты, так что
         // даже серверный минимум (16 MB cache + 8 MB mmap на каждое соединение пула) — это
         // 15-20 МБ виртуальной проекции, которые в простое работают впустую.
-        var pragmaScript = Interlocked.Exchange(ref _journalModeApplied, 1) == 0
+        var pragmaScript = applyJournalMode && Interlocked.Exchange(ref _journalModeApplied, 1) == 0
             ? "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000; PRAGMA cache_size = -4000; PRAGMA mmap_size = 4194304;"
             : "PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000; PRAGMA cache_size = -4000; PRAGMA mmap_size = 4194304;";
 

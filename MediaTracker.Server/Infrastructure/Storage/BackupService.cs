@@ -1,250 +1,189 @@
-using System.IO.Compression;
-using System.Text;
+using System.Text.Json;
 using MediaTracker.Server.Domain.Common;
-using MediaTracker.Server.Features.Media.GetMediaStats;
 using MediaTracker.Server.Features.Settings.UnifiedConfig;
-using MediaTracker.Server.Infrastructure.ExternalApis;
-using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.Caching.Memory;
 
 namespace MediaTracker.Server.Infrastructure.Storage;
 
 public sealed class BackupService(
     AppDbContext db,
     AppPaths appPaths,
-    IMemoryCache cache,
-    StoredSettingsLoader storedSettingsLoader,
     IUnifiedSettingsService settings,
     ILogger<BackupService> logger) : IBackupService
 {
-    private static readonly byte[] SqliteHeader = "SQLite format 3\0"u8.ToArray();
-
     public async Task<Result<Stream>> CreateBackupArchiveAsync(CancellationToken ct = default)
     {
-        var tempDbPath = Path.Combine(Path.GetTempPath(), $"tsundoku_backup_{Guid.NewGuid():N}.db");
-        var tempZipPath = Path.Combine(Path.GetTempPath(), $"tsundoku_backup_{Guid.NewGuid():N}.zip");
-
+        string? workspace = null;
+        FileStream? output = null;
         try
         {
-            if (File.Exists(tempDbPath))
+            workspace = Directory.CreateTempSubdirectory("tsundoku_backup_").FullName;
+            var snapshot = Path.Combine(workspace, "database.db");
+            var settingsSnapshot = Path.Combine(workspace, "settings.jsonc");
+            var export = new FileStreamOptions
             {
-                File.Delete(tempDbPath);
-            }
-
-            var escapedPath = tempDbPath.Replace("'", "''");
-            var conn = db.Connection;
-            if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-            using var vacuumCmd = conn.CreateCommand();
-            vacuumCmd.CommandText = $"VACUUM INTO '{escapedPath}';";
-            await vacuumCmd.ExecuteNonQueryAsync(ct);
-
-            using (var zipArchive = ZipFile.Open(tempZipPath, ZipArchiveMode.Create))
+                Mode = FileMode.CreateNew,
+                Access = FileAccess.ReadWrite,
+                Share = FileShare.Read,
+                BufferSize = 65536,
+                Options = FileOptions.Asynchronous | FileOptions.DeleteOnClose,
+            };
+            if (!OperatingSystem.IsWindows()) export.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            output = new FileStream(Path.Combine(Path.GetTempPath(), $"tsundoku_backup_{Guid.NewGuid():N}.zip"), export);
+            BackupManifest manifest;
+            using (await appPaths.LockMediaAsync(ct))
             {
-                zipArchive.CreateEntryFromFile(tempDbPath, "database.db", CompressionLevel.Optimal);
-
+                await BackupDatabase.SnapshotAsync(db.Connection, snapshot, ct);
+                var schema = await BackupDatabase.ValidateAsync(snapshot, files: null, migrate: false, expectedVersion: null, ct);
                 if (File.Exists(settings.SettingsFilePath))
                 {
-                    zipArchive.CreateEntryFromFile(settings.SettingsFilePath, "settings.jsonc", CompressionLevel.Optimal);
+                    BackupArchive.EnsureRegular(settings.SettingsFilePath);
+                    if (new FileInfo(settings.SettingsFilePath).Length > BackupArchive.MaxSettingsBytes)
+                    {
+                        throw BackupArchive.Invalid("Settings file exceeds the backup limit.");
+                    }
+                    File.Copy(settings.SettingsFilePath, settingsSnapshot);
+                    var error = await ValidateSettingsAsync(settingsSnapshot, ct);
+                    if (error is not null) return Result<Stream>.Failure(error);
                 }
-
-                if (Directory.Exists(appPaths.MediaDirectory))
-                {
-                    AddDirectoryToZip(zipArchive, appPaths.MediaDirectory, "media");
-                }
-
-                if (Directory.Exists(appPaths.CoversDirectory))
-                {
-                    AddDirectoryToZip(zipArchive, appPaths.CoversDirectory, "covers");
-                }
+                var files = BackupRestoreTransaction.PayloadFiles(snapshot, settingsSnapshot,
+                    appPaths.MediaDirectory, appPaths.CoversDirectory);
+                manifest = await BackupArchive.WriteAsync(output, files, schema, ct);
             }
 
-            var fileStream = new FileStream(
-                tempZipPath,
-                FileMode.Open,
-                FileAccess.Read,
-                FileShare.Read,
-                bufferSize: 4096,
-                FileOptions.DeleteOnClose);
-
-            return Result<Stream>.Success(fileStream);
+            await BackupDatabase.ValidateAsync(snapshot, manifest.Files.ToDictionary(file => file.Path, file => file.Size),
+                migrate: false, expectedVersion: manifest.SchemaVersion, ct);
+            output.Flush(flushToDisk: true);
+            output.Position = 0;
+            var verified = await BackupArchive.ReadAsync(output, destination: null, ct);
+            if (verified is null || verified.SchemaVersion != manifest.SchemaVersion || !BackupArchive.Matches(manifest.Files, verified.Files))
+            {
+                throw BackupArchive.Invalid("The generated archive did not pass verification.");
+            }
+            output.Position = 0;
+            var completed = output;
+            output = null; // The HTTP response owns the completed archive.
+            return Result<Stream>.Success(completed);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (IsBackupFailure(ex))
         {
             logger.LogError(ex, "Failed to create backup archive");
-            if (File.Exists(tempZipPath))
-            {
-                try { File.Delete(tempZipPath); } catch { /* ignore */ }
-            }
             return Result<Stream>.Failure(Error.Validation($"Не удалось создать резервную копию: {ex.Message}"));
         }
         finally
         {
-            if (File.Exists(tempDbPath))
+            if (output is not null)
             {
-                try { File.Delete(tempDbPath); } catch { /* ignore */ }
+                try
+                {
+                    await output.DisposeAsync();
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // Closing a failed ZIP may retry flushing the bytes that
+                    // failed to write. Preserve the original HTTP failure.
+                    logger.LogWarning(ex, "Unable to close the failed backup archive");
+                }
+            }
+            if (workspace is not null)
+            {
+                Cleanup(() => Directory.Delete(workspace, recursive: true), workspace);
             }
         }
     }
 
     public async Task<Result> RestoreBackupArchiveAsync(Stream zipStream, CancellationToken ct = default)
     {
-        var extractDir = Path.Combine(Path.GetTempPath(), $"tsundoku_restore_{Guid.NewGuid():N}");
-        var stagedSettings = $"{settings.SettingsFilePath}.{Guid.NewGuid():N}.restore";
-
+        if (!IsManagedPath(db.Connection.DataSource, appPaths.DatabaseFilePath) ||
+            !IsManagedPath(settings.SettingsFilePath, appPaths.SettingsJsoncPath))
+        {
+            return Result.Failure(Error.Conflict("Восстановление возможно только для базы и настроек текущего каталога данных."));
+        }
+        var transaction = new BackupRestoreTransaction(appPaths);
+        if (transaction.HasPending)
+        {
+            return Result.Failure(Error.Conflict("Архив уже ожидает восстановления. Перезапустите сервер."));
+        }
+        string? staging = null;
         try
         {
-            Directory.CreateDirectory(extractDir);
-
-            using (var zipArchive = new ZipArchive(zipStream, ZipArchiveMode.Read, leaveOpen: true))
+            staging = transaction.CreateStagingDirectory();
+            var payload = BackupRestoreTransaction.NewPayload(staging);
+            var archived = await BackupArchive.ReadAsync(zipStream, payload, ct);
+            var database = Path.Combine(payload, BackupArchive.Database);
+            var restoredSettings = Path.Combine(payload, BackupArchive.Settings);
+            if (File.Exists(restoredSettings))
             {
-                zipArchive.ExtractToDirectory(extractDir, overwriteFiles: true);
+                var error = await ValidateSettingsAsync(restoredSettings, ct);
+                if (error is not null) return Result.Failure(error);
             }
 
-            var extractedDbPath = Path.Combine(extractDir, "database.db");
-            if (!File.Exists(extractedDbPath))
+            // Legacy exports omitted empty directories. Always give the installed
+            // library independent directories and keep the previous ones in the journal.
+            var media = Directory.CreateDirectory(Path.Combine(payload, "media")).FullName;
+            var covers = Directory.CreateDirectory(Path.Combine(payload, "covers")).FullName;
+            var assets = BackupArchive.EnumerateAssets(media, "media").Concat(BackupArchive.EnumerateAssets(covers, "covers"))
+                .ToDictionary(file => file.Name, file => new FileInfo(file.Path).Length, StringComparer.Ordinal);
+            var schema = await BackupDatabase.ValidateAsync(database, assets, migrate: true, archived?.SchemaVersion, ct);
+            var files = await BackupArchive.FingerprintAsync(
+                BackupRestoreTransaction.PayloadFiles(database, restoredSettings, media, covers), ct);
+            using var storage = await appPaths.LockMediaAsync(ct);
+            ct.ThrowIfCancellationRequested();
+            if (appPaths.StorageChangePending)
             {
-                return Result.Failure(Error.Validation("Неверный формат архива бэкапа."));
+                return Result.Failure(Error.Conflict("Сервер перезапускается для смены каталога данных."));
             }
-
-            var headerBuffer = new byte[16];
-            await using (var dbStream = File.OpenRead(extractedDbPath))
+            try
             {
-                var bytesRead = await dbStream.ReadAsync(headerBuffer.AsMemory(0, 16), ct);
-                if (bytesRead < 16 || !headerBuffer.AsSpan().SequenceEqual(SqliteHeader))
-                {
-                    return Result.Failure(Error.Validation("Неверный формат архива бэкапа."));
-                }
+                transaction.Publish(staging, BackupArchive.Describe(schema, files));
             }
-
-            var extractedSettingsPath = Path.Combine(extractDir, "settings.jsonc");
-            if (File.Exists(extractedSettingsPath))
+            catch (IOException) when (Directory.Exists(staging) && transaction.HasPending)
             {
-                var parsed = SettingsJsoncStore.ReadSettings(await File.ReadAllTextAsync(extractedSettingsPath, ct));
-                if (!parsed.TryGetValue(out var restoredSettings))
-                {
-                    return Result.Failure(parsed.Error!);
-                }
-                var validationErrors = settings.Validate(restoredSettings);
-                if (validationErrors.Count > 0)
-                {
-                    return Result.Failure(Error.Validation(string.Join(' ', validationErrors)));
-                }
-                File.Copy(extractedSettingsPath, stagedSettings);
+                return Result.Failure(Error.Conflict("Другой архив уже ожидает восстановления. Перезапустите сервер."));
             }
-
-            SqliteConnection.ClearAllPools();
-
-            var dbDir = Path.GetDirectoryName(appPaths.DatabaseFilePath)!;
-            var dbFileName = Path.GetFileName(appPaths.DatabaseFilePath);
-            var walFile = Path.Combine(dbDir, $"{dbFileName}-wal");
-            var shmFile = Path.Combine(dbDir, $"{dbFileName}-shm");
-
-            if (File.Exists(walFile))
-            {
-                try { File.Delete(walFile); } catch (Exception ex) { logger.LogWarning(ex, "Failed to delete WAL file: {Path}", walFile); }
-            }
-
-            if (File.Exists(shmFile))
-            {
-                try { File.Delete(shmFile); } catch (Exception ex) { logger.LogWarning(ex, "Failed to delete SHM file: {Path}", shmFile); }
-            }
-
-            File.Copy(extractedDbPath, appPaths.DatabaseFilePath, overwrite: true);
-
-            var extractedMediaDir = Path.Combine(extractDir, "media");
-            if (Directory.Exists(extractedMediaDir))
-            {
-                if (Directory.Exists(appPaths.MediaDirectory))
-                {
-                    Directory.Delete(appPaths.MediaDirectory, recursive: true);
-                }
-                Directory.CreateDirectory(appPaths.MediaDirectory);
-                CopyDirectory(extractedMediaDir, appPaths.MediaDirectory);
-            }
-
-            var extractedCoversDir = Path.Combine(extractDir, "covers");
-            if (Directory.Exists(extractedCoversDir))
-            {
-                if (Directory.Exists(appPaths.CoversDirectory))
-                {
-                    Directory.Delete(appPaths.CoversDirectory, recursive: true);
-                }
-                Directory.CreateDirectory(appPaths.CoversDirectory);
-                CopyDirectory(extractedCoversDir, appPaths.CoversDirectory);
-            }
-
-            if (File.Exists(stagedSettings))
-            {
-                File.Move(stagedSettings, settings.SettingsFilePath, overwrite: true);
-                var reloaded = await settings.ReloadFromDiskAsync(ct);
-                if (reloaded.IsFailure)
-                {
-                    return Result.Failure(reloaded.Error!);
-                }
-            }
-            else
-            {
-                await settings.RestoreLegacySettingsAsync(ct);
-            }
-
-            if (cache is MemoryCache memoryCache)
-            {
-                memoryCache.Clear();
-            }
-            else
-            {
-                AdvancedStatsCalculator.InvalidateCache(cache);
-                TasteProfileCalculator.InvalidateCache(cache);
-                cache.Remove(SourcePriorityService.PriorityCacheKey);
-                cache.Remove(SourcePriorityService.DisabledSourcesCacheKey);
-            }
-
-            await storedSettingsLoader.LoadAsync(ct);
-
+            logger.LogInformation("Backup restore verified and staged for the next server startup");
             return Result.Success();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (IsBackupFailure(ex))
         {
-            logger.LogError(ex, "Failed to restore backup archive");
-            return Result.Failure(Error.Validation($"Ошибка при восстановлении резервной копии: {ex.Message}"));
+            logger.LogError(ex, "Failed to stage backup restore");
+            var detail = ex is SqliteException ? BackupArchive.Invalid(ex.Message).Message : ex.Message;
+            return Result.Failure(Error.Validation($"Ошибка при восстановлении резервной копии: {detail}"));
         }
         finally
         {
-            try { File.Delete(stagedSettings); } catch { /* ignore */ }
-            if (Directory.Exists(extractDir))
+            if (staging is not null && Directory.Exists(staging))
             {
-                try { Directory.Delete(extractDir, recursive: true); } catch { /* ignore */ }
+                Cleanup(() => Directory.Delete(staging, recursive: true), staging);
             }
         }
     }
 
-    private static void AddDirectoryToZip(ZipArchive archive, string sourceDir, string entryPrefix)
+    internal static bool IsManagedPath(string configured, string expected) =>
+        !string.IsNullOrEmpty(configured) && Path.GetFullPath(configured).Equals(Path.GetFullPath(expected),
+            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+
+    private async Task<Error?> ValidateSettingsAsync(string file, CancellationToken ct)
     {
-        var files = Directory.GetFiles(sourceDir, "*", SearchOption.AllDirectories);
-        foreach (var file in files)
-        {
-            var relativePath = Path.GetRelativePath(sourceDir, file).Replace('\\', '/');
-            var entryName = $"{entryPrefix}/{relativePath}";
-            archive.CreateEntryFromFile(file, entryName, CompressionLevel.Optimal);
-        }
+        var parsed = SettingsJsoncStore.ReadSettings(await File.ReadAllTextAsync(file, ct));
+        if (!parsed.TryGetValue(out var config)) return parsed.Error!;
+        var errors = settings.Validate(config);
+        return errors.Count == 0 ? null : Error.Validation(string.Join(' ', errors));
     }
 
-    private static void CopyDirectory(string sourceDir, string targetDir)
+    private static bool IsBackupFailure(Exception error) =>
+        error is IOException or UnauthorizedAccessException or InvalidDataException or SqliteException or JsonException or ArgumentException;
+
+    private void Cleanup(Action action, string path)
     {
-        Directory.CreateDirectory(targetDir);
-
-        foreach (var file in Directory.GetFiles(sourceDir))
+        try
         {
-            var targetFilePath = Path.Combine(targetDir, Path.GetFileName(file));
-            File.Copy(file, targetFilePath, overwrite: true);
+            action();
         }
-
-        foreach (var directory in Directory.GetDirectories(sourceDir))
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            var targetSubDir = Path.Combine(targetDir, Path.GetFileName(directory));
-            CopyDirectory(directory, targetSubDir);
+            logger.LogWarning(ex, "Unable to remove temporary backup file or directory: {Path}", path);
         }
     }
 }

@@ -239,7 +239,7 @@ void main() {
       );
     });
 
-    test('validates all lib/i18n JSON files and 100% en/ru key tree parity', () {
+    test('validates locale namespaces and parity of translated keys', () {
       final enDir = Directory('lib/i18n/en');
       final ruDir = Directory('lib/i18n/ru');
       expect(enDir.existsSync(), isTrue);
@@ -293,10 +293,38 @@ void main() {
         final enJson = jsonDecode(enRaw) as Map<String, dynamic>;
         final ruJson = jsonDecode(ruRaw) as Map<String, dynamic>;
 
+        if (fileName == 'searchAliases.i18n.json') {
+          // The parser reads this shared command table from the base locale.
+          final defaults = enJson.remove('defaults(map)');
+          expect(defaults, isA<Map<String, dynamic>>());
+          expect((defaults as Map).values, everyElement(isA<String>()));
+          expect(defaults, isNotEmpty);
+        }
+        if (fileName == 'detail.i18n.json') {
+          // English inflects "day". Russian uses an invariant abbreviation and
+          // must expose the same numeric argument through the generated API.
+          final singular = ruJson['autoRefreshFixedInterval'];
+          expect(singular, isA<String>());
+          expect(singular, matches(RegExp(r'\{days:\s*num\}')));
+          final plural = enJson.remove('autoRefreshFixedInterval(param=days)');
+          expect(plural, isA<Map<String, dynamic>>());
+          expect((plural as Map).keys, containsAll(['one', 'other']));
+          expect(plural.keys, everyElement(isIn(pluralKeys)));
+          expect(plural['other'], matches(RegExp(r'\{days:\s*num\}')));
+          enJson['autoRefreshFixedInterval'] = (plural['other'] as String);
+        }
+
+        final enKeys = extractKeyPaths(enJson, '');
+        final ruKeys = extractKeyPaths(ruJson, '');
         expect(
-          extractKeyPaths(ruJson, ''),
-          extractKeyPaths(enJson, ''),
-          reason: 'Key tree mismatch between en and ru in $fileName',
+          ruKeys.difference(enKeys),
+          isEmpty,
+          reason: 'Extra ru keys in $fileName',
+        );
+        expect(
+          enKeys.difference(ruKeys),
+          isEmpty,
+          reason: 'Missing ru keys in $fileName',
         );
       }
     });

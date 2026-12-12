@@ -18,6 +18,9 @@ void main() {
     'dropReason': null,
     'dropNotes': null,
     'coverUrl': 'https://cdn.example/hk.jpg',
+    'isCoverBlurred': true,
+    'coverBlurOverride': null,
+    'coverMediaId': null,
     'createdAt': '2026-01-10T00:00:00Z',
     'updatedAt': '2026-03-02T00:00:00Z',
     'franchiseId': null,
@@ -43,6 +46,7 @@ void main() {
     'format': null,
     'nextAutoRefreshAt': null,
     'autoRefreshIntervalDays': 7,
+    'autoRefreshOverrideDays': null,
     'lastAutoRefreshedAt': null,
     'platform': 'PC',
     'hoursPlayed': 45,
@@ -74,6 +78,8 @@ void main() {
       expect(m.syncStatus, SyncStatus.ready);
       expect(m.score, 9);
       expect(m.externalRating, 4.7);
+      expect(m.isCoverBlurred, isTrue);
+      expect(m.coverBlurOverride, isNull);
       expect(m.platform, 'PC');
       expect(m.hoursPlayed, 45);
       expect(m.studio, 'Team Cherry');

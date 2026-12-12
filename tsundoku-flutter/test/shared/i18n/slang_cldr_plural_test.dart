@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 
@@ -473,76 +470,7 @@ void main() {
     });
   });
 
-  group('i18n JSON key parity & lazy locale switching', () {
-    test('100% совпадение дерева ключей между en и ru .i18n.json файлами', () {
-      final enDir = Directory('lib/i18n/en');
-      final ruDir = Directory('lib/i18n/ru');
-      expect(enDir.existsSync(), isTrue);
-      expect(ruDir.existsSync(), isTrue);
-
-      final enFiles = enDir
-          .listSync()
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.i18n.json'))
-          .map((f) => f.uri.pathSegments.last)
-          .toSet();
-      final ruFiles = ruDir
-          .listSync()
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.i18n.json'))
-          .map((f) => f.uri.pathSegments.last)
-          .toSet();
-
-      expect(
-        ruFiles,
-        enFiles,
-        reason: 'en и ru должны иметь одинаковый набор namespace-файлов',
-      );
-
-      const pluralKeys = {'zero', 'one', 'two', 'few', 'many', 'other'};
-
-      Set<String> extractStructure(Map<String, dynamic> map, String prefix) {
-        final paths = <String>{};
-        for (final entry in map.entries) {
-          if (entry.key.startsWith('@')) continue;
-          final path = prefix.isEmpty ? entry.key : '$prefix.${entry.key}';
-          final value = entry.value;
-          if (value is Map<String, dynamic>) {
-            final isPlural =
-                value.isNotEmpty &&
-                value.keys.every((k) => pluralKeys.contains(k));
-            if (isPlural) {
-              paths.add('$path<plural>');
-            } else {
-              paths.addAll(extractStructure(value, path));
-            }
-          } else if (value is List) {
-            paths.add('$path<list:${value.length}>');
-          } else {
-            paths.add(path);
-          }
-        }
-        return paths;
-      }
-
-      for (final fileName in enFiles) {
-        final enJson = jsonDecode(
-          File('${enDir.path}/$fileName').readAsStringSync(),
-        ) as Map<String, dynamic>;
-        final ruJson = jsonDecode(
-          File('${ruDir.path}/$fileName').readAsStringSync(),
-        ) as Map<String, dynamic>;
-
-        final enPaths = extractStructure(enJson, '');
-        final ruPaths = extractStructure(ruJson, '');
-        expect(
-          ruPaths,
-          enPaths,
-          reason: 'Дерево ключей в $fileName должно совпадать на 100%',
-        );
-      }
-    });
-
+  group('lazy locale switching', () {
     test(
       'lazy переключение AppLocale.ru ↔ AppLocale.en через LocaleSettings',
       () async {

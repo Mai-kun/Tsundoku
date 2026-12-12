@@ -1927,7 +1927,8 @@ class TsundokuApi {
   Future<Uint8List> exportLibraryCsv() =>
       _exportBytes('/api/settings/export/csv');
 
-  Future<void> restoreBackup(
+  /// Returns true if the archive is staged and the server needs a restart.
+  Future<bool> restoreBackup(
     Uint8List backupBytes, {
     String fileName = 'backup',
   }) async {
@@ -1940,6 +1941,7 @@ class TsundokuApi {
     if (!_isOk(response)) {
       await _throwApiError(response);
     }
+    return response.statusCode == 202;
   }
 
   Future<void> resetAllData({bool keepApiKeys = true}) => requestVoid(

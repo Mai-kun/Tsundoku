@@ -284,8 +284,25 @@ class IoPlatformService implements PlatformService {
   Future<void> saveFile({
     required String suggestedName,
     required Uint8List bytes,
+    bool atomic = false,
   }) async {
-    // Write to the selected path. A null result means the user canceled.
+    if (atomic &&
+        (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+      final path = await FilePicker.saveFile(fileName: suggestedName);
+      if (path == null) return;
+      final target = File(path);
+      final staging = await target.parent.createTemp('.tsundoku-export-');
+      try {
+        final temporary = File(
+          '${staging.path}${Platform.pathSeparator}backup.zip',
+        );
+        await temporary.writeAsBytes(bytes, flush: true);
+        await temporary.rename(target.path);
+      } finally {
+        await staging.delete(recursive: true);
+      }
+      return;
+    }
     await FilePicker.saveFile(fileName: suggestedName, bytes: bytes);
   }
 

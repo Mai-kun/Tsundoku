@@ -16,7 +16,8 @@ import 'package:tsundoku_flutter/shared/ui/button.dart';
 import 'package:tsundoku_flutter/shared/ui/toast.dart';
 
 class _FakePlatformService implements PlatformService {
-  final List<({String suggestedName, Uint8List bytes})> savedFiles = [];
+  final List<({String suggestedName, Uint8List bytes, bool atomic})>
+  savedFiles = [];
   ({String name, Uint8List bytes})? pickedFileToReturn;
   Completer<void>? pickGate;
   Completer<void>? saveGate;
@@ -26,8 +27,13 @@ class _FakePlatformService implements PlatformService {
   Future<void> saveFile({
     required String suggestedName,
     required Uint8List bytes,
+    bool atomic = false,
   }) async {
-    savedFiles.add((suggestedName: suggestedName, bytes: bytes));
+    savedFiles.add((
+      suggestedName: suggestedName,
+      bytes: bytes,
+      atomic: atomic,
+    ));
     await saveGate?.future;
   }
 
@@ -76,9 +82,10 @@ class _FakePlatformService implements PlatformService {
 }
 
 class _CapturingAdapter implements HttpClientAdapter {
-  _CapturingAdapter({this.supportsBatchReset = true});
+  _CapturingAdapter({this.supportsBatchReset = true, this.restoreStatus = 200});
 
   final bool supportsBatchReset;
+  final int restoreStatus;
   final List<RequestOptions> requests = [];
   final counts = {'game': 3, 'book': 1};
   int countsStatus = 200;
@@ -128,7 +135,7 @@ class _CapturingAdapter implements HttpClientAdapter {
     if (path.contains('/api/settings/backup/restore')) {
       return ResponseBody.fromString(
         '{}',
-        200,
+        restoreStatus,
         headers: {
           Headers.contentTypeHeader: ['application/json'],
         },
@@ -348,7 +355,7 @@ void main() {
       );
       expect(
         fakePlatform.savedFiles.any(
-          (f) => f.suggestedName.startsWith('tsundoku-backup-'),
+          (f) => f.atomic && f.suggestedName.startsWith('tsundoku-backup-'),
         ),
         isTrue,
       );
@@ -386,7 +393,7 @@ void main() {
   testWidgets('BackupTab restore flow confirms and calls restore API', (
     tester,
   ) async {
-    final adapter = _CapturingAdapter();
+    final adapter = _CapturingAdapter(restoreStatus: 202);
     fakePlatform.pickedFileToReturn = (
       name: 'tsundoku-mybackup.zip',
       bytes: Uint8List.fromList(utf8.encode('zip-contents')),
@@ -416,6 +423,14 @@ void main() {
         (r) => r.path.contains('/api/settings/backup/restore'),
       ),
       isTrue,
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(BackupTab)),
+    );
+    expect(container.read(toastStoreProvider).single.title, 'Архив проверен');
+    expect(
+      container.read(toastStoreProvider).single.description,
+      contains('Перезапустите сервер Tsundoku'),
     );
   });
 

@@ -80,7 +80,11 @@ class _BackupTabState extends ConsumerState<BackupTab> {
       final bytes = await ref.read(apiClientProvider).exportBackup();
       final filename =
           'tsundoku-backup-${_formatTimestamp(DateTime.now())}.zip';
-      await platformService.saveFile(suggestedName: filename, bytes: bytes);
+      await platformService.saveFile(
+        suggestedName: filename,
+        bytes: bytes,
+        atomic: true,
+      );
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
@@ -150,12 +154,19 @@ class _BackupTabState extends ConsumerState<BackupTab> {
       final clearCaches = ref
           .read(serverConnectionsProvider.notifier)
           .clearAllInMemoryCaches;
-      await api.restoreBackup(picked.bytes, fileName: picked.name);
-      clearCaches();
+      final staged = await api.restoreBackup(
+        picked.bytes,
+        fileName: picked.name,
+      );
+      if (!staged) clearCaches();
 
       _toast(
-        title: t.settingsModal.backup.restoreSuccess,
-        description: t.toast.descSaved,
+        title: staged
+            ? t.settingsModal.backup.restoreQueued
+            : t.settingsModal.backup.restoreSuccess,
+        description: staged
+            ? t.settingsModal.backup.restoreRestartDescription
+            : t.toast.descSaved,
         type: ToastType.success,
       );
     } catch (e) {

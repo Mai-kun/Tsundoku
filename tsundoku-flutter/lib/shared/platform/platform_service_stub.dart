@@ -44,6 +44,7 @@ class _UnsupportedPlatformService implements PlatformService {
   Future<void> saveFile({
     required String suggestedName,
     required Uint8List bytes,
+    bool atomic = false,
   }) async => _unsupported();
 
   @override

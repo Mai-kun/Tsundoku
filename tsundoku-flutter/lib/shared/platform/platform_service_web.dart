@@ -57,6 +57,7 @@ class WebPlatformService implements PlatformService {
   Future<void> saveFile({
     required String suggestedName,
     required Uint8List bytes,
+    bool atomic = false,
   }) async {
     // Download through a blob URL and an anchor element.
     final blob = web.Blob([bytes.toJS].toJS);

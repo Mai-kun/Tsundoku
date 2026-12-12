@@ -48,6 +48,7 @@ abstract interface class PlatformService {
   Future<void> saveFile({
     required String suggestedName,
     required Uint8List bytes,
+    bool atomic = false,
   });
 
   /// Returns a selected file, or null if canceled or unsupported.

@@ -56,6 +56,7 @@ class _FakePlatformService implements PlatformService {
   Future<void> saveFile({
     required String suggestedName,
     required Uint8List bytes,
+    bool atomic = false,
   }) async {}
   @override
   Future<({String name, Uint8List bytes})?> pickFile() async => null;

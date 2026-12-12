@@ -502,7 +502,11 @@ public sealed class UpdateServiceTests
     [Theory]
     [InlineData("modified archive")]
     [InlineData("invalid signature")]
+    [InlineData("wrong signing tag")]
+    [InlineData("wrong signing asset")]
     [InlineData("interrupted download")]
+    [InlineData("truncated response")]
+    [InlineData("signed nonarchive")]
     public async Task ApplyUpdateAsync_FailedVerificationOrTransferCleansStaging(string scenario)
     {
         const string repository = "mai-kun/tsundoku";
@@ -515,7 +519,9 @@ public sealed class UpdateServiceTests
         using var key = RSA.Create(3072);
         var original = "original fixture bytes"u8.ToArray();
         var expectedHash = SHA256.HashData(original);
-        var signature = key.SignData(ReleaseSignature.SignedMessage(repository, tag, asset, expectedHash),
+        var signingTag = scenario == "wrong signing tag" ? "v99.1.1" : tag;
+        var signingAsset = scenario == "wrong signing asset" ? "different.zip" : asset;
+        var signature = key.SignData(ReleaseSignature.SignedMessage(repository, signingTag, signingAsset, expectedHash),
             HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         if (scenario == "invalid signature") signature[^1] ^= 0x01;
         var variables = new Dictionary<string, string?>
@@ -534,6 +540,10 @@ public sealed class UpdateServiceTests
         var previousVariables = variables.Keys.ToDictionary(name => name, Environment.GetEnvironmentVariable);
         try
         {
+            // Resolve the test library while the original temp root still contains it.
+            // The updater's transfer directory has its own narrower temp root.
+            using var paths = new AppPaths(installed.FullName, isDevelopment: true);
+            Assert.Equal(installed.FullName, paths.DataDirectory);
             foreach (var (name, value) in variables) Environment.SetEnvironmentVariable(name, value);
             Assert.Equal(staging, Path.TrimEndingDirectorySeparator(Path.GetTempPath()));
             await File.WriteAllTextAsync(settings, "{\"fixture\":true}");
@@ -561,19 +571,29 @@ public sealed class UpdateServiceTests
                     var value when value == assetUrl + ".sig" => new ByteArrayContent(signature),
                     _ => new StringContent(release, Encoding.UTF8, "application/json"),
                 };
+                if (url == assetUrl && scenario == "truncated response") content.Headers.ContentLength = original.Length + 1;
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
             });
-            using var paths = new AppPaths(installed.FullName, isDevelopment: true);
-            using var dbContext = new AppDbContext($"Data Source={paths.DatabaseFilePath}");
+            using var dbContext = new AppDbContext($"Data Source={paths.DatabaseFilePath};Pooling=False");
             var service = new UpdateService(new StubHttpClientFactory(handler), paths, dbContext,
                 new StubHostLifetime(), NullLogger<UpdateService>.Instance);
 
-            if (scenario == "interrupted download")
+            if (scenario is "interrupted download" or "truncated response")
             {
-                var failure = await Assert.ThrowsAsync<IOException>(() => service.ApplyUpdateAsync(CancellationToken.None));
-                Assert.Equal("Fixture connection interrupted.", failure.Message);
+                var failure = await Record.ExceptionAsync(() => service.ApplyUpdateAsync(CancellationToken.None));
+                if (scenario == "interrupted download")
+                    Assert.Equal("Fixture connection interrupted.", Assert.IsType<IOException>(failure).Message);
+                else
+                    Assert.Equal("The update download does not match the announced length.",
+                        Assert.IsType<InvalidDataException>(failure).Message);
                 Assert.Equal(assetUrl, requestedUrls[^1]);
                 Assert.DoesNotContain(assetUrl + ".sig", requestedUrls);
+            }
+            else if (scenario == "signed nonarchive")
+            {
+                await Assert.ThrowsAsync<InvalidDataException>(() => service.ApplyUpdateAsync(CancellationToken.None));
+                Assert.Single(Directory.EnumerateFiles(Path.Combine(paths.DataDirectory, "backups"), "*.db"));
+                Assert.Equal(new[] { assetUrl, assetUrl + ".sig" }, requestedUrls.TakeLast(2));
             }
             else
             {
@@ -584,7 +604,8 @@ public sealed class UpdateServiceTests
             Assert.Equal($"https://api.github.com/repos/{repository}/releases/latest", requestedUrls[0]);
             Assert.Equal("failed", service.GetInstallProgress().Stage);
             Assert.Equal("{\"fixture\":true}", await File.ReadAllTextAsync(settings));
-            Assert.False(File.Exists(paths.DatabaseFilePath));
+            Assert.Equal(scenario == "signed nonarchive", File.Exists(paths.DatabaseFilePath));
+            Assert.False(Directory.Exists(Path.Combine(paths.DataDirectory, ".tsundoku-update-transfer", "active")));
             Assert.Empty(Directory.EnumerateFileSystemEntries(staging));
         }
         finally

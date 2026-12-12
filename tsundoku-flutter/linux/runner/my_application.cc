@@ -2,6 +2,8 @@
 
 #include <flutter_linux/flutter_linux.h>
 
+#include <unistd.h>
+
 #include "flutter/generated_plugin_registrant.h"
 
 struct _MyApplication {
@@ -10,6 +12,20 @@ struct _MyApplication {
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
+
+// A package trial is ready once the first Flutter frame caused GTK to map
+// the window. Process survival alone cannot detect an invisible window.
+static gboolean window_mapped_cb(GtkWidget* window, GdkEvent*, gpointer) {
+  g_signal_handlers_disconnect_by_func(
+      window, reinterpret_cast<gpointer>(window_mapped_cb), nullptr);
+  const char* path = g_getenv("TSUNDOKU_UPDATE_DESKTOP_READY");
+  g_autofree char* pid = g_strdup_printf("%d", getpid());
+  g_autoptr(GError) error = nullptr;
+  if (!g_file_set_contents(path, pid, -1, &error)) {
+    g_warning("Failed to signal desktop update startup: %s", error->message);
+  }
+  return GDK_EVENT_PROPAGATE;
+}
 
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
@@ -34,6 +50,9 @@ static void my_application_activate(GApplication* application) {
   // gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
 
   gtk_window_set_title(window, "Tsundoku");
+  if (g_getenv("TSUNDOKU_UPDATE_DESKTOP_READY") != nullptr) {
+    g_signal_connect(window, "map-event", G_CALLBACK(window_mapped_cb), nullptr);
+  }
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(

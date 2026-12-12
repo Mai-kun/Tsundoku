@@ -27,6 +27,7 @@ import '../shared/api/offline_mode.dart';
 import '../shared/api/server_connections.dart';
 import '../shared/platform/platform.dart';
 import '../shared/platform/app_icon.dart';
+import '../shared/platform/windows_update_close.dart';
 import '../shared/search/omni_library.dart';
 import '../shared/search/search_commands.dart';
 import '../shared/theme/tsundoku_theme.dart'
@@ -151,6 +152,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   bool _isExitModalOpen = false; // CloseAppModal ✓
   bool _exitModalForcePrompt = false;
   VoidCallback? _removeWindowCloseListener;
+  VoidCallback? _removeWindowsUpdateCloseListener;
   VoidCallback? _removeWindowGeometryListener;
   Timer? _geometrySaveTimer;
   WindowGeometry? _lastAppliedGeometry;
@@ -209,6 +211,10 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     _removeWindowCloseListener = platformService.addWindowCloseListener(() {
       unawaited(handleExitClick(forcePrompt: false));
     });
+    _removeWindowsUpdateCloseListener = watchWindowsUpdateCloseRequest(
+      flush: flushPendingProgressWrites,
+      close: platformService.closeWindow,
+    );
     // Restore window geometry and debounce saves from window changes.
     _removeWindowGeometryListener = platformService.addWindowGeometryListener(
       _scheduleGeometrySave,
@@ -319,6 +325,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     HardwareKeyboard.instance.removeHandler(_handleGlobalKeyEvent);
     _removeWindowCloseListener?.call();
     _removeWindowCloseListener = null;
+    _removeWindowsUpdateCloseListener?.call();
     _removeWindowGeometryListener?.call();
     _removeWindowGeometryListener = null;
     _geometrySaveTimer?.cancel();

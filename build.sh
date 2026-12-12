@@ -244,6 +244,16 @@ chmod +x "$APPDIR/ui/tsundoku_flutter"
 
 cat > "$APPDIR/AppRun" <<'APPRUN'
 #!/bin/sh
+# Extraction uses a private cache. Keep managed sockets and other temp files
+# in the original temp location after the AppImage runtime has unpacked us.
+if [ "${TSUNDOKU_APPIMAGE_PROCESS_TMPDIR+x}" = x ]; then
+  if [ -n "$TSUNDOKU_APPIMAGE_PROCESS_TMPDIR" ]; then
+    export TMPDIR="$TSUNDOKU_APPIMAGE_PROCESS_TMPDIR"
+  else
+    unset TMPDIR
+  fi
+  unset TSUNDOKU_APPIMAGE_PROCESS_TMPDIR
+fi
 SELF=$(readlink -f "$0")
 HERE=${SELF%/*}
 export PATH="${HERE}/bin:${PATH}"

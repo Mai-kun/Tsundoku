@@ -4,7 +4,6 @@ using System.Formats.Tar;
 using System.Globalization;
 using System.IO.Compression;
 using System.Net;
-using System.Text;
 using System.Security.Cryptography;
 using MediaTracker.Server.Common.Cli;
 using MediaTracker.Server.Common.Json;
@@ -129,7 +128,6 @@ public sealed class UpdateService(
 {
     private const int DownloadBufferSize = 128 * 1024;
     private const long MaxUpdateBytes = 2L * 1024 * 1024 * 1024;
-    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
     private readonly UpdateProgressTracker _progress = progressTracker ?? new UpdateProgressTracker();
 
     public UpdateInstallProgressDto GetInstallProgress() => _progress.GetSnapshot();
@@ -387,7 +385,6 @@ public sealed class UpdateService(
     private async Task ExecuteValidatedUpdateAsync(UpdateCheckResultDto check, CancellationToken ct)
     {
         var signature = check.Signature ?? throw new InvalidOperationException("No trusted release signature is configured.");
-        var workDir = Directory.CreateTempSubdirectory("tsundoku-update-").FullName;
 
         var downloadUri = new Uri(check.DownloadUrl!, UriKind.Absolute);
         var remoteName = Path.GetFileName(downloadUri.LocalPath);
@@ -400,10 +397,11 @@ public sealed class UpdateService(
             : remoteName.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase) || remoteName.EndsWith(".tgz", StringComparison.OrdinalIgnoreCase)
                 ? "update.tar.gz"
                 : "update.zip";
-        var downloadPath = Path.Combine(workDir, archiveName);
-
         try
         {
+            using var transfer = UpdateTransferWorkspace.Open(appPaths.DataDirectory);
+            var workDir = transfer.ActivePath;
+            var downloadPath = Path.Combine(workDir, archiveName);
             var (bytesReceived, totalBytes) = await DownloadAssetAsync(
                 check.DownloadUrl!,
                 downloadPath,
@@ -423,8 +421,13 @@ public sealed class UpdateService(
 
             if (isAppImageUpdate)
             {
+                var imageTransaction = PackageUpdateTransaction.ForAppImage(AppPaths.GetExecutablePath());
+                var imageRestartArgs = AppRestartService.StripInternalHandoffArgs(Environment.GetCommandLineArgs().Skip(1));
+                var imagePlan = imageTransaction.PrepareAppImage(downloadPath, appPaths.DataDirectory, imageRestartArgs.ToArray(), ct, signature.Tag);
+                transfer.Dispose();
+                imageTransaction.StartWorker(imagePlan.Id);
                 _progress.SetRestarting(bytesReceived, totalBytes);
-                ApplyAppImageUpdateAndScheduleRestart(downloadPath, workDir, check.LatestVersion);
+                SchedulePackageShutdown();
                 return;
             }
 
@@ -443,26 +446,39 @@ public sealed class UpdateService(
             }
             var transaction = new PackageUpdateTransaction(appDir);
             var restartArgs = AppRestartService.StripInternalHandoffArgs(Environment.GetCommandLineArgs().Skip(1));
-            var plan = transaction.Prepare(payloadRoot, appPaths.DataDirectory, restartArgs.ToArray(), ct);
-            TryDeleteDirectory(workDir);
-            transaction.StartWorker(plan.Id);
+            var plan = transaction.Prepare(payloadRoot, appPaths.DataDirectory, restartArgs.ToArray(), ct, signature.Tag);
+            transfer.Dispose();
             _progress.SetRestarting(bytesReceived, totalBytes);
+            if (OperatingSystem.IsWindows())
+            {
+                try
+                {
+                    await BrowserLauncher.CloseWindowsClientForUpdateAsync(ct);
+                }
+                catch (Exception error)
+                {
+                    transaction.CancelUnstarted(plan.Id, error.Message);
+                    throw;
+                }
+            }
+            transaction.StartWorker(plan.Id);
             logger.LogInformation("[Update] Staged release {Version} for verified package handoff", check.LatestVersion);
 
-            _ = Task.Run(async () =>
-            {
-                await Task.Delay(300);
-                BrowserLauncher.CloseBrowser();
-                hostLifetime.StopApplication();
-            }, CancellationToken.None);
+            SchedulePackageShutdown();
         }
         catch (Exception ex)
         {
             _progress.SetFailed(ex.Message);
-            TryDeleteDirectory(workDir);
             throw;
         }
     }
+
+    private void SchedulePackageShutdown() => _ = Task.Run(async () =>
+    {
+        await Task.Delay(300);
+        BrowserLauncher.CloseBrowser();
+        hostLifetime.StopApplication();
+    }, CancellationToken.None);
 
     internal static GitHubAssetDto? SelectAsset(
         IReadOnlyList<GitHubAssetDto> assets,
@@ -693,7 +709,8 @@ public sealed class UpdateService(
         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         response.EnsureSuccessStatusCode();
 
-        var totalBytes = response.Content.Headers.ContentLength ?? expectedTotalBytes;
+        var totalBytes = response.Content.Headers.ContentLength ??
+            (expectedTotalBytes is > 0 ? expectedTotalBytes : null);
         if (totalBytes > maxBytes) throw new InvalidDataException("Update download exceeds the size limit.");
         long bytesReceived = 0;
         _progress.ReportDownloading(0, totalBytes);
@@ -717,108 +734,12 @@ public sealed class UpdateService(
         {
             throw new InvalidDataException("Downloaded update archive is empty.");
         }
+        if (totalBytes is > 0 && bytesReceived != totalBytes)
+        {
+            throw new InvalidDataException("The update download does not match the announced length.");
+        }
 
         return (bytesReceived, totalBytes ?? info.Length);
-    }
-
-    private void ApplyAppImageUpdateAndScheduleRestart(string newAppImagePath, string workDir, string? latestVersion)
-    {
-        ValidateElfBinary(newAppImagePath);
-
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(
-                newAppImagePath,
-                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
-                | UnixFileMode.GroupRead | UnixFileMode.GroupExecute
-                | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
-        }
-
-        var targetAppImage = AppPaths.GetExecutablePath();
-        var restartArgs = AppRestartService.StripInternalHandoffArgs(Environment.GetCommandLineArgs().Skip(1));
-        var scriptPath = Path.Combine(workDir, "apply-update.sh");
-        var scriptContent = BuildLinuxAppImageUpdateScript(
-            Environment.ProcessId,
-            newAppImagePath,
-            targetAppImage,
-            workDir,
-            restartArgs);
-
-        File.WriteAllText(scriptPath, scriptContent, Utf8NoBom);
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(
-                scriptPath,
-                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
-
-        var psi = new ProcessStartInfo("/bin/sh")
-        {
-            UseShellExecute = false,
-            WorkingDirectory = Path.GetTempPath(),
-        };
-        psi.ArgumentList.Add(scriptPath);
-        Process.Start(psi);
-
-        logger.LogInformation(
-            "[Update] Staged AppImage release {Version}, handing off to {ScriptPath}",
-            latestVersion,
-            scriptPath);
-
-        _ = Task.Run(() =>
-        {
-            Thread.Sleep(300);
-            BrowserLauncher.CloseBrowser();
-            hostLifetime.StopApplication();
-        }, CancellationToken.None);
-    }
-
-    internal static string BuildLinuxAppImageUpdateScript(
-        int serverPid,
-        string newAppImagePath,
-        string targetAppImagePath,
-        string workDir,
-        IReadOnlyList<string> restartArgs)
-    {
-        static string ShellQuote(string value) => "'" + value.Replace("'", "'\"'\"'", StringComparison.Ordinal) + "'";
-
-        var pidText = serverPid.ToString(CultureInfo.InvariantCulture);
-        var argsJoined = restartArgs.Count == 0
-            ? string.Empty
-            : " " + string.Join(' ', restartArgs.Select(ShellQuote));
-
-        return string.Join(
-            "\n",
-            "#!/bin/sh",
-            $"PID={pidText}",
-            $"NEW_IMG={ShellQuote(newAppImagePath)}",
-            $"TARGET_IMG={ShellQuote(targetAppImagePath)}",
-            $"WORK_DIR={ShellQuote(workDir)}",
-            "ATTEMPTS=0",
-            "while kill -0 \"$PID\" 2>/dev/null; do",
-            "  ATTEMPTS=$((ATTEMPTS + 1))",
-            "  if [ \"$ATTEMPTS\" -ge 30 ]; then",
-            "    kill -9 \"$PID\" 2>/dev/null || true",
-            "    break",
-            "  fi",
-            "  sleep 0.5",
-            "done",
-            "mv -f \"$NEW_IMG\" \"$TARGET_IMG\"",
-            "chmod +x \"$TARGET_IMG\"",
-            $"nohup \"$TARGET_IMG\"{argsJoined} >/dev/null 2>&1 &",
-            "rm -rf \"$WORK_DIR\"",
-            string.Empty);
-    }
-
-    private static void ValidateElfBinary(string filePath)
-    {
-        Span<byte> magic = stackalloc byte[4];
-        using var fs = File.OpenRead(filePath);
-        if (fs.Length < 1024 || fs.Read(magic) < 4
-            || magic[0] != 0x7F || magic[1] != (byte)'E' || magic[2] != (byte)'L' || magic[3] != (byte)'F')
-        {
-            throw new InvalidDataException("Downloaded AppImage is not a valid ELF executable.");
-        }
     }
 
     private static bool IsDirectoryWritable(string directory)
@@ -838,21 +759,6 @@ public sealed class UpdateService(
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return false;
-        }
-    }
-
-    private static void TryDeleteDirectory(string path)
-    {
-        try
-        {
-            if (Directory.Exists(path))
-            {
-                Directory.Delete(path, recursive: true);
-            }
-        }
-        catch
-        {
-            // Best-effort cleanup of temp directory.
         }
     }
 }
@@ -1193,7 +1099,8 @@ internal static class UpdatePayloadApplier
             return false;
         }
 
-        if (ProtectedTopLevelDirectories.Contains(segments[0], StringComparer.OrdinalIgnoreCase))
+        if (ProtectedTopLevelDirectories.Contains(segments[0], StringComparer.OrdinalIgnoreCase) ||
+            PackageUpdateTransaction.IsAppImageJournal(segments[0]))
         {
             return true;
         }

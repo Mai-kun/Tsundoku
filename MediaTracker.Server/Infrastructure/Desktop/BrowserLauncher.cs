@@ -20,6 +20,9 @@ public static class BrowserLauncher
     /// <summary>The native UI process opened by the last successful launch, if any.</summary>
     private static Process? ActiveBrowserProcess;
     private static readonly object BrowserProcessLock = new();
+    private const string WindowsUpdateCloseMarker = "close-for-update";
+    private static string? _windowsUpdateCloseDirectory;
+    private static bool _suppressWindowCloseAction;
 
     private static IHostApplicationLifetime? _hostLifetime;
     private static IServiceProvider? _services;
@@ -192,7 +195,7 @@ public static class BrowserLauncher
         return null;
     }
 
-    private static bool TryLaunchFlutterUi(string flutterBinary, string url)
+    private static bool TryLaunchFlutterUi(string flutterBinary, string url, string? desktopReadyPath)
     {
         var startInfo = new ProcessStartInfo
         {
@@ -206,38 +209,70 @@ public static class BrowserLauncher
         if (OperatingSystem.IsLinux())
         {
             startInfo.Environment["TSUNDOKU_MANAGED_WINDOW"] = "1";
+            startInfo.Environment.Remove("TSUNDOKU_UPDATE_DESKTOP_READY");
+            if (desktopReadyPath is not null)
+                startInfo.Environment["TSUNDOKU_UPDATE_DESKTOP_READY"] = desktopReadyPath;
         }
 
+        string? updateCloseDirectory = null;
         try
         {
+            if (OperatingSystem.IsWindows())
+            {
+                updateCloseDirectory = Directory.CreateTempSubdirectory("tsundoku-ui-update-").FullName;
+                startInfo.Environment["TSUNDOKU_WINDOWS_CLOSE_REQUEST"] = Path.Combine(updateCloseDirectory, WindowsUpdateCloseMarker);
+            }
+
             var child = Process.Start(startInfo);
             if (child is null)
             {
+                DeleteUpdateCloseDirectory(updateCloseDirectory);
                 return false;
             }
 
-            TrackWindow(child);
+            TrackWindow(child, updateCloseDirectory);
 
             Serilog.Log.Information("[Desktop] Opened native Flutter UI: {Binary} --url {Url} (PID {Pid})", flutterBinary, url, child.Id);
             return true;
         }
         catch (Exception error)
         {
+            DeleteUpdateCloseDirectory(updateCloseDirectory);
             Serilog.Log.Warning(error, "[Desktop] Failed to launch native Flutter UI from {Binary}", flutterBinary);
             return false;
         }
     }
 
-    private static void TrackWindow(Process process)
+    private static void TrackWindow(Process process, string? updateCloseDirectory = null)
     {
         ActiveBrowserProcess = process;
+        _windowsUpdateCloseDirectory = updateCloseDirectory;
+        _suppressWindowCloseAction = false;
         var started = Stopwatch.GetTimestamp();
         process.Exited += (_, _) => OnBrowserWindowClosed(process, started);
         process.EnableRaisingEvents = true;
     }
 
     /// <summary>Spawns the native UI window on a worker thread and returns at once.</summary>
-    public static Task LaunchAsync(string url) => Task.Run(() => OpenUrl(url));
+    public static Task LaunchAsync(string url) => LaunchAsync(url, desktopReadyPath: null);
+
+    internal static Task LaunchAsync(string url, string? desktopReadyPath) =>
+        Task.Run(() => OpenUrl(url, desktopReadyPath));
+
+    internal static async Task WaitForLinuxDesktopReadyAsync(string path, CancellationToken ct)
+    {
+        var deadline = Stopwatch.StartNew();
+        while (deadline.Elapsed < TimeSpan.FromSeconds(20))
+        {
+            var child = GetWindowPidForHandoff();
+            if (child == 0)
+                throw new IOException("The updated Linux desktop application exited before showing a window.");
+            if (File.Exists(path) && int.TryParse(await File.ReadAllTextAsync(path, ct), out var readyPid) && readyPid == child)
+                return;
+            await Task.Delay(TimeSpan.FromMilliseconds(100), ct);
+        }
+        throw new IOException("The updated Linux desktop application did not show a window.");
+    }
 
     internal enum LaunchTarget
     {
@@ -262,7 +297,9 @@ public static class BrowserLauncher
             : LaunchTarget.HeadlessMissingUi;
     }
 
-    public static void OpenUrl(string url)
+    public static void OpenUrl(string url) => OpenUrl(url, desktopReadyPath: null);
+
+    internal static void OpenUrl(string url, string? desktopReadyPath)
     {
         try
         {
@@ -288,7 +325,7 @@ public static class BrowserLauncher
                         return;
                     }
                     var flutterBinary = FindFlutterUiBinary();
-                    if (flutterBinary != null && TryLaunchFlutterUi(flutterBinary, url))
+                    if (flutterBinary != null && TryLaunchFlutterUi(flutterBinary, url, desktopReadyPath))
                     {
                         return;
                     }
@@ -379,6 +416,8 @@ public static class BrowserLauncher
     {
         try
         {
+            string? updateCloseDirectory;
+            bool suppressCloseAction;
             lock (BrowserProcessLock)
             {
                 if (ActiveBrowserProcess != process)
@@ -386,10 +425,15 @@ public static class BrowserLauncher
                     return;
                 }
                 ActiveBrowserProcess = null;
+                updateCloseDirectory = _windowsUpdateCloseDirectory;
+                _windowsUpdateCloseDirectory = null;
+                suppressCloseAction = _suppressWindowCloseAction;
+                _suppressWindowCloseAction = false;
                 process.Dispose();
             }
+            DeleteUpdateCloseDirectory(updateCloseDirectory);
 
-            if (Stopwatch.GetElapsedTime(started) < TimeSpan.FromSeconds(3))
+            if (suppressCloseAction || Stopwatch.GetElapsedTime(started) < TimeSpan.FromSeconds(3))
             {
                 return;
             }
@@ -433,14 +477,151 @@ public static class BrowserLauncher
         }
     }
 
+    /// <summary>Requests a graceful close from the tracked Windows client before replacing its files.</summary>
+    internal static async Task CloseWindowsClientForUpdateAsync(CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        Process tracked;
+        Process observed;
+        string? requestPath;
+        lock (BrowserProcessLock)
+        {
+            if (ActiveBrowserProcess is not { HasExited: false } process) return;
+            tracked = process;
+            requestPath = _windowsUpdateCloseDirectory is { } directory
+                ? Path.Combine(directory, WindowsUpdateCloseMarker) : null;
+
+            // The close callback owns the tracked Process and can dispose it as soon as the child exits.
+            // Keep a separate handle and verify its start time before sending anything to the child.
+            var started = tracked.StartTime;
+            try
+            {
+                observed = Process.GetProcessById(tracked.Id);
+            }
+            catch (ArgumentException) when (tracked.HasExited)
+            {
+                _suppressWindowCloseAction = true;
+                return;
+            }
+
+            try
+            {
+                _ = observed.SafeHandle;
+                if (observed.StartTime != started)
+                    throw new IOException("The tracked Windows client process changed before the package update.");
+            }
+            catch
+            {
+                observed.Dispose();
+                throw;
+            }
+
+            _suppressWindowCloseAction = true;
+        }
+
+        using (observed)
+        {
+            try
+            {
+                if (requestPath is null)
+                {
+                    if (!observed.HasExited && !observed.CloseMainWindow())
+                        throw new IOException("Close the existing Tsundoku window before applying the package update.");
+                }
+                else
+                {
+                    using var request = new FileStream(requestPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+                }
+
+                await observed.WaitForExitAsync(ct).WaitAsync(TimeSpan.FromSeconds(12), ct);
+                if (observed.ExitCode != 0)
+                    throw new IOException("The Windows client failed to exit cleanly before the package update.");
+            }
+            catch (TimeoutException error)
+            {
+                throw new IOException("Close the existing Tsundoku window before applying the package update.", error);
+            }
+            finally
+            {
+                lock (BrowserProcessLock)
+                {
+                    if (ReferenceEquals(ActiveBrowserProcess, tracked) && !tracked.HasExited)
+                    {
+                        DeleteUpdateCloseMarker(requestPath);
+                        _suppressWindowCloseAction = false;
+                    }
+                }
+            }
+        }
+    }
+
+    private static void DeleteUpdateCloseDirectory(string? directory)
+    {
+        if (directory is null) return;
+        DeleteUpdateCloseMarker(Path.Combine(directory, WindowsUpdateCloseMarker));
+        try
+        {
+            Directory.Delete(directory);
+        }
+        catch (DirectoryNotFoundException) { }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Serilog.Log.Debug(error, "[Desktop] Could not remove the Windows update request directory");
+        }
+    }
+
+    private static void DeleteUpdateCloseMarker(string? path)
+    {
+        if (path is null) return;
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Serilog.Log.Debug(error, "[Desktop] Could not remove the Windows update request");
+        }
+    }
+
+    /// <summary>Waits for the Windows Flutter runner to expose its first visible window.</summary>
+    internal static async Task WaitForWindowsWindowAsync(CancellationToken ct)
+    {
+        var timer = Stopwatch.StartNew();
+        while (timer.Elapsed < TimeSpan.FromSeconds(20))
+        {
+            lock (BrowserProcessLock)
+            {
+                if (ActiveBrowserProcess is not { HasExited: false } process)
+                {
+                    throw new IOException("The updated Windows client exited before showing its window.");
+                }
+
+                // Process caches the main window handle. The runner shows this window after Flutter draws.
+                process.Refresh();
+                if (process.MainWindowHandle != IntPtr.Zero)
+                {
+                    return;
+                }
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(100), ct);
+        }
+
+        throw new IOException("The updated Windows client did not show a window before startup verification timed out.");
+    }
+
     /// <summary>Closes the UI window opened by this server, if it is still running.</summary>
     public static void CloseBrowser()
     {
         Process? process;
+        string? updateCloseDirectory;
         lock (BrowserProcessLock)
         {
             process = ActiveBrowserProcess;
             ActiveBrowserProcess = null;
+            updateCloseDirectory = _windowsUpdateCloseDirectory;
+            _windowsUpdateCloseDirectory = null;
+            _suppressWindowCloseAction = false;
         }
         if (process is null)
         {
@@ -474,6 +655,7 @@ public static class BrowserLauncher
         finally
         {
             process.Dispose();
+            DeleteUpdateCloseDirectory(updateCloseDirectory);
         }
     }
 }

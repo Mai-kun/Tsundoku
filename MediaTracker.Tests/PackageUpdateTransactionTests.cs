@@ -21,6 +21,7 @@ public sealed class PackageUpdateTransactionTests : IDisposable
             ["--headless"], CancellationToken.None);
 
         Assert.Equal(new[] { "ui/library", _executable }, plan.Files.Select(file => file.Path));
+        Assert.Equal(Directory.GetCurrentDirectory(), plan.StartupWorkingDirectory);
         Assert.All(plan.Files, file => Assert.NotEqual(file.IncomingHash, file.PreviousHash));
         Assert.Equal("old launcher", File.ReadAllText(Path.Combine(installed, _executable)));
         Assert.Equal("new launcher", File.ReadAllText(Path.Combine(transaction.Pending, "incoming", _executable)));
@@ -53,6 +54,38 @@ public sealed class PackageUpdateTransactionTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(installed, PackageUpdateTransaction.JournalName, "preparing")));
         if (blockedParent) Assert.Equal("existing file blocks the UI directory", File.ReadAllText(installedUi));
         Assert.False(Path.Exists(target));
+    }
+
+    [Fact]
+    public void Prepare_RejectsAPortablePackageThatWouldInheritTheOldDesktopRunner()
+    {
+        var (installed, incoming, transaction) = CreateFixture();
+        var runner = OperatingSystem.IsWindows() ? "tsundoku_flutter.exe" : "tsundoku_flutter";
+        var existingRunner = Path.Combine(installed, "ui", runner);
+        File.WriteAllText(existingRunner, "old Flutter runner");
+
+        var error = Assert.Throws<IOException>(() =>
+            transaction.Prepare(incoming, _fixture.CreateSubdirectory("custom-data").FullName, [], CancellationToken.None));
+
+        Assert.Contains(runner, error.Message, StringComparison.Ordinal);
+        Assert.Equal("old Flutter runner", File.ReadAllText(existingRunner));
+        Assert.Equal("old launcher", File.ReadAllText(Path.Combine(installed, _executable)));
+        Assert.False(Path.Exists(transaction.Pending));
+    }
+
+    [Fact]
+    public void CancelUnstarted_PreservesTheInstalledLauncherAndRecordsTheFailure()
+    {
+        var (installed, incoming, transaction) = CreateFixture();
+        var plan = transaction.Prepare(incoming, _fixture.CreateSubdirectory("custom-data").FullName,
+            [], CancellationToken.None);
+
+        transaction.CancelUnstarted(plan.Id, "The fixture window did not close.");
+
+        Assert.False(Path.Exists(transaction.Pending));
+        Assert.Equal("old launcher", File.ReadAllText(Path.Combine(installed, _executable)));
+        Assert.Equal("The fixture window did not close.", File.ReadAllText(
+            Path.Combine(installed, PackageUpdateTransaction.JournalName, "last-failure.txt")));
     }
 
     [Fact]

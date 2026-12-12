@@ -92,11 +92,28 @@ if (exportMode)
 PackageTrial? packageStartup = null;
 try
 {
-    if (!exportMode && (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) &&
-        string.IsNullOrEmpty(Environment.GetEnvironmentVariable("APPIMAGE")))
-        packageStartup = new PackageUpdateTransaction(AppPaths.GetAppDirectory()).EnterStartup();
+    if (!exportMode && (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()))
+    {
+        if (OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("APPIMAGE") is { Length: > 0 } appImage)
+        {
+            var transaction = PackageUpdateTransaction.ForAppImage(appImage);
+            packageStartup = transaction.EnterStartup(out var restored);
+            if (restored)
+            {
+                // This process still has files from the uncommitted AppImage mapped or extracted.
+                transaction.RestartRecoveredAppImage(args);
+                return 0;
+            }
+        }
+        else
+        {
+            var transaction = new PackageUpdateTransaction(AppPaths.GetAppDirectory());
+            if (OperatingSystem.IsWindows() && transaction.TryStartWindowsStartupRecovery(args)) return 0;
+            packageStartup = transaction.EnterStartup(out _);
+        }
+    }
 }
-catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException)
 {
     ConsoleOutput.Attach();
     Console.Error.WriteLine($"Package update recovery: {error.Message}");
@@ -160,6 +177,7 @@ if (options.ImportOfflineDb)
 
 using var fileLockGuard = new FileLockGuard(appPaths);
 appPaths.LockGuard = fileLockGuard;
+if (!exportMode) UpdateTransferWorkspace.CleanInterruptedTransfer(appPaths.DataDirectory);
 
 // Links for the tray menu, the launcher and /api/system/* endpoints.
 var links = new DesktopLinks(localServerUrl);
@@ -478,8 +496,12 @@ try
     // A port of 0 has no address to point at yet, so those runs fall back to the sequential launch
     // right after StartAsync below.
     var deferredWindow = enableDesktopShell && !options.StartMinimized && options.EffectivePort == 0;
+    var linuxDesktopReadyPath = OperatingSystem.IsLinux() && packageTrial is not null &&
+        enableDesktopShell && !options.StartMinimized && BrowserLauncher.FindFlutterUiBinary() is not null
+        ? packageTrial.NewDesktopReadyPath()
+        : null;
     var windowLaunch = enableDesktopShell && !options.StartMinimized && !deferredWindow
-        ? BrowserLauncher.LaunchAsync(links.UiUrl)
+        ? BrowserLauncher.LaunchAsync(links.UiUrl, linuxDesktopReadyPath)
         : Task.CompletedTask;
 
     app.UseExceptionHandler();
@@ -672,19 +694,17 @@ try
         if (deferredWindow)
         {
             // --port 0: the bound port is only known now, so this run launches sequentially.
-            BrowserLauncher.OpenUrl(links.UiUrl);
+            BrowserLauncher.OpenUrl(links.UiUrl, linuxDesktopReadyPath);
         }
 
         if (packageTrial is not null)
         {
             // A packaged desktop launch must pass the window handoff as well as the API bind.
-            if (enableDesktopShell && !options.StartMinimized &&
-                BrowserLauncher.FindFlutterUiBinary() is not null)
-            {
-                await Task.Delay(TimeSpan.FromSeconds(1), app.Lifetime.ApplicationStopping);
-                if (BrowserLauncher.GetWindowPidForHandoff() == 0)
-                    throw new IOException("The updated desktop application did not start.");
-            }
+            if (linuxDesktopReadyPath is not null)
+                await BrowserLauncher.WaitForLinuxDesktopReadyAsync(linuxDesktopReadyPath, app.Lifetime.ApplicationStopping);
+            else if (OperatingSystem.IsWindows() && enableDesktopShell && !options.StartMinimized &&
+                     BrowserLauncher.FindFlutterUiBinary() is not null)
+                await BrowserLauncher.WaitForWindowsWindowAsync(app.Lifetime.ApplicationStopping);
             await packageTrial.ConfirmStartedAsync();
         }
 
@@ -698,6 +718,13 @@ try
         BrowserLauncher.CloseBrowser();
         throw;
     }
+}
+catch (Exception error) when (packageTrial is { IsConfirmed: false })
+{
+    // Let the supervisor observe a failed trial without an unhandled-exception dialog.
+    Log.Error(error, "Desktop update trial failed during startup");
+    BrowserLauncher.CloseBrowser();
+    return 2;
 }
 catch (UnsupportedSqliteSchemaVersionException error)
 {

@@ -11,6 +11,12 @@ internal static class AppVersion
 
     public static Version CurrentComparable { get; } = ParseComparable(Current);
 
+    internal static void EnsureExpectedRelease(string tag)
+    {
+        if (!string.Equals(tag, $"v{Current}", StringComparison.Ordinal))
+            throw new IOException($"The updated executable reports {Current}, but the signed release is {tag}.");
+    }
+
     internal static string ResolveCurrent(Assembly assembly)
     {
         var infoVersion = assembly

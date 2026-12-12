@@ -105,22 +105,6 @@ public static class PromotedSubcategorySql
         }
     }
 
-    /// <summary>Привязывает параметры для Dapper-запросов статистики.</summary>
-    public static void BindParameters(Dapper.DynamicParameters parameters, IEnumerable<PromotedSubcategory> subcategories)
-    {
-        foreach (var sub in subcategories)
-        {
-            if (sub.MatchKind == PromotedMatchKind.Genre)
-            {
-                BindGenreParameters(parameters, sub);
-            }
-            else
-            {
-                parameters.Add($"@{ParameterName(sub)}", ParameterValue(sub));
-            }
-        }
-    }
-
     /// <summary>
     /// Жанровое условие подкатегории: один параметр на каждый канонический слаг резолвинга
     /// (<c>sub_&lt;id&gt;_&lt;i&gt;</c>) плюс параметр с исходным названием; хотя бы один из них
@@ -186,16 +170,6 @@ public static class PromotedSubcategorySql
         {
             cmd.Parameters.Add(new SqliteParameter(
                 $"@sub_{sub.Id.Replace('-', '_')}_{i}", needles[i]));
-        }
-    }
-
-    /// <summary>Привязывает параметры жанровых условий для Dapper-запросов.</summary>
-    public static void BindGenreParameters(Dapper.DynamicParameters parameters, PromotedSubcategory sub)
-    {
-        var needles = GenreNeedles(sub.MatchValue);
-        for (var i = 0; i < needles.Count; i++)
-        {
-            parameters.Add($"@sub_{sub.Id.Replace('-', '_')}_{i}", needles[i]);
         }
     }
 

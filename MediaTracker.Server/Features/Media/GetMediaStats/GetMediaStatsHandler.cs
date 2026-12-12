@@ -8,6 +8,7 @@ using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Features.Media.GetMediaDetail;
 using MediaTracker.Server.Features.Settings;
+using MediaTracker.Server.Features.Settings.NavigationCategories;
 using MediaTracker.Server.Features.Settings.ReadingSettings;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
@@ -26,7 +27,7 @@ public interface IGetMediaStatsHandler
 public sealed class GetMediaStatsHandler(
     AppDbContext db,
     IMemoryCache cache,
-    MediaTracker.Server.Features.Settings.NavigationCategories.INavigationCategoriesService? navigationCategories = null)
+    INavigationCategoriesService? navigationCategories = null)
     : IGetMediaStatsHandler
 {
     public async Task<Result<MediaStatsDto>> HandleAsync(CancellationToken ct)
@@ -39,32 +40,8 @@ public sealed class GetMediaStatsHandler(
         // исчезают из списка «Книг». Читательский объём (страницы) остаётся полным: страницы
         // комиксов — тоже прочитанные страницы.
         var bookSubcategories = navigationCategories?.ActiveForParent("Book")
-            ?? Array.Empty<MediaTracker.Server.Features.Settings.NavigationCategories.PromotedSubcategory>();
-        var bookExclusion = PromotedSubcategorySql.ExclusionClause(bookSubcategories, string.Empty);
-        var parameters = new DynamicParameters();
-        if (bookSubcategories.Count > 0)
-        {
-            PromotedSubcategorySql.BindParameters(parameters, bookSubcategories);
-        }
-
-        var totals = await conn.QueryFirstOrDefaultAsync<MediaStatsRow>(
-            $"""
-            SELECT
-                COUNT(*) as Total,
-                SUM(CASE WHEN Status = 2 THEN 1 ELSE 0 END) as Completed,
-                SUM(CASE WHEN Status = 1 THEN 1 ELSE 0 END) as InProgress,
-                SUM(CASE WHEN Status = 0 THEN 1 ELSE 0 END) as Planned,
-                SUM(CASE WHEN Status = 3 THEN 1 ELSE 0 END) as OnHold,
-                SUM(CASE WHEN Status = 4 THEN 1 ELSE 0 END) as Dropped,
-                SUM(CASE WHEN Status = 2 AND MediaType = 'Game' THEN 1 ELSE 0 END) as CompletedGames,
-                SUM(CASE WHEN Status = 2 AND MediaType = 'Book'{bookExclusion} THEN 1 ELSE 0 END) as CompletedBooks,
-                SUM(CASE WHEN Status = 2 AND MediaType = 'Movie' THEN 1 ELSE 0 END) as CompletedMovies,
-                SUM(CASE WHEN MediaType = 'Game' THEN COALESCE(HoursPlayed, 0) ELSE 0 END) as TotalHoursPlayed,
-                SUM(CASE WHEN MediaType = 'Book' THEN COALESCE(CurrentPage, 0) ELSE 0 END) as TotalPagesRead,
-                SUM(CASE WHEN MediaType IN ('Manga', 'Book') THEN COALESCE(CurrentChapter, 0) ELSE 0 END) as TotalChaptersRead
-            FROM MediaItems
-            """,
-            parameters);
+            ?? Array.Empty<PromotedSubcategory>();
+        var totals = await ReadTotalsAsync(conn, bookSubcategories, ct);
 
         var totalEpisodesWatched = await conn.ExecuteScalarAsync<int?>(
             "SELECT COALESCE(SUM(CurrentEpisode), 0) FROM TvSeasons");
@@ -113,6 +90,57 @@ public sealed class GetMediaStatsHandler(
         };
 
         return Result<MediaStatsDto>.Success(stats);
+    }
+
+    private static async Task<MediaStatsRow?> ReadTotalsAsync(
+        SqliteConnection connection, IReadOnlyList<PromotedSubcategory> bookSubcategories, CancellationToken ct)
+    {
+        var bookExclusion = PromotedSubcategorySql.ExclusionClause(bookSubcategories, string.Empty);
+        // The promoted categories determine the parameter names at runtime. Dapper.AOT
+        // cannot intercept DynamicParameters, so bind and read this aggregate directly.
+        using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            SELECT
+                COUNT(*) as Total,
+                SUM(CASE WHEN Status = 2 THEN 1 ELSE 0 END) as Completed,
+                SUM(CASE WHEN Status = 1 THEN 1 ELSE 0 END) as InProgress,
+                SUM(CASE WHEN Status = 0 THEN 1 ELSE 0 END) as Planned,
+                SUM(CASE WHEN Status = 3 THEN 1 ELSE 0 END) as OnHold,
+                SUM(CASE WHEN Status = 4 THEN 1 ELSE 0 END) as Dropped,
+                SUM(CASE WHEN Status = 2 AND MediaType = 'Game' THEN 1 ELSE 0 END) as CompletedGames,
+                SUM(CASE WHEN Status = 2 AND MediaType = 'Book'{bookExclusion} THEN 1 ELSE 0 END) as CompletedBooks,
+                SUM(CASE WHEN Status = 2 AND MediaType = 'Movie' THEN 1 ELSE 0 END) as CompletedMovies,
+                SUM(CASE WHEN MediaType = 'Game' THEN COALESCE(HoursPlayed, 0) ELSE 0 END) as TotalHoursPlayed,
+                SUM(CASE WHEN MediaType = 'Book' THEN COALESCE(CurrentPage, 0) ELSE 0 END) as TotalPagesRead,
+                SUM(CASE WHEN MediaType IN ('Manga', 'Book') THEN COALESCE(CurrentChapter, 0) ELSE 0 END) as TotalChaptersRead
+            FROM MediaItems
+            """;
+        PromotedSubcategorySql.BindParameters(command, bookSubcategories);
+        using var reader = await command.ExecuteReaderAsync(CommandBehavior.SingleRow, ct);
+        if (!await reader.ReadAsync(ct)) return null;
+
+        int? ReadIntSum(string name)
+        {
+            var ordinal = reader.GetOrdinal(name);
+            return reader.IsDBNull(ordinal) ? null : checked((int)reader.GetInt64(ordinal));
+        }
+
+        var hours = reader.GetOrdinal(nameof(MediaStatsRow.TotalHoursPlayed));
+        return new MediaStatsRow
+        {
+            Total = reader.GetInt64(reader.GetOrdinal(nameof(MediaStatsRow.Total))),
+            Completed = ReadIntSum(nameof(MediaStatsRow.Completed)),
+            InProgress = ReadIntSum(nameof(MediaStatsRow.InProgress)),
+            Planned = ReadIntSum(nameof(MediaStatsRow.Planned)),
+            OnHold = ReadIntSum(nameof(MediaStatsRow.OnHold)),
+            Dropped = ReadIntSum(nameof(MediaStatsRow.Dropped)),
+            CompletedGames = ReadIntSum(nameof(MediaStatsRow.CompletedGames)),
+            CompletedBooks = ReadIntSum(nameof(MediaStatsRow.CompletedBooks)),
+            CompletedMovies = ReadIntSum(nameof(MediaStatsRow.CompletedMovies)),
+            TotalHoursPlayed = reader.IsDBNull(hours) ? null : reader.GetDouble(hours),
+            TotalPagesRead = ReadIntSum(nameof(MediaStatsRow.TotalPagesRead)),
+            TotalChaptersRead = ReadIntSum(nameof(MediaStatsRow.TotalChaptersRead)),
+        };
     }
 
     private sealed class ScopeGates

@@ -21,6 +21,7 @@ using MediaTracker.Server.Infrastructure.Storage;
 using MediaTracker.Server.SelfChecks;
 using Dapper;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
+using MediaTracker.Server.Infrastructure.ExternalApis.Common.Proxy;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Data.Sqlite;
@@ -201,7 +202,11 @@ Log.Information("Database path: {DatabasePath}", appPaths.DatabaseFilePath);
 
 try
 {
+    builder.Services.ConfigureHttpClientDefaults(client => client
+        .RemoveAllLoggers()
+        .ConfigurePrimaryHttpMessageHandler(sp => new PublicHttpTransport(sp.GetRequiredService<IProxySettingsService>())));
     builder.Services.AddHttpClient("steam", client => client.Timeout = TimeSpan.FromSeconds(30))
+        .ConfigurePrimaryHttpMessageHandler(sp => new PublicHttpTransport(sp.GetRequiredService<IProxySettingsService>(), "steam"))
         .AddHttpMessageHandler<ExternalHttpLoggingHandler>();
 
     builder.Host.UseSerilog();
@@ -231,23 +236,13 @@ try
         client.Timeout = TimeSpan.FromSeconds(6);
         client.DefaultRequestHeaders.UserAgent.ParseAdd("Tsundoku-Updater");
     })
-    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-    {
-        ConnectTimeout = TimeSpan.FromSeconds(3),
-        AutomaticDecompression = DecompressionMethods.All,
-        AllowAutoRedirect = true,
-    });
+    .ConfigurePrimaryHttpMessageHandler(sp => new PublicHttpTransport(sp.GetRequiredService<IProxySettingsService>()));
     builder.Services.AddHttpClient("GitHubDownloader", client =>
     {
         client.Timeout = TimeSpan.FromMinutes(10);
         client.DefaultRequestHeaders.UserAgent.ParseAdd("Tsundoku-Updater");
     })
-    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-    {
-        ConnectTimeout = TimeSpan.FromSeconds(5),
-        AutomaticDecompression = DecompressionMethods.All,
-        AllowAutoRedirect = true,
-    });
+    .ConfigurePrimaryHttpMessageHandler(sp => new PublicHttpTransport(sp.GetRequiredService<IProxySettingsService>(), responseLimit: null));
 
     builder.Services.AddSingleton(appPaths);
     builder.Services.AddSingleton(fileLockGuard);

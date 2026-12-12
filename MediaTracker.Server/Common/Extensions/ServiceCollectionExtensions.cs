@@ -76,15 +76,7 @@ public static class ServiceCollectionExtensions
             client.Timeout = TimeSpan.FromSeconds(5);
             client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36 Tsundoku/1.0");
         })
-        .ConfigurePrimaryHttpMessageHandler(sp => new SocketsHttpHandler
-        {
-            // Скачивание обложек: непривязанный клиент — источник определяется по домену CDN
-            // (uploads.mangadex.org → mangadex, image.tmdb.org → tmdb, imglib.info → sociallib).
-            // Прокси применяется только если источник отмечен в ProxiedSources.
-            ConnectTimeout = TimeSpan.FromSeconds(4),
-            UseProxy = true,
-            Proxy = new DynamicSourceProxy(sp.GetRequiredService<IProxySettingsService>(), null),
-        })
+        .ConfigurePrimaryHttpMessageHandler(sp => new PublicHttpTransport(sp.GetRequiredService<IProxySettingsService>(), responseLimit: null))
         .AddHttpMessageHandler<ExternalHttpLoggingHandler>();
 
         // The image-proxy endpoint streams covers for the search previews; a slightly larger budget
@@ -93,16 +85,7 @@ public static class ServiceCollectionExtensions
         {
             client.Timeout = TimeSpan.FromSeconds(25);
         })
-        .ConfigurePrimaryHttpMessageHandler(sp => new SocketsHttpHandler
-        {
-            // Превью внешнего поиска: та же доменная маршрутизация, что и у скачивания обложек.
-            ConnectTimeout = TimeSpan.FromSeconds(4),
-            UseProxy = true,
-            Proxy = new DynamicSourceProxy(sp.GetRequiredService<IProxySettingsService>(), null),
-            MaxConnectionsPerServer = 8,
-            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-            AutomaticDecompression = System.Net.DecompressionMethods.All,
-        });
+        .ConfigurePrimaryHttpMessageHandler(sp => new PublicHttpTransport(sp.GetRequiredService<IProxySettingsService>(), responseLimit: null));
 
         services.AddScoped<IBackupService, BackupService>();
 

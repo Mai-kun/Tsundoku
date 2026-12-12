@@ -91,15 +91,8 @@ public static partial class MetadataSourceRegistry
                 client.Timeout = descriptor.IsScraper ? TimeSpan.FromSeconds(15) : ClientTimeout;
                 client.DefaultRequestHeaders.UserAgent.ParseAdd(descriptor.UserAgent ?? DefaultUserAgent);
             })
-            .ConfigurePrimaryHttpMessageHandler(sp => new SocketsHttpHandler
-            {
-                // Каждый именованный клиент получает прокси, привязанный к своему sourceId:
-                // DynamicSourceProxy читает настройки на каждый запрос, поэтому переключение
-                // прокси для источника работает без рестарта сервера.
-                UseProxy = true,
-                Proxy = new DynamicSourceProxy(
-                    sp.GetRequiredService<IProxySettingsService>(), descriptor.Id),
-            })
+            .ConfigurePrimaryHttpMessageHandler(sp => new PublicHttpTransport(
+                sp.GetRequiredService<IProxySettingsService>(), descriptor.Id))
             .AddHttpMessageHandler<ExternalHttpLoggingHandler>();
         }
 
@@ -109,24 +102,13 @@ public static partial class MetadataSourceRegistry
             client.Timeout = TimeSpan.FromSeconds(8);
             client.DefaultRequestHeaders.UserAgent.ParseAdd(DefaultUserAgent);
         })
-        .ConfigurePrimaryHttpMessageHandler(sp => new SocketsHttpHandler
-        {
-            // Непривязанный клиент: источник резолвится по корневому домену цели.
-            UseProxy = true,
-            Proxy = new DynamicSourceProxy(sp.GetRequiredService<IProxySettingsService>(), null),
-        })
+        .ConfigurePrimaryHttpMessageHandler(sp => new PublicHttpTransport(sp.GetRequiredService<IProxySettingsService>()))
         .AddHttpMessageHandler<ExternalHttpLoggingHandler>();
 
         // Import endpoints (AniList profile / Steam URLs) carry absolute URLs without a base
         // address but go through the same external traffic and the same logging treatment.
         services.AddHttpClient("Import", client => client.Timeout = TimeSpan.FromSeconds(30))
-        .ConfigurePrimaryHttpMessageHandler(sp => new SocketsHttpHandler
-        {
-            // Непривязанный клиент: источник резолвится по корневому домену цели.
-            ConnectTimeout = TimeSpan.FromSeconds(5),
-            UseProxy = true,
-            Proxy = new DynamicSourceProxy(sp.GetRequiredService<IProxySettingsService>(), null),
-        })
+        .ConfigurePrimaryHttpMessageHandler(sp => new PublicHttpTransport(sp.GetRequiredService<IProxySettingsService>()))
         .AddHttpMessageHandler<ExternalHttpLoggingHandler>();
 
         return services;

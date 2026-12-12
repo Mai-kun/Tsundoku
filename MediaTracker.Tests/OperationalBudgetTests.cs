@@ -35,4 +35,25 @@ public sealed class OperationalBudgetTests
         var overBudget = () => ZipDirectoryBudget.Validate(backing, entries - 1);
         overBudget.Should().Throw<InvalidDataException>();
     }
+
+    [Fact]
+    public async Task OutboundResponseBudgetAlsoAppliesToStreamingCallers()
+    {
+        using var direct = new ResponseHandler();
+        using var proxy = new ResponseHandler();
+        using var client = new HttpClient(new PublicHttpTransport(new ProxySettingsService(), null, direct, proxy, responseLimit: 16));
+        using var allowed = await client.GetAsync("https://fixture.example.test/at-limit", HttpCompletionOption.ResponseHeadersRead);
+        (await allowed.Content.ReadAsByteArrayAsync()).Should().HaveCount(16);
+        var excessive = () => client.GetAsync("https://fixture.example.test/above-limit", HttpCompletionOption.ResponseHeadersRead);
+        await excessive.Should().ThrowAsync<HttpRequestException>();
+    }
+
+    private sealed class ResponseHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StreamContent(new MemoryStream(new byte[request.RequestUri!.AbsolutePath == "/at-limit" ? 16 : 17])),
+            });
+    }
 }

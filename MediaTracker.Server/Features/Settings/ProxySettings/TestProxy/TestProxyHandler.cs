@@ -53,6 +53,8 @@ public sealed class TestProxyHandler(
             using var handler = new SocketsHttpHandler
             {
                 UseProxy = true,
+                AllowAutoRedirect = false,
+                UseCookies = false,
                 Proxy = snapshot.BuildWebProxy(),
                 ConnectTimeout = TimeSpan.FromSeconds(8),
             };
@@ -71,12 +73,7 @@ public sealed class TestProxyHandler(
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException)
         {
-            var reason = ex.Message;
-            if (ex.InnerException is not null)
-            {
-                reason = $"{reason} ({ex.InnerException.Message})";
-            }
-
+            const string reason = "The proxy connection failed or timed out.";
             return Result<ProxyTestResult>.Success(new ProxyTestResult(false, 0, reason));
         }
     }

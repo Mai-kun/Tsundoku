@@ -6,22 +6,25 @@
 import 'dart:async';
 import 'dart:io';
 
-final String _rootDir =
-    Directory('${File(Platform.script.toFilePath()).parent.path}/..').absolute.path;
+final String _rootDir = Directory(
+  '${File(Platform.script.toFilePath()).parent.path}/..',
+).absolute.path;
 
 void printHelp() {
-  stdout.writeln('''Usage: dart run scripts/capture_docs_screenshots.dart [options]
+  stdout.writeln(
+    '''Usage: dart run scripts/capture_docs_screenshots.dart [options]
 
 Options:
-  --data-dir <path>  Dev-DB directory (default: data-dev)
+  --data-dir <path>  Dev-DB directory (default: new temporary directory)
   --out-dir <path>   Output screenshot directory (default: docs/images)
   --port <port>      Backend port during capture (default: 5199)
   --skip-seed        Reuse existing <data-dir>/tracker.db if present
-  -h, --help         Show this help message''');
+  -h, --help         Show this help message''',
+  );
 }
 
 class _Opts {
-  String dataDir = '$_rootDir/data-dev';
+  String? dataDir;
   String outDir = '$_rootDir/docs/images';
   int port = 5199;
   bool skipSeed = false;
@@ -35,13 +38,13 @@ _Opts parseArgs(List<String> argv) {
     if (a == '-h' || a == '--help') {
       opts.help = true;
     } else if (a == '--data-dir' && i + 1 < argv.length) {
-      opts.dataDir = File('${_rootDir}/${argv[++i]}').absolute.path;
+      opts.dataDir = File(argv[++i]).absolute.path;
     } else if (a.startsWith('--data-dir=')) {
-      opts.dataDir = File('${_rootDir}/${a.substring('--data-dir='.length)}').absolute.path;
+      opts.dataDir = File(a.substring('--data-dir='.length)).absolute.path;
     } else if (a == '--out-dir' && i + 1 < argv.length) {
-      opts.outDir = File('${_rootDir}/${argv[++i]}').absolute.path;
+      opts.outDir = File(argv[++i]).absolute.path;
     } else if (a.startsWith('--out-dir=')) {
-      opts.outDir = File('${_rootDir}/${a.substring('--out-dir='.length)}').absolute.path;
+      opts.outDir = File(a.substring('--out-dir='.length)).absolute.path;
     } else if (a == '--port' && i + 1 < argv.length) {
       opts.port = int.tryParse(argv[++i]) ?? opts.port;
     } else if (a.startsWith('--port=')) {
@@ -65,20 +68,30 @@ String resolveServerCommand() {
   return 'dotnet';
 }
 
-Future<void> runCommand(String cmd, List<String> args, String cwd,
-    [Map<String, String>? extraEnv]) async {
-  final proc = await Process.start(cmd, args,
-      workingDirectory: cwd,
-      environment: extraEnv == null ? null : {...Platform.environment, ...extraEnv},
-      runInShell: Platform.isWindows && (cmd == 'flutter' || cmd == 'dart' || cmd == 'npm'),
-      mode: ProcessStartMode.inheritStdio);
+Future<void> runCommand(
+  String cmd,
+  List<String> args,
+  String cwd, [
+  Map<String, String>? extraEnv,
+]) async {
+  final proc = await Process.start(
+    cmd,
+    args,
+    workingDirectory: cwd,
+    environment: extraEnv == null
+        ? null
+        : {...Platform.environment, ...extraEnv},
+    runInShell: Platform.isWindows && (cmd == 'flutter' || cmd == 'dart'),
+    mode: ProcessStartMode.inheritStdio,
+  );
   final code = await proc.exitCode;
   if (code != 0) {
     throw StateError('$cmd ${args.join(' ')} exited with code $code');
   }
 }
 
-final HttpClient _http = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+final HttpClient _http = HttpClient()
+  ..connectionTimeout = const Duration(seconds: 5);
 
 Future<void> waitForServer(String url, [int timeoutMs = 30000]) async {
   final sw = Stopwatch()..start();
@@ -87,17 +100,18 @@ Future<void> waitForServer(String url, [int timeoutMs = 30000]) async {
       final req = await _http.getUrl(Uri.parse('$url/api/media'));
       final res = await req.close();
       await res.drain<void>();
-      if (res.statusCode >= 200 && res.statusCode < 500) return;
+      if (res.statusCode == 200) return;
     } catch (_) {
       // retry
     }
     await Future<void>.delayed(const Duration(milliseconds: 300));
   }
-  throw StateError('Backend did not become ready at $url within ${timeoutMs}ms');
+  throw StateError(
+    'Backend did not become ready at $url within ${timeoutMs}ms',
+  );
 }
 
-Future<void> stopServer(Process? proc) async {
-  if (proc == null) return;
+Future<void> forceStopServer(Process proc) async {
   if (Platform.isWindows) {
     // SIGTERM equivalent: the backend handles tree-kill the same way everywhere.
     await Process.run('taskkill', ['/PID', '${proc.pid}', '/T', '/F']);
@@ -107,7 +121,8 @@ Future<void> stopServer(Process? proc) async {
   try {
     await proc.exitCode.timeout(const Duration(seconds: 4));
   } on TimeoutException {
-    proc.kill();
+    proc.kill(ProcessSignal.sigkill);
+    await proc.exitCode.timeout(const Duration(seconds: 4));
   }
 }
 
@@ -118,14 +133,22 @@ Future<void> main(List<String> argv) async {
     return;
   }
 
-  final dbPath = '${opts.dataDir}${Platform.pathSeparator}tracker.db';
+  final dataDir =
+      opts.dataDir ??
+      Directory.systemTemp.createTempSync('tsundoku-screenshots-').path;
+  if (dataDir
+      .split(RegExp(r'[/\\]'))
+      .any((part) => part.toLowerCase() == 'databases')) {
+    throw ArgumentError('Use a synthetic screenshot fixture directory');
+  }
+  final dbPath = '${dataDir}${Platform.pathSeparator}tracker.db';
   if (!opts.skipSeed || !File(dbPath).existsSync()) {
-    stdout.writeln('==> Seeding Dev-DB in ${opts.dataDir}...');
+    stdout.writeln('==> Seeding Dev-DB in ${dataDir}...');
     await runCommand('dart', [
       'run',
       'scripts/seed_dev_db.dart',
       '--data-dir',
-      opts.dataDir,
+      dataDir,
       '--port',
       '${opts.port - 1}',
     ], _rootDir);
@@ -144,36 +167,91 @@ Future<void> main(List<String> argv) async {
             '$_rootDir/MediaTracker.Server',
             '--',
             '--headless',
+            '--host',
+            '127.0.0.1',
             '--data-dir',
-            opts.dataDir,
+            dataDir,
             '--port',
             '${opts.port}',
           ]
-        : ['--headless', '--data-dir', opts.dataDir, '--port', '${opts.port}'],
+        : [
+            '--headless',
+            '--host',
+            '127.0.0.1',
+            '--data-dir',
+            dataDir,
+            '--port',
+            '${opts.port}',
+          ],
     workingDirectory: _rootDir,
+    environment: {
+      'DOTNET_RUNNING_IN_CONTAINER': 'false',
+      'ASPNETCORE_ENVIRONMENT': 'Production',
+    },
     mode: ProcessStartMode.inheritStdio,
   );
 
+  final staging = Directory.systemTemp.createTempSync(
+    'tsundoku-screenshot-output-',
+  );
+  var exited = false;
   try {
     await waitForServer(baseUrl);
-    Directory(opts.outDir).createSync(recursive: true);
     stdout.writeln('==> Running Flutter screenshot runner -> ${opts.outDir}');
     await runCommand(
-        'flutter', ['test', 'test/screenshots/docs_screenshots_test.dart'],
-        '$_rootDir/tsundoku-flutter', {
-      'TSUNDOKU_SCREENSHOT_BASE_URL': baseUrl,
-      'TSUNDOKU_SCREENSHOT_OUT_DIR': opts.outDir,
-    });
+      'flutter',
+      ['test', 'test/screenshots/docs_screenshots_test.dart'],
+      '$_rootDir/tsundoku-flutter',
+      {
+        'TSUNDOKU_SCREENSHOT_BASE_URL': baseUrl,
+        'TSUNDOKU_SCREENSHOT_OUT_DIR': staging.path,
+      },
+    );
 
-    final pngs = Directory(opts.outDir)
+    final pngs = staging
         .listSync()
         .whereType<File>()
         .where((f) => f.path.toLowerCase().endsWith('.png'))
-        .map((f) => f.path.split(RegExp(r'[/\\]')).last)
-        .toList()
-      ..sort();
-    stdout.writeln('==> Verified ${pngs.length} PNG screenshots in ${opts.outDir}');
+        .toList();
+    final indexes = pngs
+        .map(
+          (file) => int.tryParse(file.uri.pathSegments.last.split('_').first),
+        )
+        .toSet();
+    final expected = {for (var index = 1; index <= 31; index++) index};
+    if (pngs.length != expected.length ||
+        !indexes.containsAll(expected) ||
+        pngs.any((file) => file.lengthSync() <= 8)) {
+      throw StateError(
+        'Expected 31 fresh documentation images, found ${pngs.length} in ${staging.path}',
+      );
+    }
+    final request = await _http.postUrl(
+      Uri.parse('$baseUrl/api/system/shutdown'),
+    );
+    final response = await request.close().timeout(const Duration(seconds: 5));
+    await response.drain<void>();
+    if (response.statusCode != 204)
+      throw StateError('Shutdown returned HTTP ${response.statusCode}');
+    final status = await srvProc.exitCode.timeout(const Duration(seconds: 20));
+    exited = true;
+    if (status != 0)
+      throw StateError('Screenshot server exited with code $status');
+
+    Directory(opts.outDir).createSync(recursive: true);
+    for (final image in pngs) {
+      image.copySync('${opts.outDir}/${image.uri.pathSegments.last}');
+    }
+    stdout.writeln(
+      '==> Verified ${pngs.length} PNG screenshots in ${opts.outDir}',
+    );
+    staging.deleteSync(recursive: true);
+  } catch (_) {
+    stderr.writeln('Screenshot staging kept at ${staging.path}');
+    rethrow;
   } finally {
-    await stopServer(srvProc);
+    _http.close(force: true);
+    if (!exited) await forceStopServer(srvProc);
+    if (opts.dataDir == null) Directory(dataDir).deleteSync(recursive: true);
   }
 }

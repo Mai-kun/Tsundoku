@@ -8,7 +8,7 @@
 //
 // Requires GEMINI_API_KEY in the environment or in .env at the repo root.
 //
-// Usage: dart run scripts/ai_ui_review.dart [--skip-capture]
+// Usage: dart run scripts/ai_ui_review.dart <synthetic-screenshots-dir>
 
 import 'dart:async';
 import 'dart:convert';
@@ -16,14 +16,15 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-final String _rootDir =
-    Directory('${File(Platform.script.toFilePath()).parent.path}/..').absolute.path;
+final String _rootDir = Directory(
+  '${File(Platform.script.toFilePath()).parent.path}/..',
+).absolute.path;
 final String _reportsDir = '$_rootDir/reports';
-final String _screenshotsDir = '$_reportsDir/screenshots';
 final String _skillFile = '$_rootDir/SKILL.md';
 
 final Map<String, String> _dotenv = {};
-final HttpClient _http = HttpClient()..connectionTimeout = const Duration(seconds: 30);
+final HttpClient _http = HttpClient()
+  ..connectionTimeout = const Duration(seconds: 30);
 
 String? envGet(String name) => Platform.environment[name] ?? _dotenv[name];
 
@@ -31,7 +32,8 @@ Future<void> _loadDotenv() async {
   for (final envPath in ['$_rootDir/.env', '${Directory.current.path}/.env']) {
     final f = File(envPath);
     if (f.existsSync()) {
-      for (final rawLine in f.readAsStringSync(encoding: utf8).split(RegExp(r'\r?\n'))) {
+      for (final rawLine
+          in f.readAsStringSync(encoding: utf8).split(RegExp(r'\r?\n'))) {
         final line = rawLine.trim();
         if (line.isEmpty || line.startsWith('#')) continue;
         final eq = line.indexOf('=');
@@ -85,7 +87,8 @@ Uint8List decodePngRgba(List<int> bytes) {
 
   while (offset + 8 <= bytes.length) {
     final bd = ByteData.sublistView(
-        Uint8List.fromList(bytes.sublist(offset, offset + 8)));
+      Uint8List.fromList(bytes.sublist(offset, offset + 8)),
+    );
     final length = bd.getUint32(0);
     final type = latin1.decode(bytes.sublist(offset + 4, offset + 8));
     final dataStart = offset + 8;
@@ -94,8 +97,9 @@ Uint8List decodePngRgba(List<int> bytes) {
 
     switch (type) {
       case 'IHDR':
-        final ihdr =
-            ByteData.sublistView(Uint8List.fromList(bytes.sublist(dataStart, dataEnd)));
+        final ihdr = ByteData.sublistView(
+          Uint8List.fromList(bytes.sublist(dataStart, dataEnd)),
+        );
         width = ihdr.getUint32(0);
         height = ihdr.getUint32(4);
         bitDepth = ihdr.getUint8(8);
@@ -117,8 +121,9 @@ Uint8List decodePngRgba(List<int> bytes) {
   }
   if (bitDepth != 8 || (colorType != 2 && colorType != 6) || interlace != 0) {
     throw FormatException(
-        'Unsupported PNG: bitDepth=$bitDepth colorType=$colorType interlace=$interlace '
-        '(only 8-bit RGB/RGBA non-interlaced is supported)');
+      'Unsupported PNG: bitDepth=$bitDepth colorType=$colorType interlace=$interlace '
+      '(only 8-bit RGB/RGBA non-interlaced is supported)',
+    );
   }
 
   final channels = colorType == 6 ? 4 : 3;
@@ -176,7 +181,9 @@ Uint8List decodePngRgba(List<int> bytes) {
       pixels[rowOut + x * 4] = curRow[x * channels];
       pixels[rowOut + x * 4 + 1] = curRow[x * channels + 1];
       pixels[rowOut + x * 4 + 2] = curRow[x * channels + 2];
-      pixels[rowOut + x * 4 + 3] = channels == 4 ? curRow[x * channels + 3] : 255;
+      pixels[rowOut + x * 4 + 3] = channels == 4
+          ? curRow[x * channels + 3]
+          : 255;
     }
     prevRow.setAll(0, curRow);
   }
@@ -185,7 +192,12 @@ Uint8List decodePngRgba(List<int> bytes) {
 }
 
 /// Box-average downscale to [targetWidth] (never enlarges).
-Uint8List downscaleRgba(Uint8List pixels, int width, int height, int targetWidth) {
+Uint8List downscaleRgba(
+  Uint8List pixels,
+  int width,
+  int height,
+  int targetWidth,
+) {
   if (targetWidth >= width) {
     return pixels;
   }
@@ -262,66 +274,9 @@ Uint8List encodePngRgba(Uint8List pixels, int width, int height) {
 // Backend + screenshot capture
 // ---------------------------------------------------------------------------
 
-Future<Process> startServer(int port) async {
-  final portableExe = '$_rootDir/dist/Tsundoku-Portable/Tsundoku.exe';
-  final dataDir = '$_rootDir/data-dev';
-  if (!File('$dataDir/tracker.db').existsSync()) {
-    stdout.writeln('==> Seeding Dev-DB in $dataDir...');
-    final seed = await Process.run('dart',
-        ['run', 'scripts/seed_dev_db.dart', '--data-dir', dataDir, '--port', '${port - 1}'],
-        workingDirectory: _rootDir,
-        runInShell: true);
-    stdout.write(seed.stdout);
-    stderr.write(seed.stderr);
-  }
-
-  final useExe = File(portableExe).existsSync();
-  final proc = await Process.start(
-    useExe ? portableExe : 'dotnet',
-    useExe
-        ? ['--headless', '--data-dir', dataDir, '--port', '$port']
-        : ['run', '--project', '$_rootDir/MediaTracker.Server', '--', '--headless', '--data-dir', dataDir, '--port', '$port'],
-    workingDirectory: _rootDir,
-    mode: ProcessStartMode.inheritStdio,
-  );
-  return proc;
-}
-
-Future<void> waitForServer(String url, [int timeoutMs = 30000]) async {
-  final sw = Stopwatch()..start();
-  while (sw.elapsedMilliseconds < timeoutMs) {
-    try {
-      final req = await _http.getUrl(Uri.parse('$url/api/media'));
-      final res = await req.close();
-      await res.drain<void>();
-      if (res.statusCode >= 200 && res.statusCode < 500) return;
-    } catch (_) {
-      // retry
-    }
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-  }
-  throw StateError('Backend did not become ready at $url within ${timeoutMs}ms');
-}
-
-Future<void> stopServer(Process proc) async {
-  if (Platform.isWindows) {
-    await Process.run('taskkill', ['/PID', '${proc.pid}', '/T', '/F']);
-  } else {
-    proc.kill();
-  }
-  try {
-    await proc.exitCode.timeout(const Duration(seconds: 4));
-  } on TimeoutException {
-    proc.kill();
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Gemini REST
-// ---------------------------------------------------------------------------
-
 void _configureProxy() {
-  final proxyUrl = envGet('HTTPS_PROXY') ??
+  final proxyUrl =
+      envGet('HTTPS_PROXY') ??
       envGet('https_proxy') ??
       envGet('HTTP_PROXY') ??
       envGet('http_proxy') ??
@@ -335,8 +290,9 @@ void _configureProxy() {
   }
 }
 
-Future<Map<String, dynamic>?> _getJson(String url) async {
+Future<Map<String, dynamic>?> _getJson(String url, String apiKey) async {
   final req = await _http.getUrl(Uri.parse(url));
+  req.headers.set('x-goog-api-key', apiKey);
   final res = await req.close();
   final body = await utf8.decodeStream(res);
   if (res.statusCode < 200 || res.statusCode >= 300) {
@@ -345,8 +301,13 @@ Future<Map<String, dynamic>?> _getJson(String url) async {
   return jsonDecode(body) as Map<String, dynamic>;
 }
 
-Future<Map<String, dynamic>> _postJson(String url, Map<String, dynamic> payload) async {
+Future<Map<String, dynamic>> _postJson(
+  String url,
+  String apiKey,
+  Map<String, dynamic> payload,
+) async {
   final req = await _http.postUrl(Uri.parse(url));
+  req.headers.set('x-goog-api-key', apiKey);
   req.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
   req.add(utf8.encode(jsonEncode(payload)));
   final res = await req.close();
@@ -367,62 +328,34 @@ String _clip(String s, [int max = 300]) =>
 // ---------------------------------------------------------------------------
 
 Future<void> main(List<String> args) async {
+  if (args.length != 1 || args.single.startsWith('-')) {
+    stderr.writeln(
+      'Usage: dart run scripts/ai_ui_review.dart <synthetic-screenshots-dir>',
+    );
+    exit(2);
+  }
+  final screenshotsDir = Directory(args.single).resolveSymbolicLinksSync();
+  if (screenshotsDir
+      .split(RegExp(r'[/\\]'))
+      .any((part) => part.toLowerCase() == 'databases')) {
+    throw ArgumentError('Use a directory of synthetic screenshots');
+  }
   await _loadDotenv();
-  final skipCapture = args.contains('--skip-capture');
-
   final apiKey = envGet('GEMINI_API_KEY');
   if (apiKey == null || apiKey.isEmpty) {
-    stdout.writeln('ℹ️ [AI-Review] GEMINI_API_KEY не обнаружен. Пропуск AI-ревью.');
-    exit(0);
+    stderr.writeln('GEMINI_API_KEY is required for this optional review');
+    exit(2);
   }
   _configureProxy();
 
-  if (envGet('HTTPS_PROXY') != null ||
-      envGet('https_proxy') != null ||
-      envGet('HTTP_PROXY') != null ||
-      envGet('http_proxy') != null) {
-    try {
-      final ip = await _getJson('https://api.ipify.org?format=json');
-      stdout.writeln('🌐 [AI-Review] Прокси активен! Входящий IP для Google: ${ip?['ip']}');
-    } catch (err) {
-      stdout.writeln('⚠️ [AI-Review] Внимание: не удалось проверить IP через прокси: $err');
-    }
-  }
-
-  if (!skipCapture) {
-    Directory(_screenshotsDir).createSync(recursive: true);
-    const port = 5197;
-    final baseUrl = 'http://127.0.0.1:$port';
-    final server = await startServer(port);
-    try {
-      await waitForServer(baseUrl);
-      stdout.writeln('==> Running Flutter screenshot runner -> $_screenshotsDir');
-      final test = await Process.run('flutter',
-          ['test', 'test/screenshots/docs_screenshots_test.dart'],
-          workingDirectory: '$_rootDir/tsundoku-flutter',
-          runInShell: true,
-          environment: {
-            'TSUNDOKU_SCREENSHOT_BASE_URL': baseUrl,
-            'TSUNDOKU_SCREENSHOT_OUT_DIR': _screenshotsDir,
-          });
-      stdout.write(test.stdout);
-      if (test.exitCode != 0) {
-        stderr.write(test.stderr);
-        stderr.writeln('❌ [AI-Review] Flutter screenshot runner failed (${test.exitCode}).');
-        exit(1);
-      }
-    } finally {
-      await stopServer(server);
-    }
-  }
-
-  final files = Directory(_screenshotsDir)
-      .listSync()
-      .whereType<File>()
-      .where((f) => f.path.toLowerCase().endsWith('.png'))
-      .map((f) => f.path.split(RegExp(r'[/\\]')).last)
-      .toList()
-    ..sort();
+  final files =
+      Directory(screenshotsDir)
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.toLowerCase().endsWith('.png'))
+          .map((f) => f.path.split(RegExp(r'[/\\]')).last)
+          .toList()
+        ..sort();
   if (files.isEmpty) {
     stderr.writeln('❌ [AI-Review] Нет скриншотов для анализа.');
     exit(1);
@@ -431,22 +364,26 @@ Future<void> main(List<String> args) async {
   final skillRules = File(_skillFile).existsSync()
       ? File(_skillFile).readAsStringSync(encoding: utf8)
       : '';
-  final promptText = '''Ты — ведущий UI/UX дизайнер и арт-директор. Проведи строгое дизайн-ревью приложения Tsundoku по предоставленным скриншотам и правилам дизайн-системы из приложенного SKILL.md.
+  final promptText =
+      '''Ты — ведущий UI/UX дизайнер и арт-директор. Проведи строгое дизайн-ревью приложения Tsundoku по предоставленным скриншотам и правилам дизайн-системы из приложенного SKILL.md.
   Правила дизайна:
   ${_clip(skillRules, 20000)}
 
   Проанализируй: 1) Визуальную иерархию и акценты; 2) Баланс отступов и плотность информации; 3) Читаемость и типографику в темной теме; 4) Мобильную адаптивность; 5) Дай 3-5 конкретных практических советов по улучшению внешнего вида (какой элемент изменить и как).''';
 
-  final parts = <Map<String, dynamic>>[{'text': promptText}];
+  final parts = <Map<String, dynamic>>[
+    {'text': promptText},
+  ];
 
   stdout.writeln('🗜️ [AI-Review] Сжатие скриншотов для отправки в Gemini...');
   // Cap the number of images so the inline request stays within API limits.
   const maxImages = 12;
-  final selected = files.length > maxImages ? files.sublist(0, maxImages) : files;
+  final selected = files.length > maxImages
+      ? files.sublist(0, maxImages)
+      : files;
   for (final file in selected) {
     try {
-      final bytes =
-          File('$_screenshotsDir/$file').readAsBytesSync();
+      final bytes = File('$screenshotsDir/$file').readAsBytesSync();
       final png = decodePngRgba(bytes);
       final dims = pngDimensions(bytes);
       final scaled = downscaleRgba(png, dims.$1, dims.$2, 1280);
@@ -454,29 +391,35 @@ Future<void> main(List<String> args) async {
       final outH = scaled.length ~/ (outW * 4);
       final encoded = encodePngRgba(scaled, outW, outH);
       parts.add({
-        'inlineData': {
-          'mimeType': 'image/png',
-          'data': base64Encode(encoded),
-        }
+        'inlineData': {'mimeType': 'image/png', 'data': base64Encode(encoded)},
       });
-      stdout.writeln('   📦 $file: ${dims.$1}x${dims.$2} -> ${outW}x${outH} (${(encoded.length / 1024).toStringAsFixed(0)} KB)');
+      stdout.writeln(
+        '   📦 $file: ${dims.$1}x${dims.$2} -> ${outW}x${outH} (${(encoded.length / 1024).toStringAsFixed(0)} KB)',
+      );
     } catch (err) {
       stdout.writeln('   ⚠️ $file: пропуск (${_clip('$err', 120)})');
     }
   }
-  stdout.writeln('📦 [AI-Review] Подготовлено ${selected.length} оптимизированных изображений.');
+  stdout.writeln(
+    '📦 [AI-Review] Подготовлено ${selected.length} оптимизированных изображений.',
+  );
 
   // Выбор модели
   var activeModel = 'models/gemini-2.0-flash';
   try {
-    final listData =
-        await _getJson('https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey');
+    final listData = await _getJson(
+      'https://generativelanguage.googleapis.com/v1beta/models',
+      apiKey,
+    );
     final models = (listData?['models'] as List<dynamic>?) ?? const <dynamic>[];
     final available = models
         .whereType<Map<String, dynamic>>()
-        .where((m) =>
-            ((m['supportedGenerationMethods'] as List<dynamic>?) ?? const <dynamic>[])
-                .contains('generateContent'))
+        .where(
+          (m) =>
+              ((m['supportedGenerationMethods'] as List<dynamic>?) ??
+                      const <dynamic>[])
+                  .contains('generateContent'),
+        )
         .toList();
     Map<String, dynamic>? preferred;
     for (final m in available) {
@@ -486,9 +429,11 @@ Future<void> main(List<String> args) async {
       }
     }
     preferred ??= available.firstWhere(
-      (m) => (m['name'] as String? ?? '').contains('flash') &&
+      (m) =>
+          (m['name'] as String? ?? '').contains('flash') &&
           !(m['name'] as String? ?? '').contains('1.5'),
-      orElse: () => available.isNotEmpty ? available.first : <String, dynamic>{},
+      orElse: () =>
+          available.isNotEmpty ? available.first : <String, dynamic>{},
     );
     if (preferred.isNotEmpty) activeModel = preferred['name'] as String;
   } catch (err) {
@@ -496,19 +441,25 @@ Future<void> main(List<String> args) async {
   }
 
   stdout.writeln('🤖 [AI-Review] Отправка скриншотов в $activeModel...');
-  final modelPath =
-      activeModel.startsWith('models/') ? activeModel : 'models/$activeModel';
+  final modelPath = activeModel.startsWith('models/')
+      ? activeModel
+      : 'models/$activeModel';
   final generateUrl =
-      'https://generativelanguage.googleapis.com/v1beta/$modelPath:generateContent?key=$apiKey';
+      'https://generativelanguage.googleapis.com/v1beta/$modelPath:generateContent';
 
   String? reviewText;
   try {
-    final data = await _postJson(
-        generateUrl, {'contents': [{'role': 'user', 'parts': parts}]});
-    final candidates = (data['candidates'] as List<dynamic>?) ?? const <dynamic>[];
+    final data = await _postJson(generateUrl, apiKey, {
+      'contents': [
+        {'role': 'user', 'parts': parts},
+      ],
+    });
+    final candidates =
+        (data['candidates'] as List<dynamic>?) ?? const <dynamic>[];
     if (candidates.isNotEmpty) {
       final content = candidates.first['content'] as Map<String, dynamic>?;
-      final contentParts = (content?['parts'] as List<dynamic>?) ?? const <dynamic>[];
+      final contentParts =
+          (content?['parts'] as List<dynamic>?) ?? const <dynamic>[];
       if (contentParts.isNotEmpty) {
         reviewText = contentParts.first['text'] as String?;
       }
@@ -521,20 +472,15 @@ Future<void> main(List<String> args) async {
   }
 
   if (reviewText != null) {
+    Directory(_reportsDir).createSync(recursive: true);
     File('$_reportsDir/ai-ui-review.json').writeAsStringSync(
-        const JsonEncoder.withIndent('  ')
-            .convert({'review': reviewText, 'screenshots': files}),
-        encoding: utf8);
-    try {
-      final report = await Process.run('dart',
-          ['run', 'scripts/generate_audit_report.dart'],
-          workingDirectory: _rootDir,
-          runInShell: true);
-      stdout.write(report.stdout);
-      stderr.write(report.stderr);
-    } catch (err) {
-      stderr.writeln('❌ Ошибка generate_audit_report.dart: $err');
-    }
+      const JsonEncoder.withIndent('  ')
+          .convert({'review': reviewText, 'screenshots': files}),
+      encoding: utf8,
+    );
+  } else {
+    stderr.writeln('No review text returned');
+    exitCode = 1;
   }
 }
 

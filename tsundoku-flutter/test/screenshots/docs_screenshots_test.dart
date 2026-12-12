@@ -14,6 +14,10 @@ import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
+import 'package:tsundoku_flutter/views/settings_view.dart';
+import 'package:tsundoku_flutter/widgets/layout/background_jobs_modal.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/cover_manager_modal.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/fill_missing_modal.dart';
 
 /// Live jobs client without infinite SSE/periodic timers so `flutter test`
 /// teardown invariants never trip while still pulling real NeedsReview rows.
@@ -30,9 +34,11 @@ void main() {
   final outDir = Platform.environment['TSUNDOKU_SCREENSHOT_OUT_DIR'] ?? '';
 
   if (baseUrl.isEmpty || outDir.isEmpty) {
-    test('docs_screenshots skipped without TSUNDOKU_SCREENSHOT_BASE_URL', () {
-      expect(true, isTrue);
-    });
+    test(
+      'renders documentation screenshots',
+      () {},
+      skip: 'Requires an isolated server URL and screenshot output directory',
+    );
     return;
   }
 
@@ -84,7 +90,7 @@ void main() {
   }) async {
     for (var i = 0; i < steps; i++) {
       await tester.runAsync(() => Future<void>.delayed(wait));
-      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(wait);
     }
   }
 
@@ -205,6 +211,11 @@ void main() {
     bool warnIfMissed = true,
   }) async {
     final finder = containing ? find.textContaining(label) : find.text(label);
+    expect(
+      finder,
+      findsWidgets,
+      reason: 'Missing screenshot navigation target: $label',
+    );
     await tester.ensureVisible(finder.first);
     await tester.pump(const Duration(milliseconds: 16));
     await tester.tap(finder.first, warnIfMissed: warnIfMissed);
@@ -312,69 +323,25 @@ void main() {
     await tapText(tester, t.navigation.goals);
     await saveScreenshot(tester, '12_goals.png', expandVertical: true);
 
-    // 13-21. Settings tabs
+    // 13–21. Route to the settings subpages and embedded sections.
     await tapText(tester, t.navigation.settings);
-    await saveScreenshot(
-      tester,
-      '13_settings_sources.png',
-      expandVertical: true,
-    );
-
-    await tapText(tester, t.settingsModal.tabs.search);
-    await saveScreenshot(
-      tester,
-      '14_settings_search.png',
-      expandVertical: true,
-    );
-
-    await tapText(tester, t.settingsModal.tabs.backup);
-    await saveScreenshot(
-      tester,
-      '15_settings_backup.png',
-      expandVertical: true,
-    );
-
-    await tapText(tester, t.settingsModal.tabs.import);
-    await saveScreenshot(
-      tester,
-      '16_settings_import.png',
-      expandVertical: true,
-    );
-
-    await tapText(tester, t.settingsModal.tabs.reading);
-    await saveScreenshot(
-      tester,
-      '17_settings_reading.png',
-      expandVertical: true,
-    );
-
-    await tapText(tester, t.settingsModal.tabs.update);
-    await saveScreenshot(
-      tester,
-      '18_settings_update.png',
-      expandVertical: true,
-    );
-
-    await tapText(tester, t.settingsModal.tabs.storage);
-    await saveScreenshot(
-      tester,
-      '19_settings_storage.png',
-      expandVertical: true,
-    );
-
-    await tapText(tester, t.settingsModal.tabs.appearance);
-    await saveScreenshot(
-      tester,
-      '20_settings_appearance.png',
-      expandVertical: true,
-    );
-
-    await tapText(tester, t.settingsModal.tabs.desktop);
-    await saveScreenshot(
-      tester,
-      '21_settings_desktop.png',
-      expandVertical: true,
-    );
+    final settings = tester.state<SettingsViewState>(find.byType(SettingsView));
+    for (final (tab, image) in [
+      (SettingsTab.sources, '13_settings_sources.png'),
+      (SettingsTab.search, '14_settings_search.png'),
+      (SettingsTab.backup, '15_settings_backup.png'),
+      (SettingsTab.importTab, '16_settings_import.png'),
+      (SettingsTab.reading, '17_settings_reading.png'),
+      (SettingsTab.update, '18_settings_update.png'),
+      (SettingsTab.storage, '19_settings_storage.png'),
+      (SettingsTab.appearance, '20_settings_appearance.png'),
+      (SettingsTab.desktop, '21_settings_desktop.png'),
+    ]) {
+      settings.setTab(tab, fromSearch: true);
+      await pumpReal(tester);
+      expect(settings.activeTab, tab);
+      await saveScreenshot(tester, image, expandVertical: true);
+    }
 
     // 22-29. Noragami Detail + Tabs + Modals
     await tapText(tester, t.navigation.home);
@@ -436,17 +403,26 @@ void main() {
 
     // 28. 28_detail_noragami_fill_missing.png
     await tapText(tester, t.detail.fillMissing);
+    final fillMissing = find.byType(FillMissingModal);
+    expect(fillMissing, findsOneWidget);
     await saveScreenshot(
       tester,
       '28_detail_noragami_fill_missing.png',
       expandVertical: false,
     );
-    await tapText(tester, t.common.cancel);
+    await tester.tap(
+      find.descendant(
+        of: fillMissing,
+        matching: find.text(t.detail.fillMissingCancel),
+      ),
+    );
+    await pumpReal(tester);
+    expect(fillMissing, findsNothing);
 
     // 29. 29_detail_noragami_covers.png
-    await tester.tap(find.byIcon(LucideIcons.ellipsis).first);
-    await pumpReal(tester);
     await tapText(tester, t.coversModal.openCovers);
+    final covers = find.byType(CoverManagerModal);
+    expect(covers, findsOneWidget);
     await pumpReal(tester, wait: const Duration(milliseconds: 550), steps: 6);
     await saveScreenshot(
       tester,
@@ -454,29 +430,34 @@ void main() {
       expandVertical: false,
     );
     // Close CoverManagerModal
-    final closeIcon = find.byIcon(LucideIcons.x);
-    if (closeIcon.evaluate().isNotEmpty) {
-      await tester.tap(closeIcon.last);
-      await pumpReal(tester);
-    }
+    await tester.tap(
+      find.descendant(of: covers, matching: find.byIcon(LucideIcons.x)),
+    );
+    await pumpReal(tester);
+    expect(covers, findsNothing);
 
     // 30. 30_search_modal_noragami.png
     await tapText(tester, t.header.searchButton);
-    final searchField = find.byType(TextField).last;
+    final searchModal = find.byKey(const ValueKey('omni-search-modal'));
+    final searchField = find.descendant(
+      of: searchModal,
+      matching: find.byType(TextField),
+    );
     await tester.enterText(searchField, 'Noragami');
-    await tester.testTextInput.receiveAction(TextInputAction.search);
-    await pumpReal(tester, wait: const Duration(milliseconds: 900), steps: 8);
+    await pumpReal(tester);
+    expect(
+      find.descendant(of: searchModal, matching: find.text('Бездомный бог')),
+      findsWidgets,
+    );
     await saveScreenshot(
       tester,
       '30_search_modal_noragami.png',
       expandVertical: false,
     );
     // Close SearchModal
-    final searchClose = find.byTooltip(t.common.close);
-    if (searchClose.evaluate().isNotEmpty) {
-      await tester.tap(searchClose.last);
-      await pumpReal(tester);
-    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await pumpReal(tester);
+    expect(searchModal, findsNothing);
 
     // 31. 31_jobs_review_modal.png
     final activityBtn = find.byTooltip(t.activity.open);
@@ -495,11 +476,14 @@ void main() {
       await tester.tap(reviewTab.last);
       await pumpReal(tester);
     }
+    expect(find.byType(BackgroundJobsModal), findsOneWidget);
     await saveScreenshot(
       tester,
       '31_jobs_review_modal.png',
       expandVertical: false,
     );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await pumpReal(tester);
 
     // Unmount widget tree cleanly before teardown so all controllers/timers dispose,
     // and advance FakeAsync clock past dart:io HttpClient idle keep-alive timers.

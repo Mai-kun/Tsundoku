@@ -924,7 +924,7 @@ public static class SettingsEndpoints
             Success: savedValue.Success,
             UserId: resolvedUserId is > 0 ? resolvedUserId : null,
             Username: session.Username,
-            Source: session.SourcePath,
+            Source: "browser",
             Message: null));
     }
 
@@ -960,7 +960,7 @@ public static class SettingsEndpoints
             Success: savedValue.Success,
             UserId: session.UserId > 0 ? session.UserId : null,
             Username: session.Username,
-            Source: session.SourcePath,
+            Source: "browser",
             Message: null));
     }
 }

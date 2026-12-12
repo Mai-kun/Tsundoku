@@ -4,8 +4,6 @@ using System.Net;
 using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
-using MediaTracker.Server.Infrastructure.ExternalApis.Providers.SocialLib;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace MediaTracker.Server.Infrastructure.ExternalApis.Providers.Simkl;
@@ -14,8 +12,7 @@ public sealed class SimklMetadataProvider(
     IHttpClientFactory httpClientFactory,
     IOptions<ExternalApiOptions> options,
     [ServiceKey] string? serviceKey = null,
-    ILogger<SimklMetadataProvider>? logger = null,
-    IServiceScopeFactory? scopeFactory = null) : MetadataProviderBase(Source)
+    ILogger<SimklMetadataProvider>? logger = null) : MetadataProviderBase(Source)
 {
     public static MetadataSourceDescriptor Source { get; } = new(
         Id: "simkl",
@@ -35,7 +32,7 @@ public sealed class SimklMetadataProvider(
     private string ClientId => options.Value.GetKey(Id) ?? string.Empty;
 
     /// <summary>
-    /// The user's Simkl bearer token (Auth V2), auto-picked from the browser session or pasted in
+    /// The user's Simkl bearer token (Auth V2), imported explicitly from a browser session or pasted in
     /// Settings. The public client_id is still required on every request — the Bearer rides on top
     /// of it and only unlocks the user-scoped data.
     /// </summary>
@@ -76,12 +73,6 @@ public sealed class SimklMetadataProvider(
         return request;
     }
 
-    private ValueTask EnsureUserTokenAsync(CancellationToken ct)
-    {
-        if (UserToken is not null || scopeFactory is null) return ValueTask.CompletedTask;
-        return new ValueTask(BrowserSessionDetector.TryAutoDetectAndBindSimklSessionAsync(options, scopeFactory, ct));
-    }
-
     public override async Task<IReadOnlyList<ExternalMediaDto>> SearchAsync(string query, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(ClientId))
@@ -89,8 +80,6 @@ public sealed class SimklMetadataProvider(
             logger?.LogWarning("Simkl client id is not configured, search returns no results");
             return [];
         }
-
-        await EnsureUserTokenAsync(ct);
 
         var client = httpClientFactory.CreateClient(Id);
         var path = $"search/{SearchSegmentOf(_mediaType)}?q={Uri.EscapeDataString(query)}&extended=full";
@@ -189,8 +178,6 @@ public sealed class SimklMetadataProvider(
     {
         if (string.IsNullOrWhiteSpace(ClientId)) return null;
 
-        await EnsureUserTokenAsync(ct);
-
         var client = httpClientFactory.CreateClient(Id);
         var endpoint = $"{DetailSegmentOf(_mediaType)}/{simklId}?extended=full";
 
@@ -220,8 +207,6 @@ public sealed class SimklMetadataProvider(
         {
             return new ConnectionTestResult(false, 0, "Client ID не указан");
         }
-
-        await EnsureUserTokenAsync(ct);
 
         var sw = Stopwatch.StartNew();
         try

@@ -1,12 +1,8 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using MediaTracker.Server.Features.Settings.SaveSourceKey;
-using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.Storage;
 using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 
 namespace MediaTracker.Server.Infrastructure.ExternalApis.Providers.SocialLib;
 
@@ -51,79 +47,6 @@ public static class BrowserSessionDetector
     /// <summary>Origin folders that belong to Simkl and are skipped by the SocialLib scan.</summary>
     private const string SimklOriginFragment = "simkl";
 
-    private static readonly SemaphoreSlim SimklAutoDetectLock = new(1, 1);
-    private static long _lastSimklAutoDetectTicks;
-    private static readonly TimeSpan SimklAutoDetectCooldown = TimeSpan.FromSeconds(60);
-
-    /// <summary>
-    /// Shared auto-pickup for Simkl Auth V2: if <see cref="ExternalApiOptions.SimklUserToken"/> is not
-    /// configured yet, probes local browsers once per cooldown window and binds any detected token.
-    /// </summary>
-    public static async Task TryAutoDetectAndBindSimklSessionAsync(
-        IOptions<ExternalApiOptions> options,
-        IServiceScopeFactory? scopeFactory,
-        CancellationToken ct = default)
-    {
-        if (!string.IsNullOrWhiteSpace(options.Value.SimklUserToken)) return;
-
-        var nowTicks = DateTimeOffset.UtcNow.Ticks;
-        var lastTicks = Interlocked.Read(ref _lastSimklAutoDetectTicks);
-        if (lastTicks != 0 && nowTicks - lastTicks < SimklAutoDetectCooldown.Ticks)
-        {
-            return;
-        }
-
-        if (!await SimklAutoDetectLock.WaitAsync(0, ct))
-        {
-            return;
-        }
-
-        try
-        {
-            if (!string.IsNullOrWhiteSpace(options.Value.SimklUserToken)) return;
-
-            nowTicks = DateTimeOffset.UtcNow.Ticks;
-            lastTicks = Interlocked.Read(ref _lastSimklAutoDetectTicks);
-            if (lastTicks != 0 && nowTicks - lastTicks < SimklAutoDetectCooldown.Ticks)
-            {
-                return;
-            }
-
-            Interlocked.Exchange(ref _lastSimklAutoDetectTicks, nowTicks);
-            var session = await TryDetectSimklSessionAsync(ct);
-            if (session is null) return;
-
-            options.Value.SetKey(ImportOnlyKeySources.SimklSession, session.Token);
-
-            if (scopeFactory is not null)
-            {
-                try
-                {
-                    using var scope = scopeFactory.CreateScope();
-                    var saveKey = scope.ServiceProvider.GetService<ISaveSourceKeyHandler>();
-                    if (saveKey is not null)
-                    {
-                        await saveKey.HandleAsync(
-                            new SaveSourceKeyCommand(ImportOnlyKeySources.SimklSession, session.Token),
-                            ct);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Serilog.Log.Debug(ex, "[Auth] Failed to persist auto-detected Simkl session");
-                }
-            }
-
-            Serilog.Log.Information(
-                "[Auth] Automatically detected and bound Simkl session from {Source}",
-                session.SourcePath);
-        }
-        finally
-        {
-            SimklAutoDetectLock.Release();
-        }
-    }
-
     public static Task<BrowserSession?> TryDetectSessionAsync(CancellationToken ct = default)
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -141,11 +64,7 @@ public static class BrowserSessionDetector
             var session = TryFirefoxProfile(profile, stats);
             if (session is not null)
             {
-                Serilog.Log.Information(
-                    "MangaLib session found in Zen profile: {Profile}. Zen profiles found: {ZenCount}. Checked paths: {Paths}",
-                    profile,
-                    zenProfiles.Count,
-                    string.Join(", ", allCheckedPaths));
+                Serilog.Log.Information("MangaLib session found.");
                 return Task.FromResult<BrowserSession?>(session);
             }
         }
@@ -159,11 +78,7 @@ public static class BrowserSessionDetector
                 var session = TryFirefoxProfile(profile, stats);
                 if (session is not null)
                 {
-                    Serilog.Log.Information(
-                        "MangaLib session found in Firefox profile: {Profile}. Zen profiles found: {ZenCount}. Checked paths: {Paths}",
-                        profile,
-                        zenProfiles.Count,
-                        string.Join(", ", allCheckedPaths));
+                    Serilog.Log.Information("MangaLib session found.");
                     return Task.FromResult<BrowserSession?>(session);
                 }
             }
@@ -178,23 +93,13 @@ public static class BrowserSessionDetector
             var session = TryChromiumLevelDb(levelDbDir, simklMode: false);
             if (session is not null)
             {
-                Serilog.Log.Information(
-                    "MangaLib session found in Chromium LevelDB: {LevelDbDir}. Checked paths: {Paths}",
-                    levelDbDir,
-                    string.Join(", ", allCheckedPaths));
+                Serilog.Log.Information("MangaLib session found.");
                 return Task.FromResult<BrowserSession?>(session);
             }
         }
 
         // Nothing found: say what was actually inspected so a missing session is diagnosable.
-        Serilog.Log.Information(
-            "MangaLib session not found. Zen profiles found: {ZenCount} ({ZenProfiles}). Checked paths: {Paths}. Total profiles scanned: {TotalProfiles}. sqlite checked: {Databases}. Domains seen: {Domains}",
-            zenProfiles.Count,
-            zenProfiles.Count == 0 ? "(none)" : string.Join(", ", zenProfiles),
-            string.Join(", ", allCheckedPaths),
-            stats.ProfileDirs.Count == 0 ? "(none)" : string.Join(", ", stats.ProfileDirs),
-            stats.DatabaseCount,
-            stats.Domains.Count == 0 ? "(none)" : string.Join(", ", stats.Domains));
+        Serilog.Log.Information("MangaLib session not found.");
 
         return Task.FromResult<BrowserSession?>(null);
     }
@@ -219,10 +124,7 @@ public static class BrowserSessionDetector
             var session = TrySimklFirefoxProfile(profile, stats);
             if (session is not null)
             {
-                Serilog.Log.Information(
-                    "Simkl session found in Zen profile: {Profile}. Checked paths: {Paths}",
-                    profile,
-                    string.Join(", ", allCheckedPaths));
+                Serilog.Log.Information("Simkl session found.");
                 return Task.FromResult<BrowserSession?>(session);
             }
         }
@@ -235,10 +137,7 @@ public static class BrowserSessionDetector
                 var session = TrySimklFirefoxProfile(profile, stats);
                 if (session is not null)
                 {
-                    Serilog.Log.Information(
-                        "Simkl session found in Firefox profile: {Profile}. Checked paths: {Paths}",
-                        profile,
-                        string.Join(", ", allCheckedPaths));
+                    Serilog.Log.Information("Simkl session found.");
                     return Task.FromResult<BrowserSession?>(session);
                 }
             }
@@ -252,7 +151,7 @@ public static class BrowserSessionDetector
             var session = TryChromiumLevelDb(levelDbDir, simklMode: true);
             if (session is not null)
             {
-                Serilog.Log.Information("Simkl session found in Chromium LevelDB: {LevelDbDir}", levelDbDir);
+                Serilog.Log.Information("Simkl session found.");
                 return Task.FromResult<BrowserSession?>(session);
             }
         }
@@ -263,16 +162,12 @@ public static class BrowserSessionDetector
             var session = TrySimklChromiumCookiesDb(cookiesDb, stats);
             if (session is not null)
             {
-                Serilog.Log.Information("Simkl session found in Chromium Cookies: {CookiesDb}", cookiesDb);
+                Serilog.Log.Information("Simkl session found.");
                 return Task.FromResult<BrowserSession?>(session);
             }
         }
 
-        Serilog.Log.Information(
-            "Simkl session not found. Checked paths: {Paths}. sqlite checked: {Databases}. Domains seen: {Domains}",
-            string.Join(", ", allCheckedPaths),
-            stats.DatabaseCount,
-            stats.Domains.Count == 0 ? "(none)" : string.Join(", ", stats.Domains));
+        Serilog.Log.Information("Simkl session not found.");
         return Task.FromResult<BrowserSession?>(null);
     }
 
@@ -841,7 +736,8 @@ public static class BrowserSessionDetector
     /// </summary>
     internal static IReadOnlyList<T> ReadSqliteSnapshot<T>(string dbPath, Func<string, IEnumerable<T>> query)
     {
-        var temp = Path.Combine(Path.GetTempPath(), $"tsundoku_detect_{Guid.NewGuid():N}.sqlite");
+        var snapshot = Directory.CreateTempSubdirectory("tsundoku_detect_");
+        var temp = Path.Combine(snapshot.FullName, "session.sqlite");
         try
         {
             CopyFileShared(dbPath, temp);
@@ -868,10 +764,7 @@ public static class BrowserSessionDetector
         }
         finally
         {
-            foreach (var suffix in new[] { "", "-wal", "-shm" })
-            {
-                try { File.Delete(temp + suffix); } catch { /* best effort cleanup */ }
-            }
+            try { snapshot.Delete(recursive: true); } catch { /* best effort cleanup */ }
         }
     }
 
@@ -1213,7 +1106,8 @@ public static class BrowserSessionDetector
             var ext = Path.GetExtension(file);
             if (ext is not (".log" or ".ldb" or ".sst")) continue;
 
-            var tempCopy = Path.Combine(Path.GetTempPath(), $"tsundoku_ldb_{Guid.NewGuid():N}{ext}");
+            var snapshot = Directory.CreateTempSubdirectory("tsundoku_ldb_");
+            var tempCopy = Path.Combine(snapshot.FullName, "session" + ext);
             try
             {
                 if (new FileInfo(file).Length > 256L * 1024 * 1024) continue;
@@ -1232,7 +1126,7 @@ public static class BrowserSessionDetector
             }
             finally
             {
-                try { File.Delete(tempCopy); } catch { /* best effort cleanup */ }
+                try { snapshot.Delete(recursive: true); } catch { /* best effort cleanup */ }
             }
         }
         return null;

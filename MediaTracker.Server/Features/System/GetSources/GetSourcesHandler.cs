@@ -5,7 +5,6 @@ using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common.Proxy;
 using MediaTracker.Server.Infrastructure.ExternalApis.Offline;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.SocialLib;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace MediaTracker.Server.Features.System.GetSources;
@@ -16,15 +15,10 @@ public sealed class GetSourcesHandler(
     ISourcePriorityService priorityService,
     IProxySettingsService proxySettings,
     OfflineDatabaseManager? dbManager = null,
-    IServiceScopeFactory? scopeFactory = null,
     IHttpClientFactory? httpClientFactory = null) : IGetSourcesHandler
 {
     public async Task<Result<IReadOnlyList<SourceInfo>>> HandleAsync(CancellationToken ct)
     {
-        if (scopeFactory is not null && string.IsNullOrWhiteSpace(options.Value.SimklUserToken))
-        {
-            await BrowserSessionDetector.TryAutoDetectAndBindSimklSessionAsync(options, scopeFactory, ct);
-        }
 
         var socialLibKey = options.Value.GetKey("sociallib");
         if (string.IsNullOrWhiteSpace(socialLibKey))

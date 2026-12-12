@@ -335,7 +335,7 @@ public class MangalibImportHandlerTests : IDisposable
             return new HttpResponseMessage(HttpStatusCode.OK);
         });
 
-        var keyStatusHandler = new GetSourceKeyStatusHandler(options, scopeFactory: null, httpClientFactory: factory);
+        var keyStatusHandler = new GetSourceKeyStatusHandler(options, httpClientFactory: factory);
         var keyStatus = await keyStatusHandler.HandleAsync(new GetSourceKeyStatusQuery("mangalib"), CancellationToken.None);
 
         keyStatus.IsSuccess.Should().BeTrue();
@@ -347,7 +347,6 @@ public class MangalibImportHandlerTests : IDisposable
             new StubPriorityService(),
             new ProxySettingsService(),
             dbManager: null,
-            scopeFactory: null,
             httpClientFactory: factory);
         var sourcesResult = await sourcesHandler.HandleAsync(CancellationToken.None);
 

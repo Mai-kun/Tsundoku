@@ -28,6 +28,8 @@ class _NoopJobs extends JobsClientController {
   void connect() {}
 }
 
+class _RealHttpOverrides extends HttpOverrides {}
+
 class _FakeHttpOverrides extends HttpOverrides {
   final int Function(Uri uri) statusCodeFor;
   final List<Uri> requestedUris = <Uri>[];
@@ -236,9 +238,79 @@ void main() {
           'http://127.0.0.1:5000/api/external/image-proxy?url=https%3A%2F%2Fexample.com';
       expect(resolveTsundokuImageUrl(alreadyProxied, baseUrl), alreadyProxied);
     });
+
+    test('a different host with a matching prefix goes through the proxy', () {
+      const base = 'https://library.example.test';
+      const foreign = 'https://library.example.test.example.org/cover.png';
+      final resolved = Uri.parse(resolveTsundokuImageUrl(foreign, base));
+      expect(resolved.host, 'library.example.test');
+      expect(resolved.path, '/api/external/image-proxy');
+      expect(resolved.queryParameters['url'], foreign);
+    });
   });
 
   group('TsundokuImage Widget', () {
+    test(
+      'authenticated covers reject redirects at the selected origin',
+      () => HttpOverrides.runWithHttpOverrides(() async {
+        final selected = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        final foreign = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => selected.close(force: true));
+        addTearDown(() => foreign.close(force: true));
+        final received = <String?>[];
+        var foreignRequests = 0;
+        final redirectTo = 'http://127.0.0.1:${foreign.port}/cover.png';
+        selected.listen((request) async {
+          received.add(request.headers.value(HttpHeaders.authorizationHeader));
+          request.response
+            ..statusCode = HttpStatus.found
+            ..headers.set(HttpHeaders.locationHeader, redirectTo);
+          await request.response.close();
+        });
+        foreign.listen((request) async {
+          foreignRequests++;
+          await request.response.close();
+        });
+        final url = 'http://127.0.0.1:${selected.port}/cover.png';
+        final original = AuthenticatedCoverImage(url, {
+          'Authorization': 'Bearer fixture-one',
+        });
+        final replacement = AuthenticatedCoverImage(url, {
+          'Authorization': 'Bearer fixture-two',
+        });
+        expect(
+          original,
+          isNot(replacement),
+          reason: 'Switched profiles must not share a decoded cache key.',
+        );
+        for (final image in [original, replacement]) {
+          final stream = image.resolve(ImageConfiguration.empty);
+          final failure = Completer<Object>();
+          final listener = ImageStreamListener(
+            (_, _) => failure.completeError(
+              StateError('Unexpected successful decode'),
+            ),
+            onError: (error, _) => failure.complete(error),
+          );
+          stream.addListener(listener);
+          try {
+            expect(
+              await failure.future,
+              isA<NetworkImageLoadException>().having(
+                (error) => error.statusCode,
+                'status',
+                HttpStatus.found,
+              ),
+            );
+          } finally {
+            stream.removeListener(listener);
+          }
+        }
+        expect(received, ['Bearer fixture-one', 'Bearer fixture-two']);
+        expect(foreignRequests, 0);
+      }, _RealHttpOverrides()),
+    );
+
     testWidgets('a blurred image clips the filter without a persistent icon', (
       tester,
     ) async {

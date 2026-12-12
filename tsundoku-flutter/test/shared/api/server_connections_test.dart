@@ -394,17 +394,43 @@ void main() {
 
           final image = tester.widget<Image>(find.byType(Image));
           final provider = image.image;
-          final net =
-              (provider is ResizeImage ? provider.imageProvider : provider)
-                  as NetworkImage;
           expect(
-            net.url,
-            'https://192.168.1.50:5000/media-assets/1/cover/thumb.webp',
+            provider is ResizeImage ? provider.imageProvider : provider,
+            AuthenticatedCoverImage(
+              'https://192.168.1.50:5000/media-assets/1/cover/thumb.webp',
+              {
+                'Authorization': 'Bearer tsk_live_img',
+                'X-Api-Key': 'tsk_live_img',
+              },
+            ),
           );
-          expect(net.headers?['Authorization'], 'Bearer tsk_live_img');
-          expect(net.headers?['X-Api-Key'], 'tsk_live_img');
         },
       );
+
+      testWidgets('TsundokuImage omits credentials over remote HTTP', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              apiBaseUrlProvider.overrideWith(
+                () => ApiBaseUrlController('http://192.168.1.50:5000'),
+              ),
+              apiTokenProvider.overrideWith(
+                () => ApiTokenController('fixture-image-token'),
+              ),
+            ],
+            child: const MaterialApp(
+              home: TsundokuImage(src: '/media-assets/1/cover/thumb.webp'),
+            ),
+          ),
+        );
+        final provider = tester.widget<Image>(find.byType(Image)).image;
+        final net =
+            (provider is ResizeImage ? provider.imageProvider : provider)
+                as NetworkImage;
+        expect(net.headers, isNull);
+      });
     },
   );
 

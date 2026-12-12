@@ -1,6 +1,9 @@
 import 'dart:async';
-import 'dart:ui' show ImageFilter;
+import 'dart:io';
+import 'dart:ui' show Codec, ImageFilter, ImmutableBuffer;
 
+import 'package:flutter/foundation.dart'
+    show SynchronousFuture, consolidateHttpClientResponseBytes, mapEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -68,7 +71,7 @@ void evictTsundokuImageCache(
   Map<String, String>? headers,
 }) {
   if (url.isEmpty) return;
-  final network = NetworkImage(url, headers: headers);
+  final network = _imageProvider(url, headers);
   PaintingBinding.instance.imageCache.evict(network);
   if (cacheWidth != null && cacheWidth > 0) {
     PaintingBinding.instance.imageCache.evict(
@@ -77,13 +80,96 @@ void evictTsundokuImageCache(
   }
 }
 
+ImageProvider _imageProvider(String url, Map<String, String>? headers) =>
+    headers == null || headers.isEmpty
+    ? NetworkImage(url)
+    : AuthenticatedCoverImage(url, headers);
+
+/// Keeps authenticated image requests on their original connection and
+/// partitions Flutter's decoded cache when the credential changes.
+class AuthenticatedCoverImage extends ImageProvider<AuthenticatedCoverImage> {
+  AuthenticatedCoverImage(this.url, Map<String, String> headers)
+    : _headers = Map.unmodifiable(headers);
+
+  static final _http = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 15);
+  final String url;
+  final Map<String, String> _headers;
+
+  @override
+  Future<AuthenticatedCoverImage> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(
+    AuthenticatedCoverImage key,
+    ImageDecoderCallback decode,
+  ) {
+    final chunks = StreamController<ImageChunkEvent>();
+    return MultiFrameImageStreamCompleter(
+      codec: _load(decode, chunks),
+      scale: 1,
+      chunkEvents: chunks.stream,
+    );
+  }
+
+  Future<Codec> _load(
+    ImageDecoderCallback decode,
+    StreamController<ImageChunkEvent> chunks,
+  ) async {
+    try {
+      final uri = Uri.parse(url);
+      final request = await _http.getUrl(uri);
+      request.followRedirects = false;
+      _headers.forEach(request.headers.set);
+      final response = await request.close();
+      if (response.statusCode != HttpStatus.ok) {
+        unawaited(response.drain<void>());
+        throw NetworkImageLoadException(
+          statusCode: response.statusCode,
+          uri: uri,
+        );
+      }
+      final bytes = await consolidateHttpClientResponseBytes(
+        response,
+        onBytesReceived: (loaded, total) => chunks.add(
+          ImageChunkEvent(
+            cumulativeBytesLoaded: loaded,
+            expectedTotalBytes: total,
+          ),
+        ),
+      );
+      return await decode(await ImmutableBuffer.fromUint8List(bytes));
+    } catch (_) {
+      scheduleMicrotask(() => PaintingBinding.instance.imageCache.evict(this));
+      rethrow;
+    } finally {
+      unawaited(chunks.close());
+    }
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is AuthenticatedCoverImage &&
+      url == other.url &&
+      mapEquals(_headers, other._headers);
+
+  @override
+  int get hashCode => Object.hash(
+    url,
+    Object.hashAllUnordered(
+      _headers.entries.map((entry) => Object.hash(entry.key, entry.value)),
+    ),
+  );
+}
+
 /// Resolves any image URL according to Tsundoku architecture:
 /// 1. Relative paths (`/media-assets/...` or `/api/...`): prepended with [baseUrl].
 /// 2. External HTTP/HTTPS URLs: ALWAYS wrapped via [proxiedExternalCoverUrl] + [baseUrl],
 ///    producing `http://127.0.0.1:{port}/api/external/image-proxy?url=...` so that
 ///    direct TLS connections to external CDNs are prevented, eliminating `HandshakeException`
 ///    and CDN 403/429 blocks.
-/// 3. Local/proxied URLs already pointing to [baseUrl] or localhost are not double-wrapped.
+/// 3. Local/proxied URLs on the selected server origin are reused.
 /// True when [url] is blank or matches a known external provider placeholder
 /// (such as AniList's `/default.jpg` or Shikimori's `missing_original.jpg`).
 bool isPlaceholderImageUrl(String? url) {
@@ -117,22 +203,13 @@ String resolveTsundokuImageUrl(
       ? baseUrl.substring(0, baseUrl.length - 1)
       : baseUrl;
 
-  // Already prefixed with baseUrl?
-  if (cleanBase.isNotEmpty && trimmed.startsWith(cleanBase)) {
+  final uri = Uri.tryParse(trimmed);
+  if (_isServerImageOrigin(uri, cleanBase)) {
     return trimmed;
   }
 
-  // Already an absolute URL pointing to local server instance?
-  final uri = Uri.tryParse(trimmed);
-  if (uri != null && (uri.host == '127.0.0.1' || uri.host == 'localhost')) {
-    if (trimmed.contains('/api/external/image-proxy') ||
-        trimmed.contains('/media-assets/')) {
-      return trimmed;
-    }
-  }
-
   // External HTTP/HTTPS URL: route through backend image proxy
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+  if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
     final proxiedPath = proxiedExternalCoverUrl(
       trimmed,
       forceRefresh: forceRefresh,
@@ -152,6 +229,17 @@ String resolveTsundokuImageUrl(
   // Relative path without leading /
   if (cleanBase.isEmpty) return '/$trimmed';
   return '$cleanBase/$trimmed';
+}
+
+bool _isServerImageOrigin(Uri? target, String baseUrl) {
+  final base = Uri.tryParse(baseUrl);
+  return target != null &&
+      base != null &&
+      target.host.isNotEmpty &&
+      target.userInfo.isEmpty &&
+      target.scheme == base.scheme &&
+      target.host == base.host &&
+      target.port == base.port;
 }
 
 /// Unified image component replacing direct `Image.network` calls.
@@ -354,7 +442,11 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
 
     final cw = _resolveCacheWidth(context);
     final apiToken = ref.watch(apiTokenProvider);
-    final authHeaders = TsundokuApi.authHeadersForToken(apiToken);
+    final authHeaders =
+        serverUrlAllowsToken(baseUrl) &&
+            _isServerImageOrigin(Uri.tryParse(resolvedUrl), baseUrl)
+        ? TsundokuApi.authHeadersForToken(apiToken)
+        : const <String, String>{};
     final headers = authHeaders.isEmpty ? null : authHeaders;
     final requestUrl = buildCacheBustedImageUrl(
       resolvedUrl,
@@ -366,12 +458,15 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
     _lastCacheWidth = cw;
     _lastHeaders = headers;
 
-    final image = Image.network(
-      requestUrl,
-      headers: headers,
+    final image = Image(
+      key: ValueKey((baseUrl, Object.hash(apiToken, baseUrl))),
+      image: ResizeImage.resizeIfNeeded(
+        cw,
+        null,
+        _imageProvider(requestUrl, headers),
+      ),
       width: widget.width,
       height: widget.height,
-      cacheWidth: cw,
       fit: widget.fit,
       alignment: widget.alignment,
       semanticLabel: widget.semanticLabel,

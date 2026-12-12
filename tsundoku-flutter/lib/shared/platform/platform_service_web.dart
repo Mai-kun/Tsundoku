@@ -103,7 +103,14 @@ class WebPlatformService implements PlatformService {
 
   @override
   Future<void> openExternalUrl(String url) async {
-    web.window.open(url, '_blank', 'noopener');
+    final uri = Uri.tryParse(url);
+    if (uri == null ||
+        (uri.scheme != 'https' && uri.scheme != 'http') ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) {
+      return;
+    }
+    web.window.open(uri.toString(), '_blank', 'noopener,noreferrer');
   }
 
   @override

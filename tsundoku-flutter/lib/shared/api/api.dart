@@ -26,6 +26,8 @@ bool isLoopbackServerHost(String host) =>
 bool serverUrlAllowsToken(String url) {
   final uri = Uri.tryParse(url);
   return uri != null &&
+      uri.host.isNotEmpty &&
+      uri.userInfo.isEmpty &&
       (uri.scheme == 'https' ||
           (uri.scheme == 'http' &&
               isLoopbackServerHost(uri.host.toLowerCase())));

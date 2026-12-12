@@ -303,7 +303,12 @@ class IoPlatformService implements PlatformService {
   @override
   Future<void> openExternalUrl(String url) async {
     final uri = Uri.tryParse(url);
-    if (uri == null) return;
+    if (uri == null ||
+        (uri.scheme != 'https' && uri.scheme != 'http') ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) {
+      return;
+    }
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 

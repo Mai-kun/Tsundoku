@@ -50,6 +50,23 @@ class AuditToolingTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Missing/invalid mean", result.stderr)
 
+    def test_lcov_distinguishes_unavailable_branch_coverage(self):
+        lcov = self.root / "sample.info"
+        lcov.write_text("SF:lib/example.dart\nDA:1,1\nDA:2,0\nLF:2\nLH:1\nend_of_record\n", encoding="utf-8")
+        result = self.run_script("parse_frontend_coverage.dart", lcov)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads((self.root / "reports/frontend-coverage.json").read_text())
+        self.assertEqual(report["lineCoveragePercent"], 50)
+        self.assertIsNone(report["branchCoveragePercent"])
+        self.assertNotIn("statementsCoveragePercent", report)
+
+    def test_partial_lcov_record_cannot_pass(self):
+        lcov = self.root / "partial.info"
+        lcov.write_text("SF:lib/example.dart\nDA:1,1\n", encoding="utf-8")
+        result = self.run_script("parse_frontend_coverage.dart", lcov)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Unterminated LCOV source record", result.stderr)
+
     def test_sqlite_inspection_requires_an_explicit_fixture(self):
         shutil.copy2(SCRIPTS / "sqlite_ffi.dart", self.root / "scripts/sqlite_ffi.dart")
         with closing(sqlite3.connect(self.root / "healthy.db")) as db:

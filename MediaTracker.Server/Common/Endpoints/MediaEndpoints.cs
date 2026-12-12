@@ -37,11 +37,12 @@ public static class MediaEndpoints
     public static IEndpointRouteBuilder MapMediaEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/media");
+        var imports = group.MapGroup("/import").RequireRateLimiting("imports");
 
         // Per-title external source bindings ("Внешние источники" panel).
         app.MapLinkedSourcesEndpoints();
 
-        group.MapPost("/import/preview", async (
+        imports.MapPost("/preview", async (
             HttpRequest httpRequest,
             [FromServices] ImportMediaHandler handler,
             CancellationToken ct) =>
@@ -126,7 +127,7 @@ public static class MediaEndpoints
         .WithSummary("Предпросмотр импорта из любого источника (9 провайдеров)")
         .WithDescription("Парсит файл или профиль (AniList, MangaLib/SocialLib, MAL, Shikimori, Steam, Letterboxd, Goodreads, Anixart, Custom) без записи в БД, возвращает список с SourceListName и IsExistingInLibrary.");
 
-        group.MapPost("/import/commit", async (
+        imports.MapPost("/commit", async (
             ImportCommitRequest request,
             [FromServices] ImportMediaHandler handler,
             CancellationToken ct) =>
@@ -141,7 +142,7 @@ public static class MediaEndpoints
         .WithSummary("Подтверждение и сохранение выбранных элементов импорта")
         .WithDescription("Принимает отмеченные пользователем элементы предпросмотра и сохраняет их в библиотеку с фоновым обогащением.");
 
-        group.MapPost("/import/file", async (
+        imports.MapPost("/file", async (
             [FromForm] IFormFile file, [FromForm] string provider, [FromForm] bool? skipDuplicates,
             [FromForm] Guid? targetListId, [FromForm] string? newListName,
             [FromForm] bool? createCustomLists, [FromForm] string? customFolderStatus,
@@ -174,7 +175,7 @@ public static class MediaEndpoints
         .WithSummary("Пакетный импорт из файла")
         .WithDescription("Поддерживает форматы MAL/Shikimori (XML/JSON), Letterboxd (CSV), Goodreads (CSV), Steam (JSON), MangaLib (JSON/CSV), Anixart (CSV) и Custom (JSON/CSV).");
 
-        group.MapPost("/import/steam", async (
+        imports.MapPost("/steam", async (
             SteamImportRequest request, [FromServices] ImportMediaHandler handler, CancellationToken ct) =>
         {
             try { return Results.Ok(await handler.ImportSteamAsync(request, ct)); }
@@ -184,7 +185,7 @@ public static class MediaEndpoints
         .WithTags("Импорт / Import")
         .WithSummary("Импорт игр по профилю SteamID");
 
-        group.MapPost("/import/anilist-profile", async (
+        imports.MapPost("/anilist-profile", async (
             AniListProfileRequest request, [FromServices] ImportMediaHandler handler, CancellationToken ct) =>
         {
             try
@@ -200,7 +201,7 @@ public static class MediaEndpoints
         .WithTags("Импорт / Import")
         .WithSummary("Импорт аниме и манги по никнейму AniList");
 
-        group.MapPost("/import/mangalib-profile", async (
+        imports.MapPost("/mangalib-profile", async (
             MangaLibProfileRequest request, [FromServices] ImportMediaHandler handler, CancellationToken ct) =>
         {
             try
@@ -282,6 +283,7 @@ public static class MediaEndpoints
 
         group.MapGet("/stats", ([FromServices] IGetMediaStatsHandler handler, CancellationToken ct) =>
             handler.HandleAsync(ct).ToOk())
+            .RequireRateLimiting("statistics")
             .WithTags("Аналитика / Stats")
             .WithSummary("Базовая статистика медиатеки");
 
@@ -290,6 +292,7 @@ public static class MediaEndpoints
                 [FromServices] IGetMediaStatsHandler handler,
                 CancellationToken ct) =>
             handler.HandleAdvancedAsync(scope, ct).ToOk())
+            .RequireRateLimiting("statistics")
             .WithTags("Аналитика / Stats")
             .WithSummary("Продвинутая аналитика, стрик и тепловая карта");
 
@@ -298,6 +301,7 @@ public static class MediaEndpoints
                 [FromServices] IGetMediaStatsHandler handler,
                 CancellationToken ct) =>
             handler.HandleTasteProfileAsync(scope, ct).ToOk())
+            .RequireRateLimiting("statistics")
             .WithTags("Аналитика / Stats")
             .WithSummary("Психологический профиль вкуса")
             .WithDescription("Возвращает культурный архетип, SVG-радар жанров, синдром потерянного времени, критический диссонанс и анатомию дропа.");

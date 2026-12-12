@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Runtime.InteropServices;
 using System.Text.Json.Serialization;
 using MediaTracker.Server.Common.Cli;
@@ -334,6 +335,14 @@ try
 
     builder.Services.AddProblemDetails();
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+    builder.Services.AddRateLimiter(limits =>
+    {
+        limits.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        limits.AddConcurrencyLimiter("imports", options => options.PermitLimit = 2);
+        limits.AddConcurrencyLimiter("statistics", options => options.PermitLimit = 2);
+        limits.AddConcurrencyLimiter("backups", options => options.PermitLimit = 1);
+    });
+
     var remoteHost = Environment.GetEnvironmentVariable("TSUNDOKU_REMOTE_HTTPS_HOST");
     var remoteIngress = string.IsNullOrWhiteSpace(remoteHost) ? null : new RemoteIngressPolicy(remoteHost);
     if (remoteIngress is not null) builder.Services.AddSingleton(remoteIngress);
@@ -528,6 +537,7 @@ try
     }
 
     app.UseMiddleware<ApiKeyAuthMiddleware>();
+    app.UseRateLimiter();
 
     app.Use(async (context, next) =>
     {

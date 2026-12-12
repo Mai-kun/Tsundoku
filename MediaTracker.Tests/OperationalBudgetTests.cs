@@ -79,6 +79,31 @@ public sealed class OperationalBudgetTests
         policy.Allows(request).Should().BeFalse();
     }
 
+    [Fact]
+    public async Task StatisticsRejectExcessConcurrencyAndRecoverWhenRequestsFinish()
+    {
+        using var factory = new StatsFactory();
+        using var client = factory.CreateClient();
+        var first = client.GetAsync("/api/media/stats");
+        var second = client.GetAsync("/api/media/stats");
+        try
+        {
+            await factory.Handler.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            using var busy = await client.GetAsync("/api/media/stats");
+            busy.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        }
+        finally
+        {
+            factory.Handler.Release.TrySetResult();
+            using var firstResponse = await first;
+            using var secondResponse = await second;
+            firstResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+            secondResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+        using var available = await client.GetAsync("/api/media/stats");
+        available.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
     private sealed class ResponseHandler : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
@@ -86,5 +111,40 @@ public sealed class OperationalBudgetTests
             {
                 Content = new StreamContent(new MemoryStream(new byte[request.RequestUri!.AbsolutePath == "/at-limit" ? 16 : 17])),
             });
+    }
+
+    private sealed class StatsFactory : CustomWebApplicationFactory
+    {
+        internal BlockingStats Handler { get; } = new();
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            base.ConfigureWebHost(builder);
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IGetMediaStatsHandler>();
+                services.AddSingleton<IGetMediaStatsHandler>(Handler);
+            });
+        }
+    }
+
+    private sealed class BlockingStats : IGetMediaStatsHandler
+    {
+        private int _calls;
+        internal TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<Result<MediaStatsDto>> HandleAsync(CancellationToken ct)
+        {
+            if (Interlocked.Increment(ref _calls) == 2) Entered.TrySetResult();
+            await Release.Task.WaitAsync(ct);
+            return Result<MediaStatsDto>.Success(new MediaStatsDto());
+        }
+
+        public Task<Result<AdvancedStatsDto>> HandleAdvancedAsync(string? scope, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<Result<TasteProfileDto>> HandleTasteProfileAsync(string? scope, CancellationToken ct) =>
+            throw new NotSupportedException();
     }
 }

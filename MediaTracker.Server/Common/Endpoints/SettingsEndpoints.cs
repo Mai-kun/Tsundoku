@@ -427,6 +427,7 @@ public static class SettingsEndpoints
                 fileDownloadName: fileName);
         })
         .WithTags("Настройки / Settings")
+        .RequireRateLimiting("backups")
         .WithSummary("Экспорт резервной копии (ZIP-архив)")
         .WithDescription("Создает и выгружает полный ZIP-архив с базой данных SQLite и обложками тайтлов.");
 
@@ -445,6 +446,7 @@ public static class SettingsEndpoints
             var result = await backupService.RestoreBackupArchiveAsync(stream, ct);
             return result.IsSuccess ? Results.Accepted() : result.ToHttpResult();
         }).DisableAntiforgery()
+        .RequireRateLimiting("backups")
         .WithMetadata(new RequestSizeLimitAttribute(MediaTracker.Server.Infrastructure.Storage.BackupArchive.MaxArchiveBytes + 1024 * 1024),
             new RequestFormLimitsAttribute { MultipartBodyLengthLimit = MediaTracker.Server.Infrastructure.Storage.BackupArchive.MaxArchiveBytes })
         .WithTags("Настройки / Settings")

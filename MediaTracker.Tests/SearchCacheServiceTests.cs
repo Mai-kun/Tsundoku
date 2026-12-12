@@ -2,8 +2,12 @@ using System.Net;
 using FluentAssertions;
 using MediaTracker.Server.Features.External.ProxyExternalImage;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
+using MediaTracker.Server.Infrastructure.ExternalApis.Common.Proxy;
 using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Infrastructure.Storage;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace MediaTracker.Tests;
@@ -157,9 +161,8 @@ public sealed class SearchCacheServiceTests : IDisposable
 
     // --- Disk cache of search preview images (data/search_cache_images/) ---
 
-    /// <summary>A tiny PNG signature; only the magic bytes matter for the MIME sniffing.</summary>
-    private static readonly byte[] PngBytes =
-        [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3];
+    private static readonly byte[] PngBytes = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRP0AAAAASUVORK5CYII=");
 
     private string ImageDirectory => Path.Combine(_tempDir, "search_cache_images");
 
@@ -290,6 +293,25 @@ public sealed class SearchCacheServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ImagePublicationKeepsTheBudgetWithoutWaitingForASweep()
+    {
+        using var paths = new AppPaths(_tempDir, isDevelopment: true);
+        using var budgeted = new SearchCacheService(paths, imageCacheBudgetBytes: 4096);
+        var urls = new[] { "https://cdn.example.com/one.png", "https://cdn.example.com/two.png", "https://cdn.example.com/three.png" };
+        foreach (var url in urls)
+        {
+            await using var temporary = budgeted.OpenImageTempWriteStream(url);
+            await temporary.WriteAsync(new byte[2400]);
+            await temporary.DisposeAsync();
+            budgeted.CommitImage(temporary.Name, url);
+        }
+
+        var files = new DirectoryInfo(ImageDirectory).EnumerateFiles().ToArray();
+        files.Should().ContainSingle().Which.Name.Should().Be(SearchCacheService.GetImageFileName(urls[^1]));
+        files.Sum(file => file.Length).Should().BeLessOrEqualTo(4096);
+    }
+
+    [Fact]
     public async Task ClearAsync_RemovesImageCache_AndLeavesMediaLibraryIntact()
     {
         // A fake permanent-library file inside data/media/ that must survive the cache reset.
@@ -348,6 +370,45 @@ public sealed class SearchCacheServiceTests : IDisposable
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
         public override void SetLength(long value) => throw new NotSupportedException();
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task ImageProxy_ServesForeignCoverWithoutForwardingClientCredentials()
+    {
+        const string url = "https://cdn.example.com/credential-isolation.png";
+        Uri? destination = null;
+        string[] outgoingHeaders = [];
+        using var handler = new FakeHttpMessageHandler(request =>
+        {
+            destination = request.RequestUri;
+            outgoingHeaders = request.Headers.Select(header => header.Key).ToArray();
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(PngBytes),
+            };
+        });
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Services.AddSingleton(_service);
+        builder.Services.AddSingleton<IHttpClientFactory>(new FakeHttpClientFactory(handler));
+        await using var app = builder.Build();
+        app.MapProxyExternalImageEndpoint();
+        await app.StartAsync();
+        using var client = app.GetTestClient();
+        using var incoming = new HttpRequestMessage(HttpMethod.Get,
+            "/api/external/image-proxy?url=" + Uri.EscapeDataString(url));
+        incoming.Headers.Add("Authorization", "Bearer fixture");
+        incoming.Headers.Add("X-Api-Key", "fixture");
+        incoming.Headers.Add("Cookie", "session=fixture");
+
+        using var response = await client.SendAsync(incoming);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadAsByteArrayAsync()).Should().Equal(PngBytes);
+        destination.Should().Be(new Uri(url));
+        outgoingHeaders.Should().NotContain(header => header.Equals("Authorization", StringComparison.OrdinalIgnoreCase) ||
+            header.Equals("X-Api-Key", StringComparison.OrdinalIgnoreCase) ||
+            header.Equals("Cookie", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -466,17 +527,18 @@ public sealed class SearchCacheServiceTests : IDisposable
 
     [Theory]
     [InlineData("https://covers.imglib.info/x.jpg", true)]
-    [InlineData("image.tmdb.org", true)]
-    [InlineData("localhost", false)]
-    [InlineData("127.0.0.1", false)]
-    [InlineData("192.168.1.10", false)]
-    [InlineData("10.0.0.5", false)]
-    [InlineData("172.16.0.9", false)]
-    [InlineData("169.254.1.1", false)]
-    [InlineData("fe80::1", false)]
+    [InlineData("https://image.tmdb.org/image.png", true)]
+    [InlineData("https://localhost/image.png", false)]
+    [InlineData("https://127.0.0.1/image.png", false)]
+    [InlineData("https://192.168.1.10/image.png", false)]
+    [InlineData("https://10.0.0.5/image.png", false)]
+    [InlineData("https://172.16.0.9/image.png", false)]
+    [InlineData("https://169.254.1.1/image.png", false)]
+    [InlineData("https://[fe80::1]/image.png", false)]
     [InlineData("", false)]
-    public void IsAllowedRemoteHost_BlocksInternalTargets(string host, bool allowed)
+    public void ExternalImageUrl_BlocksInternalTargets(string url, bool allowed)
     {
-        ProxyExternalImageEndpoint.IsAllowedRemoteHost(host).Should().Be(allowed);
+        Uri.TryCreate(url, UriKind.Absolute, out var address);
+        PublicHttpTransport.Allows(address).Should().Be(allowed);
     }
 }

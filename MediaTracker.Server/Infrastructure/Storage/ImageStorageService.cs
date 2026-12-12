@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Buffers.Binary;
 using System.Net;
 using MediaTracker.Server.Features.Media.MediaContract;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.Steam;
@@ -399,6 +400,10 @@ public sealed class ImageStorageService(
         // Читаем размеры без декодирования сырых пикселей
         var fileInfo = ImageFileInfo.Load(sourceStream);
         var frame = fileInfo.Frames[0];
+        if (!AllowsImageDimensions(frame.Width, frame.Height))
+        {
+            throw new IOException("Image exceeds the dimension or decoded pixel limit.");
+        }
         var targetWidth = frame.Width > maxWidth ? maxWidth : frame.Width;
 
         sourceStream.Position = 0;
@@ -438,6 +443,26 @@ public sealed class ImageStorageService(
         {
             File.Delete(temporary);
         }
+    }
+
+    internal static bool AllowsImageDimensions(int width, int height) =>
+        width is > 0 and <= 16_384 && height is > 0 and <= 16_384 &&
+        (long)width * height <= 64_000_000;
+
+    internal static bool AllowsPreviewDimensions(Stream image, string contentType)
+    {
+        image.Position = 0;
+        if (contentType == "image/gif")
+        {
+            // GIF can be forwarded without a Linux GIF decoder. Its logical
+            // canvas is present in the fixed-size header.
+            Span<byte> header = stackalloc byte[10];
+            image.ReadExactly(header);
+            return AllowsImageDimensions(BinaryPrimitives.ReadUInt16LittleEndian(header[6..]),
+                BinaryPrimitives.ReadUInt16LittleEndian(header[8..]));
+        }
+        var frame = ImageFileInfo.Load(image).Frames[0];
+        return AllowsImageDimensions(frame.Width, frame.Height);
     }
 
     public void DeleteCover(string? localCoverUrl)

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common.Proxy;
 using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Infrastructure.Storage;
@@ -38,10 +39,11 @@ public static class ProxyExternalImageEndpoint
     private static readonly TimeSpan AttemptTimeout = TimeSpan.FromSeconds(7);
 
     /// <summary>Per-host concurrency cap so preview bursts (e.g. 500+ AniList covers) do not get tarpitted by CDNs.</summary>
-    private static readonly ConcurrentDictionary<string, SemaphoreSlim> HostDownloadGates =
-        new(StringComparer.OrdinalIgnoreCase);
-
     private const int MaxConcurrentDownloadsPerHost = 6;
+    internal const int MaxConcurrentDownloads = 12;
+    private static readonly SemaphoreSlim GlobalDownloadGate = new(MaxConcurrentDownloads);
+    private static readonly SemaphoreSlim[] HostDownloadGates = Enumerable.Range(0, 64)
+        .Select(_ => new SemaphoreSlim(MaxConcurrentDownloadsPerHost, MaxConcurrentDownloadsPerHost)).ToArray();
 
     /// <summary>
     /// Browser-side freshness hint, aligned with the server-side TTL: after three days the
@@ -60,15 +62,6 @@ public static class ProxyExternalImageEndpoint
         new(StringComparer.Ordinal);
 
     /// <summary>
-    /// Only public internet hosts are fetchable. The endpoint fetches whatever URL the search
-    /// results reference, so the guard moved from a host whitelist to the SSRF minimum: no
-    /// loopback, private, link-local or otherwise internal targets — the proxy must never be
-    /// turned into a port-scanner for the local network. Единая логика с прокси-маршрутизатором:
-    /// <see cref="Proxy.ProxyAddressGuard.IsPublicHost"/> (те же внутренние суффиксы и диапазоны).
-    /// </summary>
-    internal static bool IsAllowedRemoteHost(string host) => ProxyAddressGuard.IsPublicHost(host);
-
-    /// <summary>
     /// Downloads an image into the cache streaming-only: the <see cref="SizeLimitedStream"/>
     /// body goes straight into the temp <c>FileStream</c> (<see cref="FileMode.CreateNew"/>),
     /// then one atomic rename commits it. No MemoryStream, no byte[] — an oversized or failed
@@ -85,22 +78,15 @@ public static class ProxyExternalImageEndpoint
         var host = Uri.TryCreate(url, UriKind.Absolute, out var parsedUri) ? parsedUri.Host : string.Empty;
         var gate = string.IsNullOrEmpty(host)
             ? null
-            : HostDownloadGates.GetOrAdd(host, _ => new SemaphoreSlim(MaxConcurrentDownloadsPerHost, MaxConcurrentDownloadsPerHost));
+            : HostDownloadGates[(uint)StringComparer.OrdinalIgnoreCase.GetHashCode(host) % HostDownloadGates.Length];
 
-        if (gate is not null)
-        {
-            try
-            {
-                await gate.WaitAsync(timeout.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                return new ProxyImageDownload(false, 504, null);
-            }
-        }
+        if (!GlobalDownloadGate.Wait(0)) return new ProxyImageDownload(false, 429, null);
+        var hostAcquired = false;
 
         try
         {
+            if (gate is not null) hostAcquired = await gate.WaitAsync(DownloadTimeout, timeout.Token);
+            if (gate is not null && !hostAcquired) return new ProxyImageDownload(false, 504, null);
             for (var attempt = 0; attempt < 2; attempt++)
             {
                 string? tempPath = null;
@@ -132,12 +118,15 @@ public static class ProxyExternalImageEndpoint
                     await tempStream.FlushAsync(attemptToken);
                     await tempStream.DisposeAsync();
 
-                    // An empty body is not a cacheable cover — the upstream answered 200 with nothing.
-                    if (new FileInfo(tempPath).Length == 0)
+                    int inspection;
+                    using (var preview = File.OpenRead(tempPath))
+                    {
+                        inspection = InspectImage(preview, out _);
+                    }
+                    if (inspection != 200)
                     {
                         searchCache.DiscardImageTemp(tempPath);
-                        tempPath = null;
-                        return new ProxyImageDownload(false, (int)response.StatusCode, null);
+                        return new ProxyImageDownload(false, inspection, null);
                     }
 
                     var finalPath = searchCache.CommitImage(tempPath, url);
@@ -177,9 +166,14 @@ public static class ProxyExternalImageEndpoint
                 }
             }
         }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+        {
+            return new ProxyImageDownload(false, 504, null);
+        }
         finally
         {
-            gate?.Release();
+            if (hostAcquired) gate!.Release();
+            GlobalDownloadGate.Release();
         }
 
         return new ProxyImageDownload(false, 502, null);
@@ -196,21 +190,36 @@ public static class ProxyExternalImageEndpoint
         var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, useAsync: true);
         try
         {
-            var signature = new byte[12];
-            var read = 0;
-            int chunk;
-            while (read < signature.Length && (chunk = await stream.ReadAsync(signature.AsMemory(read), ct)) > 0)
-            {
-                read += chunk;
-            }
-
+            ct.ThrowIfCancellationRequested();
+            var status = InspectImage(stream, out var contentType);
             stream.Seek(0, SeekOrigin.Begin);
-            return Results.Stream(stream, SearchCacheService.DetectImageContentType(signature.AsSpan(0, read)));
+            if (status != 200)
+            {
+                await stream.DisposeAsync();
+                return Results.StatusCode(status);
+            }
+            return Results.Stream(stream, contentType);
         }
         catch
         {
             await stream.DisposeAsync();
             throw;
+        }
+    }
+
+    private static int InspectImage(Stream stream, out string contentType)
+    {
+        Span<byte> signature = stackalloc byte[12];
+        var length = stream.ReadAtLeast(signature, signature.Length, false);
+        contentType = SearchCacheService.DetectImageContentType(signature[..length]);
+        if (contentType == "application/octet-stream") return 415;
+        try
+        {
+            return ImageStorageService.AllowsPreviewDimensions(stream, contentType) ? 200 : 413;
+        }
+        catch (Exception error) when (error is IOException or ArgumentException or InvalidOperationException or NotSupportedException)
+        {
+            return 415;
         }
     }
 
@@ -226,14 +235,14 @@ public static class ProxyExternalImageEndpoint
         {
             if (string.IsNullOrWhiteSpace(url)
                 || !Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)
-                || uri.Scheme is not ("http" or "https")
-                || !IsAllowedRemoteHost(uri.Host))
+                || !PublicHttpTransport.Allows(uri))
             {
-                return Results.BadRequest(new { error = "url must be an absolute image URL on a public host" });
+                return Results.BadRequest(new ApiErrorMessage("url must be an absolute image URL on a public host"));
             }
 
             var trimmed = url.Trim();
-            context.Response.Headers.CacheControl = $"public, max-age={CacheControlMaxAgeSeconds}";
+            context.Response.Headers.CacheControl = $"private, max-age={CacheControlMaxAgeSeconds}";
+            context.Response.Headers["X-Content-Type-Options"] = "nosniff";
 
             // Fresh disk copy answers with zero network activity; the user's explicit refresh
             // (forceRefresh) skips the cache and re-downloads.

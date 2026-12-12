@@ -57,12 +57,14 @@ public sealed class SearchCacheService : IDisposable
     /// signature on read, so the same URL never duplicates across extension variants.
     /// </summary>
     private const string ImageFileExtension = ".img";
+    private const int ImageFileCountLimit = 4096;
 
     private const string ConnectionStringSuffix = ";Mode=ReadWriteCreate;Pooling=False;Cache=Private;";
 
     private readonly AppPaths? _appPaths;
     private readonly ILogger<SearchCacheService>? _logger;
     private readonly SemaphoreSlim _initLock = new(1, 1);
+    private readonly object _imagePublication = new();
     private bool _initialized;
     private long _lastSweepTicks;
 
@@ -251,7 +253,7 @@ public sealed class SearchCacheService : IDisposable
         }
         catch (Exception ex)
         {
-            _logger?.LogDebug(ex, "[SearchCache] Image lookup failed for '{Url}': {Message}", url, ex.Message);
+            _logger?.LogDebug("[SearchCache] Image lookup failed ({ErrorType})", ex.GetType().Name);
             return null;
         }
     }
@@ -279,14 +281,22 @@ public sealed class SearchCacheService : IDisposable
     public string CommitImage(string tempPath, string url)
     {
         var path = Path.Combine(SearchImageCacheDirectory, GetImageFileName(url));
-        try
+        lock (_imagePublication)
         {
-            File.Move(tempPath, path, overwrite: true);
-        }
-        catch (IOException)
-        {
-            // A parallel writer renamed its copy first; ours is redundant. Clean the temp up.
-            TryDelete(tempPath);
+            var incoming = new FileInfo(tempPath).Length;
+            if (!EvictOverBudget(SearchImageCacheDirectory, path, incoming))
+            {
+                throw new IOException("There is no space within the preview cache budget.");
+            }
+            try
+            {
+                File.Move(tempPath, path, overwrite: true);
+            }
+            catch (IOException) when (File.Exists(path))
+            {
+                // A Windows reader can still have the previous version open.
+                TryDelete(tempPath);
+            }
         }
 
         return path;
@@ -492,7 +502,10 @@ public sealed class SearchCacheService : IDisposable
             }
         }
 
-        EvictOverBudget(dir);
+        lock (_imagePublication)
+        {
+            EvictOverBudget(dir);
+        }
     }
 
     /// <summary>
@@ -501,17 +514,19 @@ public sealed class SearchCacheService : IDisposable
     /// the folder is down to the eviction target. A file currently being written is the newest
     /// entry and is therefore evicted last.
     /// </summary>
-    private void EvictOverBudget(string dir)
+    private bool EvictOverBudget(string dir, string? replacing = null, long incoming = 0)
     {
+        if (incoming > _imageCacheBudgetBytes) return false;
         try
         {
-            var infos = Directory.EnumerateFiles(dir)
+            var infos = Directory.EnumerateFiles(dir, "*" + ImageFileExtension)
                 .Select(file => new FileInfo(file))
-                .Where(info => info.Exists)
+                .Where(info => info.Exists && !string.Equals(info.FullName, replacing, StringComparison.Ordinal))
                 .ToList();
 
-            var total = infos.Sum(info => info.Length);
-            if (total <= _imageCacheBudgetBytes) return;
+            var total = infos.Sum(info => info.Length) + incoming;
+            var count = infos.Count + (replacing is null ? 0 : 1);
+            if (total <= _imageCacheBudgetBytes && count <= ImageFileCountLimit) return true;
 
             _logger?.LogInformation(
                 "[SearchCache] Image cache over budget ({Bytes} bytes), evicting oldest files down to {Target} bytes",
@@ -519,22 +534,26 @@ public sealed class SearchCacheService : IDisposable
 
             foreach (var info in infos.OrderBy(info => info.LastWriteTimeUtc))
             {
-                if (total <= _imageCacheEvictionTargetBytes) break;
+                if (total <= Math.Max(incoming, _imageCacheEvictionTargetBytes) && count <= ImageFileCountLimit) break;
 
                 try
                 {
-                    total -= info.Length;
+                    var length = info.Length;
                     info.Delete();
+                    total -= length;
+                    count--;
                 }
                 catch (Exception ex)
                 {
                     _logger?.LogDebug(ex, "[SearchCache] Failed to evict '{File}': {Message}", info.FullName, ex.Message);
                 }
             }
+            return total <= _imageCacheBudgetBytes && count <= ImageFileCountLimit;
         }
         catch (Exception ex)
         {
             _logger?.LogDebug(ex, "[SearchCache] Image budget eviction failed: {Message}", ex.Message);
+            return false;
         }
     }
 

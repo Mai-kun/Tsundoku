@@ -36,6 +36,16 @@ public sealed class OperationalBudgetTests
         overBudget.Should().Throw<InvalidDataException>();
     }
 
+    [Theory]
+    [InlineData(4000, 6000, true)]
+    [InlineData(16384, 1000, true)]
+    [InlineData(16385, 1000, false)]
+    [InlineData(10000, 10000, false)]
+    [InlineData(8000, 8000, true)]
+    [InlineData(0, 1000, false)]
+    public void ImageDimensionsRespectBothAxisAndPixelLimits(int width, int height, bool allowed) =>
+        ImageStorageService.AllowsImageDimensions(width, height).Should().Be(allowed);
+
     [Fact]
     public async Task OutboundResponseBudgetAlsoAppliesToStreamingCallers()
     {

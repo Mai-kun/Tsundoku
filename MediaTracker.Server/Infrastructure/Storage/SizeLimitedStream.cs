@@ -25,54 +25,31 @@ internal sealed class SizeLimitedStream(Stream inner, long limit) : Stream
         set => throw new NotSupportedException();
     }
 
-    public override int Read(byte[] buffer, int offset, int count)
-    {
-        var allowed = (int)Math.Min(count, limit - _consumed);
-        if (allowed <= 0)
-        {
-            throw new OversizedCoverException($"Cover image exceeded the {limit} byte limit.");
-        }
-
-        var read = inner.Read(buffer, offset, allowed);
-        _consumed += read;
-        return read;
-    }
+    public override int Read(byte[] buffer, int offset, int count) =>
+        Read(buffer.AsSpan(offset, count));
 
     public override int Read(Span<byte> buffer)
     {
-        var allowed = (int)Math.Min(buffer.Length, limit - _consumed);
-        if (allowed <= 0)
-        {
-            throw new OversizedCoverException($"Cover image exceeded the {limit} byte limit.");
-        }
-
-        var read = inner.Read(buffer[..allowed]);
-        _consumed += read;
-        return read;
+        return RecordRead(inner.Read(buffer[..ReadWindow(buffer.Length)]));
     }
 
-    public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
-    {
-        var allowed = (int)Math.Min(count, limit - _consumed);
-        if (allowed <= 0)
-        {
-            throw new OversizedCoverException($"Cover image exceeded the {limit} byte limit.");
-        }
-
-        var read = await inner.ReadAsync(buffer.AsMemory(offset, allowed), cancellationToken);
-        _consumed += read;
-        return read;
-    }
+    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+        ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
 
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
-        var allowed = (int)Math.Min(buffer.Length, limit - _consumed);
-        if (allowed <= 0)
+        return RecordRead(await inner.ReadAsync(buffer[..ReadWindow(buffer.Length)], cancellationToken));
+    }
+
+    // At the limit, probe for EOF without returning any bytes past the budget.
+    private int ReadWindow(int requested) => (int)Math.Min(requested, Math.Max(1L, limit - _consumed));
+
+    private int RecordRead(int read)
+    {
+        if (read > limit - _consumed)
         {
             throw new OversizedCoverException($"Cover image exceeded the {limit} byte limit.");
         }
-
-        var read = await inner.ReadAsync(buffer[..allowed], cancellationToken);
         _consumed += read;
         return read;
     }

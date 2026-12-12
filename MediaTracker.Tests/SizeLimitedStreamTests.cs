@@ -71,4 +71,15 @@ public class SizeLimitedStreamTests
         // Dispose forwards to the inner stream
         inner.CanRead.Should().BeFalse();
     }
+
+    [Fact]
+    public async Task ExactLimitIsAcceptedWhenTheNextReadFindsEof()
+    {
+        using var inner = new MemoryStream(new byte[16]);
+        using var stream = new SizeLimitedStream(inner, 16);
+        using var copied = new MemoryStream();
+        await stream.CopyToAsync(copied);
+        copied.Length.Should().Be(16);
+        stream.ReadByte().Should().Be(-1);
+    }
 }

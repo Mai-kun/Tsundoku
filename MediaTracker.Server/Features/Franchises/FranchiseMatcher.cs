@@ -193,14 +193,14 @@ internal sealed partial class FranchiseMatcher
 
             var matches = new List<(Guid First, Guid Second, Evidence Evidence)>();
             for (var i = 0; i < items.Length; i++)
-            for (var j = i + 1; j < items.Length; j++)
-            {
-                var first = items[i];
-                var second = items[j];
-                if (first.Item.FranchiseId is not null && second.Item.FranchiseId is not null) continue;
-                if (Match(first, second) is { } evidence)
-                    matches.Add((first.Item.Id, second.Item.Id, evidence));
-            }
+                for (var j = i + 1; j < items.Length; j++)
+                {
+                    var first = items[i];
+                    var second = items[j];
+                    if (first.Item.FranchiseId is not null && second.Item.FranchiseId is not null) continue;
+                    if (Match(first, second) is { } evidence)
+                        matches.Add((first.Item.Id, second.Item.Id, evidence));
+                }
 
             // With equal evidence, extend an existing group before pairing its candidates
             // separately. Otherwise UUID order can let a rejected neighbor claim a valid member.

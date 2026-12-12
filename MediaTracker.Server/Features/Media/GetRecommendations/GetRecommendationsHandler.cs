@@ -55,7 +55,8 @@ public sealed class GetRecommendationsHandler(
 
         var fetched = await relations.HandleAsync(
             new GetExternalRelationsQuery(AggregatorTypes.Resolve(item), item.ExternalId, item.Title,
-                command.Source, "recommendations") { LibraryItem = item }, ct);
+                command.Source, "recommendations")
+            { LibraryItem = item }, ct);
         if (!fetched.TryGetValue(out var found))
         {
             return Result<IReadOnlyList<ExternalRecommendationDto>>.Failure(fetched.Error!);

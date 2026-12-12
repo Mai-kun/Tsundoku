@@ -35,22 +35,27 @@ internal static class FranchiseStatistics
             {
                 Book => new Book
                 {
-                    Title = group.Title, Author = string.Empty,
-                    CurrentPage = members.OfType<Book>().Sum(member => member.CurrentPage), TotalPages = group.TotalPages,
+                    Title = group.Title,
+                    Author = string.Empty,
+                    CurrentPage = members.OfType<Book>().Sum(member => member.CurrentPage),
+                    TotalPages = group.TotalPages,
                 },
                 Manga => new Manga
                 {
                     Title = group.Title,
-                    CurrentChapter = members.OfType<Manga>().Sum(member => member.CurrentChapter), TotalChapters = group.TotalChapters,
+                    CurrentChapter = members.OfType<Manga>().Sum(member => member.CurrentChapter),
+                    TotalChapters = group.TotalChapters,
                 },
                 VideoGame game => new VideoGame
                 {
-                    Title = group.Title, Platform = game.Platform,
+                    Title = group.Title,
+                    Platform = game.Platform,
                     HoursPlayed = members.OfType<VideoGame>().Sum(member => member.HoursPlayed),
                 },
                 TvShow show => new TvShow
                 {
-                    Title = group.Title, IsAnime = show.IsAnime,
+                    Title = group.Title,
+                    IsAnime = show.IsAnime,
                     Seasons = members.OfType<TvShow>().SelectMany(member => member.Seasons).ToList(),
                 },
                 _ => new Movie { Title = group.Title, IsAnime = group.MediaType == "anime" },

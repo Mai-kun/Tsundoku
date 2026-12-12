@@ -75,9 +75,13 @@ public sealed class FranchiseGroupingService(
                 VALUES (@id, @target, @type, @memberJson, @confidence, @evidence, 'Pending', @createdAt);
                 """, new
                 {
-                    id = Key(Guid.NewGuid()), target = KeyOrNull(candidate.TargetFranchiseId),
-                    type = candidate.MediaType, memberJson, confidence = candidate.Confidence,
-                    evidence = candidate.Evidence, createdAt = Now(),
+                    id = Key(Guid.NewGuid()),
+                    target = KeyOrNull(candidate.TargetFranchiseId),
+                    type = candidate.MediaType,
+                    memberJson,
+                    confidence = candidate.Confidence,
+                    evidence = candidate.Evidence,
+                    createdAt = Now(),
                 }, tx);
             if (inserted == 0) continue;
             created += inserted;
@@ -220,11 +224,17 @@ public sealed class FranchiseGroupingService(
                 WHERE Id = @id;
                 """, new
                 {
-                    id = Key(id), members = WriteKeys(desired), now = Now(),
-                    setTitle = request.HasCustomTitle, title = Trim(request.CustomTitle),
-                    setCover = request.HasPrimaryCoverMediaId, coverId = KeyOrNull(request.PrimaryCoverMediaId),
-                    setUrl = request.HasCustomCoverUrl, coverUrl = Trim(request.CustomCoverUrl),
-                    setRating = request.HasUserRatingOverride, rating = request.UserRatingOverride,
+                    id = Key(id),
+                    members = WriteKeys(desired),
+                    now = Now(),
+                    setTitle = request.HasCustomTitle,
+                    title = Trim(request.CustomTitle),
+                    setCover = request.HasPrimaryCoverMediaId,
+                    coverId = KeyOrNull(request.PrimaryCoverMediaId),
+                    setUrl = request.HasCustomCoverUrl,
+                    coverUrl = Trim(request.CustomCoverUrl),
+                    setRating = request.HasUserRatingOverride,
+                    rating = request.UserRatingOverride,
                 }, tx);
             await RemoveResolvedSuggestionsAsync(tx, id, desired);
         }
@@ -309,8 +319,14 @@ public sealed class FranchiseGroupingService(
         if (blocked && (candidate.FranchiseId == Key(id) ||
             !members.Any(row => row.FranchiseId == Key(id) && row.MediaType == candidate.MediaType)))
             return Result.Failure(Error.Validation("Select a same-category item outside the group."));
-        var parameters = new { id = Key(Guid.NewGuid()), type = candidate.MediaType, source = FranchiseMatcher.FranchiseKey(id),
-            item = Key(itemId), now = Now() };
+        var parameters = new
+        {
+            id = Key(Guid.NewGuid()),
+            type = candidate.MediaType,
+            source = FranchiseMatcher.FranchiseKey(id),
+            item = Key(itemId),
+            now = Now()
+        };
         if (blocked)
         {
             await Connection.ExecuteAsync(

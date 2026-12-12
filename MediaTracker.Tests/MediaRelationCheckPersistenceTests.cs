@@ -15,13 +15,20 @@ public sealed class MediaRelationCheckPersistenceTests
 
         var franchise = new Franchise
         {
-            Id = Guid.NewGuid(), Name = "A book cycle", MediaType = "book", IsUserConfirmed = true,
+            Id = Guid.NewGuid(),
+            Name = "A book cycle",
+            MediaType = "book",
+            IsUserConfirmed = true,
         };
         await db.CreateFranchiseAsync(franchise);
         var book = new Book
         {
-            Title = "A book", Author = "Author", FranchiseId = franchise.Id, FranchiseOrder = 1,
-            RelatedMediaJson = "[]", RelatedSource = "openlibrary",
+            Title = "A book",
+            Author = "Author",
+            FranchiseId = franchise.Id,
+            FranchiseOrder = 1,
+            RelatedMediaJson = "[]",
+            RelatedSource = "openlibrary",
         };
         await db.InsertMediaItemAsync(book);
 

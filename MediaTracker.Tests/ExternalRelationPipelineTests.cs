@@ -48,7 +48,9 @@ public sealed class ExternalRelationPipelineTests
         using var cache = new MemoryCache(new MemoryCacheOptions());
         var item = new Movie
         {
-            Title = "First Movie", ExternalSource = "Kinopoisk", ExternalId = "99",
+            Title = "First Movie",
+            ExternalSource = "Kinopoisk",
+            ExternalId = "99",
             LinkedSourcesJson = LinkedSourceCatalog.Serialize([new("TMDb", "7", null, false, null, null)])
         };
         await db.InsertMediaItemAsync(item);
@@ -76,7 +78,10 @@ public sealed class ExternalRelationPipelineTests
         using var cache = new MemoryCache(new MemoryCacheOptions());
         var item = new VideoGame
         {
-            Title = "First Game", Platform = "PC", ExternalSource = "Steam", ExternalId = "99",
+            Title = "First Game",
+            Platform = "PC",
+            ExternalSource = "Steam",
+            ExternalId = "99",
             LinkedSourcesJson = LinkedSourceCatalog.Serialize([new("RAWG", "7", null, false, null, null)])
         };
         await db.InsertMediaItemAsync(item);

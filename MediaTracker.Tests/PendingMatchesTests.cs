@@ -135,14 +135,21 @@ public class PendingMatchesTests
         using var db = CreateContext();
         var series = Candidate("3588", "Black Butler", "AniList") with
         {
-            Type = "anime", RomajiTitle = "Kuroshitsuji", Format = "TV",
-            ReleaseYear = 2008, TotalCount = 24,
+            Type = "anime",
+            RomajiTitle = "Kuroshitsuji",
+            Format = "TV",
+            ReleaseYear = 2008,
+            TotalCount = 24,
         };
         var sequel = series with
         {
-            ExternalId = "21502", Title = "Black Butler: Book of the Atlantic",
-            RomajiTitle = "Kuroshitsuji Movie: Book of the Atlantic", Synonyms = ["Kuroshitsuji"],
-            Format = "MOVIE", ReleaseYear = 2017, TotalCount = 1,
+            ExternalId = "21502",
+            Title = "Black Butler: Book of the Atlantic",
+            RomajiTitle = "Kuroshitsuji Movie: Book of the Atlantic",
+            Synonyms = ["Kuroshitsuji"],
+            Format = "MOVIE",
+            ReleaseYear = 2017,
+            TotalCount = 1,
         };
         var item = new TvShow
         {

@@ -93,88 +93,88 @@ public static class AdvancedStatsCalculator
             switch (item)
             {
                 case VideoGame game:
-                {
-                    var isEligible = onlyCompleted ? isCompleted : game.Status != MediaStatus.Planned;
-                    if (isEligible) gameHours += game.HoursPlayed ?? 0;
-                    break;
-                }
+                    {
+                        var isEligible = onlyCompleted ? isCompleted : game.Status != MediaStatus.Planned;
+                        if (isEligible) gameHours += game.HoursPlayed ?? 0;
+                        break;
+                    }
                 case Movie movie:
-                {
-                    var duration = 0;
-                    if (onlyCompleted)
                     {
-                        if (isCompleted) duration = movie.DurationMinutes > 0 ? movie.DurationMinutes : 90;
-                    }
-                    else if (movie.Status != MediaStatus.Planned)
-                    {
-                        duration = movie.DurationMinutes > 0 ? movie.DurationMinutes : (isCompleted ? 90 : 0);
-                    }
+                        var duration = 0;
+                        if (onlyCompleted)
+                        {
+                            if (isCompleted) duration = movie.DurationMinutes > 0 ? movie.DurationMinutes : 90;
+                        }
+                        else if (movie.Status != MediaStatus.Planned)
+                        {
+                            duration = movie.DurationMinutes > 0 ? movie.DurationMinutes : (isCompleted ? 90 : 0);
+                        }
 
-                    if (duration > 0)
-                    {
-                        if (movie.IsAnime) animeMovieHours += duration / 60.0;
-                        else movieHours += duration / 60.0;
+                        if (duration > 0)
+                        {
+                            if (movie.IsAnime) animeMovieHours += duration / 60.0;
+                            else movieHours += duration / 60.0;
+                        }
+                        break;
                     }
-                    break;
-                }
                 case TvShow show:
-                {
-                    if (!onlyCompleted || isCompleted)
                     {
-                        var episodesWatched = show.TotalEpisodesWatched;
-                        if (isCompleted && episodesWatched == 0) episodesWatched = show.TotalEpisodesCount;
+                        if (!onlyCompleted || isCompleted)
+                        {
+                            var episodesWatched = show.TotalEpisodesWatched;
+                            if (isCompleted && episodesWatched == 0) episodesWatched = show.TotalEpisodesCount;
 
-                        if (show.IsAnime)
-                        {
-                            animeEpisodesWatched += episodesWatched;
-                            var duration = show.EpisodeDurationMinutes is > 0 ? show.EpisodeDurationMinutes.Value : 24;
-                            animeShowHours += (episodesWatched * duration) / 60.0;
+                            if (show.IsAnime)
+                            {
+                                animeEpisodesWatched += episodesWatched;
+                                var duration = show.EpisodeDurationMinutes is > 0 ? show.EpisodeDurationMinutes.Value : 24;
+                                animeShowHours += (episodesWatched * duration) / 60.0;
+                            }
+                            else
+                            {
+                                seriesEpisodesWatched += episodesWatched;
+                                var duration = show.EpisodeDurationMinutes is > 0 ? show.EpisodeDurationMinutes.Value : 45;
+                                seriesHours += (episodesWatched * duration) / 60.0;
+                            }
                         }
-                        else
-                        {
-                            seriesEpisodesWatched += episodesWatched;
-                            var duration = show.EpisodeDurationMinutes is > 0 ? show.EpisodeDurationMinutes.Value : 45;
-                            seriesHours += (episodesWatched * duration) / 60.0;
-                        }
+                        break;
                     }
-                    break;
-                }
                 case Book book:
-                {
-                    if (!onlyCompleted || isCompleted)
                     {
-                        var volume = GetBookVolume(book, bookPageMinutes, mangaChapterMinutes);
-                        totalPagesRead += volume.Pages;
-                        totalChaptersRead += volume.Chapters;
-                        bookHours += volume.Minutes / 60.0;
+                        if (!onlyCompleted || isCompleted)
+                        {
+                            var volume = GetBookVolume(book, bookPageMinutes, mangaChapterMinutes);
+                            totalPagesRead += volume.Pages;
+                            totalChaptersRead += volume.Chapters;
+                            bookHours += volume.Minutes / 60.0;
+                        }
+                        break;
                     }
-                    break;
-                }
                 case Manga manga:
-                {
-                    if (!onlyCompleted || isCompleted)
                     {
-                        if (isCompleted)
+                        if (!onlyCompleted || isCompleted)
                         {
-                            var chapters = manga.TotalChapters is > 0
-                                ? manga.TotalChapters.Value
-                                : (manga.CurrentChapter > 0 ? manga.CurrentChapter : 0);
-                            totalChaptersRead += chapters;
-                            mangaHours += manga.TotalChapters is > 0
-                                ? (manga.TotalChapters.Value * mangaChapterMinutes) / 60.0
-                                : manga.TotalVolumes is > 0
-                                    ? (manga.TotalVolumes.Value * 50.0) / 60.0
-                                    : chapters > 0 ? (chapters * mangaChapterMinutes) / 60.0 : 0;
+                            if (isCompleted)
+                            {
+                                var chapters = manga.TotalChapters is > 0
+                                    ? manga.TotalChapters.Value
+                                    : (manga.CurrentChapter > 0 ? manga.CurrentChapter : 0);
+                                totalChaptersRead += chapters;
+                                mangaHours += manga.TotalChapters is > 0
+                                    ? (manga.TotalChapters.Value * mangaChapterMinutes) / 60.0
+                                    : manga.TotalVolumes is > 0
+                                        ? (manga.TotalVolumes.Value * 50.0) / 60.0
+                                        : chapters > 0 ? (chapters * mangaChapterMinutes) / 60.0 : 0;
+                            }
+                            else
+                            {
+                                totalChaptersRead += manga.CurrentChapter;
+                                if (manga.CurrentChapter > 0) mangaHours += (manga.CurrentChapter * mangaChapterMinutes) / 60.0;
+                                else if (manga.CurrentVolume > 0) mangaHours += (manga.CurrentVolume * 50.0) / 60.0;
+                            }
                         }
-                        else
-                        {
-                            totalChaptersRead += manga.CurrentChapter;
-                            if (manga.CurrentChapter > 0) mangaHours += (manga.CurrentChapter * mangaChapterMinutes) / 60.0;
-                            else if (manga.CurrentVolume > 0) mangaHours += (manga.CurrentVolume * 50.0) / 60.0;
-                        }
+                        break;
                     }
-                    break;
-                }
             }
 
             if (item.FinishedAt is { } finishedAt)

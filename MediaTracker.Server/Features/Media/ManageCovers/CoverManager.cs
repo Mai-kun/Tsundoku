@@ -207,7 +207,7 @@ public sealed class CoverManager(
             MediaListCache.Invalidate();
         }
 
-            return Result<MediaDetailDto>.Success(await MediaDetailProjection.ToDetailDtoAsync(db, item, ct));
+        return Result<MediaDetailDto>.Success(await MediaDetailProjection.ToDetailDtoAsync(db, item, ct));
     }
 
     private async Task<Result<MediaDetailDto>> AddVariantAsync(

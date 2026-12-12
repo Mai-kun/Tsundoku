@@ -142,28 +142,28 @@ public static unsafe partial class WindowsTray
                 return 1;
 
             case WmMouseMove:
-            {
-                if (!_trackingMouse)
                 {
-                    var tme = new TRACKMOUSEEVENT
+                    if (!_trackingMouse)
                     {
-                        cbSize = (uint)sizeof(TRACKMOUSEEVENT),
-                        dwFlags = TmeLeave,
-                        hwndTrack = hWnd,
-                    };
-                    _trackingMouse = TrackMouseEvent(ref tme) != 0;
-                }
+                        var tme = new TRACKMOUSEEVENT
+                        {
+                            cbSize = (uint)sizeof(TRACKMOUSEEVENT),
+                            dwFlags = TmeLeave,
+                            hwndTrack = hWnd,
+                        };
+                        _trackingMouse = TrackMouseEvent(ref tme) != 0;
+                    }
 
-                var y = (short)(((long)lParam >> 16) & 0xFFFF);
-                var nextHover = HitTestItem(y);
-                if (nextHover != _hoverIndex)
-                {
-                    _hoverIndex = nextHover;
-                    _ = InvalidateRect(hWnd, IntPtr.Zero, 0);
-                }
+                    var y = (short)(((long)lParam >> 16) & 0xFFFF);
+                    var nextHover = HitTestItem(y);
+                    if (nextHover != _hoverIndex)
+                    {
+                        _hoverIndex = nextHover;
+                        _ = InvalidateRect(hWnd, IntPtr.Zero, 0);
+                    }
 
-                return IntPtr.Zero;
-            }
+                    return IntPtr.Zero;
+                }
 
             case WmMouseLeave:
                 _trackingMouse = false;
@@ -176,21 +176,21 @@ public static unsafe partial class WindowsTray
                 return IntPtr.Zero;
 
             case WmLButtonUp:
-            {
-                var y = (short)(((long)lParam >> 16) & 0xFFFF);
-                var hit = HitTestItem(y);
-                if (hit >= 0 && hit < MenuItems.Length && !MenuItems[hit].IsSeparator)
                 {
-                    var action = MenuItems[hit].Action;
-                    ClosePopupMenu();
-                    if (_window != IntPtr.Zero)
+                    var y = (short)(((long)lParam >> 16) & 0xFFFF);
+                    var hit = HitTestItem(y);
+                    if (hit >= 0 && hit < MenuItems.Length && !MenuItems[hit].IsSeparator)
                     {
-                        _ = PostMessageW(_window, WmCommand, (nint)action, IntPtr.Zero);
+                        var action = MenuItems[hit].Action;
+                        ClosePopupMenu();
+                        if (_window != IntPtr.Zero)
+                        {
+                            _ = PostMessageW(_window, WmCommand, (nint)action, IntPtr.Zero);
+                        }
                     }
-                }
 
-                return IntPtr.Zero;
-            }
+                    return IntPtr.Zero;
+                }
 
             case WmKeyDown:
                 switch ((int)(long)wParam)

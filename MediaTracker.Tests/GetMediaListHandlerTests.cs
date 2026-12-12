@@ -89,7 +89,9 @@ public class GetMediaListHandlerTests
         using var db = CreateContext();
         db.MediaItems.Add(new Manga
         {
-            Title = "Hero", OriginalTitle = "Original Hero", AltTitles = """["Alias Hero"]""",
+            Title = "Hero",
+            OriginalTitle = "Original Hero",
+            AltTitles = """["Alias Hero"]""",
             Description = new string('A', 500),
             ExternalSource = "AniList",
             LinkedSourcesJson = """[{"source":"MangaLib","externalId":"42"}]"""

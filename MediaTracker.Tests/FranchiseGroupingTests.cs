@@ -89,8 +89,14 @@ public sealed class FranchiseGroupingTests
             new("ADAPTATION", new ExternalMediaDto { ExternalId = "23", Title = "Adaptation", Type = "book" }),
         ]);
         movie.RelatedSource = "tmdb";
-        var game = new VideoGame { Title = "One Game", Platform = "PC", RelatedSource = "rawg", CreatedAt = DateTime.UnixEpoch,
-            RelatedMediaJson = """[{"id":"19","title":"The Other Game","type":"game","rawRelationType":"GAME_SERIES"}]""" };
+        var game = new VideoGame
+        {
+            Title = "One Game",
+            Platform = "PC",
+            RelatedSource = "rawg",
+            CreatedAt = DateTime.UnixEpoch,
+            RelatedMediaJson = """[{"id":"19","title":"The Other Game","type":"game","rawRelationType":"GAME_SERIES"}]"""
+        };
         var peer = new VideoGame { Title = "The Other Game", Platform = "PC", CreatedAt = DateTime.UnixEpoch };
         var adaptation = new Book { Title = "Adaptation", Author = "Author A", CreatedAt = DateTime.UnixEpoch };
         foreach (var item in new MediaItem[] { movie, sequel, game, peer, adaptation })
@@ -124,8 +130,11 @@ public sealed class FranchiseGroupingTests
         };
         var members = titles.Select((title, index) => new Manga
         {
-            Title = title, FranchiseId = legacy.Id, FranchiseOrder = index + 1,
-            CurrentChapter = index + 5, Notes = "kept",
+            Title = title,
+            FranchiseId = legacy.Id,
+            FranchiseOrder = index + 1,
+            CurrentChapter = index + 5,
+            Notes = "kept",
         }).ToArray();
         foreach (var item in members) await db.InsertMediaItemAsync(item);
         using (var command = db.Connection.CreateCommand())

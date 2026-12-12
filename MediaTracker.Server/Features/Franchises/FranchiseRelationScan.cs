@@ -99,10 +99,18 @@ public sealed class FranchiseRelationScan(
             """, new
         {
             id = item.Id.ToString().ToUpperInvariant(),
-            payload, source, checkedAt,
-            oldPayload = item.RelatedMediaJson, oldSource = item.ExternalSource, oldId = item.ExternalId,
-            oldLinks = item.LinkedSourcesJson, oldRelatedSource = item.RelatedSource,
-            type, title = item.Title, originalTitle = item.OriginalTitle, releaseYear = item.ReleaseYear,
+            payload,
+            source,
+            checkedAt,
+            oldPayload = item.RelatedMediaJson,
+            oldSource = item.ExternalSource,
+            oldId = item.ExternalId,
+            oldLinks = item.LinkedSourcesJson,
+            oldRelatedSource = item.RelatedSource,
+            type,
+            title = item.Title,
+            originalTitle = item.OriginalTitle,
+            releaseYear = item.ReleaseYear,
         });
         return affected > 0 && related.Count > 0;
     }

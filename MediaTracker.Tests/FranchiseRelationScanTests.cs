@@ -84,7 +84,8 @@ public sealed class FranchiseRelationScanTests
         tracker.Update("anilist", "AniList", 6, 90, 60);
         var transport = new RateLimitedTransport();
         using var client = new HttpClient(new ExternalHttpLoggingHandler(
-            NullLogger<ExternalHttpLoggingHandler>.Instance, tracker) { InnerHandler = transport });
+            NullLogger<ExternalHttpLoggingHandler>.Instance, tracker)
+        { InnerHandler = transport });
 
         using (var scope = tracker.RestrictBackgroundRequests())
         {

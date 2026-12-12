@@ -60,7 +60,10 @@ public class BatchImportEnrichmentTests : IDisposable
         await using var db = CreateDbContext();
         var added = new VideoGame
         {
-            Title = "Search game", Platform = "PC", ExternalSource = "RAWG", ExternalId = "200",
+            Title = "Search game",
+            Platform = "PC",
+            ExternalSource = "RAWG",
+            ExternalId = "200",
             LinkedSourcesJson = LinkedSourceCatalog.Serialize([
                 new LinkedSourceDto("RAWG", "200", null, true, "Search game", null),
                 new LinkedSourceDto("Steam", "300", null, false, "Search game", null),
@@ -126,7 +129,10 @@ public class BatchImportEnrichmentTests : IDisposable
         await using var db = CreateDbContext();
         var game = new VideoGame
         {
-            Title = "Linked game", Platform = "PC", ExternalSource = "RAWG", ExternalId = "20",
+            Title = "Linked game",
+            Platform = "PC",
+            ExternalSource = "RAWG",
+            ExternalId = "20",
             LinkedSourcesJson = LinkedSourceCatalog.Serialize([new LinkedSourceDto("Steam", "300", null, false, "Linked game", null)]),
             AchievementsJson = """{"total":1,"items":[{"name":"Old schema"}],"steamAppId":"300"}""",
             UnlockedAchievements = """["Manual"]""",
@@ -173,7 +179,10 @@ public class BatchImportEnrichmentTests : IDisposable
         const string previousSchema = """{"total":0,"items":[],"steamAppId":"300"}""";
         var game = new VideoGame
         {
-            Title = "Linked game", Platform = "PC", ExternalSource = "RAWG", ExternalId = "20",
+            Title = "Linked game",
+            Platform = "PC",
+            ExternalSource = "RAWG",
+            ExternalId = "20",
             LinkedSourcesJson = LinkedSourceCatalog.Serialize([new LinkedSourceDto("Steam", "300", null, false, "Linked game", null)]),
             AchievementsJson = previousSchema,
         };
@@ -276,21 +285,32 @@ public class BatchImportEnrichmentTests : IDisposable
         await using var db = CreateDbContext();
         var aniListMatch = new ExternalMediaDto
         {
-            ExternalId = "12413", ExternalSource = "AniList", Title = "Jormungand",
-            Type = "anime", ReleaseYear = 2012, TotalCount = 12, Format = "TV",
+            ExternalId = "12413",
+            ExternalSource = "AniList",
+            Title = "Jormungand",
+            Type = "anime",
+            ReleaseYear = 2012,
+            TotalCount = 12,
+            Format = "TV",
         };
         var shikimoriMatch = aniListMatch with
         {
-            ExternalId = "12413", ExternalSource = "Shikimori", Title = "Ёрмунганд",
-            RomajiTitle = "Jormungand", Description = "Synopsis from Shikimori",
+            ExternalId = "12413",
+            ExternalSource = "Shikimori",
+            Title = "Ёрмунганд",
+            RomajiTitle = "Jormungand",
+            Description = "Synopsis from Shikimori",
         };
         ExternalMediaDto[] fromAniList = sameProviderTie
             ? [aniListMatch, aniListMatch with { ExternalId = "duplicate-entry" }]
             : [aniListMatch];
         var existingItem = new TvShow
         {
-            Title = "Jormungand", IsAnime = true, ReleaseYear = 2012,
-            ExternalSource = "Kitsu", ExternalId = "1234",
+            Title = "Jormungand",
+            IsAnime = true,
+            ReleaseYear = 2012,
+            ExternalSource = "Kitsu",
+            ExternalId = "1234",
             LinkedSourcesJson = LinkedSourceCatalog.Serialize(
                 [new LinkedSourceDto("Shikimori", shikimoriMatch.ExternalId, null, false, shikimoriMatch.Title, null)]),
         };
@@ -301,7 +321,10 @@ public class BatchImportEnrichmentTests : IDisposable
 
         var item = new TvShow
         {
-            Title = "Ёрмунганд", RomajiTitle = "Jormungand", ReleaseYear = 2012, IsAnime = true,
+            Title = "Ёрмунганд",
+            RomajiTitle = "Jormungand",
+            ReleaseYear = 2012,
+            IsAnime = true,
             Seasons = [new TvSeason { Title = "Season 1", TotalEpisodes = 12 }],
             SyncStatus = queued ? SyncStatus.NeedsReview : SyncStatus.Syncing,
             ExternalSource = queued ? "Kitsu" : null,
@@ -382,17 +405,28 @@ public class BatchImportEnrichmentTests : IDisposable
         var ct = CancellationToken.None;
         var aniListMatch = new ExternalMediaDto
         {
-            ExternalSource = "AniList", ExternalId = "12413", Title = "Jormungand",
-            Type = "anime", ReleaseYear = 2012, TotalCount = 12, Format = "TV",
+            ExternalSource = "AniList",
+            ExternalId = "12413",
+            Title = "Jormungand",
+            Type = "anime",
+            ReleaseYear = 2012,
+            TotalCount = 12,
+            Format = "TV",
         };
         var shikimoriMatch = aniListMatch with
         {
-            ExternalSource = "Shikimori", ExternalId = "4242", Title = "Ёрмунганд",
-            RomajiTitle = "Jormungand", Rating = 8.0,
+            ExternalSource = "Shikimori",
+            ExternalId = "4242",
+            Title = "Ёрмунганд",
+            RomajiTitle = "Jormungand",
+            Rating = 8.0,
         };
         var item = new TvShow
         {
-            Title = "Ёрмунганд", RomajiTitle = "Jormungand", ReleaseYear = 2012, IsAnime = true,
+            Title = "Ёрмунганд",
+            RomajiTitle = "Jormungand",
+            ReleaseYear = 2012,
+            IsAnime = true,
             Seasons = [new TvSeason { Title = "Season 1", TotalEpisodes = 12 }],
             SyncStatus = SyncStatus.NeedsReview,
             PendingMatchesJson = MediaJsonCache.Serialize([shikimoriMatch, aniListMatch]),
@@ -401,8 +435,10 @@ public class BatchImportEnrichmentTests : IDisposable
 
         var aniListDetails = aniListMatch with
         {
-            Description = "Synopsis from AniList details", Studio = "White Fox",
-            ReleaseDate = "2012-04-10", TrailerVideoId = "jormungand-trailer",
+            Description = "Synopsis from AniList details",
+            Studio = "White Fox",
+            ReleaseDate = "2012-04-10",
+            TrailerVideoId = "jormungand-trailer",
             Cast = [new CastMemberDto("Shizuka Itou", "Koko Hekmatyar", null)],
             Staff = [new ExternalStaffMemberDto("Keitaro Motonaga", "Director", null)],
         };
@@ -410,7 +446,8 @@ public class BatchImportEnrichmentTests : IDisposable
         const string castPhotoUrl = "https://example.com/shizuka-itou.jpg";
         var shikimoriDetails = shikimoriMatch with
         {
-            CoverUrl = coverUrl, Genres = ["Action"],
+            CoverUrl = coverUrl,
+            Genres = ["Action"],
             Cast = [new CastMemberDto("Shizuka Itou", "Koko Hekmatyar", castPhotoUrl)],
         };
         var aniList = new StubProvider("anilist", "AniList", _ => [],

@@ -116,58 +116,58 @@ public sealed class ImportMediaHandler(
             switch (provider)
             {
                 case "anilist":
-                {
-                    var fetched = await FetchAniListProfileItemsAsync(request.Username, ct);
-                    if (!fetched.TryGetValue(out var aniItems))
-                        return Result<ImportPreviewResponseDto>.Failure(fetched.Error!);
-                    items = aniItems;
-                    break;
-                }
+                    {
+                        var fetched = await FetchAniListProfileItemsAsync(request.Username, ct);
+                        if (!fetched.TryGetValue(out var aniItems))
+                            return Result<ImportPreviewResponseDto>.Failure(fetched.Error!);
+                        items = aniItems;
+                        break;
+                    }
                 case "mangalib":
-                {
-                    var mlReq = new MangaLibProfileRequest(
-                        ProfileUrlOrId: request.ProfileUrlOrId ?? request.Username,
-                        SiteIds: request.SiteIds,
-                        BearerToken: request.BearerToken,
-                        StatusIds: request.StatusIds,
-                        IncludeCustomFolders: request.IncludeCustomFolders,
-                        Category: request.Category);
-                    var fetched = await FetchSocialLibProfileAsync(mlReq, request.SelectedLists, request.SaveDump, ct);
-                    if (!fetched.TryGetValue(out var mlResult))
-                        return Result<ImportPreviewResponseDto>.Failure(fetched.Error!);
-                    items = mlResult.Items;
-                    dumpUrl = mlResult.DumpUrl;
-                    dumpFileName = mlResult.DumpFileName;
-                    break;
-                }
+                    {
+                        var mlReq = new MangaLibProfileRequest(
+                            ProfileUrlOrId: request.ProfileUrlOrId ?? request.Username,
+                            SiteIds: request.SiteIds,
+                            BearerToken: request.BearerToken,
+                            StatusIds: request.StatusIds,
+                            IncludeCustomFolders: request.IncludeCustomFolders,
+                            Category: request.Category);
+                        var fetched = await FetchSocialLibProfileAsync(mlReq, request.SelectedLists, request.SaveDump, ct);
+                        if (!fetched.TryGetValue(out var mlResult))
+                            return Result<ImportPreviewResponseDto>.Failure(fetched.Error!);
+                        items = mlResult.Items;
+                        dumpUrl = mlResult.DumpUrl;
+                        dumpFileName = mlResult.DumpFileName;
+                        break;
+                    }
                 case "steam":
-                {
-                    var (resolvedSteamId, games) = await FetchSteamProfileItemsAsync(
-                        request.SteamId ?? request.ProfileUrlOrId ?? request.Username,
-                        request.ProfileUrl,
-                        request.SteamApiKey,
-                        request.MinPlaytimeMinutes,
-                        ct);
-                    steamId64 = resolvedSteamId;
-                    items = games;
-                    break;
-                }
+                    {
+                        var (resolvedSteamId, games) = await FetchSteamProfileItemsAsync(
+                            request.SteamId ?? request.ProfileUrlOrId ?? request.Username,
+                            request.ProfileUrl,
+                            request.SteamApiKey,
+                            request.MinPlaytimeMinutes,
+                            ct);
+                        steamId64 = resolvedSteamId;
+                        items = games;
+                        break;
+                    }
                 case "mal":
-                {
-                    var fetched = await FetchMalProfileItemsAsync(request.Username ?? request.ProfileUrlOrId, ct);
-                    if (!fetched.TryGetValue(out var malItems))
-                        return Result<ImportPreviewResponseDto>.Failure(fetched.Error!);
-                    items = malItems;
-                    break;
-                }
+                    {
+                        var fetched = await FetchMalProfileItemsAsync(request.Username ?? request.ProfileUrlOrId, ct);
+                        if (!fetched.TryGetValue(out var malItems))
+                            return Result<ImportPreviewResponseDto>.Failure(fetched.Error!);
+                        items = malItems;
+                        break;
+                    }
                 case "shikimori":
-                {
-                    var fetched = await FetchShikimoriProfileItemsAsync(request.Username ?? request.ProfileUrlOrId, ct);
-                    if (!fetched.TryGetValue(out var shikiItems))
-                        return Result<ImportPreviewResponseDto>.Failure(fetched.Error!);
-                    items = shikiItems;
-                    break;
-                }
+                    {
+                        var fetched = await FetchShikimoriProfileItemsAsync(request.Username ?? request.ProfileUrlOrId, ct);
+                        if (!fetched.TryGetValue(out var shikiItems))
+                            return Result<ImportPreviewResponseDto>.Failure(fetched.Error!);
+                        items = shikiItems;
+                        break;
+                    }
                 default:
                     return Result<ImportPreviewResponseDto>.Failure(
                         Error.Validation($"Провайдер '{request.Provider}' требует загрузки файла."));
@@ -2183,14 +2183,14 @@ public sealed class ImportMediaHandler(
                 break;
 
             case VideoGame game:
-            {
-                var incomingHours = ResolveGameHours(parsed);
-                if (incomingHours > 0 && incomingHours > (game.HoursPlayed ?? 0))
                 {
-                    game.HoursPlayed = incomingHours;
+                    var incomingHours = ResolveGameHours(parsed);
+                    if (incomingHours > 0 && incomingHours > (game.HoursPlayed ?? 0))
+                    {
+                        game.HoursPlayed = incomingHours;
+                    }
+                    break;
                 }
-                break;
-            }
         }
 
         // 5. LinkedSourcesJson & AltTitles union + reading/completion timestamps.

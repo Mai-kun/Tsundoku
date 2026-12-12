@@ -51,9 +51,7 @@
              reflection (IL2026/IL3050 on MapGet/MapPost/...) disappears under AOT. -->
         <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
 
-        <!-- IL2104: Serilog 4.3 ships trim-incompatible metadata upstream; nothing to fix on our side
-             until the library itself is updated. -->
-        <NoWarn>$(NoWarn);NETSDK1194;IL2026;IL3050;IL2104;CA1707;CA1720</NoWarn>
+        <NoWarn>$(NoWarn);NETSDK1194;CA1707;CA1720</NoWarn>
     </PropertyGroup>
 
     <PropertyGroup Condition="'$(Configuration)' == 'Release' and ('$(RuntimeIdentifier)' == 'win-x64' or '$(RuntimeIdentifier)' == 'linux-x64')">
@@ -63,8 +61,6 @@
         <StripSymbols>true</StripSymbols>
         <!-- Размер важнее долей процента скорости: десктоп-приложение живёт в RSS, а не в бенчмарках. -->
         <OptimizationPreference>Size</OptimizationPreference>
-        <!-- Объединение одинаковых тел методов: дубликаты от дженериков и source-gen схлопываются. -->
-        <IlcFoldIdenticalMethodBodies>true</IlcFoldIdenticalMethodBodies>
         <!-- Tsundoku serves only its own localhost UI over HTTP/1.1: cut HTTP/2, HTTP/3 (QUIC),
              event sources, metrics and macOS pools out of the NativeAOT binary and the runtime. -->
         <HttpEnableHttp2>false</HttpEnableHttp2>
@@ -97,7 +93,6 @@
     <ItemGroup>
         <Compile Remove="bin\**" />
         <Compile Remove="obj\**" />
-        <Compile Remove="wwwroot\**" />
     </ItemGroup>
 
     <ItemGroup>

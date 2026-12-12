@@ -181,7 +181,7 @@ public sealed class ImdbBasicsImporter
                             RuntimeMinutes = runtimeVal,
                             ImdbId = extId
                         };
-                        extraJson = JsonSerializer.Serialize(extra, OfflineExtraData.SerializerOptions);
+                        extraJson = JsonSerializer.Serialize(extra, AppJsonSerializerContext.SearchableStorage.OfflineExtraData);
                     }
 
                     pId.Value = $"imdb:{extId}";

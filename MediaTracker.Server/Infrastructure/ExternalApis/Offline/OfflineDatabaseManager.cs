@@ -272,7 +272,7 @@ public sealed class OfflineDatabaseManager
             extra.Tags = merged;
         }
 
-        return JsonSerializer.Serialize(extra, OfflineExtraData.SerializerOptions);
+        return JsonSerializer.Serialize(extra, AppJsonSerializerContext.SearchableStorage.OfflineExtraData);
     }
 
     public string OfflineDirectory =>

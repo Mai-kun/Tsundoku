@@ -384,6 +384,17 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(ValidationProblemDetails))]
 internal sealed partial class AppJsonSerializerContext : JsonSerializerContext
 {
+    // SQLite searches the JSON text for literal title and synonym characters.
+    private static readonly Lazy<AppJsonSerializerContext> s_searchableStorage = new(CreateSearchableStorage);
+
+    private static AppJsonSerializerContext CreateSearchableStorage() =>
+        new AppJsonSerializerContext(new JsonSerializerOptions(Default.Options)
+        {
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        });
+
+    internal static AppJsonSerializerContext SearchableStorage => s_searchableStorage.Value;
+
     /// <summary>
     /// Reflection-free JsonTypeInfo lookup for generic helpers (provider envelopes, MediaJsonCache).
     /// Throws when the type was not registered, so a missing entry surfaces immediately in tests

@@ -179,7 +179,7 @@ public sealed partial class OpenVgdbImporter
                         pGenres.Value = (object?)genre ?? DBNull.Value;
                         pExternalSource.Value = "openvgdb";
                         pExternalId.Value = extIdStr;
-                        pExtraDataJson.Value = JsonSerializer.Serialize(extra, OfflineExtraData.SerializerOptions);
+                        pExtraDataJson.Value = JsonSerializer.Serialize(extra, AppJsonSerializerContext.SearchableStorage.OfflineExtraData);
 
                         await insertCmd.ExecuteNonQueryAsync(ct);
 

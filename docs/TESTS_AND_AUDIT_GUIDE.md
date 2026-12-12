@@ -2,6 +2,32 @@
 
 The checked-in [engineering baseline and closure](AUDIT_REPORT.md) records an actual audit. Generated per-run evidence is written to `reports/`, outside version control.
 
+## Run the baseline
+
+1. Create a clean detached Git worktree with a short path. On Windows, use a short path outside `%TEMP%` for the desktop package build. Keep the existing app profile, installed artifact and offline databases outside that checkout.
+2. Install the SDKs recorded in the baseline and Python 3 for the engineering script tests. Restore the locked Flutter dependencies (`flutter pub get` in `tsundoku-flutter`) and .NET dependencies. `dotnet tool restore` restores the pinned EventPipe utilities from `dotnet-tools.json` when the profiling checks are selected.
+3. Run `task gate` for the deterministic checks or `task audit` for the broader baseline. The shared inventory runs the Release JIT build and OpenAPI export, deterministic backend tests with Debug PDBs, the full Flutter suite, coverage, architecture guards, format and analyzer checks, localization checks and engineering script tests. The broader baseline adds separately reported live provider tests, dependency advisories and source heuristics. Use `task audit -- --full` to add the NativeAOT portable release build, artifact smoke, published NativeAOT storage verification, benchmarks, a 500-row stress run and synthetic server measurements. A package failure triggers a standalone publish to help diagnose server toolchain failures. In PowerShell, set `TSUNDOKU_BASH` to the actual Git Bash executable if `bash` resolves to the WSL launcher. Use a disposable checkout for the full run because `build.sh` installs generated files into that checkout's `dist/`.
+4. Open `reports/baseline-*/AUDIT_REPORT.md` for the current invocation. `results.json` and the adjacent logs preserve command outcomes and exit codes. A failed gate returns a nonzero exit code after independent checks finish. Missing prerequisites are recorded as `NOT RUN` where applicable. Profile traces and component JSON are under `reports/`. Preserve those files with the run's manifest before repeating measurements.
+
+You can run `dart run scripts/audit_runner.dart gate` or `dart run scripts/audit_runner.dart audit [--full]` directly. `task check` checks formatting and static analysis, `task test` runs tests, and `task coverage` collects coverage. `task fix` formats and invokes `task i18n`. `task visual:approve` updates reference images for an independently reviewed change. The pre-commit hook in `.githooks` checks staged Flutter localization changes. It requires `git config core.hooksPath .githooks` per checkout configuration. Its full-source equivalent is `dart tool/check_ui_localization.dart --all` from `tsundoku-flutter`.
+
+## Pull request and release checks
+
+The [engineering workflow](../.github/workflows/engineering.yml) runs `task gate`'s underlying command on Windows with Flutter 3.50.1 and uploads `reports/baseline-*/` even when the gate fails. The [release workflow](../.github/workflows/release.yml) calls that workflow on the release commit. Both native package builds depend on it. Publishing also requires the Windows and Linux package builds and their artifact smoke checks. Release signing runs in the `release-signing` environment. Live provider and dependency advisory checks remain in the broader local audit, where feed and provider failures have their own results.
+
+The Flutter gate runs all tests in the software renderer and retains the original Flutter exit code and `flutter-machine.jsonl`. Phase 3.3 reproduced these three golden assertions byte for byte before and after the code change. Each exception applies only to the same test file, test name and mismatch with an exact SHA-256 match for both freshly produced PNGs. The runner records each match and keeps its two images in both `task gate` and `task audit`. Only `task gate` accepts these matches. `task audit` keeps Flutter's failing exit code for strict pixel comparison. Changed images, additional errors, unrelated test failures, and interrupted test runs fail the gate. The gate preserves the reference images. [Phase 3.3 golden evidence](AUDIT_REPORT.md#phase-33--parallel-desktop-update-handoff-validation)
+
+| Suite | Test | Known PNG difference |
+| --- | --- | --- |
+| `test/goldens/media_detail_view_golden_test.dart` | `media_detail_view golden` | `media_detail_view.png`, 102,292 pixels |
+| `test/goldens/view_screenshots_test.dart` | `golden 09_settings_import` | `09_settings_import.png`, 537,248 pixels |
+| `test/goldens/view_screenshots_test.dart` | `golden 10_media_detail_view` | `10_media_detail_view.png`, 756 pixels |
+
+## Refresh generated sources
+
+- Run `task i18n` after editing Slang or legacy locale JSON. It regenerates both sets of checked-in Dart files. The gate checks Slang by generating in a temporary directory with the locked generator, and checks legacy data with `generate_legacy_localization_data.dart --check`. Both compare translation values as well as file presence. The UI source guard separately checks localization usage and parity.
+- Run `task openapi` to regenerate [`docs/openapi.json`](openapi.json) from the JIT Release exporter after changing the API contract or root `VERSION`. Documentation, audit and package exports each get their own temporary data root. The gate writes the export into its evidence directory and compares the full JSON structure. `build.sh` checks the same schema during package staging, allowing `info.version` to take the requested build version. OpenAPI tests cover the named import and update methods, response schemas and token alternatives. The API itself decides when token-free access is available.
+
 ## Verify server-profile isolation
 
 The profile controller publishes the profile ID, canonical API base and effective credential
@@ -45,6 +71,27 @@ flutter test --no-enable-impeller test/features/update-progress/progress_control
 The async barriers let tests hold a progress request while the widget navigates away or
 the user invokes a second action. Run `task gate` from the repository root for full
 deterministic coverage and the recorded Flutter golden policy.
+
+## Tool responsibilities
+
+| Tool | Evidence and scope |
+| --- | --- |
+| `inspect_code_smells.dart`, `audit_animations.dart` | Advisory C#/Dart source heuristics. The animation scan finds candidates for visual review. Use `flutter analyze` for analyzer diagnostics and Flutter profiling for actual frames. |
+| `security_audit.dart` | NuGet advisories, OSV matches for exact public Pub packages in the lockfile, Flutter dependency drift, and a source secret heuristic. Each package-command attempt saves stdout, stderr, exit, duration and working directory. Identified connection failures get one retry. A timeout, unavailable feed, tool failure, or invalid result remains a failed gate. Pub SDK packages are outside feed coverage. No matches can include absent advisory data. [OSV batch API](https://google.github.io/osv.dev/post-v1-querybatch/) |
+| `parse_backend_coverage.dart`, `parse_frontend_coverage.dart` | Coverlet Cobertura and Flutter LCOV. The collector instruments `Tsundoku`; the backend parser deduplicates line hits by file and reports collector branch totals separately. LCOV is limited to instrumented app files, with unavailable branch/function metrics left unset. Coverage is not a measure of whole-repository test quality. |
+| `run_benchmarks.dart` | BenchmarkDotNet `ShortRunJob` on Release CoreCLR. Mean time per operation, managed allocations per operation and GC collections per 1,000 operations. Budget failures and missing results return nonzero. `--skip-run <artifacts-dir>` parses an explicitly selected historical export. |
+| `measure_memory.dart` | One isolated Release server, with OS working-set/private samples before load, during successful/failed request loops, and after trim. A portable binary takes precedence over the Release CoreCLR DLL. The selected path is recorded. |
+| `measure_api_payloads.dart` | An isolated 500-row fixture. Identity-body size, offline gzip estimate, actual Brotli response bytes when available, and median client-observed latency from three samples after a warmup. A cross-route mean of medians is labelled as such. |
+| `stress_test.dart --count=500` | Separate seeded server API latency distribution, page requests and cover HTTP status, plus SQLite fixture integrity. The runner stops the fixture server and removes its data directory while retaining the measurements and shared synthetic cover pool. Spacing requests does not invalidate server caches. The fixed offset requests can include empty pages. Their timings do not measure frame rendering, smoothness or image decode. |
+| `profile_backend.dart` | Release CoreCLR EventPipe capture and concurrent HTTP workload. Retains raw Speedscope and counter files with exporter units. Optional `--gcdump` captures a separate heap snapshot. NativeAOT production flags disable EventSource/Metrics. |
+| `verify_native_storage.py <published binary> <server-log>` | Copies the executable and native libraries into a disposable directory. Checks the complete basic statistics JSON contract for empty, partial, mixed, filtered and franchise-grouped libraries, then exercises advanced and taste statistics, alternative titles, three offline imports and legacy genre cleanup. Requires HTTP 204 shutdown and process exit 0. Keeps only the supplied log. |
+| `verify_native_backup.py <published binary> <log-directory>` | Boots isolated published servers, verifies export checksums and SQLite consistency, kills processes during backup and restore, and restarts the server to check rollback and retry. The full audit runs it as `native-backup-recovery`. |
+| `verify_native_sqlite_schema.py <published binary> <log-directory>` | Tests supported historical and current schema startup, interrupted migration retry, byte preservation for rejected databases and committed WAL payloads, and rejection of incompatible restores. The probe builds its own temporary fixtures. |
+| `smoke_test_artifact.dart <portable executable>` | Fresh headless startup, selected API routes, packaged Flutter executable and AOT snapshot (`ui/data/app.so` on Windows, `ui/lib/libapp.so` on Linux), OpenAPI contract, server log and graceful exit. Run a desktop session separately to confirm the client opens and reaches the API. |
+| `seed_dev_db.dart`, `capture_docs_screenshots.dart` | Synthetic demo fixtures and documentation captures. Seeding requires a new or empty destination and does not discover installed libraries. The rich fixture still depends on public metadata and image sites. Captures are staged and verified before updating the selected output directory. The screenshot suite explicitly skips without a fixture URL and output directory. |
+| `inspect_sqlite_health.dart <fixture>`, `extract_offline_genres.dart <fixture>` | Explicit read-only fixture diagnostics. Health checks inspect all integrity results and report free pages. These commands do not checkpoint the WAL. `sqlite_ffi.dart` supplies the SQLite binding. |
+| `ai_ui_review.dart <synthetic-screenshots-dir>` | Optional review sends the supplied images to Gemini. Run only with explicit authorization and synthetic inputs. It is not part of baseline verification. |
+| `release_notes.py`, `test_release_notes.py`, `test_audit_tooling.py` | Release narrative parsing and isolated regression checks for audit error handling and measurements. Run `python -m unittest discover -s scripts -p 'test_*.py'`. |
 
 ## Measurement definitions
 

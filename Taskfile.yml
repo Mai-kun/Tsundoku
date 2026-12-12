@@ -13,7 +13,6 @@ tasks:
     cmds:
       - dart format tsundoku-flutter/lib tsundoku-flutter/test scripts
       - task: i18n
-      - dart run scripts/inspect_code_smells.dart --fix
       - dotnet format --verify-no-changes || dotnet format
 
   check:
@@ -22,12 +21,11 @@ tasks:
       - dart format --output=none --set-exit-if-changed tsundoku-flutter/lib tsundoku-flutter/test scripts
       - cmd: flutter analyze
         dir: tsundoku-flutter
-      - task: i18n
       - dart run scripts/inspect_code_smells.dart
       - dotnet format --verify-no-changes
 
   test:
-    desc: 'Все тесты: xUnit (C#, coverlet) + flutter test (Dart, goldens)'
+    desc: 'Все тесты: xUnit (C#) и flutter test (Dart, goldens)'
     cmds:
       - dotnet test MediaTracker.Tests/MediaTracker.Tests.csproj
       - cmd: flutter test
@@ -40,32 +38,38 @@ tasks:
 
   # ── Данные и артефакты ───────────────────────────────────────────────────
   seed:
-    desc: 'Пересоздать богатую dev-БД (data-dev/tracker.db) с каноническими слагами жанров'
+    desc: 'Создать синтетическую dev-БД в новой временной папке'
     cmds:
       - dart run scripts/seed_dev_db.dart
 
   screenshots:
     desc: 'Захватить все 31 полноразмерных скриншота UI в docs/images/'
+    aliases: [visual]
     cmds:
-      - dart run scripts/capture_docs_screenshots.dart
+      - dart run scripts/capture_docs_screenshots.dart {{.CLI_ARGS}}
 
   audit:
-    desc: 'Полный комбайн аудита -> docs/AUDIT_REPORT.md + docs/AUDIT_REPORT.html'
+    desc: 'Engineering baseline with per-check evidence. Use task audit -- --full for packaging and measurements in an isolated checkout.'
     cmds:
-      - dart run scripts/audit_runner.dart
+      - dart run scripts/audit_runner.dart audit {{.CLI_ARGS}}
+
+  gate:
+    desc: 'Deterministic engineering audit used for pull requests and releases'
+    cmds:
+      - dart run scripts/audit_runner.dart gate
 
   bench:
-    desc: 'Микробенчмарки BenchmarkDotNet + замер памяти сервера (idle/stress/trim)'
+    desc: 'Микробенчмарки BenchmarkDotNet'
     cmds:
       - dart run scripts/run_benchmarks.dart
-      - dart run scripts/measure_memory.dart
 
   # ── Точечные утилиты ─────────────────────────────────────────────────────
   i18n:
-    desc: 'Регенерация типизированной локализации slang (lib/i18n/en + ru)'
+    desc: 'Регенерация Slang и legacy-локализации из lib/i18n'
+    dir: tsundoku-flutter
     cmds:
-      - cmd: dart run slang
-        dir: tsundoku-flutter
+      - dart tool/generate_slang_localization_data.dart
+      - dart tool/generate_legacy_localization_data.dart
 
   smells:
     desc: 'Инспектор микрооптимизаций C# + Dart (без --fix)'
@@ -79,21 +83,19 @@ tasks:
 
   openapi:
     desc: 'Выгрузить актуальную схему docs/openapi.json без запуска сервера'
-    generates:
-      - 'docs/openapi.json'
     cmds:
-      - dotnet build MediaTracker.Server/MediaTracker.Server.csproj -c Release -p:PublishAot=false --nologo -v q
-      - dotnet MediaTracker.Server/bin/Release/net10.0/Tsundoku.dll --export-openapi docs/openapi.json
+      - dotnet build MediaTracker.Server/MediaTracker.Server.csproj -c Release -p:PublishAot=false -o reports/schema-host --nologo -v q
+      - dart run scripts/export_openapi.dart reports/schema-host/Tsundoku.dll docs/openapi.json
 
   api-payloads:
     desc: 'Замер размеров ответов API (Raw/Gzip/Brotli) и латентности'
     cmds:
-      - dart run scripts/measure_api_payloads.dart
+      - dart run scripts/measure_api_payloads.dart {{.CLI_ARGS}}
 
   sqlite-health:
-    desc: 'Здоровье SQLite: целостность, фрагментация, WAL'
+    desc: 'Здоровье SQLite: целостность, свободные страницы, WAL'
     cmds:
-      - dart run scripts/inspect_sqlite_health.dart
+      - dart run scripts/inspect_sqlite_health.dart {{.CLI_ARGS}}
 
   animations:
     desc: 'Статический аудит анимаций Flutter-виджетов'
@@ -103,7 +105,7 @@ tasks:
   stress:
     desc: 'Нагрузочный тест API сервера (--count задает размер библиотеки)'
     cmds:
-      - dart run scripts/stress_test.dart --count=25000
+      - dart run scripts/stress_test.dart {{.CLI_ARGS}}
 
   profile-backend:
     desc: 'Макропрофилирование бэкенда (EventPipe + SpeedScope + counters)'
@@ -111,25 +113,19 @@ tasks:
       - dart run scripts/profile_backend.dart
 
   memory:
-    desc: 'Замер памяти сервера: cold idle -> stress -> trim-memory'
+    desc: 'Замер памяти сервера: idle → активная нагрузка → trim'
     cmds:
       - dart run scripts/measure_memory.dart
 
   genres:extract:
     desc: 'Сверка тегов офлайн-баз с genres-dictionary.json (read-only)'
     cmds:
-      - dart run scripts/extract_offline_genres.dart
+      - dart run scripts/extract_offline_genres.dart {{.CLI_ARGS}}
 
   ai-review:
     desc: 'AI-ревью скриншотов через Gemini (нужен GEMINI_API_KEY в .env)'
     cmds:
-      - dart run scripts/ai_ui_review.dart
-
-  visual:
-    desc: 'Свежие скриншоты + регенерация отчёта'
-    cmds:
-      - dart run scripts/capture_docs_screenshots.dart
-      - dart run scripts/generate_audit_report.dart
+      - dart run scripts/ai_ui_review.dart {{.CLI_ARGS}}
 
   visual:approve:
     desc: 'Утвердить golden-эталоны Flutter (test/goldens)'
@@ -140,7 +136,7 @@ tasks:
   coverage:
     desc: 'Покрытие C# (coverlet) и Flutter (--coverage) с разбором отчётов'
     cmds:
-      - dotnet test MediaTracker.Tests/MediaTracker.Tests.csproj --collect:"XPlat Code Coverage;Format=cobertura" --results-directory ./reports/coverage -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Include="[Tsundoku]*"
+      - dotnet test MediaTracker.Tests/MediaTracker.Tests.csproj --settings MediaTracker.Tests/coverlet.runsettings --collect:"XPlat Code Coverage" --results-directory ./reports/coverage
       - dart run scripts/parse_backend_coverage.dart
       - cmd: flutter test --coverage
         dir: tsundoku-flutter

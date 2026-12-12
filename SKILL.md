@@ -20,7 +20,7 @@ description: Main architecture reference of Tsundoku — .NET 10 NativeAOT serve
 | `MediaTracker.Generators` | Source generators | Кодогенерация сборки |
 | `scripts/` | Dart, только SDK (`dart:io/convert/math/ffi`) | 18 скриптов аудита/сборки данных + `sqlite_ffi.dart` |
 
-Сборка: **`./build.sh`** (определяет платформу сам, `--target windows|linux`) — Flutter UI → `openapi.json` → NativeAOT → `dist/Tsundoku-Portable/` (на Linux ещё AppImage). CI-релиз: `.github/workflows/release.yml` вызывает тот же скрипт с `VERSION` в env.
+Сборка: **`./build.sh`** (определяет платформу сам, `--target windows|linux`) — Flutter UI → экспорт и сверка `openapi.json` → NativeAOT → `dist/Tsundoku-Portable/` (на Linux ещё AppImage). CI-релиз запускает общий детерминированный `task gate`, затем тот же скрипт сборки на Linux и Windows. `task openapi` обновляет документ из JIT-хоста по текущим регистрациям API.
 
 ## 2. Конфигурация и данные
 
@@ -32,7 +32,7 @@ description: Main architecture reference of Tsundoku — .NET 10 NativeAOT serve
 ## 3. Локализация — slang
 
 - Типизированные namespaces: `tsundoku-flutter/lib/i18n/en/` и `ru/` (JSON по экранам/компонентам).
-- Кодогенерация: `dart run slang` (или `task i18n`); использование — `AppLocale`/`t` из `shared/i18n`.
+- Кодогенерация: `task i18n` обновляет Slang и legacy-данные. `task gate` проверяет обе генерации без изменения рабочих файлов. Использование — `AppLocale`/`t` из `shared/i18n`.
 - Жанры локализуются **не строками, а каноническими слагами**: namespace `genres` содержит map `slug → перевод`; контракт защищён `test/shared/i18n/genres_taxonomy_contract_test.dart` (новый слаг без перевода красит тест).
 
 ## 4. GenreResolver — канонические слаги

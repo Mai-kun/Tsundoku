@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using FluentAssertions;
+using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Infrastructure.Storage;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
@@ -72,6 +73,22 @@ public sealed class BackupRestoreTransactionTests
     }
 
     [Fact]
+    public async Task Restart_RejectsRestoreStagedByNewerReleaseBeforeReplacingAnyFiles()
+    {
+        using var root = new Fixture();
+        using var paths = root.CreatePaths();
+        var transaction = new BackupRestoreTransaction(paths);
+        await StageAsync(transaction, SqliteSchemaInitializer.CurrentSchemaVersion + 1);
+
+        (await transaction.InstallPendingAsync(NullLogger.Instance)).Should().BeFalse();
+        root.AssertOriginal(paths);
+        transaction.HasPending.Should().BeFalse();
+        var retained = System.IO.Directory.GetDirectories(Path.Combine(root.Directory, ".restore-tracker.db"), "rejected-*")
+            .Should().ContainSingle().Subject;
+        File.ReadAllText(Path.Combine(retained, "new", BackupArchive.Database)).Should().Be("new database");
+    }
+
+    [Fact]
     public async Task Archive_InterruptedReadOrFullDestinationCannotProduceAValidArchive()
     {
         using var root = new Fixture();
@@ -118,7 +135,7 @@ public sealed class BackupRestoreTransactionTests
         await readLink.Should().ThrowAsync<InvalidDataException>().WithMessage("*Unsupported entry type*");
     }
 
-    private static async Task StageAsync(BackupRestoreTransaction transaction)
+    private static async Task StageAsync(BackupRestoreTransaction transaction, int schemaVersion = 0)
     {
         var staging = transaction.CreateStagingDirectory();
         var payload = BackupRestoreTransaction.NewPayload(staging);
@@ -131,7 +148,7 @@ public sealed class BackupRestoreTransactionTests
         await File.WriteAllTextAsync(Path.Combine(media, "asset.txt"), "new media");
         await File.WriteAllTextAsync(Path.Combine(covers, "asset.txt"), "new cover");
         var files = await BackupArchive.FingerprintAsync(BackupRestoreTransaction.PayloadFiles(db, settings, media, covers), default);
-        transaction.Publish(staging, BackupArchive.Describe(0, files));
+        transaction.Publish(staging, BackupArchive.Describe(schemaVersion, files));
     }
 
     private sealed class Fixture : IDisposable

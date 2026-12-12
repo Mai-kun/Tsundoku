@@ -671,6 +671,11 @@ try
         throw;
     }
 }
+catch (UnsupportedSqliteSchemaVersionException error)
+{
+    Log.Error("Cannot open the library. {Reason}", error.Message);
+    return 1;
+}
 finally
 {
     AppPaths.RemoveServerInstance(Environment.ProcessId, [appPaths.ServerInstanceFilePath]);

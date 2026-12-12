@@ -184,6 +184,20 @@ public class BackupServiceTests : IClassFixture<BackupTestWebApplicationFactory>
         (await File.ReadAllBytesAsync(_appPaths.DatabaseFilePath)).Should().Equal(previous);
     }
 
+    [Fact]
+    public async Task Restore_FutureSchemaArchive_ShouldRejectBeforeStaging()
+    {
+        var previous = await File.ReadAllBytesAsync(_appPaths.DatabaseFilePath);
+        var future = SqliteSchemaInitializer.CurrentSchemaVersion + 1;
+
+        var response = await PostBackup(BuildZip(("database.db", CreateSqliteDatabase(future))));
+
+        await ShouldBeBadRequestWithFormatError(response);
+        (await response.Content.ReadAsStringAsync()).Should().Contain($"Unsupported SQLite schema version {future}");
+        new BackupRestoreTransaction(_appPaths).HasPending.Should().BeFalse();
+        (await File.ReadAllBytesAsync(_appPaths.DatabaseFilePath)).Should().Equal(previous);
+    }
+
     private async Task<HttpResponseMessage> PostBackup(byte[] zipBytes)
     {
         using var content = new MultipartFormDataContent
@@ -218,7 +232,7 @@ public class BackupServiceTests : IClassFixture<BackupTestWebApplicationFactory>
         return reader.ReadToEnd();
     }
 
-    private static byte[] CreateSqliteDatabase()
+    private static byte[] CreateSqliteDatabase(int? version = null)
     {
         var path = Path.Combine(Path.GetTempPath(), $"tsundoku_restore_src_{Guid.NewGuid():N}.db");
         try
@@ -230,6 +244,11 @@ public class BackupServiceTests : IClassFixture<BackupTestWebApplicationFactory>
                 using var cmd = conn.CreateCommand();
                 cmd.CommandText = "CREATE TABLE marker(id INTEGER); INSERT INTO marker VALUES (1);";
                 cmd.ExecuteNonQuery();
+                if (version is not null)
+                {
+                    cmd.CommandText = $"PRAGMA user_version = {version};";
+                    cmd.ExecuteNonQuery();
+                }
             }
             return File.ReadAllBytes(path);
         }

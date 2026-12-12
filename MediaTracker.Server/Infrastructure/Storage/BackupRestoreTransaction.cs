@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using MediaTracker.Server.Common.Json;
+using MediaTracker.Server.Infrastructure.Persistence;
 
 namespace MediaTracker.Server.Infrastructure.Storage;
 
@@ -87,11 +88,13 @@ internal sealed partial class BackupRestoreTransaction(AppPaths paths, Action<st
         try
         {
             manifest = ReadManifest();
+            SqliteSchemaInitializer.RequireSupportedSchemaVersion(manifest.SchemaVersion);
             var incoming = PayloadFiles(Path.Combine(payload, BackupArchive.Database),
                 Path.Combine(payload, BackupArchive.Settings), Path.Combine(payload, "media"), Path.Combine(payload, "covers"));
             await VerifyPayloadAsync(manifest, incoming, ct);
         }
-        catch (Exception error) when (error is InvalidDataException or JsonException or FileNotFoundException or DirectoryNotFoundException)
+        catch (Exception error) when (error is InvalidDataException or JsonException or FileNotFoundException or DirectoryNotFoundException
+            or UnsupportedSqliteSchemaVersionException)
         {
             var rejected = Retain("rejected");
             logger.LogError(error, "Staged backup failed verification. The live library is intact. Rejected files are in {Path}", rejected);

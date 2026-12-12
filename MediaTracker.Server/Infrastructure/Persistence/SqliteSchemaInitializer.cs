@@ -2,8 +2,12 @@ using System.Data.Common;
 using System.Threading;
 
 using MediaTracker.Server.Features.Media.GetMediaStats;
+using Microsoft.Data.Sqlite;
+using SQLitePCL;
 
 namespace MediaTracker.Server.Infrastructure.Persistence;
+
+internal sealed class UnsupportedSqliteSchemaVersionException(string message) : InvalidOperationException(message);
 
 /// <summary>
 /// Initialises the SQLite schema using Dapper.AOT-compatible raw SQL. Mirrors the
@@ -37,6 +41,9 @@ public static class SqliteSchemaInitializer
     public static async Task InitializeAsync(DbConnection connection, CancellationToken ct = default,
         bool foreignKeys = true, bool applyJournalMode = true)
     {
+        // Check the database before applying persistent settings or running any migration.
+        var previousVersion = await ReadSupportedSchemaVersionAsync(connection, ct);
+
         // PRAGMA journal_mode = WAL is persistent, so only run once per process.
         // Other pragmas are per-connection and must be reapplied.
         // 4 MB page cache + 4 MB mmap: личная база медиатеки весит считанные мегабайты, так что
@@ -59,7 +66,6 @@ public static class SqliteSchemaInitializer
         // value proves the tables, columns and indexes are in place. Skips the ~40 DDL statements
         // and the table_info scan this connection would otherwise redo on every schema check.
         // New/legacy databases report 0 and take the full path below.
-        var previousVersion = await ReadSchemaVersionAsync(connection, ct);
         if (previousVersion == CurrentSchemaVersion)
         {
             return;
@@ -71,19 +77,40 @@ public static class SqliteSchemaInitializer
 
         await MigrateAsync(connection, previousVersion, ct);
 
-        // Stamped only after the DDL and migrations succeeded: a failure leaves version 0, so the
-        // next start simply retries the full path instead of trusting a half-applied schema.
+        // Stamped only after the DDL and migrations succeeded. A failure leaves the prior stamp
+        // so the next start retries the migration.
         using var versionCmd = connection.CreateCommand();
         versionCmd.CommandText = $"PRAGMA user_version = {CurrentSchemaVersion};";
         await versionCmd.ExecuteNonQueryAsync(ct);
     }
 
-    private static async Task<int> ReadSchemaVersionAsync(DbConnection connection, CancellationToken ct)
+    internal static async Task<int> ReadSupportedSchemaVersionAsync(DbConnection connection, CancellationToken ct)
     {
         using var cmd = connection.CreateCommand();
         cmd.CommandText = "PRAGMA user_version;";
-        return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
+        try
+        {
+            return RequireSupportedSchemaVersion(await cmd.ExecuteScalarAsync(ct) is long version ? version : null);
+        }
+        catch (UnsupportedSqliteSchemaVersionException)
+        {
+            if (connection is SqliteConnection { Handle: { } handle })
+            {
+                // Closing the last writable handle can checkpoint a WAL left by the newer release.
+                _ = raw.sqlite3_db_config(handle, raw.SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, 1, out _);
+            }
+            throw;
+        }
     }
+
+    internal static int RequireSupportedSchemaVersion(long? version) => version switch
+    {
+        null => throw new UnsupportedSqliteSchemaVersionException("SQLite schema version is missing or invalid."),
+        < 0 => throw new UnsupportedSqliteSchemaVersionException($"Invalid SQLite schema version {version}."),
+        > CurrentSchemaVersion => throw new UnsupportedSqliteSchemaVersionException(
+            $"Unsupported SQLite schema version {version}. This release supports up to version {CurrentSchemaVersion}. Use a newer release of Tsundoku to open this database."),
+        _ => (int)version.Value,
+    };
 
     /// <summary>
     /// Column additions for databases created before the matching CREATE TABLE existed. CREATE TABLE

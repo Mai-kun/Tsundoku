@@ -38,15 +38,21 @@ internal static class BackupDatabase
             Pooling = false,
         }.ToString());
         await db.OpenAsync(ct);
-        using var command = db.CreateCommand();
-        command.CommandText = "PRAGMA user_version;";
-        var version = (long)(await command.ExecuteScalarAsync(ct) ?? -1L);
-        if (version < 0 || version > SqliteSchemaInitializer.CurrentSchemaVersion ||
-            (expectedVersion is not null && version != expectedVersion))
+        int version;
+        try
         {
-            throw BackupArchive.Invalid($"Unsupported or mismatched SQLite schema version: {version}.");
+            version = await SqliteSchemaInitializer.ReadSupportedSchemaVersionAsync(db, ct);
+        }
+        catch (UnsupportedSqliteSchemaVersionException error)
+        {
+            throw BackupArchive.Invalid(error.Message);
+        }
+        if (expectedVersion is not null && version != expectedVersion)
+        {
+            throw BackupArchive.Invalid($"SQLite schema version {version} does not match the archive's version {expectedVersion}.");
         }
 
+        using var command = db.CreateCommand();
         command.CommandText = """
             SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name IN ('MediaItems', 'Settings');
             """;
@@ -83,7 +89,7 @@ internal static class BackupDatabase
             }
         }
         if (files is not null) await CheckAssetsAsync(command, files, ct);
-        return checked((int)version);
+        return version;
     }
 
     private static async Task<HashSet<(string Table, string Column)>> ReadColumnsAsync(SqliteCommand query, CancellationToken ct)

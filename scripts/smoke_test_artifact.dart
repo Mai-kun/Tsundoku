@@ -1,12 +1,12 @@
 // scripts/smoke_test_artifact.dart
 //
-// Post-build artifact smoke test: boots the REAL published binary headless, verifies
-// the API, checks the served Flutter web UI build (the backend serves ui/), scans the
+// Post-build artifact smoke test: boots the published binary headless, verifies
+// the API, checks the bundled Flutter desktop files, scans the
 // fresh session log for [ERR]/[FTL] markers and checks the process shuts down cleanly.
 // Designed for CI (release.yml) but runnable locally:
 //
 //   dart run scripts/smoke_test_artifact.dart publish/linux-x64/Tsundoku
-//   dart run scripts/smoke_test_artifact.dart dist/Tsundoku-Portable/Tsundoku [--skip-browser]
+//   dart run scripts/smoke_test_artifact.dart dist/Tsundoku-Portable/Tsundoku
 //
 // Exit codes: 0 = all checks passed, 1 = any check failed.
 
@@ -17,7 +17,8 @@ import 'dart:io';
 final HttpClient _http = HttpClient()
   ..connectionTimeout = const Duration(seconds: 15);
 
-const int _bootTimeoutMs = 15000; // NativeAOT binaries start fast, but CI runners can stall
+const int _bootTimeoutMs =
+    15000; // NativeAOT binaries start fast, but CI runners can stall
 const List<String> _apiEndpoints = [
   '/api/settings/storage',
   '/api/goals',
@@ -27,12 +28,10 @@ const List<String> _apiEndpoints = [
 
 _ProcState? _serverState;
 String? _dataDir;
-String? _serverBinaryDir;
 final _serverOutput = <String, List<String>>{'stdout': [], 'stderr': []};
 int _failures = 0;
 
-/// Node's `process.exitCode` is a live property; Dart's is a Future, so we
-/// mirror the exit state here for early-exit detection.
+/// Mirrors exit state for readiness polling.
 class _ProcState {
   final Process proc;
   int? exitCode;
@@ -46,14 +45,13 @@ void _ok(String label) => stdout.writeln('   ✅ $label');
 
 void _fail(String label, [String? details]) {
   _failures += 1;
+  exitCode = 1;
   stderr.writeln('   ❌ $label');
   if (details != null) stderr.writeln(_indent(details));
 }
 
-String _indent(String text) => text
-    .split('\n')
-    .map((l) => '      $l')
-    .join('\n');
+String _indent(String text) =>
+    text.split('\n').map((l) => '      $l').join('\n');
 
 /// On Windows the CI step passes "Tsundoku" without the extension.
 String resolveBinary(String rawPath) {
@@ -68,30 +66,37 @@ String resolveBinary(String rawPath) {
 
 Future<void> _sleep(int ms) => Future<void>.delayed(Duration(milliseconds: ms));
 
-void collectStream(Stream<List<int>> stream, List<String> buffer, [int maxLines = 40]) {
+void collectStream(
+  Stream<List<int>> stream,
+  List<String> buffer, [
+  int maxLines = 40,
+]) {
   stream
       // Windows console output is not UTF-8; never let a log line crash the check.
       .transform(const Utf8Decoder(allowMalformed: true))
       .transform(const LineSplitter())
       .listen((line) {
-    if (line.isEmpty) return;
-    buffer.add(line);
-    while (buffer.length > maxLines) {
-      buffer.removeAt(0);
-    }
-  });
+        if (line.isEmpty) return;
+        buffer.add(line);
+        while (buffer.length > maxLines) {
+          buffer.removeAt(0);
+        }
+      });
 }
 
 Future<int> waitForServer(String baseUrl, _ProcState proc) async {
-  final deadline = DateTime.now().add(const Duration(milliseconds: _bootTimeoutMs));
+  final deadline = DateTime.now().add(
+    const Duration(milliseconds: _bootTimeoutMs),
+  );
   var lastError = '';
 
   while (DateTime.now().isBefore(deadline)) {
     if (proc.exited) {
       throw StateError(
-          'Server exited early (code=${proc.exitCode}).\n'
-          'stdout tail:\n${_serverOutput['stdout']!.join('\n')}\n'
-          'stderr tail:\n${_serverOutput['stderr']!.join('\n')}');
+        'Server exited early (code=${proc.exitCode}).\n'
+        'stdout tail:\n${_serverOutput['stdout']!.join('\n')}\n'
+        'stderr tail:\n${_serverOutput['stderr']!.join('\n')}',
+      );
     }
 
     try {
@@ -107,7 +112,8 @@ Future<int> waitForServer(String baseUrl, _ProcState proc) async {
   }
 
   throw StateError(
-      'Server did not become reachable on $baseUrl within 15s (last error: $lastError)');
+    'Server did not become reachable on $baseUrl within 15s (last error: $lastError)',
+  );
 }
 
 Future<void> checkApiEndpoints(String baseUrl) async {
@@ -128,53 +134,32 @@ Future<void> checkApiEndpoints(String baseUrl) async {
   }
 }
 
-Future<void> checkUiContract(String baseUrl) async {
-  stdout.writeln('🔎 UI build contract:');
-
-  // 1. If a web build is served (local dev layout), GET / must return the index.
-  var webServed = false;
-  try {
-    final req = await _http.getUrl(Uri.parse(baseUrl));
-    final res = await req.close().timeout(const Duration(seconds: 10));
-    final body = await utf8.decodeStream(res);
-    final lower = body.toLowerCase();
-    webServed = res.statusCode == 200 &&
-        (lower.contains('<html') || lower.contains('<!doctype html'));
-    if (webServed) {
-      _ok('GET / serves the web UI index (${body.length} bytes)');
-    }
-  } catch (err) {
-    // Not a fatal failure: the portable artifact ships the desktop UI bundle.
-  }
-
-  // 2. The portable layout carries the Flutter desktop UI bundle in ui/.
-  if (!webServed) {
-    final binaryDir = _serverBinaryDir;
-    final desktopUiNames = Platform.isWindows
-        ? ['ui/tsundoku_flutter.exe']
-        : ['ui/tsundoku_flutter'];
-    var found = false;
-    for (final rel in desktopUiNames) {
-      if (binaryDir != null && File('$binaryDir/$rel').existsSync()) {
-        found = true;
-        break;
-      }
-    }
-    if (found) {
-      _ok('Flutter desktop UI bundle present (ui/tsundoku_flutter)');
+void checkUiContract(String binaryDir) {
+  final executable = Platform.isWindows
+      ? 'tsundoku_flutter.exe'
+      : 'tsundoku_flutter';
+  final snapshot = Platform.isWindows ? 'data/app.so' : 'lib/libapp.so';
+  for (final name in ['ui/$executable', 'ui/$snapshot', 'openapi.json']) {
+    final file = File('$binaryDir/$name');
+    if (!file.existsSync() || file.lengthSync() == 0) {
+      _fail('Required artifact missing or empty: $name');
     } else {
-      _fail('No UI found: neither a served web index nor ui/tsundoku_flutter in the artifact dir');
+      _ok('Artifact present: $name');
     }
   }
-
-  // 3. OpenAPI client contract: shipped as a static file in the artifact layout.
-  final openapiFile = _serverBinaryDir != null
-      ? File('${_serverBinaryDir!}/openapi.json')
-      : null;
-  if (openapiFile != null && openapiFile.existsSync()) {
-    _ok('openapi.json shipped with the artifact (${openapiFile.lengthSync()} bytes)');
-  } else {
-    _fail('openapi.json missing from the artifact dir (client API contract unavailable)');
+  try {
+    final schema = jsonDecode(
+      File('$binaryDir/openapi.json').readAsStringSync(),
+    );
+    if (schema is! Map ||
+        schema['paths'] is! Map ||
+        !(schema['paths'] as Map).containsKey('/api/media')) {
+      _fail('OpenAPI contract missing /api/media');
+    }
+  } on FormatException catch (error) {
+    _fail('Invalid OpenAPI JSON', error.message);
+  } on FileSystemException catch (error) {
+    _fail('OpenAPI file unavailable', error.message);
   }
 }
 
@@ -200,8 +185,10 @@ String? findNewestSessionLog(String root) {
 
   walk(root);
   if (matches.isEmpty) return null;
-  matches.sort((a, b) =>
-      File(b).statSync().modified.compareTo(File(a).statSync().modified));
+  matches.sort(
+    (a, b) =>
+        File(b).statSync().modified.compareTo(File(a).statSync().modified),
+  );
   return matches.first;
 }
 
@@ -213,8 +200,8 @@ Future<void> checkServerLog() async {
     return;
   }
 
-  final content =
-      const Utf8Decoder(allowMalformed: true).convert(File(logPath).readAsBytesSync());
+  final content = const Utf8Decoder(allowMalformed: true)
+      .convert(File(logPath).readAsBytesSync());
   final errorLines = content
       .split('\n')
       .where((line) => RegExp(r'\[(ERR|FTL)\]').hasMatch(line))
@@ -226,8 +213,10 @@ Future<void> checkServerLog() async {
     final name = logPath.split(RegExp(r'[/\\]')).last;
     _ok('Clean boot log: $name (${content.split('\n').length} lines)');
   } else {
-    _fail('Log contains ${errorLines.length} [ERR]/[FTL] line(s)',
-        errorLines.take(15).join('\n'));
+    _fail(
+      'Log contains ${errorLines.length} [ERR]/[FTL] line(s)',
+      errorLines.take(15).join('\n'),
+    );
   }
 }
 
@@ -253,8 +242,9 @@ Future<void> shutdownGracefully(String baseUrl, _ProcState proc) async {
 
   var exited = false;
   try {
-    await proc.proc.exitCode.timeout(const Duration(seconds: 3));
+    final code = await proc.proc.exitCode.timeout(const Duration(seconds: 3));
     exited = true;
+    if (code != 0) _fail('Process exited with code $code');
   } on TimeoutException {
     exited = false;
   }
@@ -266,28 +256,32 @@ Future<void> shutdownGracefully(String baseUrl, _ProcState proc) async {
   }
 }
 
-void killServer() {
+Future<void> killServer() async {
   final state = _serverState;
   if (state == null || state.exited) return;
   if (Platform.isWindows) {
-    Process.run('taskkill', ['/PID', '${state.proc.pid}', '/F', '/T']);
+    await Process.run('taskkill', ['/PID', '${state.proc.pid}', '/F', '/T']);
   } else {
     state.proc.kill();
   }
 }
 
 Future<void> main(List<String> scriptArgs) async {
-  final args = scriptArgs.where((a) => a != '--skip-browser').toList();
-  final skipBrowser = scriptArgs.contains('--skip-browser');
-
-  if (args.isEmpty) {
+  final args = scriptArgs;
+  if (args.length != 1) {
     stderr.writeln(
-        'Usage: dart run scripts/smoke_test_artifact.dart <path-to-binary> [--skip-browser]');
+      'Usage: dart run scripts/smoke_test_artifact.dart <path-to-binary>',
+    );
     exit(1);
   }
 
   final binary = resolveBinary(args[0]);
-  final port = int.tryParse(Platform.environment['SMOKE_PORT'] ?? '') ?? 5055;
+  final socket = await ServerSocket.bind(
+    InternetAddress.loopbackIPv4,
+    int.parse(Platform.environment['SMOKE_PORT'] ?? '0'),
+  );
+  final port = socket.port;
+  await socket.close();
   final baseUrl = 'http://127.0.0.1:$port';
 
   stdout.writeln('🚀 Artifact smoke test: $binary');
@@ -295,17 +289,28 @@ Future<void> main(List<String> scriptArgs) async {
     stderr.writeln('Binary not found: $binary');
     exit(1);
   }
-  _serverBinaryDir = File(binary).parent.path;
 
   final dataDir = Directory.systemTemp.createTempSync('tsundoku-smoke-');
   _dataDir = dataDir.path;
   stdout.writeln('   Data dir: ${dataDir.path}');
 
-  final startTime = DateTime.now();
+  final startup = Stopwatch()..start();
   final proc = await Process.start(
     binary,
-    ['--headless', '--port', '$port', '--data-dir', dataDir.path],
+    [
+      '--headless',
+      '--host',
+      '127.0.0.1',
+      '--port',
+      '$port',
+      '--data-dir',
+      dataDir.path,
+    ],
     workingDirectory: File(binary).parent.path,
+    environment: {
+      'DOTNET_RUNNING_IN_CONTAINER': 'false',
+      'ASPNETCORE_ENVIRONMENT': 'Production',
+    },
   );
   _serverState = _ProcState(proc);
   collectStream(proc.stdout, _serverOutput['stdout']!);
@@ -314,40 +319,47 @@ Future<void> main(List<String> scriptArgs) async {
   try {
     try {
       final rootStatus = await waitForServer(baseUrl, _serverState!);
-      final elapsed = DateTime.now().difference(startTime).inMilliseconds;
-      _ok('Server reachable on $baseUrl (root / -> $rootStatus) in ${elapsed}ms');
+      final elapsed = startup.elapsedMilliseconds;
+      _ok(
+        'Server reachable on $baseUrl (root / -> $rootStatus) in ${elapsed}ms',
+      );
     } catch (err) {
       _fail('Server boot', '$err');
       return;
     }
 
     await checkApiEndpoints(baseUrl);
-    if (skipBrowser) {
-      stdout.writeln('⏭️  UI contract phase skipped (--skip-browser)');
-    } else {
-      await checkUiContract(baseUrl);
-    }
+    checkUiContract(File(binary).parent.path);
     await checkServerLog();
     await shutdownGracefully(baseUrl, _serverState!);
   } finally {
-    killServer();
+    await killServer();
     final logPath = _dataDir != null ? findNewestSessionLog(_dataDir!) : null;
-    final outCount = _serverOutput['stdout']!.length + _serverOutput['stderr']!.length;
+    final outCount =
+        _serverOutput['stdout']!.length + _serverOutput['stderr']!.length;
     if (_failures > 0 && outCount > 0) {
       stderr.writeln('\n--- server output tail ---');
-      stderr.writeln(_indent(
-          [..._serverOutput['stdout']!, ..._serverOutput['stderr']!].takeLast(30).join('\n')));
+      stderr.writeln(
+        _indent(
+          [
+            ..._serverOutput['stdout']!,
+            ..._serverOutput['stderr']!,
+          ].takeLast(30).join('\n'),
+        ),
+      );
     }
     if (_failures > 0 && logPath != null) {
       stderr.writeln('   (session log kept for inspection: $logPath)');
     }
-    try {
+    if (_failures == 0) {
       dataDir.deleteSync(recursive: true);
-    } catch (_) {}
+    }
   }
 
   if (_failures > 0) {
-    stderr.writeln('\n💥 Artifact smoke test FAILED: $_failures check(s) failed.');
+    stderr.writeln(
+      '\n💥 Artifact smoke test FAILED: $_failures check(s) failed.',
+    );
     exit(1);
   }
 

@@ -33,6 +33,23 @@ class AuditToolingTests(unittest.TestCase):
             encoding="utf-8", errors="replace", timeout=60, check=False,
         )
 
+    def test_dead_process_cannot_pass_smoke(self):
+        binary = Path(os.environ["SystemRoot"]) / "System32" / "where.exe" if os.name == "nt" else "/bin/false"
+        result = self.run_script("smoke_test_artifact.dart", binary)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("Server boot", result.stderr)
+
+    def test_benchmark_export_without_statistics_fails(self):
+        artifact = self.root / "benchmarks"
+        results = artifact / "results"
+        results.mkdir(parents=True)
+        (results / "stats-report-full.json").write_text(json.dumps({
+            "Benchmarks": [{"Method": "CalculateAdvancedStats", "Statistics": None}]
+        }), encoding="utf-8")
+        result = self.run_script("run_benchmarks.dart", "--skip-run", artifact)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Missing/invalid mean", result.stderr)
+
     def test_sqlite_inspection_requires_an_explicit_fixture(self):
         shutil.copy2(SCRIPTS / "sqlite_ffi.dart", self.root / "scripts/sqlite_ffi.dart")
         with closing(sqlite3.connect(self.root / "healthy.db")) as db:

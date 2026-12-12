@@ -46,6 +46,16 @@ The async barriers let tests hold a progress request while the widget navigates 
 the user invokes a second action. Run `task gate` from the repository root for full
 deterministic coverage and the recorded Flutter golden policy.
 
+## Measurement definitions
+
+- **Working set** is resident physical memory (RSS on Unix). It can contain shared pages. **Private committed memory** on Windows reflects private process commit. On Linux the optional script metric is **resident private pages**, the sum of `Private_Clean` and `Private_Dirty` from `smaps_rollup`. Compare these private metrics only on the same OS. Sizes labelled MiB use 1,048,576 bytes.
+- The trim endpoint's `gcHeapMb` is the managed allocation estimate from `GC.GetTotalMemory`, reported in MiB. It excludes native memory, mmap regions and unmanaged image/code buffers. The trim samples are captured around a deliberate mutation of process state. Idle and active working-set samples use the OS and remain separate from them.
+- Fresh-process startup measures launch to the first successful loopback API response on an empty fixture. It includes process launch, initialization and polling resolution. It does not assert a cold OS cache. For warm startup, stop and restart the exact same binary against the same seeded fixture and time a new process separately. A warm HTTP request within an existing process measures a different operation.
+- Time a Release binary and record which runtime was used. Flutter tests, debug traces, CoreCLR benchmarks and a NativeAOT portable binary have different costs. A mean, median and percentile describe different sample statistics. The default endpoint probe has three timed samples per route. The Calendar-only mode runs three rounds of 30 with five warmups each. The stress and profile tools keep their sample counts explicit. Report failed requests separately and compare only equivalent fixture, hardware, runtime and workload conditions.
+- The memory and HTTP scripts measure the server. They exclude the Flutter process, GPU and whole-system footprint. A future paired client/server session must sample each process separately, record startup and idle phases, and account for shared pages before reporting combined physical use. Summing working sets can double-count pages.
+
+Use a disposable local fixture for every mutable run. A directory name, a helper's “development” label, or a historical audit report is insufficient evidence that a database is safe to open.
+
 ## Verify the published NativeAOT statistics path
 
 Run on each target OS in a disposable checkout. Set the RID and executable filename for the host. A Debug `dotnet test` run checks aggregation logic on CoreCLR. The separate probe starts the published executable over HTTP and can catch code generation failures specific to NativeAOT.
@@ -89,6 +99,10 @@ rollback journal has a separate lifecycle.
 - A restart after an interrupted install rolls the previous library back before SQLite opens. The startup log records the rollback. If storage corruption, permissions or a filesystem failure prevent rollback, startup fails. Keep the whole `.restore-tracker.db` directory and the live data tree for recovery. Retry with the same data directory when the storage problem is fixed. Keep the previous database and its SQLite sidecars together when investigating a retained version.
 - The previous generations and any crash-abandoned staging directories are kept for inspection. Factor their size into available storage. A same-device retained version aids rollback. Keep a separate offline ZIP to recover from physical disk loss. Encrypted provider credentials depend on the original installation's key file, which remains outside the ZIP.
 
+## Repeat the Calendar gate
+
+Wait until builds, tests and other benchmarks finish. Record host load, SDK/runtime and the UTC fixture date. Run `task api-payloads -- --calendar --server=<absolute Release binary or DLL>` once per runtime on the same host. Preserve each `reports/calendar-payloads.json` before the next run. The same 100 ms median gate applies to every round. The 500-row fixture is created and removed by the probe.
+
 ## Verify the Linux artifact
 
 Use a Linux x64 runner or a disposable WSL2 distro, with the checkout and tool caches on a Linux filesystem. Install .NET 10, Flutter 3.50.1, Task, Python 3, GNU Make and the build dependencies listed in the [release workflow](../.github/workflows/release.yml). Add `xvfb`, `xauth`, and `xdotool` when checking the desktop without a physical display. The audit's bounded package subprocesses use the Linux `setsid` command from `util-linux`.
@@ -128,6 +142,23 @@ Use `dart run scripts/stress_test.dart --count=25000 --server=<isolated NativeAO
 On Linux, build and test desktop and AppImage separately from the native server. Use a disposable user and an isolated Secret Service session. Distinguish an Xvfb or virtual Wayland run from physical GPU and desktop-shell testing. Check FUSE startup separately from `APPIMAGE_EXTRACT_AND_RUN=1`, and exercise installer operations only on synthetic data. A passing package smoke checks the API and bundle structure. Desktop startup needs its own observation.
 
 For Android, use an emulator and a physical test device when available. Run `flutter doctor -v`, `flutter devices`, and `flutter emulators` first. Use a test certificate trusted explicitly by the device, a second fixture profile, short-lived test tokens, a foreign cover URL and an Android document provider. Confirm revoked tokens fail on new requests. The Flutter widget tests cover part of the shared client logic and cannot verify Android trust store, secure storage or document-provider behavior.
+
+## Repeat the rollout gates
+
+### Stability
+
+Build a Release NativeAOT artifact and run the following from the repository root with Python 3. On Windows, use `python` and the published `Tsundoku.exe` path. Each run requires a new output filename and creates its own local database, server process, token, covers, and temporary directory.
+
+```bash
+python3 scripts/verify_soak.py reports/native-linux/Tsundoku reports/soak-linux.jsonl \
+  --seconds 7200 --sample-seconds 60 --rows 60
+```
+
+The default workload runs one cycle per second. It lists and searches the fixture library, writes progress, reads a stored cover and requests statistics. Advanced statistics run every 20 cycles. Offline IMDb reindexing runs about every 30 seconds and is checked through the job API. The final JSONL record checks the actual elapsed time, HTTP shutdown, process exit, at least one completed job and SQLite integrity. A missing summary indicates an unfinished or aborted run. The adjacent logs contain the fixture server and client diagnostics.
+
+Pass `--client /path/to/portable/ui/tsundoku_flutter` to sample a desktop Flutter process independently. Run this in a dedicated OS account with private app configuration and keychain. Use a disposable Xvfb or Wayland session on a headless Linux runner. This launches the UI and keeps the API workload active. Interact with the UI or use a separate automation harness when measuring user activity such as repeated profile switching. Observe a window and client requests before calling the graphical workload verified.
+
+The NativeAOT endpoint reports `GC.GetTotalMemory(false)` in MiB separately from working set. It estimates managed allocations without forcing a collection. Windows private commit and handles come from process counters. Linux RSS, descriptors and threads come from `/proc`, and private commit is unavailable in this probe. CPU is cumulative user and kernel time for each measured process. Divide its delta by wall time for the fraction of one logical CPU. Disk counters cover logical fixture file lengths. Inspect the server log for SQLite busy or locked errors and distinguish those observations from SQLite's internal successful lock activity. Job registry size differs from the number of managed tasks. Compare time series after warm-up, report the request rate and contention, and treat a plateau or short window as workload-specific evidence. The run exercises the local cover path and an offline provider. Live provider latency, external preview cache turnover, large collections and repeated client profile operations need separate runs.
 
 ### Android runner
 

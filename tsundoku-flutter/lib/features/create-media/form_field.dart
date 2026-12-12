@@ -45,41 +45,35 @@ class TsundokuFormField extends StatelessWidget {
 OutlineInputBorder createFieldBorder(
   TsundokuTheme th, {
   bool focused = false,
-}) =>
-    OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
-      borderSide: BorderSide(
-        color: focused
-            ? th.accent.withAlpha(153)
-            : Colors.white.withAlpha(26), // border-white/10
-        width: 1,
-      ),
-    );
+}) => OutlineInputBorder(
+  borderRadius: BorderRadius.circular(8),
+  borderSide: BorderSide(
+    color: focused
+        ? th.accent.withAlpha(153)
+        : Colors.white.withAlpha(26), // border-white/10
+    width: 1,
+  ),
+);
 
 /// Shared input decoration for create and edit forms.
 InputDecoration createFieldDecoration(
   TsundokuTheme th, {
   String? hint,
   bool dense = false,
-}) =>
-    InputDecoration(
-      isDense: dense,
-      filled: true,
-      fillColor: th.bgSurface, // bg-field
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      border: createFieldBorder(th),
-      enabledBorder: createFieldBorder(th),
-      focusedBorder: createFieldBorder(th, focused: true),
-      hintText: hint,
-      hintStyle: TextStyle(color: th.textMuted), // placeholder:text-muted
-    );
+}) => InputDecoration(
+  isDense: dense,
+  filled: true,
+  fillColor: th.bgSurface, // bg-field
+  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+  border: createFieldBorder(th),
+  enabledBorder: createFieldBorder(th),
+  focusedBorder: createFieldBorder(th, focused: true),
+  hintText: hint,
+  hintStyle: TextStyle(color: th.textMuted), // placeholder:text-muted
+);
 
-TextStyle createFieldTextStyle(TsundokuTheme th) => TextStyle(
-      fontSize: 14,
-      fontWeight: FontWeight.w400,
-      color: th.textPrimary,
-    );
+TextStyle createFieldTextStyle(TsundokuTheme th) =>
+    TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: th.textPrimary);
 
 /// Limit numeric inputs to nonnegative integers.
 TextInputFormatter createNumberFormatter() =>

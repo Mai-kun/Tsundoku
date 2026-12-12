@@ -18,9 +18,10 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     seen.add(options);
     return handler(options);
   }
@@ -30,9 +31,13 @@ class StubAdapter implements HttpClientAdapter {
 }
 
 ResponseBody jsonBody(Object? json, [int status = 200]) =>
-    ResponseBody.fromString(jsonEncode(json), status, headers: {
-      Headers.contentTypeHeader: ['application/json'],
-    });
+    ResponseBody.fromString(
+      jsonEncode(json),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
 
 /// Тесты `FillMissingModal.svelte`: список источников по типу, selected-
 /// каскад (source → currentSource → первый), предпросмотр найдено/нет
@@ -44,83 +49,83 @@ void main() {
   });
 
   List<Map<String, Object?>> sourcesJson() => [
-        {
-          'id': 'anilist',
-          'name': 'AniList',
-          'description': '',
-          'mediaTypes': <String>[],
-          'requiresApiKey': false,
-          'optionalApiKey': false,
-          'isConfigured': true,
-          'hasKey': false,
-          'maskedKey': null,
-          'isEnabled': true,
-          'isScraper': false,
-          'isProxied': null,
-        },
-        {
-          'id': 'mangadex',
-          'name': 'MangaDex',
-          'description': '',
-          'mediaTypes': <String>[],
-          'requiresApiKey': false,
-          'optionalApiKey': false,
-          'isConfigured': true,
-          'hasKey': false,
-          'maskedKey': null,
-          'isEnabled': true,
-          'isScraper': false,
-          'isProxied': null,
-        },
-        {
-          'id': 'rawg',
-          'name': 'RAWG',
-          'description': '',
-          'mediaTypes': <String>[],
-          'requiresApiKey': true,
-          'optionalApiKey': false,
-          'isConfigured': true,
-          'hasKey': true,
-          'maskedKey': 'ab…',
-          'isEnabled': true,
-          'isScraper': false,
-          'isProxied': null,
-        },
-        {
-          'id': 'sociallib',
-          'name': 'SocialLib',
-          'description': '',
-          'mediaTypes': <String>[],
-          'requiresApiKey': false,
-          'optionalApiKey': false,
-          'isConfigured': true,
-          'hasKey': false,
-          'maskedKey': null,
-          'isEnabled': false, // выключен — не попадает в options manga
-          'isScraper': false,
-          'isProxied': null,
-        },
-      ];
+    {
+      'id': 'anilist',
+      'name': 'AniList',
+      'description': '',
+      'mediaTypes': <String>[],
+      'requiresApiKey': false,
+      'optionalApiKey': false,
+      'isConfigured': true,
+      'hasKey': false,
+      'maskedKey': null,
+      'isEnabled': true,
+      'isScraper': false,
+      'isProxied': null,
+    },
+    {
+      'id': 'mangadex',
+      'name': 'MangaDex',
+      'description': '',
+      'mediaTypes': <String>[],
+      'requiresApiKey': false,
+      'optionalApiKey': false,
+      'isConfigured': true,
+      'hasKey': false,
+      'maskedKey': null,
+      'isEnabled': true,
+      'isScraper': false,
+      'isProxied': null,
+    },
+    {
+      'id': 'rawg',
+      'name': 'RAWG',
+      'description': '',
+      'mediaTypes': <String>[],
+      'requiresApiKey': true,
+      'optionalApiKey': false,
+      'isConfigured': true,
+      'hasKey': true,
+      'maskedKey': 'ab…',
+      'isEnabled': true,
+      'isScraper': false,
+      'isProxied': null,
+    },
+    {
+      'id': 'sociallib',
+      'name': 'SocialLib',
+      'description': '',
+      'mediaTypes': <String>[],
+      'requiresApiKey': false,
+      'optionalApiKey': false,
+      'isConfigured': true,
+      'hasKey': false,
+      'maskedKey': null,
+      'isEnabled': false, // выключен — не попадает в options manga
+      'isScraper': false,
+      'isProxied': null,
+    },
+  ];
 
   Map<String, Object?> externalDetailsJson() => {
-        'externalId': 'ext-1',
-        'externalSource': 'anilist',
-        'type': 'manga',
-        'title': 'Frieren',
-        'description': 'Synopsis text',
-        'genres': ['Фэнтези', 'Драма', 'Приключения', 'Комедия'],
-        'releaseYear': 2023,
-        'chapters': 60,
-      };
+    'externalId': 'ext-1',
+    'externalSource': 'anilist',
+    'type': 'manga',
+    'title': 'Frieren',
+    'description': 'Synopsis text',
+    'genres': ['Фэнтези', 'Драма', 'Приключения', 'Комедия'],
+    'releaseYear': 2023,
+    'chapters': 60,
+  };
 
   MediaDetail media(Map<String, Object?> extra) => MediaDetail.fromJson({
-        'id': 'm1',
-        'type': 'manga',
-        'title': 'Frieren',
-        'status': 1,
-        'createdAt': '2024-01-01T00:00:00Z',
-        ...extra,
-      });
+    'id': 'm1',
+    'type': 'manga',
+    'title': 'Frieren',
+    'status': 1,
+    'createdAt': '2024-01-01T00:00:00Z',
+    ...extra,
+  });
 
   Future<(ProviderContainer, StubAdapter)> pumpModal(
     WidgetTester tester, {
@@ -135,54 +140,64 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
-    final adapter = StubAdapter(handler ??
-        (options) {
-          if (options.uri.path.contains('/api/settings/sources')) {
-            return jsonBody(sourcesJson());
-          }
-          if (options.uri.path.contains('/api/external/details')) {
-            return jsonBody(externalDetailsJson());
-          }
-          return jsonBody(<String, Object?>{});
-        });
+    final adapter = StubAdapter(
+      handler ??
+          (options) {
+            if (options.uri.path.contains('/api/settings/sources')) {
+              return jsonBody(sourcesJson());
+            }
+            if (options.uri.path.contains('/api/external/details')) {
+              return jsonBody(externalDetailsJson());
+            }
+            return jsonBody(<String, Object?>{});
+          },
+    );
     dio.httpClientAdapter = adapter;
     final container = ProviderContainer(
       overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
     );
     addTearDown(container.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        home: Material(
-          child: FillMissingModal(
-            isOpen: true,
-            busy: busy,
-            media: media,
-            mediaType: mediaType,
-            currentSource: currentSource,
-            onFill: onFill ?? (_) {},
-            onClose: () {},
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Material(
+            child: FillMissingModal(
+              isOpen: true,
+              busy: busy,
+              media: media,
+              mediaType: mediaType,
+              currentSource: currentSource,
+              onFill: onFill ?? (_) {},
+              onClose: () {},
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     return (container, adapter);
   }
 
-  testWidgets('источники по типу: manga → anilist/mangadex, disabled/rawg отфильтрованы',
-      (tester) async {
-    await pumpModal(tester, media: media({}));
+  testWidgets(
+    'источники по типу: manga → anilist/mangadex, disabled/rawg отфильтрованы',
+    (tester) async {
+      await pumpModal(tester, media: media({}));
 
-    // Триггер показывает selected = первый валидный (AniList).
-    expect(find.text('AniList'), findsOneWidget);
-    expect(find.text('Не удалось загрузить список источников.'), findsNothing);
-  });
+      // Триггер показывает selected = первый валидный (AniList).
+      expect(find.text('AniList'), findsOneWidget);
+      expect(
+        find.text('Не удалось загрузить список источников.'),
+        findsNothing,
+      );
+    },
+  );
 
-  testWidgets('предпросмотр: пустые поля, найдено — «будет заполнено»',
-      (tester) async {
+  testWidgets('предпросмотр: пустые поля, найдено — «будет заполнено»', (
+    tester,
+  ) async {
     await pumpModal(tester, media: media({}));
 
     // Пустые поля manga: синопсис/жанры/автор/главы/трейлер (+обложка есть,
@@ -207,22 +222,26 @@ void main() {
     expect(details.single.uri.queryParameters['source'], 'anilist');
   });
 
-  testWidgets('currentSource-каскад: currentSource=mangadex → selected MangaDex',
-      (tester) async {
-    final (_, adapter) = await pumpModal(
-      tester,
-      media: media({}),
-      currentSource: 'MangaDex',
-    );
+  testWidgets(
+    'currentSource-каскад: currentSource=mangadex → selected MangaDex',
+    (tester) async {
+      final (_, adapter) = await pumpModal(
+        tester,
+        media: media({}),
+        currentSource: 'MangaDex',
+      );
 
-    expect(find.text('MangaDex'), findsOneWidget);
-    final details = adapter.seen
-        .where((o) => o.uri.path.contains('/api/external/details'))
-        .toList();
-    expect(details.single.uri.queryParameters['source'], 'mangadex');
-  });
+      expect(find.text('MangaDex'), findsOneWidget);
+      final details = adapter.seen
+          .where((o) => o.uri.path.contains('/api/external/details'))
+          .toList();
+      expect(details.single.uri.queryParameters['source'], 'mangadex');
+    },
+  );
 
-  testWidgets('смена источника в поповере → перезапрос details', (tester) async {
+  testWidgets('смена источника в поповере → перезапрос details', (
+    tester,
+  ) async {
     final (_, adapter) = await pumpModal(tester, media: media({}));
 
     // Открыть поповер (тап по триггеру — внутри IgnorePointer-обёртки
@@ -242,8 +261,9 @@ void main() {
     expect(details, containsAll(['anilist', 'mangadex']));
   });
 
-  testWidgets('busy: спиннер + «Дополняю поля…», тап не вызывает onFill',
-      (tester) async {
+  testWidgets('busy: спиннер + «Дополняю поля…», тап не вызывает onFill', (
+    tester,
+  ) async {
     var filled = false;
     await pumpModal(
       tester,
@@ -260,39 +280,40 @@ void main() {
 
   testWidgets('onFill передаёт selectedValue', (tester) async {
     String? filledSource;
-    await pumpModal(
-      tester,
-      media: media({}),
-      onFill: (s) => filledSource = s,
-    );
+    await pumpModal(tester, media: media({}), onFill: (s) => filledSource = s);
 
     await tester.tap(find.text('Дополнить данные…'));
     await tester.pump();
     expect(filledSource, 'anilist');
   });
 
-  testWidgets('ошибка загрузки источников: плашка, options пусты, кнопка disabled',
-      (tester) async {
-    var filled = false;
-    await pumpModal(
-      tester,
-      media: media({}),
-      handler: (options) =>
-          jsonBody(<String, Object?>{'detail': 'boom'}, 500),
-      onFill: (_) => filled = true,
-    );
+  testWidgets(
+    'ошибка загрузки источников: плашка, options пусты, кнопка disabled',
+    (tester) async {
+      var filled = false;
+      await pumpModal(
+        tester,
+        media: media({}),
+        handler: (options) =>
+            jsonBody(<String, Object?>{'detail': 'boom'}, 500),
+        onFill: (_) => filled = true,
+      );
 
-    expect(find.text('Не удалось загрузить список источников.'),
-        findsOneWidget);
-    // Заглушка «—» вместо триггера.
-    expect(find.text('AniList'), findsNothing);
-    await tester.tap(find.text('Дополнить данные…'), warnIfMissed: false);
-    await tester.pump();
-    expect(filled, isFalse);
-  });
+      expect(
+        find.text('Не удалось загрузить список источников.'),
+        findsOneWidget,
+      );
+      // Заглушка «—» вместо триггера.
+      expect(find.text('AniList'), findsNothing);
+      await tester.tap(find.text('Дополнить данные…'), warnIfMissed: false);
+      await tester.pump();
+      expect(filled, isFalse);
+    },
+  );
 
-  testWidgets('все поля заполнены → emerald-плашка «уже заполнены»',
-      (tester) async {
+  testWidgets('все поля заполнены → emerald-плашка «уже заполнены»', (
+    tester,
+  ) async {
     await pumpModal(
       tester,
       media: media({
@@ -314,15 +335,17 @@ void main() {
     expect(find.textContaining('нет данных в источнике'), findsNothing);
   });
 
-  testWidgets('строка источника использует TsundokuSelect, кнопки футера компактны справа',
-      (tester) async {
-    await pumpModal(tester, media: media({}));
+  testWidgets(
+    'строка источника использует TsundokuSelect, кнопки футера компактны справа',
+    (tester) async {
+      await pumpModal(tester, media: media({}));
 
-    expect(find.byType(TsundokuSelect<String>), findsOneWidget);
+      expect(find.byType(TsundokuSelect<String>), findsOneWidget);
 
-    final cancelRect = tester.getRect(find.text('Отмена'));
-    final fillRect = tester.getRect(find.text('Дополнить данные…'));
-    expect(cancelRect.right, lessThan(fillRect.left));
-    expect(fillRect.width, lessThan(260));
-  });
+      final cancelRect = tester.getRect(find.text('Отмена'));
+      final fillRect = tester.getRect(find.text('Дополнить данные…'));
+      expect(cancelRect.right, lessThan(fillRect.left));
+      expect(fillRect.width, lessThan(260));
+    },
+  );
 }

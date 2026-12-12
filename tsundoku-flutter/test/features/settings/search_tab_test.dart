@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,17 +36,23 @@ class _CapturingAdapter implements HttpClientAdapter {
 
     if (path.contains('/api/settings/category-order')) {
       if (options.method == 'PUT') {
-        final body = options.data is List ? options.data as List : jsonDecode(options.data.toString()) as List;
+        final body = options.data is List
+            ? options.data as List
+            : jsonDecode(options.data.toString()) as List;
         return ResponseBody.fromString(
           jsonEncode(body),
           200,
-          headers: {Headers.contentTypeHeader: ['application/json']},
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
         );
       }
       return ResponseBody.fromString(
         jsonEncode(['anime', 'manga', 'movie', 'tvshow', 'game', 'book']),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
 
@@ -58,7 +65,9 @@ class _CapturingAdapter implements HttpClientAdapter {
         return ResponseBody.fromString(
           jsonEncode(list),
           200,
-          headers: {Headers.contentTypeHeader: ['application/json']},
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
         );
       }
       return ResponseBody.fromString(
@@ -73,17 +82,23 @@ class _CapturingAdapter implements HttpClientAdapter {
           },
         ]),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
 
     if (path.contains('/api/settings/source-priority')) {
       if (options.method == 'PUT') {
-        final body = options.data is Map ? options.data as Map : jsonDecode(options.data.toString()) as Map;
+        final body = options.data is Map
+            ? options.data as Map
+            : jsonDecode(options.data.toString()) as Map;
         return ResponseBody.fromString(
           jsonEncode(body),
           200,
-          headers: {Headers.contentTypeHeader: ['application/json']},
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
         );
       }
       return ResponseBody.fromString(
@@ -94,7 +109,9 @@ class _CapturingAdapter implements HttpClientAdapter {
           'manga': ['mangalib', 'anilist'],
         }),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
 
@@ -107,7 +124,9 @@ class _CapturingAdapter implements HttpClientAdapter {
           'pendingDumps': <String>[],
         }),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
 
@@ -118,24 +137,86 @@ class _CapturingAdapter implements HttpClientAdapter {
           'hasDatabases': offlineDatabases.isNotEmpty,
         }),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
 
     if (path.contains('/api/settings/sources')) {
       return ResponseBody.fromString(
         jsonEncode([
-          {'id': 'shikimori', 'name': 'Shikimori', 'description': '', 'mediaTypes': ['anime'], 'requiresApiKey': false, 'optionalApiKey': false, 'isConfigured': true, 'hasKey': false, 'maskedKey': null, 'isEnabled': true, 'isScraper': false, 'isProxied': false},
-          {'id': 'anilist', 'name': 'AniList', 'description': '', 'mediaTypes': ['anime', 'manga'], 'requiresApiKey': false, 'optionalApiKey': false, 'isConfigured': true, 'hasKey': false, 'maskedKey': null, 'isEnabled': true, 'isScraper': false, 'isProxied': false},
-          {'id': 'mal', 'name': 'MyAnimeList', 'description': '', 'mediaTypes': ['anime'], 'requiresApiKey': false, 'optionalApiKey': false, 'isConfigured': true, 'hasKey': false, 'maskedKey': null, 'isEnabled': true, 'isScraper': false, 'isProxied': false},
-          {'id': 'mangalib', 'name': 'MangaLib', 'description': '', 'mediaTypes': ['manga'], 'requiresApiKey': false, 'optionalApiKey': false, 'isConfigured': true, 'hasKey': false, 'maskedKey': null, 'isEnabled': true, 'isScraper': true, 'isProxied': false},
+          {
+            'id': 'shikimori',
+            'name': 'Shikimori',
+            'description': '',
+            'mediaTypes': ['anime'],
+            'requiresApiKey': false,
+            'optionalApiKey': false,
+            'isConfigured': true,
+            'hasKey': false,
+            'maskedKey': null,
+            'isEnabled': true,
+            'isScraper': false,
+            'isProxied': false,
+          },
+          {
+            'id': 'anilist',
+            'name': 'AniList',
+            'description': '',
+            'mediaTypes': ['anime', 'manga'],
+            'requiresApiKey': false,
+            'optionalApiKey': false,
+            'isConfigured': true,
+            'hasKey': false,
+            'maskedKey': null,
+            'isEnabled': true,
+            'isScraper': false,
+            'isProxied': false,
+          },
+          {
+            'id': 'mal',
+            'name': 'MyAnimeList',
+            'description': '',
+            'mediaTypes': ['anime'],
+            'requiresApiKey': false,
+            'optionalApiKey': false,
+            'isConfigured': true,
+            'hasKey': false,
+            'maskedKey': null,
+            'isEnabled': true,
+            'isScraper': false,
+            'isProxied': false,
+          },
+          {
+            'id': 'mangalib',
+            'name': 'MangaLib',
+            'description': '',
+            'mediaTypes': ['manga'],
+            'requiresApiKey': false,
+            'optionalApiKey': false,
+            'isConfigured': true,
+            'hasKey': false,
+            'maskedKey': null,
+            'isEnabled': true,
+            'isScraper': true,
+            'isProxied': false,
+          },
         ]),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
 
-    return ResponseBody.fromString('{}', 200, headers: {Headers.contentTypeHeader: ['application/json']});
+    return ResponseBody.fromString(
+      '{}',
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
   }
 
   @override
@@ -145,65 +226,83 @@ class _CapturingAdapter implements HttpClientAdapter {
 Widget _buildSubject({_CapturingAdapter? adapter}) {
   final dio = Dio()..httpClientAdapter = adapter ?? _CapturingAdapter();
   return ProviderScope(
-    overrides: [
-      apiClientProvider.overrideWithValue(TsundokuApi(dio)),
-    ],
+    overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
     child: MaterialApp(
       theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
-      home: const Scaffold(
-        body: SearchTab(),
-      ),
+      home: const Scaffold(body: SearchTab()),
     ),
   );
 }
 
 void main() {
-  testWidgets('a failed category order read can be retried before making changes', (tester) async {
-    final response = Completer<ResponseBody>()..complete(ResponseBody.fromString(
-      '{"detail":"temporarily unavailable"}', 500,
-      headers: {Headers.contentTypeHeader: ['application/json']},
-    ));
-    final adapter = _CapturingAdapter()
-      ..pending['GET /api/settings/category-order'] = response;
-    await tester.binding.setSurfaceSize(const Size(1440, 2400));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(_buildSubject(adapter: adapter));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'a failed category order read can be retried before making changes',
+    (tester) async {
+      final response = Completer<ResponseBody>()
+        ..complete(
+          ResponseBody.fromString(
+            '{"detail":"temporarily unavailable"}',
+            500,
+            headers: {
+              Headers.contentTypeHeader: ['application/json'],
+            },
+          ),
+        );
+      final adapter = _CapturingAdapter()
+        ..pending['GET /api/settings/category-order'] = response;
+      await tester.binding.setSurfaceSize(const Size(1440, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(_buildSubject(adapter: adapter));
+      await tester.pumpAndSettle();
 
-    final anime = find.byKey(const ValueKey('cat-anime'));
-    expect(anime, findsNothing);
-    adapter.pending.remove('GET /api/settings/category-order');
-    await tester.tap(find.text('Повторить'));
-    await tester.pumpAndSettle();
-    expect(anime, findsOneWidget);
-  });
+      final anime = find.byKey(const ValueKey('cat-anime'));
+      expect(anime, findsNothing);
+      adapter.pending.remove('GET /api/settings/category-order');
+      await tester.tap(find.text('Повторить'));
+      await tester.pumpAndSettle();
+      expect(anime, findsOneWidget);
+    },
+  );
 
-  testWidgets('a pending preset is an active sidebar row until its save fails', (tester) async {
-    final response = Completer<ResponseBody>();
-    final adapter = _CapturingAdapter()
-      ..pending['PUT /api/settings/navigation-categories'] = response;
-    await tester.binding.setSurfaceSize(const Size(1440, 2400));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(_buildSubject(adapter: adapter));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'a pending preset is an active sidebar row until its save fails',
+    (tester) async {
+      final response = Completer<ResponseBody>();
+      final adapter = _CapturingAdapter()
+        ..pending['PUT /api/settings/navigation-categories'] = response;
+      await tester.binding.setSurfaceSize(const Size(1440, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(_buildSubject(adapter: adapter));
+      await tester.pumpAndSettle();
 
-    final comics = find.text('Комиксы');
-    final presetButton = find.ancestor(of: comics, matching: find.byType(OutlinedButton));
-    expect(presetButton, findsOneWidget);
-    await tester.tap(comics);
-    await tester.pump();
-    expect(comics, findsOneWidget);
-    expect(presetButton, findsNothing);
+      final comics = find.text('Комиксы');
+      final presetButton = find.ancestor(
+        of: comics,
+        matching: find.byType(OutlinedButton),
+      );
+      expect(presetButton, findsOneWidget);
+      await tester.tap(comics);
+      await tester.pump();
+      expect(comics, findsOneWidget);
+      expect(presetButton, findsNothing);
 
-    response.complete(ResponseBody.fromString(
-      '{"detail":"denied"}', 500,
-      headers: {Headers.contentTypeHeader: ['application/json']},
-    ));
-    await tester.pumpAndSettle();
-    expect(presetButton, findsOneWidget);
-  });
+      response.complete(
+        ResponseBody.fromString(
+          '{"detail":"denied"}',
+          500,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(presetButton, findsOneWidget);
+    },
+  );
 
-  testWidgets('category order visibly rolls back after a rejected save', (tester) async {
+  testWidgets('category order visibly rolls back after a rejected save', (
+    tester,
+  ) async {
     final response = Completer<ResponseBody>();
     final adapter = _CapturingAdapter()
       ..pending['PUT /api/settings/category-order'] = response;
@@ -214,23 +313,32 @@ void main() {
 
     final anime = find.byKey(const ValueKey('cat-anime'));
     final manga = find.byKey(const ValueKey('cat-manga'));
-    Future<void> moveAnimeDown() => tester.tap(find.descendant(
-      of: anime,
-      matching: find.byIcon(LucideIcons.chevronDown),
-    ));
+    Future<void> moveAnimeDown() => tester.tap(
+      find.descendant(
+        of: anime,
+        matching: find.byIcon(LucideIcons.chevronDown),
+      ),
+    );
     await moveAnimeDown();
     await tester.pump();
     expect(tester.getTopLeft(manga).dy, lessThan(tester.getTopLeft(anime).dy));
 
-    response.complete(ResponseBody.fromString(
-      '{"detail":"denied"}', 500,
-      headers: {Headers.contentTypeHeader: ['application/json']},
-    ));
+    response.complete(
+      ResponseBody.fromString(
+        '{"detail":"denied"}',
+        500,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      ),
+    );
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(anime).dy, lessThan(tester.getTopLeft(manga).dy));
   });
 
-  testWidgets('source priority rolls back with offline providers present', (tester) async {
+  testWidgets('source priority rolls back with offline providers present', (
+    tester,
+  ) async {
     final response = Completer<ResponseBody>();
     final adapter = _CapturingAdapter(
       includeOfflineInPriority: true,
@@ -253,66 +361,99 @@ void main() {
 
     final shikimori = find.byKey(const ValueKey('prio-anime-shikimori'));
     final offline = find.byKey(const ValueKey('prio-anime-offline'));
-    await tester.tap(find.descendant(
-      of: shikimori,
-      matching: find.byIcon(LucideIcons.chevronDown),
-    ));
-    await tester.pump();
-    expect(tester.getTopLeft(offline).dy, lessThan(tester.getTopLeft(shikimori).dy));
-
-    response.complete(ResponseBody.fromString(
-      '{"detail":"denied"}', 500,
-      headers: {Headers.contentTypeHeader: ['application/json']},
-    ));
-    await tester.pumpAndSettle();
-    expect(tester.getTopLeft(shikimori).dy, lessThan(tester.getTopLeft(offline).dy));
-  });
-
-  testWidgets('moving visible providers preserves the position of hidden offline entries', (tester) async {
-    final adapter = _CapturingAdapter(includeOfflineInPriority: true);
-    await tester.binding.setSurfaceSize(const Size(1440, 2400));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(_buildSubject(adapter: adapter));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.descendant(
-      of: find.byKey(const ValueKey('prio-anime-shikimori')),
-      matching: find.byIcon(LucideIcons.chevronDown),
-    ));
-    await tester.pumpAndSettle();
-    final saved = adapter.requests.singleWhere(
-      (request) => request.method == 'PUT' && request.path.endsWith('/source-priority'),
+    await tester.tap(
+      find.descendant(
+        of: shikimori,
+        matching: find.byIcon(LucideIcons.chevronDown),
+      ),
     );
-    expect((saved.data as Map)['anime'], ['anilist', 'offline', 'shikimori', 'mal']);
-  });
+    await tester.pump();
+    expect(
+      tester.getTopLeft(offline).dy,
+      lessThan(tester.getTopLeft(shikimori).dy),
+    );
 
-  testWidgets('SearchTab renders category order, promoted categories and source priority', (tester) async {
-    final adapter = _CapturingAdapter();
-    await tester.binding.setSurfaceSize(const Size(1440, 2400));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-
-    await tester.pumpWidget(_buildSubject(adapter: adapter));
+    response.complete(
+      ResponseBody.fromString(
+        '{"detail":"denied"}',
+        500,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      ),
+    );
     await tester.pumpAndSettle();
-
-    // 1. Category Order
-    expect(find.text('Порядок категорий в поиске «Все»'), findsOneWidget);
-    expect(find.text('Аниме'), findsWidgets);
-    expect(find.text('Манга'), findsWidgets);
-
-    // 2. Promoted Categories
-    expect(find.text('Вынесенные категории сайдбара'), findsOneWidget);
-    expect(find.text('Комиксы'), findsOneWidget); // Preset button
-    expect(find.text('Ранобэ'), findsWidgets); // Active item
-
-    // 3. Source Priority
-    expect(find.text('Приоритет источников по типам'), findsOneWidget);
-    expect(find.text('Shikimori'), findsOneWidget);
-    expect(find.text('AniList'), findsWidgets);
-    expect(find.text('Основной'), findsWidgets);
-    expect(adapter.requests.any((request) => request.path.contains('/offline-')), isFalse);
+    expect(
+      tester.getTopLeft(shikimori).dy,
+      lessThan(tester.getTopLeft(offline).dy),
+    );
   });
 
-  testWidgets('SearchTab moves category down and sends save request', (tester) async {
+  testWidgets(
+    'moving visible providers preserves the position of hidden offline entries',
+    (tester) async {
+      final adapter = _CapturingAdapter(includeOfflineInPriority: true);
+      await tester.binding.setSurfaceSize(const Size(1440, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(_buildSubject(adapter: adapter));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('prio-anime-shikimori')),
+          matching: find.byIcon(LucideIcons.chevronDown),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final saved = adapter.requests.singleWhere(
+        (request) =>
+            request.method == 'PUT' &&
+            request.path.endsWith('/source-priority'),
+      );
+      expect((saved.data as Map)['anime'], [
+        'anilist',
+        'offline',
+        'shikimori',
+        'mal',
+      ]);
+    },
+  );
+
+  testWidgets(
+    'SearchTab renders category order, promoted categories and source priority',
+    (tester) async {
+      final adapter = _CapturingAdapter();
+      await tester.binding.setSurfaceSize(const Size(1440, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(_buildSubject(adapter: adapter));
+      await tester.pumpAndSettle();
+
+      // 1. Category Order
+      expect(find.text('Порядок категорий в поиске «Все»'), findsOneWidget);
+      expect(find.text('Аниме'), findsWidgets);
+      expect(find.text('Манга'), findsWidgets);
+
+      // 2. Promoted Categories
+      expect(find.text('Вынесенные категории сайдбара'), findsOneWidget);
+      expect(find.text('Комиксы'), findsOneWidget); // Preset button
+      expect(find.text('Ранобэ'), findsWidgets); // Active item
+
+      // 3. Source Priority
+      expect(find.text('Приоритет источников по типам'), findsOneWidget);
+      expect(find.text('Shikimori'), findsOneWidget);
+      expect(find.text('AniList'), findsWidgets);
+      expect(find.text('Основной'), findsWidgets);
+      expect(
+        adapter.requests.any((request) => request.path.contains('/offline-')),
+        isFalse,
+      );
+    },
+  );
+
+  testWidgets('SearchTab moves category down and sends save request', (
+    tester,
+  ) async {
     final adapter = _CapturingAdapter();
     await tester.binding.setSurfaceSize(const Size(1440, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -328,14 +469,17 @@ void main() {
 
     // Verify PUT request
     final req = adapter.requests.firstWhere(
-      (r) => r.path.contains('/api/settings/category-order') && r.method == 'PUT',
+      (r) =>
+          r.path.contains('/api/settings/category-order') && r.method == 'PUT',
     );
     final data = req.data as List;
     expect(data.first, 'manga');
     expect(data[1], 'anime');
   });
 
-  testWidgets('SearchTab adds preset promoted subcategory and deletes it', (tester) async {
+  testWidgets('SearchTab adds preset promoted subcategory and deletes it', (
+    tester,
+  ) async {
     final adapter = _CapturingAdapter();
     await tester.binding.setSurfaceSize(const Size(1440, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -351,7 +495,9 @@ void main() {
 
     // Verify PUT navigation-categories request with comics added
     final putReq = adapter.requests.firstWhere(
-      (r) => r.path.contains('/api/settings/navigation-categories') && r.method == 'PUT',
+      (r) =>
+          r.path.contains('/api/settings/navigation-categories') &&
+          r.method == 'PUT',
     );
     final data = (putReq.data as Map)['categories'] as List;
     expect(data.any((c) => (c as Map)['id'] == 'comics'), isTrue);
@@ -364,77 +510,97 @@ void main() {
 
     // Verify deletion request
     final deletePutReq = adapter.requests.lastWhere(
-      (r) => r.path.contains('/api/settings/navigation-categories') && r.method == 'PUT',
+      (r) =>
+          r.path.contains('/api/settings/navigation-categories') &&
+          r.method == 'PUT',
     );
     final deleteData = (deletePutReq.data as Map)['categories'] as List;
     expect(deleteData.any((c) => (c as Map)['id'] == 'light-novels'), isFalse);
   });
 
-  testWidgets('SearchTab supports drag-and-drop on category order and source priority with 2-column layout', (tester) async {
-    final adapter = _CapturingAdapter();
-    tester.view.physicalSize = const Size(1440, 2400);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'SearchTab supports drag-and-drop on category order and source priority with 2-column layout',
+    (tester) async {
+      final adapter = _CapturingAdapter();
+      tester.view.physicalSize = const Size(1440, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(_buildSubject(adapter: adapter));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(_buildSubject(adapter: adapter));
+      await tester.pumpAndSettle();
 
-    // 2-column check: "АНИМЕ" and "МАНГА" category headers share the same vertical row
-    final animeHeader = find.text('АНИМЕ');
-    final mangaHeader = find.text('МАНГА');
-    expect(animeHeader, findsOneWidget);
-    expect(mangaHeader, findsOneWidget);
-    expect(tester.getTopLeft(animeHeader).dy, closeTo(tester.getTopLeft(mangaHeader).dy, 2.0));
-    expect(tester.getTopLeft(mangaHeader).dx, greaterThan(tester.getTopLeft(animeHeader).dx));
+      // 2-column check: "АНИМЕ" and "МАНГА" category headers share the same vertical row
+      final animeHeader = find.text('АНИМЕ');
+      final mangaHeader = find.text('МАНГА');
+      expect(animeHeader, findsOneWidget);
+      expect(mangaHeader, findsOneWidget);
+      expect(
+        tester.getTopLeft(animeHeader).dy,
+        closeTo(tester.getTopLeft(mangaHeader).dy, 2.0),
+      );
+      expect(
+        tester.getTopLeft(mangaHeader).dx,
+        greaterThan(tester.getTopLeft(animeHeader).dx),
+      );
 
-    // Drag first category ("Аниме") down below second ("Манга") using grip handle
-    final firstGrip = find.byIcon(LucideIcons.gripVertical).first;
-    await tester.drag(firstGrip, const Offset(0, 65));
-    await tester.pumpAndSettle();
+      // Drag first category ("Аниме") down below second ("Манга") using grip handle
+      final firstGrip = find.byIcon(LucideIcons.gripVertical).first;
+      await tester.drag(firstGrip, const Offset(0, 65));
+      await tester.pumpAndSettle();
 
-    final catPut = adapter.requests.lastWhere(
-      (r) => r.path.contains('/api/settings/category-order') && r.method == 'PUT',
-    );
-    final catOrder = catPut.data as List;
-    expect(catOrder[0], 'manga');
-    expect(catOrder[1], 'anime');
+      final catPut = adapter.requests.lastWhere(
+        (r) =>
+            r.path.contains('/api/settings/category-order') &&
+            r.method == 'PUT',
+      );
+      final catOrder = catPut.data as List;
+      expect(catOrder[0], 'manga');
+      expect(catOrder[1], 'anime');
 
-    // Drag first source priority item ("Shikimori") down onto "AniList"
-    final shikiCenter = tester.getCenter(find.text('Shikimori'));
-    final anilistCenter = tester.getCenter(find.text('AniList').first);
-    await tester.timedDrag(
-      find.text('Shikimori'),
-      Offset(0, (anilistCenter.dy - shikiCenter.dy) + 12),
-      const Duration(milliseconds: 300),
-    );
-    await tester.pumpAndSettle();
+      // Drag first source priority item ("Shikimori") down onto "AniList"
+      final shikiCenter = tester.getCenter(find.text('Shikimori'));
+      final anilistCenter = tester.getCenter(find.text('AniList').first);
+      await tester.timedDrag(
+        find.text('Shikimori'),
+        Offset(0, (anilistCenter.dy - shikiCenter.dy) + 12),
+        const Duration(milliseconds: 300),
+      );
+      await tester.pumpAndSettle();
 
-    final prioPut = adapter.requests.lastWhere(
-      (r) => r.path.contains('/api/settings/source-priority') && r.method == 'PUT',
-    );
-    final prioMap = prioPut.data as Map;
-    expect((prioMap['anime'] as List)[0], 'anilist');
-    expect((prioMap['anime'] as List)[1], 'shikimori');
-  });
+      final prioPut = adapter.requests.lastWhere(
+        (r) =>
+            r.path.contains('/api/settings/source-priority') &&
+            r.method == 'PUT',
+      );
+      final prioMap = prioPut.data as Map;
+      expect((prioMap['anime'] as List)[0], 'anilist');
+      expect((prioMap['anime'] as List)[1], 'shikimori');
+    },
+  );
 
-  testWidgets('SearchTab hides Offline Database from source priority when no offline databases exist', (tester) async {
-    final adapter = _CapturingAdapter(
-      includeOfflineInPriority: true,
-      offlineDatabases: const [],
-    );
-    await tester.binding.setSurfaceSize(const Size(1440, 2400));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+  testWidgets(
+    'SearchTab hides Offline Database from source priority when no offline databases exist',
+    (tester) async {
+      final adapter = _CapturingAdapter(
+        includeOfflineInPriority: true,
+        offlineDatabases: const [],
+      );
+      await tester.binding.setSurfaceSize(const Size(1440, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(_buildSubject(adapter: adapter));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(_buildSubject(adapter: adapter));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Shikimori'), findsOneWidget);
-    expect(find.text('Offline Database'), findsNothing);
-    expect(find.text('offline'), findsNothing);
-  });
+      expect(find.text('Shikimori'), findsOneWidget);
+      expect(find.text('Offline Database'), findsNothing);
+      expect(find.text('offline'), findsNothing);
+    },
+  );
 
-  testWidgets('SearchTab localizes the offline source when databases exist', (tester) async {
+  testWidgets('SearchTab localizes the offline source when databases exist', (
+    tester,
+  ) async {
     final adapter = _CapturingAdapter(
       includeOfflineInPriority: true,
       offlineDatabases: const [
@@ -458,45 +624,46 @@ void main() {
     expect(find.text('Офлайн-база'), findsOneWidget);
   });
 
-  testWidgets('SearchTab uses correct Russian pluralization for provider counts (1, 2-4, 5-20)', (tester) async {
-    final adapter = _CapturingAdapter(
-      offlineDatabases: const [
-        {
-          'name': 'Anime Offline',
-          'fileName': 'anime.db',
-          'type': 'anime',
-          'totalTitles': 1200,
-          'fileSizeBytes': 1024,
-          'lastModified': '2026-01-01T00:00:00Z',
-          'isActive': true,
-        },
-      ],
-    );
-    // Override source priority to have 5 and 6 items
-    final dio = Dio();
-    dio.httpClientAdapter = _FiveSixPriorityAdapter(adapter);
-
-    await tester.binding.setSurfaceSize(const Size(1440, 2400));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          apiClientProvider.overrideWithValue(TsundokuApi(dio)),
+  testWidgets(
+    'SearchTab uses correct Russian pluralization for provider counts (1, 2-4, 5-20)',
+    (tester) async {
+      final adapter = _CapturingAdapter(
+        offlineDatabases: const [
+          {
+            'name': 'Anime Offline',
+            'fileName': 'anime.db',
+            'type': 'anime',
+            'totalTitles': 1200,
+            'fileSizeBytes': 1024,
+            'lastModified': '2026-01-01T00:00:00Z',
+            'isActive': true,
+          },
         ],
-        child: MaterialApp(
-          theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
-          home: const Scaffold(body: SearchTab()),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      // Override source priority to have 5 and 6 items
+      final dio = Dio();
+      dio.httpClientAdapter = _FiveSixPriorityAdapter(adapter);
 
-    expect(find.text('· 5 источников'), findsOneWidget);
-    expect(find.text('· 6 источников'), findsOneWidget);
-    expect(find.text('· 5 источника'), findsNothing);
-    expect(find.text('· 6 источника'), findsNothing);
-  });
+      await tester.binding.setSurfaceSize(const Size(1440, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+          child: MaterialApp(
+            theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+            home: const Scaffold(body: SearchTab()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('· 5 источников'), findsOneWidget);
+      expect(find.text('· 6 источников'), findsOneWidget);
+      expect(find.text('· 5 источника'), findsNothing);
+      expect(find.text('· 6 источника'), findsNothing);
+    },
+  );
 }
 
 class _FiveSixPriorityAdapter implements HttpClientAdapter {
@@ -509,14 +676,24 @@ class _FiveSixPriorityAdapter implements HttpClientAdapter {
     Stream<List<int>>? requestStream,
     Future<void>? cancelFuture,
   ) async {
-    if (options.path.contains('/api/settings/source-priority') && options.method == 'GET') {
+    if (options.path.contains('/api/settings/source-priority') &&
+        options.method == 'GET') {
       return ResponseBody.fromString(
         jsonEncode({
           'anime': ['shikimori', 'anilist', 'mal', 'simkl', 'offline'],
-          'manga': ['mangalib', 'anilist', 'mal', 'shikimori', 'sociallib', 'offline'],
+          'manga': [
+            'mangalib',
+            'anilist',
+            'mal',
+            'shikimori',
+            'sociallib',
+            'offline',
+          ],
         }),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
     return _inner.fetch(options, requestStream, cancelFuture);

@@ -401,44 +401,53 @@ class _CompactButtons extends StatelessWidget {
     final buttons = <Widget>[];
     final undo = toast.undo;
     if (undo != null) {
-      buttons.add(_SquareButton(
-        size: 28,
-        semanticLabel: t.toast.undo,
-        icon: LucideIcons.rotateCw, // RotateCcw size={14}
-        iconSize: 14,
-        onPressed: () => onRunAction(undo),
-      ));
+      buttons.add(
+        _SquareButton(
+          size: 28,
+          semanticLabel: t.toast.undo,
+          icon: LucideIcons.rotateCw, // RotateCcw size={14}
+          iconSize: 14,
+          onPressed: () => onRunAction(undo),
+        ),
+      );
     }
     for (final action in toast.actions) {
       final icon = _actionIcon(action.id);
-      buttons.add(_SquareButton(
-        size: 28,
-        semanticLabel: action.label,
-        icon: icon,
-        iconSize: 14,
-        letterFallback: icon == null ? action.label.characters.first : null,
-        onPressed: () => onRunAction(action.onClick),
-      ));
+      buttons.add(
+        _SquareButton(
+          size: 28,
+          semanticLabel: action.label,
+          icon: icon,
+          iconSize: 14,
+          letterFallback: icon == null ? action.label.characters.first : null,
+          onPressed: () => onRunAction(action.onClick),
+        ),
+      );
     }
     if (toast.showOk) {
-      buttons.add(_SquareButton(
-        size: 28,
-        semanticLabel: t.toast.ok,
-        icon: LucideIcons.check, // Check size={15}
-        iconSize: 15,
-        background: const Color(0xFF4F46E5), // bg-indigo-600
-        hoverBackground: const Color(0xFF6366F1), // hover:bg-indigo-500
-        iconColor: Colors.white,
-        onPressed: () => onRunAction(() {}),
-      ));
+      buttons.add(
+        _SquareButton(
+          size: 28,
+          semanticLabel: t.toast.ok,
+          icon: LucideIcons.check, // Check size={15}
+          iconSize: 15,
+          background: const Color(0xFF4F46E5), // bg-indigo-600
+          hoverBackground: const Color(0xFF6366F1), // hover:bg-indigo-500
+          iconColor: Colors.white,
+          onPressed: () => onRunAction(() {}),
+        ),
+      );
     }
 
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      for (final b in buttons) ...[
-        if (buttons.first != b) const SizedBox(width: 6), // gap-1.5
-        b,
-      ]
-    ]);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final b in buttons) ...[
+          if (buttons.first != b) const SizedBox(width: 6), // gap-1.5
+          b,
+        ],
+      ],
+    );
   }
 }
 
@@ -477,9 +486,9 @@ class _SquareButtonState extends State<_SquareButton> {
   Widget build(BuildContext context) {
     final hovered = _hovered;
     final bg = widget.background ?? Colors.white.withAlpha(13); // bg-white/5
-    final hoverBg =
-        widget.hoverBackground ?? Theme.of(context).hoverColor;
-    final fg = widget.iconColor ??
+    final hoverBg = widget.hoverBackground ?? Theme.of(context).hoverColor;
+    final fg =
+        widget.iconColor ??
         (hovered ? Colors.white : const Color(0xFFCBD5E1)); // text-slate-300
 
     return Tooltip(
@@ -618,16 +627,18 @@ class _PillButtonState extends State<_PillButton> {
       child: GestureDetector(
         onTap: widget.onPressed,
         child: Container(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 10, vertical: 4), // px-2.5 py-1
+          padding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: 4,
+          ), // px-2.5 py-1
           decoration: BoxDecoration(
             color: widget.filled
                 ? (_hovered
-                    ? const Color(0xFF6366F1) // hover:bg-indigo-500
-                    : const Color(0xFF4F46E5)) // bg-indigo-600
+                      ? const Color(0xFF6366F1) // hover:bg-indigo-500
+                      : const Color(0xFF4F46E5)) // bg-indigo-600
                 : (_hovered
-                    ? Theme.of(context).hoverColor
-                    : Colors.white.withAlpha(13)),
+                      ? Theme.of(context).hoverColor
+                      : Colors.white.withAlpha(13)),
             borderRadius: BorderRadius.circular(6), // rounded-md
             border: widget.filled
                 ? null
@@ -640,7 +651,9 @@ class _PillButtonState extends State<_PillButton> {
               fontWeight: widget.filled ? FontWeight.w600 : FontWeight.w500,
               color: widget.filled
                   ? Colors.white
-                  : (_hovered ? Colors.white : const Color(0xFFE2E8F0)), // text-slate-200
+                  : (_hovered
+                        ? Colors.white
+                        : const Color(0xFFE2E8F0)), // text-slate-200
             ),
           ),
         ),

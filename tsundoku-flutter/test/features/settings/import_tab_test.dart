@@ -16,12 +16,30 @@ class _CapturingAdapter implements HttpClientAdapter {
   ) async {
     final path = options.path;
     if (path.contains('/api/lists')) {
-      return ResponseBody.fromString('[]', 200, headers: {Headers.contentTypeHeader: ['application/json']});
+      return ResponseBody.fromString(
+        '[]',
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
     }
     if (path.contains('/api/sources')) {
-      return ResponseBody.fromString('[]', 200, headers: {Headers.contentTypeHeader: ['application/json']});
+      return ResponseBody.fromString(
+        '[]',
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
     }
-    return ResponseBody.fromString('{}', 200, headers: {Headers.contentTypeHeader: ['application/json']});
+    return ResponseBody.fromString(
+      '{}',
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
   }
 
   @override
@@ -29,49 +47,61 @@ class _CapturingAdapter implements HttpClientAdapter {
 }
 
 void main() {
-  testWidgets('ImportTab shows enabled providers and the AniList profile form', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(1440, 1200));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+  testWidgets(
+    'ImportTab shows enabled providers and the AniList profile form',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1440, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    final dio = Dio()..httpClientAdapter = _CapturingAdapter();
+      final dio = Dio()..httpClientAdapter = _CapturingAdapter();
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          apiClientProvider.overrideWithValue(TsundokuApi(dio)),
-        ],
-        child: MaterialApp(
-          theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
-          home: const Scaffold(
-            body: ImportTab(),
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+          child: MaterialApp(
+            theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+            home: const Scaffold(body: ImportTab()),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    for (final provider in ['AniList', 'MangaLib', 'Steam', 'Anixart', 'Свой файл']) {
-      expect(find.text(provider), findsOneWidget);
-    }
-    for (final provider in ['MyAnimeList', 'Shikimori', 'Letterboxd', 'Goodreads']) {
-      expect(find.text(provider), findsNothing);
-    }
+      for (final provider in [
+        'AniList',
+        'MangaLib',
+        'Steam',
+        'Anixart',
+        'Свой файл',
+      ]) {
+        expect(find.text(provider), findsOneWidget);
+      }
+      for (final provider in [
+        'MyAnimeList',
+        'Shikimori',
+        'Letterboxd',
+        'Goodreads',
+      ]) {
+        expect(find.text(provider), findsNothing);
+      }
 
-    // No duplicate submit button next to AniList username input
-    expect(find.text('Начать импорт'), findsOneWidget);
-    expect(find.text('Импортировать'), findsNothing);
+      // No duplicate submit button next to AniList username input
+      expect(find.text('Начать импорт'), findsOneWidget);
+      expect(find.text('Импортировать'), findsNothing);
 
-    // Clean section headers without decorative numbering
-    expect(find.text('Выберите источник'), findsOneWidget);
-    expect(find.text('По никнейму профиля'), findsOneWidget);
-    expect(find.text('Никнейм AniList'), findsOneWidget);
-    expect(find.text('Загрузить JSON-файл'), findsNothing);
-    expect(find.textContaining('1. '), findsNothing);
-    expect(find.textContaining('2. '), findsNothing);
+      // Clean section headers without decorative numbering
+      expect(find.text('Выберите источник'), findsOneWidget);
+      expect(find.text('По никнейму профиля'), findsOneWidget);
+      expect(find.text('Никнейм AniList'), findsOneWidget);
+      expect(find.text('Загрузить JSON-файл'), findsNothing);
+      expect(find.textContaining('1. '), findsNothing);
+      expect(find.textContaining('2. '), findsNothing);
 
-    // Provider subtitles allow 2 lines without ellipsis truncation
-    final subtitleText = tester.widget<Text>(find.text('Профиль пользователя'));
-    expect(subtitleText.maxLines, 2);
-    expect(subtitleText.overflow, isNull);
-  });
+      // Provider subtitles allow 2 lines without ellipsis truncation
+      final subtitleText = tester.widget<Text>(
+        find.text('Профиль пользователя'),
+      );
+      expect(subtitleText.maxLines, 2);
+      expect(subtitleText.overflow, isNull);
+    },
+  );
 }

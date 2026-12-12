@@ -62,8 +62,14 @@ class _MediaPosterState extends ConsumerState<MediaPoster> {
   void _resetAndReloadImage() {
     final src = widget.src;
     if (src != null && src.isNotEmpty) {
-      final resolved = resolveTsundokuImageUrl(src, ref.read(apiBaseUrlProvider));
-      evictTsundokuImageCache(resolved, cacheWidth: widget.fullSize ? null : widget.cacheWidth);
+      final resolved = resolveTsundokuImageUrl(
+        src,
+        ref.read(apiBaseUrlProvider),
+      );
+      evictTsundokuImageCache(
+        resolved,
+        cacheWidth: widget.fullSize ? null : widget.cacheWidth,
+      );
     }
     if (!mounted) return;
     setState(() {
@@ -85,14 +91,16 @@ class _MediaPosterState extends ConsumerState<MediaPoster> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<int>(
-      jobsClientProvider.select((s) => s.settledVersion),
-      (previous, next) {
-        if (previous != null && previous != next && (_imgError || widget.syncing)) {
-          _resetAndReloadImage();
-        }
-      },
-    );
+    ref.listen<int>(jobsClientProvider.select((s) => s.settledVersion), (
+      previous,
+      next,
+    ) {
+      if (previous != null &&
+          previous != next &&
+          (_imgError || widget.syncing)) {
+        _resetAndReloadImage();
+      }
+    });
 
     final src = widget.src;
     final showImage = src != null && src.startsWith('/') && !_imgError;
@@ -140,7 +148,9 @@ class _MediaPosterState extends ConsumerState<MediaPoster> {
                   const SizedBox(height: 8), // gap-2
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 2), // px-2 py-0.5
+                      horizontal: 8,
+                      vertical: 2,
+                    ), // px-2 py-0.5
                     decoration: BoxDecoration(
                       color: const Color(0x99000000), // bg-black/60
                       borderRadius: BorderRadius.circular(999), // rounded-full
@@ -167,11 +177,13 @@ class _MediaPosterState extends ConsumerState<MediaPoster> {
           Positioned(
             top: widget.actions != null ? 44 : 8,
             right: 8,
-            child: _NeedsReviewButton(onPressed: () {
-              ref
-                  .read(jobsClientProvider.notifier)
-                  .openModal(JobsModalTab.review);
-            }),
+            child: _NeedsReviewButton(
+              onPressed: () {
+                ref
+                    .read(jobsClientProvider.notifier)
+                    .openModal(JobsModalTab.review);
+              },
+            ),
           ),
 
         if (widget.badges case final badges?)
@@ -198,54 +210,56 @@ class _NeedsReviewButtonState extends State<_NeedsReviewButton> {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer(builder: (context, ref, _) {
-      final label = ref.watch(tProvider).backgroundJobs.refineBadge;
-      return MouseRegion(
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          onTap: widget.onPressed,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: _hovered
-                  ? const Color(0xFF3B2B12)
-                  : const Color(0xFF2A1F0D),
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: const Color(0xFFF59E0B)),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x33000000),
-                  offset: Offset(0, 4),
-                  blurRadius: 8,
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(
-                  LucideIcons.triangleAlert,
-                  size: 12,
-                  color: Color(0xFFFBBF24),
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFFFDE68A),
+    return Consumer(
+      builder: (context, ref, _) {
+        final label = ref.watch(tProvider).backgroundJobs.refineBadge;
+        return MouseRegion(
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          child: GestureDetector(
+            onTap: widget.onPressed,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: _hovered
+                    ? const Color(0xFF3B2B12)
+                    : const Color(0xFF2A1F0D),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: const Color(0xFFF59E0B)),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x33000000),
+                    offset: Offset(0, 4),
+                    blurRadius: 8,
                   ),
-                ),
-              ],
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    LucideIcons.triangleAlert,
+                    size: 12,
+                    color: Color(0xFFFBBF24),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFFFDE68A),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-      );
-    });
+        );
+      },
+    );
   }
 }

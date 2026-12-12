@@ -19,14 +19,16 @@ const Duration detailTtl = Duration(minutes: 5);
 const Duration hoverIntent = Duration(milliseconds: 150);
 
 /// `export const mediaDetailCache = createPrefetchCache<MediaDetail>(...)`.
-final mediaDetailCacheProvider =
-    Provider<PrefetchCache<MediaDetail>>((ref) => createPrefetchCache<MediaDetail>(
-          detailTtl.inMilliseconds,
-        ));
+final mediaDetailCacheProvider = Provider<PrefetchCache<MediaDetail>>(
+  (ref) => createPrefetchCache<MediaDetail>(detailTtl.inMilliseconds),
+);
 
 /// Framework-independent loader entry point used by tests.
 Future<MediaDetail> loadMediaDetail(
-    PrefetchCache<MediaDetail> cache, TsundokuApi api, String id) {
+  PrefetchCache<MediaDetail> cache,
+  TsundokuApi api,
+  String id,
+) {
   return cache.load(id, () => api.getMediaItem(id));
 }
 
@@ -42,7 +44,10 @@ Future<MediaDetail> loadMediaDetailRef(ProviderContainer ref, String id) {
 /// opening the detail screen right after stepping a card shows the new number
 /// immediately instead of the pre-step one while the refetch is in flight.
 void updateCachedDetailProgress(
-    PrefetchCache<MediaDetail> cache, String id, int value) {
+  PrefetchCache<MediaDetail> cache,
+  String id,
+  int value,
+) {
   final cached = cache.peek(id);
   if (cached != null && cached.id == id) {
     final patched = writeCardProgress(cached, value);
@@ -50,14 +55,21 @@ void updateCachedDetailProgress(
   }
 }
 
-void updateCachedDetailProgressRef(ProviderContainer ref, String id, int value) {
+void updateCachedDetailProgressRef(
+  ProviderContainer ref,
+  String id,
+  int value,
+) {
   updateCachedDetailProgress(ref.read(mediaDetailCacheProvider), id, value);
 }
 
 /// Prefetch is best-effort. An error is shown only when the user opens the item.
-void prefetchMediaDetail(PrefetchCache<MediaDetail> cache, TsundokuApi api, String id) {
-  loadMediaDetail(cache, api, id).then((_) {}, onError: (Object _) {
-  });
+void prefetchMediaDetail(
+  PrefetchCache<MediaDetail> cache,
+  TsundokuApi api,
+  String id,
+) {
+  loadMediaDetail(cache, api, id).then((_) {}, onError: (Object _) {});
 }
 
 /// One timer covers the whole grid so only the most recently hovered card is loaded.

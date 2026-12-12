@@ -180,10 +180,10 @@ void main() {
         style.backgroundColor!.resolve({WidgetState.selected}),
         isNot(style.backgroundColor!.resolve({})),
       );
-    Color? tabColor(String label) =>
-        DefaultTextStyle.of(tester.element(find.text(label))).style.color;
-    expect(tabColor('New group'), theme.textPrimary);
-    expect(tabColor('Existing group'), theme.textMuted);
+      Color? tabColor(String label) =>
+          DefaultTextStyle.of(tester.element(find.text(label))).style.color;
+      expect(tabColor('New group'), theme.textPrimary);
+      expect(tabColor('Existing group'), theme.textMuted);
 
       Finder input(String label) =>
           find.widgetWithText(TsundokuTextField, label);
@@ -198,8 +198,8 @@ void main() {
       await tester.enterText(input('Group title'), 'My collection');
       await tester.enterText(input('Search library titles'), 'Volume');
       await tap(find.text('Existing group'));
-    expect(tabColor('New group'), theme.textMuted);
-    expect(tabColor('Existing group'), theme.textPrimary);
+      expect(tabColor('New group'), theme.textMuted);
+      expect(tabColor('Existing group'), theme.textPrimary);
       await tester.enterText(input('Search groups'), 'Existing');
       await tap(find.text('Existing cycle'));
 

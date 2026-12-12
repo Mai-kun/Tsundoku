@@ -5,7 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// `export function gridLayoutVersion(): number`.
 final gridLayoutVersionProvider =
     NotifierProvider<GridLayoutVersionController, int>(
-        GridLayoutVersionController.new);
+      GridLayoutVersionController.new,
+    );
 
 class GridLayoutVersionController extends Notifier<int> {
   @override

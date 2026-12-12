@@ -130,12 +130,10 @@ class AppearanceTab extends ConsumerWidget {
                   final altCard = _buildIconCard(
                     iconId: 'alt',
                     title: t.settingsModal.appearance.iconAltTitle,
-                    description:
-                        t.settingsModal.appearance.iconAltDescription,
+                    description: t.settingsModal.appearance.iconAltDescription,
                     isSelected: appIcon == 'alt',
-                    onTap: () => ref
-                        .read(uiSettingsProvider.notifier)
-                        .setAppIcon('alt'),
+                    onTap: () =>
+                        ref.read(uiSettingsProvider.notifier).setAppIcon('alt'),
                     theme: theme,
                   );
 
@@ -189,7 +187,9 @@ class AppearanceTab extends ConsumerWidget {
                       label: t.settingsModal.appearance.quotesNotesSideBySide,
                     ),
                   ],
-                  onChange: ref.read(uiSettingsProvider.notifier).setQuotesNotesSideBySide,
+                  onChange: ref
+                      .read(uiSettingsProvider.notifier)
+                      .setQuotesNotesSideBySide,
                 ),
               ],
             ),
@@ -275,10 +275,14 @@ class AppearanceTab extends ConsumerWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0x1A6366F1) : Colors.white.withAlpha(5),
+          color: isSelected
+              ? const Color(0x1A6366F1)
+              : Colors.white.withAlpha(5),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: isSelected ? const Color(0x996366F1) : Colors.white.withAlpha(20),
+            color: isSelected
+                ? const Color(0x996366F1)
+                : Colors.white.withAlpha(20),
             width: isSelected ? 1.5 : 1.0,
           ),
         ),
@@ -321,10 +325,14 @@ class AppearanceTab extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: isSelected ? const Color(0x1A6366F1) : Colors.white.withAlpha(5),
+              color: isSelected
+                  ? const Color(0x1A6366F1)
+                  : Colors.white.withAlpha(5),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: isSelected ? const Color(0x996366F1) : Colors.white.withAlpha(25),
+                color: isSelected
+                    ? const Color(0x996366F1)
+                    : Colors.white.withAlpha(25),
                 width: isSelected ? 1.5 : 1.0,
               ),
             ),
@@ -333,12 +341,16 @@ class AppearanceTab extends ConsumerWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(16),
                   child: Image.asset(
-                    iconId == 'default' ? 'assets/images/default.png' : 'assets/images/alt.png',
+                    iconId == 'default'
+                        ? 'assets/images/default.png'
+                        : 'assets/images/alt.png',
                     width: 64,
                     height: 64,
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) => TsundokuImage(
-                      imageUrl: iconId == 'default' ? '/icons/default.png' : '/icons/alt.png',
+                      imageUrl: iconId == 'default'
+                          ? '/icons/default.png'
+                          : '/icons/alt.png',
                       width: 64,
                       height: 64,
                       fit: BoxFit.cover,
@@ -347,7 +359,9 @@ class AppearanceTab extends ConsumerWidget {
                         height: 64,
                         color: Colors.white.withAlpha(10),
                         child: Icon(
-                          iconId == 'default' ? LucideIcons.box : LucideIcons.sparkles,
+                          iconId == 'default'
+                              ? LucideIcons.box
+                              : LucideIcons.sparkles,
                           color: const Color(0xFF6366F1),
                         ),
                       ),
@@ -370,7 +384,11 @@ class AppearanceTab extends ConsumerWidget {
                       const SizedBox(height: 3),
                       Text(
                         description,
-                        style: TextStyle(fontSize: 12, height: 1.3, color: theme.textMuted),
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.3,
+                          color: theme.textMuted,
+                        ),
                       ),
                     ],
                   ),
@@ -390,7 +408,11 @@ class AppearanceTab extends ConsumerWidget {
                   shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
-                child: const Icon(LucideIcons.check, size: 14, color: Colors.white),
+                child: const Icon(
+                  LucideIcons.check,
+                  size: 14,
+                  color: Colors.white,
+                ),
               ),
             ),
         ],

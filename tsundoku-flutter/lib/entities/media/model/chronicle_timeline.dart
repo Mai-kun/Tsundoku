@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/foundation.dart';
+
 import '../../../shared/types/enums.dart';
 import '../../../shared/types/models.dart';
 
@@ -105,8 +106,9 @@ double? _avgScore(List<ChronicleEntry> entries) {
 MediaItem? _topRated(List<ChronicleEntry> entries) {
   final scored = entries.where((e) => (e.item.score ?? 0) > 0).toList();
   if (scored.isEmpty) return null;
-  return scored.reduce((best, e) =>
-      e.item.score! > best.item.score! ? e : best).item;
+  return scored
+      .reduce((best, e) => e.item.score! > best.item.score! ? e : best)
+      .item;
 }
 
 ChronicleResult buildChronicle(
@@ -130,31 +132,38 @@ ChronicleResult buildChronicle(
         continue;
       }
       final date = DateTime.parse(rawDate).toLocal();
-      dated.add(ChronicleEntry(
-        item: item,
-        date: date,
-        dateIso: rawDate,
-        year: date.year,
-        month: date.month - 1,
-        isCompleted: true,
-      ));
+      dated.add(
+        ChronicleEntry(
+          item: item,
+          date: date,
+          dateIso: rawDate,
+          year: date.year,
+          month: date.month - 1,
+          isCompleted: true,
+        ),
+      );
     } else if (includeInProgress && isInProgress && item.startedAt != null) {
       final date = DateTime.parse(item.startedAt!).toLocal();
-      dated.add(ChronicleEntry(
-        item: item,
-        date: date,
-        dateIso: item.startedAt!,
-        year: date.year,
-        month: date.month - 1,
-        isCompleted: false,
-      ));
+      dated.add(
+        ChronicleEntry(
+          item: item,
+          date: date,
+          dateIso: item.startedAt!,
+          year: date.year,
+          month: date.month - 1,
+          isCompleted: false,
+        ),
+      );
     }
   }
 
   // Group by year then month.
   final byYear = <int, Map<int, List<ChronicleEntry>>>{};
   for (final entry in dated) {
-    final yearMap = byYear.putIfAbsent(entry.year, () => <int, List<ChronicleEntry>>{});
+    final yearMap = byYear.putIfAbsent(
+      entry.year,
+      () => <int, List<ChronicleEntry>>{},
+    );
     yearMap.putIfAbsent(entry.month, () => <ChronicleEntry>[]).add(entry);
   }
 
@@ -175,22 +184,26 @@ ChronicleResult buildChronicle(
     final monthGroups = <ChronicleMonthGroup>[];
     for (final month in sortedMonths) {
       final entries = sortEntries(yearMap[month]!);
-      monthGroups.add(ChronicleMonthGroup(
-        month: month,
-        entries: entries,
-        averageScore: _avgScore(entries),
-      ));
+      monthGroups.add(
+        ChronicleMonthGroup(
+          month: month,
+          entries: entries,
+          averageScore: _avgScore(entries),
+        ),
+      );
     }
 
     final allEntries = [for (final m in monthGroups) ...m.entries];
-    years.add(ChronicleYearGroup(
-      year: year,
-      months: monthGroups,
-      entries: allEntries,
-      totalCount: allEntries.length,
-      averageScore: _avgScore(allEntries),
-      topRatedItem: _topRated(allEntries),
-    ));
+    years.add(
+      ChronicleYearGroup(
+        year: year,
+        months: monthGroups,
+        entries: allEntries,
+        totalCount: allEntries.length,
+        averageScore: _avgScore(allEntries),
+        topRatedItem: _topRated(allEntries),
+      ),
+    );
   }
 
   return ChronicleResult(

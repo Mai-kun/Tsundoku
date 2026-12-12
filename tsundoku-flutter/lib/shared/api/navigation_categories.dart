@@ -19,8 +19,10 @@ class PromotedSubcategory {
   final String id;
   final String label;
   final String icon;
+
   /// Server media type: Book, Manga, Game, TvShow, or Movie.
   final String parentType;
+
   /// "format" | "genre" | "tag".
   final String matchKind;
   final String matchValue;
@@ -45,13 +47,13 @@ class PromotedSubcategory {
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'label': label,
-        'icon': icon,
-        'parentType': parentType,
-        'matchKind': matchKind,
-        'matchValue': matchValue,
-      };
+    'id': id,
+    'label': label,
+    'icon': icon,
+    'parentType': parentType,
+    'matchKind': matchKind,
+    'matchValue': matchValue,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -62,7 +64,8 @@ class PromotedSubcategory {
 }
 
 /// `let categories = $state.raw<PromotedSubcategory[]>([])`.
-class NavigationCategoriesController extends Notifier<List<PromotedSubcategory>> {
+class NavigationCategoriesController
+    extends Notifier<List<PromotedSubcategory>> {
   bool _loaded = false;
   Future<void>? _loadPromise;
   int _revision = 0;
@@ -101,8 +104,9 @@ class NavigationCategoriesController extends Notifier<List<PromotedSubcategory>>
       revision == _revision &&
       identical(ref.read(apiClientProvider), api);
 
-  Future<List<PromotedSubcategory>> loadNavigationCategories(
-      {bool force = false}) async {
+  Future<List<PromotedSubcategory>> loadNavigationCategories({
+    bool force = false,
+  }) async {
     if ((_loaded && !force) || ref.read(navigationCategoriesSavingProvider)) {
       return state;
     }
@@ -127,7 +131,8 @@ class NavigationCategoriesController extends Notifier<List<PromotedSubcategory>>
   }
 
   Future<List<PromotedSubcategory>> saveNavigationCategories(
-      List<PromotedSubcategory> list) async {
+    List<PromotedSubcategory> list,
+  ) async {
     if (ref.read(navigationCategoriesSavingProvider)) {
       throw StateError('Navigation categories are already being saved.');
     }
@@ -153,7 +158,8 @@ class NavigationCategoriesController extends Notifier<List<PromotedSubcategory>>
       return confirmed;
     } on DioException catch (error) {
       // Read the server's ProblemDetails message.
-      String detail = 'navigation-categories: ${error.response?.statusCode ?? 0}';
+      String detail =
+          'navigation-categories: ${error.response?.statusCode ?? 0}';
       final data = error.response?.data;
       if (data is Map<String, dynamic> && data['detail'] is String) {
         detail = data['detail'] as String;
@@ -172,9 +178,11 @@ class NavigationCategoriesController extends Notifier<List<PromotedSubcategory>>
 
 final navigationCategoriesProvider =
     NotifierProvider<NavigationCategoriesController, List<PromotedSubcategory>>(
-        NavigationCategoriesController.new);
+      NavigationCategoriesController.new,
+    );
 
-class _PendingNavigationCategories extends Notifier<List<PromotedSubcategory>?> {
+class _PendingNavigationCategories
+    extends Notifier<List<PromotedSubcategory>?> {
   @override
   List<PromotedSubcategory>? build() {
     ref.watch(apiClientProvider);
@@ -186,10 +194,12 @@ class _PendingNavigationCategories extends Notifier<List<PromotedSubcategory>?> 
 
 final _pendingNavigationCategoriesProvider =
     NotifierProvider<_PendingNavigationCategories, List<PromotedSubcategory>?>(
-        _PendingNavigationCategories.new);
+      _PendingNavigationCategories.new,
+    );
 
 final navigationCategoriesPreviewProvider = Provider<List<PromotedSubcategory>>(
-  (ref) => ref.watch(_pendingNavigationCategoriesProvider) ??
+  (ref) =>
+      ref.watch(_pendingNavigationCategoriesProvider) ??
       ref.watch(navigationCategoriesProvider),
 );
 
@@ -229,7 +239,9 @@ bool matchesSubcategory(MediaItem item, PromotedSubcategory sub) {
 
 /// Returns the first promoted category the item matches, if any.
 PromotedSubcategory? promotedCategoryOfItem(
-    MediaItem item, List<PromotedSubcategory> categories) {
+  MediaItem item,
+  List<PromotedSubcategory> categories,
+) {
   for (final sub in categories) {
     if (matchesSubcategory(item, sub)) return sub;
   }
@@ -248,7 +260,8 @@ const Map<String, IconData> promotedIcons = <String, IconData>{
 };
 
 /// Uses a bookmark when the configured icon is unknown.
-IconData promotedIcon(String name) => promotedIcons[name] ?? LucideIcons.bookmark;
+IconData promotedIcon(String name) =>
+    promotedIcons[name] ?? LucideIcons.bookmark;
 
 /// Presets for the quick-add buttons in settings.
 List<PromotedSubcategory> promotedPresets(Translations t) => [

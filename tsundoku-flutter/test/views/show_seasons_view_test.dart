@@ -18,9 +18,10 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     seen.add(options);
     return handler(options);
   }
@@ -30,9 +31,13 @@ class StubAdapter implements HttpClientAdapter {
 }
 
 ResponseBody jsonBody(Object? json, [int status = 200]) =>
-    ResponseBody.fromString(jsonEncode(json), status, headers: {
-      Headers.contentTypeHeader: ['application/json'],
-    });
+    ResponseBody.fromString(
+      jsonEncode(json),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
 
 /// Тесты `ShowSeasonsView.svelte`: скелетон загрузки, error-box с retry
 /// (sequence-гвард), header-карточка (счётчик, seasonsCount), пустые
@@ -44,19 +49,18 @@ void main() {
 
   Map<String, Object?> showPayload({
     List<Map<String, Object?>> seasons = const [],
-  }) =>
-      {
-        'id': 'tv1',
-        'type': 'tvshow',
-        'title': 'Breaking Bad',
-        'status': 1,
-        'createdAt': '2024-01-01T00:00:00Z',
-        'coverUrl': '/img/tv1.jpg',
-        'totalEpisodesWatched': 15,
-        'totalEpisodesCount': 62,
-        'seasonsCount': seasons.length,
-        'seasons': seasons,
-      };
+  }) => {
+    'id': 'tv1',
+    'type': 'tvshow',
+    'title': 'Breaking Bad',
+    'status': 1,
+    'createdAt': '2024-01-01T00:00:00Z',
+    'coverUrl': '/img/tv1.jpg',
+    'totalEpisodesWatched': 15,
+    'totalEpisodesCount': 62,
+    'seasonsCount': seasons.length,
+    'seasons': seasons,
+  };
 
   Future<(ProviderContainer, StubAdapter)> pumpView(
     WidgetTester tester, {
@@ -74,39 +78,46 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        home: Material(
-          child: ShowSeasonsView(
-            mediaId: 'tv1',
-            refreshKey: refreshKey,
-            onBack: () {},
-            onMediaChanged: () {},
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Material(
+            child: ShowSeasonsView(
+              mediaId: 'tv1',
+              refreshKey: refreshKey,
+              onBack: () {},
+              onMediaChanged: () {},
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     return (container, adapter);
   }
 
-  testWidgets('загрузка: скелетон → header-карточка + heading + сезоны',
-      (tester) async {
+  testWidgets('загрузка: скелетон → header-карточка + heading + сезоны', (
+    tester,
+  ) async {
     await pumpView(
       tester,
-      handler: (options) => jsonBody(showPayload(seasons: [
-        {
-          'id': 's1',
-          'seasonNumber': 1,
-          'title': 'Season 1',
-          'status': 1,
-          'currentEpisode': 7,
-          'totalEpisodes': 7,
-          'tvShowId': 'tv1',
-        },
-      ])),
+      handler: (options) => jsonBody(
+        showPayload(
+          seasons: [
+            {
+              'id': 's1',
+              'seasonNumber': 1,
+              'title': 'Season 1',
+              'status': 1,
+              'currentEpisode': 7,
+              'totalEpisodes': 7,
+              'tvShowId': 'tv1',
+            },
+          ],
+        ),
+      ),
     );
 
     expect(find.text('Breaking Bad'), findsOneWidget);
@@ -119,8 +130,8 @@ void main() {
   testWidgets('ошибка: error-box с errorMessage + retry', (tester) async {
     await pumpView(
       tester,
-      handler: (options) => jsonBody(
-          <String, Object?>{'detail': 'Internal error'}, 500),
+      handler: (options) =>
+          jsonBody(<String, Object?>{'detail': 'Internal error'}, 500),
     );
 
     expect(find.text('Internal error'), findsOneWidget); // role=alert
@@ -128,7 +139,9 @@ void main() {
     expect(find.byIcon(LucideIcons.refreshCw), findsOneWidget);
   });
 
-  testWidgets('retry: клик «Повторить» → повторный GET → успех', (tester) async {
+  testWidgets('retry: клик «Повторить» → повторный GET → успех', (
+    tester,
+  ) async {
     var fail = true;
     final (_, adapter) = await pumpView(
       tester,
@@ -138,22 +151,25 @@ void main() {
     );
 
     expect(find.text('boom'), findsOneWidget);
-    final callsBefore =
-        adapter.seen.where((o) => o.uri.path.contains('/api/media/tv1')).length;
+    final callsBefore = adapter.seen
+        .where((o) => o.uri.path.contains('/api/media/tv1'))
+        .length;
 
     fail = false;
     await tester.tap(find.text('Повторить'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    final callsAfter =
-        adapter.seen.where((o) => o.uri.path.contains('/api/media/tv1')).length;
+    final callsAfter = adapter.seen
+        .where((o) => o.uri.path.contains('/api/media/tv1'))
+        .length;
     expect(callsAfter, greaterThan(callsBefore));
     expect(find.text('Breaking Bad'), findsOneWidget);
   });
 
-  testWidgets('не-tvshow: StateError → error-box (guard isTvShowDetail)',
-      (tester) async {
+  testWidgets('не-tvshow: StateError → error-box (guard isTvShowDetail)', (
+    tester,
+  ) async {
     await pumpView(
       tester,
       handler: (options) => jsonBody(<String, Object?>{
@@ -170,12 +186,10 @@ void main() {
     expect(find.text('Повторить'), findsOneWidget);
   });
 
-  testWidgets('пустые сезоны: «У этого сериала пока нет сезонов.»',
-      (tester) async {
-    await pumpView(
-      tester,
-      handler: (options) => jsonBody(showPayload()),
-    );
+  testWidgets('пустые сезоны: «У этого сериала пока нет сезонов.»', (
+    tester,
+  ) async {
+    await pumpView(tester, handler: (options) => jsonBody(showPayload()));
 
     expect(find.text('У этого сериала пока нет сезонов.'), findsOneWidget);
     expect(find.byType(SeasonRow), findsNothing);
@@ -184,26 +198,30 @@ void main() {
   testWidgets('несколько сезонов: строки по ключу id', (tester) async {
     await pumpView(
       tester,
-      handler: (options) => jsonBody(showPayload(seasons: [
-        {
-          'id': 's1',
-          'seasonNumber': 1,
-          'title': 'Season 1',
-          'status': 1,
-          'currentEpisode': 7,
-          'totalEpisodes': 7,
-          'tvShowId': 'tv1',
-        },
-        {
-          'id': 's2',
-          'seasonNumber': 2,
-          'title': 'Season 2',
-          'status': 1,
-          'currentEpisode': 3,
-          'totalEpisodes': 13,
-          'tvShowId': 'tv1',
-        },
-      ])),
+      handler: (options) => jsonBody(
+        showPayload(
+          seasons: [
+            {
+              'id': 's1',
+              'seasonNumber': 1,
+              'title': 'Season 1',
+              'status': 1,
+              'currentEpisode': 7,
+              'totalEpisodes': 7,
+              'tvShowId': 'tv1',
+            },
+            {
+              'id': 's2',
+              'seasonNumber': 2,
+              'title': 'Season 2',
+              'status': 1,
+              'currentEpisode': 3,
+              'totalEpisodes': 13,
+              'tvShowId': 'tv1',
+            },
+          ],
+        ),
+      ),
     );
 
     expect(find.byType(SeasonRow), findsNWidgets(2));

@@ -30,13 +30,13 @@ const List<String> kCustomListColors = <String>[
 
 const List<({String key, IconData icon})> kCustomListIcons =
     <({String key, IconData icon})>[
-  (key: 'list', icon: LucideIcons.list),
-  (key: 'bookmark', icon: LucideIcons.bookmark),
-  (key: 'heart', icon: LucideIcons.heart),
-  (key: 'star', icon: LucideIcons.star),
-  (key: 'sparkles', icon: LucideIcons.sparkles),
-  (key: 'flame', icon: LucideIcons.flame),
-];
+      (key: 'list', icon: LucideIcons.list),
+      (key: 'bookmark', icon: LucideIcons.bookmark),
+      (key: 'heart', icon: LucideIcons.heart),
+      (key: 'star', icon: LucideIcons.star),
+      (key: 'sparkles', icon: LucideIcons.sparkles),
+      (key: 'flame', icon: LucideIcons.flame),
+    ];
 
 typedef SmartListBuilderWidget = Widget Function(
   BuildContext context, {
@@ -116,7 +116,8 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
       _listType = 'smart';
       try {
         _smartQuery = SmartListQuery.fromJson(
-            jsonDecode(list.smartQueryJson!) as Map<String, dynamic>);
+          jsonDecode(list.smartQueryJson!) as Map<String, dynamic>,
+        );
       } catch (_) {
         _smartQuery = const SmartListQuery();
       }
@@ -126,9 +127,13 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
     }
 
     if (widget.list == null) {
-      ref.read(apiClientProvider).getMedia().then((items) {
-        if (mounted) setState(() => _allMedia = items);
-      }).catchError((_) {});
+      ref
+          .read(apiClientProvider)
+          .getMedia()
+          .then((items) {
+            if (mounted) setState(() => _allMedia = items);
+          })
+          .catchError((_) {});
     }
   }
 
@@ -148,8 +153,9 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
           : _descriptionController.text.trim(),
       icon: _icon,
       color: _color,
-      smartQueryJson:
-          _listType == 'smart' ? jsonEncode(_smartQuery.toJson()) : null,
+      smartQueryJson: _listType == 'smart'
+          ? jsonEncode(_smartQuery.toJson())
+          : null,
     );
 
     try {
@@ -214,9 +220,7 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
               decoration: const BoxDecoration(
                 color: Color(0xFF151A26),
-                border: Border(
-                  bottom: BorderSide(color: Color(0x14FFFFFF)),
-                ),
+                border: Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -495,7 +499,9 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                                 ),
                               ),
                             )
-                          : const SizedBox.shrink(key: ValueKey('no-list-error')),
+                          : const SizedBox.shrink(
+                              key: ValueKey('no-list-error'),
+                            ),
                     ),
                   ],
                 ),
@@ -507,9 +513,7 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
               decoration: const BoxDecoration(
                 color: Color(0xE612151C),
-                border: Border(
-                  top: BorderSide(color: Color(0x14FFFFFF)),
-                ),
+                border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
               ),
               child: Row(
                 children: [
@@ -540,7 +544,9 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
-                                      t.views.smartPreviewCount(n: _matchedItems.length),
+                                      t.views.smartPreviewCount(
+                                        n: _matchedItems.length,
+                                      ),
                                       style: const TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.bold,
@@ -558,9 +564,11 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        for (var i = 0;
-                                            i < _matchedItems.take(5).length;
-                                            i++) ...[
+                                        for (
+                                          var i = 0;
+                                          i < _matchedItems.take(5).length;
+                                          i++
+                                        ) ...[
                                           if (i > 0) const SizedBox(width: 4),
                                           SizedBox(
                                             width: 24,
@@ -572,11 +580,13 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                                                 borderRadius:
                                                     BorderRadius.circular(4),
                                                 border: Border.all(
-                                                  color:
-                                                      const Color(0x1AFFFFFF),
+                                                  color: const Color(
+                                                    0x1AFFFFFF,
+                                                  ),
                                                 ),
                                               ),
-                                              child: _matchedItems[i].coverUrl !=
+                                              child:
+                                                  _matchedItems[i].coverUrl !=
                                                           null &&
                                                       _matchedItems[i]
                                                           .coverUrl!
@@ -584,9 +594,11 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                                                   ? TsundokuImage(
                                                       blurred: _matchedItems[i]
                                                           .isCoverBlurred,
-                                                      imageUrl: fullSizeCoverUrl(
-                                                          _matchedItems[i]
-                                                              .coverUrl!),
+                                                      imageUrl:
+                                                          fullSizeCoverUrl(
+                                                            _matchedItems[i]
+                                                                .coverUrl!,
+                                                          ),
                                                       width: 24,
                                                       height: 34,
                                                       fit: BoxFit.cover,
@@ -594,8 +606,9 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                                                         child: Icon(
                                                           LucideIcons.image,
                                                           size: 12,
-                                                          color:
-                                                              Color(0xFF64748B),
+                                                          color: Color(
+                                                            0xFF64748B,
+                                                          ),
                                                         ),
                                                       ),
                                                     )
@@ -603,8 +616,9 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                                                       child: Icon(
                                                         LucideIcons.image,
                                                         size: 12,
-                                                        color:
-                                                            Color(0xFF64748B),
+                                                        color: Color(
+                                                          0xFF64748B,
+                                                        ),
                                                       ),
                                                     ),
                                             ),
@@ -639,8 +653,9 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: accentColor,
                       foregroundColor: Colors.white,
-                      disabledBackgroundColor:
-                          accentColor.withValues(alpha: 0.4),
+                      disabledBackgroundColor: accentColor.withValues(
+                        alpha: 0.4,
+                      ),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 10,
@@ -653,8 +668,8 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                       _busy
                           ? t.views.listModal.saving
                           : widget.list != null
-                              ? t.views.listModal.save
-                              : t.views.listCreate,
+                          ? t.views.listModal.save
+                          : t.views.listCreate,
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -683,7 +698,9 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
-          color: active ? activeColor.withValues(alpha: 0.15) : Colors.transparent,
+          color: active
+              ? activeColor.withValues(alpha: 0.15)
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: active ? activeColor : const Color(0x1AFFFFFF),

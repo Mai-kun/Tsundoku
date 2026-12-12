@@ -19,13 +19,13 @@ void main() {
   });
 
   MediaDetail media(Map<String, Object?> extra) => MediaDetail.fromJson({
-        'id': 'm1',
-        'type': 'movie',
-        'title': 'Movie',
-        'status': 1,
-        'createdAt': '2024-01-01T00:00:00Z',
-        ...extra,
-      });
+    'id': 'm1',
+    'type': 'movie',
+    'title': 'Movie',
+    'status': 1,
+    'createdAt': '2024-01-01T00:00:00Z',
+    ...extra,
+  });
 
   group('MovieStatusSection', () {
     Future<void> pumpMovie(
@@ -37,20 +37,22 @@ void main() {
       tester.view.physicalSize = const Size(1440, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(ProviderScope(
-        child: MaterialApp(
-          home: Material(
-            child: SingleChildScrollView(
-              child: MovieStatusSection(
-                media: media,
-                statusLabel: statusLabel,
-                onEdit: () {},
-                onChangeStatus: onChangeStatus,
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Material(
+              child: SingleChildScrollView(
+                child: MovieStatusSection(
+                  media: media,
+                  statusLabel: statusLabel,
+                  onEdit: () {},
+                  onChangeStatus: onChangeStatus,
+                ),
               ),
             ),
           ),
         ),
-      ));
+      );
       await tester.pump();
       await tester.pump();
     }
@@ -67,8 +69,9 @@ void main() {
       expect(find.text('(~2 ч. 16 мин.)'), findsOneWidget);
     });
 
-    testWidgets('inProgress: пилюля статуса amber + тап planned/completed',
-        (tester) async {
+    testWidgets('inProgress: пилюля статуса amber + тап planned/completed', (
+      tester,
+    ) async {
       final changed = <MediaStatus>[];
       await pumpMovie(
         tester,
@@ -90,8 +93,9 @@ void main() {
       expect(changed, [MediaStatus.planned, MediaStatus.completed]);
     });
 
-    testWidgets('completed: бейдж-пилюля с галочкой, watchedOn-строка',
-        (tester) async {
+    testWidgets('completed: бейдж-пилюля с галочкой, watchedOn-строка', (
+      tester,
+    ) async {
       await pumpMovie(
         tester,
         media: media({'status': 2, 'watchedOn': 'Кинотеатр'}),
@@ -118,25 +122,31 @@ void main() {
         'createdAt': '2024-01-01T00:00:00Z',
         'finishedAt': null,
       });
-      await tester.pumpWidget(ProviderScope(
-        child: MaterialApp(
-          home: Material(
-            child: SingleChildScrollView(
-              child: MangaProgressSection(
-                media: manga,
-                totalChapters: 120,
-                currentChapter: 0,
-                progress: const ProgressInfo(
-                    current: 0, total: 120, editable: true, label: 'Главы'),
-                value: 4,
-                percent: 3.3,
-                error: null,
-                onStep: (_) {},
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Material(
+              child: SingleChildScrollView(
+                child: MangaProgressSection(
+                  media: manga,
+                  totalChapters: 120,
+                  currentChapter: 0,
+                  progress: const ProgressInfo(
+                    current: 0,
+                    total: 120,
+                    editable: true,
+                    label: 'Главы',
+                  ),
+                  value: 4,
+                  percent: 3.3,
+                  error: null,
+                  onStep: (_) {},
+                ),
               ),
             ),
           ),
         ),
-      ));
+      );
       await tester.pump();
       await tester.pump();
 
@@ -155,15 +165,17 @@ void main() {
       tester.view.physicalSize = const Size(1440, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(ProviderScope(
-        child: MaterialApp(
-          home: Material(
-            child: SingleChildScrollView(
-              child: NotesSection(notes: notes, onSave: (_) async => true),
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Material(
+              child: SingleChildScrollView(
+                child: NotesSection(notes: notes, onSave: (_) async => true),
+              ),
             ),
           ),
         ),
-      ));
+      );
       await tester.pump();
       await tester.pump();
     }
@@ -188,25 +200,33 @@ void main() {
         of: find.byType(NotesSection),
         matching: find.byType(TextField),
       );
-      expect(tester.widget<TextField>(editor).controller?.text, 'Existing note');
+      expect(
+        tester.widget<TextField>(editor).controller?.text,
+        'Existing note',
+      );
       expect(find.byType(Dialog), findsNothing);
       await tester.tap(find.byTooltip('Отмена'));
       await tester.pumpAndSettle();
       expect(editor, findsNothing);
     });
 
-    testWidgets('пусто: плейсхолдер и кнопка добавления в заголовке', (tester) async {
+    testWidgets('пусто: плейсхолдер и кнопка добавления в заголовке', (
+      tester,
+    ) async {
       await pumpNotes(tester, notes: null);
 
       expect(find.text('Ваши заметки и мысли'), findsOneWidget);
-      expect(find.textContaining('У вас пока нет личных заметок'),
-          findsOneWidget);
+      expect(
+        find.textContaining('У вас пока нет личных заметок'),
+        findsOneWidget,
+      );
       expect(find.byIcon(LucideIcons.plus), findsOneWidget);
       expect(find.byTooltip('Добавить'), findsOneWidget);
     });
 
-    testWidgets('наведение на приглашение подсвечивает только рамку',
-        (tester) async {
+    testWidgets('наведение на приглашение подсвечивает только рамку', (
+      tester,
+    ) async {
       await pumpNotes(tester, notes: null);
       final panel = find.descendant(
         of: find.byType(NotesSection),

@@ -27,9 +27,10 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     seen.add(options);
     return handler(options);
   }
@@ -39,9 +40,13 @@ class StubAdapter implements HttpClientAdapter {
 }
 
 ResponseBody jsonBody(Object? json, [int status = 200]) =>
-    ResponseBody.fromString(jsonEncode(json), status, headers: {
-      Headers.contentTypeHeader: ['application/json'],
-    });
+    ResponseBody.fromString(
+      jsonEncode(json),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
 
 /// Тесты `DetailSidebar.svelte`: панели/история, статус-меню (колбек
 /// родителя), рейтинг-поповер, критерии-черновик, drop-плашка → prompt,
@@ -52,14 +57,14 @@ void main() {
   });
 
   MediaDetail media(Map<String, Object?> extra) => MediaDetail.fromJson({
-        'id': 'm1',
-        'type': 'manga',
-        'title': 'Frieren',
-        'status': 1,
-        'createdAt': '2024-01-01T00:00:00Z',
-        'startedAt': '2024-01-05T00:00:00Z',
-        ...extra,
-      });
+    'id': 'm1',
+    'type': 'manga',
+    'title': 'Frieren',
+    'status': 1,
+    'createdAt': '2024-01-01T00:00:00Z',
+    'startedAt': '2024-01-05T00:00:00Z',
+    ...extra,
+  });
 
   final recorder = <String, Object?>{};
 
@@ -77,14 +82,16 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
-    final adapter = StubAdapter(handler ??
-        (options) => jsonBody(<String, Object?>{
-              'id': 'm1',
-              'type': 'manga',
-              'title': 'Frieren',
-              'status': 1,
-              'createdAt': '2024-01-01T00:00:00Z',
-            }));
+    final adapter = StubAdapter(
+      handler ??
+          (options) => jsonBody(<String, Object?>{
+            'id': 'm1',
+            'type': 'manga',
+            'title': 'Frieren',
+            'status': 1,
+            'createdAt': '2024-01-01T00:00:00Z',
+          }),
+    );
     dio.httpClientAdapter = adapter;
     final container = ProviderContainer(
       overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
@@ -94,62 +101,66 @@ void main() {
     var currentMedia = media;
     final sidebarWidget = StatefulBuilder(
       builder: (context, setState) => DetailSidebar(
-              media: currentMedia,
-              statusOptions: const [
-                MediaStatus.planned,
-                MediaStatus.inProgress,
-                MediaStatus.completed,
-                MediaStatus.dropped,
-              ],
-              statusBusy: false,
-              onChangeStatus: (status) async =>
-                  recorder['status'] = status,
-              statusError: null,
-              scoreValue: scoreValue,
-              ratingOpen: ratingOpen,
-              onRatingOpen: () => recorder['ratingOpen'] = true,
-              onRatingClose: () {},
-              onRatingHide: () => recorder['ratingHidden'] = true,
-              onSetScore: (score) async => recorder['score'] = score,
-              onClearScore: () => recorder['cleared'] = true,
-              formatDate: (v) => v ?? '—',
-              watchedOnInput: '',
-              onWatchedOnInput: (value) => recorder['watchedOnInput'] = value,
-              onWatchedOnDirty: () {},
-              onSaveWatchedOn: () async => recorder['watchedOnSaved'] = true,
-              onSelectPlatform: (value) async => recorder['playLocation'] = value,
-              refreshBusy: false,
-              refreshError: null,
-              onRefreshMetadata: () async {},
-              fillMissingBusy: false,
-              onFillMissing: () => recorder['fillMissing'] = true,
-              onRelink: () => recorder['relink'] = true,
-              onStartEdit: () {},
-              deleteBusy: false,
-              deleteError: null,
-              onDelete: () async => recorder['deleted'] = true,
-              specRows: specRows,
-              onAutoRefreshed: (m) => recorder['refreshed'] = m,
-              onMediaUpdated: (m) => setState(() => currentMedia = m),
-            ),
+        media: currentMedia,
+        statusOptions: const [
+          MediaStatus.planned,
+          MediaStatus.inProgress,
+          MediaStatus.completed,
+          MediaStatus.dropped,
+        ],
+        statusBusy: false,
+        onChangeStatus: (status) async => recorder['status'] = status,
+        statusError: null,
+        scoreValue: scoreValue,
+        ratingOpen: ratingOpen,
+        onRatingOpen: () => recorder['ratingOpen'] = true,
+        onRatingClose: () {},
+        onRatingHide: () => recorder['ratingHidden'] = true,
+        onSetScore: (score) async => recorder['score'] = score,
+        onClearScore: () => recorder['cleared'] = true,
+        formatDate: (v) => v ?? '—',
+        watchedOnInput: '',
+        onWatchedOnInput: (value) => recorder['watchedOnInput'] = value,
+        onWatchedOnDirty: () {},
+        onSaveWatchedOn: () async => recorder['watchedOnSaved'] = true,
+        onSelectPlatform: (value) async => recorder['playLocation'] = value,
+        refreshBusy: false,
+        refreshError: null,
+        onRefreshMetadata: () async {},
+        fillMissingBusy: false,
+        onFillMissing: () => recorder['fillMissing'] = true,
+        onRelink: () => recorder['relink'] = true,
+        onStartEdit: () {},
+        deleteBusy: false,
+        deleteError: null,
+        onDelete: () async => recorder['deleted'] = true,
+        specRows: specRows,
+        onAutoRefreshed: (m) => recorder['refreshed'] = m,
+        onMediaUpdated: (m) => setState(() => currentMedia = m),
+      ),
     );
 
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: SingleChildScrollView(
-            child: sidebarWidth != null
-                ? Align(
-                    alignment: Alignment.topLeft,
-                    child: SizedBox(width: sidebarWidth, child: sidebarWidget),
-                  )
-                : sidebarWidget,
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: SingleChildScrollView(
+              child: sidebarWidth != null
+                  ? Align(
+                      alignment: Alignment.topLeft,
+                      child: SizedBox(
+                        width: sidebarWidth,
+                        child: sidebarWidget,
+                      ),
+                    )
+                  : sidebarWidget,
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 50));
@@ -157,8 +168,9 @@ void main() {
     return (container, adapter);
   }
 
-  testWidgets('панели: заголовки, история (started/ended), статус-триггер',
-      (tester) async {
+  testWidgets('панели: заголовки, история (started/ended), статус-триггер', (
+    tester,
+  ) async {
     await pumpSidebar(tester, media: media({}));
 
     expect(find.text('ВАША ИСТОРИЯ'), findsOneWidget);
@@ -169,8 +181,14 @@ void main() {
     // «…»-меню опций закрыто — проверяются только лицевые кнопки.
   });
 
-  testWidgets('место прохождения предлагает подходящий магазин', (tester) async {
-    await pumpSidebar(tester, media: media({'type': 'game'}), sidebarWidth: 320);
+  testWidgets('место прохождения предлагает подходящий магазин', (
+    tester,
+  ) async {
+    await pumpSidebar(
+      tester,
+      media: media({'type': 'game'}),
+      sidebarWidth: 320,
+    );
 
     expect(find.text('Место прохождения'), findsOneWidget);
     final field = find.byType(TextField);
@@ -185,8 +203,9 @@ void main() {
     expect(recorder['playLocation'], 'Epic Games Store');
   });
 
-  testWidgets('место прохождения сохраняет введённое вручную значение',
-      (tester) async {
+  testWidgets('место прохождения сохраняет введённое вручную значение', (
+    tester,
+  ) async {
     await pumpSidebar(
       tester,
       media: media({'type': 'game', 'userPlatform': 'PC'}),
@@ -203,8 +222,9 @@ void main() {
     expect(recorder['playLocation'], 'Steam Family');
   });
 
-  testWidgets('статус-меню: выбор completed → onChangeStatus(completed)',
-      (tester) async {
+  testWidgets('статус-меню: выбор completed → onChangeStatus(completed)', (
+    tester,
+  ) async {
     await pumpSidebar(tester, media: media({}));
 
     expect(find.text('В процессе'), findsOneWidget);
@@ -221,11 +241,7 @@ void main() {
   });
 
   testWidgets('рейтинг: сетка 1..10 → onSetScore(7) + hide', (tester) async {
-    await pumpSidebar(
-      tester,
-      media: media({}),
-      ratingOpen: true,
-    );
+    await pumpSidebar(tester, media: media({}), ratingOpen: true);
 
     expect(find.text('Оценить'), findsOneWidget); // rateButton
     debugPrint('SEVEN rect: ${tester.getRect(find.text('7'))}');
@@ -250,13 +266,10 @@ void main() {
     expect(recorder['ratingHidden'], isTrue);
   });
 
-  testWidgets('критерии: expand → оси manga рендерятся + черновик средняя',
-      (tester) async {
-    await pumpSidebar(
-      tester,
-      media: media({}),
-      ratingOpen: true,
-    );
+  testWidgets('критерии: expand → оси manga рендерятся + черновик средняя', (
+    tester,
+  ) async {
+    await pumpSidebar(tester, media: media({}), ratingOpen: true);
 
     await tester.ensureVisible(find.text('По критериям'));
     await tester.pump(const Duration(milliseconds: 100));
@@ -288,8 +301,9 @@ void main() {
     expect(target.dropReason, 'boring');
   });
 
-  testWidgets('детальная оценка сохранена: панель с осями-барами',
-      (tester) async {
+  testWidgets('детальная оценка сохранена: панель с осями-барами', (
+    tester,
+  ) async {
     final json = jsonEncode(<String, int>{'story': 8, 'visuals': 6});
     await pumpSidebar(
       tester,
@@ -303,8 +317,9 @@ void main() {
     expect(find.text('8'), findsOneWidget);
   });
 
-  testWidgets('auto-refresh (ongoing): POST → onAutoRefreshed + тост',
-      (tester) async {
+  testWidgets('auto-refresh (ongoing): POST → onAutoRefreshed + тост', (
+    tester,
+  ) async {
     await pumpSidebar(
       tester,
       media: media({
@@ -343,8 +358,9 @@ void main() {
     expect(find.textContaining('раз в 3'), findsOneWidget);
   });
 
-  testWidgets('games hide legacy update-check schedules and actions',
-      (tester) async {
+  testWidgets('games hide legacy update-check schedules and actions', (
+    tester,
+  ) async {
     await pumpSidebar(
       tester,
       media: media({
@@ -362,82 +378,101 @@ void main() {
     expect(find.textContaining('раз в 10'), findsNothing);
   });
 
-  testWidgets('interval menu saves a fixed cadence, disables it and restores default',
-      (tester) async {
-    final (container, adapter) = await pumpSidebar(
-      tester,
-      sidebarWidth: 320,
-      media: media({
-        'nextAutoRefreshAt': '2026-12-18T00:00:00Z',
-        'autoRefreshIntervalDays': 7,
-      }),
-      handler: (options) {
-        final body = options.data as Map<String, dynamic>;
-        final days = body['intervalDays'] as int?;
-        return jsonBody(media({
-          'autoRefreshOverrideDays': days,
-          'autoRefreshIntervalDays': days ?? 7,
-          'nextAutoRefreshAt': days == 0 ? null : '2026-12-18T00:00:00Z',
-        }).toJson());
-      },
-    );
-    final initialCache = container.read(calendarScheduleCacheProvider);
-    final history = find.text('Автообновление');
-    await tester.ensureVisible(history);
-    await tester.tap(history);
-    await tester.pumpAndSettle();
-    for (final option in ['По умолчанию', 'Раз в 1 дн.', 'Раз в 3 дн.',
-        'Раз в 7 дн.', 'Раз в 10 дн.', 'Отключено']) {
-      expect(find.text(option), findsOneWidget);
-    }
+  testWidgets(
+    'interval menu saves a fixed cadence, disables it and restores default',
+    (tester) async {
+      final (container, adapter) = await pumpSidebar(
+        tester,
+        sidebarWidth: 320,
+        media: media({
+          'nextAutoRefreshAt': '2026-12-18T00:00:00Z',
+          'autoRefreshIntervalDays': 7,
+        }),
+        handler: (options) {
+          final body = options.data as Map<String, dynamic>;
+          final days = body['intervalDays'] as int?;
+          return jsonBody(
+            media({
+              'autoRefreshOverrideDays': days,
+              'autoRefreshIntervalDays': days ?? 7,
+              'nextAutoRefreshAt': days == 0 ? null : '2026-12-18T00:00:00Z',
+            }).toJson(),
+          );
+        },
+      );
+      final initialCache = container.read(calendarScheduleCacheProvider);
+      final history = find.text('Автообновление');
+      await tester.ensureVisible(history);
+      await tester.tap(history);
+      await tester.pumpAndSettle();
+      for (final option in [
+        'По умолчанию',
+        'Раз в 1 дн.',
+        'Раз в 3 дн.',
+        'Раз в 7 дн.',
+        'Раз в 10 дн.',
+        'Отключено',
+      ]) {
+        expect(find.text(option), findsOneWidget);
+      }
 
-    await tester.tap(find.text('Раз в 3 дн.'));
-    await tester.pumpAndSettle();
-    expect(find.text('Раз в 3 дн.'), findsOneWidget);
-    expect(container.read(calendarScheduleCacheProvider), isNot(same(initialCache)));
+      await tester.tap(find.text('Раз в 3 дн.'));
+      await tester.pumpAndSettle();
+      expect(find.text('Раз в 3 дн.'), findsOneWidget);
+      expect(
+        container.read(calendarScheduleCacheProvider),
+        isNot(same(initialCache)),
+      );
 
-    final action = find.text('Настроить автообновление');
-    await tester.ensureVisible(action);
-    await tester.tap(action);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Отключено'));
-    await tester.pumpAndSettle();
-    expect(find.text('Отключено'), findsOneWidget);
-    expect(find.text('Проверить обновления'), findsOneWidget);
+      final action = find.text('Настроить автообновление');
+      await tester.ensureVisible(action);
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Отключено'));
+      await tester.pumpAndSettle();
+      expect(find.text('Отключено'), findsOneWidget);
+      expect(find.text('Проверить обновления'), findsOneWidget);
 
-    await tester.ensureVisible(history);
-    await tester.tap(history);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('По умолчанию'));
-    await tester.pumpAndSettle();
-    expect(find.text('раз в 7 дн.'), findsOneWidget);
-    expect(adapter.seen.map((req) => req.method), everyElement('PUT'));
-    expect(adapter.seen.map((req) => req.uri.path), everyElement('/api/media/m1/auto-refresh'));
-    expect(adapter.seen.map((req) => req.data), [
-      {'intervalDays': 3},
-      {'intervalDays': 0},
-      {'intervalDays': null},
-    ]);
-  });
+      await tester.ensureVisible(history);
+      await tester.tap(history);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('По умолчанию'));
+      await tester.pumpAndSettle();
+      expect(find.text('раз в 7 дн.'), findsOneWidget);
+      expect(adapter.seen.map((req) => req.method), everyElement('PUT'));
+      expect(
+        adapter.seen.map((req) => req.uri.path),
+        everyElement('/api/media/m1/auto-refresh'),
+      );
+      expect(adapter.seen.map((req) => req.data), [
+        {'intervalDays': 3},
+        {'intervalDays': 0},
+        {'intervalDays': null},
+      ]);
+    },
+  );
 
-  testWidgets('hold-to-delete: кнопка в панели, тап-холд гейтится deleteBusy',
-      (tester) async {
+  testWidgets('hold-to-delete: кнопка в панели, тап-холд гейтится deleteBusy', (
+    tester,
+  ) async {
     await pumpSidebar(tester, media: media({}));
 
     expect(find.byIcon(LucideIcons.trash2), findsOneWidget);
     // Полный цикл удержания — в hold_to_delete_test; здесь — присутствие.
   });
 
-  testWidgets('spec-строки: href-ссылка, badges, importSource-префикс',
-      (tester) async {
+  testWidgets('spec-строки: href-ссылка, badges, importSource-префикс', (
+    tester,
+  ) async {
     await pumpSidebar(
       tester,
       media: media({}),
       specRows: const [
         SpecRow(
-            label: 'Источник',
-            value: 'anilist.net',
-            href: 'https://anilist.co/m1'),
+          label: 'Источник',
+          value: 'anilist.net',
+          href: 'https://anilist.co/m1',
+        ),
         SpecRow(label: 'Формат', value: 'MANGA', badges: ['MANGA', 'LONG']),
         SpecRow(label: 'Путь', value: 'media/m1', importSource: 'offline'),
       ],
@@ -458,159 +493,166 @@ void main() {
     expect(find.textContaining('offline'), findsOneWidget);
   });
 
-  testWidgets('характеристики: локализованные жанры без типов медиа и названий',
-      (tester) async {
-    await pumpSidebar(
-      tester,
-      media: media({
-        'genres': ['Аниме', 'Фэнтези', 'Драма', 'Book'],
-        'altTitles': ['Sousou no Frieren', '葬送のフリーレン'],
-      }),
-    );
+  testWidgets(
+    'характеристики: локализованные жанры без типов медиа и названий',
+    (tester) async {
+      await pumpSidebar(
+        tester,
+        media: media({
+          'genres': ['Аниме', 'Фэнтези', 'Драма', 'Book'],
+          'altTitles': ['Sousou no Frieren', '葬送のフリーレン'],
+        }),
+      );
 
-    expect(find.text('Жанры'), findsOneWidget);
-    expect(find.text('Фэнтези'), findsOneWidget);
-    expect(find.text('Драма'), findsOneWidget);
-    expect(find.text('Аниме'), findsNothing);
-    expect(find.text('Book'), findsNothing);
-    expect(find.textContaining('Sousou no Frieren'), findsNothing);
-    expect(find.textContaining('葬送のフリーレン'), findsNothing);
-  });
+      expect(find.text('Жанры'), findsOneWidget);
+      expect(find.text('Фэнтези'), findsOneWidget);
+      expect(find.text('Драма'), findsOneWidget);
+      expect(find.text('Аниме'), findsNothing);
+      expect(find.text('Book'), findsNothing);
+      expect(find.textContaining('Sousou no Frieren'), findsNothing);
+      expect(find.textContaining('葬送のフリーレン'), findsNothing);
+    },
+  );
 
-  testWidgets('voice/reading combobox открывает список при вводе текста и фильтрует опции',
-      (tester) async {
-    await pumpSidebar(
-      tester,
-      media: media({'type': 'book'}),
-    );
+  testWidgets(
+    'voice/reading combobox открывает список при вводе текста и фильтрует опции',
+    (tester) async {
+      await pumpSidebar(tester, media: media({'type': 'book'}));
 
-    final field = find.byType(TextField);
-    expect(field, findsOneWidget);
-    await tester.ensureVisible(field);
-    await tester.pump();
+      final field = find.byType(TextField);
+      expect(field, findsOneWidget);
+      await tester.ensureVisible(field);
+      await tester.pump();
 
-    await tester.enterText(field, 'Аудио');
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+      await tester.enterText(field, 'Аудио');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
 
-    expect(find.text('Аудиокнига'), findsOneWidget);
-    await tester.tap(find.text('Аудиокнига'));
-    await tester.pump();
-    expect(recorder['watchedOnSaved'], isTrue);
-  });
+      expect(find.text('Аудиокнига'), findsOneWidget);
+      await tester.tap(find.text('Аудиокнига'));
+      await tester.pump();
+      expect(recorder['watchedOnSaved'], isTrue);
+    },
+  );
 
-  testWidgets('рейтинг-кнопка с оценкой не проигрывает ScaleTransition-анимацию при наведении',
-      (tester) async {
-    await pumpSidebar(
-      tester,
-      media: media({'score': 9}),
-      scoreValue: 9,
-    );
-    await tester.pumpAndSettle();
+  testWidgets(
+    'рейтинг-кнопка с оценкой не проигрывает ScaleTransition-анимацию при наведении',
+    (tester) async {
+      await pumpSidebar(tester, media: media({'score': 9}), scoreValue: 9);
+      await tester.pumpAndSettle();
 
-    final scaleFinder = find.ancestor(
-      of: find.text('9'),
-      matching: find.byType(ScaleTransition),
-    );
-    expect(tester.widget<ScaleTransition>(scaleFinder).scale.value, 1.0);
+      final scaleFinder = find.ancestor(
+        of: find.text('9'),
+        matching: find.byType(ScaleTransition),
+      );
+      expect(tester.widget<ScaleTransition>(scaleFinder).scale.value, 1.0);
 
-    final gesture =
-        await tester.createGesture(kind: PointerDeviceKind.mouse, pointer: 11);
-    await gesture.addPointer(location: tester.getCenter(find.text('9')));
-    addTearDown(gesture.removePointer);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 30));
+      final gesture = await tester.createGesture(
+        kind: PointerDeviceKind.mouse,
+        pointer: 11,
+      );
+      await gesture.addPointer(location: tester.getCenter(find.text('9')));
+      addTearDown(gesture.removePointer);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 30));
 
-    expect(tester.widget<ScaleTransition>(scaleFinder).scale.value, 1.0);
-  });
+      expect(tester.widget<ScaleTransition>(scaleFinder).scale.value, 1.0);
+    },
+  );
 
-  testWidgets('кнопка удаления в панели сбрасывает прогресс наполнения при отжатии и действия используют TsundokuButton',
-      (tester) async {
-    await pumpSidebar(tester, media: media({}));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'кнопка удаления в панели сбрасывает прогресс наполнения при отжатии и действия используют TsundokuButton',
+    (tester) async {
+      await pumpSidebar(tester, media: media({}));
+      await tester.pumpAndSettle();
 
-    // Кнопка «Обновить метаданные» обёрнута в TsundokuButton (имеет hover-подсветку InkWell)
-    expect(
-      find.ancestor(
-        of: find.text('Обновить метаданные'),
-        matching: find.byType(TsundokuButton),
-      ),
-      findsOneWidget,
-    );
+      // Кнопка «Обновить метаданные» обёрнута в TsundokuButton (имеет hover-подсветку InkWell)
+      expect(
+        find.ancestor(
+          of: find.text('Обновить метаданные'),
+          matching: find.byType(TsundokuButton),
+        ),
+        findsOneWidget,
+      );
 
-    final deleteFinder = find.text('Удалить');
-    await tester.ensureVisible(deleteFinder);
-    await tester.pump();
+      final deleteFinder = find.text('Удалить');
+      await tester.ensureVisible(deleteFinder);
+      await tester.pump();
 
-    final gesture = await tester.startGesture(tester.getCenter(deleteFinder));
-    await tester.pump(const Duration(milliseconds: 450));
+      final gesture = await tester.startGesture(tester.getCenter(deleteFinder));
+      await tester.pump(const Duration(milliseconds: 450));
 
-    final deleteButton = tester.widget<TsundokuButton>(
-      find.ancestor(
-        of: find.text('Удаление…'),
-        matching: find.byType(TsundokuButton),
-      ),
-    );
-    expect(deleteButton.holdProgress, greaterThan(0.2));
+      final deleteButton = tester.widget<TsundokuButton>(
+        find.ancestor(
+          of: find.text('Удаление…'),
+          matching: find.byType(TsundokuButton),
+        ),
+      );
+      expect(deleteButton.holdProgress, greaterThan(0.2));
 
-    await gesture.up();
-    await tester.pump(const Duration(milliseconds: 350));
+      await gesture.up();
+      await tester.pump(const Duration(milliseconds: 350));
 
-    final resetButton = tester.widget<TsundokuButton>(
-      find.ancestor(
-        of: find.text('Удалить'),
-        matching: find.byType(TsundokuButton),
-      ),
-    );
-    expect(resetButton.holdProgress, 0.0);
-    expect(recorder['deleted'], isNull);
-  });
+      final resetButton = tester.widget<TsundokuButton>(
+        find.ancestor(
+          of: find.text('Удалить'),
+          matching: find.byType(TsundokuButton),
+        ),
+      );
+      expect(resetButton.holdProgress, 0.0);
+      expect(recorder['deleted'], isNull);
+    },
+  );
 
-  testWidgets('модалка обложек из 320px сайдбара открывается в полноэкранном overlay без сжатия',
-      (tester) async {
-    await pumpSidebar(
-      tester,
-      sidebarWidth: 320,
-      media: media({
-        'covers': [
-          {
-            'id': 'c1',
-            'thumbUrl': '/media-assets/m1/covers/c1/thumb.webp',
-            'originalUrl': '/media-assets/m1/covers/c1/original.webp',
-            'source': 'AniList',
-            'addedAt': '2024-01-02T00:00:00Z',
-          },
-        ],
-      }),
-    );
+  testWidgets(
+    'модалка обложек из 320px сайдбара открывается в полноэкранном overlay без сжатия',
+    (tester) async {
+      await pumpSidebar(
+        tester,
+        sidebarWidth: 320,
+        media: media({
+          'covers': [
+            {
+              'id': 'c1',
+              'thumbUrl': '/media-assets/m1/covers/c1/thumb.webp',
+              'originalUrl': '/media-assets/m1/covers/c1/original.webp',
+              'source': 'AniList',
+              'addedAt': '2024-01-02T00:00:00Z',
+            },
+          ],
+        }),
+      );
 
-    // Сам DetailSidebar зажат в 320px колонке.
-    expect(tester.getSize(find.byType(DetailSidebar)).width, 320.0);
+      // Сам DetailSidebar зажат в 320px колонке.
+      expect(tester.getSize(find.byType(DetailSidebar)).width, 320.0);
 
-    await tester.tap(find.text('Обложки'));
-    await tester.pump();
-    await tester.pump();
+      await tester.tap(find.text('Обложки'));
+      await tester.pump();
+      await tester.pump();
 
-    expect(find.byType(CoverManagerModal), findsOneWidget);
-    expect(find.text('Управление обложками'), findsOneWidget);
+      expect(find.byType(CoverManagerModal), findsOneWidget);
+      expect(find.text('Управление обложками'), findsOneWidget);
 
-    // Оверлей модалки занимает весь viewport (1440x900), а панель шире 320px сайдбара.
-    final modalRect = tester.getRect(find.byType(TsundokuModal));
-    expect(modalRect, const Rect.fromLTWH(0, 0, 1440, 900));
+      // Оверлей модалки занимает весь viewport (1440x900), а панель шире 320px сайдбара.
+      final modalRect = tester.getRect(find.byType(TsundokuModal));
+      expect(modalRect, const Rect.fromLTWH(0, 0, 1440, 900));
 
-    final dialogSize = tester.getSize(
-      find.ancestor(
-        of: find.text('Управление обложками'),
-        matching: find.byType(Material),
-      ).first,
-    );
-    expect(dialogSize.width, 1024.0);
+      final dialogSize = tester.getSize(
+        find
+            .ancestor(
+              of: find.text('Управление обложками'),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(dialogSize.width, 1024.0);
 
-    // Закрытие убирает модалку из overlay.
-    await tester.tap(find.byIcon(LucideIcons.x));
-    await tester.pump();
-    await tester.pump();
+      // Закрытие убирает модалку из overlay.
+      await tester.tap(find.byIcon(LucideIcons.x));
+      await tester.pump();
+      await tester.pump();
 
-    expect(find.byType(CoverManagerModal), findsNothing);
-  });
+      expect(find.byType(CoverManagerModal), findsNothing);
+    },
+  );
 }

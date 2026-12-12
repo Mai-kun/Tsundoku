@@ -11,21 +11,25 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  testWidgets('рендер: 3 строки, ширины 88/72/56%, строки вне семантики',
-      (tester) async {
+  testWidgets('рендер: 3 строки, ширины 88/72/56%, строки вне семантики', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(ProviderScope(
-      child: const MaterialApp(
-        home: Material(child: SyncRowsSkeleton(label: 'Синхронизация…')),
+    await tester.pumpWidget(
+      ProviderScope(
+        child: const MaterialApp(
+          home: Material(child: SyncRowsSkeleton(label: 'Синхронизация…')),
+        ),
       ),
-    ));
+    );
     await tester.pump();
 
     // Основные блоки первой строки: w-2/5 (40%).
-    final subLines = find.byWidgetPredicate((w) =>
-        w is FractionallySizedBox && w.widthFactor == 0.4);
+    final subLines = find.byWidgetPredicate(
+      (w) => w is FractionallySizedBox && w.widthFactor == 0.4,
+    );
     expect(subLines, findsNWidgets(3)); // по одной на строку
 
     // Главные линии: 88/72/56%.
@@ -38,7 +42,8 @@ void main() {
 
     // Скринридер-статус (role=status) — Semantics с label.
     final status = find.byWidgetPredicate(
-        (w) => w is Semantics && w.properties.label == 'Синхронизация…');
+      (w) => w is Semantics && w.properties.label == 'Синхронизация…',
+    );
     expect(status, findsOneWidget);
   });
 }

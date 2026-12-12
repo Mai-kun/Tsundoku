@@ -93,7 +93,9 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
 
   void _scheduleProgress(int delta) {
     final next = clampProgress(
-        _currentEpisode + delta, widget.season.totalEpisodes);
+      _currentEpisode + delta,
+      widget.season.totalEpisodes,
+    );
     if (next == _currentEpisode) return;
 
     _pendingSnapshot ??= _committedEpisode;
@@ -139,11 +141,7 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
                 ),
               ),
               child: Center(
-                child: Icon(
-                  LucideIcons.image,
-                  size: 24,
-                  color: th.textMuted,
-                ),
+                child: Icon(LucideIcons.image, size: 24, color: th.textMuted),
               ),
             ),
     );
@@ -178,7 +176,10 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
               children: [
                 Expanded(
                   child: Text(
-                    t.card.episodes(current: _currentEpisode, total: season.totalEpisodes),
+                    t.card.episodes(
+                      current: _currentEpisode,
+                      total: season.totalEpisodes,
+                    ),
                     style: TextStyle(
                       fontSize: 12, // text-xs
                       color: th.textMuted, // text-muted
@@ -251,8 +252,9 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
             icon: LucideIcons.minus,
             label: t.card.decrement,
             th: th,
-            borderRadius:
-                const BorderRadius.horizontal(left: Radius.circular(6)),
+            borderRadius: const BorderRadius.horizontal(
+              left: Radius.circular(6),
+            ),
             onTap: () => _scheduleProgress(-1),
           ),
           ConstrainedBox(
@@ -276,8 +278,9 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
             icon: LucideIcons.plus,
             label: t.card.increment,
             th: th,
-            borderRadius:
-                const BorderRadius.horizontal(right: Radius.circular(6)),
+            borderRadius: const BorderRadius.horizontal(
+              right: Radius.circular(6),
+            ),
             onTap: () => _scheduleProgress(1),
           ),
         ],
@@ -361,14 +364,18 @@ class _StepperButtonState extends State<_StepperButton> {
             decoration: BoxDecoration(
               borderRadius: widget.borderRadius,
               color: _hovered
-                  ? widget.th.bgSurface // hover:bg-panel
+                  ? widget
+                        .th
+                        .bgSurface // hover:bg-panel
                   : Colors.transparent,
             ),
             child: Icon(
               widget.icon,
               size: 15,
               color: _hovered
-                  ? widget.th.textPrimary // hover:text-ink
+                  ? widget
+                        .th
+                        .textPrimary // hover:text-ink
                   : widget.th.textMuted, // text-muted
             ),
           ),

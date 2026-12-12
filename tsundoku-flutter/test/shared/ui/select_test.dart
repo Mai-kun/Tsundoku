@@ -9,24 +9,26 @@ void main() {
     String selected = 'newest',
     bool disabled = false,
   }) async {
-    await tester.pumpWidget(MaterialApp(
-      home: Material(
-        child: Center(
-          child: TsundokuSelect<String>(
-            id: 'sort',
-            options: const [
-              PopoverOption(value: 'newest', label: 'Newest'),
-              PopoverOption(value: 'oldest', label: 'Oldest'),
-              PopoverOption(value: 'rating', label: 'Rating'),
-            ],
-            value: selected,
-            onChange: (_) {},
-            placeholder: 'Sort…',
-            disabled: disabled,
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Material(
+          child: Center(
+            child: TsundokuSelect<String>(
+              id: 'sort',
+              options: const [
+                PopoverOption(value: 'newest', label: 'Newest'),
+                PopoverOption(value: 'oldest', label: 'Oldest'),
+                PopoverOption(value: 'rating', label: 'Rating'),
+              ],
+              value: selected,
+              onChange: (_) {},
+              placeholder: 'Sort…',
+              disabled: disabled,
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
   }
 
@@ -37,21 +39,21 @@ void main() {
   });
 
   testWidgets('пустой value → placeholder', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: Material(
-        child: Center(
-          child: TsundokuSelect<String>(
-            id: 'sort',
-            options: const [
-              PopoverOption(value: 'newest', label: 'Newest'),
-            ],
-            value: 'unknown-value',
-            onChange: (_) {},
-            placeholder: 'Sort…',
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Material(
+          child: Center(
+            child: TsundokuSelect<String>(
+              id: 'sort',
+              options: const [PopoverOption(value: 'newest', label: 'Newest')],
+              value: 'unknown-value',
+              onChange: (_) {},
+              placeholder: 'Sort…',
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     expect(find.text('Sort…'), findsOneWidget);
   });

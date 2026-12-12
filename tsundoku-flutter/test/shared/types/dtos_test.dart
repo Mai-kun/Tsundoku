@@ -157,9 +157,16 @@ void main() {
       expect(json['type'], 'manga');
       final volumes = json['volumes'] as List<Map<String, dynamic>>;
       expect(volumes.single, {
-        'volumeNumber': 1, 'title': 'Том 1', 'coverUrl': null,
-        'totalPages': 224, 'currentPage': 0, 'totalChapters': 8,
-        'currentChapter': 0, 'status': 0, 'score': null, 'notes': null,
+        'volumeNumber': 1,
+        'title': 'Том 1',
+        'coverUrl': null,
+        'totalPages': 224,
+        'currentPage': 0,
+        'totalChapters': 8,
+        'currentChapter': 0,
+        'status': 0,
+        'score': null,
+        'notes': null,
         'releaseDate': null,
       });
     });
@@ -376,21 +383,31 @@ void main() {
         smartQueryJson: null,
       );
       expect(p.toJson(), {
-        'name': '2026 backlog', 'description': null, 'icon': '📚',
-        'color': '#473bb8', 'smartQueryJson': null,
+        'name': '2026 backlog',
+        'description': null,
+        'icon': '📚',
+        'color': '#473bb8',
+        'smartQueryJson': null,
       });
     });
 
-    test('SmartListQuery can clear filters and compares deserialized values', () {
-      const query = SmartListQuery(categories: ['Book'], minScore: 8, limit: 50);
-      final cleared = query.copyWith(categories: null, minScore: null);
-      expect(cleared.categories, isNull);
-      expect(cleared.minScore, isNull);
-      expect(cleared.limit, 50);
-      final copy = SmartListQuery.fromJson(query.toJson());
-      expect(copy, query);
-      expect(copy.hashCode, query.hashCode);
-    });
+    test(
+      'SmartListQuery can clear filters and compares deserialized values',
+      () {
+        const query = SmartListQuery(
+          categories: ['Book'],
+          minScore: 8,
+          limit: 50,
+        );
+        final cleared = query.copyWith(categories: null, minScore: null);
+        expect(cleared.categories, isNull);
+        expect(cleared.minScore, isNull);
+        expect(cleared.limit, 50);
+        final copy = SmartListQuery.fromJson(query.toJson());
+        expect(copy, query);
+        expect(copy.hashCode, query.hashCode);
+      },
+    );
 
     test('SmartListQuery toJson полный', () {
       const q = SmartListQuery(
@@ -465,15 +482,22 @@ void main() {
         'status': 1,
         'steamLastPlayedAt': '2025-03-01T00:00:00Z',
       });
-      expect(item.copyWith(status: 2).toJson()['steamLastPlayedAt'],
-          '2025-03-01T00:00:00Z');
+      expect(
+        item.copyWith(status: 2).toJson()['steamLastPlayedAt'],
+        '2025-03-01T00:00:00Z',
+      );
     });
 
     test('ImportResultDto парсится', () {
       final r = ImportResultDto.fromJson({
-        'totalFound': 50, 'importedCount': 48, 'skippedDuplicates': 2,
-        'targetListId': 'l1', 'targetListName': 'Backlog',
-        'skippedTitles': ['Dup 1'], 'dumpUrl': null, 'dumpFileName': null,
+        'totalFound': 50,
+        'importedCount': 48,
+        'skippedDuplicates': 2,
+        'targetListId': 'l1',
+        'targetListName': 'Backlog',
+        'skippedTitles': ['Dup 1'],
+        'dumpUrl': null,
+        'dumpFileName': null,
       });
       expect(r.importedCount, 48);
       expect(r.skippedTitles, ['Dup 1']);
@@ -483,24 +507,54 @@ void main() {
   group('Read-only DTO', () {
     test('PendingMatchItemDto с candidates и duplicate', () {
       final p = PendingMatchItemDto.fromJson({
-        'id': 'pm1', 'title': 'Монстер', 'romajiTitle': null,
-        'originalTitle': 'モンスター', 'altTitles': ['Monster'],
-        'type': 'manga', 'isAnime': null, 'releaseYear': 1994,
-        'author': 'Урасава', 'currentProgress': 10, 'totalCount': null,
-        'countryOfOrigin': 'JP', 'mangaFormat': null,
+        'id': 'pm1',
+        'title': 'Монстер',
+        'romajiTitle': null,
+        'originalTitle': 'モンスター',
+        'altTitles': ['Monster'],
+        'type': 'manga',
+        'isAnime': null,
+        'releaseYear': 1994,
+        'author': 'Урасава',
+        'currentProgress': 10,
+        'totalCount': null,
+        'countryOfOrigin': 'JP',
+        'mangaFormat': null,
         'candidates': [
           {
-            'externalId': 'c1', 'externalSource': 'MangaLib', 'title': 'Monster',
-            'originalTitle': null, 'romajiTitle': null, 'coverUrl': null,
-            'description': null, 'trailerVideoId': null, 'releaseYear': null,
-            'releaseDate': null, 'endDate': null, 'releaseStatus': null,
-            'format': null, 'runtimeMinutes': null, 'type': 'manga',
-            'author': null, 'studio': null, 'isbn': null, 'covers': null,
-            'totalCount': 18, 'chapters': null, 'volumes': null,
-            'mangaFormat': null, 'countryOfOrigin': null, 'platform': null,
-            'rating': null, 'ratingVotes': null, 'ratings': null,
-            'episodes': null, 'genres': null, 'tags': null, 'synonyms': null,
-          }
+            'externalId': 'c1',
+            'externalSource': 'MangaLib',
+            'title': 'Monster',
+            'originalTitle': null,
+            'romajiTitle': null,
+            'coverUrl': null,
+            'description': null,
+            'trailerVideoId': null,
+            'releaseYear': null,
+            'releaseDate': null,
+            'endDate': null,
+            'releaseStatus': null,
+            'format': null,
+            'runtimeMinutes': null,
+            'type': 'manga',
+            'author': null,
+            'studio': null,
+            'isbn': null,
+            'covers': null,
+            'totalCount': 18,
+            'chapters': null,
+            'volumes': null,
+            'mangaFormat': null,
+            'countryOfOrigin': null,
+            'platform': null,
+            'rating': null,
+            'ratingVotes': null,
+            'ratings': null,
+            'episodes': null,
+            'genres': null,
+            'tags': null,
+            'synonyms': null,
+          },
         ],
         'duplicate': null,
       });
@@ -510,7 +564,9 @@ void main() {
 
     test('PendingMatchItemDto: duplicate-conflict ветка', () {
       final p = PendingMatchItemDto.fromJson({
-        'id': 'pm2', 'title': 'Dupe', 'type': 'game',
+        'id': 'pm2',
+        'title': 'Dupe',
+        'type': 'game',
         'candidates': <Map<String, dynamic>>[],
         'duplicate': {
           'conflictType': 'exact',
@@ -527,18 +583,30 @@ void main() {
 
     test('CustomListSummary и CustomListDetail', () {
       final s = CustomListSummary.fromJson({
-        'id': 'l1', 'name': 'Done 2026', 'description': null, 'icon': null,
-        'color': null, 'itemsCount': 12, 'updatedAt': '2026-11-01T00:00:00Z',
-        'previewCovers': ['a.jpg', null], 'isSmart': false,
+        'id': 'l1',
+        'name': 'Done 2026',
+        'description': null,
+        'icon': null,
+        'color': null,
+        'itemsCount': 12,
+        'updatedAt': '2026-11-01T00:00:00Z',
+        'previewCovers': ['a.jpg', null],
+        'isSmart': false,
         'smartQueryJson': null,
       });
       expect(s.previewCovers, ['a.jpg', null]);
       expect(s.itemsCount, 12);
 
       final d = CustomListDetail.fromJson({
-        'id': 'l1', 'name': 'Done 2026', 'description': null, 'icon': null,
-        'color': null, 'createdAt': '2026-01-01T00:00:00Z', 'items': [],
-        'isSmart': true, 'smartQueryJson': '{"minScore":8}',
+        'id': 'l1',
+        'name': 'Done 2026',
+        'description': null,
+        'icon': null,
+        'color': null,
+        'createdAt': '2026-01-01T00:00:00Z',
+        'items': [],
+        'isSmart': true,
+        'smartQueryJson': '{"minScore":8}',
       });
       expect(d.items, isEmpty);
       expect(d.isSmart, isTrue);
@@ -546,10 +614,17 @@ void main() {
 
     test('SourceInfo со isProxied', () {
       final s = SourceInfo.fromJson({
-        'id': 'steam', 'name': 'Steam', 'description': 'Games',
-        'mediaTypes': ['game'], 'requiresApiKey': false,
-        'optionalApiKey': true, 'isConfigured': true, 'hasKey': false,
-        'maskedKey': null, 'isEnabled': true, 'isScraper': false,
+        'id': 'steam',
+        'name': 'Steam',
+        'description': 'Games',
+        'mediaTypes': ['game'],
+        'requiresApiKey': false,
+        'optionalApiKey': true,
+        'isConfigured': true,
+        'hasKey': false,
+        'maskedKey': null,
+        'isEnabled': true,
+        'isScraper': false,
         'isProxied': true,
       });
       expect(s.optionalApiKey, isTrue);
@@ -558,23 +633,42 @@ void main() {
 
     test('Calendar DTO: kind по wire, unknown → ArgumentError', () {
       final item = CalendarItemDto.fromJson({
-        'mediaId': 'm1', 'title': 'Ongoing', 'type': 'tvshow',
-        'coverUrl': null, 'currentProgress': 3, 'totalCount': 12,
-        'kind': 'auto_refresh', 'details': null, 'episodeNumber': null,
-        'seasonNumber': 2, 'isAnime': true,
+        'mediaId': 'm1',
+        'title': 'Ongoing',
+        'type': 'tvshow',
+        'coverUrl': null,
+        'currentProgress': 3,
+        'totalCount': 12,
+        'kind': 'auto_refresh',
+        'details': null,
+        'episodeNumber': null,
+        'seasonNumber': 2,
+        'isAnime': true,
       });
       expect(item.kind, CalendarEventKind.autoRefresh);
 
       final day = CalendarDayDto.fromJson({
-        'date': '2026-11-25', 'items': [
-          {'mediaId': 'm2', 'title': 'Air', 'type': 'manga', 'coverUrl': null,
-           'currentProgress': null, 'totalCount': null, 'kind': 'air_date',
-           'details': null, 'episodeNumber': 5, 'seasonNumber': null,
-           'isAnime': null},
+        'date': '2026-11-25',
+        'items': [
+          {
+            'mediaId': 'm2',
+            'title': 'Air',
+            'type': 'manga',
+            'coverUrl': null,
+            'currentProgress': null,
+            'totalCount': null,
+            'kind': 'air_date',
+            'details': null,
+            'episodeNumber': 5,
+            'seasonNumber': null,
+            'isAnime': null,
+          },
         ],
       });
       final schedule = CalendarScheduleDto.fromJson({
-        'from': '2026-11-20', 'to': '2026-12-20', 'days': [
+        'from': '2026-11-20',
+        'to': '2026-12-20',
+        'days': [
           {'date': '2026-11-25', 'items': []},
         ],
       });
@@ -583,9 +677,16 @@ void main() {
 
       expect(
         () => CalendarItemDto.fromJson({
-          'mediaId': 'm3', 'title': 'x', 'type': 'book', 'coverUrl': null,
-          'currentProgress': null, 'totalCount': null, 'kind': 'party',
-          'details': null, 'episodeNumber': null, 'seasonNumber': null,
+          'mediaId': 'm3',
+          'title': 'x',
+          'type': 'book',
+          'coverUrl': null,
+          'currentProgress': null,
+          'totalCount': null,
+          'kind': 'party',
+          'details': null,
+          'episodeNumber': null,
+          'seasonNumber': null,
         }),
         throwsArgumentError,
       );
@@ -593,10 +694,18 @@ void main() {
 
     test('BacklogDeadlineDto (air_date-ветка)', () {
       final b = BacklogDeadlineDto.fromJson({
-        'mediaId': 'm1', 'title': 'Ongoing', 'type': 'tvshow',
-        'coverUrl': null, 'kind': 'air_date', 'deadlineDate': '2026-12-01',
-        'daysLeft': 10, 'episodeNumber': 8, 'seasonNumber': 3,
-        'behindCount': 4, 'blockerTitle': null, 'blockerProgress': null,
+        'mediaId': 'm1',
+        'title': 'Ongoing',
+        'type': 'tvshow',
+        'coverUrl': null,
+        'kind': 'air_date',
+        'deadlineDate': '2026-12-01',
+        'daysLeft': 10,
+        'episodeNumber': 8,
+        'seasonNumber': 3,
+        'behindCount': 4,
+        'blockerTitle': null,
+        'blockerProgress': null,
         'blockerTotalCount': null,
       });
       expect(b.kind, CalendarEventKind.airDate);
@@ -606,17 +715,29 @@ void main() {
 
     test('GoalDto и CreateGoalPayload', () {
       final g = GoalDto.fromJson({
-        'id': 'g1', 'title': '50 книг', 'description': null, 'icon': '📚',
-        'year': 2026, 'targetCount': 50, 'currentCount': 12,
-        'isCompleted': false, 'category': 'book', 'smartQueryJson': null,
+        'id': 'g1',
+        'title': '50 книг',
+        'description': null,
+        'icon': '📚',
+        'year': 2026,
+        'targetCount': 50,
+        'currentCount': 12,
+        'isCompleted': false,
+        'category': 'book',
+        'smartQueryJson': null,
         'completedItems': [],
       });
       expect(g.year, 2026);
       expect(g.category, 'book');
 
       const cg = CreateGoalPayload(
-        title: '50 книг', description: null, icon: null, year: 2027,
-        targetCount: 50, category: null, smartQueryJson: null,
+        title: '50 книг',
+        description: null,
+        icon: null,
+        year: 2027,
+        targetCount: 50,
+        category: null,
+        smartQueryJson: null,
       );
       expect(cg.toJson()['year'], 2027);
       expect(cg.toJson()['targetCount'], 50);
@@ -624,26 +745,36 @@ void main() {
 
     test('ApiTokenSummary / CreateApiTokenResponse / ConnectionTestResult / ApiRateLimitStatus', () {
       final t = ApiTokenSummary.fromJson({
-        'id': 't1', 'name': 'CLI', 'tokenPrefix': 'tsd_ab12',
-        'createdAt': '2026-11-01T00:00:00Z', 'lastUsedAt': null,
+        'id': 't1',
+        'name': 'CLI',
+        'tokenPrefix': 'tsd_ab12',
+        'createdAt': '2026-11-01T00:00:00Z',
+        'lastUsedAt': null,
         'expiresAt': null,
       });
       expect(t.tokenPrefix, 'tsd_ab12');
 
       final ct = CreateApiTokenResponse.fromJson({
-        'id': 't1', 'name': 'CLI', 'tokenPrefix': 'tsd_ab12',
+        'id': 't1',
+        'name': 'CLI',
+        'tokenPrefix': 'tsd_ab12',
         'rawToken': 'tsd_secret',
       });
       expect(ct.rawToken, 'tsd_secret');
 
       final conn = ConnectionTestResult.fromJson({
-        'success': true, 'latencyMs': 45, 'message': 'ok',
+        'success': true,
+        'latencyMs': 45,
+        'message': 'ok',
       });
       expect(conn.latencyMs, 45);
 
       final rl = ApiRateLimitStatus.fromJson({
-        'provider': 'AniList', 'remaining': 25, 'limit': 90,
-        'resetSecondsRemaining': 60, 'updatedAt': '2026-11-21T00:00:00Z',
+        'provider': 'AniList',
+        'remaining': 25,
+        'limit': 90,
+        'resetSecondsRemaining': 60,
+        'updatedAt': '2026-11-21T00:00:00Z',
       });
       expect(rl.remaining, 25);
     });

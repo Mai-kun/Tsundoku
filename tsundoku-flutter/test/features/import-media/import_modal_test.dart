@@ -13,13 +13,16 @@ import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 class _StubAdapter implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     return ResponseBody.fromString(
       jsonEncode(<String, dynamic>{}),
       200,
-      headers: {Headers.contentTypeHeader: ['application/json']},
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
     );
   }
 
@@ -36,9 +39,7 @@ Widget _buildSubject({
 }) {
   final dio = Dio()..httpClientAdapter = _StubAdapter();
   return ProviderScope(
-    overrides: [
-      apiClientProvider.overrideWithValue(TsundokuApi(dio)),
-    ],
+    overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
     child: MaterialApp(
       theme: buildTsundokuTheme(),
       home: Scaffold(
@@ -62,13 +63,13 @@ void main() {
     expect(find.text('Импорт медиатеки'), findsNothing);
   });
 
-  testWidgets('renders default modal header and close button when open',
-      (tester) async {
+  testWidgets('renders default modal header and close button when open', (
+    tester,
+  ) async {
     var closed = false;
-    await tester.pumpWidget(_buildSubject(
-      isOpen: true,
-      onClose: () => closed = true,
-    ));
+    await tester.pumpWidget(
+      _buildSubject(isOpen: true, onClose: () => closed = true),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Импорт медиатеки'), findsOneWidget);
@@ -80,42 +81,47 @@ void main() {
     expect(closed, isTrue);
   });
 
-  testWidgets('renders custom panel via panelBuilder and forwards callbacks',
-      (tester) async {
+  testWidgets('renders custom panel via panelBuilder and forwards callbacks', (
+    tester,
+  ) async {
     var completed = false;
     String? navigatedList;
     var closed = false;
 
-    await tester.pumpWidget(_buildSubject(
-      isOpen: true,
-      onClose: () => closed = true,
-      onImportCompleted: () => completed = true,
-      onNavigateToList: (id) => navigatedList = id,
-      panelBuilder: (context, {
-        required onImportCompleted,
-        required onClose,
-        onNavigateToList,
-        bool showCloseButton = false,
-      }) {
-        return Column(
-          children: [
-            const Text('Custom Import Panel'),
-            ElevatedButton(
-              onPressed: onImportCompleted,
-              child: const Text('Complete Import'),
-            ),
-            ElevatedButton(
-              onPressed: () => onNavigateToList?.call('list-99'),
-              child: const Text('Go To List'),
-            ),
-            ElevatedButton(
-              onPressed: onClose,
-              child: const Text('Close Modal'),
-            ),
-          ],
-        );
-      },
-    ));
+    await tester.pumpWidget(
+      _buildSubject(
+        isOpen: true,
+        onClose: () => closed = true,
+        onImportCompleted: () => completed = true,
+        onNavigateToList: (id) => navigatedList = id,
+        panelBuilder:
+            (
+              context, {
+              required onImportCompleted,
+              required onClose,
+              onNavigateToList,
+              bool showCloseButton = false,
+            }) {
+              return Column(
+                children: [
+                  const Text('Custom Import Panel'),
+                  ElevatedButton(
+                    onPressed: onImportCompleted,
+                    child: const Text('Complete Import'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () => onNavigateToList?.call('list-99'),
+                    child: const Text('Go To List'),
+                  ),
+                  ElevatedButton(
+                    onPressed: onClose,
+                    child: const Text('Close Modal'),
+                  ),
+                ],
+              );
+            },
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Custom Import Panel'), findsOneWidget);

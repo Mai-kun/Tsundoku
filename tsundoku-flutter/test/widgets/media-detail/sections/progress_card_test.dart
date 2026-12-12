@@ -29,31 +29,33 @@ void main() {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        home: Material(
-          child: SingleChildScrollView(
-            child: ProgressCard(
-            label: label,
-            value: value,
-            total: total,
-            percent: percent,
-            unitShort: unitShort,
-            doneLabel: 'Просмотрено',
-            remainLabel: 'Осталось смотреть',
-            minsPerUnit: minsPerUnit,
-            paceOptions: paceOptions,
-            startHint: 'Отметьте первый шаг',
-            finishedAt: finishedAt,
-            accent: ProgressAccent.theme,
-            error: error,
-            onStep: onStep ?? (_) {},
-            onCounterChange: onCounterChange,
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Material(
+            child: SingleChildScrollView(
+              child: ProgressCard(
+                label: label,
+                value: value,
+                total: total,
+                percent: percent,
+                unitShort: unitShort,
+                doneLabel: 'Просмотрено',
+                remainLabel: 'Осталось смотреть',
+                minsPerUnit: minsPerUnit,
+                paceOptions: paceOptions,
+                startHint: 'Отметьте первый шаг',
+                finishedAt: finishedAt,
+                accent: ProgressAccent.theme,
+                error: error,
+                onStep: onStep ?? (_) {},
+                onCounterChange: onCounterChange,
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pump();
   }
@@ -67,8 +69,9 @@ void main() {
     expect(find.text('50%'), findsOneWidget); // центр кольца
   });
 
-  testWidgets('счётчик меняет размер только при изменении прогресса',
-      (tester) async {
+  testWidgets('счётчик меняет размер только при изменении прогресса', (
+    tester,
+  ) async {
     await pumpCard(tester, value: 6, total: 12);
     final initialHeight = tester.getRect(find.text('6')).height;
     await tester.pumpAndSettle();
@@ -95,14 +98,11 @@ void main() {
     expect(stepped, 1);
   });
 
-  testWidgets('бегущая карточка: +1/+5 → onStep; − disabled на нуле', (tester) async {
+  testWidgets('бегущая карточка: +1/+5 → onStep; − disabled на нуле', (
+    tester,
+  ) async {
     final steps = <int>[];
-    await pumpCard(
-      tester,
-      value: 6,
-      total: 12,
-      onStep: steps.add,
-    );
+    await pumpCard(tester, value: 6, total: 12, onStep: steps.add);
 
     expect(find.text('+1'), findsOneWidget);
     expect(find.text('+5'), findsOneWidget); // 12-6>=5
@@ -121,8 +121,9 @@ void main() {
     expect(find.text('+1'), findsOneWidget);
   });
 
-  testWidgets('ручной ввод: тап по счётчику → поле → value клампится к total',
-      (tester) async {
+  testWidgets('ручной ввод: тап по счётчику → поле → value клампится к total', (
+    tester,
+  ) async {
     int? changed;
     await pumpCard(
       tester,
@@ -146,8 +147,9 @@ void main() {
     expect(find.byType(TextField), findsNothing);
   });
 
-  testWidgets('тап по бару: позиция → значение (onCounterChange)',
-      (tester) async {
+  testWidgets('тап по бару: позиция → значение (onCounterChange)', (
+    tester,
+  ) async {
     int? changed;
     await pumpCard(
       tester,
@@ -169,27 +171,31 @@ void main() {
     expect(changed, 7);
   });
 
-  testWidgets('сегменты при total ≤ 36; непрерывный бар при больших',
-      (tester) async {
+  testWidgets('сегменты при total ≤ 36; непрерывный бар при больших', (
+    tester,
+  ) async {
     await pumpCard(tester, value: 3, total: 10, percent: 30);
     // 10 сегментов-контейнеров с rounded-[3px].
-    final segments = find.byWidgetPredicate((w) =>
-        w is Container &&
-        w.decoration is BoxDecoration &&
-        (w.decoration as BoxDecoration).borderRadius ==
-            BorderRadius.circular(3));
+    final segments = find.byWidgetPredicate(
+      (w) =>
+          w is Container &&
+          w.decoration is BoxDecoration &&
+          (w.decoration as BoxDecoration).borderRadius ==
+              BorderRadius.circular(3),
+    );
     expect(segments, findsNWidgets(10));
 
     await pumpCard(tester, value: 300, total: 500, percent: 60);
     // Непрерывный бар: один ClipRRect с rounded-full.
-    final continuous = find.byWidgetPredicate((w) =>
-        w is ClipRRect &&
-        w.borderRadius == BorderRadius.circular(999));
+    final continuous = find.byWidgetPredicate(
+      (w) => w is ClipRRect && w.borderRadius == BorderRadius.circular(999),
+    );
     expect(continuous, findsOneWidget);
   });
 
-  testWidgets('completed: бейдж «Выполнено», блок «Всего», finishedOn',
-      (tester) async {
+  testWidgets('completed: бейдж «Выполнено», блок «Всего», finishedOn', (
+    tester,
+  ) async {
     await pumpCard(
       tester,
       value: 12,
@@ -199,7 +205,10 @@ void main() {
       finishedAt: '2024-04-06T00:00:00Z',
     );
 
-    expect(find.textContaining('Завершено'), findsOneWidget); // progress.completedBadge
+    expect(
+      find.textContaining('Завершено'),
+      findsOneWidget,
+    ); // progress.completedBadge
     expect(find.text('ВСЕГО'), findsOneWidget); // totalTimeLabel uppercase
     expect(find.textContaining('4 ч 48 мин'), findsOneWidget); // 12*24=288мин
     expect(find.text('Дата окончания'), findsOneWidget);
@@ -211,7 +220,9 @@ void main() {
     expect(find.text('Произошла непредвиденная ошибка.'), findsOneWidget);
   });
 
-  testWidgets('pace-чипы: выбор темпа меняет оценку завершения', (tester) async {
+  testWidgets('pace-чипы: выбор темпа меняет оценку завершения', (
+    tester,
+  ) async {
     await pumpCard(
       tester,
       value: 2, // isEmpty → startHint, pace-блок только при value > 0
@@ -227,7 +238,7 @@ void main() {
     expect(find.text('3'), findsOneWidget);
     expect(find.text('1'), findsOneWidget);
     expect(find.text('2'), findsNWidgets(2));
-    
+
     // Оценка при темпе 1: 10 дней → caption finishAt присутствует.
     expect(find.textContaining('закончите'), findsOneWidget);
 
@@ -235,27 +246,35 @@ void main() {
     final chip1Rect = tester.getRect(find.text('1'));
     final chip3Rect = tester.getRect(find.text('3'));
     expect(chip1Rect.width, lessThan(60));
-    expect((chip1Rect.center.dy - chip3Rect.center.dy).abs(), lessThanOrEqualTo(1.0));
+    expect(
+      (chip1Rect.center.dy - chip3Rect.center.dy).abs(),
+      lessThanOrEqualTo(1.0),
+    );
   });
 
-  testWidgets('сегментированный бар (total <= 36) скрывает 4 точки вех, длинный бар показывает их',
-      (tester) async {
-    final milestoneDots = find.byWidgetPredicate((w) =>
-        w is Container &&
-        w.constraints?.maxWidth == 6 &&
-        w.constraints?.maxHeight == 6 &&
-        w.decoration is BoxDecoration &&
-        (w.decoration as BoxDecoration).shape == BoxShape.circle);
+  testWidgets(
+    'сегментированный бар (total <= 36) скрывает 4 точки вех, длинный бар показывает их',
+    (tester) async {
+      final milestoneDots = find.byWidgetPredicate(
+        (w) =>
+            w is Container &&
+            w.constraints?.maxWidth == 6 &&
+            w.constraints?.maxHeight == 6 &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).shape == BoxShape.circle,
+      );
 
-    await pumpCard(tester, value: 3, total: 12, percent: 25);
-    expect(milestoneDots, findsNothing);
+      await pumpCard(tester, value: 3, total: 12, percent: 25);
+      expect(milestoneDots, findsNothing);
 
-    await pumpCard(tester, value: 50, total: 100, percent: 50);
-    expect(milestoneDots, findsNWidgets(4));
-  });
+      await pumpCard(tester, value: 50, total: 100, percent: 50);
+      expect(milestoneDots, findsNWidgets(4));
+    },
+  );
 
-  testWidgets('видимая подпись -1 на кнопке уменьшения и шаг -1',
-      (tester) async {
+  testWidgets('видимая подпись -1 на кнопке уменьшения и шаг -1', (
+    tester,
+  ) async {
     final steps = <int>[];
     await pumpCard(tester, value: 6, total: 12, onStep: steps.add);
 

@@ -22,7 +22,8 @@ class EmbeddedTrailerPlayer extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<EmbeddedTrailerPlayer> createState() => _EmbeddedTrailerPlayerState();
+  ConsumerState<EmbeddedTrailerPlayer> createState() =>
+      _EmbeddedTrailerPlayerState();
 }
 
 class _EmbeddedTrailerPlayerState extends ConsumerState<EmbeddedTrailerPlayer> {
@@ -40,7 +41,10 @@ class _EmbeddedTrailerPlayerState extends ConsumerState<EmbeddedTrailerPlayer> {
       final iframe =
           web.document.createElement('iframe') as web.HTMLIFrameElement;
       iframe.src = embedUrl;
-      iframe.title = ref.read(tProvider).common.trailerFrameTitle(title: widget.title);
+      iframe.title = ref
+          .read(tProvider)
+          .common
+          .trailerFrameTitle(title: widget.title);
       iframe.style.border = '0';
       iframe.style.width = '100%';
       iframe.style.height = '100%';

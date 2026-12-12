@@ -34,14 +34,14 @@ enum SortCriterion {
   }
 
   SortBy toSortBy() => switch (this) {
-        SortCriterion.completedAt => SortBy.completedAt,
-        SortCriterion.activityDate => SortBy.activityDate,
-        SortCriterion.title => SortBy.title,
-        SortCriterion.userRating => SortBy.score,
-        SortCriterion.releaseYear => SortBy.releaseYear,
-        SortCriterion.createdAt => SortBy.createdAt,
-        SortCriterion.progress => SortBy.progress,
-      };
+    SortCriterion.completedAt => SortBy.completedAt,
+    SortCriterion.activityDate => SortBy.activityDate,
+    SortCriterion.title => SortBy.title,
+    SortCriterion.userRating => SortBy.score,
+    SortCriterion.releaseYear => SortBy.releaseYear,
+    SortCriterion.createdAt => SortBy.createdAt,
+    SortCriterion.progress => SortBy.progress,
+  };
 }
 
 /// A single priority in the library sort order.
@@ -61,18 +61,17 @@ class SortRule {
     SortCriterion? criterion,
     bool? enabled,
     SortOrder? direction,
-  }) =>
-      SortRule(
-        criterion: criterion ?? this.criterion,
-        enabled: enabled ?? this.enabled,
-        direction: direction ?? this.direction,
-      );
+  }) => SortRule(
+    criterion: criterion ?? this.criterion,
+    enabled: enabled ?? this.enabled,
+    direction: direction ?? this.direction,
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'criterion': criterion.wire,
-        'enabled': enabled,
-        'direction': direction.wire,
-      };
+    'criterion': criterion.wire,
+    'enabled': enabled,
+    'direction': direction.wire,
+  };
 
   static SortRule? fromJson(Object? raw) {
     if (raw is! Map) return null;
@@ -81,7 +80,7 @@ class SortRule {
     final enabled = raw['enabled'] is bool ? raw['enabled'] as bool : false;
     final direction =
         SortOrder.tryFromWire('${raw['direction'] ?? ''}') ??
-            criterion.defaultDirection;
+        criterion.defaultDirection;
     return SortRule(
       criterion: criterion,
       enabled: enabled,
@@ -103,33 +102,40 @@ class SortRule {
 /// Sort by completion date descending, then title ascending. Other criteria are disabled by default.
 const List<SortRule> defaultSortPriorities = <SortRule>[
   SortRule(
-      criterion: SortCriterion.completedAt,
-      enabled: true,
-      direction: SortOrder.desc),
+    criterion: SortCriterion.completedAt,
+    enabled: true,
+    direction: SortOrder.desc,
+  ),
   SortRule(
-      criterion: SortCriterion.title,
-      enabled: true,
-      direction: SortOrder.asc),
+    criterion: SortCriterion.title,
+    enabled: true,
+    direction: SortOrder.asc,
+  ),
   SortRule(
-      criterion: SortCriterion.userRating,
-      enabled: false,
-      direction: SortOrder.desc),
+    criterion: SortCriterion.userRating,
+    enabled: false,
+    direction: SortOrder.desc,
+  ),
   SortRule(
-      criterion: SortCriterion.releaseYear,
-      enabled: false,
-      direction: SortOrder.desc),
+    criterion: SortCriterion.releaseYear,
+    enabled: false,
+    direction: SortOrder.desc,
+  ),
   SortRule(
-      criterion: SortCriterion.createdAt,
-      enabled: false,
-      direction: SortOrder.desc),
+    criterion: SortCriterion.createdAt,
+    enabled: false,
+    direction: SortOrder.desc,
+  ),
   SortRule(
-      criterion: SortCriterion.progress,
-      enabled: false,
-      direction: SortOrder.desc),
+    criterion: SortCriterion.progress,
+    enabled: false,
+    direction: SortOrder.desc,
+  ),
   SortRule(
-      criterion: SortCriterion.activityDate,
-      enabled: false,
-      direction: SortOrder.desc),
+    criterion: SortCriterion.activityDate,
+    enabled: false,
+    direction: SortOrder.desc,
+  ),
 ];
 
 /// Populates missing sort criteria and removes duplicates.
@@ -156,7 +162,9 @@ List<SortRule> deserializeSortPriorities(Object? raw) {
     final rule = SortRule.fromJson(item);
     if (rule != null) parsed.add(rule);
   }
-  return parsed.isEmpty ? defaultSortPriorities : normalizeSortPriorities(parsed);
+  return parsed.isEmpty
+      ? defaultSortPriorities
+      : normalizeSortPriorities(parsed);
 }
 
 /// Compares active priorities in order. Missing values always sort last.
@@ -171,7 +179,9 @@ int compareMediaItems(MediaItem a, MediaItem b, List<SortRule> priorities) {
 
 /// Sorts stably and computes each item's sort keys before comparing.
 List<MediaItem> sortMediaItems(
-    List<MediaItem> items, List<SortRule> priorities) {
+  List<MediaItem> items,
+  List<SortRule> priorities,
+) {
   if (items.length <= 1) return List<MediaItem>.of(items);
   final activeRules = <SortRule>[
     for (final rule in priorities)
@@ -233,10 +243,16 @@ List<MediaItem> sortMediaItems(
           if (desc) cmp = -cmp;
         case SortCriterion.userRating:
           cmp = _compareNullableNumber(
-              _validPositive(a.userRating ?? a.score), _validPositive(b.userRating ?? b.score), desc);
+            _validPositive(a.userRating ?? a.score),
+            _validPositive(b.userRating ?? b.score),
+            desc,
+          );
         case SortCriterion.releaseYear:
           cmp = _compareNullableNumber(
-              _validPositive(a.releaseYear), _validPositive(b.releaseYear), desc);
+            _validPositive(a.releaseYear),
+            _validPositive(b.releaseYear),
+            desc,
+          );
         case SortCriterion.createdAt:
           cmp = _compareNullableNumber(createdMs![ia], createdMs[ib], desc);
         case SortCriterion.progress:
@@ -254,18 +270,34 @@ int _compareByCriterion(MediaItem a, MediaItem b, SortRule rule) {
   final desc = rule.direction == SortOrder.desc;
   switch (rule.criterion) {
     case SortCriterion.completedAt:
-      return _compareNullableNumber(_completionTimestampMs(a), _completionTimestampMs(b), desc);
+      return _compareNullableNumber(
+        _completionTimestampMs(a),
+        _completionTimestampMs(b),
+        desc,
+      );
     case SortCriterion.activityDate:
-      return _compareNullableNumber(_activityTimestampMs(a), _activityTimestampMs(b), desc);
+      return _compareNullableNumber(
+        _activityTimestampMs(a),
+        _activityTimestampMs(b),
+        desc,
+      );
     case SortCriterion.title:
-      final cmp =
-          a.title.trim().toLowerCase().compareTo(b.title.trim().toLowerCase());
+      final cmp = a.title.trim().toLowerCase().compareTo(
+        b.title.trim().toLowerCase(),
+      );
       return desc ? -cmp : cmp;
     case SortCriterion.userRating:
-      return _compareNullableNumber(_validPositive(a.userRating ?? a.score), _validPositive(b.userRating ?? b.score), desc);
+      return _compareNullableNumber(
+        _validPositive(a.userRating ?? a.score),
+        _validPositive(b.userRating ?? b.score),
+        desc,
+      );
     case SortCriterion.releaseYear:
       return _compareNullableNumber(
-          _validPositive(a.releaseYear), _validPositive(b.releaseYear), desc);
+        _validPositive(a.releaseYear),
+        _validPositive(b.releaseYear),
+        desc,
+      );
     case SortCriterion.createdAt:
       return _compareNullableNumber(
         DateTime.tryParse(a.createdAt)?.millisecondsSinceEpoch,
@@ -281,7 +313,8 @@ int _compareByCriterion(MediaItem a, MediaItem b, SortRule rule) {
 final _sqliteTimestampWithoutOffset = RegExp(r'^\d{4}-\d{2}-\d{2}T[\d:.]+$');
 
 int? _completionTimestampMs(MediaItem item) {
-  final raw = item.completionSortDate ?? item.finishedAt ?? item.steamLastPlayedAt;
+  final raw =
+      item.completionSortDate ?? item.finishedAt ?? item.steamLastPlayedAt;
   if (raw == null || raw.isEmpty) return null;
   // SQLite stores completion timestamps in UTC and can return them without a zone.
   final utc = _sqliteTimestampWithoutOffset.hasMatch(raw) ? '${raw}Z' : raw;
@@ -289,9 +322,12 @@ int? _completionTimestampMs(MediaItem item) {
 }
 
 int? _activityTimestampMs(MediaItem item) => DateTime.tryParse(
-        item.sortActivityDate ?? item.lastActivityAt ?? item.finishedAt ??
-            item.updatedAt ?? item.createdAt)
-    ?.millisecondsSinceEpoch;
+  item.sortActivityDate ??
+      item.lastActivityAt ??
+      item.finishedAt ??
+      item.updatedAt ??
+      item.createdAt,
+)?.millisecondsSinceEpoch;
 
 num? _validPositive(num? value) => (value != null && value > 0) ? value : null;
 
@@ -375,16 +411,19 @@ List<StatusGroup> buildStatusGroups(
   }
 
   return [
-    for (final section in sections)
-      StatusGroup(
-        status: section.status,
-        title: section.title,
-        items: buckets[section.status.value] ?? <MediaItem>[],
-      ),
-  ].where((group) =>
-      status == 'all'
-          ? group.items.isNotEmpty
-          : group.status.value == int.tryParse(status)).toList();
+        for (final section in sections)
+          StatusGroup(
+            status: section.status,
+            title: section.title,
+            items: buckets[section.status.value] ?? <MediaItem>[],
+          ),
+      ]
+      .where(
+        (group) => status == 'all'
+            ? group.items.isNotEmpty
+            : group.status.value == int.tryParse(status),
+      )
+      .toList();
 }
 
 MediaFilters categoryFilters(
@@ -394,9 +433,10 @@ MediaFilters categoryFilters(
   List<SortRule>? sortPriorities,
   List<PromotedSubcategory> promoted = const <PromotedSubcategory>[],
 }) {
-  final SortRule? primaryRule = sortPriorities
-      ?.cast<SortRule?>()
-      .firstWhere((r) => r != null && r.enabled, orElse: () => null);
+  final SortRule? primaryRule = sortPriorities?.cast<SortRule?>().firstWhere(
+    (r) => r != null && r.enabled,
+    orElse: () => null,
+  );
   final MediaFilters baseSort = primaryRule != null
       ? MediaFilters(
           sortBy: primaryRule.criterion.toSortBy(),
@@ -433,15 +473,20 @@ MediaFilters sortFilters(String value) {
   switch (value) {
     case 'oldest':
       return const MediaFilters(
-          sortBy: SortBy.createdAt, sortOrder: SortOrder.asc);
+        sortBy: SortBy.createdAt,
+        sortOrder: SortOrder.asc,
+      );
     case 'rating':
       return const MediaFilters(
-          sortBy: SortBy.score, sortOrder: SortOrder.desc);
+        sortBy: SortBy.score,
+        sortOrder: SortOrder.desc,
+      );
     case 'title':
-      return const MediaFilters(
-          sortBy: SortBy.title, sortOrder: SortOrder.asc);
+      return const MediaFilters(sortBy: SortBy.title, sortOrder: SortOrder.asc);
     default:
       return const MediaFilters(
-          sortBy: SortBy.createdAt, sortOrder: SortOrder.desc);
+        sortBy: SortBy.createdAt,
+        sortOrder: SortOrder.desc,
+      );
   }
 }

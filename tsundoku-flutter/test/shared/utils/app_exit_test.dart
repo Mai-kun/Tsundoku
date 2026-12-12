@@ -23,18 +23,17 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async =>
-      handler(options);
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async => handler(options);
 
   @override
   void close({bool force = false}) {}
 }
 
 TsundokuApi makeApi({required bool throwOnShutdown}) {
-  final dio = Dio()
-    ..options.baseUrl = 'http://127.0.0.1:5150';
+  final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
   dio.httpClientAdapter = StubAdapter((options) {
     if (options.path == '/api/system/shutdown') {
       return throwOnShutdown
@@ -49,81 +48,87 @@ TsundokuApi makeApi({required bool throwOnShutdown}) {
 /// Полный цикл appExit: shutdown (ok/fail) → closeWindow → stopped-screen
 /// через 400ms; closeToTray → toast через 400ms.
 void main() {
-  test('remote exit closes the client without requesting server shutdown', () async {
-    final dio = Dio(BaseOptions(baseUrl: 'https://nas.example'));
-    var networkRequests = 0;
-    dio.httpClientAdapter = StubAdapter((options) {
-      networkRequests++;
-      return ResponseBody.fromBytes([], 200);
-    });
-    var closed = false;
-    await AppExit(TsundokuApi(dio)).exitApp(
-      shutdownServer: false,
-      closeWindow: () async {
-        closed = true;
-      },
-      showStoppedScreen: (_) {},
-    );
-    expect(closed, isTrue);
-    expect(networkRequests, 0);
-  });
+  test(
+    'remote exit closes the client without requesting server shutdown',
+    () async {
+      final dio = Dio(BaseOptions(baseUrl: 'https://nas.example'));
+      var networkRequests = 0;
+      dio.httpClientAdapter = StubAdapter((options) {
+        networkRequests++;
+        return ResponseBody.fromBytes([], 200);
+      });
+      var closed = false;
+      await AppExit(TsundokuApi(dio)).exitApp(
+        shutdownServer: false,
+        closeWindow: () async {
+          closed = true;
+        },
+        showStoppedScreen: (_) {},
+      );
+      expect(closed, isTrue);
+      expect(networkRequests, 0);
+    },
+  );
 
-  test('exitApp: shutdown ok → closeWindow; stopped screen не показывается',
-      () {
-    fakeAsync((async) {
-      var shutdownCalls = 0;
+  test(
+    'exitApp: shutdown ok → closeWindow; stopped screen не показывается',
+    () {
+      fakeAsync((async) {
+        var shutdownCalls = 0;
+        var closeCalls = 0;
+        final stoppedScreens = <StoppedScreenText>[];
+        final api = makeApi(throwOnShutdown: false);
+        final exit = AppExit(api);
+
+        exit.exitApp(
+          closeWindow: () async {
+            shutdownCalls += 1;
+            closeCalls += 1;
+            return;
+          },
+          showStoppedScreen: stoppedScreens.add,
+          isWindowClosed: () => true,
+          locale: Locale.en,
+        );
+
+        _drain(async);
+        expect(shutdownCalls, 1);
+        expect(closeCalls, 1);
+
+        // Окно «закрылось» — stopped screen не показывается.
+        async.elapse(const Duration(milliseconds: 500));
+        expect(stoppedScreens, isEmpty);
+      });
+    },
+  );
+
+  test(
+    'exitApp: shutdown fail → closeWindow всё равно (server already down)',
+    () async {
       var closeCalls = 0;
-      final stoppedScreens = <StoppedScreenText>[];
-      final api = makeApi(throwOnShutdown: false);
+      // Connection refused: адаптер бросает, dio оборачивает в DioException —
+      // exitApp должен всё равно закрыть окно. Реальный event loop: dio-цепочка
+      // ошибок опирается на макротаски, недоступные fakeAsync.
+      final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
+      dio.httpClientAdapter = StubAdapter((options) {
+        throw StateError('Connection refused');
+      });
+      final api = TsundokuApi(dio);
       final exit = AppExit(api);
 
-      exit.exitApp(
+      await exit.exitApp(
         closeWindow: () async {
-          shutdownCalls += 1;
           closeCalls += 1;
           return;
         },
-        showStoppedScreen: stoppedScreens.add,
+        showStoppedScreen: (_) {},
         isWindowClosed: () => true,
-        locale: Locale.en,
       );
+      expect(closeCalls, 1, reason: 'server may already be down — всё равно');
+    },
+  );
 
-      _drain(async);
-      expect(shutdownCalls, 1);
-      expect(closeCalls, 1);
-
-      // Окно «закрылось» — stopped screen не показывается.
-      async.elapse(const Duration(milliseconds: 500));
-      expect(stoppedScreens, isEmpty);
-    });
-  });
-
-  test('exitApp: shutdown fail → closeWindow всё равно (server already down)',
-      () async {
-    var closeCalls = 0;
-    // Connection refused: адаптер бросает, dio оборачивает в DioException —
-    // exitApp должен всё равно закрыть окно. Реальный event loop: dio-цепочка
-    // ошибок опирается на макротаски, недоступные fakeAsync.
-    final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
-    dio.httpClientAdapter = StubAdapter((options) {
-      throw StateError('Connection refused');
-    });
-    final api = TsundokuApi(dio);
-    final exit = AppExit(api);
-
-    await exit.exitApp(
-      closeWindow: () async {
-        closeCalls += 1;
-        return;
-      },
-      showStoppedScreen: (_) {},
-      isWindowClosed: () => true,
-    );
-    expect(closeCalls, 1, reason: 'server may already be down — всё равно');
-  });
-
-  test('exitApp: браузер отказался закрывать → stopped screen через 400ms',
-      () {
+  test('exitApp: браузер отказался закрывать → stopped screen через 400ms', () {
     fakeAsync((async) {
       final stoppedScreens = <StoppedScreenText>[];
       final api = makeApi(throwOnShutdown: false);
@@ -144,8 +149,11 @@ void main() {
 
       async.elapse(const Duration(milliseconds: 100));
       expect(stoppedScreens.length, 1);
-      expect(stoppedScreens.single.title, isNotEmpty,
-          reason: 'closeAppModal.stoppedTitle из i18n');
+      expect(
+        stoppedScreens.single.title,
+        isNotEmpty,
+        reason: 'closeAppModal.stoppedTitle из i18n',
+      );
       expect(stoppedScreens.single.description, isNotEmpty);
     });
   });

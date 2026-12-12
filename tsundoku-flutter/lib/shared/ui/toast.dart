@@ -2,7 +2,6 @@
 /// controls when toasts can display.
 library;
 
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -125,12 +124,12 @@ class ToastStoreController extends Notifier<List<ToastItem>> {
     // During a backend restart the background refresh catches "connection
     // failed" and tries to show an "unexpected error" — that failure is
     // expected, the modal state already shows a spinner.
-    if (type == ToastType.error &&
-        ref.read(serverRestartProvider)) {
+    if (type == ToastType.error && ref.read(serverRestartProvider)) {
       return '';
     }
 
-    final id = '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-${_seq++}';
+    final id =
+        '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-${_seq++}';
     final item = ToastItem(
       id: id,
       title: options.title,
@@ -163,7 +162,8 @@ class ToastStoreController extends Notifier<List<ToastItem>> {
 /// `export const toastStore = new ToastStore();`
 final toastStoreProvider =
     NotifierProvider<ToastStoreController, List<ToastItem>>(
-        ToastStoreController.new);
+      ToastStoreController.new,
+    );
 
 /// Strict-contract toast: `title` and `description` are mandatory at compile
 /// time.

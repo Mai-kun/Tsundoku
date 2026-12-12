@@ -25,12 +25,15 @@ void main() {
       }
     });
 
-    test('неизвестное значение: tryValue → null, fromValue → ArgumentError', () {
-      expect(SyncStatus.tryValue(99), isNull);
-      expect(MediaStatus.tryValue(-1), isNull);
-      expect(() => SyncStatus.fromValue(99), throwsArgumentError);
-      expect(() => MediaStatus.fromValue(-1), throwsArgumentError);
-    });
+    test(
+      'неизвестное значение: tryValue → null, fromValue → ArgumentError',
+      () {
+        expect(SyncStatus.tryValue(99), isNull);
+        expect(MediaStatus.tryValue(-1), isNull);
+        expect(() => SyncStatus.fromValue(99), throwsArgumentError);
+        expect(() => MediaStatus.fromValue(-1), throwsArgumentError);
+      },
+    );
   });
 
   group('wire-enum\'ы (строковые union)', () {
@@ -161,7 +164,12 @@ void main() {
 
     test('knownSearchScopes содержит все media types + anime + all', () {
       expect(knownSearchMediaTypes, <String>{
-        'game', 'movie', 'tvshow', 'book', 'manga', 'anime',
+        'game',
+        'movie',
+        'tvshow',
+        'book',
+        'manga',
+        'anime',
       });
       expect(knownSearchScopes.contains('all'), isTrue);
     });

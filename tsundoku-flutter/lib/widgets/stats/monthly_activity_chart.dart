@@ -39,7 +39,10 @@ class MonthlyActivityChart extends ConsumerWidget {
     final t = ref.watch(tProvider);
     final locale = ref.watch(i18nProvider);
     final totalCompletions = completions.fold<int>(0, (s, c) => s + c.count);
-    final maxCount = completions.fold<int>(0, (m, c) => c.count > m ? c.count : m);
+    final maxCount = completions.fold<int>(
+      0,
+      (m, c) => c.count > m ? c.count : m,
+    );
     final maxEffective = maxCount < 1 ? 1 : maxCount;
 
     return Container(
@@ -60,8 +63,11 @@ class MonthlyActivityChart extends ConsumerWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(LucideIcons.calendarDays,
-                        size: 16, color: const Color(0xFF818CF8)),
+                    Icon(
+                      LucideIcons.calendarDays,
+                      size: 16,
+                      color: const Color(0xFF818CF8),
+                    ),
                     const SizedBox(width: 8), // gap-2
                     Flexible(
                       child: Text(
@@ -81,7 +87,9 @@ class MonthlyActivityChart extends ConsumerWidget {
               const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 10, vertical: 4), // px-2.5 py-1
+                  horizontal: 10,
+                  vertical: 4,
+                ), // px-2.5 py-1
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(6), // rounded-md
                   border: Border.all(color: const Color(0x4D818CF8)),
@@ -99,66 +107,80 @@ class MonthlyActivityChart extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 16), // mb-4
-          LayoutBuilder(builder: (context, constraints) {
-            final available = constraints.maxWidth.isFinite
-                ? constraints.maxWidth
-                : 340.0;
-            final chartWidth =
-                available < 340 ? 340.0 : available; // min-w-[340px]
-            Widget chart = Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  height: 176, // h-44
-                  padding: const EdgeInsets.only(top: 24, bottom: 8), // pt-6 pb-2
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      for (final c in completions)
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4), // gap-2
-                            child: _MonthColumn(item: c, maxCount: maxEffective),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                Container(
-                  decoration: BoxDecoration(
-                    border: Border(
-                        top: BorderSide(
-                            color: Colors.white.withAlpha(13))), // border-t border-white/5
-                  ),
-                  padding: const EdgeInsets.only(top: 8), // pt-2
-                  child: Row(
-                    children: [
-                      for (final c in completions)
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4), // gap-2
-                            child: Text(
-                              _formatMonth(c.monthYear, locale),
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 12, // text-xs
-                                fontWeight: FontWeight.w500, // font-medium
-                                color: Color(0xFF94A3B8), // text-slate-400
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final available = constraints.maxWidth.isFinite
+                  ? constraints.maxWidth
+                  : 340.0;
+              final chartWidth = available < 340
+                  ? 340.0
+                  : available; // min-w-[340px]
+              Widget chart = Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    height: 176, // h-44
+                    padding: const EdgeInsets.only(
+                      top: 24,
+                      bottom: 8,
+                    ), // pt-6 pb-2
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        for (final c in completions)
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ), // gap-2
+                              child: _MonthColumn(
+                                item: c,
+                                maxCount: maxEffective,
                               ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            );
-            return chartWidth > available
-                ? SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: SizedBox(width: 340, child: chart))
-                : chart;
-          }),
+                  Container(
+                    decoration: BoxDecoration(
+                      border: Border(
+                        top: BorderSide(color: Colors.white.withAlpha(13)),
+                      ), // border-t border-white/5
+                    ),
+                    padding: const EdgeInsets.only(top: 8), // pt-2
+                    child: Row(
+                      children: [
+                        for (final c in completions)
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ), // gap-2
+                              child: Text(
+                                _formatMonth(c.monthYear, locale),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 12, // text-xs
+                                  fontWeight: FontWeight.w500, // font-medium
+                                  color: Color(0xFF94A3B8), // text-slate-400
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+              return chartWidth > available
+                  ? SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: SizedBox(width: 340, child: chart),
+                    )
+                  : chart;
+            },
+          ),
         ],
       ),
     );
@@ -202,12 +224,14 @@ class _MonthColumn extends ConsumerWidget {
                   child: Container(
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.vertical(
-                          top: Radius.circular(6)), // rounded-t-md
+                        top: Radius.circular(6),
+                      ), // rounded-t-md
                       gradient: LinearGradient(
                         begin: Alignment.bottomCenter,
                         end: Alignment.topCenter,
                         colors: [
-                          TsundokuTheme.of(context).accentBright, // from-accent-bright
+                          TsundokuTheme.of(context)
+                              .accentBright, // from-accent-bright
                           const Color(0xFF818CF8), // to-[#818cf8]
                         ],
                       ),

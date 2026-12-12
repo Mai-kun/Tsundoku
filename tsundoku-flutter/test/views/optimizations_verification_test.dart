@@ -21,10 +21,13 @@ class _StubAdapter implements HttpClientAdapter {
     RequestOptions options,
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
-  ) async =>
-      ResponseBody.fromString(jsonEncode({'ok': true}), 200, headers: {
-        Headers.contentTypeHeader: ['application/json'],
-      });
+  ) async => ResponseBody.fromString(
+    jsonEncode({'ok': true}),
+    200,
+    headers: {
+      Headers.contentTypeHeader: ['application/json'],
+    },
+  );
 
   @override
   void close({bool force = false}) {}
@@ -100,18 +103,20 @@ void main() {
     final observedStatusEvents = <(int progress, MediaStatus status)>[];
     StatusPromotionToastSpec? capturedSpec;
 
-    final ctrl = CardProgressState(CardProgressOptions(
-      getItem: () => current,
-      getOnProgress: () => (id, p) async {},
-      getOnProgressCommitted: () => () {},
-      getOnStatusChange: () => (item, status) {
-        current = item;
-        observedStatusEvents.add((item.currentPage ?? 0, status));
-      },
-      showPromotionToast: (spec) => capturedSpec = spec,
-      ref: container,
-      delayOverride: const Duration(milliseconds: 50),
-    ));
+    final ctrl = CardProgressState(
+      CardProgressOptions(
+        getItem: () => current,
+        getOnProgress: () => (id, p) async {},
+        getOnProgressCommitted: () => () {},
+        getOnStatusChange: () => (item, status) {
+          current = item;
+          observedStatusEvents.add((item.currentPage ?? 0, status));
+        },
+        showPromotionToast: (spec) => capturedSpec = spec,
+        ref: container,
+        delayOverride: const Duration(milliseconds: 50),
+      ),
+    );
 
     ctrl.step(1);
     expect(observedStatusEvents, [(1, MediaStatus.inProgress)]);
@@ -124,78 +129,80 @@ void main() {
   });
 
   testWidgets(
-      'TsundokuModal closes on Escape when closable and ignores Escape when not closable',
-      (tester) async {
-    var closed = 0;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: TsundokuModal(
-            isOpen: true,
-            closable: true,
-            onClose: () => closed++,
-            child: const Text('modal-body'),
+    'TsundokuModal closes on Escape when closable and ignores Escape when not closable',
+    (tester) async {
+      var closed = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TsundokuModal(
+              isOpen: true,
+              closable: true,
+              onClose: () => closed++,
+              child: const Text('modal-body'),
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pump();
-    expect(closed, 1);
+      );
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(closed, 1);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: TsundokuModal(
-            isOpen: true,
-            closable: false,
-            onClose: () => closed++,
-            child: const Text('modal-body'),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TsundokuModal(
+              isOpen: true,
+              closable: false,
+              onClose: () => closed++,
+              child: const Text('modal-body'),
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pump();
-    expect(closed, 1);
-  });
+      );
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(closed, 1);
+    },
+  );
 
   testWidgets(
-      'FilterBar search clear button appears on input and immediately invokes onSearchChange empty',
-      (tester) async {
-    final searches = <String>[];
-    await tester.pumpWidget(
-      ProviderScope(
-        child: MaterialApp(
-          home: Scaffold(
-            body: SizedBox(
-              width: 1200,
-              child: FilterBar(
-                status: const StatusFilter.all(),
-                search: '',
-                onStatusChange: (_) {},
-                onSortPrioritiesChange: (_) {},
-                onSearchChange: searches.add,
+    'FilterBar search clear button appears on input and immediately invokes onSearchChange empty',
+    (tester) async {
+      final searches = <String>[];
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                width: 1200,
+                child: FilterBar(
+                  status: const StatusFilter.all(),
+                  search: '',
+                  onStatusChange: (_) {},
+                  onSortPrioritiesChange: (_) {},
+                  onSearchChange: searches.add,
+                ),
               ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.pump();
+      );
+      await tester.pump();
 
-    expect(find.byIcon(LucideIcons.x), findsNothing);
-    await tester.enterText(find.byType(EditableText), 'chainsaw');
-    await tester.pump();
+      expect(find.byIcon(LucideIcons.x), findsNothing);
+      await tester.enterText(find.byType(EditableText), 'chainsaw');
+      await tester.pump();
 
-    final clearFinder = find.byIcon(LucideIcons.x);
-    expect(clearFinder, findsOneWidget);
-    await tester.tap(clearFinder);
-    await tester.pump();
+      final clearFinder = find.byIcon(LucideIcons.x);
+      expect(clearFinder, findsOneWidget);
+      await tester.tap(clearFinder);
+      await tester.pump();
 
-    // Instant clear must fire without waiting for the 300ms debounce timer.
-    expect(searches, ['']);
-  });
+      // Instant clear must fire without waiting for the 300ms debounce timer.
+      expect(searches, ['']);
+    },
+  );
 }

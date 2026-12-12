@@ -2,14 +2,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tsundoku_flutter/entities/media/model/progress_rules.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 
-MediaItem item(String type,
-    {int? hoursPlayed,
-    String? format,
-    int? currentPage,
-    int? totalPages,
-    int? currentChapter,
-    int? totalChapters,
-    int? totalEpisodesWatched}) {
+MediaItem item(
+  String type, {
+  int? hoursPlayed,
+  String? format,
+  int? currentPage,
+  int? totalPages,
+  int? currentChapter,
+  int? totalChapters,
+  int? totalEpisodesWatched,
+}) {
   return MediaItem.fromJson({
     'id': 'm1',
     'type': type,
@@ -31,16 +33,28 @@ void main() {
   test('readCardProgress: game/book/manga/tvshow/movie', () {
     expect(readCardProgress(item('game', hoursPlayed: 42)), 42);
     expect(readCardProgress(item('book', currentPage: 30)), 30);
-    expect(readCardProgress(item('book', format: 'light_novel', currentChapter: 5)), 5);
-    expect(readCardProgress(item('book', format: 'web_novel', currentChapter: 7)), 7);
+    expect(
+      readCardProgress(item('book', format: 'light_novel', currentChapter: 5)),
+      5,
+    );
+    expect(
+      readCardProgress(item('book', format: 'web_novel', currentChapter: 7)),
+      7,
+    );
     expect(readCardProgress(item('manga', currentChapter: 12)), 12);
     expect(readCardProgress(item('tvshow', totalEpisodesWatched: 4)), 4);
-    expect(readCardProgress(item('movie')), 0, reason: 'movie не читает прогресс');
+    expect(
+      readCardProgress(item('movie')),
+      0,
+      reason: 'movie не читает прогресс',
+    );
   });
 
   test('cardProgressTotal: book (novel → chapters; обычная → pages)', () {
-    expect(cardProgressTotal(item('book', format: 'light_novel', totalChapters: 20)),
-        20);
+    expect(
+      cardProgressTotal(item('book', format: 'light_novel', totalChapters: 20)),
+      20,
+    );
     expect(cardProgressTotal(item('book', totalPages: 300)), 300);
     expect(cardProgressTotal(item('manga', totalChapters: 100)), 100);
     expect(cardProgressTotal(item('game')), isNull);
@@ -60,8 +74,11 @@ void main() {
 
     final paper = item('book', currentPage: 100);
     expect(writeCardProgress(paper, 120).currentPage, 120);
-    expect(writeCardProgress(paper, 120).currentChapter, isNull,
-        reason: 'не novel — пишет в currentPage');
+    expect(
+      writeCardProgress(paper, 120).currentChapter,
+      isNull,
+      reason: 'не novel — пишет в currentPage',
+    );
 
     final manga = item('manga', currentChapter: 8);
     expect(writeCardProgress(manga, 9).currentChapter, 9);

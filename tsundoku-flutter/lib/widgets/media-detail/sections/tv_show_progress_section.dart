@@ -38,26 +38,30 @@ class TvShowProgressSection extends ConsumerWidget {
     final t = ref.watch(tProvider);
     final locale = ref.watch(i18nProvider);
 
-    final duration = (media.episodeDurationMinutes != null &&
+    final duration =
+        (media.episodeDurationMinutes != null &&
             media.episodeDurationMinutes! > 0)
         ? media.episodeDurationMinutes!
         : (media.durationMinutes != null && media.durationMinutes! > 0
-            ? media.durationMinutes!
-            : 24);
+              ? media.durationMinutes!
+              : 24);
 
     final seasons = media.seasons ?? const <TvSeason>[];
 
     final String? totalTooltip = seasons.length > 1
         ? seasons
-            .map((s) => t.progress.seasonEpisodesSummary(
+              .map(
+                (s) => t.progress.seasonEpisodesSummary(
                   season: t.progress.seasonN(n: s.seasonNumber),
                   count: formatNumber(s.totalEpisodes, locale),
-                ))
-            .join(' · ')
+                ),
+              )
+              .join(' · ')
         : null;
 
-    final effectiveTotal =
-        totalEpisodes > 0 ? totalEpisodes : (progress.total ?? 0);
+    final effectiveTotal = totalEpisodes > 0
+        ? totalEpisodes
+        : (progress.total ?? 0);
 
     return ProgressCard(
       label: t.progress.unitsEpisodes,

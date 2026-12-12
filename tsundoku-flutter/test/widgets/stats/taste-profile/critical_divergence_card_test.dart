@@ -16,9 +16,7 @@ Future<void> pumpCriticalDivergenceCard(
 }) async {
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [
-        tProvider.overrideWithValue(translationsFor(locale)),
-      ],
+      overrides: [tProvider.overrideWithValue(translationsFor(locale))],
       child: MaterialApp(
         theme: buildTsundokuTheme(),
         home: Material(
@@ -59,8 +57,9 @@ void main() {
     delta: -3.5,
   );
 
-  testWidgets('пустой стейт: отображается сообщение и заголовок',
-      (tester) async {
+  testWidgets('пустой стейт: отображается сообщение и заголовок', (
+    tester,
+  ) async {
     const emptyDivergence = CriticalDivergence(
       hiddenGem: null,
       disappointment: null,
@@ -77,8 +76,9 @@ void main() {
     expect(find.text('Разрыв'), findsNothing);
   });
 
-  testWidgets('рендеринг обеих карточек: шедевр и разочарование',
-      (tester) async {
+  testWidgets('рендеринг обеих карточек: шедевр и разочарование', (
+    tester,
+  ) async {
     const divergence = CriticalDivergence(
       hiddenGem: gem,
       disappointment: letdown,
@@ -103,10 +103,7 @@ void main() {
     expect(find.text('-3.5'), findsOneWidget);
 
     // Футер-сноска
-    expect(
-      find.text('Ваша оценка · Мировая оценка'),
-      findsOneWidget,
-    );
+    expect(find.text('Ваша оценка · Мировая оценка'), findsOneWidget);
   });
 
   testWidgets('клик по карточке вызывает onOpenMedia', (tester) async {
@@ -129,12 +126,10 @@ void main() {
     expect(openedId, equals('media-letdown-1'));
   });
 
-  testWidgets('только шедевр: карточка разочарования не рендерится',
-      (tester) async {
-    const divergence = CriticalDivergence(
-      hiddenGem: gem,
-      disappointment: null,
-    );
+  testWidgets('только шедевр: карточка разочарования не рендерится', (
+    tester,
+  ) async {
+    const divergence = CriticalDivergence(hiddenGem: gem, disappointment: null);
 
     await pumpCriticalDivergenceCard(tester, divergence: divergence);
 

@@ -59,18 +59,18 @@ class ExternalRating {
   });
 
   factory ExternalRating.fromJson(Map<String, dynamic> json) => ExternalRating(
-        source: json['source'] as String,
-        rating: (json['rating'] as num).toDouble(),
-        score: _double(json['score']),
-        votes: _int(json['votes']),
-      );
+    source: json['source'] as String,
+    rating: (json['rating'] as num).toDouble(),
+    score: _double(json['score']),
+    votes: _int(json['votes']),
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'source': source,
-        'rating': rating,
-        'score': score ?? rating,
-        if (votes != null) 'votes': votes,
-      };
+    'source': source,
+    'rating': rating,
+    'score': score ?? rating,
+    if (votes != null) 'votes': votes,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -103,10 +103,11 @@ class ExternalEpisode {
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'number': number,
-        'title': title,
-        if (airDate != null && airDate!.trim().isNotEmpty) 'airDate': airDate!.trim(),
-      };
+    'number': number,
+    'title': title,
+    if (airDate != null && airDate!.trim().isNotEmpty)
+      'airDate': airDate!.trim(),
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -122,6 +123,7 @@ class ExternalEpisode {
 class MediaQuote {
   final String id;
   final String text;
+
   /// Progress label supplied by the backend, such as page or chapter
   /// position.
   final String? pageOrContext;
@@ -135,11 +137,11 @@ class MediaQuote {
   });
 
   factory MediaQuote.fromJson(Map<String, dynamic> json) => MediaQuote(
-        id: json['id'] as String,
-        text: json['text'] as String,
-        pageOrContext: json['pageOrContext'] as String?,
-        createdAt: json['createdAt'] as String,
-      );
+    id: json['id'] as String,
+    text: json['text'] as String,
+    pageOrContext: json['pageOrContext'] as String?,
+    createdAt: json['createdAt'] as String,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -158,6 +160,7 @@ class MediaCoverItem {
   final String thumbUrl;
   final String originalUrl;
   final String? source;
+
   /// The provider URL this variant was downloaded from; lets a refresh reuse it.
   final String? sourceUrl;
   final String addedAt;
@@ -171,15 +174,14 @@ class MediaCoverItem {
     required this.addedAt,
   });
 
-  factory MediaCoverItem.fromJson(Map<String, dynamic> json) =>
-      MediaCoverItem(
-        id: json['id'] as String,
-        thumbUrl: json['thumbUrl'] as String,
-        originalUrl: json['originalUrl'] as String,
-        source: json['source'] as String?,
-        sourceUrl: json['sourceUrl'] as String?,
-        addedAt: json['addedAt'] as String,
-      );
+  factory MediaCoverItem.fromJson(Map<String, dynamic> json) => MediaCoverItem(
+    id: json['id'] as String,
+    thumbUrl: json['thumbUrl'] as String,
+    originalUrl: json['originalUrl'] as String,
+    source: json['source'] as String?,
+    sourceUrl: json['sourceUrl'] as String?,
+    addedAt: json['addedAt'] as String,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -192,7 +194,8 @@ class MediaCoverItem {
       other.addedAt == addedAt;
 
   @override
-  int get hashCode => Object.hash(id, thumbUrl, originalUrl, source, sourceUrl, addedAt);
+  int get hashCode =>
+      Object.hash(id, thumbUrl, originalUrl, source, sourceUrl, addedAt);
 }
 
 /// One file attached to a title (book, archive, save).
@@ -230,7 +233,8 @@ class MediaAttachment {
       other.addedAt == addedAt;
 
   @override
-  int get hashCode => Object.hash(id, fileName, fileSizeBytes, contentType, addedAt);
+  int get hashCode =>
+      Object.hash(id, fileName, fileSizeBytes, contentType, addedAt);
 }
 
 /// One user screenshot of the title's gallery.
@@ -290,23 +294,24 @@ class LinkedSource {
   });
 
   factory LinkedSource.fromJson(Map<String, dynamic> json) => LinkedSource(
-        source: json['source'] as String,
-        externalId: json['externalId'] as String,
-        url: json['url'] as String?,
-        isPrimary: json['isPrimary'] as bool,
-        title: json['title'] as String?,
-        providedFields:
-            (json['providedFields'] as List<Object?>?)?.cast<String>().toList(),
-      );
+    source: json['source'] as String,
+    externalId: json['externalId'] as String,
+    url: json['url'] as String?,
+    isPrimary: json['isPrimary'] as bool,
+    title: json['title'] as String?,
+    providedFields: (json['providedFields'] as List<Object?>?)
+        ?.cast<String>()
+        .toList(),
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'source': source,
-        'externalId': externalId,
-        'url': url,
-        'isPrimary': isPrimary,
-        'title': title,
-        'providedFields': providedFields,
-      };
+    'source': source,
+    'externalId': externalId,
+    'url': url,
+    'isPrimary': isPrimary,
+    'title': title,
+    'providedFields': providedFields,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -336,6 +341,7 @@ class MediaItem {
   final List<String> searchSources;
   final String? searchSynopsis;
   final MediaStatus status;
+
   /// 1 while the background enrichment of a search hit is still filling this row in; 3 when it found ambiguous matches and parked the row for review.
   final SyncStatus? syncStatus;
   final int? score;
@@ -350,6 +356,7 @@ class MediaItem {
   final bool? coverBlurOverride;
   final String? coverMediaId;
   final String createdAt;
+
   /// Feeds the cover cache-buster on the server side.
   final String? updatedAt;
   final String? franchiseId;
@@ -373,6 +380,7 @@ class MediaItem {
   final String? translationLanguage;
   final String? releaseDate;
   final int? releaseYear;
+
   /// Where the user watched it: a known site or free text.
   final String? watchedOn;
   final String? endDate;
@@ -384,13 +392,16 @@ class MediaItem {
   final List<String>? tags;
   final String? userPlatform;
   final String? format;
+
   /// Next scheduled background content check, so the UI can show when an ongoing is polled.
   final String? nextAutoRefreshAt;
+
   /// Effective interval between auto-refresh checks, in days.
   final int? autoRefreshIntervalDays;
 
   /// Null is adaptive, zero is disabled, positive values fix the interval.
   final int? autoRefreshOverrideDays;
+
   /// When the last background check ran; null until the first one happened.
   final String? lastAutoRefreshedAt;
 
@@ -407,6 +418,7 @@ class MediaItem {
   final String? isbn;
   final String? studio;
   final String? romajiTitle;
+
   /// manga / manhwa / manhua / oel, derived from the external source.
   final String? mangaFormat;
   final bool? isAnime;
@@ -497,7 +509,6 @@ class MediaItem {
     required this.director,
   });
 
-  
   /// Clear drop fields through the JSON representation because copyWithFields
   /// treats null as no change.
   MediaItem clearDropReasons() {
@@ -507,10 +518,9 @@ class MediaItem {
     return MediaItem.fromJson(json);
   }
 
-/// Creates a copy for optimistic updates. MediaDetail overrides the operation
-/// to preserve detail fields.
-MediaItem copyWithFields({
-
+  /// Creates a copy for optimistic updates. MediaDetail overrides the operation
+  /// to preserve detail fields.
+  MediaItem copyWithFields({
     String? id,
     MediaType? type,
     String? title,
@@ -626,7 +636,8 @@ MediaItem copyWithFields({
       userPlatform: userPlatform ?? this.userPlatform,
       format: format ?? this.format,
       nextAutoRefreshAt: nextAutoRefreshAt ?? this.nextAutoRefreshAt,
-      autoRefreshIntervalDays: autoRefreshIntervalDays ?? this.autoRefreshIntervalDays,
+      autoRefreshIntervalDays:
+          autoRefreshIntervalDays ?? this.autoRefreshIntervalDays,
       autoRefreshOverrideDays: autoRefreshOverrideDays,
       lastAutoRefreshedAt: lastAutoRefreshedAt ?? this.lastAutoRefreshedAt,
       platform: platform ?? this.platform,
@@ -647,188 +658,200 @@ MediaItem copyWithFields({
       totalEpisodesCount: totalEpisodesCount ?? this.totalEpisodesCount,
       totalEpisodesWatched: totalEpisodesWatched ?? this.totalEpisodesWatched,
       seasonsCount: seasonsCount ?? this.seasonsCount,
-      episodeDurationMinutes: episodeDurationMinutes ?? this.episodeDurationMinutes,
+      episodeDurationMinutes:
+          episodeDurationMinutes ?? this.episodeDurationMinutes,
       director: director ?? this.director,
     );
   }
 
   /// Older clients keep supported titles if a server adds a media type or status.
-  static List<MediaItem> listFromJson(Object? raw) => (raw as List<Object?>? ?? const [])
-      .cast<Map<String, dynamic>>()
-      .where((json) =>
-          MediaType.tryFromWire(json['type'] as String) != null &&
-          MediaStatus.tryValue((json['status'] as num).toInt()) != null)
-      .map(MediaItem.fromJson)
-      .toList();
+  static List<MediaItem> listFromJson(Object? raw) =>
+      (raw as List<Object?>? ?? const [])
+          .cast<Map<String, dynamic>>()
+          .where(
+            (json) =>
+                MediaType.tryFromWire(json['type'] as String) != null &&
+                MediaStatus.tryValue((json['status'] as num).toInt()) != null,
+          )
+          .map(MediaItem.fromJson)
+          .toList();
 
   factory MediaItem.fromJson(Map<String, dynamic> json) => MediaItem(
-        id: json['id'] as String,
-        type: MediaType.fromWire(json['type'] as String),
-        title: json['title'] as String,
-        matchedAlternativeTitle: _str(json['matchedAlternativeTitle']),
-        searchTitles: _strOrList(json['searchTitles']) ?? const [],
-        searchSources: _strOrList(json['searchSources']) ?? const [],
-        searchSynopsis: _str(json['searchSynopsis']),
-        status: MediaStatus.fromValue((json['status'] as num).toInt()),
-        syncStatus: json['syncStatus'] == null
-            ? null
-            : SyncStatus.tryValue((json['syncStatus'] as num).toInt()),
-        score: _int(json['score']),
-        startedAt: _str(json['startedAt']),
-        finishedAt: _str(json['finishedAt']) ?? _str(json['completedAt']),
-        steamLastPlayedAt: _str(json['steamLastPlayedAt']),
-        lastActivityAt: _str(json['lastActivityAt']),
-        dropReason: _str(json['dropReason']),
-        dropNotes: _str(json['dropNotes']),
-        coverUrl: _str(json['coverUrl']),
-        isCoverBlurred: _bool(json['isCoverBlurred']) ?? false,
-        coverBlurOverride: _bool(json['coverBlurOverride']),
-        coverMediaId: _str(json['coverMediaId']),
-        createdAt: json['createdAt'] as String,
-        updatedAt: _str(json['updatedAt']),
-        franchiseId: _str(json['franchiseId']),
-        franchiseName: _str(json['franchiseTitle']) ?? _str(json['franchiseName']),
-        franchiseOrder: _int(json['franchiseOrder']),
-        isGroup: json['isGroup'] == true,
-        memberCount: _int(json['memberCount']) ?? 0,
-        memberStatusCounts: {
-          for (final entry in (json['memberStatusCounts'] as Map<String, dynamic>? ?? const {}).entries)
-            ?int.tryParse(entry.key): ?_int(entry.value),
-        },
-        coverUrls: (json['coverUrls'] as List?)?.whereType<String>().toList(growable: false) ?? const [],
-        sortActivityDate: _str(json['sortActivityDate']),
-        completionSortDate: _str(json['completionSortDate']),
-        userRating: _double(json['userRating']),
-        userRatingOverride: _double(json['userRatingOverride']),
-        sumCurrent: _int(json['sumCurrent']),
-        sumTotal: _int(json['sumTotal']),
-        externalId: _str(json['externalId']),
-        externalSource: _str(json['externalSource']),
-        importSource: _str(json['importSource']),
-        externalRating: _double(json['externalRating']),
-        externalRatingVotes: _int(json['externalRatingVotes']),
-        translationLanguage: _str(json['translationLanguage']),
-        releaseDate: _str(json['releaseDate']),
-        releaseYear: _int(json['releaseYear']),
-        watchedOn: _str(json['watchedOn']),
-        endDate: _str(json['endDate']),
-        releaseStatus: _str(json['releaseStatus']),
-        originalLanguage: _str(json['originalLanguage']),
-        countryOfOrigin: _str(json['countryOfOrigin']),
-        durationMinutes: _int(json['durationMinutes']),
-        genres: _strOrList(json['genres']),
-        tags: _strOrList(json['tags']),
-        userPlatform: _str(json['userPlatform']),
-        format: _str(json['format']),
-        nextAutoRefreshAt: _str(json['nextAutoRefreshAt']),
-        autoRefreshIntervalDays: _int(json['autoRefreshIntervalDays']),
-        autoRefreshOverrideDays: _int(json['autoRefreshOverrideDays']),
-        lastAutoRefreshedAt: _str(json['lastAutoRefreshedAt']),
-        platform: _str(json['platform']),
-        hoursPlayed: _int(json['hoursPlayed']),
-        author: _str(json['author']),
-        currentPage: _int(json['currentPage']),
-        totalPages: _int(json['totalPages']),
-        currentChapter: _int(json['currentChapter']),
-        totalChapters: _int(json['totalChapters']),
-        currentVolume: _int(json['currentVolume']),
-        totalVolumes: _int(json['totalVolumes']),
-        isbn: _str(json['isbn']),
-        studio: _str(json['studio']),
-        romajiTitle: _str(json['romajiTitle']),
-        mangaFormat: _str(json['mangaFormat']),
-        isAnime: _bool(json['isAnime']),
-        network: _str(json['network']),
-        totalEpisodesCount: _int(json['totalEpisodesCount']),
-        totalEpisodesWatched: _int(json['totalEpisodesWatched']),
-        seasonsCount: _int(json['seasonsCount']),
-        episodeDurationMinutes: _int(json['episodeDurationMinutes']),
-        director: _str(json['director']),
-      );
+    id: json['id'] as String,
+    type: MediaType.fromWire(json['type'] as String),
+    title: json['title'] as String,
+    matchedAlternativeTitle: _str(json['matchedAlternativeTitle']),
+    searchTitles: _strOrList(json['searchTitles']) ?? const [],
+    searchSources: _strOrList(json['searchSources']) ?? const [],
+    searchSynopsis: _str(json['searchSynopsis']),
+    status: MediaStatus.fromValue((json['status'] as num).toInt()),
+    syncStatus: json['syncStatus'] == null
+        ? null
+        : SyncStatus.tryValue((json['syncStatus'] as num).toInt()),
+    score: _int(json['score']),
+    startedAt: _str(json['startedAt']),
+    finishedAt: _str(json['finishedAt']) ?? _str(json['completedAt']),
+    steamLastPlayedAt: _str(json['steamLastPlayedAt']),
+    lastActivityAt: _str(json['lastActivityAt']),
+    dropReason: _str(json['dropReason']),
+    dropNotes: _str(json['dropNotes']),
+    coverUrl: _str(json['coverUrl']),
+    isCoverBlurred: _bool(json['isCoverBlurred']) ?? false,
+    coverBlurOverride: _bool(json['coverBlurOverride']),
+    coverMediaId: _str(json['coverMediaId']),
+    createdAt: json['createdAt'] as String,
+    updatedAt: _str(json['updatedAt']),
+    franchiseId: _str(json['franchiseId']),
+    franchiseName: _str(json['franchiseTitle']) ?? _str(json['franchiseName']),
+    franchiseOrder: _int(json['franchiseOrder']),
+    isGroup: json['isGroup'] == true,
+    memberCount: _int(json['memberCount']) ?? 0,
+    memberStatusCounts: {
+      for (final entry
+          in (json['memberStatusCounts'] as Map<String, dynamic>? ?? const {})
+              .entries)
+        ?int.tryParse(entry.key): ?_int(entry.value),
+    },
+    coverUrls:
+        (json['coverUrls'] as List?)?.whereType<String>().toList(
+          growable: false,
+        ) ??
+        const [],
+    sortActivityDate: _str(json['sortActivityDate']),
+    completionSortDate: _str(json['completionSortDate']),
+    userRating: _double(json['userRating']),
+    userRatingOverride: _double(json['userRatingOverride']),
+    sumCurrent: _int(json['sumCurrent']),
+    sumTotal: _int(json['sumTotal']),
+    externalId: _str(json['externalId']),
+    externalSource: _str(json['externalSource']),
+    importSource: _str(json['importSource']),
+    externalRating: _double(json['externalRating']),
+    externalRatingVotes: _int(json['externalRatingVotes']),
+    translationLanguage: _str(json['translationLanguage']),
+    releaseDate: _str(json['releaseDate']),
+    releaseYear: _int(json['releaseYear']),
+    watchedOn: _str(json['watchedOn']),
+    endDate: _str(json['endDate']),
+    releaseStatus: _str(json['releaseStatus']),
+    originalLanguage: _str(json['originalLanguage']),
+    countryOfOrigin: _str(json['countryOfOrigin']),
+    durationMinutes: _int(json['durationMinutes']),
+    genres: _strOrList(json['genres']),
+    tags: _strOrList(json['tags']),
+    userPlatform: _str(json['userPlatform']),
+    format: _str(json['format']),
+    nextAutoRefreshAt: _str(json['nextAutoRefreshAt']),
+    autoRefreshIntervalDays: _int(json['autoRefreshIntervalDays']),
+    autoRefreshOverrideDays: _int(json['autoRefreshOverrideDays']),
+    lastAutoRefreshedAt: _str(json['lastAutoRefreshedAt']),
+    platform: _str(json['platform']),
+    hoursPlayed: _int(json['hoursPlayed']),
+    author: _str(json['author']),
+    currentPage: _int(json['currentPage']),
+    totalPages: _int(json['totalPages']),
+    currentChapter: _int(json['currentChapter']),
+    totalChapters: _int(json['totalChapters']),
+    currentVolume: _int(json['currentVolume']),
+    totalVolumes: _int(json['totalVolumes']),
+    isbn: _str(json['isbn']),
+    studio: _str(json['studio']),
+    romajiTitle: _str(json['romajiTitle']),
+    mangaFormat: _str(json['mangaFormat']),
+    isAnime: _bool(json['isAnime']),
+    network: _str(json['network']),
+    totalEpisodesCount: _int(json['totalEpisodesCount']),
+    totalEpisodesWatched: _int(json['totalEpisodesWatched']),
+    seasonsCount: _int(json['seasonsCount']),
+    episodeDurationMinutes: _int(json['episodeDurationMinutes']),
+    director: _str(json['director']),
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'type': type.wire,
-        'title': title,
-        if (matchedAlternativeTitle != null) 'matchedAlternativeTitle': matchedAlternativeTitle,
-        if (searchTitles.isNotEmpty) 'searchTitles': searchTitles,
-        if (searchSources.isNotEmpty) 'searchSources': searchSources,
-        if (searchSynopsis != null) 'searchSynopsis': searchSynopsis,
-        'status': status.value,
-        'syncStatus': syncStatus?.value,
-        'score': score,
-        'startedAt': startedAt,
-        'finishedAt': finishedAt,
-        if (steamLastPlayedAt != null) 'steamLastPlayedAt': steamLastPlayedAt,
-        'lastActivityAt': lastActivityAt,
-        'dropReason': dropReason,
-        'dropNotes': dropNotes,
-        'coverUrl': coverUrl,
-        'isCoverBlurred': isCoverBlurred,
-        'coverBlurOverride': coverBlurOverride,
-        'coverMediaId': coverMediaId,
-        'createdAt': createdAt,
-        'updatedAt': updatedAt,
-        'franchiseId': franchiseId,
-        'franchiseName': franchiseName,
-        'franchiseOrder': franchiseOrder,
-        if (isGroup) ...{
-          'isGroup': true,
-          'memberCount': memberCount,
-          'memberStatusCounts': {
-            for (final entry in memberStatusCounts.entries) '${entry.key}': entry.value,
-          },
-          'coverUrls': coverUrls,
-          'sortActivityDate': sortActivityDate,
-          'completionSortDate': completionSortDate,
-          'userRating': userRating,
-          'userRatingOverride': userRatingOverride,
-          'sumCurrent': sumCurrent,
-          'sumTotal': sumTotal,
-        },
-        'externalId': externalId,
-        'externalSource': externalSource,
-        'importSource': importSource,
-        'externalRating': externalRating,
-        'externalRatingVotes': externalRatingVotes,
-        'translationLanguage': translationLanguage,
-        'releaseDate': releaseDate,
-        'releaseYear': releaseYear,
-        'watchedOn': watchedOn,
-        'endDate': endDate,
-        'releaseStatus': releaseStatus,
-        'originalLanguage': originalLanguage,
-        'countryOfOrigin': countryOfOrigin,
-        'durationMinutes': durationMinutes,
-        'genres': genres,
-        'tags': tags,
-        'userPlatform': userPlatform,
-        'format': format,
-        'nextAutoRefreshAt': nextAutoRefreshAt,
-        'autoRefreshIntervalDays': autoRefreshIntervalDays,
-        'autoRefreshOverrideDays': autoRefreshOverrideDays,
-        'lastAutoRefreshedAt': lastAutoRefreshedAt,
-        'platform': platform,
-        'hoursPlayed': hoursPlayed,
-        'author': author,
-        'currentPage': currentPage,
-        'totalPages': totalPages,
-        'currentChapter': currentChapter,
-        'totalChapters': totalChapters,
-        'currentVolume': currentVolume,
-        'totalVolumes': totalVolumes,
-        'isbn': isbn,
-        'studio': studio,
-        'romajiTitle': romajiTitle,
-        'mangaFormat': mangaFormat,
-        'isAnime': isAnime,
-        'network': network,
-        'totalEpisodesCount': totalEpisodesCount,
-        'totalEpisodesWatched': totalEpisodesWatched,
-        'seasonsCount': seasonsCount,
-        'episodeDurationMinutes': episodeDurationMinutes,
-        'director': director,
-      };
+    'id': id,
+    'type': type.wire,
+    'title': title,
+    if (matchedAlternativeTitle != null)
+      'matchedAlternativeTitle': matchedAlternativeTitle,
+    if (searchTitles.isNotEmpty) 'searchTitles': searchTitles,
+    if (searchSources.isNotEmpty) 'searchSources': searchSources,
+    if (searchSynopsis != null) 'searchSynopsis': searchSynopsis,
+    'status': status.value,
+    'syncStatus': syncStatus?.value,
+    'score': score,
+    'startedAt': startedAt,
+    'finishedAt': finishedAt,
+    if (steamLastPlayedAt != null) 'steamLastPlayedAt': steamLastPlayedAt,
+    'lastActivityAt': lastActivityAt,
+    'dropReason': dropReason,
+    'dropNotes': dropNotes,
+    'coverUrl': coverUrl,
+    'isCoverBlurred': isCoverBlurred,
+    'coverBlurOverride': coverBlurOverride,
+    'coverMediaId': coverMediaId,
+    'createdAt': createdAt,
+    'updatedAt': updatedAt,
+    'franchiseId': franchiseId,
+    'franchiseName': franchiseName,
+    'franchiseOrder': franchiseOrder,
+    if (isGroup) ...{
+      'isGroup': true,
+      'memberCount': memberCount,
+      'memberStatusCounts': {
+        for (final entry in memberStatusCounts.entries)
+          '${entry.key}': entry.value,
+      },
+      'coverUrls': coverUrls,
+      'sortActivityDate': sortActivityDate,
+      'completionSortDate': completionSortDate,
+      'userRating': userRating,
+      'userRatingOverride': userRatingOverride,
+      'sumCurrent': sumCurrent,
+      'sumTotal': sumTotal,
+    },
+    'externalId': externalId,
+    'externalSource': externalSource,
+    'importSource': importSource,
+    'externalRating': externalRating,
+    'externalRatingVotes': externalRatingVotes,
+    'translationLanguage': translationLanguage,
+    'releaseDate': releaseDate,
+    'releaseYear': releaseYear,
+    'watchedOn': watchedOn,
+    'endDate': endDate,
+    'releaseStatus': releaseStatus,
+    'originalLanguage': originalLanguage,
+    'countryOfOrigin': countryOfOrigin,
+    'durationMinutes': durationMinutes,
+    'genres': genres,
+    'tags': tags,
+    'userPlatform': userPlatform,
+    'format': format,
+    'nextAutoRefreshAt': nextAutoRefreshAt,
+    'autoRefreshIntervalDays': autoRefreshIntervalDays,
+    'autoRefreshOverrideDays': autoRefreshOverrideDays,
+    'lastAutoRefreshedAt': lastAutoRefreshedAt,
+    'platform': platform,
+    'hoursPlayed': hoursPlayed,
+    'author': author,
+    'currentPage': currentPage,
+    'totalPages': totalPages,
+    'currentChapter': currentChapter,
+    'totalChapters': totalChapters,
+    'currentVolume': currentVolume,
+    'totalVolumes': totalVolumes,
+    'isbn': isbn,
+    'studio': studio,
+    'romajiTitle': romajiTitle,
+    'mangaFormat': mangaFormat,
+    'isAnime': isAnime,
+    'network': network,
+    'totalEpisodesCount': totalEpisodesCount,
+    'totalEpisodesWatched': totalEpisodesWatched,
+    'seasonsCount': seasonsCount,
+    'episodeDurationMinutes': episodeDurationMinutes,
+    'director': director,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -845,8 +868,10 @@ MediaItem copyWithFields({
 /// Detail fields omitted from list responses to keep library requests small.
 class MediaDetail extends MediaItem {
   final List<MediaCoverItem>? covers;
+
   /// Files attached to the title (books, archives, saves), rendered by the overview's file block.
   final List<MediaAttachment>? attachments;
+
   /// The user's screenshot gallery, rendered by the gallery tab.
   final List<MediaGalleryItem>? gallery;
   final String? notes;
@@ -857,30 +882,40 @@ class MediaDetail extends MediaItem {
   final String? description;
   final String? trailerVideoId;
   final List<CastMember>? cast;
+
   /// Native/romanized title; rendered under the main headline on the detail screen.
   final String? originalTitle;
+
   /// Every known title variant (English, Romaji, Native, localized) minus the display title.
   final List<String>? altTitles;
   final String? staffJson;
+
   /// Key crew, already parsed by the server (like recommendations).
   final List<StaffMember>? staff;
+
   /// Director photo or studio logo, when a provider supplied one.
   final String? creatorImageUrl;
   final String? externalRatingsJson;
   final String? translatedSynopsis;
   final String? unlockedAchievements;
+
   /// Cached related titles, so the Related tab is populated on a reload.
   final String? relatedMediaJson;
+
   /// The provider relatedMediaJson was fetched from.
   final String? relatedSource;
+
   /// Cached achievements / recommendations: written once, replayed on F5.
   final String? achievementsJson;
   final String? recommendationsJson;
   final String? recommendationsUpdatedAt;
+
   /// The same candidates, already parsed by the server.
   final List<ExternalMedia>? pendingMatches;
+
   /// The cached recommendations, already parsed by the server.
   final List<ExternalRecommendation>? recommendations;
+
   /// The user hand-edited this row, so a refresh has to ask instead of overwriting silently.
   final bool? isCustomEdited;
   final List<MangaVolume>? volumes;
@@ -982,8 +1017,6 @@ class MediaDetail extends MediaItem {
     required this.volumes,
     required this.seasons,
   });
-
-
 
   /// Returns a detail instance and preserves its detail-only fields.
   @override
@@ -1118,7 +1151,8 @@ class MediaDetail extends MediaItem {
       userPlatform: userPlatform ?? this.userPlatform,
       format: format ?? this.format,
       nextAutoRefreshAt: nextAutoRefreshAt ?? this.nextAutoRefreshAt,
-      autoRefreshIntervalDays: autoRefreshIntervalDays ?? this.autoRefreshIntervalDays,
+      autoRefreshIntervalDays:
+          autoRefreshIntervalDays ?? this.autoRefreshIntervalDays,
       autoRefreshOverrideDays: autoRefreshOverrideDays,
       lastAutoRefreshedAt: lastAutoRefreshedAt ?? this.lastAutoRefreshedAt,
       platform: platform ?? this.platform,
@@ -1139,7 +1173,8 @@ class MediaDetail extends MediaItem {
       totalEpisodesCount: totalEpisodesCount ?? this.totalEpisodesCount,
       totalEpisodesWatched: totalEpisodesWatched ?? this.totalEpisodesWatched,
       seasonsCount: seasonsCount ?? this.seasonsCount,
-      episodeDurationMinutes: episodeDurationMinutes ?? this.episodeDurationMinutes,
+      episodeDurationMinutes:
+          episodeDurationMinutes ?? this.episodeDurationMinutes,
       director: director ?? this.director,
       covers: covers ?? this.covers,
       attachments: attachments ?? this.attachments,
@@ -1164,7 +1199,8 @@ class MediaDetail extends MediaItem {
       relatedSource: relatedSource ?? this.relatedSource,
       achievementsJson: achievementsJson ?? this.achievementsJson,
       recommendationsJson: recommendationsJson ?? this.recommendationsJson,
-      recommendationsUpdatedAt: recommendationsUpdatedAt ?? this.recommendationsUpdatedAt,
+      recommendationsUpdatedAt:
+          recommendationsUpdatedAt ?? this.recommendationsUpdatedAt,
       pendingMatches: pendingMatches ?? this.pendingMatches,
       recommendations: recommendations ?? this.recommendations,
       isCustomEdited: isCustomEdited ?? this.isCustomEdited,
@@ -1279,7 +1315,9 @@ class MediaDetail extends MediaItem {
           ?.map((e) => ExternalMedia.fromJson(e as Map<String, dynamic>))
           .toList(),
       recommendations: (json['recommendations'] as List<Object?>?)
-          ?.map((e) => ExternalRecommendation.fromJson(e as Map<String, dynamic>))
+          ?.map(
+            (e) => ExternalRecommendation.fromJson(e as Map<String, dynamic>),
+          )
           .toList(),
       isCustomEdited: _bool(json['isCustomEdited']),
       volumes: (json['volumes'] as List<Object?>?)
@@ -1301,7 +1339,9 @@ class MediaDetail extends MediaItem {
 
 /// Identifies a series detail object that contains its season data.
 bool isTvShowDetail(MediaItem item) =>
-    item.type == MediaType.tvshow && item is MediaDetail && item.seasons != null;
+    item.type == MediaType.tvshow &&
+    item is MediaDetail &&
+    item.seasons != null;
 
 /// Checks the media type for manga details.
 bool isMangaDetail(MediaItem item) => item.type == MediaType.manga;
@@ -1342,36 +1382,36 @@ class MangaVolume {
   });
 
   factory MangaVolume.fromJson(Map<String, dynamic> json) => MangaVolume(
-        id: json['id'] as String,
-        volumeNumber: (json['volumeNumber'] as num).toInt(),
-        title: json['title'] as String,
-        coverUrl: _str(json['coverUrl']),
-        currentPage: (json['currentPage'] as num).toInt(),
-        totalPages: (json['totalPages'] as num).toInt(),
-        currentChapter: (json['currentChapter'] as num).toInt(),
-        totalChapters: (json['totalChapters'] as num).toInt(),
-        status: MediaStatus.fromValue((json['status'] as num).toInt()),
-        score: _int(json['score']),
-        notes: _str(json['notes']),
-        releaseDate: _str(json['releaseDate']),
-        mangaId: json['mangaId'] as String,
-      );
+    id: json['id'] as String,
+    volumeNumber: (json['volumeNumber'] as num).toInt(),
+    title: json['title'] as String,
+    coverUrl: _str(json['coverUrl']),
+    currentPage: (json['currentPage'] as num).toInt(),
+    totalPages: (json['totalPages'] as num).toInt(),
+    currentChapter: (json['currentChapter'] as num).toInt(),
+    totalChapters: (json['totalChapters'] as num).toInt(),
+    status: MediaStatus.fromValue((json['status'] as num).toInt()),
+    score: _int(json['score']),
+    notes: _str(json['notes']),
+    releaseDate: _str(json['releaseDate']),
+    mangaId: json['mangaId'] as String,
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'volumeNumber': volumeNumber,
-        'title': title,
-        'coverUrl': coverUrl,
-        'currentPage': currentPage,
-        'totalPages': totalPages,
-        'currentChapter': currentChapter,
-        'totalChapters': totalChapters,
-        'status': status.value,
-        'score': score,
-        'notes': notes,
-        'releaseDate': releaseDate,
-        'mangaId': mangaId,
-      };
+    'id': id,
+    'volumeNumber': volumeNumber,
+    'title': title,
+    'coverUrl': coverUrl,
+    'currentPage': currentPage,
+    'totalPages': totalPages,
+    'currentChapter': currentChapter,
+    'totalChapters': totalChapters,
+    'status': status.value,
+    'score': score,
+    'notes': notes,
+    'releaseDate': releaseDate,
+    'mangaId': mangaId,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -1411,34 +1451,34 @@ class TvSeason {
   });
 
   factory TvSeason.fromJson(Map<String, dynamic> json) => TvSeason(
-        id: json['id'] as String,
-        seasonNumber: (json['seasonNumber'] as num).toInt(),
-        title: json['title'] as String,
-        coverUrl: _str(json['coverUrl']),
-        currentEpisode: (json['currentEpisode'] as num).toInt(),
-        totalEpisodes: (json['totalEpisodes'] as num).toInt(),
-        status: MediaStatus.fromValue((json['status'] as num).toInt()),
-        score: _int(json['score']),
-        notes: _str(json['notes']),
-        airDate: _str(json['airDate']),
-        episodesData: _str(json['episodesData']),
-        tvShowId: json['tvShowId'] as String,
-      );
+    id: json['id'] as String,
+    seasonNumber: (json['seasonNumber'] as num).toInt(),
+    title: json['title'] as String,
+    coverUrl: _str(json['coverUrl']),
+    currentEpisode: (json['currentEpisode'] as num).toInt(),
+    totalEpisodes: (json['totalEpisodes'] as num).toInt(),
+    status: MediaStatus.fromValue((json['status'] as num).toInt()),
+    score: _int(json['score']),
+    notes: _str(json['notes']),
+    airDate: _str(json['airDate']),
+    episodesData: _str(json['episodesData']),
+    tvShowId: json['tvShowId'] as String,
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'seasonNumber': seasonNumber,
-        'title': title,
-        'coverUrl': coverUrl,
-        'currentEpisode': currentEpisode,
-        'totalEpisodes': totalEpisodes,
-        'status': status.value,
-        'score': score,
-        'notes': notes,
-        'airDate': airDate,
-        'episodesData': episodesData,
-        'tvShowId': tvShowId,
-      };
+    'id': id,
+    'seasonNumber': seasonNumber,
+    'title': title,
+    'coverUrl': coverUrl,
+    'currentEpisode': currentEpisode,
+    'totalEpisodes': totalEpisodes,
+    'status': status.value,
+    'score': score,
+    'notes': notes,
+    'airDate': airDate,
+    'episodesData': episodesData,
+    'tvShowId': tvShowId,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -1511,17 +1551,25 @@ class CreatorSummaryDto {
       other.otherItems == otherItems;
 
   @override
-  int get hashCode =>
-      Object.hash(name, role, totalCount, completedCount, averageScore, otherItems);
+  int get hashCode => Object.hash(
+    name,
+    role,
+    totalCount,
+    completedCount,
+    averageScore,
+    otherItems,
+  );
 }
 
 class CastMember {
   final String name;
   final String? character;
   final String? photoUrl;
+
   /// MAIN / SUPPORTING, as the source spelled it.
   final String? characterRole;
   final String? characterImageUrl;
+
   /// Japanese voice actor; absent for manga entries and legacy flat cast.
   final String? voiceActorName;
   final String? voiceActorImageUrl;
@@ -1537,26 +1585,28 @@ class CastMember {
   });
 
   factory CastMember.fromJson(Map<String, dynamic> json) => CastMember(
-        name: json['name'] as String,
-        character: _str(json['character']),
-        photoUrl: _str(json['photoUrl']),
-        characterRole: _str(json['characterRole']),
-        characterImageUrl: _str(json['characterImageUrl']),
-        voiceActorName: _str(json['voiceActorName']),
-        voiceActorImageUrl: _str(json['voiceActorImageUrl']),
-      );
+    name: json['name'] as String,
+    character: _str(json['character']),
+    photoUrl: _str(json['photoUrl']),
+    characterRole: _str(json['characterRole']),
+    characterImageUrl: _str(json['characterImageUrl']),
+    voiceActorName: _str(json['voiceActorName']),
+    voiceActorImageUrl: _str(json['voiceActorImageUrl']),
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'name': name,
-        if (character != null && character!.isNotEmpty) 'character': character,
-        if (photoUrl != null && photoUrl!.isNotEmpty) 'photoUrl': photoUrl,
-        if (characterRole != null && characterRole!.isNotEmpty) 'characterRole': characterRole,
-        if (characterImageUrl != null && characterImageUrl!.isNotEmpty)
-          'characterImageUrl': characterImageUrl,
-        if (voiceActorName != null && voiceActorName!.isNotEmpty) 'voiceActorName': voiceActorName,
-        if (voiceActorImageUrl != null && voiceActorImageUrl!.isNotEmpty)
-          'voiceActorImageUrl': voiceActorImageUrl,
-      };
+    'name': name,
+    if (character != null && character!.isNotEmpty) 'character': character,
+    if (photoUrl != null && photoUrl!.isNotEmpty) 'photoUrl': photoUrl,
+    if (characterRole != null && characterRole!.isNotEmpty)
+      'characterRole': characterRole,
+    if (characterImageUrl != null && characterImageUrl!.isNotEmpty)
+      'characterImageUrl': characterImageUrl,
+    if (voiceActorName != null && voiceActorName!.isNotEmpty)
+      'voiceActorName': voiceActorName,
+    if (voiceActorImageUrl != null && voiceActorImageUrl!.isNotEmpty)
+      'voiceActorImageUrl': voiceActorImageUrl,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -1570,8 +1620,15 @@ class CastMember {
       other.voiceActorImageUrl == voiceActorImageUrl;
 
   @override
-  int get hashCode => Object.hash(name, character, photoUrl, characterRole,
-      characterImageUrl, voiceActorName, voiceActorImageUrl);
+  int get hashCode => Object.hash(
+    name,
+    character,
+    photoUrl,
+    characterRole,
+    characterImageUrl,
+    voiceActorName,
+    voiceActorImageUrl,
+  );
 }
 
 class StaffMember {
@@ -1586,16 +1643,16 @@ class StaffMember {
   });
 
   factory StaffMember.fromJson(Map<String, dynamic> json) => StaffMember(
-        name: json['name'] as String,
-        role: _str(json['role']),
-        imageUrl: _str(json['imageUrl']),
-      );
+    name: json['name'] as String,
+    role: _str(json['role']),
+    imageUrl: _str(json['imageUrl']),
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'name': name,
-        if (role != null && role!.isNotEmpty) 'role': role,
-        if (imageUrl != null && imageUrl!.isNotEmpty) 'imageUrl': imageUrl,
-      };
+    'name': name,
+    if (role != null && role!.isNotEmpty) 'role': role,
+    if (imageUrl != null && imageUrl!.isNotEmpty) 'imageUrl': imageUrl,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -1638,18 +1695,18 @@ class MediaStats {
   });
 
   factory MediaStats.fromJson(Map<String, dynamic> json) => MediaStats(
-        totalItems: (json['totalItems'] as num).toInt(),
-        completedItems: (json['completedItems'] as num).toInt(),
-        inProgressItems: (json['inProgressItems'] as num).toInt(),
-        plannedItems: (json['plannedItems'] as num).toInt(),
-        totalHoursPlayed: (json['totalHoursPlayed'] as num).toDouble(),
-        totalPagesRead: (json['totalPagesRead'] as num).toInt(),
-        totalChaptersRead: (json['totalChaptersRead'] as num).toInt(),
-        totalEpisodesWatched: (json['totalEpisodesWatched'] as num).toInt(),
-        completedGamesCount: (json['completedGamesCount'] as num).toInt(),
-        completedBooksCount: (json['completedBooksCount'] as num).toInt(),
-        completedMoviesCount: (json['completedMoviesCount'] as num).toInt(),
-      );
+    totalItems: (json['totalItems'] as num).toInt(),
+    completedItems: (json['completedItems'] as num).toInt(),
+    inProgressItems: (json['inProgressItems'] as num).toInt(),
+    plannedItems: (json['plannedItems'] as num).toInt(),
+    totalHoursPlayed: (json['totalHoursPlayed'] as num).toDouble(),
+    totalPagesRead: (json['totalPagesRead'] as num).toInt(),
+    totalChaptersRead: (json['totalChaptersRead'] as num).toInt(),
+    totalEpisodesWatched: (json['totalEpisodesWatched'] as num).toInt(),
+    completedGamesCount: (json['completedGamesCount'] as num).toInt(),
+    completedBooksCount: (json['completedBooksCount'] as num).toInt(),
+    completedMoviesCount: (json['completedMoviesCount'] as num).toInt(),
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -1667,10 +1724,19 @@ class MediaStats {
       other.completedMoviesCount == completedMoviesCount;
 
   @override
-  int get hashCode => Object.hash(totalItems, completedItems, inProgressItems,
-      plannedItems, totalHoursPlayed, totalPagesRead, totalChaptersRead,
-      totalEpisodesWatched, completedGamesCount, completedBooksCount,
-      completedMoviesCount);
+  int get hashCode => Object.hash(
+    totalItems,
+    completedItems,
+    inProgressItems,
+    plannedItems,
+    totalHoursPlayed,
+    totalPagesRead,
+    totalChaptersRead,
+    totalEpisodesWatched,
+    completedGamesCount,
+    completedBooksCount,
+    completedMoviesCount,
+  );
 }
 
 /// `{ monthYear: string; count: number }`.
@@ -1709,10 +1775,10 @@ class GenreCount {
   });
 
   factory GenreCount.fromJson(Map<String, dynamic> json) => GenreCount(
-        genre: json['genre'] as String,
-        count: (json['count'] as num).toInt(),
-        percentage: (json['percentage'] as num).toDouble(),
-      );
+    genre: json['genre'] as String,
+    count: (json['count'] as num).toInt(),
+    percentage: (json['percentage'] as num).toDouble(),
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -1744,6 +1810,7 @@ class AdvancedStats {
   final int? animeEpisodesWatched;
   final int? plannedTitles;
   final double averageScore;
+
   /// The JSON map uses string keys. Convert them to integers for the model.
   final Map<int, double> scoreDistribution;
   final Map<String, double> averageScoreByType;
@@ -1782,44 +1849,53 @@ class AdvancedStats {
   });
 
   factory AdvancedStats.fromJson(Map<String, dynamic> json) => AdvancedStats(
-        totalTitles: (json['totalTitles'] as num).toInt(),
-        completedTitles: (json['completedTitles'] as num).toInt(),
-        completionRatePercent: (json['completionRatePercent'] as num).toDouble(),
-        totalHours: (json['totalHours'] as num).toDouble(),
-        totalDays: (json['totalDays'] as num).toDouble(),
-        gameHours: (json['gameHours'] as num).toDouble(),
-        movieHours: (json['movieHours'] as num).toDouble(),
-        seriesHours: (json['seriesHours'] as num).toDouble(),
-        animeHours: (json['animeHours'] as num).toDouble(),
-        bookHours: (json['bookHours'] as num).toDouble(),
-        mangaHours: (json['mangaHours'] as num).toDouble(),
-        totalPagesRead: (json['totalPagesRead'] as num).toInt(),
-        totalChaptersRead: (json['totalChaptersRead'] as num).toInt(),
-        totalEpisodesWatched: (json['totalEpisodesWatched'] as num).toInt(),
-        seriesEpisodesWatched: _int(json['seriesEpisodesWatched']),
-        animeEpisodesWatched: _int(json['animeEpisodesWatched']),
-        plannedTitles: _int(json['plannedTitles']),
-        averageScore: (json['averageScore'] as num).toDouble(),
-        scoreDistribution: (json['scoreDistribution'] as Map<String, dynamic>? ?? {})
-            .map((k, v) => MapEntry(int.parse(k), (v as num).toDouble())),
-        averageScoreByType: (json['averageScoreByType'] as Map<String, dynamic>? ?? {})
-            .map((k, v) => MapEntry(k, (v as num).toDouble())),
-        currentStreakDays: (json['currentStreakDays'] as num).toInt(),
-        monthlyCompletions: (json['monthlyCompletions'] as List<Object?>? ?? const [])
+    totalTitles: (json['totalTitles'] as num).toInt(),
+    completedTitles: (json['completedTitles'] as num).toInt(),
+    completionRatePercent: (json['completionRatePercent'] as num).toDouble(),
+    totalHours: (json['totalHours'] as num).toDouble(),
+    totalDays: (json['totalDays'] as num).toDouble(),
+    gameHours: (json['gameHours'] as num).toDouble(),
+    movieHours: (json['movieHours'] as num).toDouble(),
+    seriesHours: (json['seriesHours'] as num).toDouble(),
+    animeHours: (json['animeHours'] as num).toDouble(),
+    bookHours: (json['bookHours'] as num).toDouble(),
+    mangaHours: (json['mangaHours'] as num).toDouble(),
+    totalPagesRead: (json['totalPagesRead'] as num).toInt(),
+    totalChaptersRead: (json['totalChaptersRead'] as num).toInt(),
+    totalEpisodesWatched: (json['totalEpisodesWatched'] as num).toInt(),
+    seriesEpisodesWatched: _int(json['seriesEpisodesWatched']),
+    animeEpisodesWatched: _int(json['animeEpisodesWatched']),
+    plannedTitles: _int(json['plannedTitles']),
+    averageScore: (json['averageScore'] as num).toDouble(),
+    scoreDistribution:
+        (json['scoreDistribution'] as Map<String, dynamic>? ?? {}).map(
+          (k, v) => MapEntry(int.parse(k), (v as num).toDouble()),
+        ),
+    averageScoreByType:
+        (json['averageScoreByType'] as Map<String, dynamic>? ?? {}).map(
+          (k, v) => MapEntry(k, (v as num).toDouble()),
+        ),
+    currentStreakDays: (json['currentStreakDays'] as num).toInt(),
+    monthlyCompletions:
+        (json['monthlyCompletions'] as List<Object?>? ?? const [])
             .map((e) => MonthCompletion.fromJson(e as Map<String, dynamic>))
             .toList(),
-        topGenres: (json['topGenres'] as List<Object?>? ?? const [])
-            .map((e) => GenreCount.fromJson(e as Map<String, dynamic>))
-            .toList(),
-        topGenresByType: (json['topGenresByType'] as Map<String, dynamic>? ?? {})
-            .map((k, v) => MapEntry(
-                k,
-                (v as List<Object?>)
-                    .map((e) => GenreCount.fromJson(e as Map<String, dynamic>))
-                    .toList())),
-        dailyActivity: (json['dailyActivity'] as Map<String, dynamic>? ?? {})
-            .map((k, v) => MapEntry(k, (v as num).toDouble())),
-      );
+    topGenres: (json['topGenres'] as List<Object?>? ?? const [])
+        .map((e) => GenreCount.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    topGenresByType: (json['topGenresByType'] as Map<String, dynamic>? ?? {})
+        .map(
+          (k, v) => MapEntry(
+            k,
+            (v as List<Object?>)
+                .map((e) => GenreCount.fromJson(e as Map<String, dynamic>))
+                .toList(),
+          ),
+        ),
+    dailyActivity: (json['dailyActivity'] as Map<String, dynamic>? ?? {}).map(
+      (k, v) => MapEntry(k, (v as num).toDouble()),
+    ),
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -1850,8 +1926,13 @@ class AdvancedStats {
       other.dailyActivity == dailyActivity;
 
   @override
-  int get hashCode => Object.hash(totalTitles, completedTitles, totalHours,
-      averageScore, currentStreakDays);
+  int get hashCode => Object.hash(
+    totalTitles,
+    completedTitles,
+    totalHours,
+    averageScore,
+    currentStreakDays,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -1872,11 +1953,13 @@ class TastePersona {
   });
 
   factory TastePersona.fromJson(Map<String, dynamic> json) => TastePersona(
-        title: json['title'] as String,
-        description: json['description'] as String,
-        icon: json['icon'] as String,
-        traits: (json['traits'] as List<Object?>? ?? const []).cast<String>().toList(),
-      );
+    title: json['title'] as String,
+    description: json['description'] as String,
+    icon: json['icon'] as String,
+    traits: (json['traits'] as List<Object?>? ?? const [])
+        .cast<String>()
+        .toList(),
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -1904,12 +1987,14 @@ class SunkCost {
   });
 
   factory SunkCost.fromJson(Map<String, dynamic> json) => SunkCost(
-        lowScoreHours: (json['lowScoreHours'] as num).toDouble(),
-        percentageOfTotal: (json['percentageOfTotal'] as num).toDouble(),
-        titlesCount: (json['titlesCount'] as num).toInt(),
-        categoryBreakdown: (json['categoryBreakdown'] as Map<String, dynamic>? ?? {})
-            .map((k, v) => MapEntry(k, (v as num).toDouble())),
-      );
+    lowScoreHours: (json['lowScoreHours'] as num).toDouble(),
+    percentageOfTotal: (json['percentageOfTotal'] as num).toDouble(),
+    titlesCount: (json['titlesCount'] as num).toInt(),
+    categoryBreakdown:
+        (json['categoryBreakdown'] as Map<String, dynamic>? ?? {}).map(
+          (k, v) => MapEntry(k, (v as num).toDouble()),
+        ),
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -1920,8 +2005,12 @@ class SunkCost {
       other.categoryBreakdown == categoryBreakdown;
 
   @override
-  int get hashCode => Object.hash(lowScoreHours, percentageOfTotal, titlesCount,
-      categoryBreakdown);
+  int get hashCode => Object.hash(
+    lowScoreHours,
+    percentageOfTotal,
+    titlesCount,
+    categoryBreakdown,
+  );
 }
 
 class DivergenceItem {
@@ -1944,14 +2033,14 @@ class DivergenceItem {
   });
 
   factory DivergenceItem.fromJson(Map<String, dynamic> json) => DivergenceItem(
-        id: json['id'] as String,
-        title: json['title'] as String,
-        type: json['type'] as String,
-        coverUrl: _str(json['coverUrl']),
-        userScore: (json['userScore'] as num).toDouble(),
-        worldRating: (json['worldRating'] as num).toDouble(),
-        delta: (json['delta'] as num).toDouble(),
-      );
+    id: json['id'] as String,
+    title: json['title'] as String,
+    type: json['type'] as String,
+    coverUrl: _str(json['coverUrl']),
+    userScore: (json['userScore'] as num).toDouble(),
+    worldRating: (json['worldRating'] as num).toDouble(),
+    delta: (json['delta'] as num).toDouble(),
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -1982,11 +2071,14 @@ class CriticalDivergence {
       CriticalDivergence(
         hiddenGem: json['hiddenGem'] == null
             ? null
-            : DivergenceItem.fromJson(json['hiddenGem'] as Map<String, dynamic>),
+            : DivergenceItem.fromJson(
+                json['hiddenGem'] as Map<String, dynamic>,
+              ),
         disappointment: json['disappointment'] == null
             ? null
             : DivergenceItem.fromJson(
-                json['disappointment'] as Map<String, dynamic>),
+                json['disappointment'] as Map<String, dynamic>,
+              ),
       );
 
   @override
@@ -2082,10 +2174,10 @@ class RadarAxis {
   });
 
   factory RadarAxis.fromJson(Map<String, dynamic> json) => RadarAxis(
-        genre: json['genre'] as String,
-        volumeScore: (json['volumeScore'] as num).toDouble(),
-        averageScore: (json['averageScore'] as num).toDouble(),
-      );
+    genre: json['genre'] as String,
+    volumeScore: (json['volumeScore'] as num).toDouble(),
+    averageScore: (json['averageScore'] as num).toDouble(),
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -2110,10 +2202,10 @@ class DropReasonStat {
   });
 
   factory DropReasonStat.fromJson(Map<String, dynamic> json) => DropReasonStat(
-        reason: json['reason'] as String,
-        count: (json['count'] as num).toInt(),
-        percentage: (json['percentage'] as num).toDouble(),
-      );
+    reason: json['reason'] as String,
+    count: (json['count'] as num).toInt(),
+    percentage: (json['percentage'] as num).toDouble(),
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -2144,16 +2236,16 @@ class DropAnalytics {
   });
 
   factory DropAnalytics.fromJson(Map<String, dynamic> json) => DropAnalytics(
-        totalDropped: (json['totalDropped'] as num).toInt(),
-        averageDropProgressPercent:
-            (json['averageDropProgressPercent'] as num).toDouble(),
-        earlyDropCount: (json['earlyDropCount'] as num).toInt(),
-        midDropCount: (json['midDropCount'] as num).toInt(),
-        lateDropCount: (json['lateDropCount'] as num).toInt(),
-        topReasons: (json['topReasons'] as List<Object?>? ?? const [])
-            .map((e) => DropReasonStat.fromJson(e as Map<String, dynamic>))
-            .toList(),
-      );
+    totalDropped: (json['totalDropped'] as num).toInt(),
+    averageDropProgressPercent: (json['averageDropProgressPercent'] as num)
+        .toDouble(),
+    earlyDropCount: (json['earlyDropCount'] as num).toInt(),
+    midDropCount: (json['midDropCount'] as num).toInt(),
+    lateDropCount: (json['lateDropCount'] as num).toInt(),
+    topReasons: (json['topReasons'] as List<Object?>? ?? const [])
+        .map((e) => DropReasonStat.fromJson(e as Map<String, dynamic>))
+        .toList(),
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -2166,8 +2258,14 @@ class DropAnalytics {
       other.topReasons == topReasons;
 
   @override
-  int get hashCode => Object.hash(totalDropped, averageDropProgressPercent,
-      earlyDropCount, midDropCount, lateDropCount, topReasons);
+  int get hashCode => Object.hash(
+    totalDropped,
+    averageDropProgressPercent,
+    earlyDropCount,
+    midDropCount,
+    lateDropCount,
+    topReasons,
+  );
 }
 
 class TasteProfile {
@@ -2190,23 +2288,24 @@ class TasteProfile {
   });
 
   factory TasteProfile.fromJson(Map<String, dynamic> json) => TasteProfile(
-        persona: TastePersona.fromJson(json['persona'] as Map<String, dynamic>),
-        sunkCost: SunkCost.fromJson(json['sunkCost'] as Map<String, dynamic>),
-        divergence:
-            CriticalDivergence.fromJson(json['divergence'] as Map<String, dynamic>),
-        genreParadox: (json['genreParadox'] as List<Object?>? ?? const [])
-            .map((e) => GenreCompletionStat.fromJson(e as Map<String, dynamic>))
-            .toList(),
-        eraAffinity: (json['eraAffinity'] as List<Object?>? ?? const [])
-            .map((e) => EraAffinityStat.fromJson(e as Map<String, dynamic>))
-            .toList(),
-        genreRadar: (json['genreRadar'] as List<Object?>? ?? const [])
-            .map((e) => RadarAxis.fromJson(e as Map<String, dynamic>))
-            .toList(),
-        dropAnalytics: json['dropAnalytics'] == null
-            ? null
-            : DropAnalytics.fromJson(json['dropAnalytics'] as Map<String, dynamic>),
-      );
+    persona: TastePersona.fromJson(json['persona'] as Map<String, dynamic>),
+    sunkCost: SunkCost.fromJson(json['sunkCost'] as Map<String, dynamic>),
+    divergence: CriticalDivergence.fromJson(
+      json['divergence'] as Map<String, dynamic>,
+    ),
+    genreParadox: (json['genreParadox'] as List<Object?>? ?? const [])
+        .map((e) => GenreCompletionStat.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    eraAffinity: (json['eraAffinity'] as List<Object?>? ?? const [])
+        .map((e) => EraAffinityStat.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    genreRadar: (json['genreRadar'] as List<Object?>? ?? const [])
+        .map((e) => RadarAxis.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    dropAnalytics: json['dropAnalytics'] == null
+        ? null
+        : DropAnalytics.fromJson(json['dropAnalytics'] as Map<String, dynamic>),
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -2220,9 +2319,15 @@ class TasteProfile {
       other.dropAnalytics == dropAnalytics;
 
   @override
-  int get hashCode =>
-      Object.hash(persona, sunkCost, divergence, genreParadox, eraAffinity,
-          genreRadar, dropAnalytics);
+  int get hashCode => Object.hash(
+    persona,
+    sunkCost,
+    divergence,
+    genreParadox,
+    eraAffinity,
+    genreRadar,
+    dropAnalytics,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -2242,9 +2347,11 @@ class ExternalMedia {
   final String? releaseDate;
   final String? endDate;
   final String? releaseStatus;
+
   /// Provider's own format label (MANGA, NOVEL, TV, MOVIE...).
   final String? format;
   final int? runtimeMinutes;
+
   /// An open media type string. Search also supports anime.
   final String type;
   final String? author;
@@ -2254,6 +2361,7 @@ class ExternalMedia {
   final int? totalCount;
   final int? chapters;
   final int? volumes;
+
   /// One of manga/manhwa/manhua/oel; null when no source could tell.
   final String? mangaFormat;
   final String? countryOfOrigin;
@@ -2265,6 +2373,7 @@ class ExternalMedia {
   final List<String>? genres;
   final List<String>? tags;
   final List<String>? synonyms;
+
   /// Set client-side when the entry was resolved from a pasted direct link.
   final bool? isDirectUrl;
   final int? matchScore;
@@ -2307,45 +2416,45 @@ class ExternalMedia {
   });
 
   factory ExternalMedia.fromJson(Map<String, dynamic> json) => ExternalMedia(
-        externalId: json['externalId'] as String,
-        externalSource: _str(json['externalSource']),
-        title: json['title'] as String,
-        originalTitle: _str(json['originalTitle']),
-        romajiTitle: _str(json['romajiTitle']),
-        coverUrl: _str(json['coverUrl']),
-        description: _str(json['description']),
-        trailerVideoId: _str(json['trailerVideoId']),
-        releaseYear: _int(json['releaseYear']),
-        releaseDate: _str(json['releaseDate']),
-        endDate: _str(json['endDate']),
-        releaseStatus: _str(json['releaseStatus']),
-        format: _str(json['format']),
-        runtimeMinutes: _int(json['runtimeMinutes']),
-        type: json['type'] as String,
-        author: _str(json['author']),
-        studio: _str(json['studio']),
-        isbn: _str(json['isbn']),
-        covers: (json['covers'] as List<Object?>?)?.cast<String>().toList(),
-        totalCount: _int(json['totalCount']),
-        chapters: _int(json['chapters']),
-        volumes: _int(json['volumes']),
-        mangaFormat: _str(json['mangaFormat']),
-        countryOfOrigin: _str(json['countryOfOrigin']),
-        platform: _str(json['platform']),
-        rating: _double(json['rating']),
-        ratingVotes: _int(json['ratingVotes']),
-        ratings: (json['ratings'] as List<Object?>?)
-            ?.map((e) => ExternalRating.fromJson(e as Map<String, dynamic>))
-            .toList(),
-        episodes: (json['episodes'] as List<Object?>?)
-            ?.map((e) => ExternalEpisode.fromJson(e as Map<String, dynamic>))
-            .toList(),
-        genres: _strOrList(json['genres']),
-        tags: _strOrList(json['tags']),
-        synonyms: (json['synonyms'] as List<Object?>?)?.cast<String>().toList(),
-        isDirectUrl: _bool(json['isDirectUrl']),
-        matchScore: _int(json['matchScore']),
-      );
+    externalId: json['externalId'] as String,
+    externalSource: _str(json['externalSource']),
+    title: json['title'] as String,
+    originalTitle: _str(json['originalTitle']),
+    romajiTitle: _str(json['romajiTitle']),
+    coverUrl: _str(json['coverUrl']),
+    description: _str(json['description']),
+    trailerVideoId: _str(json['trailerVideoId']),
+    releaseYear: _int(json['releaseYear']),
+    releaseDate: _str(json['releaseDate']),
+    endDate: _str(json['endDate']),
+    releaseStatus: _str(json['releaseStatus']),
+    format: _str(json['format']),
+    runtimeMinutes: _int(json['runtimeMinutes']),
+    type: json['type'] as String,
+    author: _str(json['author']),
+    studio: _str(json['studio']),
+    isbn: _str(json['isbn']),
+    covers: (json['covers'] as List<Object?>?)?.cast<String>().toList(),
+    totalCount: _int(json['totalCount']),
+    chapters: _int(json['chapters']),
+    volumes: _int(json['volumes']),
+    mangaFormat: _str(json['mangaFormat']),
+    countryOfOrigin: _str(json['countryOfOrigin']),
+    platform: _str(json['platform']),
+    rating: _double(json['rating']),
+    ratingVotes: _int(json['ratingVotes']),
+    ratings: (json['ratings'] as List<Object?>?)
+        ?.map((e) => ExternalRating.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    episodes: (json['episodes'] as List<Object?>?)
+        ?.map((e) => ExternalEpisode.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    genres: _strOrList(json['genres']),
+    tags: _strOrList(json['tags']),
+    synonyms: (json['synonyms'] as List<Object?>?)?.cast<String>().toList(),
+    isDirectUrl: _bool(json['isDirectUrl']),
+    matchScore: _int(json['matchScore']),
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -2395,43 +2504,42 @@ class ExternalMedia {
     List<String>? synonyms,
     bool? isDirectUrl,
     int? matchScore,
-  }) =>
-      ExternalMedia(
-        externalId: externalId ?? this.externalId,
-        externalSource: externalSource ?? this.externalSource,
-        title: title ?? this.title,
-        originalTitle: originalTitle ?? this.originalTitle,
-        romajiTitle: romajiTitle ?? this.romajiTitle,
-        coverUrl: coverUrl ?? this.coverUrl,
-        description: description ?? this.description,
-        trailerVideoId: trailerVideoId ?? this.trailerVideoId,
-        releaseYear: releaseYear ?? this.releaseYear,
-        releaseDate: releaseDate ?? this.releaseDate,
-        endDate: endDate ?? this.endDate,
-        releaseStatus: releaseStatus ?? this.releaseStatus,
-        format: format ?? this.format,
-        runtimeMinutes: runtimeMinutes ?? this.runtimeMinutes,
-        type: type ?? this.type,
-        author: author ?? this.author,
-        studio: studio ?? this.studio,
-        isbn: isbn ?? this.isbn,
-        covers: covers ?? this.covers,
-        totalCount: totalCount ?? this.totalCount,
-        chapters: chapters ?? this.chapters,
-        volumes: volumes ?? this.volumes,
-        mangaFormat: mangaFormat ?? this.mangaFormat,
-        countryOfOrigin: countryOfOrigin ?? this.countryOfOrigin,
-        platform: platform ?? this.platform,
-        rating: rating ?? this.rating,
-        ratingVotes: ratingVotes ?? this.ratingVotes,
-        ratings: ratings ?? this.ratings,
-        episodes: episodes ?? this.episodes,
-        genres: genres ?? this.genres,
-        tags: tags ?? this.tags,
-        synonyms: synonyms ?? this.synonyms,
-        isDirectUrl: isDirectUrl ?? this.isDirectUrl,
-        matchScore: matchScore ?? this.matchScore,
-      );
+  }) => ExternalMedia(
+    externalId: externalId ?? this.externalId,
+    externalSource: externalSource ?? this.externalSource,
+    title: title ?? this.title,
+    originalTitle: originalTitle ?? this.originalTitle,
+    romajiTitle: romajiTitle ?? this.romajiTitle,
+    coverUrl: coverUrl ?? this.coverUrl,
+    description: description ?? this.description,
+    trailerVideoId: trailerVideoId ?? this.trailerVideoId,
+    releaseYear: releaseYear ?? this.releaseYear,
+    releaseDate: releaseDate ?? this.releaseDate,
+    endDate: endDate ?? this.endDate,
+    releaseStatus: releaseStatus ?? this.releaseStatus,
+    format: format ?? this.format,
+    runtimeMinutes: runtimeMinutes ?? this.runtimeMinutes,
+    type: type ?? this.type,
+    author: author ?? this.author,
+    studio: studio ?? this.studio,
+    isbn: isbn ?? this.isbn,
+    covers: covers ?? this.covers,
+    totalCount: totalCount ?? this.totalCount,
+    chapters: chapters ?? this.chapters,
+    volumes: volumes ?? this.volumes,
+    mangaFormat: mangaFormat ?? this.mangaFormat,
+    countryOfOrigin: countryOfOrigin ?? this.countryOfOrigin,
+    platform: platform ?? this.platform,
+    rating: rating ?? this.rating,
+    ratingVotes: ratingVotes ?? this.ratingVotes,
+    ratings: ratings ?? this.ratings,
+    episodes: episodes ?? this.episodes,
+    genres: genres ?? this.genres,
+    tags: tags ?? this.tags,
+    synonyms: synonyms ?? this.synonyms,
+    isDirectUrl: isDirectUrl ?? this.isDirectUrl,
+    matchScore: matchScore ?? this.matchScore,
+  );
 }
 
 // List filters.
@@ -2442,6 +2550,7 @@ class MediaFilters {
   final MediaType? type;
   final MediaStatus? status;
   final bool? isAnime;
+
   /// The server applies the promoted category condition and filters its
   /// matches out of the parent.
   final String? subId;
@@ -2478,32 +2587,31 @@ class MediaFilters {
     SortOrder? sortOrder,
     int? limit,
     int? offset,
-  }) =>
-      MediaFilters(
-        type: type ?? this.type,
-        status: status ?? this.status,
-        isAnime: isAnime ?? this.isAnime,
-        subId: subId ?? this.subId,
-        search: search ?? this.search,
-        source: source ?? this.source,
-        sortBy: sortBy ?? this.sortBy,
-        sortOrder: sortOrder ?? this.sortOrder,
-        limit: limit ?? this.limit,
-        offset: offset ?? this.offset,
-      );
+  }) => MediaFilters(
+    type: type ?? this.type,
+    status: status ?? this.status,
+    isAnime: isAnime ?? this.isAnime,
+    subId: subId ?? this.subId,
+    search: search ?? this.search,
+    source: source ?? this.source,
+    sortBy: sortBy ?? this.sortBy,
+    sortOrder: sortOrder ?? this.sortOrder,
+    limit: limit ?? this.limit,
+    offset: offset ?? this.offset,
+  );
 
   Map<String, dynamic> toQueryParameters() => <String, dynamic>{
-        if (type != null) 'type': type!.wire,
-        if (status != null) 'status': status!.value,
-        if (isAnime != null) 'isAnime': isAnime,
-        if (subId != null) 'subId': subId,
-        if (search != null && search!.isNotEmpty) 'search': search,
-        if (source != null && source!.isNotEmpty) 'source': source,
-        if (sortBy != null) 'sortBy': sortBy!.wire,
-        if (sortOrder != null) 'sortOrder': sortOrder!.wire,
-        if (limit != null) 'limit': limit,
-        if (offset != null) 'offset': offset,
-      };
+    if (type != null) 'type': type!.wire,
+    if (status != null) 'status': status!.value,
+    if (isAnime != null) 'isAnime': isAnime,
+    if (subId != null) 'subId': subId,
+    if (search != null && search!.isNotEmpty) 'search': search,
+    if (source != null && source!.isNotEmpty) 'source': source,
+    if (sortBy != null) 'sortBy': sortBy!.wire,
+    if (sortOrder != null) 'sortOrder': sortOrder!.wire,
+    if (limit != null) 'limit': limit,
+    if (offset != null) 'offset': offset,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -2520,8 +2628,18 @@ class MediaFilters {
       other.offset == offset;
 
   @override
-  int get hashCode => Object.hash(type, status, isAnime, subId, search, source, sortBy,
-      sortOrder, limit, offset);
+  int get hashCode => Object.hash(
+    type,
+    status,
+    isAnime,
+    subId,
+    search,
+    source,
+    sortBy,
+    sortOrder,
+    limit,
+    offset,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -2694,11 +2812,13 @@ class ExternalRelation {
 class HistoryEvent {
   final String id;
   final String mediaId;
+
   /// Serialised by name ("StatusChanged"), matching the HistoryEventType union.
   final HistoryEventType type;
   final String? oldValue;
   final String? newValue;
   final String createdAt;
+
   /// Null once the media is deleted.
   final String? title;
 
@@ -2713,24 +2833,24 @@ class HistoryEvent {
   });
 
   factory HistoryEvent.fromJson(Map<String, dynamic> json) => HistoryEvent(
-        id: json['id'] as String,
-        mediaId: json['mediaId'] as String,
-        type: HistoryEventType.fromWire(json['type'] as String),
-        oldValue: _str(json['oldValue']),
-        newValue: _str(json['newValue']),
-        createdAt: json['createdAt'] as String,
-        title: _str(json['title']),
-      );
+    id: json['id'] as String,
+    mediaId: json['mediaId'] as String,
+    type: HistoryEventType.fromWire(json['type'] as String),
+    oldValue: _str(json['oldValue']),
+    newValue: _str(json['newValue']),
+    createdAt: json['createdAt'] as String,
+    title: _str(json['title']),
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'mediaId': mediaId,
-        'type': type.wire,
-        'oldValue': oldValue,
-        'newValue': newValue,
-        'createdAt': createdAt,
-        'title': title,
-      };
+    'id': id,
+    'mediaId': mediaId,
+    'type': type.wire,
+    'oldValue': oldValue,
+    'newValue': newValue,
+    'createdAt': createdAt,
+    'title': title,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -2800,8 +2920,13 @@ class StoragePathsInfo {
       other.logsDirectory == logsDirectory;
 
   @override
-  int get hashCode => Object.hash(rootDirectory, databaseFilePath,
-      mediaDirectory, coversDirectory, logsDirectory);
+  int get hashCode => Object.hash(
+    rootDirectory,
+    databaseFilePath,
+    mediaDirectory,
+    coversDirectory,
+    logsDirectory,
+  );
 }
 
 class StorageSettings {
@@ -2846,31 +2971,39 @@ class StorageSettings {
         isDevSandbox: json['isDevSandbox'] == true,
         currentPaths: json['currentPaths'] is Map<String, dynamic>
             ? StoragePathsInfo.fromJson(
-                json['currentPaths'] as Map<String, dynamic>)
+                json['currentPaths'] as Map<String, dynamic>,
+              )
             : null,
         defaultPaths: json['defaultPaths'] is Map<String, dynamic>
             ? StoragePathsInfo.fromJson(
-                json['defaultPaths'] as Map<String, dynamic>)
+                json['defaultPaths'] as Map<String, dynamic>,
+              )
             : null,
         portablePaths: json['portablePaths'] is Map<String, dynamic>
             ? StoragePathsInfo.fromJson(
-                json['portablePaths'] as Map<String, dynamic>)
+                json['portablePaths'] as Map<String, dynamic>,
+              )
             : null,
         customPaths: json['customPaths'] is Map<String, dynamic>
             ? StoragePathsInfo.fromJson(
-                json['customPaths'] as Map<String, dynamic>)
+                json['customPaths'] as Map<String, dynamic>,
+              )
             : null,
         settingsFilePath: _str(json['settingsFilePath']),
         storageConfigFilePath: _str(json['storageConfigFilePath']),
       );
 
-  static StoragePathsInfo fallbackLayout(String root, {bool isPortable = false}) {
+  static StoragePathsInfo fallbackLayout(
+    String root, {
+    bool isPortable = false,
+  }) {
     final trimmed = root.replaceAll(RegExp(r'[\\/]+$'), '');
     final sep = trimmed.contains('\\') ? '\\' : '/';
     final cleanRoot = trimmed.isEmpty ? root : trimmed;
     final leaf = cleanRoot.split(RegExp(r'[\\/]')).last.toLowerCase();
-    final subDir =
-        (isPortable || leaf == 'data') ? cleanRoot : '$cleanRoot${sep}data';
+    final subDir = (isPortable || leaf == 'data')
+        ? cleanRoot
+        : '$cleanRoot${sep}data';
     return StoragePathsInfo(
       rootDirectory: cleanRoot,
       databaseFilePath: '$cleanRoot${sep}tracker.db',
@@ -2883,8 +3016,10 @@ class StorageSettings {
   StoragePathsInfo get resolvedCurrentPaths {
     if (currentPaths != null) return currentPaths!;
     if (dataDirectory != null && dataDirectory!.isNotEmpty) {
-      return fallbackLayout(dataDirectory!,
-          isPortable: mode == StorageMode.portable);
+      return fallbackLayout(
+        dataDirectory!,
+        isPortable: mode == StorageMode.portable,
+      );
     }
     switch (mode) {
       case StorageMode.portable:
@@ -2901,7 +3036,10 @@ class StorageSettings {
     }
   }
 
-  StoragePathsInfo? previewPathsFor(StorageMode targetMode, String customInput) {
+  StoragePathsInfo? previewPathsFor(
+    StorageMode targetMode,
+    String customInput,
+  ) {
     switch (targetMode) {
       case StorageMode.defaultMode:
         return defaultPaths ?? fallbackLayout(defaultDirectory);
@@ -2967,19 +3105,20 @@ class StorageSettings {
 
   @override
   int get hashCode => Object.hash(
-      mode,
-      dataDirectory,
-      defaultDirectory,
-      portableDirectory,
-      customPath,
-      isFirstRunSetupRequired,
-      isDevSandbox,
-      currentPaths,
-      defaultPaths,
-      portablePaths,
-      customPaths,
-      settingsFilePath,
-      storageConfigFilePath);
+    mode,
+    dataDirectory,
+    defaultDirectory,
+    portableDirectory,
+    customPath,
+    isFirstRunSetupRequired,
+    isDevSandbox,
+    currentPaths,
+    defaultPaths,
+    portablePaths,
+    customPaths,
+    settingsFilePath,
+    storageConfigFilePath,
+  );
 }
 
 /// Payload for choosing or changing the storage mode.
@@ -2995,10 +3134,10 @@ class StorageRequest {
   });
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'mode': mode.wire,
-        'customPath': customPath,
-        'migrateExistingData': migrateExistingData,
-      };
+    'mode': mode.wire,
+    'customPath': customPath,
+    'migrateExistingData': migrateExistingData,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -3019,6 +3158,7 @@ class OfflineDatabaseStatusDto {
   final int fileSizeBytes;
   final String lastModified;
   final bool isActive;
+
   /// Raw dump (".jsonl"/".json"/".tsv") that produced the database, when it still exists.
   final String? sourceDumpFileName;
 
@@ -3058,8 +3198,16 @@ class OfflineDatabaseStatusDto {
       other.sourceDumpFileName == sourceDumpFileName;
 
   @override
-  int get hashCode => Object.hash(name, fileName, type, totalTitles,
-      fileSizeBytes, lastModified, isActive, sourceDumpFileName);
+  int get hashCode => Object.hash(
+    name,
+    fileName,
+    type,
+    totalTitles,
+    fileSizeBytes,
+    lastModified,
+    isActive,
+    sourceDumpFileName,
+  );
 }
 
 class OfflineDatabasesSummaryDto {
@@ -3078,12 +3226,16 @@ class OfflineDatabasesSummaryDto {
   factory OfflineDatabasesSummaryDto.fromJson(Map<String, dynamic> json) =>
       OfflineDatabasesSummaryDto(
         databases: (json['databases'] as List<Object?>? ?? const [])
-            .map((e) => OfflineDatabaseStatusDto.fromJson(e as Map<String, dynamic>))
+            .map(
+              (e) =>
+                  OfflineDatabaseStatusDto.fromJson(e as Map<String, dynamic>),
+            )
             .toList(),
         totalIndexedTitles: (json['totalIndexedTitles'] as num).toInt(),
         offlineDirectoryPath: json['offlineDirectoryPath'] as String,
-        pendingDumps:
-            (json['pendingDumps'] as List<Object?>? ?? const []).cast<String>().toList(),
+        pendingDumps: (json['pendingDumps'] as List<Object?>? ?? const [])
+            .cast<String>()
+            .toList(),
       );
 
   @override
@@ -3095,8 +3247,12 @@ class OfflineDatabasesSummaryDto {
       other.pendingDumps == pendingDumps;
 
   @override
-  int get hashCode => Object.hash(databases, totalIndexedTitles,
-      offlineDirectoryPath, pendingDumps);
+  int get hashCode => Object.hash(
+    databases,
+    totalIndexedTitles,
+    offlineDirectoryPath,
+    pendingDumps,
+  );
 }
 
 /// Stats of the persistent external-search cache: SQLite DB + cached preview images.
@@ -3134,6 +3290,11 @@ class SearchCacheInfoDto {
       other.databasePath == databasePath;
 
   @override
-  int get hashCode => Object.hash(entryCount, fileSizeBytes, imageFileCount,
-      imageFileSizeBytes, databasePath);
+  int get hashCode => Object.hash(
+    entryCount,
+    fileSizeBytes,
+    imageFileCount,
+    imageFileSizeBytes,
+    databasePath,
+  );
 }

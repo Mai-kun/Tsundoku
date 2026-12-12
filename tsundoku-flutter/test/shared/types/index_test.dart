@@ -12,9 +12,14 @@ void main() {
 
   test('barrel экспортирует models', () {
     final m = MediaItem.fromJson({
-      'id': 'm1', 'type': 'book', 'title': 'Тест', 'status': 1,
-      'createdAt': '2026-11-21T00:00:00Z', 'author': 'Автор',
-      'currentPage': 3, 'totalPages': 100,
+      'id': 'm1',
+      'type': 'book',
+      'title': 'Тест',
+      'status': 1,
+      'createdAt': '2026-11-21T00:00:00Z',
+      'author': 'Автор',
+      'currentPage': 3,
+      'totalPages': 100,
     });
     expect(m.author, 'Автор');
     expect(m.type, MediaType.book);
@@ -24,7 +29,10 @@ void main() {
 
   test('barrel экспортирует dtos', () {
     const p = CreateListPayload(
-      name: 'x', description: null, icon: null, color: null,
+      name: 'x',
+      description: null,
+      icon: null,
+      color: null,
       smartQueryJson: null,
     );
     expect(p.toJson()['name'], 'x');
@@ -40,7 +48,10 @@ void main() {
       sortOrder: SortOrder.desc,
     );
     expect(f.toQueryParameters(), {
-      'type': 'manga', 'status': 3, 'sortBy': 'score', 'sortOrder': 'desc',
+      'type': 'manga',
+      'status': 3,
+      'sortBy': 'score',
+      'sortOrder': 'desc',
     });
   });
 }

@@ -8,8 +8,7 @@
 /// Inject the presenter so callers can use a toast or a test callback.
 library;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart'
-    show WidgetRef;
+import 'package:flutter_riverpod/flutter_riverpod.dart' show WidgetRef;
 
 import '../../shared/i18n/index.dart';
 import '../../shared/types/enums.dart';
@@ -60,7 +59,9 @@ class StatusPromotionToastAction {
   });
 }
 
-typedef StatusPromotionToastShower = void Function(StatusPromotionToastSpec spec);
+typedef StatusPromotionToastShower = void Function(
+  StatusPromotionToastSpec spec,
+);
 
 /// Build and show the toast with the supplied presenter.
 void notifyAutoInProgress(
@@ -72,22 +73,25 @@ void notifyAutoInProgress(
   Locale locale = Locale.ru,
 }) {
   final dict = t ?? translationsFor(locale);
-  show(StatusPromotionToastSpec(
-    title: dict.toast.statusAutoChangedTitle,
-    description:
-        dict.toast.statusAutoChangedDesc(title: item.title.trim().isEmpty ? item.type.wire : item.title.trim()),
-    type: 'info',
-    durationMs: 8000,
-    showOk: true,
-    undo: handlers.undo,
-    actions: [
-      StatusPromotionToastAction(
-        id: 'keepStatus',
-        label: dict.toast.keepStatus,
-        onClick: handlers.keepStatus,
+  show(
+    StatusPromotionToastSpec(
+      title: dict.toast.statusAutoChangedTitle,
+      description: dict.toast.statusAutoChangedDesc(
+        title: item.title.trim().isEmpty ? item.type.wire : item.title.trim(),
       ),
-    ],
-  ));
+      type: 'info',
+      durationMs: 8000,
+      showOk: true,
+      undo: handlers.undo,
+      actions: [
+        StatusPromotionToastAction(
+          id: 'keepStatus',
+          label: dict.toast.keepStatus,
+          onClick: handlers.keepStatus,
+        ),
+      ],
+    ),
+  );
 }
 
 /// Default presenter backed by the application's toast store.
@@ -105,6 +109,10 @@ ToastOptions statusPromotionOptions(StatusPromotionToastSpec spec) =>
       undo: spec.undo,
       actions: [
         for (final action in spec.actions)
-          ToastAction(id: action.id, label: action.label, onClick: action.onClick),
+          ToastAction(
+            id: action.id,
+            label: action.label,
+            onClick: action.onClick,
+          ),
       ],
     );

@@ -14,9 +14,10 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     seen.add(options);
     return handler(options);
   }
@@ -25,11 +26,14 @@ class StubAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-
 ResponseBody jsonBody(Object? json, [int status = 200]) =>
-    ResponseBody.fromString(jsonEncode(json), status, headers: {
-      Headers.contentTypeHeader: ['application/json'],
-    });
+    ResponseBody.fromString(
+      jsonEncode(json),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
 
 void main() {
   late StubAdapter adapter;
@@ -48,42 +52,41 @@ void main() {
               : jsonDecode(options.data as String) as Map<String, dynamic>;
           return jsonBody({'offlineMode': body['offlineMode']}, 200);
         }
-        return jsonBody({
-          'offlineMode': false,
-          'hasDatabases': true,
-        }, 200);}
+        return jsonBody({'offlineMode': false, 'hasDatabases': true}, 200);
+      }
       return ResponseBody.fromBytes(<int>[], 200);
     });
     final dio = Dio()
       ..httpClientAdapter = adapter
       ..options.baseUrl = 'http://127.0.0.1:5150';
     api = TsundokuApi(dio);
-    container = ProviderContainer(overrides: [
-      apiClientProvider.overrideWithValue(api),
-    ]);
+    container = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(api)],
+    );
     addTearDown(container.dispose);
     ctrl = container.read(offlineModeProvider.notifier);
   });
 
-  test('init: GET /api/settings/offline-mode → isOffline/hasDatabases',
-      () async {
-    await ctrl.init();
-    final s = container.read(offlineModeProvider);
-    expect(s.isOffline, isFalse);
-    expect(s.hasDatabases, isTrue);
-    expect(s.loading, isFalse);
-  });
+  test(
+    'init: GET /api/settings/offline-mode → isOffline/hasDatabases',
+    () async {
+      await ctrl.init();
+      final s = container.read(offlineModeProvider);
+      expect(s.isOffline, isFalse);
+      expect(s.hasDatabases, isTrue);
+      expect(s.loading, isFalse);
+    },
+  );
 
   test('init: фоновая ошибка игнорируется, loading=false', () async {
-    adapter = StubAdapter(
-        (options) => jsonBody(null, 500));
+    adapter = StubAdapter((options) => jsonBody(null, 500));
     final dio = Dio()
       ..httpClientAdapter = adapter
       ..options.baseUrl = 'http://127.0.0.1:5150';
     api = TsundokuApi(dio);
-    container = ProviderContainer(overrides: [
-      apiClientProvider.overrideWithValue(api),
-    ]);
+    container = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(api)],
+    );
     addTearDown(container.dispose);
     ctrl = container.read(offlineModeProvider.notifier);
 
@@ -98,7 +101,9 @@ void main() {
     expect(container.read(offlineModeProvider).isOffline, isTrue);
     // PUT с {offlineMode: true}:
     final put = adapter.seen
-        .where((o) => o.method == 'PUT' && o.path == '/api/settings/offline-mode')
+        .where(
+          (o) => o.method == 'PUT' && o.path == '/api/settings/offline-mode',
+        )
         .single;
     expect(put.data, {'offlineMode': true});
   });
@@ -107,34 +112,37 @@ void main() {
     await ctrl.init();
     expect(container.read(offlineModeProvider).isOffline, isFalse);
 
-    adapter = StubAdapter(
-        (options) => jsonBody(null, 500));
+    adapter = StubAdapter((options) => jsonBody(null, 500));
     final dio = Dio()
       ..httpClientAdapter = adapter
       ..options.baseUrl = 'http://127.0.0.1:5150';
     api = TsundokuApi(dio);
-    container = ProviderContainer(overrides: [
-      apiClientProvider.overrideWithValue(api),
-    ]);
+    container = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(api)],
+    );
     addTearDown(container.dispose);
     final broken = container.read(offlineModeProvider.notifier);
 
     await expectLater(broken.toggle(true), throwsA(isA<ApiError>()));
-    expect(container.read(offlineModeProvider).isOffline, isFalse,
-        reason: 'откат оптимистичного апдейта при ошибке (1-в-1 catch)');
+    expect(
+      container.read(offlineModeProvider).isOffline,
+      isFalse,
+      reason: 'откат оптимистичного апдейта при ошибке (1-в-1 catch)',
+    );
   });
 
   test('toggle: сервер вернул иное значение → принимается серверное', () async {
     await ctrl.init();
     adapter = StubAdapter(
-        (options) => jsonBody({'offlineMode': true, 'extra': 1}, 200));
+      (options) => jsonBody({'offlineMode': true, 'extra': 1}, 200),
+    );
     final dio = Dio()
       ..httpClientAdapter = adapter
       ..options.baseUrl = 'http://127.0.0.1:5150';
     api = TsundokuApi(dio);
-    container = ProviderContainer(overrides: [
-      apiClientProvider.overrideWithValue(api),
-    ]);
+    container = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(api)],
+    );
     addTearDown(container.dispose);
     final other = container.read(offlineModeProvider.notifier);
 
@@ -143,10 +151,9 @@ void main() {
   });
 
   test('refresh: внешние данные (SSE/поллинг) обновляют стейт', () {
-    ctrl.refresh(const OfflineModeResponse(
-      offlineMode: true,
-      hasDatabases: false,
-    ));
+    ctrl.refresh(
+      const OfflineModeResponse(offlineMode: true, hasDatabases: false),
+    );
     final s = container.read(offlineModeProvider);
     expect(s.isOffline, isTrue);
     expect(s.hasDatabases, isFalse);

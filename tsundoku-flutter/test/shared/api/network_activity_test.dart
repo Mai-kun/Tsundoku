@@ -5,8 +5,7 @@ import 'package:tsundoku_flutter/shared/api/network_activity.dart';
 
 /// Полный цикл: begin/end/reset + safety-таймер 15s (1-в-1 с Svelte-логикой).
 void main() {
-  ProviderContainer makeContainer() =>
-      ProviderContainer(overrides: const []);
+  ProviderContainer makeContainer() => ProviderContainer(overrides: const []);
   late ProviderContainer container;
 
   setUp(() => container = makeContainer());

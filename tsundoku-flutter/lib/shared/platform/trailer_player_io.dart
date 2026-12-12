@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart' hide Video;
+
 import '../i18n/index.dart';
 
 class EmbeddedTrailerPlayer extends ConsumerStatefulWidget {
@@ -24,7 +25,8 @@ class EmbeddedTrailerPlayer extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<EmbeddedTrailerPlayer> createState() => _EmbeddedTrailerPlayerState();
+  ConsumerState<EmbeddedTrailerPlayer> createState() =>
+      _EmbeddedTrailerPlayerState();
 }
 
 class _EmbeddedTrailerPlayerState extends ConsumerState<EmbeddedTrailerPlayer> {
@@ -94,7 +96,9 @@ class _EmbeddedTrailerPlayerState extends ConsumerState<EmbeddedTrailerPlayer> {
 
     final yt = YoutubeExplode();
     try {
-      final manifest = await yt.videos.streamsClient.getManifest(widget.videoId);
+      final manifest = await yt.videos.streamsClient.getManifest(
+        widget.videoId,
+      );
       if (manifest.muxed.isNotEmpty) {
         return manifest.muxed.withHighestBitrate().url;
       }
@@ -119,7 +123,9 @@ class _EmbeddedTrailerPlayerState extends ConsumerState<EmbeddedTrailerPlayer> {
       if (_disposed) return;
 
       if (streamUri == null) {
-        throw VideoUnavailableException('No playable stream for ${widget.videoId}');
+        throw VideoUnavailableException(
+          'No playable stream for ${widget.videoId}',
+        );
       }
 
       if (!_mediaKitInitialized) {
@@ -193,15 +199,22 @@ class _EmbeddedTrailerPlayerState extends ConsumerState<EmbeddedTrailerPlayer> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      _ageGated ? LucideIcons.shieldAlert : LucideIcons.videoOff,
+                      _ageGated
+                          ? LucideIcons.shieldAlert
+                          : LucideIcons.videoOff,
                       size: 24,
                       color: Colors.white70,
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      _ageGated ? t.detail.trailerAgeRestriction : t.detail.trailerPlaybackFailed,
+                      _ageGated
+                          ? t.detail.trailerAgeRestriction
+                          : t.detail.trailerPlaybackFailed,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 12, color: Colors.white70),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.white70,
+                      ),
                     ),
                     const SizedBox(height: 12),
                     Wrap(

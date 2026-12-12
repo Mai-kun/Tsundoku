@@ -75,8 +75,9 @@ void main() {
     expect(find.text('Всего времени'), findsOneWidget);
   });
 
-  testWidgets('карточки 6 категорий: часы, проценты и доп. счётчики',
-      (tester) async {
+  testWidgets('карточки 6 категорий: часы, проценты и доп. счётчики', (
+    tester,
+  ) async {
     // Total hours = 120+60+30+45+30+15 = 300.
     // game: 120/300 = 40%
     // series: 60/300 = 20%
@@ -109,8 +110,9 @@ void main() {
     expect(find.text('5%'), findsOneWidget);
   });
 
-  testWidgets('нулевое время: кольцо рендерится пустым, 0% на карточках',
-      (tester) async {
+  testWidgets('нулевое время: кольцо рендерится пустым, 0% на карточках', (
+    tester,
+  ) async {
     final stats = _makeStats(
       totalHours: 0.0,
       gameHours: 0.0,
@@ -127,14 +129,16 @@ void main() {
     expect(find.byType(CustomPaint), findsWidgets);
   });
 
-  testWidgets('адаптивный layout: desktop (>=600) -> Row, mobile (<600) -> Column',
-      (tester) async {
-    // Desktop: Row
-    await pumpTimeDistributionDonut(tester, stats: _makeStats(), width: 800);
-    expect(find.byType(Row), findsWidgets);
+  testWidgets(
+    'адаптивный layout: desktop (>=600) -> Row, mobile (<600) -> Column',
+    (tester) async {
+      // Desktop: Row
+      await pumpTimeDistributionDonut(tester, stats: _makeStats(), width: 800);
+      expect(find.byType(Row), findsWidgets);
 
-    // Mobile: ширина 400
-    await pumpTimeDistributionDonut(tester, stats: _makeStats(), width: 400);
-    expect(find.byType(Column), findsWidgets);
-  });
+      // Mobile: ширина 400
+      await pumpTimeDistributionDonut(tester, stats: _makeStats(), width: 400);
+      expect(find.byType(Column), findsWidgets);
+    },
+  );
 }

@@ -33,16 +33,17 @@ class _BookCardState extends ConsumerState<BookCard> {
     super.didChangeDependencies();
     // Create the controller lazily once the Riverpod container is available.
     if (_progress != null) return;
-    _progress = CardProgressState(CardProgressOptions(
-      getItem: () => widget.props.item,
-      getOnProgress: () => widget.props.onProgress,
-      getOnProgressCommitted: () =>
-          widget.props.onProgressCommitted ?? () {},
-      getOnStatusChange: () => widget.props.onStatusChange,
-      showPromotionToast: (spec) => showStatusPromotionToast(ref, spec),
-      ref: ProviderScope.containerOf(context),
-      onChange: _onControllerChanged,
-    ));
+    _progress = CardProgressState(
+      CardProgressOptions(
+        getItem: () => widget.props.item,
+        getOnProgress: () => widget.props.onProgress,
+        getOnProgressCommitted: () => widget.props.onProgressCommitted ?? () {},
+        getOnStatusChange: () => widget.props.onStatusChange,
+        showPromotionToast: (spec) => showStatusPromotionToast(ref, spec),
+        ref: ProviderScope.containerOf(context),
+        onChange: _onControllerChanged,
+      ),
+    );
     _progress!.addChangeListener(_onControllerChanged);
   }
 
@@ -59,8 +60,7 @@ class _BookCardState extends ConsumerState<BookCard> {
     final t = ref.watch(tProvider);
     final item = widget.props.item;
 
-    final isNovel =
-        item.format == 'light_novel' || item.format == 'web_novel';
+    final isNovel = item.format == 'light_novel' || item.format == 'web_novel';
 
     return BaseCard(
       props: widget.props,
@@ -69,7 +69,9 @@ class _BookCardState extends ConsumerState<BookCard> {
               final value = _progress!.value;
               final progressText = isNovel
                   ? t.card.chapters(
-                      current: value, total: item.totalChapters ?? 0)
+                      current: value,
+                      total: item.totalChapters ?? 0,
+                    )
                   : t.card.pages(current: value, total: item.totalPages ?? 0);
               return CardProgressControls(
                 text: progressText,
@@ -84,10 +86,10 @@ class _BookCardState extends ConsumerState<BookCard> {
         subtitle: item.author?.isNotEmpty ?? false
             ? item.author!
             : isNovel
-                ? item.format == 'web_novel'
-                    ? t.detail.mangaFormats.web_novel
-                    : t.detail.mangaFormats.light_novel
-                : t.types.book,
+            ? item.format == 'web_novel'
+                  ? t.detail.mangaFormats.web_novel
+                  : t.detail.mangaFormats.light_novel
+            : t.types.book,
         deferTooltip: widget.props.deferHover,
       ),
     );

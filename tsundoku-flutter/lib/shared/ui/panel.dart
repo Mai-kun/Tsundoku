@@ -3,9 +3,9 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+
 import '../theme/tsundoku_tokens.dart';
 import '../theme/tsundoku_theme.dart';
-
 
 class TsundokuPanel extends StatelessWidget {
   final Widget child;
@@ -24,8 +24,9 @@ class TsundokuPanel extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: th.bgSurface, // bg-panel-line → --bg-surface
-        borderRadius:
-            BorderRadius.circular(TsundokuPalette.radiusBox), // rounded-xl
+        borderRadius: BorderRadius.circular(
+          TsundokuPalette.radiusBox,
+        ), // rounded-xl
         border: Border.all(color: th.borderSubtle),
         boxShadow: const [
           // shadow-md: 0 4px 6px -1px rgb(0 0 0/0.1), 0 2px 4px -2px rgb(0 0 0/0.1)

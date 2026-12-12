@@ -135,7 +135,9 @@ ThemeData buildTsundokuTheme({TsundokuTheme tokens = TsundokuTheme.obsidian}) {
       splashColor: Colors.transparent,
       highlightColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(TsundokuPalette.radiusField)),
+        borderRadius: BorderRadius.all(
+          Radius.circular(TsundokuPalette.radiusField),
+        ),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
@@ -146,7 +148,8 @@ ThemeData buildTsundokuTheme({TsundokuTheme tokens = TsundokuTheme.obsidian}) {
         overlayColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(
-              Radius.circular(TsundokuPalette.radiusField)),
+            Radius.circular(TsundokuPalette.radiusField),
+          ),
         ),
       ),
     ),
@@ -158,7 +161,8 @@ ThemeData buildTsundokuTheme({TsundokuTheme tokens = TsundokuTheme.obsidian}) {
         overlayColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(
-              Radius.circular(TsundokuPalette.radiusField)),
+            Radius.circular(TsundokuPalette.radiusField),
+          ),
         ),
       ),
     ),
@@ -170,7 +174,8 @@ ThemeData buildTsundokuTheme({TsundokuTheme tokens = TsundokuTheme.obsidian}) {
         overlayColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(
-              Radius.circular(TsundokuPalette.radiusField)),
+            Radius.circular(TsundokuPalette.radiusField),
+          ),
         ),
       ),
     ),
@@ -181,7 +186,8 @@ ThemeData buildTsundokuTheme({TsundokuTheme tokens = TsundokuTheme.obsidian}) {
         overlayColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(
-              Radius.circular(TsundokuPalette.radiusField)),
+            Radius.circular(TsundokuPalette.radiusField),
+          ),
         ),
       ),
     ),
@@ -216,8 +222,9 @@ ThemeData buildTsundokuTheme({TsundokuTheme tokens = TsundokuTheme.obsidian}) {
       color: tokens.bgCard,
       elevation: 0,
       shape: const RoundedRectangleBorder(
-        borderRadius:
-            BorderRadius.all(Radius.circular(TsundokuPalette.radiusBox)),
+        borderRadius: BorderRadius.all(
+          Radius.circular(TsundokuPalette.radiusBox),
+        ),
       ),
     ),
 
@@ -226,8 +233,9 @@ ThemeData buildTsundokuTheme({TsundokuTheme tokens = TsundokuTheme.obsidian}) {
       backgroundColor: tokens.bgOverlay,
       barrierColor: Colors.black54,
       shape: const RoundedRectangleBorder(
-        borderRadius:
-            BorderRadius.all(Radius.circular(TsundokuPalette.radiusBox)),
+        borderRadius: BorderRadius.all(
+          Radius.circular(TsundokuPalette.radiusBox),
+        ),
       ),
     ),
 
@@ -238,7 +246,8 @@ ThemeData buildTsundokuTheme({TsundokuTheme tokens = TsundokuTheme.obsidian}) {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: const BorderRadius.all(
-            Radius.circular(TsundokuPalette.radiusSelector)),
+          Radius.circular(TsundokuPalette.radiusSelector),
+        ),
         side: BorderSide(color: tokens.borderSubtle),
       ),
     ),
@@ -250,7 +259,8 @@ ThemeData buildTsundokuTheme({TsundokuTheme tokens = TsundokuTheme.obsidian}) {
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
             borderRadius: const BorderRadius.all(
-                Radius.circular(TsundokuPalette.radiusSelector)),
+              Radius.circular(TsundokuPalette.radiusSelector),
+            ),
             side: BorderSide(color: tokens.borderSubtle),
           ),
         ),
@@ -264,17 +274,20 @@ ThemeData buildTsundokuTheme({TsundokuTheme tokens = TsundokuTheme.obsidian}) {
       isDense: true,
       border: OutlineInputBorder(
         borderRadius: const BorderRadius.all(
-            Radius.circular(TsundokuPalette.radiusField)),
+          Radius.circular(TsundokuPalette.radiusField),
+        ),
         borderSide: BorderSide(color: tokens.borderSubtle),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: const BorderRadius.all(
-            Radius.circular(TsundokuPalette.radiusField)),
+          Radius.circular(TsundokuPalette.radiusField),
+        ),
         borderSide: BorderSide(color: tokens.borderSubtle),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: const BorderRadius.all(
-            Radius.circular(TsundokuPalette.radiusField)),
+          Radius.circular(TsundokuPalette.radiusField),
+        ),
         borderSide: BorderSide(color: tokens.accent, width: 2),
       ),
       hintStyle: TextStyle(color: tokens.textMuted),
@@ -295,7 +308,8 @@ ThemeData buildTsundokuTheme({TsundokuTheme tokens = TsundokuTheme.obsidian}) {
       thickness: WidgetStatePropertyAll(TsundokuPalette.scrollbarWidth),
       thumbColor: const WidgetStatePropertyAll(TsundokuPalette.scrollbarThumb),
       trackVisibility: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.hovered) ||
+        (states) =>
+            states.contains(WidgetState.hovered) ||
             states.contains(WidgetState.dragged),
       ),
       trackColor: WidgetStatePropertyAll(tokens.bgSurface),
@@ -315,7 +329,8 @@ ThemeData buildTsundokuTheme({TsundokuTheme tokens = TsundokuTheme.obsidian}) {
       decoration: BoxDecoration(
         color: TsundokuPalette.overlayStrong,
         borderRadius: const BorderRadius.all(
-            Radius.circular(TsundokuPalette.radiusSelector)),
+          Radius.circular(TsundokuPalette.radiusSelector),
+        ),
         border: Border.all(color: tokens.borderSubtle),
       ),
       textStyle: const TextStyle(fontSize: 12),

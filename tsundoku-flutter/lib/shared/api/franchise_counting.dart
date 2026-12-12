@@ -17,10 +17,8 @@ enum FranchiseCountingMode {
 }
 
 extension FranchiseCountingApi on TsundokuApi {
-  Future<FranchiseCountingMode> getFranchiseCountingMode() => requestJson(
-    '/api/settings',
-    parse: FranchiseCountingMode.fromJson,
-  );
+  Future<FranchiseCountingMode> getFranchiseCountingMode() =>
+      requestJson('/api/settings', parse: FranchiseCountingMode.fromJson);
 
   Future<FranchiseCountingMode> saveFranchiseCountingMode(
     FranchiseCountingMode mode,
@@ -50,7 +48,8 @@ final franchiseCountingProvider =
       FranchiseCountingController.new,
     );
 
-class FranchiseCountingController extends AsyncNotifier<FranchiseCountingState> {
+class FranchiseCountingController
+    extends AsyncNotifier<FranchiseCountingState> {
   @override
   Future<FranchiseCountingState> build() async {
     final api = ref.watch(apiClientProvider);

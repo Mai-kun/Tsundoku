@@ -66,24 +66,26 @@ void main() {
     expect(fetchCalls, 2);
   });
 
-  test('load: тот же id во время полёта — дедупликация (один fetcher)',
-      () async {
-    final cache = createPrefetchCache<int>(10000);
-    var fetchCalls = 0;
-    final first = cache.load('x', () async {
-      fetchCalls += 1;
-      await Future<void>.delayed(const Duration(milliseconds: 30));
-      return 1;
-    });
-    final second = cache.load('x', () async {
-      fetchCalls += 1;
-      return 2;
-    });
+  test(
+    'load: тот же id во время полёта — дедупликация (один fetcher)',
+    () async {
+      final cache = createPrefetchCache<int>(10000);
+      var fetchCalls = 0;
+      final first = cache.load('x', () async {
+        fetchCalls += 1;
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        return 1;
+      });
+      final second = cache.load('x', () async {
+        fetchCalls += 1;
+        return 2;
+      });
 
-    expect(await first, 1);
-    expect(await second, 1, reason: 'второй load дожидается первого запроса');
-    expect(fetchCalls, 1);
-  });
+      expect(await first, 1);
+      expect(await second, 1, reason: 'второй load дожидается первого запроса');
+      expect(fetchCalls, 1);
+    },
+  );
 
   test('разные id — независимые загрузки', () async {
     final cache = createPrefetchCache<int>(10000);

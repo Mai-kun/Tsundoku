@@ -23,14 +23,17 @@ class CardProgressOptions {
   final MediaItem Function() getItem;
 
   final Future<void> Function(String id, int currentProgress)? Function()
-      getOnProgress;
+  getOnProgress;
   final void Function() Function() getOnProgressCommitted;
   final OnStatusChanged? Function()? getOnStatusChange;
+
   /// Optional presenter for the first-progress status toast.
   final StatusPromotionToastShower showPromotionToast;
   final ProviderContainer ref;
+
   /// Allow tests to shorten the debounce interval.
   final Duration? delayOverride;
+
   /// Notify the card when progress or an error changes so it can rebuild.
   final void Function()? onChange;
 
@@ -51,6 +54,7 @@ class CardProgressState {
   int _committedProgress;
   void Function()? _onProgressSaved;
   Object? _error;
+
   /// True while a scheduled step is newer than the tracked item's progress
   /// field.
   bool _hasOptimisticProgress = false;
@@ -71,7 +75,9 @@ class CardProgressState {
     }
   }
 
-  CardProgressState(this.options) : _currentProgress = 0, _committedProgress = 0 {
+  CardProgressState(this.options)
+    : _currentProgress = 0,
+      _committedProgress = 0 {
     final optimistic = options.ref.read(optimisticProgressProvider.notifier);
     _currentProgress = readCardProgress(options.getItem());
     _committedProgress = _currentProgress;
@@ -163,7 +169,10 @@ class CardProgressState {
   /// since the debounced write is cancelled) and the previous status is
   /// restored.
   void _keepProgressOnly(
-      MediaItem target, MediaStatus previousStatus, int value) {
+    MediaItem target,
+    MediaStatus previousStatus,
+    int value,
+  ) {
     final writing = _debounce.cancel();
     value = _currentProgress;
     _committedProgress = value;

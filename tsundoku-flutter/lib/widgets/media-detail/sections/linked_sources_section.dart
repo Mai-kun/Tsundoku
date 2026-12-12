@@ -34,14 +34,15 @@ class LinkedSource {
   });
 
   factory LinkedSource.fromJson(Map<String, dynamic> json) => LinkedSource(
-        source: json['source'] as String? ?? '',
-        externalId: json['externalId'] as String? ?? '',
-        url: json['url'] as String?,
-        isPrimary: json['isPrimary'] as bool? ?? false,
-        title: json['title'] as String?,
-        providedFields:
-            (json['providedFields'] as List<Object?>?)?.cast<String>().toList(),
-      );
+    source: json['source'] as String? ?? '',
+    externalId: json['externalId'] as String? ?? '',
+    url: json['url'] as String?,
+    isPrimary: json['isPrimary'] as bool? ?? false,
+    title: json['title'] as String?,
+    providedFields: (json['providedFields'] as List<Object?>?)
+        ?.cast<String>()
+        .toList(),
+  );
 }
 
 class _SourceOption {
@@ -126,39 +127,41 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
   List<_SourceOption> _fallbackOptions() {
     final t = ref.read(tProvider);
     final kinopoisk = _SourceOption(
-        value: 'kinopoisk', label: t.detail.linkedSourcesKinopoisk);
+      value: 'kinopoisk',
+      label: t.detail.linkedSourcesKinopoisk,
+    );
     return switch (widget.mediaType) {
       'anime' => const [
-          _SourceOption(value: 'anilist', label: 'AniList'),
-          _SourceOption(value: 'shikimori', label: 'Shikimori'),
-          _SourceOption(value: 'animelib', label: 'AnimeLib'),
-          _SourceOption(value: 'kitsu', label: 'Kitsu'),
-        ],
+        _SourceOption(value: 'anilist', label: 'AniList'),
+        _SourceOption(value: 'shikimori', label: 'Shikimori'),
+        _SourceOption(value: 'animelib', label: 'AnimeLib'),
+        _SourceOption(value: 'kitsu', label: 'Kitsu'),
+      ],
       'manga' => const [
-          _SourceOption(value: 'mangalib', label: 'MangaLib'),
-          _SourceOption(value: 'mangadex', label: 'MangaDex'),
-          _SourceOption(value: 'shikimori', label: 'Shikimori'),
-          _SourceOption(value: 'anilist', label: 'AniList'),
-        ],
+        _SourceOption(value: 'mangalib', label: 'MangaLib'),
+        _SourceOption(value: 'mangadex', label: 'MangaDex'),
+        _SourceOption(value: 'shikimori', label: 'Shikimori'),
+        _SourceOption(value: 'anilist', label: 'AniList'),
+      ],
       'book' => const [
-          _SourceOption(value: 'ranobelib', label: 'RanobeLib'),
-          _SourceOption(value: 'openlibrary', label: 'OpenLibrary'),
-        ],
+        _SourceOption(value: 'ranobelib', label: 'RanobeLib'),
+        _SourceOption(value: 'openlibrary', label: 'OpenLibrary'),
+      ],
       'movie' => [
-          const _SourceOption(value: 'tmdb', label: 'TMDb'),
-          kinopoisk,
-          const _SourceOption(value: 'imdb', label: 'IMDb'),
-        ],
+        const _SourceOption(value: 'tmdb', label: 'TMDb'),
+        kinopoisk,
+        const _SourceOption(value: 'imdb', label: 'IMDb'),
+      ],
       'tvshow' => [
-          const _SourceOption(value: 'tmdb', label: 'TMDb'),
-          kinopoisk,
-          const _SourceOption(value: 'imdb', label: 'IMDb'),
-          const _SourceOption(value: 'tvdb', label: 'TVDB'),
-        ],
+        const _SourceOption(value: 'tmdb', label: 'TMDb'),
+        kinopoisk,
+        const _SourceOption(value: 'imdb', label: 'IMDb'),
+        const _SourceOption(value: 'tvdb', label: 'TVDB'),
+      ],
       'game' => const [
-          _SourceOption(value: 'steam', label: 'Steam'),
-          _SourceOption(value: 'rawg', label: 'RAWG'),
-        ],
+        _SourceOption(value: 'steam', label: 'Steam'),
+        _SourceOption(value: 'rawg', label: 'RAWG'),
+      ],
       _ => const [],
     };
   }
@@ -197,12 +200,12 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
       _loadError = null;
     });
     try {
-      final sources =
-          await ref.read(apiClientProvider).getLinkedSources(widget.mediaId);
+      final sources = await ref
+          .read(apiClientProvider)
+          .getLinkedSources(widget.mediaId);
       if (!mounted) return;
       setState(() {
-        _sources =
-            sources.map(LinkedSource.fromJson).toList();
+        _sources = sources.map(LinkedSource.fromJson).toList();
       });
     } catch (error) {
       if (!mounted) return;
@@ -216,10 +219,7 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
     try {
       final infos = await ref.read(apiClientProvider).getSources();
       if (!mounted) return;
-      final options = infos
-          .map(_toOption)
-          .whereType<_SourceOption>()
-          .toList();
+      final options = infos.map(_toOption).whereType<_SourceOption>().toList();
       setState(() => _sourceOptions = options);
     } catch (_) {
       if (!mounted) return;
@@ -231,8 +231,9 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
   }
 
   Future<void> _mutate(
-      Future<List<Map<String, dynamic>>> Function() action,
-      String successMessage) async {
+    Future<List<Map<String, dynamic>>> Function() action,
+    String successMessage,
+  ) async {
     final t = ref.read(tProvider);
     final locale = ref.read(i18nProvider);
     try {
@@ -243,10 +244,7 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
       });
       showToast(
         ref,
-        ToastOptions(
-          title: successMessage,
-          description: t.toast.descUpdated,
-        ),
+        ToastOptions(title: successMessage, description: t.toast.descUpdated),
       );
       widget.onChanged?.call();
     } catch (error) {
@@ -278,8 +276,10 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
         : null;
     if (parsed != null) {
       externalId = parsed.id;
-      final linkIsAddable = !_sources
-              .any((s) => s.source.trim().toLowerCase() == parsed.source) &&
+      final linkIsAddable =
+          !_sources.any(
+            (s) => s.source.trim().toLowerCase() == parsed.source,
+          ) &&
           _sourceOptions.any((o) => o.value == parsed.source);
       if (linkIsAddable) sourceKey = parsed.source;
     }
@@ -340,7 +340,11 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
         border: Border.all(color: Colors.white.withAlpha(15)), // /[0.06]
         color: th.bgSurface, // panel-line
         boxShadow: const [
-          BoxShadow(color: Color(0x0D000000), offset: Offset(0, 1), blurRadius: 2),
+          BoxShadow(
+            color: Color(0x0D000000),
+            offset: Offset(0, 1),
+            blurRadius: 2,
+          ),
         ],
       ),
       child: Column(
@@ -348,8 +352,11 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
         children: [
           Row(
             children: [
-              Icon(LucideIcons.link2,
-                  size: 16, color: th.accentSoft), // text-accent-soft
+              Icon(
+                LucideIcons.link2,
+                size: 16,
+                color: th.accentSoft,
+              ), // text-accent-soft
               const SizedBox(width: 8), // gap-2
               Expanded(
                 child: Row(
@@ -369,7 +376,9 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
                       const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2), // px-2 py-0.5
+                          horizontal: 8,
+                          vertical: 2,
+                        ), // px-2 py-0.5
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(999),
                           color: Colors.white.withAlpha(26), // bg-white/10
@@ -403,7 +412,8 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
               onSourceChanged: (value) => setState(() => _addSource = value),
               idController: _addIdController,
               onIdChanged: (value) => setState(() => _addId = value),
-              canSubmit: _addId.trim().isNotEmpty &&
+              canSubmit:
+                  _addId.trim().isNotEmpty &&
                   addable.isNotEmpty &&
                   _busy != 'add',
               onSubmit: _add,
@@ -487,9 +497,7 @@ class _AddSourceButtonState extends State<_AddSourceButton> {
               child: Icon(
                 LucideIcons.plus,
                 size: 16,
-                color: _hovered
-                    ? widget.th.textPrimary
-                    : widget.th.textMuted,
+                color: _hovered ? widget.th.textPrimary : widget.th.textMuted,
               ),
             ),
           ),
@@ -555,14 +563,14 @@ class _AddSourceForm extends StatelessWidget {
                     for (final option in options)
                       PopoverOption(value: option, label: option.label),
                   ],
-                  value: options
-                          .where((o) => o.value == addSource)
-                          .firstOrNull ??
+                  value:
+                      options.where((o) => o.value == addSource).firstOrNull ??
                       (options.isNotEmpty
                           ? options.first
                           : const _SourceOption(value: '', label: '—')),
                   onChange: (option) => onSourceChanged(option.value),
-                  disabled: options.isEmpty, // availableOptions == [] → disabled
+                  disabled:
+                      options.isEmpty, // availableOptions == [] → disabled
                   placeholder: options.isEmpty ? '—' : '',
                   label: t.detail.linkedSourcesSourceLabel,
                 ),
@@ -610,12 +618,12 @@ class _AddSourceForm extends StatelessWidget {
             onTap: canSubmit ? onSubmit : null,
             child: Container(
               height: 36, // h-9
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 14), // px-3.5
+              padding: const EdgeInsets.symmetric(horizontal: 14), // px-3.5
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8), // rounded-lg
                 color: canSubmit
-                    ? th.accent // bg-accent
+                    ? th
+                          .accent // bg-accent
                     : th.accent.withAlpha(128), // disabled:opacity-50
               ),
               child: Center(
@@ -663,17 +671,21 @@ class _LinkedSourceRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final caption = item.title ?? (item.externalId.isNotEmpty ? item.externalId : item.source);
-    final hasFields = item.providedFields != null &&
-        item.providedFields!.isNotEmpty;
+    final caption =
+        item.title ??
+        (item.externalId.isNotEmpty ? item.externalId : item.source);
+    final hasFields =
+        item.providedFields != null && item.providedFields!.isNotEmpty;
     final String? siteUrl = (item.url != null && item.url!.isNotEmpty)
         ? item.url
         : buildSourceUrl(item.source, item.externalId, mediaType: mediaType);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 6), // space-y-1.5
-      padding:
-          const EdgeInsets.symmetric(horizontal: 12, vertical: 8), // px-3 py-2
+      padding: const EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: 8,
+      ), // px-3 py-2
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8), // rounded-lg
         border: Border.all(color: Colors.white.withAlpha(13)), // white/5
@@ -699,11 +711,7 @@ class _LinkedSourceRow extends StatelessWidget {
               ),
               if (!hasFields && siteUrl != null)
                 Flexible(
-                  child: _SourceLink(
-                    text: caption,
-                    url: siteUrl,
-                    th: th,
-                  ),
+                  child: _SourceLink(text: caption, url: siteUrl, th: th),
                 )
               else if (!hasFields)
                 Flexible(
@@ -724,7 +732,9 @@ class _LinkedSourceRow extends StatelessWidget {
                   if (hasFields)
                     _FieldsCountButton(
                       count: item.providedFields!.length,
-                      tooltip: t.detail.linkedSourcesFieldsCount(count: item.providedFields!.length),
+                      tooltip: t.detail.linkedSourcesFieldsCount(
+                        count: item.providedFields!.length,
+                      ),
                       expanded: expanded,
                       th: th,
                       onTap: onToggleFields,
@@ -744,8 +754,11 @@ class _LinkedSourceRow extends StatelessWidget {
                       child: const SizedBox(
                         width: 28, // h-7 w-7
                         height: 28,
-                        child: Icon(LucideIcons.crown,
-                            size: 15, color: Color(0xFFFBBF24)), // amber-400
+                        child: Icon(
+                          LucideIcons.crown,
+                          size: 15,
+                          color: Color(0xFFFBBF24),
+                        ), // amber-400
                       ),
                     )
                   else
@@ -830,32 +843,43 @@ class _LinkedSourceRow extends StatelessWidget {
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 Padding(
-                                  padding: const EdgeInsets.only(right: 4), // mr-1
+                                  padding: const EdgeInsets.only(
+                                    right: 4,
+                                  ), // mr-1
                                   child: Text(
                                     t.detail.linkedSourcesTakenLabel,
                                     style: const TextStyle(
                                       fontSize: 11, // text-[11px]
-                                      color: Color(0xFF64748B), // text-slate-500
+                                      color: Color(
+                                        0xFF64748B,
+                                      ), // text-slate-500
                                     ),
                                   ),
                                 ),
                                 for (final field in item.providedFields!)
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 6, vertical: 2), // px-1.5 py-0.5
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ), // px-1.5 py-0.5
                                     decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(4), // rounded
+                                      borderRadius: BorderRadius.circular(
+                                        4,
+                                      ), // rounded
                                       border: Border.all(
-                                          color: Colors.white
-                                              .withAlpha(13)), // border-white/5
-                                      color: Colors.white
-                                          .withAlpha(10), // bg-white/[0.04]
+                                        color: Colors.white.withAlpha(13),
+                                      ), // border-white/5
+                                      color: Colors.white.withAlpha(
+                                        10,
+                                      ), // bg-white/[0.04]
                                     ),
                                     child: Text(
                                       field,
                                       style: const TextStyle(
                                         fontSize: 10, // text-[10px]
-                                        color: Color(0xFFCBD5E1), // text-slate-300
+                                        color: Color(
+                                          0xFFCBD5E1,
+                                        ), // text-slate-300
                                       ),
                                     ),
                                   ),
@@ -891,10 +915,7 @@ class _SourceLink extends StatelessWidget {
     return LinkContextArea(
       url: url,
       child: GestureDetector(
-        onTap: url != null
-            ? () =>
-                platformService.openExternalUrl(url!)
-            : null,
+        onTap: url != null ? () => platformService.openExternalUrl(url!) : null,
         child: Text(
           text,
           maxLines: 1,
@@ -965,7 +986,9 @@ class _FieldsCountButton extends StatelessWidget {
               onTap: onTap,
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 4, vertical: 4), // px-1 py-1
+                  horizontal: 4,
+                  vertical: 4,
+                ), // px-1 py-1
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -981,7 +1004,11 @@ class _FieldsCountButton extends StatelessWidget {
                       duration: const Duration(milliseconds: 180),
                       curve: Curves.easeOutCubic,
                       turns: expanded ? 0.5 : 0.0, // rotate-180
-                      child: Icon(LucideIcons.chevronDown, size: 12, color: color),
+                      child: Icon(
+                        LucideIcons.chevronDown,
+                        size: 12,
+                        color: color,
+                      ),
                     ),
                   ],
                 ),
@@ -1070,8 +1097,8 @@ class _CrownButton extends StatelessWidget {
                 color: busy
                     ? Colors.white.withValues(alpha: 0.25)
                     : hovered
-                        ? Colors.white
-                        : Colors.white.withValues(alpha: 0.55),
+                    ? Colors.white
+                    : Colors.white.withValues(alpha: 0.55),
               ),
             ),
           ),
@@ -1114,8 +1141,8 @@ class _PlainIconButton extends StatelessWidget {
                 size: 14,
                 color: hovered
                     ? (danger
-                        ? const Color(0xFFF87171) // hover:text-rose-400
-                        : Colors.white) // hover:text-white
+                          ? const Color(0xFFF87171) // hover:text-rose-400
+                          : Colors.white) // hover:text-white
                     : Colors.white.withValues(alpha: 0.55),
               ),
             ),

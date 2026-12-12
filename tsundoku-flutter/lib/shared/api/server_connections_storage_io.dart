@@ -56,9 +56,7 @@ Future<List<String>> readDiscoveredServerInstanceUrls() async {
   final exeDir = File(Platform.resolvedExecutable).parent.path;
   final parentDir = Directory(exeDir).parent.path;
 
-  final candidates = <String>[
-    '$exeDir${sep}server-instance.json',
-  ];
+  final candidates = <String>['$exeDir${sep}server-instance.json'];
 
   if (kDebugMode) {
     // Dev Sandbox: only inspect project data-dev/ and dev-runner paths, never global %LOCALAPPDATA%.
@@ -70,8 +68,9 @@ Future<List<String>> readDiscoveredServerInstanceUrls() async {
       Directory? dir = startDir;
       for (var i = 0; i < 8 && dir != null; i++) {
         final sln = File('${dir.path}${sep}MediaTracker.slnx');
-        final devInstance =
-            File('${dir.path}${sep}data-dev${sep}server-instance.json');
+        final devInstance = File(
+          '${dir.path}${sep}data-dev${sep}server-instance.json',
+        );
         if (sln.existsSync() || devInstance.existsSync()) {
           candidates.add(devInstance.path);
           break;

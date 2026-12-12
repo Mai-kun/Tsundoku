@@ -74,10 +74,7 @@ TasteProfile _makeProfile() {
       titlesCount: 2,
       categoryBreakdown: {'game': 10.0},
     ),
-    divergence: CriticalDivergence(
-      hiddenGem: null,
-      disappointment: null,
-    ),
+    divergence: CriticalDivergence(hiddenGem: null, disappointment: null),
     genreParadox: [],
     eraAffinity: [],
     genreRadar: [],
@@ -89,10 +86,7 @@ class _StubStatsApi extends TsundokuApi {
   final Future<AdvancedStats> Function(String scope)? onGetStats;
   final Future<TasteProfile> Function(String scope)? onGetProfile;
 
-  _StubStatsApi({
-    this.onGetStats,
-    this.onGetProfile,
-  }) : super(Dio());
+  _StubStatsApi({this.onGetStats, this.onGetProfile}) : super(Dio());
 
   @override
   Future<AdvancedStats> getAdvancedStats({
@@ -145,12 +139,11 @@ Future<void> pumpStatsView(
 }
 
 void main() {
-  testWidgets('loading state: скелетоны отображаются во время запроса',
-      (tester) async {
+  testWidgets('loading state: скелетоны отображаются во время запроса', (
+    tester,
+  ) async {
     final completer = Completer<AdvancedStats>();
-    final api = _StubStatsApi(
-      onGetStats: (_) => completer.future,
-    );
+    final api = _StubStatsApi(onGetStats: (_) => completer.future);
 
     await pumpStatsView(tester, api: api);
     await tester.pump();
@@ -164,8 +157,9 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('ошибка загрузки: отображается сообщение и кнопка retry',
-      (tester) async {
+  testWidgets('ошибка загрузки: отображается сообщение и кнопка retry', (
+    tester,
+  ) async {
     int calls = 0;
     final api = _StubStatsApi(
       onGetStats: (_) {
@@ -189,8 +183,9 @@ void main() {
     expect(find.text('35 / 50 (70%)'), findsOneWidget);
   });
 
-  testWidgets('успешная сводка: рендерится баннер, графики и виджеты',
-      (tester) async {
+  testWidgets('успешная сводка: рендерится баннер, графики и виджеты', (
+    tester,
+  ) async {
     final api = _StubStatsApi();
 
     await pumpStatsView(tester, api: api);
@@ -238,88 +233,104 @@ void main() {
     expect(find.text('Я против всего мира'), findsOneWidget);
   });
 
-  testWidgets('блоки распределения времени и психологии оценок имеют равную высоту, а кнопки табов единый размер',
-      (tester) async {
-    tester.view.physicalSize = const Size(1280, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'блоки распределения времени и психологии оценок имеют равную высоту, а кнопки табов единый размер',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    final api = _StubStatsApi();
-    await pumpStatsView(tester, api: api, width: 1200);
-    await tester.pumpAndSettle();
+      final api = _StubStatsApi();
+      await pumpStatsView(tester, api: api, width: 1200);
+      await tester.pumpAndSettle();
 
-    final donutCard = find.ancestor(
-      of: find.byType(TimeDistributionDonut),
-      matching: find.byType(Container),
-    ).first;
-    final ratingCard = find.ancestor(
-      of: find.byType(RatingPsychology),
-      matching: find.byType(Container),
-    ).first;
-    expect(
-      tester.getRect(donutCard).height,
-      closeTo(tester.getRect(ratingCard).height, 0.5),
-    );
+      final donutCard = find
+          .ancestor(
+            of: find.byType(TimeDistributionDonut),
+            matching: find.byType(Container),
+          )
+          .first;
+      final ratingCard = find
+          .ancestor(
+            of: find.byType(RatingPsychology),
+            matching: find.byType(Container),
+          )
+          .first;
+      expect(
+        tester.getRect(donutCard).height,
+        closeTo(tester.getRect(ratingCard).height, 0.5),
+      );
 
-    final summaryBtn = find.ancestor(
-      of: find.text('Сводка'),
-      matching: find.byType(AnimatedContainer),
-    ).first;
-    final tasteBtn = find.ancestor(
-      of: find.text('Профиль вкуса'),
-      matching: find.byType(AnimatedContainer),
-    ).first;
-    final completedBtn = find.ancestor(
-      of: find.text('✓ Только завершённые'),
-      matching: find.byType(AnimatedContainer),
-    ).first;
-    final allBtn = find.ancestor(
-      of: find.text('Все с прогрессом'),
-      matching: find.byType(AnimatedContainer),
-    ).first;
+      final summaryBtn = find
+          .ancestor(
+            of: find.text('Сводка'),
+            matching: find.byType(AnimatedContainer),
+          )
+          .first;
+      final tasteBtn = find
+          .ancestor(
+            of: find.text('Профиль вкуса'),
+            matching: find.byType(AnimatedContainer),
+          )
+          .first;
+      final completedBtn = find
+          .ancestor(
+            of: find.text('✓ Только завершённые'),
+            matching: find.byType(AnimatedContainer),
+          )
+          .first;
+      final allBtn = find
+          .ancestor(
+            of: find.text('Все с прогрессом'),
+            matching: find.byType(AnimatedContainer),
+          )
+          .first;
 
-    final summaryRect = tester.getRect(summaryBtn);
-    final tasteRect = tester.getRect(tasteBtn);
-    final completedRect = tester.getRect(completedBtn);
-    final allRect = tester.getRect(allBtn);
+      final summaryRect = tester.getRect(summaryBtn);
+      final tasteRect = tester.getRect(tasteBtn);
+      final completedRect = tester.getRect(completedBtn);
+      final allRect = tester.getRect(allBtn);
 
-    expect(summaryRect.height, 36.0);
-    expect(tasteRect.height, 36.0);
-    expect(completedRect.height, 36.0);
-    expect(allRect.height, 36.0);
-    expect(summaryRect.width, closeTo(tasteRect.width, 0.5));
-    expect(completedRect.width, closeTo(allRect.width, 0.5));
-  });
+      expect(summaryRect.height, 36.0);
+      expect(tasteRect.height, 36.0);
+      expect(completedRect.height, 36.0);
+      expect(allRect.height, 36.0);
+      expect(summaryRect.width, closeTo(tasteRect.width, 0.5));
+      expect(completedRect.width, closeTo(allRect.width, 0.5));
+    },
+  );
 
-  testWidgets('вкладка "Профиль вкуса": EraAffinityCard и GenreRadarChart имеют равную высоту на десктопе',
-      (tester) async {
-    tester.view.physicalSize = const Size(1280, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'вкладка "Профиль вкуса": EraAffinityCard и GenreRadarChart имеют равную высоту на десктопе',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    final api = _StubStatsApi(
-      onGetProfile: (_) => Future.value(_makeProfile()),
-    );
+      final api = _StubStatsApi(
+        onGetProfile: (_) => Future.value(_makeProfile()),
+      );
 
-    await pumpStatsView(tester, api: api, width: 1200);
-    await tester.pumpAndSettle();
+      await pumpStatsView(tester, api: api, width: 1200);
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Профиль вкуса'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Профиль вкуса'));
+      await tester.pumpAndSettle();
 
-    final radarRect = tester.getRect(find.text('Радар вкуса').hitTestable());
-    expect(radarRect.height, greaterThan(0));
-    final radarCard = find.byWidgetPredicate(
-      (w) => w.runtimeType.toString() == 'GenreRadarChart',
-    );
-    final eraCard = find.byWidgetPredicate(
-      (w) => w.runtimeType.toString() == 'EraAffinityCard',
-    );
-    expect(
-      tester.getRect(eraCard).height,
-      closeTo(tester.getRect(radarCard).height, 0.5),
-    );
-  });
+      final radarRect = tester.getRect(find.text('Радар вкуса').hitTestable());
+      expect(radarRect.height, greaterThan(0));
+      final radarCard = find.byWidgetPredicate(
+        (w) => w.runtimeType.toString() == 'GenreRadarChart',
+      );
+      final eraCard = find.byWidgetPredicate(
+        (w) => w.runtimeType.toString() == 'EraAffinityCard',
+      );
+      expect(
+        tester.getRect(eraCard).height,
+        closeTo(tester.getRect(radarCard).height, 0.5),
+      );
+    },
+  );
 }

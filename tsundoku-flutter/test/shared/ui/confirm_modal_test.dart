@@ -13,10 +13,12 @@ void main() {
   late ProviderContainer container;
 
   Future<void> pumpModal(WidgetTester tester) async {
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: const MaterialApp(home: ConfirmModal()),
-    ));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: ConfirmModal()),
+      ),
+    );
     await tester.pump();
   }
 
@@ -26,15 +28,20 @@ void main() {
     addTearDown(container.dispose);
   });
 
-  testWidgets('danger-запрос: иконка Trash2, дефолт-описание «необратимо»',
-      (tester) async {
-    unawaited(container.read(confirmDialogProvider.notifier).request(
-      const ConfirmRequest(
-        key: 'delete-media',
-        title: 'Удалить «Норагами»?',
-        danger: true,
-      ),
-    ));
+  testWidgets('danger-запрос: иконка Trash2, дефолт-описание «необратимо»', (
+    tester,
+  ) async {
+    unawaited(
+      container
+          .read(confirmDialogProvider.notifier)
+          .request(
+            const ConfirmRequest(
+              key: 'delete-media',
+              title: 'Удалить «Норагами»?',
+              danger: true,
+            ),
+          ),
+    );
     await pumpModal(tester);
 
     expect(find.text('Удалить «Норагами»?'), findsOneWidget);
@@ -47,16 +54,19 @@ void main() {
     expect(find.text('Запомнить выбор на 1 час'), findsOneWidget);
   });
 
-  testWidgets('settle(true) через кнопку → подтверждение с памятью',
-      (tester) async {
-    final future = container.read(confirmDialogProvider.notifier).request(
-      const ConfirmRequest(
-        key: 'k1',
-        title: 'Тайтл?',
-        confirmLabel: 'Да',
-        cancelLabel: 'Нет',
-      ),
-    );
+  testWidgets('settle(true) через кнопку → подтверждение с памятью', (
+    tester,
+  ) async {
+    final future = container
+        .read(confirmDialogProvider.notifier)
+        .request(
+          const ConfirmRequest(
+            key: 'k1',
+            title: 'Тайтл?',
+            confirmLabel: 'Да',
+            cancelLabel: 'Нет',
+          ),
+        );
     await pumpModal(tester);
     expect(find.text('Да'), findsOneWidget);
     expect(find.text('Нет'), findsOneWidget);
@@ -70,17 +80,18 @@ void main() {
     expect(await future, isTrue);
 
     // Память записана: повторный запрос с тем же ключом отвечает сразу.
-    final second = container.read(confirmDialogProvider.notifier).request(
-      const ConfirmRequest(key: 'k1', title: 'Снова?'),
-    );
+    final second = container
+        .read(confirmDialogProvider.notifier)
+        .request(const ConfirmRequest(key: 'k1', title: 'Снова?'));
     expect(await second, isTrue);
   });
 
-  testWidgets('чекбоксы взаимоисключающие: последний тикнутый решает память',
-      (tester) async {
-    final future = container.read(confirmDialogProvider.notifier).request(
-      const ConfirmRequest(key: 'k2', title: '?'),
-    );
+  testWidgets('чекбоксы взаимоисключающие: последний тикнутый решает память', (
+    tester,
+  ) async {
+    final future = container
+        .read(confirmDialogProvider.notifier)
+        .request(const ConfirmRequest(key: 'k2', title: '?'));
     await pumpModal(tester);
 
     // Тик «час», затем тик «навсегда» — активен только «навсегда».
@@ -95,16 +106,16 @@ void main() {
 
     // Память записана как «навсегда» (последний активный чекбокс): повторный
     // запрос с тем же ключом отвечает сразу true.
-    final second = container.read(confirmDialogProvider.notifier).request(
-      const ConfirmRequest(key: 'k2', title: 'Снова?'),
-    );
+    final second = container
+        .read(confirmDialogProvider.notifier)
+        .request(const ConfirmRequest(key: 'k2', title: 'Снова?'));
     expect(await second, isTrue);
   });
 
   testWidgets('settle(false) по «Отмена»', (tester) async {
-    final future = container.read(confirmDialogProvider.notifier).request(
-      const ConfirmRequest(key: 'k4', title: '?'),
-    );
+    final future = container
+        .read(confirmDialogProvider.notifier)
+        .request(const ConfirmRequest(key: 'k4', title: '?'));
     await pumpModal(tester);
     await tester.tap(find.text('Отмена'));
     await tester.pump();

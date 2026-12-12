@@ -1,6 +1,7 @@
 library;
 
 import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -44,12 +45,15 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
         ? math.max(0, totalTitles - completedTitles - plannedCount)
         : 0;
 
-    final completedPercent =
-        totalTitles > 0 ? (completedTitles / totalTitles) * 100 : 0.0;
-    final plannedPercent =
-        totalTitles > 0 ? (plannedCount / totalTitles) * 100 : 0.0;
-    final inProgressPercent =
-        totalTitles > 0 ? (inProgressCount / totalTitles) * 100 : 0.0;
+    final completedPercent = totalTitles > 0
+        ? (completedTitles / totalTitles) * 100
+        : 0.0;
+    final plannedPercent = totalTitles > 0
+        ? (plannedCount / totalTitles) * 100
+        : 0.0;
+    final inProgressPercent = totalTitles > 0
+        ? (inProgressCount / totalTitles) * 100
+        : 0.0;
 
     final String verdictText;
     if (widget.stats.totalTitles == 0) {
@@ -115,7 +119,10 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
 
                         final cW = (w * (cPercent / 100)).clamp(0.0, w);
                         final iW = (w * (iPercent / 100)).clamp(0.0, w - cW);
-                        final pW = (w * (pPercent / 100)).clamp(0.0, w - cW - iW);
+                        final pW = (w * (pPercent / 100)).clamp(
+                          0.0,
+                          w - cW - iW,
+                        );
 
                         return Row(
                           children: [
@@ -124,7 +131,11 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
                                 width: cW,
                                 height: 12,
                                 child: Tooltip(
-                                  message: t.stats.segmentTooltip(label: t.stats.completed, count: completedTitles, percent: completedPercent.round()),
+                                  message: t.stats.segmentTooltip(
+                                    label: t.stats.completed,
+                                    count: completedTitles,
+                                    percent: completedPercent.round(),
+                                  ),
                                   child: ColoredBox(color: theme.chartEmerald),
                                 ),
                               ),
@@ -133,7 +144,11 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
                                 width: iW,
                                 height: 12,
                                 child: Tooltip(
-                                  message: t.stats.segmentTooltip(label: t.stats.inProgress, count: inProgressCount, percent: inProgressPercent.round()),
+                                  message: t.stats.segmentTooltip(
+                                    label: t.stats.inProgress,
+                                    count: inProgressCount,
+                                    percent: inProgressPercent.round(),
+                                  ),
                                   child: ColoredBox(color: theme.chartViolet),
                                 ),
                               ),
@@ -142,7 +157,11 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
                                 width: pW,
                                 height: 12,
                                 child: Tooltip(
-                                  message: t.stats.segmentTooltip(label: t.stats.planned, count: plannedCount, percent: plannedPercent.round()),
+                                  message: t.stats.segmentTooltip(
+                                    label: t.stats.planned,
+                                    count: plannedCount,
+                                    percent: plannedPercent.round(),
+                                  ),
                                   child: ColoredBox(color: theme.chartBlue),
                                 ),
                               ),
@@ -186,7 +205,9 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
             padding: const EdgeInsets.all(14), // p-3.5
             decoration: BoxDecoration(
               color: Colors.white.withAlpha(5), // bg-white/[0.02]
-              border: Border.all(color: Colors.white.withAlpha(13)), // border-white/5
+              border: Border.all(
+                color: Colors.white.withAlpha(13),
+              ), // border-white/5
               borderRadius: BorderRadius.circular(8), // rounded-lg
             ),
             child: Text(
@@ -242,10 +263,7 @@ class _LegendItem extends StatelessWidget {
         Container(
           width: 10, // size-2.5
           height: 10,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-          ),
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 8), // gap-2
         Text(

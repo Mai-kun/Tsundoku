@@ -25,7 +25,8 @@ class ImageLightbox extends ConsumerWidget {
         : CallbackShortcuts(
             key: ValueKey('lightbox-open-$url'),
             bindings: <ShortcutActivator, VoidCallback>{
-              const SingleActivator(LogicalKeyboardKey.escape): () => _close(ref),
+              const SingleActivator(LogicalKeyboardKey.escape): () =>
+                  _close(ref),
             },
             child: Focus(
               autofocus: true,
@@ -51,9 +52,12 @@ class ImageLightbox extends ConsumerWidget {
                               Flexible(
                                 child: DecoratedBox(
                                   decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(8), // rounded-lg
+                                    borderRadius: BorderRadius.circular(
+                                      8,
+                                    ), // rounded-lg
                                     border: Border.all(
-                                        color: Colors.white.withAlpha(51)), // border-white/20
+                                      color: Colors.white.withAlpha(51),
+                                    ), // border-white/20
                                     boxShadow: const [
                                       BoxShadow(
                                         color: Color(0x66000000), // shadow-2xl
@@ -91,7 +95,9 @@ class ImageLightbox extends ConsumerWidget {
                                     style: const TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w500,
-                                      color: Color(0xFFE5E7EB), // text-slate-200
+                                      color: Color(
+                                        0xFFE5E7EB,
+                                      ), // text-slate-200
                                     ),
                                   ),
                                 ),
@@ -105,11 +111,19 @@ class ImageLightbox extends ConsumerWidget {
                         right: 16,
                         child: IconButton(
                           onPressed: () => _close(ref),
-                          icon: const Icon(Icons.close, size: 24, color: Colors.white),
+                          icon: const Icon(
+                            Icons.close,
+                            size: 24,
+                            color: Colors.white,
+                          ),
                           style: IconButton.styleFrom(
-                            backgroundColor: const Color(0x1AFFFFFF), // bg-white/10
+                            backgroundColor: const Color(
+                              0x1AFFFFFF,
+                            ), // bg-white/10
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8), // rounded-lg = 8px
+                              borderRadius: BorderRadius.circular(
+                                8,
+                              ), // rounded-lg = 8px
                             ),
                           ),
                           tooltip: ref.watch(tProvider).common.close,

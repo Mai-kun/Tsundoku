@@ -19,9 +19,10 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     seen.add(options);
     return handler(options);
   }
@@ -31,9 +32,13 @@ class StubAdapter implements HttpClientAdapter {
 }
 
 ResponseBody jsonBody(Object? json, [int status = 200]) =>
-    ResponseBody.fromString(jsonEncode(json), status, headers: {
-      Headers.contentTypeHeader: ['application/json'],
-    });
+    ResponseBody.fromString(
+      jsonEncode(json),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
 
 /// Тесты `CoverManagerModal.svelte`: галерея/активная обложка, add by URL
 /// (payload + тост + onUpdate), выбор, удаление с подтверждением, volumes
@@ -44,51 +49,49 @@ void main() {
   });
 
   List<Map<String, Object?>> coversJson() => [
-        {
-          'id': 'c1',
-          'thumbUrl': '/media-assets/m1/covers/c1/thumb.webp',
-          'originalUrl': '/media-assets/m1/covers/c1/original.webp',
-          'source': 'AniList',
-          'addedAt': '2024-01-02T00:00:00Z',
-        },
-        {
-          'id': 'c2',
-          'thumbUrl': '/media-assets/m1/covers/c2/thumb.webp',
-          'originalUrl': '/media-assets/m1/covers/c2/original.webp',
-          'source': null,
-          'addedAt': '2024-01-03T00:00:00Z',
-        },
-      ];
+    {
+      'id': 'c1',
+      'thumbUrl': '/media-assets/m1/covers/c1/thumb.webp',
+      'originalUrl': '/media-assets/m1/covers/c1/original.webp',
+      'source': 'AniList',
+      'addedAt': '2024-01-02T00:00:00Z',
+    },
+    {
+      'id': 'c2',
+      'thumbUrl': '/media-assets/m1/covers/c2/thumb.webp',
+      'originalUrl': '/media-assets/m1/covers/c2/original.webp',
+      'source': null,
+      'addedAt': '2024-01-03T00:00:00Z',
+    },
+  ];
 
   MediaDetail media({
     List<Map<String, Object?>>? covers,
     String? coverUrl,
     String type = 'manga',
-  }) =>
-      MediaDetail.fromJson({
-        'id': 'm1',
-        'type': type,
-        'title': 'Frieren',
-        'status': 1,
-        'createdAt': '2024-01-01T00:00:00Z',
-        'coverUrl': ?coverUrl,
-        'covers': ?covers,
-      });
+  }) => MediaDetail.fromJson({
+    'id': 'm1',
+    'type': type,
+    'title': 'Frieren',
+    'status': 1,
+    'createdAt': '2024-01-01T00:00:00Z',
+    'coverUrl': ?coverUrl,
+    'covers': ?covers,
+  });
 
   /// Обновлённый detail, который сервер возвращает на мутации.
   Map<String, Object?> updatedJson({
     List<Map<String, Object?>>? covers,
     String? coverUrl,
-  }) =>
-      {
-        'id': 'm1',
-        'type': 'manga',
-        'title': 'Frieren',
-        'status': 1,
-        'createdAt': '2024-01-01T00:00:00Z',
-        'coverUrl': coverUrl ?? '/media-assets/m1/covers/c1/thumb.webp',
-        'covers': covers ?? coversJson(),
-      };
+  }) => {
+    'id': 'm1',
+    'type': 'manga',
+    'title': 'Frieren',
+    'status': 1,
+    'createdAt': '2024-01-01T00:00:00Z',
+    'coverUrl': coverUrl ?? '/media-assets/m1/covers/c1/thumb.webp',
+    'covers': covers ?? coversJson(),
+  };
 
   Future<ProviderContainer> pumpModal(
     WidgetTester tester, {
@@ -101,33 +104,42 @@ void main() {
     addTearDown(tester.view.reset);
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     dio.httpClientAdapter = StubAdapter(
-        handler ?? (options) => jsonBody(updatedJson()));
+      handler ?? (options) => jsonBody(updatedJson()),
+    );
     final container = ProviderContainer(
       overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
     );
     addTearDown(container.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        home: Material(
-          child: CoverManagerModal(
-            isOpen: true,
-            media: media,
-            onClose: () {},
-            onUpdate: onUpdate ?? (_) {},
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Material(
+            child: CoverManagerModal(
+              isOpen: true,
+              media: media,
+              onClose: () {},
+              onUpdate: onUpdate ?? (_) {},
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pump();
     return container;
   }
 
-  testWidgets('галерея: заголовок, счётчик, активный бейдж, delete-кнопки',
-      (tester) async {
-    await pumpModal(tester,
-        media: media(covers: coversJson(), coverUrl: coversJson()[0]['thumbUrl'] as String));
+  testWidgets('галерея: заголовок, счётчик, активный бейдж, delete-кнопки', (
+    tester,
+  ) async {
+    await pumpModal(
+      tester,
+      media: media(
+        covers: coversJson(),
+        coverUrl: coversJson()[0]['thumbUrl'] as String,
+      ),
+    );
 
     expect(find.text('Управление обложками'), findsOneWidget);
     expect(find.text('2'), findsOneWidget); // счётчик
@@ -140,7 +152,9 @@ void main() {
     final closeIcon = find.byIcon(LucideIcons.x);
     final closeButton = find.ancestor(
       of: closeIcon,
-      matching: find.byWidgetPredicate((w) => w is Container && w.child is Icon),
+      matching: find.byWidgetPredicate(
+        (w) => w is Container && w.child is Icon,
+      ),
     );
     final header = find.ancestor(
       of: closeIcon,
@@ -152,91 +166,113 @@ void main() {
     );
   });
 
-  testWidgets('add by URL: POST payload {url, setAsActive}, тост, onUpdate, очистка поля',
-      (tester) async {
-    final requests = <RequestOptions>[];
-    MediaDetail? updated;
-    final container = await pumpModal(
-      tester,
-      media: media(covers: coversJson()),
-      handler: (options) {
-        requests.add(options);
-        if (options.method == 'POST' &&
-            options.uri.path.endsWith('/api/media/m1/covers')) {
+  testWidgets(
+    'add by URL: POST payload {url, setAsActive}, тост, onUpdate, очистка поля',
+    (tester) async {
+      final requests = <RequestOptions>[];
+      MediaDetail? updated;
+      final container = await pumpModal(
+        tester,
+        media: media(covers: coversJson()),
+        handler: (options) {
+          requests.add(options);
+          if (options.method == 'POST' &&
+              options.uri.path.endsWith('/api/media/m1/covers')) {
+            return jsonBody(updatedJson());
+          }
           return jsonBody(updatedJson());
-        }
-        return jsonBody(updatedJson());
-      },
-      onUpdate: (u) => updated = u,
-    );
+        },
+        onUpdate: (u) => updated = u,
+      );
 
-    await tester.enterText(
-        find.byType(TextField), 'https://example.com/cover.jpg');
-    await tester.pump();
-    await tester.tap(find.text('Добавить').first);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+      await tester.enterText(
+        find.byType(TextField),
+        'https://example.com/cover.jpg',
+      );
+      await tester.pump();
+      await tester.tap(find.text('Добавить').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
-    expect(requests, hasLength(1));
-    expect(requests.single.method, 'POST');
-    expect(requests.single.uri.path, '/api/media/m1/covers');
-    final body = requests.single.data as Map<String, Object?>;
-    expect(body['url'], 'https://example.com/cover.jpg');
-    expect(body['setAsActive'], true);
-    expect(updated, isNotNull);
-    // Тост в сторе (ToastContainer в тесте не смонтирован).
-    expect(
-      container.read(toastStoreProvider).any((t) =>
-          t.title.contains('Обложка добавлена') &&
-          t.description.contains('готов к работе')),
-      isTrue,
-    );
-    // Поле очищено.
-    expect(find.byType(TextField), findsOneWidget);
-    final controller =
-        (find.byType(TextField).evaluate().single.widget as TextField)
-            .controller!;
-    expect(controller.text, isEmpty);
-  });
+      expect(requests, hasLength(1));
+      expect(requests.single.method, 'POST');
+      expect(requests.single.uri.path, '/api/media/m1/covers');
+      final body = requests.single.data as Map<String, Object?>;
+      expect(body['url'], 'https://example.com/cover.jpg');
+      expect(body['setAsActive'], true);
+      expect(updated, isNotNull);
+      // Тост в сторе (ToastContainer в тесте не смонтирован).
+      expect(
+        container
+            .read(toastStoreProvider)
+            .any(
+              (t) =>
+                  t.title.contains('Обложка добавлена') &&
+                  t.description.contains('готов к работе'),
+            ),
+        isTrue,
+      );
+      // Поле очищено.
+      expect(find.byType(TextField), findsOneWidget);
+      final controller =
+          (find.byType(TextField).evaluate().single.widget as TextField)
+              .controller!;
+      expect(controller.text, isEmpty);
+    },
+  );
 
-  testWidgets('select: клик по неактивной плитке → PUT covers/c2/select + тост',
-      (tester) async {
-    final requests = <RequestOptions>[];
-    MediaDetail? updated;
-    final container = await pumpModal(
-      tester,
-      media: media(covers: coversJson(), coverUrl: coversJson()[0]['thumbUrl'] as String),
-      handler: (options) {
-        requests.add(options);
-        return jsonBody(updatedJson(
-            coverUrl: '/media-assets/m1/covers/c2/thumb.webp'));
-      },
-      onUpdate: (u) => updated = u,
-    );
+  testWidgets(
+    'select: клик по неактивной плитке → PUT covers/c2/select + тост',
+    (tester) async {
+      final requests = <RequestOptions>[];
+      MediaDetail? updated;
+      final container = await pumpModal(
+        tester,
+        media: media(
+          covers: coversJson(),
+          coverUrl: coversJson()[0]['thumbUrl'] as String,
+        ),
+        handler: (options) {
+          requests.add(options);
+          return jsonBody(
+            updatedJson(coverUrl: '/media-assets/m1/covers/c2/thumb.webp'),
+          );
+        },
+        onUpdate: (u) => updated = u,
+      );
 
-    await tester.tap(find.byKey(const ValueKey('c2')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.byKey(const ValueKey('c2')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
-    expect(requests.single.method, 'PUT');
-    expect(requests.single.uri.path, '/api/media/m1/covers/c2/select');
-    expect(updated, isNotNull);
-    expect(
-      container.read(toastStoreProvider).any((t) =>
-          t.title.contains('Обложка выбрана') &&
-          t.description.contains('перезагрузки')),
-      isTrue,
-    );
-  });
+      expect(requests.single.method, 'PUT');
+      expect(requests.single.uri.path, '/api/media/m1/covers/c2/select');
+      expect(updated, isNotNull);
+      expect(
+        container
+            .read(toastStoreProvider)
+            .any(
+              (t) =>
+                  t.title.contains('Обложка выбрана') &&
+                  t.description.contains('перезагрузки'),
+            ),
+        isTrue,
+      );
+    },
+  );
 
-  testWidgets('delete: confirm-оверлей → DELETE covers/c2 + тост + onUpdate',
-      (tester) async {
+  testWidgets('delete: confirm-оверлей → DELETE covers/c2 + тост + onUpdate', (
+    tester,
+  ) async {
     final requests = <RequestOptions>[];
     MediaDetail? updated;
     final rest = coversJson()..removeAt(1);
     final container = await pumpModal(
       tester,
-      media: media(covers: coversJson(), coverUrl: coversJson()[0]['thumbUrl'] as String),
+      media: media(
+        covers: coversJson(),
+        coverUrl: coversJson()[0]['thumbUrl'] as String,
+      ),
       handler: (options) {
         requests.add(options);
         if (options.method == 'DELETE') {
@@ -264,16 +300,21 @@ void main() {
     expect(requests.single.uri.path, '/api/media/m1/covers/c2');
     expect(updated, isNotNull);
     expect(
-      container.read(toastStoreProvider).any((t) =>
-          t.title.contains('Обложка удалена') &&
-          t.description.contains('безвозвратно')),
+      container
+          .read(toastStoreProvider)
+          .any(
+            (t) =>
+                t.title.contains('Обложка удалена') &&
+                t.description.contains('безвозвратно'),
+          ),
       isTrue,
     );
     expect(find.text('Удалить?'), findsNothing);
   });
 
-  testWidgets('fetch volumes (manga): POST covers/fetch-volumes + тост',
-      (tester) async {
+  testWidgets('fetch volumes (manga): POST covers/fetch-volumes + тост', (
+    tester,
+  ) async {
     final requests = <RequestOptions>[];
     MediaDetail? updated;
     final container = await pumpModal(
@@ -281,7 +322,9 @@ void main() {
       media: media(covers: coversJson()),
       handler: (options) {
         requests.add(options);
-        return jsonBody(updatedJson(covers: [...coversJson(), ...coversJson()]));
+        return jsonBody(
+          updatedJson(covers: [...coversJson(), ...coversJson()]),
+        );
       },
       onUpdate: (u) => updated = u,
     );
@@ -294,29 +337,40 @@ void main() {
     expect(requests.single.uri.path, '/api/media/m1/covers/fetch-volumes');
     expect(updated, isNotNull);
     expect(
-      container.read(toastStoreProvider).any((t) =>
-          t.title.contains('Обложки томов загружены') &&
-          t.description.contains('готов к работе')),
+      container
+          .read(toastStoreProvider)
+          .any(
+            (t) =>
+                t.title.contains('Обложки томов загружены') &&
+                t.description.contains('готов к работе'),
+          ),
       isTrue,
     );
   });
 
   testWidgets('не-manga: кнопка «Обложки томов» скрыта', (tester) async {
-    await pumpModal(tester,
-        media: media(covers: coversJson(), type: 'book'));
+    await pumpModal(
+      tester,
+      media: media(covers: coversJson(), type: 'book'),
+    );
     expect(find.text('Обложки томов'), findsNothing);
   });
 
-  testWidgets('легаси: covers пуст, coverUrl есть — одна плитка, без empty-блока',
-      (tester) async {
-    await pumpModal(tester,
-        media: media(coverUrl: '/media-assets/m1/cover/thumb.webp'));
-    expect(find.text('Нет сохранённых обложек'), findsNothing);
-    expect(find.text('Активная'), findsOneWidget);
-  });
+  testWidgets(
+    'легаси: covers пуст, coverUrl есть — одна плитка, без empty-блока',
+    (tester) async {
+      await pumpModal(
+        tester,
+        media: media(coverUrl: '/media-assets/m1/cover/thumb.webp'),
+      );
+      expect(find.text('Нет сохранённых обложек'), findsNothing);
+      expect(find.text('Активная'), findsOneWidget);
+    },
+  );
 
-  testWidgets('ошибка сервера → inline errorMessage, поле сохраняет ввод',
-      (tester) async {
+  testWidgets('ошибка сервера → inline errorMessage, поле сохраняет ввод', (
+    tester,
+  ) async {
     await pumpModal(
       tester,
       media: media(covers: coversJson()),
@@ -325,7 +379,9 @@ void main() {
     );
 
     await tester.enterText(
-        find.byType(TextField), 'https://example.com/cover.jpg');
+      find.byType(TextField),
+      'https://example.com/cover.jpg',
+    );
     await tester.pump();
     await tester.tap(find.text('Добавить').first);
     await tester.pump();

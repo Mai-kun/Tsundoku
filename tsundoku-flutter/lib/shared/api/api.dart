@@ -14,6 +14,7 @@ import '../types/dtos.dart';
 import '../types/enums.dart';
 import '../types/models.dart';
 import 'network_activity.dart';
+
 const String mediaEndpoint = '/api/media';
 const String externalEndpoint = '/api/external';
 
@@ -175,6 +176,7 @@ class MangalibDetectResult {
   final bool success;
   final int? userId;
   final String? username;
+
   /// Where the session was found (browser profile), for the confirmation toast.
   final String? source;
   final String? message;
@@ -215,9 +217,9 @@ class ReadingSettings {
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'bookPageMinutes': bookPageMinutes,
-        'mangaChapterMinutes': mangaChapterMinutes,
-      };
+    'bookPageMinutes': bookPageMinutes,
+    'mangaChapterMinutes': mangaChapterMinutes,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -276,9 +278,9 @@ class AppSettings {
   const AppSettings({required this.launchMode, required this.closeAction});
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
-        launchMode: AppLaunchMode.fromWire(json['launchMode'] as String),
-        closeAction: AppCloseAction.fromWire(json['closeAction'] as String),
-      );
+    launchMode: AppLaunchMode.fromWire(json['launchMode'] as String),
+    closeAction: AppCloseAction.fromWire(json['closeAction'] as String),
+  );
 
   AppSettings copyWith({
     AppLaunchMode? launchMode,
@@ -291,9 +293,9 @@ class AppSettings {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'launchMode': launchMode.wire,
-        'closeAction': closeAction.wire,
-      };
+    'launchMode': launchMode.wire,
+    'closeAction': closeAction.wire,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -324,14 +326,15 @@ class ProxySettings {
   });
 
   factory ProxySettings.fromJson(Map<String, dynamic> json) => ProxySettings(
-        enabled: json['enabled'] as bool,
-        proxyUrl: json['proxyUrl'] as String,
-        username: json['username'] as String?,
-        hasPassword: json['hasPassword'] as bool,
-        maskedPassword: json['maskedPassword'] as String?,
-        proxiedSources:
-            (json['proxiedSources'] as List<Object?>? ?? const []).cast<String>().toList(),
-      );
+    enabled: json['enabled'] as bool,
+    proxyUrl: json['proxyUrl'] as String,
+    username: json['username'] as String?,
+    hasPassword: json['hasPassword'] as bool,
+    maskedPassword: json['maskedPassword'] as String?,
+    proxiedSources: (json['proxiedSources'] as List<Object?>? ?? const [])
+        .cast<String>()
+        .toList(),
+  );
 
   ProxySettings copyWith({
     bool? enabled,
@@ -340,15 +343,14 @@ class ProxySettings {
     bool? hasPassword,
     String? maskedPassword,
     List<String>? proxiedSources,
-  }) =>
-      ProxySettings(
-        enabled: enabled ?? this.enabled,
-        proxyUrl: proxyUrl ?? this.proxyUrl,
-        username: username ?? this.username,
-        hasPassword: hasPassword ?? this.hasPassword,
-        maskedPassword: maskedPassword ?? this.maskedPassword,
-        proxiedSources: proxiedSources ?? this.proxiedSources,
-      );
+  }) => ProxySettings(
+    enabled: enabled ?? this.enabled,
+    proxyUrl: proxyUrl ?? this.proxyUrl,
+    username: username ?? this.username,
+    hasPassword: hasPassword ?? this.hasPassword,
+    maskedPassword: maskedPassword ?? this.maskedPassword,
+    proxiedSources: proxiedSources ?? this.proxiedSources,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -381,12 +383,12 @@ class SaveProxySettingsInput {
   });
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'enabled': enabled,
-        'proxyUrl': proxyUrl,
-        'username': username,
-        'password': password,
-        'proxiedSources': proxiedSources,
-      };
+    'enabled': enabled,
+    'proxyUrl': proxyUrl,
+    'username': username,
+    'password': password,
+    'proxiedSources': proxiedSources,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -412,12 +414,12 @@ class ReleaseEntry {
   });
 
   factory ReleaseEntry.fromJson(Map<String, dynamic> json) => ReleaseEntry(
-        tagName: json['tagName'] as String? ?? '',
-        title: json['title'] as String?,
-        notes: json['notes'] as String?,
-        publishedAt: json['publishedAt'] as String?,
-        releaseUrl: json['releaseUrl'] as String?,
-      );
+    tagName: json['tagName'] as String? ?? '',
+    title: json['title'] as String?,
+    notes: json['notes'] as String?,
+    publishedAt: json['publishedAt'] as String?,
+    releaseUrl: json['releaseUrl'] as String?,
+  );
 }
 
 class UpdateCheckResult {
@@ -721,16 +723,19 @@ class TsundokuApi {
     Duration? receiveTimeout,
     bool trackActivity = true,
   }) async {
-    final response = await _fetch<dynamic>(_opts(
-      path,
-      method: method,
-      body: body,
-      query: query,
-      cancelToken: cancelToken,
-      contentType: contentType,
-      sendTimeout: sendTimeout,
-      receiveTimeout: receiveTimeout,
-    ), trackActivity: trackActivity);
+    final response = await _fetch<dynamic>(
+      _opts(
+        path,
+        method: method,
+        body: body,
+        query: query,
+        cancelToken: cancelToken,
+        contentType: contentType,
+        sendTimeout: sendTimeout,
+        receiveTimeout: receiveTimeout,
+      ),
+      trackActivity: trackActivity,
+    );
     if (!_isOk(response)) {
       await _throwApiError(response);
     }
@@ -750,26 +755,28 @@ class TsundokuApi {
     Duration? receiveTimeout,
     bool trackActivity = true,
   }) async {
-    final response = await _fetch<dynamic>(_opts(
-      path,
-      method: method,
-      body: body,
-      query: query,
-      cancelToken: cancelToken,
-      contentType: contentType,
-      sendTimeout: sendTimeout,
-      receiveTimeout: receiveTimeout,
-    ), trackActivity: trackActivity);
+    final response = await _fetch<dynamic>(
+      _opts(
+        path,
+        method: method,
+        body: body,
+        query: query,
+        cancelToken: cancelToken,
+        contentType: contentType,
+        sendTimeout: sendTimeout,
+        receiveTimeout: receiveTimeout,
+      ),
+      trackActivity: trackActivity,
+    );
     if (!_isOk(response)) {
       await _throwApiError(response);
     }
   }
 
   Future<Uint8List> _exportBytes(String path) async {
-    final response = await _fetch<List<int>>(_opts(
-      path,
-      responseType: ResponseType.bytes,
-    ));
+    final response = await _fetch<List<int>>(
+      _opts(path, responseType: ResponseType.bytes),
+    );
     if (!_isOk(response)) {
       await _throwApiError(response);
     }
@@ -780,17 +787,26 @@ class TsundokuApi {
   // Media.
   // ------------------------------------------------------------------
 
-  Future<List<MediaItem>> getMedia(
-      [MediaFilters filters = const MediaFilters()]) async {
+  Future<List<MediaItem>> getMedia([
+    MediaFilters filters = const MediaFilters(),
+  ]) async {
     final page = await _getMediaPage(filters, includeGroupMembers: true);
     return page.items;
   }
 
-  Future<List<MediaItem>> getAllMediaMembers({bool includeSearchFields = false}) =>
-      _getAllMedia(includeGroupMembers: true, includeSearchFields: includeSearchFields);
+  Future<List<MediaItem>> getAllMediaMembers({
+    bool includeSearchFields = false,
+  }) => _getAllMedia(
+    includeGroupMembers: true,
+    includeSearchFields: includeSearchFields,
+  );
 
-  Future<List<MediaItem>> getAllLibraryCards({bool includeSearchFields = false}) =>
-      _getAllMedia(includeGroupMembers: false, includeSearchFields: includeSearchFields);
+  Future<List<MediaItem>> getAllLibraryCards({
+    bool includeSearchFields = false,
+  }) => _getAllMedia(
+    includeGroupMembers: false,
+    includeSearchFields: includeSearchFields,
+  );
 
   Future<List<MediaItem>> _getAllMedia({
     required bool includeGroupMembers,
@@ -798,7 +814,7 @@ class TsundokuApi {
   }) async {
     const pageSize = 500;
     final members = <MediaItem>[];
-    for (var offset = 0;; offset += pageSize) {
+    for (var offset = 0; ; offset += pageSize) {
       final page = await _getMediaPage(
         MediaFilters(limit: pageSize, offset: offset),
         includeGroupMembers: includeGroupMembers,
@@ -812,9 +828,9 @@ class TsundokuApi {
     }
   }
 
-  Future<MediaListPage> getMediaWithCount(
-          [MediaFilters filters = const MediaFilters()]) =>
-      _getMediaPage(filters);
+  Future<MediaListPage> getMediaWithCount([
+    MediaFilters filters = const MediaFilters(),
+  ]) => _getMediaPage(filters);
 
   Future<MediaListPage> _getMediaPage(
     MediaFilters filters, {
@@ -845,12 +861,15 @@ class TsundokuApi {
   }
 
   Future<MediaDetail> getMediaItem(String id) => requestJson<MediaDetail>(
-        '$mediaEndpoint/$id',
-        parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
-      );
+    '$mediaEndpoint/$id',
+    parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
+  );
 
-  Future<CreatorSummaryDto?> getCreatorSummary(String name, CreatorRole role,
-      {String? excludeId}) async {
+  Future<CreatorSummaryDto?> getCreatorSummary(
+    String name,
+    CreatorRole role, {
+    String? excludeId,
+  }) async {
     final query = <String, dynamic>{'name': name, 'role': role.wire};
     if (excludeId != null) query['excludeId'] = excludeId;
     return requestJson<CreatorSummaryDto?>(
@@ -862,8 +881,10 @@ class TsundokuApi {
     );
   }
 
-  Future<AdvancedStats> getAdvancedStats(
-      {String scope = 'completed', CancelToken? cancelToken}) {
+  Future<AdvancedStats> getAdvancedStats({
+    String scope = 'completed',
+    CancelToken? cancelToken,
+  }) {
     return requestJson<AdvancedStats>(
       '$mediaEndpoint/stats/advanced',
       query: {'scope': scope},
@@ -872,8 +893,10 @@ class TsundokuApi {
     );
   }
 
-  Future<TasteProfile> getTasteProfile(
-      {String scope = 'completed', CancelToken? cancelToken}) {
+  Future<TasteProfile> getTasteProfile({
+    String scope = 'completed',
+    CancelToken? cancelToken,
+  }) {
     return requestJson<TasteProfile>(
       '$mediaEndpoint/stats/taste-profile',
       query: {'scope': scope},
@@ -955,19 +978,23 @@ class TsundokuApi {
       );
 
   Future<void> setProgress(String id, int currentProgress) => requestVoid(
-        '$mediaEndpoint/$id/progress',
-        method: 'PUT',
-        body: {'currentProgress': currentProgress},
-      );
+    '$mediaEndpoint/$id/progress',
+    method: 'PUT',
+    body: {'currentProgress': currentProgress},
+  );
 
-  Future<void> setSeasonProgress(String id, int currentEpisode) =>
-      requestVoid('/api/seasons/$id/progress',
-          method: 'PUT', body: {'currentEpisode': currentEpisode});
+  Future<void> setSeasonProgress(String id, int currentEpisode) => requestVoid(
+    '/api/seasons/$id/progress',
+    method: 'PUT',
+    body: {'currentEpisode': currentEpisode},
+  );
 
   /// Updates only the media status using a status payload.
-  Future<void> updateStatus(String id, MediaStatus status) =>
-      requestVoid('$mediaEndpoint/$id/status',
-          method: 'PUT', body: {'status': status.value});
+  Future<void> updateStatus(String id, MediaStatus status) => requestVoid(
+    '$mediaEndpoint/$id/status',
+    method: 'PUT',
+    body: {'status': status.value},
+  );
 
   /// Updates the status and optional drop fields. Null drop values are
   /// serialized explicitly.
@@ -976,25 +1003,31 @@ class TsundokuApi {
     MediaStatus status, {
     String? dropReason,
     String? dropNotes,
-  }) =>
-      requestVoid('$mediaEndpoint/$id/status', method: 'PUT', body: {
-        'status': status.value,
-        'dropReason': dropReason,
-        'dropNotes': dropNotes,
-      });
+  }) => requestVoid(
+    '$mediaEndpoint/$id/status',
+    method: 'PUT',
+    body: {
+      'status': status.value,
+      'dropReason': dropReason,
+      'dropNotes': dropNotes,
+    },
+  );
 
   Future<void> deleteMedia(String id) =>
       requestVoid('$mediaEndpoint/$id', method: 'DELETE');
 
-  Future<MediaDetail> addCoverByUrl(String id, String url,
-      {String? source, bool setAsActive = false}) =>
-      requestJson<MediaDetail>(
-        '$mediaEndpoint/$id/covers',
-        method: 'POST',
-        body: {'url': url, 'source': source, 'setAsActive': setAsActive},
-        contentType: 'application/json',
-        parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
-      );
+  Future<MediaDetail> addCoverByUrl(
+    String id,
+    String url, {
+    String? source,
+    bool setAsActive = false,
+  }) => requestJson<MediaDetail>(
+    '$mediaEndpoint/$id/covers',
+    method: 'POST',
+    body: {'url': url, 'source': source, 'setAsActive': setAsActive},
+    contentType: 'application/json',
+    parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
+  );
 
   Future<MediaDetail> addCoverByFile(
     String id,
@@ -1002,17 +1035,16 @@ class TsundokuApi {
     String fileName = 'cover',
     String? source,
     bool setAsActive = false,
-  }) =>
-      requestJson<MediaDetail>(
-        '$mediaEndpoint/$id/covers',
-        method: 'POST',
-        body: FormData.fromMap(<String, dynamic>{
-          'file': MultipartFile.fromBytes(fileBytes, filename: fileName),
-          'source': ?source,
-          if (setAsActive) 'setAsActive': 'true',
-        }),
-        parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
-      );
+  }) => requestJson<MediaDetail>(
+    '$mediaEndpoint/$id/covers',
+    method: 'POST',
+    body: FormData.fromMap(<String, dynamic>{
+      'file': MultipartFile.fromBytes(fileBytes, filename: fileName),
+      'source': ?source,
+      if (setAsActive) 'setAsActive': 'true',
+    }),
+    parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
+  );
 
   Future<MediaDetail> selectCover(String id, String coverId) =>
       requestJson<MediaDetail>(
@@ -1029,15 +1061,18 @@ class TsundokuApi {
       );
 
   Future<MediaDetail> fetchVolumeCovers(String id) => requestJson<MediaDetail>(
-        '$mediaEndpoint/$id/covers/fetch-volumes',
-        method: 'POST',
-        parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
-      );
+    '$mediaEndpoint/$id/covers/fetch-volumes',
+    method: 'POST',
+    parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
+  );
 
   /// Attaches a file (book, archive, save) to the title; returns the
   /// refreshed attachment list.
-  Future<List<MediaAttachment>> attachMediaFile(String id, Uint8List fileBytes,
-      {String fileName = 'file'}) {
+  Future<List<MediaAttachment>> attachMediaFile(
+    String id,
+    Uint8List fileBytes, {
+    String fileName = 'file',
+  }) {
     final form = FormData.fromMap(<String, dynamic>{
       'file': MultipartFile.fromBytes(fileBytes, filename: fileName),
     });
@@ -1073,8 +1108,10 @@ class TsundokuApi {
   /// Opens the stored file in the OS program associated with its type.
   Future<void> openMediaFile(String id, String fileId) {
     final encoded = Uri.encodeComponent(fileId);
-    return requestVoid('$mediaEndpoint/$id/files/$encoded/open',
-        method: 'POST');
+    return requestVoid(
+      '$mediaEndpoint/$id/files/$encoded/open',
+      method: 'POST',
+    );
   }
 
   /// Downloads an attachment. Use [MediaAttachment.fileName] as the suggested
@@ -1092,68 +1129,74 @@ class TsundokuApi {
   Future<List<Map<String, dynamic>>> getLinkedSources(String id) {
     return requestJson<List<Map<String, dynamic>>>(
       '$mediaEndpoint/$id/linked-sources',
-      parse: (json) =>
-          (json as List<dynamic>).cast<Map<String, dynamic>>(),
+      parse: (json) => (json as List<dynamic>).cast<Map<String, dynamic>>(),
     );
   }
 
   Future<List<Map<String, dynamic>>> addLinkedSource(
-      String id, String source, String externalId) {
+    String id,
+    String source,
+    String externalId,
+  ) {
     return requestJson<List<Map<String, dynamic>>>(
       '$mediaEndpoint/$id/linked-sources',
       method: 'POST',
       body: {'source': source, 'externalId': externalId},
       contentType: 'application/json',
-      parse: (json) =>
-          (json as List<dynamic>).cast<Map<String, dynamic>>(),
+      parse: (json) => (json as List<dynamic>).cast<Map<String, dynamic>>(),
     );
   }
 
   Future<List<Map<String, dynamic>>> makeLinkedSourcePrimary(
-      String id, String source) {
+    String id,
+    String source,
+  ) {
     final encoded = Uri.encodeComponent(source);
     return requestJson<List<Map<String, dynamic>>>(
       '$mediaEndpoint/$id/linked-sources/$encoded/primary',
       method: 'PUT',
-      parse: (json) =>
-          (json as List<dynamic>).cast<Map<String, dynamic>>(),
+      parse: (json) => (json as List<dynamic>).cast<Map<String, dynamic>>(),
     );
   }
 
   Future<List<Map<String, dynamic>>> removeLinkedSource(
-      String id, String source) {
+    String id,
+    String source,
+  ) {
     final encoded = Uri.encodeComponent(source);
     return requestJson<List<Map<String, dynamic>>>(
       '$mediaEndpoint/$id/linked-sources/$encoded',
       method: 'DELETE',
-      parse: (json) =>
-          (json as List<dynamic>).cast<Map<String, dynamic>>(),
+      parse: (json) => (json as List<dynamic>).cast<Map<String, dynamic>>(),
     );
   }
 
   /// Reveals a path relative to the server data directory in the platform
   /// file manager.
-  Future<void> sendClientLog(String message, [String? stack]) =>
-      requestVoid('/api/logs/client',
-          method: 'POST',
-          body: <String, dynamic>{
-            'message': message,
-            'stack': stack,
-          });
+  Future<void> sendClientLog(String message, [String? stack]) => requestVoid(
+    '/api/logs/client',
+    method: 'POST',
+    body: <String, dynamic>{'message': message, 'stack': stack},
+  );
 
   Future<void> revealInExplorer(String relativePath) => requestVoid(
-        '/api/system/reveal-in-explorer',
-        method: 'POST',
-        body: {'path': relativePath},
-      );
+    '/api/system/reveal-in-explorer',
+    method: 'POST',
+    body: {'path': relativePath},
+  );
 
   /// Adds a screenshot to the title's gallery; accepts bytes or a pasted
   /// clipboard blob.
-  Future<MediaGalleryItem> uploadGalleryImage(String id, Uint8List image,
-      {String? title}) {
+  Future<MediaGalleryItem> uploadGalleryImage(
+    String id,
+    Uint8List image, {
+    String? title,
+  }) {
     final form = FormData.fromMap(<String, dynamic>{
-      'image': MultipartFile.fromBytes(image,
-          filename: title ?? 'screenshot.png'),
+      'image': MultipartFile.fromBytes(
+        image,
+        filename: title ?? 'screenshot.png',
+      ),
       'title': ?title,
     });
     return requestJson<MediaGalleryItem>(
@@ -1167,8 +1210,7 @@ class TsundokuApi {
   /// Removes one gallery screenshot (folder on disk + index entry).
   Future<void> deleteGalleryImage(String id, String imgId) {
     final encoded = Uri.encodeComponent(imgId);
-    return requestVoid('$mediaEndpoint/$id/gallery/$encoded',
-        method: 'DELETE');
+    return requestVoid('$mediaEndpoint/$id/gallery/$encoded', method: 'DELETE');
   }
 
   /// Makes a gallery screenshot the title's active cover; returns the
@@ -1203,8 +1245,7 @@ class TsundokuApi {
         parse: (json) => ImportResultDto.fromJson(json as Map<String, dynamic>),
       );
 
-  Future<ImportResultDto> importAniListProfile(
-      AniListProfilePayload payload) =>
+  Future<ImportResultDto> importAniListProfile(AniListProfilePayload payload) =>
       requestJson<ImportResultDto>(
         '$mediaEndpoint/import/anilist-profile',
         method: 'POST',
@@ -1216,16 +1257,16 @@ class TsundokuApi {
       );
 
   Future<ImportResultDto> importMangaLibProfile(
-      MangaLibProfilePayload payload) =>
-      requestJson<ImportResultDto>(
-        '$mediaEndpoint/import/mangalib-profile',
-        method: 'POST',
-        body: payload.toJson(),
-        contentType: 'application/json',
-        sendTimeout: importTimeout,
-        receiveTimeout: importTimeout,
-        parse: (json) => ImportResultDto.fromJson(json as Map<String, dynamic>),
-      );
+    MangaLibProfilePayload payload,
+  ) => requestJson<ImportResultDto>(
+    '$mediaEndpoint/import/mangalib-profile',
+    method: 'POST',
+    body: payload.toJson(),
+    contentType: 'application/json',
+    sendTimeout: importTimeout,
+    receiveTimeout: importTimeout,
+    parse: (json) => ImportResultDto.fromJson(json as Map<String, dynamic>),
+  );
 
   Future<ImportPreviewResponseDto> previewImportFile(FormData formData) =>
       requestJson<ImportPreviewResponseDto>(
@@ -1239,17 +1280,17 @@ class TsundokuApi {
       );
 
   Future<ImportPreviewResponseDto> previewImportProfile(
-          ImportPreviewRequest payload) =>
-      requestJson<ImportPreviewResponseDto>(
-        '$mediaEndpoint/import/preview',
-        method: 'POST',
-        body: payload.toJson(),
-        contentType: 'application/json',
-        sendTimeout: importTimeout,
-        receiveTimeout: importTimeout,
-        parse: (json) =>
-            ImportPreviewResponseDto.fromJson(json as Map<String, dynamic>),
-      );
+    ImportPreviewRequest payload,
+  ) => requestJson<ImportPreviewResponseDto>(
+    '$mediaEndpoint/import/preview',
+    method: 'POST',
+    body: payload.toJson(),
+    contentType: 'application/json',
+    sendTimeout: importTimeout,
+    receiveTimeout: importTimeout,
+    parse: (json) =>
+        ImportPreviewResponseDto.fromJson(json as Map<String, dynamic>),
+  );
 
   Future<ImportResultDto> commitImport(ImportCommitRequest payload) =>
       requestJson<ImportResultDto>(
@@ -1267,46 +1308,54 @@ class TsundokuApi {
   // ------------------------------------------------------------------
 
   Future<List<CustomListSummary>> getLists() =>
-      requestJson<List<CustomListSummary>>('/api/lists',
-          parse: (json) => (json as List<dynamic>)
-              .map((e) => CustomListSummary.fromJson(e as Map<String, dynamic>))
-              .toList());
+      requestJson<List<CustomListSummary>>(
+        '/api/lists',
+        parse: (json) => (json as List<dynamic>)
+            .map((e) => CustomListSummary.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
 
   Future<CustomListDetail> getListDetail(String id) =>
-      requestJson<CustomListDetail>('/api/lists/$id',
-          parse: (json) =>
-              CustomListDetail.fromJson(json as Map<String, dynamic>));
+      requestJson<CustomListDetail>(
+        '/api/lists/$id',
+        parse: (json) =>
+            CustomListDetail.fromJson(json as Map<String, dynamic>),
+      );
 
   Future<String> createList(CreateListPayload payload) async {
-    final json = await requestJson<Map<String, dynamic>>('/api/lists',
-        method: 'POST',
-        body: payload.toJson(),
-        contentType: 'application/json');
+    final json = await requestJson<Map<String, dynamic>>(
+      '/api/lists',
+      method: 'POST',
+      body: payload.toJson(),
+      contentType: 'application/json',
+    );
     return json['id'] as String;
   }
 
   Future<void> updateList(String id, UpdateListPayload payload) =>
-      requestVoid('/api/lists/$id',
-          method: 'PUT', body: payload.toJson());
+      requestVoid('/api/lists/$id', method: 'PUT', body: payload.toJson());
 
   Future<void> deleteList(String id) =>
       requestVoid('/api/lists/$id', method: 'DELETE');
 
-  Future<void> addMediaToList(String listId, String mediaId) =>
-      requestVoid('/api/lists/$listId/items',
-          method: 'POST', body: {'mediaId': mediaId});
+  Future<void> addMediaToList(String listId, String mediaId) => requestVoid(
+    '/api/lists/$listId/items',
+    method: 'POST',
+    body: {'mediaId': mediaId},
+  );
 
   Future<void> removeMediaFromList(String listId, String mediaId) =>
       requestVoid('/api/lists/$listId/items/$mediaId', method: 'DELETE');
 
   Future<List<String>> getListsForMedia(String mediaId) =>
-      requestJson<List<String>>('$mediaEndpoint/$mediaId/lists',
-          parse: (json) => (json as List<dynamic>).cast<String>().toList());
+      requestJson<List<String>>(
+        '$mediaEndpoint/$mediaId/lists',
+        parse: (json) => (json as List<dynamic>).cast<String>().toList(),
+      );
 
   /// Re-reads the provider. `fillMissing` turns the overwrite into a gap fill,
   /// which is what the "keep my edits" branch of the refresh dialog sends.
-  Future<MediaDetail> refreshMetadata(String id,
-      {bool fillMissing = false}) =>
+  Future<MediaDetail> refreshMetadata(String id, {bool fillMissing = false}) =>
       requestJson<MediaDetail>(
         '$mediaEndpoint/$id/refresh',
         method: 'POST',
@@ -1324,41 +1373,47 @@ class TsundokuApi {
     required String source,
     required String type,
     String? title,
-  }) =>
-      requestJson<MediaDetail>(
-        '$mediaEndpoint/$id/relink',
-        method: 'POST',
-        body: {
-          'externalId': externalId,
-          'source': source,
-          'type': type,
-          'title': ?title,
-        },
-        contentType: 'application/json',
-        parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
-      );
+  }) => requestJson<MediaDetail>(
+    '$mediaEndpoint/$id/relink',
+    method: 'POST',
+    body: {
+      'externalId': externalId,
+      'source': source,
+      'type': type,
+      'title': ?title,
+    },
+    contentType: 'application/json',
+    parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
+  );
 
   Future<List<SourceInfo>> getSources({bool forceRefresh = false}) {
     final cached = _sourcesCachePromise;
     if (!forceRefresh && cached != null) return cached;
     late final Future<List<SourceInfo>> promise;
-    promise = requestJson<List<SourceInfo>>(
-      '/api/settings/sources',
-      parse: (json) => (json as List<dynamic>)
-          .map((e) => SourceInfo.fromJson(e as Map<String, dynamic>))
-          .toList(),
-    ).then<List<SourceInfo>>((list) {
-      if (identical(_sourcesCachePromise, promise)) {
-        _cachedSources = List.unmodifiable(list);
-      }
-      return list;
-    }, onError: (Object err) {
-      if (identical(_sourcesCachePromise, promise)) _sourcesCachePromise = null;
-      throw err;
-    });
+    promise =
+        requestJson<List<SourceInfo>>(
+          '/api/settings/sources',
+          parse: (json) => (json as List<dynamic>)
+              .map((e) => SourceInfo.fromJson(e as Map<String, dynamic>))
+              .toList(),
+        ).then<List<SourceInfo>>(
+          (list) {
+            if (identical(_sourcesCachePromise, promise)) {
+              _cachedSources = List.unmodifiable(list);
+            }
+            return list;
+          },
+          onError: (Object err) {
+            if (identical(_sourcesCachePromise, promise)) {
+              _sourcesCachePromise = null;
+            }
+            throw err;
+          },
+        );
     _sourcesCachePromise = promise;
     return promise;
   }
+
   void invalidateSourcesCache() {
     _sourcesCachePromise = null;
     _cachedSources = const [];
@@ -1385,21 +1440,28 @@ class TsundokuApi {
 
   Future<SourceKeyStatus> saveSourceKey(String sourceId, String apiKey) {
     invalidateSourcesCache();
-    return _sourceKeyRequest('/api/settings/sources/$sourceId/key',
-        method: 'PUT', body: {'apiKey': apiKey});
+    return _sourceKeyRequest(
+      '/api/settings/sources/$sourceId/key',
+      method: 'PUT',
+      body: {'apiKey': apiKey},
+    );
   }
 
   Future<SourceKeyStatus> getSourceKeyStatus(String sourceId) =>
       _sourceKeyRequest('/api/settings/sources/$sourceId/key', method: 'GET');
 
-  Future<SourceKeyStatus> _sourceKeyRequest(String path,
-      {required String method, Map<String, dynamic>? body}) {
-    return requestJson<SourceKeyStatus>(path,
-        method: method,
-        body: body,
-        contentType: body != null ? 'application/json' : null,
-        parse: (json) =>
-            SourceKeyStatus.fromJson(json as Map<String, dynamic>));
+  Future<SourceKeyStatus> _sourceKeyRequest(
+    String path, {
+    required String method,
+    Map<String, dynamic>? body,
+  }) {
+    return requestJson<SourceKeyStatus>(
+      path,
+      method: method,
+      body: body,
+      contentType: body != null ? 'application/json' : null,
+      parse: (json) => SourceKeyStatus.fromJson(json as Map<String, dynamic>),
+    );
   }
 
   /// Picks up the SocialLib session from the user's own browsers (Zen /
@@ -1433,39 +1495,47 @@ class TsundokuApi {
   Future<void> shutdownApp() =>
       requestVoid('/api/system/shutdown', method: 'POST');
 
-  Future<List<String>> getCategoryOrder() =>
-      requestJson<List<String>>('/api/settings/category-order',
-          parse: (json) => (json as List<dynamic>).cast<String>().toList());
+  Future<List<String>> getCategoryOrder() => requestJson<List<String>>(
+    '/api/settings/category-order',
+    parse: (json) => (json as List<dynamic>).cast<String>().toList(),
+  );
 
   Future<List<String>> saveCategoryOrder(List<String> order) =>
-      requestJson<List<String>>('/api/settings/category-order',
-          method: 'PUT',
-          body: order,
-          contentType: 'application/json',
-          parse: (json) => (json as List<dynamic>).cast<String>().toList());
+      requestJson<List<String>>(
+        '/api/settings/category-order',
+        method: 'PUT',
+        body: order,
+        contentType: 'application/json',
+        parse: (json) => (json as List<dynamic>).cast<String>().toList(),
+      );
 
   Future<Map<String, List<String>>> getSourcePriority() =>
-      requestJson<Map<String, List<String>>>('/api/settings/source-priority',
-          parse: _parseStringListMap);
+      requestJson<Map<String, List<String>>>(
+        '/api/settings/source-priority',
+        parse: _parseStringListMap,
+      );
 
   Future<Map<String, List<String>>> saveSourcePriority(
-      Map<String, List<String>> priority) =>
-      requestJson<Map<String, List<String>>>('/api/settings/source-priority',
-          method: 'PUT',
-          body: priority,
-          contentType: 'application/json',
-          parse: _parseStringListMap);
+    Map<String, List<String>> priority,
+  ) => requestJson<Map<String, List<String>>>(
+    '/api/settings/source-priority',
+    method: 'PUT',
+    body: priority,
+    contentType: 'application/json',
+    parse: _parseStringListMap,
+  );
 
   static Map<String, List<String>> _parseStringListMap(Object? json) {
     final raw = json as Map<String, dynamic>;
     return raw.map(
-        (k, v) => MapEntry(k, (v as List<Object?>).cast<String>().toList()));
+      (k, v) => MapEntry(k, (v as List<Object?>).cast<String>().toList()),
+    );
   }
 
   Future<AppSettings> getAppSettings() => requestJson<AppSettings>(
-        '/api/settings/app',
-        parse: (json) => AppSettings.fromJson(json as Map<String, dynamic>),
-      );
+    '/api/settings/app',
+    parse: (json) => AppSettings.fromJson(json as Map<String, dynamic>),
+  );
 
   Future<AppSettings> saveAppSettings(AppSettings settings) =>
       requestJson<AppSettings>(
@@ -1477,9 +1547,9 @@ class TsundokuApi {
       );
 
   Future<ProxySettings> getProxySettings() => requestJson<ProxySettings>(
-        '/api/settings/proxy',
-        parse: (json) => ProxySettings.fromJson(json as Map<String, dynamic>),
-      );
+    '/api/settings/proxy',
+    parse: (json) => ProxySettings.fromJson(json as Map<String, dynamic>),
+  );
 
   Future<ProxySaveResult> saveProxySettings(SaveProxySettingsInput input) {
     invalidateSourcesCache();
@@ -1495,6 +1565,7 @@ class TsundokuApi {
   Future<ProxyTestResult> testProxy({
     required String proxyUrl,
     required String? username,
+
     /// Null tests the stored password. A string tests the supplied password.
     required String? password,
     required bool useStoredPassword,
@@ -1515,7 +1586,9 @@ class TsundokuApi {
 
   /// Routes requests for this source through the configured proxy.
   Future<SourceProxyToggleResult> toggleSourceProxy(
-      String sourceId, bool proxied) {
+    String sourceId,
+    bool proxied,
+  ) {
     invalidateSourcesCache();
     return requestJson<SourceProxyToggleResult>(
       '/api/settings/proxy/sources/$sourceId/toggle',
@@ -1528,9 +1601,9 @@ class TsundokuApi {
   }
 
   Future<ReadingSettings> getReadingSettings() => requestJson<ReadingSettings>(
-        '/api/settings/reading',
-        parse: (json) => ReadingSettings.fromJson(json as Map<String, dynamic>),
-      );
+    '/api/settings/reading',
+    parse: (json) => ReadingSettings.fromJson(json as Map<String, dynamic>),
+  );
 
   // Unified settings. The server owns the configuration and the client keeps
   // a local mirror.
@@ -1550,14 +1623,14 @@ class TsundokuApi {
   /// Atomically writes the settings file and returns the saved snapshot, or
   /// null on failure.
   Future<Map<String, dynamic>?> putUnifiedSettings(
-          Map<String, dynamic> config) =>
-      requestJson<Map<String, dynamic>?>(
-        '/api/settings/unified',
-        method: 'PUT',
-        body: config,
-        contentType: 'application/json',
-        parse: (json) => json is Map<String, dynamic> ? json : null,
-      ).catchError((Object _) => null);
+    Map<String, dynamic> config,
+  ) => requestJson<Map<String, dynamic>?>(
+    '/api/settings/unified',
+    method: 'PUT',
+    body: config,
+    contentType: 'application/json',
+    parse: (json) => json is Map<String, dynamic> ? json : null,
+  ).catchError((Object _) => null);
 
   Future<Map<String, dynamic>?> patchUnifiedSettings(
     Map<String, dynamic> patch,
@@ -1572,10 +1645,9 @@ class TsundokuApi {
   /// Exports the settings file with its comments intact.
   Future<String?> getUnifiedSettingsRaw() async {
     try {
-      final response = await _fetch<String>(_opts(
-        '/api/settings/unified/raw',
-        responseType: ResponseType.plain,
-      ));
+      final response = await _fetch<String>(
+        _opts('/api/settings/unified/raw', responseType: ResponseType.plain),
+      );
       if (!_isOk(response)) return null;
       final text = response.data;
       return text is String && text.isNotEmpty ? text : null;
@@ -1595,7 +1667,6 @@ class TsundokuApi {
         parse: (json) => json is Map<String, dynamic> ? json : null,
       ).catchError((Object _) => null);
 
-
   Future<ReadingSettings> saveReadingSettings(ReadingSettings settings) =>
       requestJson<ReadingSettings>(
         '/api/settings/reading',
@@ -1605,8 +1676,10 @@ class TsundokuApi {
         parse: (json) => ReadingSettings.fromJson(json as Map<String, dynamic>),
       );
 
-  Future<String> translateText(String text,
-      {String targetLanguage = 'ru'}) async {
+  Future<String> translateText(
+    String text, {
+    String targetLanguage = 'ru',
+  }) async {
     final json = await requestJson<Map<String, dynamic>>(
       '/api/external/translate',
       method: 'POST',
@@ -1704,12 +1777,12 @@ class TsundokuApi {
     );
   }
 
-  Future<CalendarScheduleDto> getCalendar(
-      {String? from, String? to, CancelToken? cancelToken}) {
-    final query = <String, dynamic>{
-      'from': ?from,
-      'to': ?to,
-    };
+  Future<CalendarScheduleDto> getCalendar({
+    String? from,
+    String? to,
+    CancelToken? cancelToken,
+  }) {
+    final query = <String, dynamic>{'from': ?from, 'to': ?to};
     return requestJson<CalendarScheduleDto>(
       '$mediaEndpoint/calendar',
       query: query,
@@ -1740,8 +1813,9 @@ class TsundokuApi {
 
   /// Titles with a release in the next 30 days the user is behind on
   /// (ongoings + franchise sequels).
-  Future<List<BacklogDeadlineDto>> getBacklogDeadlines(
-      {CancelToken? cancelToken}) {
+  Future<List<BacklogDeadlineDto>> getBacklogDeadlines({
+    CancelToken? cancelToken,
+  }) {
     return requestJson<List<BacklogDeadlineDto>>(
       '$mediaEndpoint/calendar/backlog-deadlines',
       cancelToken: cancelToken,
@@ -1773,19 +1847,18 @@ class TsundokuApi {
     required String source,
     String? type,
     String? title,
-  }) =>
-      requestJson<MediaDetail>(
-        '$mediaEndpoint/$id/resolve-match',
-        method: 'POST',
-        body: {
-          'externalId': externalId,
-          'source': source,
-          'type': ?type,
-          'title': ?title,
-        },
-        contentType: 'application/json',
-        parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
-      );
+  }) => requestJson<MediaDetail>(
+    '$mediaEndpoint/$id/resolve-match',
+    method: 'POST',
+    body: {
+      'externalId': externalId,
+      'source': source,
+      'type': ?type,
+      'title': ?title,
+    },
+    contentType: 'application/json',
+    parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
+  );
 
   /// Skips one review row: candidates are wiped, the row goes back to Ready.
   Future<void> dismissPendingMatch(String id) =>
@@ -1809,12 +1882,13 @@ class TsundokuApi {
   /// sources, ratings and missing data join the existing title and the
   /// duplicate row is deleted, so the library keeps one card.
   Future<MediaDetail> mergeDuplicateSources(
-          String existingId, String duplicateId) =>
-      requestJson<MediaDetail>(
-        '$mediaEndpoint/$existingId/merge-duplicate/$duplicateId',
-        method: 'POST',
-        parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
-      );
+    String existingId,
+    String duplicateId,
+  ) => requestJson<MediaDetail>(
+    '$mediaEndpoint/$existingId/merge-duplicate/$duplicateId',
+    method: 'POST',
+    parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
+  );
 
   Future<List<HistoryEvent>> getHistoryEvents({String? mediaId, String? date}) {
     final query = <String, dynamic>{'mediaId': ?mediaId, 'date': ?date};
@@ -1851,31 +1925,33 @@ class TsundokuApi {
   Future<Uint8List> exportLibraryCsv() =>
       _exportBytes('/api/settings/export/csv');
 
-  Future<void> restoreBackup(Uint8List backupBytes,
-      {String fileName = 'backup'}) async {
+  Future<void> restoreBackup(
+    Uint8List backupBytes, {
+    String fileName = 'backup',
+  }) async {
     final form = FormData.fromMap(<String, dynamic>{
       'backupFile': MultipartFile.fromBytes(backupBytes, filename: fileName),
     });
-    final response =
-        await _fetch<dynamic>(_opts('/api/settings/backup/restore',
-            method: 'POST', body: form));
+    final response = await _fetch<dynamic>(
+      _opts('/api/settings/backup/restore', method: 'POST', body: form),
+    );
     if (!_isOk(response)) {
       await _throwApiError(response);
     }
   }
 
   Future<void> resetAllData({bool keepApiKeys = true}) => requestVoid(
-        '/api/settings/reset',
-        method: 'POST',
-        body: {'keepApiKeys': keepApiKeys},
-      );
+    '/api/settings/reset',
+    method: 'POST',
+    body: {'keepApiKeys': keepApiKeys},
+  );
 
   Future<Map<String, int>> getResetCategoryCounts() => requestJson(
-        '/api/settings/reset/categories',
-        parse: (json) => (json as Map<String, dynamic>).map(
-          (category, count) => MapEntry(category, (count as num).toInt()),
-        ),
-      );
+    '/api/settings/reset/categories',
+    parse: (json) => (json as Map<String, dynamic>).map(
+      (category, count) => MapEntry(category, (count as num).toInt()),
+    ),
+  );
 
   Future<void> resetMediaCategory(String category, int expectedCount) =>
       requestVoid(
@@ -1905,7 +1981,9 @@ class TsundokuApi {
             return ApiTokensResponse(
               authRequirementMode: 'public_ip_only',
               tokens: json
-                  .map((e) => ApiTokenSummary.fromJson(e as Map<String, dynamic>))
+                  .map(
+                    (e) => ApiTokenSummary.fromJson(e as Map<String, dynamic>),
+                  )
                   .toList(),
             );
           }
@@ -1972,11 +2050,11 @@ class TsundokuApi {
       requestVoid('/api/settings/api-tokens/$id', method: 'DELETE');
 
   Future<String> getAuthPolicy() => requestJson<String>(
-        '/api/settings/auth-policy',
-        parse: (json) =>
-            (json as Map<String, dynamic>)['authRequirementMode'] as String? ??
-            'public_ip_only',
-      );
+    '/api/settings/auth-policy',
+    parse: (json) =>
+        (json as Map<String, dynamic>)['authRequirementMode'] as String? ??
+        'public_ip_only',
+  );
 
   Future<String> saveAuthPolicy(String authRequirementMode) =>
       requestJson<String>(
@@ -1990,18 +2068,17 @@ class TsundokuApi {
       );
 
   Future<UpdateCheckResult> checkAppUpdate() => requestJson<UpdateCheckResult>(
-        '/api/settings/update/check',
-        trackActivity: false,
-        parse: (json) =>
-            UpdateCheckResult.fromJson(json as Map<String, dynamic>),
-      );
+    '/api/settings/update/check',
+    trackActivity: false,
+    parse: (json) => UpdateCheckResult.fromJson(json as Map<String, dynamic>),
+  );
 
   Future<void> applyAppUpdate() => requestVoid(
-        '/api/system/updates/apply',
-        method: 'POST',
-        receiveTimeout: const Duration(minutes: 5),
-        trackActivity: false,
-      );
+    '/api/system/updates/apply',
+    method: 'POST',
+    receiveTimeout: const Duration(minutes: 5),
+    trackActivity: false,
+  );
 
   Future<UpdateInstallProgress> getUpdateProgress() =>
       requestJson<UpdateInstallProgress>(
@@ -2012,9 +2089,9 @@ class TsundokuApi {
       );
 
   Future<StorageSettings> getStorageSettings() => requestJson<StorageSettings>(
-        '/api/settings/storage',
-        parse: (json) => StorageSettings.fromJson(json as Map<String, dynamic>),
-      );
+    '/api/settings/storage',
+    parse: (json) => StorageSettings.fromJson(json as Map<String, dynamic>),
+  );
 
   Future<bool> saveStorageSettings(StorageRequest payload) async {
     final json = await requestJson<Map<String, dynamic>>(
@@ -2026,45 +2103,53 @@ class TsundokuApi {
     return json['restartScheduled'] as bool;
   }
 
-  Future<List<GoalDto>> getGoals(int year) =>
-      requestJson<List<GoalDto>>('/api/goals?year=$year',
-          parse: (json) => (json as List<dynamic>)
-              .map((e) => GoalDto.fromJson(e as Map<String, dynamic>))
-              .toList());
+  Future<List<GoalDto>> getGoals(int year) => requestJson<List<GoalDto>>(
+    '/api/goals?year=$year',
+    parse: (json) => (json as List<dynamic>)
+        .map((e) => GoalDto.fromJson(e as Map<String, dynamic>))
+        .toList(),
+  );
 
-  Future<GoalDto> createGoal(CreateGoalPayload payload) =>
-      requestJson<GoalDto>('/api/goals',
-          method: 'POST',
-          body: payload.toJson(),
-          contentType: 'application/json',
-          parse: (json) => GoalDto.fromJson(json as Map<String, dynamic>));
+  Future<GoalDto> createGoal(CreateGoalPayload payload) => requestJson<GoalDto>(
+    '/api/goals',
+    method: 'POST',
+    body: payload.toJson(),
+    contentType: 'application/json',
+    parse: (json) => GoalDto.fromJson(json as Map<String, dynamic>),
+  );
 
   Future<void> deleteGoal(String id) =>
       requestVoid('/api/goals/$id', method: 'DELETE');
 
   Future<List<ApiRateLimitStatus>> getRateLimits() =>
-      requestJson<List<ApiRateLimitStatus>>('/api/system/rate-limits',
-          parse: (json) => (json as List<dynamic>)
-              .map((e) => ApiRateLimitStatus.fromJson(e as Map<String, dynamic>))
-              .toList());
+      requestJson<List<ApiRateLimitStatus>>(
+        '/api/system/rate-limits',
+        parse: (json) => (json as List<dynamic>)
+            .map((e) => ApiRateLimitStatus.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
 
   Future<OfflineDatabasesSummaryDto> getOfflineDatabases() =>
-      requestJson<OfflineDatabasesSummaryDto>('/api/settings/offline-databases',
-          parse: (json) => OfflineDatabasesSummaryDto.fromJson(
-              json as Map<String, dynamic>));
+      requestJson<OfflineDatabasesSummaryDto>(
+        '/api/settings/offline-databases',
+        parse: (json) =>
+            OfflineDatabasesSummaryDto.fromJson(json as Map<String, dynamic>),
+      );
 
-  Future<void> reindexOfflineDatabases() => requestVoid(
-      '/api/settings/offline-databases/reindex',
-      method: 'POST');
+  Future<void> reindexOfflineDatabases() =>
+      requestVoid('/api/settings/offline-databases/reindex', method: 'POST');
 
   Future<void> deleteOfflineDatabaseDump(String dumpFileName) => requestVoid(
-      '/api/settings/offline-databases/dumps/${Uri.encodeComponent(dumpFileName)}',
-      method: 'DELETE');
+    '/api/settings/offline-databases/dumps/${Uri.encodeComponent(dumpFileName)}',
+    method: 'DELETE',
+  );
 
   Future<SearchCacheInfoDto> getSearchCacheInfo() =>
-      requestJson<SearchCacheInfoDto>('/api/settings/search-cache',
-          parse: (json) =>
-              SearchCacheInfoDto.fromJson(json as Map<String, dynamic>));
+      requestJson<SearchCacheInfoDto>(
+        '/api/settings/search-cache',
+        parse: (json) =>
+            SearchCacheInfoDto.fromJson(json as Map<String, dynamic>),
+      );
 
   Future<void> clearSearchCache() =>
       requestVoid('/api/settings/search-cache', method: 'DELETE');
@@ -2079,9 +2164,11 @@ class TsundokuApi {
       );
 
   Future<OfflineModeResponse> getOfflineMode() =>
-      requestJson<OfflineModeResponse>('/api/settings/offline-mode',
-          parse: (json) =>
-              OfflineModeResponse.fromJson(json as Map<String, dynamic>));
+      requestJson<OfflineModeResponse>(
+        '/api/settings/offline-mode',
+        parse: (json) =>
+            OfflineModeResponse.fromJson(json as Map<String, dynamic>),
+      );
 
   Future<bool> setOfflineMode(bool offlineMode) async {
     final json = await requestJson<Map<String, dynamic>>(
@@ -2101,9 +2188,9 @@ class ToggleResult {
   const ToggleResult({required this.success, required this.isEnabled});
 
   factory ToggleResult.fromJson(Map<String, dynamic> json) => ToggleResult(
-        success: json['success'] as bool,
-        isEnabled: json['isEnabled'] as bool,
-      );
+    success: json['success'] as bool,
+    isEnabled: json['isEnabled'] as bool,
+  );
 }
 
 /// Response returned when saving or reading a source key.
@@ -2151,8 +2238,9 @@ class ProxySaveResult {
         enabled: json['enabled'] as bool,
         hasPassword: json['hasPassword'] as bool,
         maskedPassword: json['maskedPassword'] as String?,
-        proxiedSources:
-            (json['proxiedSources'] as List<Object?>? ?? const []).cast<String>().toList(),
+        proxiedSources: (json['proxiedSources'] as List<Object?>? ?? const [])
+            .cast<String>()
+            .toList(),
       );
 }
 
@@ -2190,8 +2278,9 @@ class SourceProxyToggleResult {
       SourceProxyToggleResult(
         success: json['success'] as bool,
         isProxied: json['isProxied'] as bool,
-        proxiedSources:
-            (json['proxiedSources'] as List<Object?>? ?? const []).cast<String>().toList(),
+        proxiedSources: (json['proxiedSources'] as List<Object?>? ?? const [])
+            .cast<String>()
+            .toList(),
       );
 }
 
@@ -2224,8 +2313,9 @@ class ApiBaseUrlController extends Notifier<String> {
   void set(String url) => state = url;
 }
 
-final apiBaseUrlProvider =
-    NotifierProvider<ApiBaseUrlController, String>(ApiBaseUrlController.new);
+final apiBaseUrlProvider = NotifierProvider<ApiBaseUrlController, String>(
+  ApiBaseUrlController.new,
+);
 
 class ApiTokenController extends Notifier<String?> {
   final String? _initialToken;
@@ -2241,8 +2331,9 @@ class ApiTokenController extends Notifier<String?> {
   }
 }
 
-final apiTokenProvider =
-    NotifierProvider<ApiTokenController, String?>(ApiTokenController.new);
+final apiTokenProvider = NotifierProvider<ApiTokenController, String?>(
+  ApiTokenController.new,
+);
 
 final apiClientProvider = Provider<TsundokuApi>((ref) {
   final api = TsundokuApi.create(

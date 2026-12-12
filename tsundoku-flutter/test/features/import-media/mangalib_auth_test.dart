@@ -17,17 +17,15 @@ class _AuthStubAdapter implements HttpClientAdapter {
     RequestOptions options,
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
-  ) async =>
-      handler(options);
+  ) async => handler(options);
 
   @override
   void close({bool force = false}) {}
 }
 
 String _makeJwt(Map<String, dynamic> payload) {
-  String encodePart(Object obj) => base64Url
-      .encode(utf8.encode(jsonEncode(obj)))
-      .replaceAll('=', '');
+  String encodePart(Object obj) =>
+      base64Url.encode(utf8.encode(jsonEncode(obj))).replaceAll('=', '');
   return '${encodePart({'alg': 'HS256', 'typ': 'JWT'})}.${encodePart(payload)}.sig';
 }
 
@@ -58,79 +56,89 @@ void main() {
   });
 
   group('MangalibAuthController', () {
-    test('never persists or exposes "0" and adopts server userId from status',
-        () async {
-      SharedPreferences.setMockInitialValues(<String, Object>{
-        userIdKey: '0',
-      });
-
-      final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:5150'))
-        ..httpClientAdapter = _AuthStubAdapter((options) {
-          if (options.path == '/api/settings/sources/mangalib/key') {
-            return ResponseBody.fromString(
-              jsonEncode({
-                'success': true,
-                'hasKey': true,
-                'maskedKey': 'eyJ0••••••••abcd',
-                'userId': 543210,
-              }),
-              200,
-              headers: {Headers.contentTypeHeader: ['application/json']},
-            );
-          }
-          return ResponseBody.fromString('{}', 404);
+    test(
+      'never persists or exposes "0" and adopts server userId from status',
+      () async {
+        SharedPreferences.setMockInitialValues(<String, Object>{
+          userIdKey: '0',
         });
 
-      final container = ProviderContainer(overrides: [
-        apiClientProvider.overrideWithValue(TsundokuApi(dio)),
-      ]);
-      addTearDown(container.dispose);
+        final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:5150'))
+          ..httpClientAdapter = _AuthStubAdapter((options) {
+            if (options.path == '/api/settings/sources/mangalib/key') {
+              return ResponseBody.fromString(
+                jsonEncode({
+                  'success': true,
+                  'hasKey': true,
+                  'maskedKey': 'eyJ0••••••••abcd',
+                  'userId': 543210,
+                }),
+                200,
+                headers: {
+                  Headers.contentTypeHeader: ['application/json'],
+                },
+              );
+            }
+            return ResponseBody.fromString('{}', 404);
+          });
 
-      await container.read(mangalibAuthProvider.notifier).readMangalibStatus();
-      final state = container.read(mangalibAuthProvider);
+        final container = ProviderContainer(
+          overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+        );
+        addTearDown(container.dispose);
 
-      expect(state.connected, isTrue);
-      expect(state.userId, '543210');
-      expect(state.maskedKey, 'eyJ0••••••••abcd');
-    });
+        await container
+            .read(mangalibAuthProvider.notifier)
+            .readMangalibStatus();
+        final state = container.read(mangalibAuthProvider);
 
-    test('adoptBrowserSession ignores userId <= 0 and clears stale "0"',
-        () async {
-      SharedPreferences.setMockInitialValues(<String, Object>{
-        userIdKey: '0',
-      });
+        expect(state.connected, isTrue);
+        expect(state.userId, '543210');
+        expect(state.maskedKey, 'eyJ0••••••••abcd');
+      },
+    );
 
-      final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:5150'))
-        ..httpClientAdapter = _AuthStubAdapter((options) {
-          if (options.path == '/api/settings/sources/mangalib/key') {
-            return ResponseBody.fromString(
-              jsonEncode({
-                'success': true,
-                'hasKey': true,
-                'maskedKey': 'eyJ0••••••••xyz1',
-              }),
-              200,
-              headers: {Headers.contentTypeHeader: ['application/json']},
-            );
-          }
-          return ResponseBody.fromString('{}', 404);
+    test(
+      'adoptBrowserSession ignores userId <= 0 and clears stale "0"',
+      () async {
+        SharedPreferences.setMockInitialValues(<String, Object>{
+          userIdKey: '0',
         });
 
-      final container = ProviderContainer(overrides: [
-        apiClientProvider.overrideWithValue(TsundokuApi(dio)),
-      ]);
-      addTearDown(container.dispose);
+        final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:5150'))
+          ..httpClientAdapter = _AuthStubAdapter((options) {
+            if (options.path == '/api/settings/sources/mangalib/key') {
+              return ResponseBody.fromString(
+                jsonEncode({
+                  'success': true,
+                  'hasKey': true,
+                  'maskedKey': 'eyJ0••••••••xyz1',
+                }),
+                200,
+                headers: {
+                  Headers.contentTypeHeader: ['application/json'],
+                },
+              );
+            }
+            return ResponseBody.fromString('{}', 404);
+          });
 
-      await container
-          .read(mangalibAuthProvider.notifier)
-          .adoptBrowserSession(0);
-      final state = container.read(mangalibAuthProvider);
+        final container = ProviderContainer(
+          overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+        );
+        addTearDown(container.dispose);
 
-      expect(state.connected, isTrue);
-      expect(state.userId, isEmpty);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString(userIdKey), isNull);
-    });
+        await container
+            .read(mangalibAuthProvider.notifier)
+            .adoptBrowserSession(0);
+        final state = container.read(mangalibAuthProvider);
+
+        expect(state.connected, isTrue);
+        expect(state.userId, isEmpty);
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString(userIdKey), isNull);
+      },
+    );
 
     test('saveMangalibToken extracts userId from JWT sub claim', () async {
       final jwt = _makeJwt({'sub': '314159'});
@@ -144,15 +152,17 @@ void main() {
                 'maskedKey': 'eyJ0••••••••1234',
               }),
               200,
-              headers: {Headers.contentTypeHeader: ['application/json']},
+              headers: {
+                Headers.contentTypeHeader: ['application/json'],
+              },
             );
           }
           return ResponseBody.fromString('{}', 404);
         });
 
-      final container = ProviderContainer(overrides: [
-        apiClientProvider.overrideWithValue(TsundokuApi(dio)),
-      ]);
+      final container = ProviderContainer(
+        overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+      );
       addTearDown(container.dispose);
 
       final ok = await container

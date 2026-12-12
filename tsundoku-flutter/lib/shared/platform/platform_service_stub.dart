@@ -56,5 +56,6 @@ class _UnsupportedPlatformService implements PlatformService {
   Future<void> closeWindow() async => _unsupported();
 
   Never _unsupported() => throw UnsupportedError(
-      'PlatformService requires dart:io or dart:js_interop.');
+    'PlatformService requires dart:io or dart:js_interop.',
+  );
 }

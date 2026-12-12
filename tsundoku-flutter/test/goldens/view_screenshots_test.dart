@@ -217,10 +217,7 @@ class _CapturingStubAdapter implements HttpClientAdapter {
           'titlesCount': 2,
           'categoryBreakdown': {'game': 10.0},
         },
-        'divergence': {
-          'hiddenGem': null,
-          'disappointment': null,
-        },
+        'divergence': {'hiddenGem': null, 'disappointment': null},
         'genreParadox': <dynamic>[],
         'eraAffinity': <dynamic>[],
         'genreRadar': <dynamic>[],
@@ -273,12 +270,16 @@ class _CapturingStubAdapter implements HttpClientAdapter {
         'status': 1,
         'createdAt': '2024-01-01T00:00:00Z',
         'startedAt': '2024-01-05T00:00:00Z',
-        'description': 'История эльфийки Фрирен после победы над Королём Демонов.',
+        'description':
+            'История эльфийки Фрирен после победы над Королём Демонов.',
         'totalEpisodesCount': 28,
         'totalEpisodesWatched': 18,
         'score': 9,
-        'detailedScoreJson':
-            jsonEncode(<String, int>{'story': 9, 'visuals': 10, 'music': 9}),
+        'detailedScoreJson': jsonEncode(<String, int>{
+          'story': 9,
+          'visuals': 10,
+          'music': 9,
+        }),
         'externalSource': 'anilist',
         'externalRating': 9.1,
         'externalRatingsJson': jsonEncode(<Object?>[
@@ -287,7 +288,8 @@ class _CapturingStubAdapter implements HttpClientAdapter {
         ]),
         'releaseDate': '2023-09-29',
       };
-    } else if (p == '/api/media' && options.queryParameters.containsKey('offset')) {
+    } else if (p == '/api/media' &&
+        options.queryParameters.containsKey('offset')) {
       data = <dynamic>[
         {
           'id': 'm1',
@@ -395,7 +397,9 @@ void main() {
             child: AppShell(
               noPadding: noPadding,
               sidebar: Sidebar(
-                activeView: child is SettingsView ? 'settings' : category ?? 'home',
+                activeView: child is SettingsView
+                    ? 'settings'
+                    : category ?? 'home',
                 onNavigate: (_) {},
                 onCreate: () {},
               ),
@@ -418,9 +422,12 @@ void main() {
     }
     if (child is HomeView || child is MediaDetailView) {
       final context = tester.element(find.byType(child.runtimeType));
-      await tester.runAsync(() => precacheImage(
-        const AssetImage('assets/images/placeholder-404.jpg'), context,
-      ));
+      await tester.runAsync(
+        () => precacheImage(
+          const AssetImage('assets/images/placeholder-404.jpg'),
+          context,
+        ),
+      );
       await tester.pump();
     }
     if (child is MediaDetailView) {
@@ -437,11 +444,7 @@ void main() {
     await goldenScreenshot(
       tester,
       isSliver: true,
-      child: HomeView(
-        refreshKey: 0,
-        onOpen: (_) {},
-        onMediaChanged: () {},
-      ),
+      child: HomeView(refreshKey: 0, onOpen: (_) {}, onMediaChanged: () {}),
       name: '00_home_view',
     );
   });
@@ -497,7 +500,11 @@ void main() {
   testWidgets('golden 06_goals_view', (tester) async {
     await goldenScreenshot(
       tester,
-      child: GoalsView(refreshKey: 0, onOpenMedia: (_) {}, onMediaChanged: () {}),
+      child: GoalsView(
+        refreshKey: 0,
+        onOpenMedia: (_) {},
+        onMediaChanged: () {},
+      ),
       name: '06_goals_view',
     );
   });

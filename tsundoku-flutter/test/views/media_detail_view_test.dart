@@ -127,16 +127,19 @@ void main() {
   ) async {
     var noteText = 'Saved note';
     var writes = 0;
-    await pumpView(tester, handler: (request) {
-      if (request.uri.path != '/api/media/m1') return jsonBody([]);
-      if (request.method == 'PUT') {
-        if (++writes == 1) return jsonBody({'error': 'Save failed'}, 500);
-        final data = request.data;
-        final values = data is String ? jsonDecode(data) as Map : data as Map;
-        noteText = values['notes'] as String;
-      }
-      return jsonBody(mediaPayload({'notes': noteText}));
-    });
+    await pumpView(
+      tester,
+      handler: (request) {
+        if (request.uri.path != '/api/media/m1') return jsonBody([]);
+        if (request.method == 'PUT') {
+          if (++writes == 1) return jsonBody({'error': 'Save failed'}, 500);
+          final data = request.data;
+          final values = data is String ? jsonDecode(data) as Map : data as Map;
+          noteText = values['notes'] as String;
+        }
+        return jsonBody(mediaPayload({'notes': noteText}));
+      },
+    );
 
     final note = find.text('Saved note');
     await tester.ensureVisible(note);
@@ -170,22 +173,30 @@ void main() {
   ) async {
     final pendingNote = Completer<ResponseBody>();
     final writes = <String>[];
-    await pumpView(tester, handler: (request) {
-      if (request.uri.path != '/api/media/m1') return jsonBody([]);
-      if (request.method == 'PUT') {
-        final data = request.data;
-        final values = data is String ? jsonDecode(data) as Map : data as Map;
-        if (values['notes'] != null) {
-          writes.add('notes');
-          return pendingNote.future;
+    await pumpView(
+      tester,
+      handler: (request) {
+        if (request.uri.path != '/api/media/m1') return jsonBody([]);
+        if (request.method == 'PUT') {
+          final data = request.data;
+          final values = data is String ? jsonDecode(data) as Map : data as Map;
+          if (values['notes'] != null) {
+            writes.add('notes');
+            return pendingNote.future;
+          }
+          if (values['quotesJson'] != null) {
+            writes.add('quotes');
+            return jsonBody(
+              mediaPayload({
+                'notes': 'New note',
+                'quotesJson': values['quotesJson'],
+              }),
+            );
+          }
         }
-        if (values['quotesJson'] != null) {
-          writes.add('quotes');
-          return jsonBody(mediaPayload({'notes': 'New note', 'quotesJson': values['quotesJson']}));
-        }
-      }
-      return jsonBody(mediaPayload({'notes': 'Original note'}));
-    });
+        return jsonBody(mediaPayload({'notes': 'Original note'}));
+      },
+    );
 
     final note = find.text('Original note');
     await tester.ensureVisible(note);
@@ -203,11 +214,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     final quotes = find.byType(QuotesSection);
-    final quoteInvitation = find.descendant(of: quotes, matching: find.byIcon(LucideIcons.quote));
+    final quoteInvitation = find.descendant(
+      of: quotes,
+      matching: find.byIcon(LucideIcons.quote),
+    );
     await tester.ensureVisible(quoteInvitation);
     await tester.tap(quoteInvitation);
     await tester.pump(const Duration(milliseconds: 150));
-    final quoteFields = find.descendant(of: quotes, matching: find.byType(TextField));
+    final quoteFields = find.descendant(
+      of: quotes,
+      matching: find.byType(TextField),
+    );
     await tester.enterText(quoteFields.first, 'Concurrent quote');
     await tester.pump();
     final saveQuote = find.byTooltip('Сохранить цитату');
@@ -220,7 +237,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(writes, ['notes', 'quotes']);
     expect(find.text('New note'), findsOneWidget);
-    expect(find.textContaining('Concurrent quote', findRichText: true), findsOneWidget);
+    expect(
+      find.textContaining('Concurrent quote', findRichText: true),
+      findsOneWidget,
+    );
     await flushTimers(tester);
   });
 
@@ -257,69 +277,81 @@ void main() {
     await flushTimers(tester);
   });
 
-  testWidgets('Steam achievement sync preserves the panel on failure and retries', (
-    tester,
-  ) async {
-    var syncs = 0;
-    final firstSync = Completer<ResponseBody>();
-    final oldAchievements = jsonEncode({
-      'total': 1,
-      'items': [{'name': 'Old achievement'}],
-    });
-    final newAchievements = jsonEncode({
-      'total': 2,
-      'items': [
-        {'name': 'First unlock'},
-        {'name': 'Still locked'},
-      ],
-    });
-    final game = mediaPayload({
-      'type': 'game',
-      'externalSource': 'Steam',
-      'externalId': '123',
-      'achievementsJson': oldAchievements,
-    });
-    await pumpView(tester, handler: (options) {
-      if (options.uri.path == '/api/external/games/achievements' &&
-          options.method == 'POST' &&
-          options.queryParameters['mediaId'] == 'm1') {
-        if (++syncs == 1) return firstSync.future;
-        return jsonBody({
-          ...game,
-          'achievementsJson': newAchievements,
-          'unlockedAchievements': '["First unlock"]',
-        });
-      }
-      if (options.uri.path == '/api/media/m1') return jsonBody(game);
-      return jsonBody([]);
-    });
+  testWidgets(
+    'Steam achievement sync preserves the panel on failure and retries',
+    (tester) async {
+      var syncs = 0;
+      final firstSync = Completer<ResponseBody>();
+      final oldAchievements = jsonEncode({
+        'total': 1,
+        'items': [
+          {'name': 'Old achievement'},
+        ],
+      });
+      final newAchievements = jsonEncode({
+        'total': 2,
+        'items': [
+          {'name': 'First unlock'},
+          {'name': 'Still locked'},
+        ],
+      });
+      final game = mediaPayload({
+        'type': 'game',
+        'externalSource': 'Steam',
+        'externalId': '123',
+        'achievementsJson': oldAchievements,
+      });
+      await pumpView(
+        tester,
+        handler: (options) {
+          if (options.uri.path == '/api/external/games/achievements' &&
+              options.method == 'POST' &&
+              options.queryParameters['mediaId'] == 'm1') {
+            if (++syncs == 1) return firstSync.future;
+            return jsonBody({
+              ...game,
+              'achievementsJson': newAchievements,
+              'unlockedAchievements': '["First unlock"]',
+            });
+          }
+          if (options.uri.path == '/api/media/m1') return jsonBody(game);
+          return jsonBody([]);
+        },
+      );
 
-    final sync = find.byTooltip('Синхронизировать достижения со Steam');
-    expect(find.text('Old achievement'), findsOneWidget);
-    await tester.tap(sync);
-    await tester.pump();
-    expect(
-      find.descendant(of: sync, matching: find.byType(CircularProgressIndicator)),
-      findsOneWidget,
-    );
-    expect(find.text('Old achievement'), findsOneWidget);
-    await tester.tap(sync);
+      final sync = find.byTooltip('Синхронизировать достижения со Steam');
+      expect(find.text('Old achievement'), findsOneWidget);
+      await tester.tap(sync);
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: sync,
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Old achievement'), findsOneWidget);
+      await tester.tap(sync);
 
-    firstSync.complete(jsonBody({'error': 'Steam unavailable'}, 503));
-    await tester.pumpAndSettle();
-    expect(syncs, 1);
-    expect(find.text('Old achievement'), findsOneWidget);
+      firstSync.complete(jsonBody({'error': 'Steam unavailable'}, 503));
+      await tester.pumpAndSettle();
+      expect(syncs, 1);
+      expect(find.text('Old achievement'), findsOneWidget);
 
-    await tester.tap(sync);
-    await tester.pumpAndSettle();
-    expect(syncs, 2);
-    expect(find.text('Old achievement'), findsNothing);
-    expect(find.text('First unlock'), findsOneWidget);
-    expect(find.text('Still locked'), findsOneWidget);
-    expect(find.byTooltip('Получено (нажмите, чтобы снять)'), findsOneWidget);
-    expect(find.byTooltip('Не получено (нажмите, чтобы отметить)'), findsOneWidget);
-    await flushTimers(tester);
-  });
+      await tester.tap(sync);
+      await tester.pumpAndSettle();
+      expect(syncs, 2);
+      expect(find.text('Old achievement'), findsNothing);
+      expect(find.text('First unlock'), findsOneWidget);
+      expect(find.text('Still locked'), findsOneWidget);
+      expect(find.byTooltip('Получено (нажмите, чтобы снять)'), findsOneWidget);
+      expect(
+        find.byTooltip('Не получено (нажмите, чтобы отметить)'),
+        findsOneWidget,
+      );
+      await flushTimers(tester);
+    },
+  );
 
   testWidgets('desktop detail scrolls content independently of the sidebar', (
     tester,

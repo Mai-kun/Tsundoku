@@ -87,7 +87,11 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
     try {
       final value = await ref
           .read(apiClientProvider)
-          .getCreatorSummary(name, widget.role, excludeId: widget.currentMediaId);
+          .getCreatorSummary(
+            name,
+            widget.role,
+            excludeId: widget.currentMediaId,
+          );
       if (!mounted) return;
       setState(() => _summary = value);
     } catch (_) {
@@ -103,7 +107,8 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
     final settings = ref.watch(uiSettingsProvider);
-    final largeStaff = (settings.staffSizeByCategory[widget.category] ??
+    final largeStaff =
+        (settings.staffSizeByCategory[widget.category] ??
             PeopleCardSize.large) ==
         PeopleCardSize.large;
     final summary = _summary;
@@ -132,7 +137,11 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
         border: Border.all(color: Colors.white.withAlpha(15)), // /[0.06]
         color: th.bgSurface, // panel-line
         boxShadow: const [
-          BoxShadow(color: Color(0x0D000000), offset: Offset(0, 1), blurRadius: 2),
+          BoxShadow(
+            color: Color(0x0D000000),
+            offset: Offset(0, 1),
+            blurRadius: 2,
+          ),
         ],
       ),
       child: Column(
@@ -153,7 +162,8 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                         height: 40,
                         decoration: BoxDecoration(
                           border: Border.all(
-                              color: th.accent.withAlpha(77)), // border-accent/30
+                            color: th.accent.withAlpha(77),
+                          ), // border-accent/30
                           color: th.accent.withAlpha(38), // bg-accent/15
                         ),
                         child: TsundokuImage(
@@ -170,7 +180,8 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(12), // rounded-xl
                       border: Border.all(
-                          color: th.accent.withAlpha(77)), // border-accent/30
+                        color: th.accent.withAlpha(77),
+                      ), // border-accent/30
                       color: th.accent.withAlpha(38), // bg-accent/15
                     ),
                     child: Icon(
@@ -213,17 +224,19 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                   children: [
                     if (summary?.averageScore != null)
                       Tooltip(
-                        message:
-                            t.mediaDetailUi.creator.averageScore(
-                              score: summary!.averageScore!.toStringAsFixed(1),
-                            ),
+                        message: t.mediaDetailUi.creator.averageScore(
+                          score: summary!.averageScore!.toStringAsFixed(1),
+                        ),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4), // px-2.5 py-1
+                            horizontal: 10,
+                            vertical: 4,
+                          ), // px-2.5 py-1
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                                color: const Color(0x4DFBBF24)), // amber-400/30
+                              color: const Color(0x4DFBBF24),
+                            ), // amber-400/30
                             color: const Color(0x1AFBBF24), // amber-400/10
                           ),
                           child: Text(
@@ -285,10 +298,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                     ),
                     Text(
                       ' • ${t.mediaDetailUi.creator.completed} ',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: th.textMuted,
-                      ),
+                      style: TextStyle(fontSize: 12, color: th.textMuted),
                     ),
                     Text(
                       '${summary.completedCount}',
@@ -300,10 +310,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                     ),
                     Text(
                       ' ($completionPercent%)',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: th.textMuted,
-                      ),
+                      style: TextStyle(fontSize: 12, color: th.textMuted),
                     ),
                   ],
                 ),
@@ -315,8 +322,8 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                     width: double.infinity,
                     decoration: BoxDecoration(
                       border: Border.all(
-                          color:
-                              Colors.white.withAlpha(10)), // border-white/[0.04]
+                        color: Colors.white.withAlpha(10),
+                      ), // border-white/[0.04]
                       color: const Color(0xFF222836),
                     ),
                     child: FractionallySizedBox(
@@ -347,7 +354,8 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
               padding: const EdgeInsets.only(top: 12), // pt-3
               decoration: const BoxDecoration(
                 border: Border(
-                    top: BorderSide(color: Color(0x0FFFFFFF))), // /[0.06]
+                  top: BorderSide(color: Color(0x0FFFFFFF)),
+                ), // /[0.06]
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -366,20 +374,27 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                         ),
                       ),
                       PeopleSizeToggle(
-                          category: widget.category, block: PeopleBlock.staff),
+                        category: widget.category,
+                        block: PeopleBlock.staff,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 10), // gap-2.5
                   LayoutBuilder(
                     builder: (context, constraints) {
                       // Use viewport width for the responsive layout.
-                      final isSm = MediaQuery.sizeOf(context).width >= 640 &&
+                      final isSm =
+                          MediaQuery.sizeOf(context).width >= 640 &&
                           constraints.maxWidth >= 260;
                       if (!isSm) {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            for (var idx = 0; idx < widget.staff.length; idx++) ...[
+                            for (
+                              var idx = 0;
+                              idx < widget.staff.length;
+                              idx++
+                            ) ...[
                               if (idx > 0) const SizedBox(height: 10),
                               _StaffCard(
                                 person: widget.staff[idx],
@@ -517,69 +532,72 @@ class _StaffCard extends StatelessWidget {
     final double width = large ? 64 : 40;
     final double height = large ? 80 : 40;
     return Row(
-      crossAxisAlignment:
-          large ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+      crossAxisAlignment: large
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.center,
       children: [
-          if (hasImage)
-            GestureDetector(
-              onTap: () {
-                ref.read(lightboxProvider.notifier).openLightbox(person.imageUrl);
-              },
-              child: ClipRRect(
-                borderRadius:
-                    BorderRadius.circular(large ? 12 : 8), // rounded-xl / lg
-                child: Container(
-                  width: width, // w-16 / size-10
-                  height: height, // h-20 / size-10
-                  decoration: BoxDecoration(
-                    border: Border.all(
-                        color: Colors.white.withAlpha(26)), // ring-white/10
-                  ),
-                  child: TsundokuImage(
-                    src: person.imageUrl,
-                    fit: BoxFit.cover,
-                    errorWidget: _placeholder(width, height),
-                  ),
+        if (hasImage)
+          GestureDetector(
+            onTap: () {
+              ref.read(lightboxProvider.notifier).openLightbox(person.imageUrl);
+            },
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(
+                large ? 12 : 8,
+              ), // rounded-xl / lg
+              child: Container(
+                width: width, // w-16 / size-10
+                height: height, // h-20 / size-10
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: Colors.white.withAlpha(26),
+                  ), // ring-white/10
+                ),
+                child: TsundokuImage(
+                  src: person.imageUrl,
+                  fit: BoxFit.cover,
+                  errorWidget: _placeholder(width, height),
                 ),
               ),
-            )
-          else
-            _placeholder(width, height),
-          SizedBox(width: large ? 12 : 10), // gap-3 / gap-2.5
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  person.name,
-                  maxLines: large ? 2 : 1, // line-clamp-2 / truncate
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: large ? 14 : 12, // text-sm / text-xs
-                    height: large ? 1.375 : null, // leading-snug
-                    fontWeight: FontWeight.w700, // font-bold
-                    color: Colors.white,
-                  ),
+            ),
+          )
+        else
+          _placeholder(width, height),
+        SizedBox(width: large ? 12 : 10), // gap-3 / gap-2.5
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                person.name,
+                maxLines: large ? 2 : 1, // line-clamp-2 / truncate
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: large ? 14 : 12, // text-sm / text-xs
+                  height: large ? 1.375 : null, // leading-snug
+                  fontWeight: FontWeight.w700, // font-bold
+                  color: Colors.white,
                 ),
-                if (person.role != null && person.role!.isNotEmpty)
-                  Padding(
-                    padding: large
-                        ? const EdgeInsets.only(top: 4) // mt-1
-                        : EdgeInsets.zero,
-                    child: Text(
-                      person.role!,
-                      maxLines: large ? 2 : 1, // line-clamp-2 / truncate
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: large ? 12 : 11, // text-xs / text-[11px]
-                        color: th.textMuted, // text-muted
-                      ),
+              ),
+              if (person.role != null && person.role!.isNotEmpty)
+                Padding(
+                  padding: large
+                      ? const EdgeInsets.only(top: 4) // mt-1
+                      : EdgeInsets.zero,
+                  child: Text(
+                    person.role!,
+                    maxLines: large ? 2 : 1, // line-clamp-2 / truncate
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: large ? 12 : 11, // text-xs / text-[11px]
+                      color: th.textMuted, // text-muted
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
-        ],
+        ),
+      ],
     );
   }
 }
@@ -612,21 +630,20 @@ class _OtherWorkCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(8), // rounded-lg
                   border: Border.all(
-                      color: Colors.white.withAlpha(15)), // /[0.06]
+                    color: Colors.white.withAlpha(15),
+                  ), // /[0.06]
                   color: Colors.black.withAlpha(51), // bg-black/20
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: AspectRatio(
                   aspectRatio: 2 / 3, // aspect-[2/3]
                   child: item.coverUrl != null
-                      ? TsundokuImage(
-                          src: item.coverUrl,
-                          fit: BoxFit.cover,
-                        )
+                      ? TsundokuImage(src: item.coverUrl, fit: BoxFit.cover)
                       : Center(
                           child: Padding(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 8), // px-2
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                            ), // px-2
                             child: Text(
                               item.title,
                               textAlign: TextAlign.center,

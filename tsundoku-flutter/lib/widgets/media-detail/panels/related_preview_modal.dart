@@ -61,7 +61,8 @@ class RelatedPreviewModal extends ConsumerWidget {
       count = (value: entry.volumes!, unit: t.searchModal.countUnits.manga);
     }
 
-    final isMangaLike = entry.type == 'manga' ||
+    final isMangaLike =
+        entry.type == 'manga' ||
         entry.format == 'NOVEL' ||
         entry.format == 'MANGA';
 
@@ -75,406 +76,431 @@ class RelatedPreviewModal extends ConsumerWidget {
           maxHeight: MediaQuery.sizeOf(context).height * 0.85, // max-h-[85vh]
         ),
         child: Stack(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(24), // p-6
-            child: TsundokuSmoothScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(24), // p-6
+              child: TsundokuSmoothScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 160, // w-40 (2/3 → 240)
+                          height: 240,
+                          margin: const EdgeInsets.only(bottom: 20),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(
+                              8,
+                            ), // rounded-lg
+                            color: th.bgCanvas, // bg-canvas
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child:
+                              entry.coverUrl != null &&
+                                  entry.coverUrl!.isNotEmpty
+                              ? TsundokuImage(
+                                  imageUrl: entry.coverUrl,
+                                  fit: BoxFit.cover,
+                                  errorWidget: Center(
+                                    child: Icon(
+                                      LucideIcons.image,
+                                      size: 32,
+                                      color: th.textMuted,
+                                    ),
+                                  ),
+                                )
+                              : Center(
+                                  child: Icon(
+                                    LucideIcons.image,
+                                    size: 32,
+                                    color: th.textMuted,
+                                  ),
+                                ),
+                        ),
+                        const SizedBox(width: 20), // gap-5
+                        Expanded(
+                          child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Container(
-                                width: 160, // w-40 (2/3 → 240)
-                                height: 240,
-                                margin: const EdgeInsets.only(bottom: 20),
-                                decoration: BoxDecoration(
-                                  borderRadius:
-                                      BorderRadius.circular(8), // rounded-lg
-                                  color: th.bgCanvas, // bg-canvas
-                                ),
-                                clipBehavior: Clip.antiAlias,
-                                child: entry.coverUrl != null &&
-                                        entry.coverUrl!.isNotEmpty
-                                    ? TsundokuImage(
-                                        imageUrl: entry.coverUrl,
-                                        fit: BoxFit.cover,
-                                        errorWidget: Center(
-                                          child: Icon(LucideIcons.image,
-                                              size: 32, color: th.textMuted),
-                                        ),
-                                      )
-                                    : Center(
-                                        child: Icon(LucideIcons.image,
-                                            size: 32, color: th.textMuted),
-                                      ),
-                              ),
-                              const SizedBox(width: 20), // gap-5
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Wrap(
-                                      spacing: 8, // gap-2
-                                      runSpacing: 8,
-                                      crossAxisAlignment:
-                                          WrapCrossAlignment.center,
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 10,
-                                              vertical: 2), // px-2.5 py-0.5
-                                          decoration: BoxDecoration(
-                                            borderRadius:
-                                                BorderRadius.circular(999),
-                                            color: th
-                                                .bgElevated, // bg-elevated
-                                          ),
-                                          child: Text(
-                                            formatMediaDisplayType(
-                                                    entry.type, entry.format, t)
-                                                .toUpperCase(),
-                                            style: TextStyle(
-                                              fontSize: 11, // text-[11px]
-                                              fontWeight:
-                                                  FontWeight.w600, // font-semibold
-                                              letterSpacing:
-                                                  0.6, // tracking-wider
-                                              color: th
-                                                  .accentSoft, // text-accent-soft
-                                            ),
-                                          ),
-                                        ),
-                                        if (entry.relationType != null)
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 10, vertical: 2),
-                                            decoration: BoxDecoration(
-                                              borderRadius:
-                                                  BorderRadius.circular(999),
-                                              border: Border.all(
-                                                  color: Colors.white
-                                                      .withAlpha(
-                                                          64)), // accent/40
-                                              color: th.accent
-                                                  .withAlpha(51), // accent/20
-                                            ),
-                                            child: Text(
-                                              entry.relationType!,
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w600,
-                                                color: th.accentSoft,
-                                              ),
-                                            ),
-                                          ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 10, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            borderRadius:
-                                                BorderRadius.circular(999),
-                                            border: Border.all(
-                                                color: Colors.white
-                                                    .withAlpha(26)), // white/10
-                                            color: th
-                                                .bgSurface, // bg-field
-                                          ),
-                                          child: Text(
-                                            t.mediaDetailUi.aniListName,
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w600,
-                                              color: th.textMuted, // text-muted
-                                            ),
-                                          ),
-                                        ),
-                                      ],
+                              Wrap(
+                                spacing: 8, // gap-2
+                                runSpacing: 8,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 2,
+                                    ), // px-2.5 py-0.5
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(999),
+                                      color: th.bgElevated, // bg-elevated
                                     ),
-                                    Padding(
-                                      padding:
-                                          const EdgeInsets.only(top: 4), // mt-1
+                                    child: Text(
+                                      formatMediaDisplayType(
+                                        entry.type,
+                                        entry.format,
+                                        t,
+                                      ).toUpperCase(),
+                                      style: TextStyle(
+                                        fontSize: 11, // text-[11px]
+                                        fontWeight:
+                                            FontWeight.w600, // font-semibold
+                                        letterSpacing: 0.6, // tracking-wider
+                                        color:
+                                            th.accentSoft, // text-accent-soft
+                                      ),
+                                    ),
+                                  ),
+                                  if (entry.relationType != null)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
+                                        border: Border.all(
+                                          color: Colors.white.withAlpha(64),
+                                        ), // accent/40
+                                        color: th.accent.withAlpha(
+                                          51,
+                                        ), // accent/20
+                                      ),
                                       child: Text(
-                                        entry.title,
-                                        style: const TextStyle(
-                                          fontSize: 18, // text-lg
-                                          fontWeight: FontWeight.w700, // font-bold
-                                          color: Colors.white,
+                                        entry.relationType!,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: th.accentSoft,
                                         ),
                                       ),
                                     ),
-                                    if (entry.originalTitle != null)
-                                      Text(
-                                        entry.originalTitle!,
-                                        style: TextStyle(
-                                          fontSize: 12, // text-xs
-                                          color: th.textMuted, // text-muted
-                                        ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
+                                        color: Colors.white.withAlpha(26),
+                                      ), // white/10
+                                      color: th.bgSurface, // bg-field
+                                    ),
+                                    child: Text(
+                                      t.mediaDetailUi.aniListName,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: th.textMuted, // text-muted
                                       ),
-                                    if (badges.isNotEmpty)
-                                      Wrap(
-                                        spacing: 8, // gap-2
-                                        runSpacing: 8,
-                                        children: [
-                                          for (final r in badges)
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                      horizontal: 8,
-                                                      vertical: 2), // px-2 py-0.5
-                                              decoration: BoxDecoration(
-                                                borderRadius:
-                                                    BorderRadius.circular(6), // md
-                                                border: Border.all(
-                                                    color: Colors.white
-                                                        .withAlpha(26)),
-                                                color: th.bgSurface, // bg-field
-                                              ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Text(
-                                                    '${r.source}:',
-                                                    style: TextStyle(
-                                                      fontSize: 12, // text-xs
-                                                      fontWeight:
-                                                          FontWeight.w500, // font-medium
-                                                      color:
-                                                          th.textMuted, // text-muted
-                                                    ),
-                                                  ),
-                                                  const SizedBox(width: 4), // gap-1
-                                                  if (r.score != null &&
-                                                      r.score! > 0)
-                                                    Row(
-                                                      children: [
-                                                        const Icon(
-                                                          LucideIcons.star,
-                                                          size: 11,
-                                                          color: Color(
-                                                              0xFFF59E0B), // text-star
-                                                        ),
-                                                        const SizedBox(
-                                                            width: 2), // gap-0.5
-                                                        Text(
-                                                          r.score!
-                                                              .toStringAsFixed(1),
-                                                          style: const TextStyle(
-                                                            fontSize: 12,
-                                                            fontWeight:
-                                                                FontWeight.w700, // font-bold
-                                                            color: Color(
-                                                                0xFFF59E0B), // text-star
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    )
-                                                  else if (loading)
-                                                    const SizedBox(
-                                                      width: 12,
-                                                      height: 12,
-                                                      child:
-                                                          CircularProgressIndicator(
-                                                              strokeWidth: 2,
-                                                              color: Color(
-                                                                  0xFF94A3B8)),
-                                                    )
-                                                  else
-                                                    Text(
-                                                      '—',
-                                                      style: TextStyle(
-                                                        fontSize: 12,
-                                                        color: th.textMuted,
-                                                      ),
-                                                    ),
-                                                ],
-                                              ),
-                                            ),
-                                        ],
-                                      )
-                                    else
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4), // mt-1
+                                child: Text(
+                                  entry.title,
+                                  style: const TextStyle(
+                                    fontSize: 18, // text-lg
+                                    fontWeight: FontWeight.w700, // font-bold
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                              if (entry.originalTitle != null)
+                                Text(
+                                  entry.originalTitle!,
+                                  style: TextStyle(
+                                    fontSize: 12, // text-xs
+                                    color: th.textMuted, // text-muted
+                                  ),
+                                ),
+                              if (badges.isNotEmpty)
+                                Wrap(
+                                  spacing: 8, // gap-2
+                                  runSpacing: 8,
+                                  children: [
+                                    for (final r in badges)
                                       Container(
                                         padding: const EdgeInsets.symmetric(
-                                            horizontal: 8, vertical: 2),
+                                          horizontal: 8,
+                                          vertical: 2,
+                                        ), // px-2 py-0.5
                                         decoration: BoxDecoration(
-                                          borderRadius:
-                                              BorderRadius.circular(6),
+                                          borderRadius: BorderRadius.circular(
+                                            6,
+                                          ), // md
                                           border: Border.all(
-                                              color: Colors.white
-                                                  .withAlpha(26)),
+                                            color: Colors.white.withAlpha(26),
+                                          ),
                                           color: th.bgSurface, // bg-field
                                         ),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            Icon(LucideIcons.star,
-                                                size: 11,
-                                                color: th.textMuted),
-                                            const SizedBox(width: 4),
                                             Text(
-                                              t.detail.previewModal.noRatings,
+                                              '${r.source}:',
                                               style: TextStyle(
                                                 fontSize: 12, // text-xs
-                                                color: th.textMuted,
+                                                fontWeight: FontWeight
+                                                    .w500, // font-medium
+                                                color:
+                                                    th.textMuted, // text-muted
                                               ),
                                             ),
+                                            const SizedBox(width: 4), // gap-1
+                                            if (r.score != null && r.score! > 0)
+                                              Row(
+                                                children: [
+                                                  const Icon(
+                                                    LucideIcons.star,
+                                                    size: 11,
+                                                    color: Color(
+                                                      0xFFF59E0B,
+                                                    ), // text-star
+                                                  ),
+                                                  const SizedBox(
+                                                    width: 2,
+                                                  ), // gap-0.5
+                                                  Text(
+                                                    r.score!.toStringAsFixed(1),
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight: FontWeight
+                                                          .w700, // font-bold
+                                                      color: Color(
+                                                        0xFFF59E0B,
+                                                      ), // text-star
+                                                    ),
+                                                  ),
+                                                ],
+                                              )
+                                            else if (loading)
+                                              const SizedBox(
+                                                width: 12,
+                                                height: 12,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                      color: Color(0xFF94A3B8),
+                                                    ),
+                                              )
+                                            else
+                                              Text(
+                                                '—',
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: th.textMuted,
+                                                ),
+                                              ),
                                           ],
                                         ),
                                       ),
-                                    Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                  ],
+                                )
+                              else
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(
+                                      color: Colors.white.withAlpha(26),
+                                    ),
+                                    color: th.bgSurface, // bg-field
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        LucideIcons.star,
+                                        size: 11,
+                                        color: th.textMuted,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        t.detail.previewModal.noRatings,
+                                        style: TextStyle(
+                                          fontSize: 12, // text-xs
+                                          color: th.textMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _factRow(
+                                    t,
+                                    th,
+                                    'detail.previewModal.year',
+                                    entry.year?.toString(),
+                                  ),
+                                  if (isMangaLike)
+                                    _factRow(
+                                      t,
+                                      th,
+                                      'detail.previewModal.author',
+                                      entry.author,
+                                    )
+                                  else
+                                    _factRow(
+                                      t,
+                                      th,
+                                      'detail.previewModal.studio',
+                                      entry.studio,
+                                    ),
+                                  _factRow(
+                                    t,
+                                    th,
+                                    'detail.previewModal.count',
+                                    count != null
+                                        ? '${count.value} ${count.unit}'
+                                        : null,
+                                  ),
+                                ],
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8), // pt-2
+                                child: Wrap(
+                                  spacing: 12, // gap-3
+                                  runSpacing: 8,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        _factRow(t, th, 'detail.previewModal.year',
-                                            entry.year?.toString()),
-                                        if (isMangaLike)
-                                          _factRow(t, th,
-                                              'detail.previewModal.author',
-                                              entry.author)
-                                        else
-                                          _factRow(t, th,
-                                              'detail.previewModal.studio',
-                                              entry.studio),
-                                        _factRow(
-                                            t,
-                                            th,
-                                            'detail.previewModal.count',
-                                            count != null
-                                                ? '${count.value} ${count.unit}'
-                                                : null),
+                                        Flexible(
+                                          child: Text(
+                                            t
+                                                .detail
+                                                .previewModal
+                                                .initialStatusLabel,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 12, // text-xs
+                                              fontWeight: FontWeight
+                                                  .w500, // font-medium
+                                              color: th.textMuted, // text-muted
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8), // gap-2
+                                        SizedBox(
+                                          width: 200,
+                                          child: TsundokuSelect<MediaStatus>(
+                                            id: 'preview-status',
+                                            options: [
+                                              for (final opt in statusOptions)
+                                                PopoverOption(
+                                                  value: opt,
+                                                  label: statusLabel(opt, t),
+                                                ),
+                                            ],
+                                            value: status,
+                                            onChange: onStatusChange,
+                                            label: t
+                                                .detail
+                                                .previewModal
+                                                .initialStatus,
+                                          ),
+                                        ),
                                       ],
                                     ),
-                                    Padding(
-                                      padding:
-                                          const EdgeInsets.only(top: 8), // pt-2
-                                      child: Wrap(
-                                        spacing: 12, // gap-3
-                                        runSpacing: 8,
-                                        crossAxisAlignment:
-                                            WrapCrossAlignment.center,
-                                        children: [
-                                          Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Flexible(
-                                                child: Text(
-                                                  t.detail.previewModal
-                                                      .initialStatusLabel,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    fontSize: 12, // text-xs
-                                                    fontWeight: FontWeight
-                                                        .w500, // font-medium
-                                                    color: th
-                                                        .textMuted, // text-muted
-                                                  ),
-                                                ),
-                                              ),
-                                              const SizedBox(width: 8), // gap-2
-                                              SizedBox(
-                                                width: 200,
-                                                child: TsundokuSelect<MediaStatus>(
-                                                  id: 'preview-status',
-                                                  options: [
-                                                    for (final opt in statusOptions)
-                                                      PopoverOption(
-                                                          value: opt,
-                                                          label:
-                                                              statusLabel(opt, t)),
-                                                  ],
-                                                  value: status,
-                                                  onChange: onStatusChange,
-                                                  label: t.detail.previewModal.initialStatus,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          _AddToLibraryButton(
-                                            adding: adding,
-                                            addingLabel: t
-                                                .detail.previewModal.addingToLibrary,
-                                            addLabel: t
-                                                .detail.previewModal.addToLibrary,
-                                            th: th,
-                                            onTap: () => onAdd(status),
-                                          ),
-                                        ],
-                                      ),
+                                    _AddToLibraryButton(
+                                      adding: adding,
+                                      addingLabel:
+                                          t.detail.previewModal.addingToLibrary,
+                                      addLabel:
+                                          t.detail.previewModal.addToLibrary,
+                                      th: th,
+                                      onTap: () => onAdd(status),
                                     ),
                                   ],
                                 ),
                               ),
                             ],
                           ),
-                          Container(
-                            margin: const EdgeInsets.only(top: 20), // mt-5
-                            padding: const EdgeInsets.only(top: 16), // pt-4
-                            decoration: const BoxDecoration(
-                              border: Border(
-                                  top: BorderSide(
-                                      color: Color(0x14FFFFFF))), // border-border /[0.08]
+                        ),
+                      ],
+                    ),
+                    Container(
+                      margin: const EdgeInsets.only(top: 20), // mt-5
+                      padding: const EdgeInsets.only(top: 16), // pt-4
+                      decoration: const BoxDecoration(
+                        border: Border(
+                          top: BorderSide(color: Color(0x14FFFFFF)),
+                        ), // border-border /[0.08]
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            t.detail.previewModal.description.toUpperCase(),
+                            style: TextStyle(
+                              fontSize: 12, // text-xs
+                              fontWeight: FontWeight.w600, // font-semibold
+                              letterSpacing: 0.6, // tracking-wider
+                              color: th.textMuted, // text-muted
                             ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  t.detail.previewModal.description
-                                      .toUpperCase(),
-                                  style: TextStyle(
-                                    fontSize: 12, // text-xs
-                                    fontWeight:
-                                        FontWeight.w600, // font-semibold
-                                    letterSpacing: 0.6, // tracking-wider
-                                    color: th.textMuted, // text-muted
-                                  ),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 6), // mt-1.5
-                                  child: Text(
-                                    entry.description?.isNotEmpty ?? false
-                                        ? entry.description!
-                                        : t.detail.previewModal.noDescription,
-                                    style: TextStyle(
-                                      fontSize: 12, // text-xs
-                                      height: 1.625, // leading-relaxed
-                                      fontStyle: (entry.description?.isEmpty ??
-                                              true)
-                                          ? FontStyle.italic
-                                          : FontStyle.normal,
-                                      color: (entry.description?.isEmpty ??
-                                              true)
-                                          ? th.textMuted.withAlpha(178) // /70
-                                          : th.textMuted, // text-muted
-                                    ),
-                                  ),
-                                ),
-                              ],
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6), // mt-1.5
+                            child: Text(
+                              entry.description?.isNotEmpty ?? false
+                                  ? entry.description!
+                                  : t.detail.previewModal.noDescription,
+                              style: TextStyle(
+                                fontSize: 12, // text-xs
+                                height: 1.625, // leading-relaxed
+                                fontStyle: (entry.description?.isEmpty ?? true)
+                                    ? FontStyle.italic
+                                    : FontStyle.normal,
+                                color: (entry.description?.isEmpty ?? true)
+                                    ? th.textMuted.withAlpha(178) // /70
+                                    : th.textMuted, // text-muted
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ),
-          Positioned(
-            top: 16, // top-4
-            right: 16,
-            child: _PreviewCloseButton(
-              label: t.detail.relatedPreview.close,
-              th: th,
-              onClose: onClose,
+                  ],
+                ),
+              ),
             ),
-          ),
-        ],
+            Positioned(
+              top: 16, // top-4
+              right: 16,
+              child: _PreviewCloseButton(
+                label: t.detail.relatedPreview.close,
+                th: th,
+                onClose: onClose,
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
   }
 
   Widget _factRow(
-      Translations t, TsundokuTheme th, String labelKey, String? value) {
+    Translations t,
+    TsundokuTheme th,
+    String labelKey,
+    String? value,
+  ) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 4), // space-y-1
       child: Row(
@@ -542,14 +568,18 @@ class _PreviewCloseButtonState extends State<_PreviewCloseButton> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8), // rounded-lg
                 color: _hovered
-                    ? widget.th.bgElevated // hover:bg-elevated
+                    ? widget
+                          .th
+                          .bgElevated // hover:bg-elevated
                     : Colors.transparent,
               ),
               child: Icon(
                 LucideIcons.x,
                 size: 18,
                 color: _hovered
-                    ? widget.th.textPrimary // hover:text-ink
+                    ? widget
+                          .th
+                          .textPrimary // hover:text-ink
                     : widget.th.textMuted, // text-muted
               ),
             ),
@@ -580,8 +610,10 @@ class _AddToLibraryButton extends StatelessWidget {
     return GestureDetector(
       onTap: adding ? null : onTap,
       child: Container(
-        padding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 8), // px-4 py-2
+        padding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 8,
+        ), // px-4 py-2
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(8), // rounded-lg
           border: Border.all(
@@ -602,10 +634,11 @@ class _AddToLibraryButton extends StatelessWidget {
                 ),
               )
             else
-              Icon(LucideIcons.plus,
-                  size: 16,
-                  color: th.textPrimary // text-ink
-                  ),
+              Icon(
+                LucideIcons.plus,
+                size: 16,
+                color: th.textPrimary, // text-ink
+              ),
             const SizedBox(width: 8), // gap-2
             Text(
               adding ? addingLabel : addLabel,

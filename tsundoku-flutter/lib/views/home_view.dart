@@ -123,7 +123,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
       _refresh();
     }
     if (widget.active && !oldWidget.active) _useSearchSignal();
-    if (widget.active && oldWidget.selectedCategory != widget.selectedCategory) {
+    if (widget.active &&
+        oldWidget.selectedCategory != widget.selectedCategory) {
       unawaited(_loadGroupScope());
     }
   }
@@ -138,8 +139,10 @@ class _HomeViewState extends ConsumerState<HomeView> {
 
   Future<List<MediaItem>> _loadPages({
     String? search,
-    MediaFilters filters =
-        const MediaFilters(sortBy: SortBy.createdAt, sortOrder: SortOrder.desc),
+    MediaFilters filters = const MediaFilters(
+      sortBy: SortBy.createdAt,
+      sortOrder: SortOrder.desc,
+    ),
     required bool Function() current,
   }) async {
     final api = ref.read(apiClientProvider);
@@ -147,11 +150,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final items = <String, MediaItem>{};
     for (var offset = 0; current(); offset += pageSize) {
       final page = await api.getMediaWithCount(
-        filters.copyWithFields(
-          search: search,
-          limit: pageSize,
-          offset: offset,
-        ),
+        filters.copyWithFields(search: search, limit: pageSize, offset: offset),
       );
       for (final item in page.items) {
         items[item.id] = item;
@@ -185,7 +184,9 @@ class _HomeViewState extends ConsumerState<HomeView> {
     if (_hasSearch) unawaited(_loadSearch());
     bool current() => mounted && widget.active;
     try {
-      final items = await (widget.loadLibraryCards?.call() ?? _loadPages(current: current));
+      final items =
+          await (widget.loadLibraryCards?.call() ??
+              _loadPages(current: current));
       if (!mounted || !widget.active) return;
       final reconciled = reconcileListProgress(
         ProviderScope.containerOf(context, listen: false),
@@ -213,22 +214,31 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final promoted = ref.read(navigationCategoriesProvider);
     if (selected == null ||
         !_items.any((item) => item.isGroup) ||
-        !promoted.any((category) =>
-            category.id == selected || category.parentType.toLowerCase() == selected)) {
+        !promoted.any(
+          (category) =>
+              category.id == selected ||
+              category.parentType.toLowerCase() == selected,
+        )) {
       return;
     }
 
-    bool current() => mounted && widget.active && sequence == _groupScopeSequence;
+    bool current() =>
+        mounted && widget.active && sequence == _groupScopeSequence;
     try {
       final scoped = await _loadPages(
         filters: categoryFilters(selected, '', 'newest', promoted: promoted),
         current: current,
       );
       if (current()) {
-        setState(() => _groupScope = (
-          category: selected,
-          ids: {for (final item in scoped) if (item.isGroup) item.id},
-        ));
+        setState(
+          () => _groupScope = (
+            category: selected,
+            ids: {
+              for (final item in scoped)
+                if (item.isGroup) item.id,
+            },
+          ),
+        );
       }
     } catch (_) {
       // The visible snapshot can still be filtered locally.
@@ -238,7 +248,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
   bool get _hasSearch =>
       _search.trim().isNotEmpty || _searchType != null || _searchSource != null;
 
-  void _updateSearch(String value) => _setSearch(value, _searchType, _searchSource);
+  void _updateSearch(String value) =>
+      _setSearch(value, _searchType, _searchSource);
 
   void _applySearchCommand(SearchCommand command) => _setSearch(
     command.query,
@@ -247,9 +258,13 @@ class _HomeViewState extends ConsumerState<HomeView> {
   );
 
   void _setSearch(String value, String? type, String? source) {
-    if (value == _search && type == _searchType && source == _searchSource) return;
-    final queryChanged = value.trim() != _search.trim() ||
-        type != _searchType || source != _searchSource;
+    if (value == _search && type == _searchType && source == _searchSource) {
+      return;
+    }
+    final queryChanged =
+        value.trim() != _search.trim() ||
+        type != _searchType ||
+        source != _searchSource;
     setState(() {
       _search = value;
       _searchType = type;
@@ -340,7 +355,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
 
     _checkStuckReload(ref.read(jobsClientProvider));
     final settings = ref.watch(uiSettingsProvider);
-    final countMembers = ref.watch(franchiseCountingProvider).value?.mode ==
+    final countMembers =
+        ref.watch(franchiseCountingProvider).value?.mode ==
         FranchiseCountingMode.countMembers;
     final promoted = ref.watch(navigationCategoriesProvider);
     final t = ref.watch(tProvider);
@@ -485,7 +501,9 @@ class _HomeViewState extends ConsumerState<HomeView> {
     bool countMembers,
   ) {
     final selected = widget.selectedCategory;
-    final selectedSub = promoted.where((category) => category.id == selected).firstOrNull;
+    final selectedSub = promoted
+        .where((category) => category.id == selected)
+        .firstOrNull;
     final needle = _search.trim().toLowerCase();
     final matching = <MediaItem>[];
     final counts = <StatusFilter, int>{
@@ -495,20 +513,20 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final finishes = <String>{};
     int itemCount(MediaItem item, [int? matchingStatus]) {
       if (!countMembers || !item.isGroup) {
-        return matchingStatus == null || item.status.value == matchingStatus ? 1 : 0;
+        return matchingStatus == null || item.status.value == matchingStatus
+            ? 1
+            : 0;
       }
       final size = item.memberCount > 0 ? item.memberCount : 1;
       if (matchingStatus == null) return size;
       if (item.memberStatusCounts.isNotEmpty) {
         return item.memberStatusCounts[matchingStatus] ?? 0;
       }
-      return item.status.value == matchingStatus
-          ? size
-          : 0;
+      return item.status.value == matchingStatus ? size : 0;
     }
 
-    int visibleCount(Iterable<MediaItem> items) => items.fold(
-        0, (total, item) => total + itemCount(item, status.status));
+    int visibleCount(Iterable<MediaItem> items) =>
+        items.fold(0, (total, item) => total + itemCount(item, status.status));
 
     var total = 0;
     for (final item in _items) {
@@ -520,14 +538,16 @@ class _HomeViewState extends ConsumerState<HomeView> {
           continue;
         }
         if (_searchType == 'anime' && item.isAnime != true) continue;
-        if (_searchType != null && _searchType != 'anime' &&
+        if (_searchType != null &&
+            _searchType != 'anime' &&
             item.type.wire != _searchType) {
           continue;
         }
         if (needle.isNotEmpty &&
             !(item.title.toLowerCase().contains(needle) ||
                 (item.romajiTitle?.toLowerCase().contains(needle) ?? false) ||
-                (item.franchiseName?.toLowerCase().contains(needle) ?? false))) {
+                (item.franchiseName?.toLowerCase().contains(needle) ??
+                    false))) {
           continue;
         }
       }
@@ -539,13 +559,19 @@ class _HomeViewState extends ConsumerState<HomeView> {
             ((item.isAnime ?? false) ? searchTypeAnime : item.type.wire);
         final scoped = _groupScope;
         final scopedGroupMatch = item.isGroup && selected == scoped?.category
-            ? scoped?.ids.contains(item.id) : null;
-        final matches = scopedGroupMatch ?? switch (selected) {
-          null => true,
-          searchTypeAnime => item.isAnime ?? false,
-          _ when selectedSub != null => matchesSubcategory(item, selectedSub),
-          _ => typeKey == selected,
-        };
+            ? scoped?.ids.contains(item.id)
+            : null;
+        final matches =
+            scopedGroupMatch ??
+            switch (selected) {
+              null => true,
+              searchTypeAnime => item.isAnime ?? false,
+              _ when selectedSub != null => matchesSubcategory(
+                item,
+                selectedSub,
+              ),
+              _ => typeKey == selected,
+            };
         if (!matches) continue;
         if (selectedSub != null || scopedGroupMatch == true) typeKey = selected;
       }
@@ -554,8 +580,11 @@ class _HomeViewState extends ConsumerState<HomeView> {
       total += size;
       if (countMembers && item.isGroup && item.memberStatusCounts.isNotEmpty) {
         for (final entry in item.memberStatusCounts.entries) {
-          counts.update(StatusFilter.status(entry.key), (count) => count + entry.value,
-              ifAbsent: () => entry.value);
+          counts.update(
+            StatusFilter.status(entry.key),
+            (count) => count + entry.value,
+            ifAbsent: () => entry.value,
+          );
         }
       } else {
         counts.update(StatusFilter.of(item.status), (count) => count + size);
@@ -693,7 +722,10 @@ class _HomeViewState extends ConsumerState<HomeView> {
           (key: null, heading: null, items: clamp(ordered)),
       ];
     }
-    _shown = _sections.fold(0, (total, section) => total + visibleCount(section.items));
+    _shown = _sections.fold(
+      0,
+      (total, section) => total + visibleCount(section.items),
+    );
   }
 
   Map<String, List<MediaItem>> _franchiseGroups(
@@ -729,85 +761,84 @@ class _HomeViewState extends ConsumerState<HomeView> {
     return groups;
   }
 
-  Widget _tools(Translations t, TsundokuTheme th, bool compact) =>
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          TsundokuPopoverMenu<int?>(
-            id: 'library-time-budget',
-            options: [
-              PopoverOption(value: null, label: t.timeBudget.options.all),
-              PopoverOption(value: 15, label: t.timeBudget.options.m15),
-              PopoverOption(value: 30, label: t.timeBudget.options.m30),
-              PopoverOption(value: 45, label: t.timeBudget.options.m45),
-              PopoverOption(value: 60, label: t.timeBudget.options.h1),
-              PopoverOption(value: 90, label: t.timeBudget.options.h1_5),
-              PopoverOption(value: 120, label: t.timeBudget.options.h2_plus),
-            ],
-            selected: _timeBudget,
-            onSelect: (value) => setState(() => _timeBudget = value),
-            label: t.timeBudget.filterTitle,
-            placement: PopoverPlacement.bottomStart,
-            openOnHover: true,
-            closeDelay: 220,
-            initiallyOpen: widget.initiallyOpenTimeBudget,
-            footer: (_, footer) => _CustomTimeBudget(
-              t: t,
-              onApply: (value) {
-                setState(() => _timeBudget = value);
-                footer.close();
-              },
-            ),
-            trigger: (context, ctx) => _timeBudget == null
-                ? _PanelIconButton(
-                    tooltip: t.timeBudget.filterTitle,
-                    icon: LucideIcons.clock3,
-                    th: th,
-                    showTooltip: !ctx.isOpen,
-                  )
-                : _PanelTextButton(
-                    label: formatTimeBudgetChip(_timeBudget!, t: t),
-                    icon: LucideIcons.clock3,
-                    th: th,
-                  ),
-          ),
-          _PanelIconButton(
-            tooltip: t.home.randomPick,
-            icon: LucideIcons.dices,
-            th: th,
-            onPressed: _pickRandomTitle,
-          ),
-          _PanelIconButton(
-            key: const ValueKey('library-row-limit'),
-            tooltip: compact ? t.home.showAllRows : t.home.limitToSixRows,
-            icon: LucideIcons.layoutGrid,
-            th: th,
-            selected: !compact,
-            onPressed: () => setState(() {
-              if (widget.selectedCategory == null) {
-                _compactHome = !_compactHome;
-              } else {
-                _compactCategory = !_compactCategory;
-              }
-            }),
-          ),
-        if (_searchType != null || _searchSource != null)
-          SearchFilterChips(
-            category: _searchType,
-            source: _searchSource,
-            onRemoveCategory: () => _setSearch(_search, null, _searchSource),
-            onRemoveSource: () => _setSearch(_search, _searchType, null),
-          ),
-        if (_search.trim().isNotEmpty)
-          InputChip(
-            label: Text('"${_search.trim()}"'),
-              onDeleted: () => _updateSearch(''),
-              deleteIcon: const Icon(LucideIcons.x, size: 14),
-            ),
+  Widget _tools(Translations t, TsundokuTheme th, bool compact) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      TsundokuPopoverMenu<int?>(
+        id: 'library-time-budget',
+        options: [
+          PopoverOption(value: null, label: t.timeBudget.options.all),
+          PopoverOption(value: 15, label: t.timeBudget.options.m15),
+          PopoverOption(value: 30, label: t.timeBudget.options.m30),
+          PopoverOption(value: 45, label: t.timeBudget.options.m45),
+          PopoverOption(value: 60, label: t.timeBudget.options.h1),
+          PopoverOption(value: 90, label: t.timeBudget.options.h1_5),
+          PopoverOption(value: 120, label: t.timeBudget.options.h2_plus),
         ],
-      );
+        selected: _timeBudget,
+        onSelect: (value) => setState(() => _timeBudget = value),
+        label: t.timeBudget.filterTitle,
+        placement: PopoverPlacement.bottomStart,
+        openOnHover: true,
+        closeDelay: 220,
+        initiallyOpen: widget.initiallyOpenTimeBudget,
+        footer: (_, footer) => _CustomTimeBudget(
+          t: t,
+          onApply: (value) {
+            setState(() => _timeBudget = value);
+            footer.close();
+          },
+        ),
+        trigger: (context, ctx) => _timeBudget == null
+            ? _PanelIconButton(
+                tooltip: t.timeBudget.filterTitle,
+                icon: LucideIcons.clock3,
+                th: th,
+                showTooltip: !ctx.isOpen,
+              )
+            : _PanelTextButton(
+                label: formatTimeBudgetChip(_timeBudget!, t: t),
+                icon: LucideIcons.clock3,
+                th: th,
+              ),
+      ),
+      _PanelIconButton(
+        tooltip: t.home.randomPick,
+        icon: LucideIcons.dices,
+        th: th,
+        onPressed: _pickRandomTitle,
+      ),
+      _PanelIconButton(
+        key: const ValueKey('library-row-limit'),
+        tooltip: compact ? t.home.showAllRows : t.home.limitToSixRows,
+        icon: LucideIcons.layoutGrid,
+        th: th,
+        selected: !compact,
+        onPressed: () => setState(() {
+          if (widget.selectedCategory == null) {
+            _compactHome = !_compactHome;
+          } else {
+            _compactCategory = !_compactCategory;
+          }
+        }),
+      ),
+      if (_searchType != null || _searchSource != null)
+        SearchFilterChips(
+          category: _searchType,
+          source: _searchSource,
+          onRemoveCategory: () => _setSearch(_search, null, _searchSource),
+          onRemoveSource: () => _setSearch(_search, _searchType, null),
+        ),
+      if (_search.trim().isNotEmpty)
+        InputChip(
+          label: Text('"${_search.trim()}"'),
+          onDeleted: () => _updateSearch(''),
+          deleteIcon: const Icon(LucideIcons.x, size: 14),
+        ),
+    ],
+  );
 
   void _replaceItem(String id, MediaItem? updated) {
     if (!mounted) return;
@@ -940,7 +971,7 @@ class _StaleBadge extends StatelessWidget {
   }
 }
 
-/// Сводка времени: accent-рамка + reset.
+/// Time summary with an accent border and a reset action.
 class _TimeBudgetSummary extends StatelessWidget {
   final Translations t;
   final TsundokuTheme th;
@@ -1020,7 +1051,7 @@ class _TimeBudgetSummary extends StatelessWidget {
   }
 }
 
-/// Пустой экран бюджета времени.
+/// Empty state for the time budget.
 class _TimeBudgetEmpty extends StatelessWidget {
   final Translations t;
   final TsundokuTheme th;
@@ -1207,7 +1238,11 @@ class _PanelIconButton extends StatelessWidget {
         : Semantics(
             button: true,
             selected: selected,
-            child: InkWell(onTap: onPressed, borderRadius: radius, child: square),
+            child: InkWell(
+              onTap: onPressed,
+              borderRadius: radius,
+              child: square,
+            ),
           );
     if (showTooltip && tooltip.isNotEmpty) {
       return Tooltip(message: tooltip, child: body);

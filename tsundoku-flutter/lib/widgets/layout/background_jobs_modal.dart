@@ -1,10 +1,10 @@
 /// 1:1 port of `mediatracker-ui/src/widgets/layout/BackgroundJobsModal.svelte`.
 ///
-/// Модалка фоновых задач: таб «Очередь» (прогресс/отмена, batch-import ETA)
-/// и таб «Review» — master-detail разбор pending-совпадений: поиск кандидатов
-/// (в т.ч. по прямой ссылке), скоринг/сортировка, resolve/keep/delete,
-/// duplicate-вердикты (merge/keep-separate), hotkeys 1–4/S/Space/Delete,
-/// превью кандидата в ExternalDetailModal.
+/// Background jobs: the Queue tab shows progress, cancellation and batch ETA.
+/// The Review tab lists pending matches and lets you search for candidates,
+/// including by direct link, then score, sort, resolve, keep or delete them.
+/// It also supports duplicate decisions (merge or keep separate), shortcuts
+/// 1–4/S/Space/Delete, and candidate previews in ExternalDetailModal.
 library;
 
 import 'dart:async';
@@ -33,8 +33,8 @@ import '../../shared/ui/tsundoku_image.dart';
 import '../../shared/utils/url_media_parser.dart';
 import '../media-detail/external_detail_modal.dart';
 
-final _franchiseTargetTitleProvider =
-    FutureProvider.autoDispose.family<String?, String>((ref, id) async {
+final _franchiseTargetTitleProvider = FutureProvider.autoDispose
+    .family<String?, String>((ref, id) async {
       final api = ref.watch(apiClientProvider);
       ref.watch(franchiseRevisionProvider);
       try {
@@ -44,12 +44,12 @@ final _franchiseTargetTitleProvider =
       }
     });
 
-// ─── Чистые функции скоринга/сортировки (аналог <script module>) ────────────
+// Candidate scoring and sorting
 
 final RegExp _cyrillicRe = RegExp(legacy.cyrillicPattern);
 final RegExp _latinLetterRe = RegExp('[a-zA-Z]');
 
-/// Тип кандидата: anime — search-only тип, приоритет у метки hit'а/строки.
+/// Anime is a search-only type. Prefer the type label from the hit or row.
 String candidateType(ExternalMedia cand, PendingMatchItemDto item) {
   if (cand.type == 'anime' || (item.isAnime ?? false)) return 'anime';
   if (cand.type.isNotEmpty) return cand.type;
@@ -58,7 +58,14 @@ String candidateType(ExternalMedia cand, PendingMatchItemDto item) {
 
 const Map<String, List<String>> defaultPriorities = {
   'anime': ['anilist', 'shikimori', 'kitsu', 'simkl', 'sociallib'],
-  'manga': ['anilist', 'mangadex', 'shikimori', 'mangaupdates', 'kitsu', 'sociallib'],
+  'manga': [
+    'anilist',
+    'mangadex',
+    'shikimori',
+    'mangaupdates',
+    'kitsu',
+    'sociallib',
+  ],
   'movie': ['tmdb', 'kinopoisk', 'imdb', 'simkl'],
   'tvshow': ['tmdb', 'kinopoisk', 'imdb', 'simkl'],
   'book': ['sociallib', 'shikimori', 'anilist', 'kitsu', 'openlibrary'],
@@ -79,7 +86,8 @@ String? extractLatin(String title) {
   if (title.isEmpty) return null;
   final match = _latinParenRe.firstMatch(title);
   if (match != null) return match.group(1)!.trim();
-  final isLatin = !_cyrillicRe.hasMatch(title) && _latinLetterRe.hasMatch(title);
+  final isLatin =
+      !_cyrillicRe.hasMatch(title) && _latinLetterRe.hasMatch(title);
   if (isLatin) return title.trim();
   return null;
 }
@@ -99,8 +107,8 @@ String _cleanSuffix(String? s) =>
 String _norm(String? s) =>
     _cleanSuffix(s).toLowerCase().replaceAll(_nonAlnumNormRe, '');
 
-/// Скоринг кандидата 0..100: точное/частичное совпадение названий,
-/// год, автор/студия, количество, manhwa/manga-миссматч.
+/// Candidate score from 0 to 100 considers exact or partial title matches,
+/// year, creator or studio, count, and manhwa/manga mismatches.
 int scoreCandidate(PendingMatchItemDto item, ExternalMedia cand) {
   if (cand.matchScore case final score?) return score;
 
@@ -138,7 +146,8 @@ int scoreCandidate(PendingMatchItemDto item, ExternalMedia cand) {
     cand.romajiTitle,
   ].map(_norm).where((title) => title.isNotEmpty);
   final relatedTitle =
-      isVideo && !primary.any(targets.contains) &&
+      isVideo &&
+      !primary.any(targets.contains) &&
       targets.any(
         (target) =>
             target.length >= 5 &&
@@ -165,8 +174,10 @@ int scoreCandidate(PendingMatchItemDto item, ExternalMedia cand) {
     if (sharedCount > 0 &&
         sharedCount >=
             0.3 *
-                math.min(itemTokens.isEmpty ? 1 : itemTokens.length,
-                    candTokens.isEmpty ? 1 : candTokens.length)) {
+                math.min(
+                  itemTokens.isEmpty ? 1 : itemTokens.length,
+                  candTokens.isEmpty ? 1 : candTokens.length,
+                )) {
       best = 40;
     }
   }
@@ -253,8 +264,13 @@ int scoreCandidate(PendingMatchItemDto item, ExternalMedia cand) {
   }
 
   final itemFmt = resolveFormat(item.mangaFormat, null, item.countryOfOrigin);
-  final candFmt = resolveFormat(cand.mangaFormat, cand.format, cand.countryOfOrigin);
-  var formatMismatch = (itemFmt == 'manhwa' && candFmt == 'manga') ||
+  final candFmt = resolveFormat(
+    cand.mangaFormat,
+    cand.format,
+    cand.countryOfOrigin,
+  );
+  var formatMismatch =
+      (itemFmt == 'manhwa' && candFmt == 'manga') ||
       (itemFmt == 'manga' && candFmt == 'manhwa');
 
   if (!formatMismatch &&
@@ -282,16 +298,19 @@ int scoreCandidate(PendingMatchItemDto item, ExternalMedia cand) {
   return total.clamp(0, math.min(videoCeiling, titleCeiling));
 }
 
-/// Сортировка по приоритетам источников (сервер → дефолт), внутри
-/// приоритета — по скорингу.
-List<ExternalMedia> sortCandidates(List<ExternalMedia> list,
-    PendingMatchItemDto item, Map<String, List<String>> sourcePriorities) {
-  final priorities = ((sourcePriorities[item.type]?.isNotEmpty ?? false)
-          ? sourcePriorities[item.type]!
-          : defaultPriorities[item.type] ??
-              const <String>[])
-      .map((s) => s.toLowerCase())
-      .toList();
+/// Sort by source priority (server order, then defaults), then by score
+/// within each priority.
+List<ExternalMedia> sortCandidates(
+  List<ExternalMedia> list,
+  PendingMatchItemDto item,
+  Map<String, List<String>> sourcePriorities,
+) {
+  final priorities =
+      ((sourcePriorities[item.type]?.isNotEmpty ?? false)
+              ? sourcePriorities[item.type]!
+              : defaultPriorities[item.type] ?? const <String>[])
+          .map((s) => s.toLowerCase())
+          .toList();
 
   int getRank(String? source) {
     if (source == null) return 999;
@@ -314,7 +333,7 @@ List<ExternalMedia> sortCandidates(List<ExternalMedia> list,
   return [for (final d in decorated) d.cand];
 }
 
-/// Batch-import steps look like «[12/377] Title (авто: …)».
+/// Batch-import steps include the item index, title and automatic match.
 ({int current, int total})? stepCounts(String? step) {
   final match = _stepCountsRe.firstMatch(step ?? '');
   if (match == null) return null;
@@ -325,7 +344,8 @@ List<ExternalMedia> sortCandidates(List<ExternalMedia> list,
 }
 
 bool isBatchImport(JobProgress job) {
-  return !job.isFranchiseRelations && job.status == JobStatus.running &&
+  return !job.isFranchiseRelations &&
+      job.status == JobStatus.running &&
       (job.title.toLowerCase().contains(legacy.importJobKeyword) ||
           stepCounts(job.currentStep) != null);
 }
@@ -415,8 +435,8 @@ class ManualSearchData {
   });
 }
 
-/// Модалка фоновых задач (1-в-1 с BackgroundJobsModal.svelte; рендерится
-/// из App при jobsClient.isModalOpen).
+/// The app displays the background jobs modal while
+/// jobsClient.isModalOpen is true.
 class BackgroundJobsModal extends ConsumerStatefulWidget {
   final VoidCallback? onMediaChanged;
 
@@ -448,13 +468,15 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
   Map<String, List<String>> _sourcePriorities = {};
   final Set<String> _autoSearchScheduled = <String>{};
 
-  /// bind:value-аналог: один контроллер на строку ревью (оба поисковых
-  /// поля — шапка и тело — шарят один search.query).
+  /// One controller per review row. Both search fields in the header and body
+  /// share the same search query.
   final Map<String, TextEditingController> _queryControllers = {};
 
   TextEditingController _queryControllerFor(String id, String initial) {
     return _queryControllers.putIfAbsent(
-        id, () => TextEditingController(text: initial));
+      id,
+      () => TextEditingController(text: initial),
+    );
   }
 
   @override
@@ -511,8 +533,13 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     final query = _pendingQueryController.text.trim().toLowerCase();
     if (query.isEmpty) return jobs.pendingMatches;
     return jobs.pendingMatches
-        .where((item) => [item.title, item.romajiTitle, item.originalTitle]
-            .any((title) => title?.toLowerCase().contains(query) ?? false))
+        .where(
+          (item) => [
+            item.title,
+            item.romajiTitle,
+            item.originalTitle,
+          ].any((title) => title?.toLowerCase().contains(query) ?? false),
+        )
         .toList();
   }
 
@@ -580,12 +607,10 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
           if (!mounted) return;
           setState(() {
             _manualSearches[item.id] = _emptySearch(item);
-            _queryControllerFor(
-                item.id, _manualSearches[item.id]!.query);
+            _queryControllerFor(item.id, _manualSearches[item.id]!.query);
           });
           final duplicate = item.duplicate;
-          if (duplicate == null &&
-              (item.candidates.isEmpty)) {
+          if (duplicate == null && (item.candidates.isEmpty)) {
             unawaited(_runSearch(item));
           }
         });
@@ -608,19 +633,27 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                 Expanded(
                   child: jobs.modalTab == JobsModalTab.jobs
                       ? _buildJobsTab(t, th, jobs, pendingCount)
-                      : _buildReviewTab(t, th, jobs, visible, selectedItem,
-                          selectedIndex),
+                      : _buildReviewTab(
+                          t,
+                          th,
+                          jobs,
+                          visible,
+                          selectedItem,
+                          selectedIndex,
+                        ),
                 ),
               ],
             ),
           ),
-          // Превью кандидата ({#if previewCandidate}) поверх jobs-модалки;
-          // hotkeys не работают, пока превью открыто (гейт в _handleHotkey).
+          // Candidate previews appear above the background jobs modal.
+          // _handleHotkey ignores shortcuts while a preview is open.
           if (_previewCandidate != null)
             ExternalDetailModal(
               item: _previewCandidate!.item,
               type: candidateType(
-                  _previewCandidate!.item, _previewCandidate!.parentItem),
+                _previewCandidate!.item,
+                _previewCandidate!.parentItem,
+              ),
               onClose: () => setState(() => _previewCandidate = null),
               actions: _previewActions(_previewCandidate!),
             ),
@@ -629,10 +662,15 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     );
   }
 
-  // ─── Header + табы ────────────────────────────────────────────────────────
+  // Header and tabs
 
-  Widget _buildHeader(Translations t, TsundokuTheme th, JobsState jobs,
-      int pendingCount, int activeCount) {
+  Widget _buildHeader(
+    Translations t,
+    TsundokuTheme th,
+    JobsState jobs,
+    int pendingCount,
+    int activeCount,
+  ) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       decoration: const BoxDecoration(
@@ -643,7 +681,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
         children: [
           Row(
             children: [
-              // Иконка: bg-accent-bright/20, #8f7fff.
+              // Header icon uses the accent token.
               Container(
                 width: 36,
                 height: 36,
@@ -651,8 +689,11 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                   color: th.accentBright.withAlpha(51), // /20
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(LucideIcons.activity,
-                    size: 19, color: Color(0xFF8F7FFF)),
+                child: const Icon(
+                  LucideIcons.activity,
+                  size: 19,
+                  color: Color(0xFF8F7FFF),
+                ),
               ),
               const SizedBox(width: 12),
               Text(
@@ -699,7 +740,9 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                     label: t.backgroundJobs.tabReview,
                     count: pendingCount,
                     active: jobs.modalTab == JobsModalTab.review,
-                    activeBackground: const Color(0xE6F59E0B), // bg-amber-500/90
+                    activeBackground: const Color(
+                      0xE6F59E0B,
+                    ), // bg-amber-500/90
                     activeForeground: Colors.black,
                     th: th,
                     onTap: () => ref
@@ -714,10 +757,14 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     );
   }
 
-  // ─── Таб «Очередь» ────────────────────────────────────────────────────────
+  // Queue tab
 
-  Widget _buildJobsTab(Translations t, TsundokuTheme th, JobsState jobs,
-      int pendingCount) {
+  Widget _buildJobsTab(
+    Translations t,
+    TsundokuTheme th,
+    JobsState jobs,
+    int pendingCount,
+  ) {
     return TsundokuSmoothScrollView(
       key: const ValueKey('jobs-queue-scroll'),
       padding: const EdgeInsets.all(20), // p-5
@@ -727,18 +774,21 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
             // Banner: border-amber-500/40 bg-amber-500/10.
             Container(
               margin: const EdgeInsets.only(bottom: 16), // mb-4
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12), // rounded-xl
                 border: Border.all(
-                    color: const Color(0x66F59E0B)), // border-amber-500/40
+                  color: const Color(0x66F59E0B),
+                ), // border-amber-500/40
                 color: const Color(0x1AF59E0B), // bg-amber-500/10
               ),
               child: Row(
                 children: [
-                  const Icon(LucideIcons.triangleAlert,
-                      size: 18, color: Color(0xFFFBBF24)), // text-amber-400
+                  const Icon(
+                    LucideIcons.triangleAlert,
+                    size: 18,
+                    color: Color(0xFFFBBF24),
+                  ), // text-amber-400
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -759,7 +809,9 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                         .setModalTab(JobsModalTab.review),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 6), // px-3.5 py-1.5
+                        horizontal: 14,
+                        vertical: 6,
+                      ), // px-3.5 py-1.5
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(8),
                         color: const Color(0xE6F59E0B), // bg-amber-500/90
@@ -788,9 +840,9 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                     job: job,
                     th: th,
                     t: t,
-                    onCancel: () => unawaited(ref
-                        .read(jobsClientProvider.notifier)
-                        .cancel(job.jobId)),
+                    onCancel: () => unawaited(
+                      ref.read(jobsClientProvider.notifier).cancel(job.jobId),
+                    ),
                   ),
               ],
             ),
@@ -799,8 +851,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     );
   }
 
-  Widget _emptyState(Translations t, TsundokuTheme th,
-      {bool amber = false}) {
+  Widget _emptyState(Translations t, TsundokuTheme th, {bool amber = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 64),
       child: Column(
@@ -846,7 +897,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     );
   }
 
-  // ─── Таб «Review» ─────────────────────────────────────────────────────────
+  // Review tab
 
   Widget _buildReviewTab(
     Translations t,
@@ -858,7 +909,12 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
   ) {
     if (jobs.franchiseSuggestions.isEmpty) {
       return _buildMetadataReview(
-        t, th, jobs, visible, selectedItem, selectedIndex,
+        t,
+        th,
+        jobs,
+        visible,
+        selectedItem,
+        selectedIndex,
       );
     }
 
@@ -890,7 +946,12 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
           child: showingGroups
               ? _buildFranchiseReview(t, th, jobs.franchiseSuggestions)
               : _buildMetadataReview(
-                  t, th, jobs, visible, selectedItem, selectedIndex,
+                  t,
+                  th,
+                  jobs,
+                  visible,
+                  selectedItem,
+                  selectedIndex,
                 ),
         ),
       ],
@@ -905,15 +966,13 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     return ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       itemCount: suggestions.length,
-      separatorBuilder: (_, _) => Divider(
-        height: 1,
-        thickness: 1,
-        color: th.borderSubtle,
-      ),
+      separatorBuilder: (_, _) =>
+          Divider(height: 1, thickness: 1, color: th.borderSubtle),
       itemBuilder: (_, index) {
         final suggestion = suggestions[index];
-        final submitting =
-            _submittingFranchiseSuggestions.contains(suggestion.id);
+        final submitting = _submittingFranchiseSuggestions.contains(
+          suggestion.id,
+        );
         final targetId = suggestion.targetFranchiseId;
         final canAccept =
             suggestion.memberTitles.length >= (targetId == null ? 2 : 1);
@@ -932,8 +991,9 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
               else
                 Consumer(
                   builder: (context, ref, _) {
-                    final title =
-                        ref.watch(_franchiseTargetTitleProvider(targetId)).value;
+                    final title = ref
+                        .watch(_franchiseTargetTitleProvider(targetId))
+                        .value;
                     return Text(
                       title == null || title.isEmpty
                           ? t.backgroundJobs.existingFranchise
@@ -961,11 +1021,11 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                     onPressed: submitting || !canAccept
                         ? null
                         : () => unawaited(
-                              _submitFranchiseSuggestion(
-                                suggestion.id,
-                                accept: true,
-                              ),
+                            _submitFranchiseSuggestion(
+                              suggestion.id,
+                              accept: true,
                             ),
+                          ),
                     icon: const Icon(LucideIcons.link2, size: 14),
                     label: Text(t.backgroundJobs.combineFranchise),
                   ),
@@ -974,11 +1034,11 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                     onPressed: submitting
                         ? null
                         : () => unawaited(
-                              _submitFranchiseSuggestion(
-                                suggestion.id,
-                                accept: false,
-                              ),
+                            _submitFranchiseSuggestion(
+                              suggestion.id,
+                              accept: false,
                             ),
+                          ),
                     icon: const Icon(LucideIcons.unlink, size: 14),
                     label: Text(t.backgroundJobs.doNotCombineFranchise),
                   ),
@@ -1320,7 +1380,9 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                         onSubmitted: (_) => unawaited(_runSearch(item)),
                         onChanged: (value) {
                           search.query = value;
-                          setState(() {}); // активность RU/EN-тогглов
+                          setState(
+                            () {},
+                          ); // Refresh the active RU/EN language state.
                         },
                         placeholder: t.backgroundJobs.searchPlaceholder,
                         hintStyle: TextStyle(
@@ -1331,7 +1393,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                         suffix: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            // RU/EN языковые переключатели в поле.
+                            // RU/EN language controls inside the field.
                             _LanguageToggle(
                               label: 'RU',
                               tooltip: t.backgroundJobs.searchRussianTitle,
@@ -1410,17 +1472,26 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     );
   }
 
-  Widget _duplicateCard(Translations t, TsundokuTheme th,
-      PendingMatchItemDto item, DuplicateConflictDto duplicate) {
+  Widget _duplicateCard(
+    Translations t,
+    TsundokuTheme th,
+    PendingMatchItemDto item,
+    DuplicateConflictDto duplicate,
+  ) {
     final merging = _mergingDuplicates[item.id] ?? false;
     final matchPct = duplicate.matchPercentage;
     final countUnit =
         (item.isAnime ?? false) || item.type == 'tvshow' || item.type == 'anime'
-            ? t.backgroundJobs.episodeAbbreviation
-            : t.backgroundJobs.chapterAbbreviation;
+        ? t.backgroundJobs.episodeAbbreviation
+        : t.backgroundJobs.chapterAbbreviation;
 
     String? formatMeta(
-        String? source, String? author, int? year, int? count, int? score) {
+      String? source,
+      String? author,
+      int? year,
+      int? count,
+      int? score,
+    ) {
       final parts = <String>[];
       if (source != null && source.trim().isNotEmpty) parts.add(source.trim());
       if (author != null && author.trim().isNotEmpty) parts.add(author.trim());
@@ -1481,8 +1552,11 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                       borderRadius: BorderRadius.circular(6),
                     ),
                     alignment: Alignment.center,
-                    child: Icon(LucideIcons.bookOpen,
-                        size: 16, color: th.textMuted),
+                    child: Icon(
+                      LucideIcons.bookOpen,
+                      size: 16,
+                      color: th.textMuted,
+                    ),
                   ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -1535,7 +1609,8 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16), // rounded-2xl
         border: Border.all(
-            color: const Color(0x4DF59E0B)), // border-amber-500/30
+          color: const Color(0x4DF59E0B),
+        ), // border-amber-500/30
         color: const Color(0x12F59E0B), // bg-amber-500/[0.07]
       ),
       child: Column(
@@ -1551,8 +1626,9 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
           ],
           Text(
             t.backgroundJobs.duplicateIntro(
-                incoming: duplicate.incomingTitle ?? item.title,
-                existing: duplicate.existingTitle),
+              incoming: duplicate.incomingTitle ?? item.title,
+              existing: duplicate.existingTitle,
+            ),
             style: const TextStyle(
               fontSize: 14, // text-sm
               height: 1.625, // leading-relaxed
@@ -1563,7 +1639,10 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
           LayoutBuilder(
             builder: (context, constraints) {
               final incomingCard = sideCard(
-                label: t.importModal.preview.importSideLabel.replaceAll(':', ''),
+                label: t.importModal.preview.importSideLabel.replaceAll(
+                  ':',
+                  '',
+                ),
                 title: duplicate.incomingTitle ?? item.title,
                 originalTitle:
                     duplicate.incomingOriginalTitle ?? item.originalTitle,
@@ -1578,7 +1657,10 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                 accentColor: const Color(0xFFFBBF24),
               );
               final existingCard = sideCard(
-                label: t.importModal.preview.librarySideLabel.replaceAll(':', ''),
+                label: t.importModal.preview.librarySideLabel.replaceAll(
+                  ':',
+                  '',
+                ),
                 title: duplicate.existingTitle,
                 originalTitle: duplicate.existingOriginalTitle,
                 coverUrl: duplicate.existingCoverUrl,
@@ -1619,7 +1701,9 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                 onTap: merging ? null : () => unawaited(_mergeDuplicate(item)),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 8), // px-4 py-2
+                    horizontal: 16,
+                    vertical: 8,
+                  ), // px-4 py-2
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(8),
                     color: th.accent, // bg-accent
@@ -1632,11 +1716,16 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                           width: 14,
                           height: 14,
                           child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white),
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
                         )
                       else
-                        const Icon(LucideIcons.check,
-                            size: 14, color: Colors.white), // stroke-width 2.5 (#26)
+                        const Icon(
+                          LucideIcons.check,
+                          size: 14,
+                          color: Colors.white,
+                        ), // stroke-width 2.5 (#26)
                       const SizedBox(width: 6), // gap-1.5
                       Text(
                         t.backgroundJobs.duplicateMerge,
@@ -1654,18 +1743,24 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                 onTap: () => unawaited(_keepSeparate(item)),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 8),
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(8),
                     color: th.bgSurface, // bg-field
                     border: Border.all(
-                        color: Colors.white.withAlpha(26)), // white/10
+                      color: Colors.white.withAlpha(26),
+                    ), // white/10
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(LucideIcons.x,
-                          size: 14, color: Color(0xFFCBD5E1)),
+                      const Icon(
+                        LucideIcons.x,
+                        size: 14,
+                        color: Color(0xFFCBD5E1),
+                      ),
                       const SizedBox(width: 6),
                       Text(
                         t.backgroundJobs.duplicateKeep,
@@ -1767,7 +1862,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
               _CandidatePoster(
                 candidate: candidate,
                 imgError: _candidateImgErrors[candidateKey] ?? false,
-                  viewLabel: t.backgroundJobs.candidateDetailsHint,
+                viewLabel: t.backgroundJobs.candidateDetailsHint,
                 onPreview: openPreview,
                 onImgError: () {
                   if (mounted) {
@@ -1846,9 +1941,10 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     );
   }
 
-  /// Actions-слот превью: «Выбрать» закрывает превью и резолвит кандидата.
+  /// The Select action closes the preview and resolves the candidate.
   Widget _previewActions(
-      ({ExternalMedia item, PendingMatchItemDto parentItem}) preview) {
+    ({ExternalMedia item, PendingMatchItemDto parentItem}) preview,
+  ) {
     final t = ref.watch(tProvider);
     return _PreviewChooseButton(
       label: t.backgroundJobs.choose,
@@ -1859,7 +1955,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     );
   }
 
-  // ─── Логика поиска/действий (1-в-1 с Svelte-функциями) ────────────────────
+  // Search and candidate actions
 
   List<ExternalMedia> _candidatesFor(PendingMatchItemDto item) {
     final search = _manualSearches[item.id];
@@ -1878,7 +1974,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     final index = list.indexWhere((item) => item.id == itemId);
     final next =
         (index + 1 < list.length ? list[index + 1] : null) ??
-            (index - 1 >= 0 ? list[index - 1] : null);
+        (index - 1 >= 0 ? list[index - 1] : null);
     _selectedMatchId = (next != null && next.id != itemId) ? next.id : null;
   }
 
@@ -1886,13 +1982,12 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     final visible = _visiblePending;
     if (visible.isEmpty) return;
     final index = visible.indexWhere((item) => item.id == _selectedItem?.id);
-    _selectedMatchId =
-        visible[(index + 1) % visible.length].id;
+    _selectedMatchId = visible[(index + 1) % visible.length].id;
     setState(() {});
   }
 
-  /// Svelte мутирует details на месте (type/externalSource/externalId из
-  /// parsed URL, isDirectUrl = true); Dart — read-only DTO, пересобираем.
+  /// Build a new read-only details DTO from the parsed URL with source,
+  /// external ID, type, and the direct URL flag.
   ExternalMedia _pinDirect(ExternalMedia d, ParsedMediaUrl p) {
     return ExternalMedia(
       externalId: d.externalId.isNotEmpty ? d.externalId : p.id,
@@ -1933,8 +2028,8 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     );
   }
 
-  /// Поиск: direct-URL → тайтл по идентификатору, http-ссылка → ошибка домена,
-  /// иначе — топ-3 приоритетных источников с per-source подменой языка.
+  /// Look up allowed direct URLs by external ID and reject other HTTP URLs.
+  /// Otherwise query the three highest-priority sources using language overrides.
   Future<void> _runSearch(PendingMatchItemDto item) async {
     if (item.duplicate != null) return;
     final search = _manualSearches[item.id];
@@ -1993,19 +2088,21 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
       final russian = extractRussian(search.query);
 
       if (activeSources.isNotEmpty) {
-        final perSourceResults = await Future.wait(activeSources.map((source) {
-          var q = search.query;
-          if ((source == 'anilist' || source == 'mangadex') &&
-              (latin != null || (item.romajiTitle?.isNotEmpty ?? false))) {
-            q = latin ?? item.romajiTitle ?? search.query;
-          } else if ((source == 'shikimori' || source == 'kinopoisk') &&
-              (russian.isNotEmpty || item.title.isNotEmpty)) {
-            q = russian.isNotEmpty ? russian : item.title;
-          }
-          return _api
-              .searchExternal(item.type, q, source: source)
-              .catchError((Object _) => <ExternalMedia>[]);
-        }));
+        final perSourceResults = await Future.wait(
+          activeSources.map((source) {
+            var q = search.query;
+            if ((source == 'anilist' || source == 'mangadex') &&
+                (latin != null || (item.romajiTitle?.isNotEmpty ?? false))) {
+              q = latin ?? item.romajiTitle ?? search.query;
+            } else if ((source == 'shikimori' || source == 'kinopoisk') &&
+                (russian.isNotEmpty || item.title.isNotEmpty)) {
+              q = russian.isNotEmpty ? russian : item.title;
+            }
+            return _api
+                .searchExternal(item.type, q, source: source)
+                .catchError((Object _) => <ExternalMedia>[]);
+          }),
+        );
         final collected = <ExternalMedia>[];
         final seen = <String>{};
         for (final list in perSourceResults) {
@@ -2020,8 +2117,11 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
         search.results = sortCandidates(collected, item, _sourcePriorities);
       } else {
         final results = await _api.searchExternal(item.type, search.query);
-        search.results =
-            sortCandidates(results.take(4).toList(), item, _sourcePriorities);
+        search.results = sortCandidates(
+          results.take(4).toList(),
+          item,
+          _sourcePriorities,
+        );
       }
     } catch (error) {
       showToast(
@@ -2178,7 +2278,10 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
       showToast(
         ref,
         ToastOptions(
-          title: t.backgroundJobs.resolvedByPriorityToast(applied: result.resolvedCount, skipped: result.skippedCount),
+          title: t.backgroundJobs.resolvedByPriorityToast(
+            applied: result.resolvedCount,
+            skipped: result.skippedCount,
+          ),
           description: t.toast.descResolved,
         ),
       );
@@ -2186,9 +2289,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
       // the list.
       await ref.read(jobsClientProvider.notifier).refreshPendingMatches();
       if (ref.read(clarificationCountProvider) == 0) {
-        ref
-            .read(jobsClientProvider.notifier)
-            .setModalTab(JobsModalTab.jobs);
+        ref.read(jobsClientProvider.notifier).setModalTab(JobsModalTab.jobs);
       }
     } catch (error) {
       if (!mounted) return;
@@ -2277,7 +2378,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     return KeyEventResult.ignored;
   }
 
-  /// isTextEntry-аналог: первичный фокус внутри EditableText (TextField).
+  /// True when primary focus is inside an EditableText, such as a TextField.
   bool _isTextEntryFocused() {
     final ctx = FocusManager.instance.primaryFocus?.context;
     if (ctx == null) return false;
@@ -2294,9 +2395,9 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
   }
 }
 
-// ─── Приватные виджеты шаблона ──────────────────────────────────────────────
+// Modal widgets
 
-/// Кнопка закрытия шапки: h-8 w-8 hover:bg-white/10 hover:text-white.
+/// Close button in the header.
 class _HeaderCloseButton extends StatefulWidget {
   final VoidCallback onClose;
   final String semanticLabel;
@@ -2336,7 +2437,8 @@ class _HeaderCloseButtonState extends State<_HeaderCloseButton> {
               LucideIcons.x,
               size: 18,
               color: _hovered
-                  ? Colors.white // hover:text-white
+                  ? Colors
+                        .white // hover:text-white
                   : th.textMuted, // text-muted
             ),
           ),
@@ -2346,7 +2448,7 @@ class _HeaderCloseButtonState extends State<_HeaderCloseButton> {
   }
 }
 
-/// Кнопка таба (role=tab): px-3.5 py-1.5 text-xs font-semibold rounded-md.
+/// Tab button.
 class _JobsTabButton extends StatelessWidget {
   final String label;
   final int? count;
@@ -2374,8 +2476,7 @@ class _JobsTabButton extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(6), // rounded-md
             color: active ? activeBackground : Colors.transparent,
@@ -2388,9 +2489,7 @@ class _JobsTabButton extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12, // text-xs
                   fontWeight: FontWeight.w600, // font-semibold
-                  color: active
-                      ? activeForeground
-                      : th.textMuted, // text-muted (hover:text-ink — hover-стейт кнопок не несёт семантики)
+                  color: active ? activeForeground : th.textMuted, // Hover does not change the tab status color.
                 ),
               ),
               if (count != null) ...[
@@ -2427,8 +2526,8 @@ class _JobsTabButton extends StatelessWidget {
   }
 }
 
-/// Карточка задачи очереди: title, процент, отмена, прогресс-бар (scaleX),
-/// batch-import notice + ETA, step/error строка.
+/// Queue job card with title, percentage, cancellation and progress.
+/// Batch imports also show a notice and ETA, plus a step or error.
 class _JobCard extends StatelessWidget {
   final JobProgress job;
   final TsundokuTheme th;
@@ -2442,7 +2541,7 @@ class _JobCard extends StatelessWidget {
     required this.onCancel,
   });
 
-  /// TS печатает числа без хвостовых нулей: 45 → «45», 45.5 → «45.5».
+  /// Omit trailing zeroes: 45.0 displays as 45 and 45.5 stays 45.5.
   String get _percentText {
     final v = job.progressPercent;
     return v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
@@ -2503,11 +2602,14 @@ class _JobCard extends StatelessWidget {
                     onTap: onCancel,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4), // px-2.5 py-1
+                        horizontal: 10,
+                        vertical: 4,
+                      ), // px-2.5 py-1
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                            color: Colors.white.withAlpha(21)), // /[0.08]
+                          color: Colors.white.withAlpha(21),
+                        ), // /[0.08]
                         color: th.bgSurface, // bg-field
                       ),
                       child: Text(
@@ -2547,8 +2649,8 @@ class _JobCard extends StatelessWidget {
                         color: failed
                             ? const Color(0xE6F43F5E) // bg-rose-500/90
                             : job.status == JobStatus.completed
-                                ? const Color(0xE610B981) // bg-emerald-500/90
-                                : th.accentBright, // bg-accent-bright
+                            ? const Color(0xE610B981) // bg-emerald-500/90
+                            : th.accentBright, // bg-accent-bright
                       ),
                     ),
                   ),
@@ -2559,8 +2661,7 @@ class _JobCard extends StatelessWidget {
           if (batch) ...[
             const SizedBox(height: 8), // mt-2
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8),
                 color: th.accentBright.withAlpha(26), // bg-accent-bright/10
@@ -2581,7 +2682,9 @@ class _JobCard extends StatelessWidget {
                     const SizedBox(width: 8), // gap-2
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2), // px-2 py-0.5
+                        horizontal: 8,
+                        vertical: 2,
+                      ), // px-2 py-0.5
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(6), // rounded-md
                         color: th.accentBright, // bg-accent-bright
@@ -2739,7 +2842,7 @@ class _PendingRow extends StatelessWidget {
   }
 }
 
-/// Кнопка size-8: keep (X) / delete (Trash2, rose).
+/// Compact keep (X) or delete (Trash2) button.
 class _IconActionButton extends StatefulWidget {
   final IconData icon;
   final double size;
@@ -2782,16 +2885,19 @@ class _IconActionButtonState extends State<_IconActionButton> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                    color: Colors.white.withAlpha(26)), // border-white/10
+                  color: Colors.white.withAlpha(26),
+                ), // border-white/10
                 color: _hovered
-                    ? TsundokuTheme.of(context).bgElevated // hover:bg-elevated
+                    ? TsundokuTheme.of(context)
+                          .bgElevated // hover:bg-elevated
                     : TsundokuTheme.of(context).bgSurface, // bg-field
               ),
               child: Icon(
                 widget.icon,
                 size: widget.size,
                 color: _hovered
-                    ? Colors.white // hover:text-white
+                    ? Colors
+                          .white // hover:text-white
                     : const Color(0xFFCBD5E1), // text-slate-300
               ),
             ),
@@ -2859,7 +2965,7 @@ class _DeleteActionButtonState extends State<_DeleteActionButton> {
   }
 }
 
-/// Языковой тоггл RU/EN в поисковом поле: px-1.5 py-0.5 text-[10px] font-bold.
+/// RU/EN language switch in the search field.
 class _LanguageToggle extends StatefulWidget {
   final String label;
   final String tooltip;
@@ -2894,16 +3000,22 @@ class _LanguageToggleState extends State<_LanguageToggle> {
           child: Container(
             margin: const EdgeInsets.symmetric(vertical: 4),
             padding: const EdgeInsets.symmetric(
-                horizontal: 6, vertical: 2), // px-1.5 py-0.5
+              horizontal: 6,
+              vertical: 2,
+            ), // px-1.5 py-0.5
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(6), // rounded-md
               border: Border.all(
                 color: widget.active
-                    ? widget.th.accent // border-accent
+                    ? widget
+                          .th
+                          .accent // border-accent
                     : Colors.white.withAlpha(26), // border-white/10
               ),
               color: widget.active
-                  ? widget.th.accent // bg-accent
+                  ? widget
+                        .th
+                        .accent // bg-accent
                   : Colors.white.withAlpha(10), // bg-white/[0.04]
             ),
             child: Text(
@@ -2914,8 +3026,9 @@ class _LanguageToggleState extends State<_LanguageToggle> {
                 color: widget.active
                     ? Colors.white
                     : (_hovered
-                        ? Colors.white // hover:text-white
-                        : TsundokuTheme.of(context).textMuted),
+                          ? Colors
+                                .white // hover:text-white
+                          : TsundokuTheme.of(context).textMuted),
               ),
             ),
           ),
@@ -2925,7 +3038,7 @@ class _LanguageToggleState extends State<_LanguageToggle> {
   }
 }
 
-/// Кнопка запуска поиска: size-9 bg-accent, спиннер при loading.
+/// Search button with a spinner while loading.
 class _SearchRunButton extends StatelessWidget {
   final TsundokuTheme th;
   final bool loading;
@@ -2961,10 +3074,15 @@ class _SearchRunButton extends StatelessWidget {
                       width: 15,
                       height: 15,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white),
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
                     )
-                  : const Icon(LucideIcons.search,
-                      size: 15, color: Colors.white),
+                  : const Icon(
+                      LucideIcons.search,
+                      size: 15,
+                      color: Colors.white,
+                    ),
             ),
           ),
         ),
@@ -2973,7 +3091,7 @@ class _SearchRunButton extends StatelessWidget {
   }
 }
 
-/// Actions-кнопка превью: bg-emerald-600/90 rounded-xl, Check + choose
+/// Select action in the preview.
 /// (hover:bg-emerald-500/90).
 class _PreviewChooseButton extends StatefulWidget {
   final String label;
@@ -2997,7 +3115,9 @@ class _PreviewChooseButtonState extends State<_PreviewChooseButton> {
         onTap: widget.onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(
-              horizontal: 16, vertical: 10), // px-4 py-2.5
+            horizontal: 16,
+            vertical: 10,
+          ), // px-4 py-2.5
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12), // rounded-xl
             color: _hovered
@@ -3022,8 +3142,11 @@ class _PreviewChooseButtonState extends State<_PreviewChooseButton> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(LucideIcons.check,
-                  size: 16, color: Colors.white), // stroke-width 2.5 (#26)
+              const Icon(
+                LucideIcons.check,
+                size: 16,
+                color: Colors.white,
+              ), // stroke-width 2.5 (#26)
               const SizedBox(width: 8), // gap-2
               Text(
                 widget.label,

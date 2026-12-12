@@ -26,12 +26,13 @@ class RelationSourceOption {
 
 /// Only return providers enabled by the user.
 Future<List<RelationSourceOption>> availableRelationSources(
-    TsundokuApi api, MediaItem item) async {
+  TsundokuApi api,
+  MediaItem item,
+) async {
   final typeWire = item.type.wire;
-  final bucket =
-      (item.isAnime ?? false) || typeWire == 'anime' || isAnime(item)
-          ? 'anime'
-          : typeWire;
+  final bucket = (item.isAnime ?? false) || typeWire == 'anime' || isAnime(item)
+      ? 'anime'
+      : typeWire;
   final allowed = kRelationSources[bucket];
   if (allowed == null || allowed.isEmpty) return [];
 
@@ -48,7 +49,6 @@ Future<List<RelationSourceOption>> availableRelationSources(
         final haystack = '${source.id} ${source.name}'.toLowerCase();
         return allowed.any((needle) => haystack.contains(needle));
       })
-      .map((source) =>
-          RelationSourceOption(id: source.id, label: source.name))
+      .map((source) => RelationSourceOption(id: source.id, label: source.name))
       .toList();
 }

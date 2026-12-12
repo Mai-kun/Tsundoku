@@ -68,8 +68,9 @@ void main() {
     expect(find.text('Точка невозврата'), findsNothing);
   });
 
-  testWidgets('ранний дроп: отображаются графики, причины и цитата',
-      (tester) async {
+  testWidgets('ранний дроп: отображаются графики, причины и цитата', (
+    tester,
+  ) async {
     const analytics = DropAnalytics(
       totalDropped: 10,
       averageDropProgressPercent: 15,
@@ -77,16 +78,8 @@ void main() {
       midDropCount: 2,
       lateDropCount: 1,
       topReasons: [
-        DropReasonStat(
-          reason: 'boredom',
-          count: 5,
-          percentage: 50.0,
-        ),
-        DropReasonStat(
-          reason: 'bad_pacing',
-          count: 3,
-          percentage: 30.0,
-        ),
+        DropReasonStat(reason: 'boredom', count: 5, percentage: 50.0),
+        DropReasonStat(reason: 'bad_pacing', count: 3, percentage: 30.0),
       ],
     );
 
@@ -131,7 +124,9 @@ void main() {
     await pumpDropAnalyticsCard(tester, analytics: analytics);
 
     expect(
-      find.text('Значительная доля дропов приходится на этап после 70% прогресса.'),
+      find.text(
+        'Значительная доля дропов приходится на этап после 70% прогресса.',
+      ),
       findsOneWidget,
     );
   });

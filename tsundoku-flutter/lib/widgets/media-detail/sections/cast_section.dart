@@ -120,7 +120,10 @@ class _CastSectionState extends ConsumerState<CastSection> {
     }
 
     // Anime with the new payload: group by the Japanese voice actor.
-    if (_isAnime && cast.any((member) => member.voiceActorName?.trim().isNotEmpty ?? false)) {
+    if (_isAnime &&
+        cast.any(
+          (member) => member.voiceActorName?.trim().isNotEmpty ?? false,
+        )) {
       final voices = <_VoiceEntry>[];
       final byName = <String, _VoiceEntry>{};
       final headless = <_CharacterCard>[];
@@ -194,7 +197,10 @@ class _CastSectionState extends ConsumerState<CastSection> {
   }
 
   _CastEntry _voiceEntry(
-      String voiceName, String? voicePhotoUrl, _CharacterCard character) {
+    String voiceName,
+    String? voicePhotoUrl,
+    _CharacterCard character,
+  ) {
     return _CastEntry(
       key: '$voiceName:${character.name}',
       name: character.name,
@@ -266,8 +272,8 @@ class _CastSectionState extends ConsumerState<CastSection> {
     final display = _display;
     if (display == null) return const SizedBox.shrink();
 
-    final large = (settings.castSizeByCategory[_categoryKey] ??
-            PeopleCardSize.large) ==
+    final large =
+        (settings.castSizeByCategory[_categoryKey] ?? PeopleCardSize.large) ==
         PeopleCardSize.large;
 
     final mainPool = _mainPool(display);
@@ -284,7 +290,8 @@ class _CastSectionState extends ConsumerState<CastSection> {
     final overflowEntries = mainPool.skip(portraitLimit).toList();
     final supporting = supportingPool.skip(openSlots).toList();
     final hasSupporting = supporting.isNotEmpty;
-    final hasVoiceActors = display.voiceMode &&
+    final hasVoiceActors =
+        display.voiceMode &&
         (overflowEntries.any((e) => e.sub != null) ||
             supporting.any((e) => e.sub != null));
 
@@ -296,7 +303,11 @@ class _CastSectionState extends ConsumerState<CastSection> {
         border: Border.all(color: Colors.white.withAlpha(15)), // /[0.06]
         color: th.bgSurface, // panel-line
         boxShadow: const [
-          BoxShadow(color: Color(0x0D000000), offset: Offset(0, 1), blurRadius: 2),
+          BoxShadow(
+            color: Color(0x0D000000),
+            offset: Offset(0, 1),
+            blurRadius: 2,
+          ),
         ],
       ),
       child: Column(
@@ -321,7 +332,8 @@ class _CastSectionState extends ConsumerState<CastSection> {
                   showLabel: t.detail.showSupporting,
                   hideLabel: t.detail.hideSupporting,
                   onTap: () => setState(
-                      () => _supportingCollapsed = !_supportingCollapsed),
+                    () => _supportingCollapsed = !_supportingCollapsed,
+                  ),
                 ),
               const SizedBox(width: 6), // gap-1.5
               PeopleSizeToggle(category: _categoryKey, block: PeopleBlock.cast),
@@ -346,7 +358,8 @@ class _CastSectionState extends ConsumerState<CastSection> {
                           th: th,
                           revealed: _revealedVoice == entry.key,
                           onReveal: (revealed) => setState(
-                              () => _revealedVoice = revealed ? entry.key : null),
+                            () => _revealedVoice = revealed ? entry.key : null,
+                          ),
                         ),
                       ),
                   ],
@@ -363,13 +376,11 @@ class _CastSectionState extends ConsumerState<CastSection> {
                       Divider(
                         height: 5,
                         thickness: 1,
-                        color: Colors.white.withAlpha(13), // divide-white/[0.05]
+                        color: Colors.white.withAlpha(
+                          13,
+                        ), // divide-white/[0.05]
                       ),
-                    _RowEntry(
-                      entry: overflowEntries[i],
-                      large: large,
-                      th: th,
-                    ),
+                    _RowEntry(entry: overflowEntries[i], large: large, th: th),
                   ],
                   AnimatedSize(
                     duration: const Duration(milliseconds: 200),
@@ -386,7 +397,9 @@ class _CastSectionState extends ConsumerState<CastSection> {
                                   Divider(
                                     height: 5,
                                     thickness: 1,
-                                    color: Colors.white.withAlpha(13), // border-t border-white/[0.05]
+                                    color: Colors.white.withAlpha(
+                                      13,
+                                    ), // border-t border-white/[0.05]
                                   ),
                                 for (int i = 0; i < supporting.length; i++) ...[
                                   if (i > 0)
@@ -413,7 +426,8 @@ class _CastSectionState extends ConsumerState<CastSection> {
                 builder: (context, constraints) {
                   // Use the viewport width and available column capacity when choosing the
                   // grid layout.
-                  final isTwoCol = MediaQuery.sizeOf(context).width >= 640 &&
+                  final isTwoCol =
+                      MediaQuery.sizeOf(context).width >= 640 &&
                       constraints.maxWidth >= 260;
                   return AnimatedSize(
                     duration: const Duration(milliseconds: 200),
@@ -464,11 +478,7 @@ class _CastSectionState extends ConsumerState<CastSection> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: _RowEntry(
-                  entry: entries[row * 2],
-                  large: large,
-                  th: th,
-                ),
+                child: _RowEntry(entry: entries[row * 2], large: large, th: th),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -535,7 +545,8 @@ class _CollapseChevronState extends State<_CollapseChevron> {
                   LucideIcons.chevronUp,
                   size: 15,
                   color: _hovered
-                      ? Colors.white // hover:text-white
+                      ? Colors
+                            .white // hover:text-white
                       : const Color(0xFFCBD5E1), // text-slate-300
                 ),
               ),
@@ -563,11 +574,9 @@ class _PortraitCard extends StatelessWidget {
   });
 
   Widget _portraitPlaceholder(TsundokuTheme th) => Container(
-        color: th.bgSurface.withAlpha(153),
-        child: Center(
-          child: Icon(LucideIcons.user, size: 20, color: th.textMuted),
-        ),
-      );
+    color: th.bgSurface.withAlpha(153),
+    child: Center(child: Icon(LucideIcons.user, size: 20, color: th.textMuted)),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -639,8 +648,9 @@ class _PortraitCard extends StatelessWidget {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               border: Border.all(
-                                  color: const Color(0xFF12151C),
-                                  width: 2), // ring-[#12151c]
+                                color: const Color(0xFF12151C),
+                                width: 2,
+                              ), // ring-[#12151c]
                             ),
                             child: ClipOval(
                               child: TsundokuImage(
@@ -664,10 +674,15 @@ class _PortraitCard extends StatelessWidget {
                           shape: BoxShape.circle,
                           color: th.bgSurface, // bg-surface
                           border: Border.all(
-                              color: const Color(0xFF12151C), width: 2),
+                            color: const Color(0xFF12151C),
+                            width: 2,
+                          ),
                         ),
-                        child: Icon(LucideIcons.user,
-                            size: 18, color: th.textMuted),
+                        child: Icon(
+                          LucideIcons.user,
+                          size: 18,
+                          color: th.textMuted,
+                        ),
                       ),
                     ),
                 ],
@@ -718,11 +733,7 @@ class _RowEntry extends ConsumerWidget {
   final bool large;
   final TsundokuTheme th;
 
-  const _RowEntry({
-    required this.entry,
-    required this.large,
-    required this.th,
-  });
+  const _RowEntry({required this.entry, required this.large, required this.th});
 
   Widget _rowPlaceholder(double width, double height, TsundokuTheme th) =>
       Container(
@@ -762,7 +773,8 @@ class _RowEntry extends ConsumerWidget {
                   height: photoH,
                   decoration: BoxDecoration(
                     border: Border.all(
-                        color: Colors.white.withAlpha(26)), // ring-white/10
+                      color: Colors.white.withAlpha(26),
+                    ), // ring-white/10
                   ),
                   child: TsundokuImage(
                     src: entry.photoUrl,
@@ -842,8 +854,7 @@ class _RowEntry extends ConsumerWidget {
                         width: photoW,
                         height: photoH,
                         decoration: BoxDecoration(
-                          border: Border.all(
-                              color: Colors.white.withAlpha(26)),
+                          border: Border.all(color: Colors.white.withAlpha(26)),
                         ),
                         child: TsundokuImage(
                           src: entry.voicePhotoUrl,
@@ -873,7 +884,9 @@ class _RoleBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(
-          horizontal: 6, vertical: 2), // px-1.5 py-0.5
+        horizontal: 6,
+        vertical: 2,
+      ), // px-1.5 py-0.5
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(6), // rounded-md
         border: Border.all(

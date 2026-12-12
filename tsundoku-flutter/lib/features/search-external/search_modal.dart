@@ -386,9 +386,12 @@ class SearchModalState extends ConsumerState<SearchModal> {
 
   String _formatSourceLabel(SourceInfo source) {
     if (source.id.startsWith('offline:')) {
-      final labels = locales.map((locale) => RegExp.escape(
-        translationsFor(locale).serverConnect.offline,
-      )).join('|');
+      final labels = locales
+          .map(
+            (locale) =>
+                RegExp.escape(translationsFor(locale).serverConnect.offline),
+          )
+          .join('|');
       final prefix = RegExp('^\\[(?:$labels)\\]\\s*', caseSensitive: false);
       final name = source.name.replaceFirst(prefix, '');
       return ref.read(tProvider).searchModal.offlineDatabaseName(name: name);
@@ -403,7 +406,8 @@ class SearchModalState extends ConsumerState<SearchModal> {
   }
 
   String _resultKey(ExternalMedia result, [int? index]) {
-    final base = '${result.type}:${result.externalId.isNotEmpty ? result.externalId : result.title}';
+    final base =
+        '${result.type}:${result.externalId.isNotEmpty ? result.externalId : result.title}';
     return index != null ? '$base:$index' : base;
   }
 
@@ -460,14 +464,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
   }
 
   List<String> get _orderedSearchTypes {
-    const typesToSearch = [
-      'anime',
-      'manga',
-      'movie',
-      'tvshow',
-      'game',
-      'book',
-    ];
+    const typesToSearch = ['anime', 'manga', 'movie', 'tvshow', 'game', 'book'];
     return [
       ..._categoryOrder.where((c) => typesToSearch.contains(c)),
       ...typesToSearch.where((c) => !_categoryOrder.contains(c)),
@@ -475,7 +472,10 @@ class SearchModalState extends ConsumerState<SearchModal> {
   }
 
   CreateMediaBase _buildPayload(ExternalMedia result, Translations t) {
-    final releaseDate = normalizeIsoDate(result.releaseDate, result.releaseYear);
+    final releaseDate = normalizeIsoDate(
+      result.releaseDate,
+      result.releaseYear,
+    );
     final endDate = normalizeIsoDate(result.endDate);
     final ratingsJson = result.ratings != null && result.ratings!.isNotEmpty
         ? jsonEncode(result.ratings!.map((r) => r.toJson()).toList())
@@ -484,9 +484,9 @@ class SearchModalState extends ConsumerState<SearchModal> {
 
     switch (effective) {
       case 'anime':
-        final totalEpisodes =
-            result.totalCount ?? result.episodes?.length ?? 0;
-        final episodesData = result.episodes != null && result.episodes!.isNotEmpty
+        final totalEpisodes = result.totalCount ?? result.episodes?.length ?? 0;
+        final episodesData =
+            result.episodes != null && result.episodes!.isNotEmpty
             ? jsonEncode(result.episodes!.map((e) => e.toJson()).toList())
             : null;
         return CreateTvShowPayload(
@@ -535,7 +535,8 @@ class SearchModalState extends ConsumerState<SearchModal> {
           userPlatform: null,
         );
       case 'tvshow':
-        final episodesData = result.episodes != null && result.episodes!.isNotEmpty
+        final episodesData =
+            result.episodes != null && result.episodes!.isNotEmpty
             ? jsonEncode(result.episodes!.map((e) => e.toJson()).toList())
             : null;
         return CreateTvShowPayload(
@@ -550,8 +551,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
                   CreateSeasonPayload(
                     seasonNumber: 1,
                     title: 'Season 1',
-                    totalEpisodes:
-                        result.totalCount ?? result.episodes!.length,
+                    totalEpisodes: result.totalCount ?? result.episodes!.length,
                     airDate: releaseDate,
                     episodesData: episodesData,
                     coverUrl: null,
@@ -621,7 +621,8 @@ class SearchModalState extends ConsumerState<SearchModal> {
           userPlatform: null,
         );
       case 'book':
-        final isNovel = result.mangaFormat == 'light_novel' ||
+        final isNovel =
+            result.mangaFormat == 'light_novel' ||
             result.mangaFormat == 'web_novel' ||
             result.format == 'NOVEL';
         return CreateBookPayload(
@@ -632,8 +633,9 @@ class SearchModalState extends ConsumerState<SearchModal> {
           isbn: result.isbn,
           format: isNovel ? 'light_novel' : (result.format ?? 'book'),
           totalPages: isNovel ? null : result.totalCount,
-          totalChapters:
-              isNovel ? (result.chapters ?? result.totalCount) : null,
+          totalChapters: isNovel
+              ? (result.chapters ?? result.totalCount)
+              : null,
           totalVolumes: isNovel ? result.volumes : null,
           currentChapter: null,
           currentVolume: null,
@@ -664,7 +666,8 @@ class SearchModalState extends ConsumerState<SearchModal> {
         );
       case 'game':
         return CreateGamePayload(
-          platform: (result.platform != null && result.platform!.trim().isNotEmpty)
+          platform:
+              (result.platform != null && result.platform!.trim().isNotEmpty)
               ? result.platform!.trim()
               : kFallbackPlatform,
           hoursPlayed: null,
@@ -992,7 +995,9 @@ class SearchModalState extends ConsumerState<SearchModal> {
 
       if (details != null) {
         final item = details.copyWith(
-          externalId: details.externalId.isNotEmpty ? details.externalId : parsed.id,
+          externalId: details.externalId.isNotEmpty
+              ? details.externalId
+              : parsed.id,
           type: details.type.isNotEmpty ? details.type : parsed.type,
           externalSource: details.externalSource ?? parsed.source,
           isDirectUrl: true,
@@ -1000,7 +1005,9 @@ class SearchModalState extends ConsumerState<SearchModal> {
 
         setState(() {
           _results = [item];
-          _resultsByCategory = {parsed.type: [item]};
+          _resultsByCategory = {
+            parsed.type: [item],
+          };
           _loadingByCategory = {parsed.type: false};
           _searching = false;
         });
@@ -1062,7 +1069,9 @@ class SearchModalState extends ConsumerState<SearchModal> {
           _hydrateMangaResults(api, found, sequence, token);
         }
       } catch (e) {
-        if (token.isCancelled || sequence != _requestSequence || !mounted) return;
+        if (token.isCancelled || sequence != _requestSequence || !mounted) {
+          return;
+        }
         setState(() {
           _results = [];
           _resultsByCategory = {};
@@ -1084,55 +1093,67 @@ class SearchModalState extends ConsumerState<SearchModal> {
     });
 
     var completed = 0;
-    await Future.wait(ordered.map((cat) async {
-      List<ExternalMedia> found = [];
-      try {
-        if (source != null && !_sourceSupports(source, cat)) {
+    await Future.wait(
+      ordered.map((cat) async {
+        List<ExternalMedia> found = [];
+        try {
+          if (source != null && !_sourceSupports(source, cat)) {
+            found = [];
+          } else {
+            found = await api.searchExternal(
+              cat,
+              term,
+              cancelToken: token,
+              source: source,
+              byCreator: byCreator,
+              forceRefresh: forceRefresh,
+            );
+          }
+        } catch (_) {
           found = [];
-        } else {
-          found = await api.searchExternal(
-            cat,
-            term,
-            cancelToken: token,
-            source: source,
-            byCreator: byCreator,
-            forceRefresh: forceRefresh,
-          );
         }
-      } catch (_) {
-        found = [];
-      }
 
-      if (sequence != _requestSequence || token.isCancelled || !mounted) return;
-
-      final updated = Map<String, List<ExternalMedia>>.from(_resultsByCategory);
-      for (final item in found) {
-        final itemCat = item.type.isNotEmpty ? item.type : cat;
-        updated.putIfAbsent(itemCat, () => []);
-        if (!updated[itemCat]!.any((r) =>
-            r.externalId == item.externalId &&
-            r.externalSource == item.externalSource)) {
-          updated[itemCat]!.add(item);
+        if (sequence != _requestSequence || token.isCancelled || !mounted) {
+          return;
         }
-      }
-      updated.putIfAbsent(cat, () => []);
 
-      final updatedLoading = Map<String, bool>.from(_loadingByCategory);
-      updatedLoading[cat] = false;
-
-      completed++;
-      setState(() {
-        if (found.isNotEmpty) _resetSelection();
-        _resultsByCategory = updated;
-        _loadingByCategory = updatedLoading;
-        _results = ordered.expand((c) => updated[c] ?? <ExternalMedia>[]).toList();
-        if (completed >= ordered.length) {
-          _searching = false;
+        final updated = Map<String, List<ExternalMedia>>.from(
+          _resultsByCategory,
+        );
+        for (final item in found) {
+          final itemCat = item.type.isNotEmpty ? item.type : cat;
+          updated.putIfAbsent(itemCat, () => []);
+          if (!updated[itemCat]!.any(
+            (r) =>
+                r.externalId == item.externalId &&
+                r.externalSource == item.externalSource,
+          )) {
+            updated[itemCat]!.add(item);
+          }
         }
-      });
-      if (found.isNotEmpty && _resultsScroll.hasClients) _resultsScroll.jumpTo(0);
-      _hydrateMangaResults(api, found, sequence, token);
-    }));
+        updated.putIfAbsent(cat, () => []);
+
+        final updatedLoading = Map<String, bool>.from(_loadingByCategory);
+        updatedLoading[cat] = false;
+
+        completed++;
+        setState(() {
+          if (found.isNotEmpty) _resetSelection();
+          _resultsByCategory = updated;
+          _loadingByCategory = updatedLoading;
+          _results = ordered
+              .expand((c) => updated[c] ?? <ExternalMedia>[])
+              .toList();
+          if (completed >= ordered.length) {
+            _searching = false;
+          }
+        });
+        if (found.isNotEmpty && _resultsScroll.hasClients) {
+          _resultsScroll.jumpTo(0);
+        }
+        _hydrateMangaResults(api, found, sequence, token);
+      }),
+    );
   }
 
   void _hydrateMangaResults(
@@ -1141,9 +1162,14 @@ class SearchModalState extends ConsumerState<SearchModal> {
     int sequence,
     CancelToken token,
   ) {
-    final candidates = results.where((item) =>
-        _effectiveType(item) == 'manga' && item.externalId.isNotEmpty &&
-        (item.chapters == null || item.volumes == null || (item.author?.isEmpty ?? true)));
+    final candidates = results.where(
+      (item) =>
+          _effectiveType(item) == 'manga' &&
+          item.externalId.isNotEmpty &&
+          (item.chapters == null ||
+              item.volumes == null ||
+              (item.author?.isEmpty ?? true)),
+    );
     for (final item in candidates.take(6)) {
       unawaited(() async {
         final details = await api.getExternalDetails(
@@ -1153,21 +1179,33 @@ class SearchModalState extends ConsumerState<SearchModal> {
           source: item.externalSource,
           cancelToken: token,
         );
-        if (!mounted || sequence != _requestSequence || token.isCancelled || details == null) return;
+        if (!mounted ||
+            sequence != _requestSequence ||
+            token.isCancelled ||
+            details == null) {
+          return;
+        }
 
         final enriched = item.copyWith(
-          author: item.author?.isNotEmpty == true ? item.author : details.author,
+          author: item.author?.isNotEmpty == true
+              ? item.author
+              : details.author,
           chapters: item.chapters ?? details.chapters,
           volumes: item.volumes ?? details.volumes,
           totalCount: item.totalCount ?? details.totalCount,
-          ratings: item.ratings?.isNotEmpty == true ? item.ratings : details.ratings,
+          ratings: item.ratings?.isNotEmpty == true
+              ? item.ratings
+              : details.ratings,
           rating: item.rating ?? details.rating,
           ratingVotes: item.ratingVotes ?? details.ratingVotes,
         );
-        ExternalMedia merge(ExternalMedia current) => identical(current, item) ? enriched : current;
+        ExternalMedia merge(ExternalMedia current) =>
+            identical(current, item) ? enriched : current;
         setState(() {
           _results = _results.map(merge).toList();
-          _resultsByCategory = _resultsByCategory.map((key, items) => MapEntry(key, items.map(merge).toList()));
+          _resultsByCategory = _resultsByCategory.map(
+            (key, items) => MapEntry(key, items.map(merge).toList()),
+          );
         });
       }());
     }
@@ -1179,7 +1217,8 @@ class SearchModalState extends ConsumerState<SearchModal> {
 
     final cache = ref.read(externalDetailsCacheProvider);
     if (cache.has(key)) return;
-    if (_hoverPrefetchKey == key && (_hoverTimer?.isActive == true || _hoverCancelToken != null)) {
+    if (_hoverPrefetchKey == key &&
+        (_hoverTimer?.isActive == true || _hoverCancelToken != null)) {
       return;
     }
 
@@ -1192,13 +1231,15 @@ class SearchModalState extends ConsumerState<SearchModal> {
       _hoverCancelToken = cancelToken;
       try {
         await cache.load(key, () async {
-          final res = await ref.read(apiClientProvider).getExternalDetails(
-            type,
-            result.externalId,
-            result.title,
-            source: result.externalSource,
-            cancelToken: cancelToken,
-          );
+          final res = await ref
+              .read(apiClientProvider)
+              .getExternalDetails(
+                type,
+                result.externalId,
+                result.title,
+                source: result.externalSource,
+                cancelToken: cancelToken,
+              );
           if (res == null) throw StateError('External details unavailable');
           return res;
         });
@@ -2092,8 +2133,11 @@ class SearchModalState extends ConsumerState<SearchModal> {
                       color: Color(0xFFF43F5E),
                     ),
                   )
-                : const Icon(LucideIcons.check,
-                    size: 14, color: Color(0xFF34D399)),
+                : const Icon(
+                    LucideIcons.check,
+                    size: 14,
+                    color: Color(0xFF34D399),
+                  ),
             label: Text(
               isAdding
                   ? t.searchModal.actions.addingToLibrary
@@ -2115,8 +2159,11 @@ class SearchModalState extends ConsumerState<SearchModal> {
               setState(() => _previewItem = null);
               widget.onNavigateToMedia?.call(targetId);
             },
-            icon: const Icon(LucideIcons.arrowRight,
-                size: 14, color: Colors.white),
+            icon: const Icon(
+              LucideIcons.arrowRight,
+              size: 14,
+              color: Colors.white,
+            ),
             label: Text(
               t.searchModal.preview,
               style: const TextStyle(
@@ -2146,7 +2193,9 @@ class SearchModalState extends ConsumerState<SearchModal> {
             )
           : const Icon(LucideIcons.plus, size: 14, color: Colors.white),
       label: Text(
-        isAdding ? t.searchModal.actions.addingToLibrary : t.searchModal.actions.addToLibrary,
+        isAdding
+            ? t.searchModal.actions.addingToLibrary
+            : t.searchModal.actions.addToLibrary,
         style: const TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
@@ -2277,7 +2326,9 @@ class SearchModalState extends ConsumerState<SearchModal> {
       rows,
       selected,
       t.searchModal.emptyTitle,
-      key: ValueKey(_activeType == 'all' ? 'search-grouped' : 'search-cat-$_activeType'),
+      key: ValueKey(
+        _activeType == 'all' ? 'search-grouped' : 'search-cat-$_activeType',
+      ),
     );
   }
 

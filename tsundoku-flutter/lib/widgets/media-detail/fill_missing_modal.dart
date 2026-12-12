@@ -77,14 +77,21 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
   CancelToken? _previewToken;
   String _lastPreviewKey = '';
 
-  static const Map<String, List<String>> _sourcesByType = <String, List<String>>{
-    'game': <String>['rawg', 'steam'],
-    'movie': <String>['tmdb', 'kinopoisk', 'simkl'],
-    'tvshow': <String>['tmdb', 'kinopoisk', 'simkl'],
-    'anime': <String>['anilist', 'shikimori', 'mangadex', 'sociallib'],
-    'manga': <String>['anilist', 'mangadex', 'shikimori', 'sociallib'],
-    'book': <String>['sociallib', 'shikimori', 'anilist', 'kitsu', 'openlibrary'],
-  };
+  static const Map<String, List<String>> _sourcesByType =
+      <String, List<String>>{
+        'game': <String>['rawg', 'steam'],
+        'movie': <String>['tmdb', 'kinopoisk', 'simkl'],
+        'tvshow': <String>['tmdb', 'kinopoisk', 'simkl'],
+        'anime': <String>['anilist', 'shikimori', 'mangadex', 'sociallib'],
+        'manga': <String>['anilist', 'mangadex', 'shikimori', 'sociallib'],
+        'book': <String>[
+          'sociallib',
+          'shikimori',
+          'anilist',
+          'kitsu',
+          'openlibrary',
+        ],
+      };
 
   static const Map<String, String> _sourceLabels = <String, String>{
     'anilist': 'AniList',
@@ -150,8 +157,10 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
     if (_loadError != null) return const [];
     final allowed = _sourcesByType[_effectiveMediaType] ?? const <String>[];
     final matched = _sources
-        .where((entry) =>
-            entry.isEnabled && allowed.contains(entry.id.toLowerCase()))
+        .where(
+          (entry) =>
+              entry.isEnabled && allowed.contains(entry.id.toLowerCase()),
+        )
         .map((entry) => (value: entry.id, label: entry.name))
         .toList();
     if (matched.isNotEmpty) return matched;
@@ -195,17 +204,14 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
         id: 'cover',
         label: labels.cover,
         isEmpty: media.coverUrl == null || media.coverUrl!.isEmpty,
-        getPreviewValue: (ext) =>
-            ext.coverUrl != null ? labels.found : null,
+        getPreviewValue: (ext) => ext.coverUrl != null ? labels.found : null,
       ),
       _EmptyFieldCheck(
         id: 'description',
         label: t.detail.synopsisTitle,
         isEmpty: media.description?.trim().isEmpty ?? true,
         getPreviewValue: (ext) =>
-            (ext.description?.trim().isNotEmpty ?? false)
-                ? labels.found
-                : null,
+            (ext.description?.trim().isNotEmpty ?? false) ? labels.found : null,
       ),
       _EmptyFieldCheck(
         id: 'genres',
@@ -224,117 +230,139 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
 
     // Studio / Author / Director.
     if (type == 'game') {
-      list.add(_EmptyFieldCheck(
-        id: 'studio',
-        label: t.creator.developer,
-        isEmpty: media.studio?.trim().isEmpty ?? true,
-        getPreviewValue: (ext) => ext.studio?.trim().isNotEmpty ?? false
-            ? ext.studio!.trim()
-            : null,
-      ));
+      list.add(
+        _EmptyFieldCheck(
+          id: 'studio',
+          label: t.creator.developer,
+          isEmpty: media.studio?.trim().isEmpty ?? true,
+          getPreviewValue: (ext) => ext.studio?.trim().isNotEmpty ?? false
+              ? ext.studio!.trim()
+              : null,
+        ),
+      );
     } else if (type == 'book' || type == 'manga') {
-      list.add(_EmptyFieldCheck(
-        id: 'author',
-        label: t.creator.author,
-        isEmpty: media.author?.trim().isEmpty ?? true,
-        getPreviewValue: (ext) => ext.author?.trim().isNotEmpty ?? false
-            ? ext.author!.trim()
-            : null,
-      ));
-    } else {
-      list.add(_EmptyFieldCheck(
-        id: 'studio',
-        label: t.creator.studio,
-        isEmpty: media.studio?.trim().isEmpty ?? true,
-        getPreviewValue: (ext) => ext.studio?.trim().isNotEmpty ?? false
-            ? ext.studio!.trim()
-            : null,
-      ));
-      if (type == 'movie') {
-        list.add(_EmptyFieldCheck(
-          id: 'director',
-          label: t.creator.director,
-          isEmpty: media.director?.trim().isEmpty ?? true,
-          // The provider returns the director in its author field.
+      list.add(
+        _EmptyFieldCheck(
+          id: 'author',
+          label: t.creator.author,
+          isEmpty: media.author?.trim().isEmpty ?? true,
           getPreviewValue: (ext) => ext.author?.trim().isNotEmpty ?? false
               ? ext.author!.trim()
               : null,
-        ));
+        ),
+      );
+    } else {
+      list.add(
+        _EmptyFieldCheck(
+          id: 'studio',
+          label: t.creator.studio,
+          isEmpty: media.studio?.trim().isEmpty ?? true,
+          getPreviewValue: (ext) => ext.studio?.trim().isNotEmpty ?? false
+              ? ext.studio!.trim()
+              : null,
+        ),
+      );
+      if (type == 'movie') {
+        list.add(
+          _EmptyFieldCheck(
+            id: 'director',
+            label: t.creator.director,
+            isEmpty: media.director?.trim().isEmpty ?? true,
+            // The provider returns the director in its author field.
+            getPreviewValue: (ext) => ext.author?.trim().isNotEmpty ?? false
+                ? ext.author!.trim()
+                : null,
+          ),
+        );
       }
     }
 
     // Release Date.
-    list.add(_EmptyFieldCheck(
-      id: 'releaseDate',
-      label: labels.release,
-      isEmpty: media.releaseDate == null && media.releaseYear == null,
-      getPreviewValue: (ext) =>
-          ext.releaseDate ?? (ext.releaseYear?.toString()),
-    ));
+    list.add(
+      _EmptyFieldCheck(
+        id: 'releaseDate',
+        label: labels.release,
+        isEmpty: media.releaseDate == null && media.releaseYear == null,
+        getPreviewValue: (ext) =>
+            ext.releaseDate ?? (ext.releaseYear?.toString()),
+      ),
+    );
 
     // End Date.
     if (type == 'tvshow' ||
         type == 'manga' ||
         (type == 'movie' && (media.isAnime ?? false))) {
-      list.add(_EmptyFieldCheck(
-        id: 'endDate',
-        label: labels.end,
-        isEmpty: media.endDate == null,
-        getPreviewValue: (ext) => ext.endDate,
-      ));
+      list.add(
+        _EmptyFieldCheck(
+          id: 'endDate',
+          label: labels.end,
+          isEmpty: media.endDate == null,
+          getPreviewValue: (ext) => ext.endDate,
+        ),
+      );
     }
 
     // Duration / Count.
     if (type == 'movie') {
-      list.add(_EmptyFieldCheck(
-        id: 'duration',
-        label: labels.duration,
-        isEmpty:
-            media.durationMinutes == null || media.durationMinutes! <= 0,
-        getPreviewValue: (ext) =>
-            ext.runtimeMinutes != null || ext.totalCount != null
-                ? labels.minutes(minutes: (ext.runtimeMinutes ?? ext.totalCount)!)
-                : null,
-      ));
+      list.add(
+        _EmptyFieldCheck(
+          id: 'duration',
+          label: labels.duration,
+          isEmpty: media.durationMinutes == null || media.durationMinutes! <= 0,
+          getPreviewValue: (ext) =>
+              ext.runtimeMinutes != null || ext.totalCount != null
+              ? labels.minutes(minutes: (ext.runtimeMinutes ?? ext.totalCount)!)
+              : null,
+        ),
+      );
     } else if (type == 'book') {
-      list.add(_EmptyFieldCheck(
-        id: 'totalPages',
-        label: labels.pageCount,
-        isEmpty: media.totalPages == null || media.totalPages! <= 0,
-        getPreviewValue: (ext) => ext.totalCount != null
-            ? labels.pages(count: ext.totalCount!)
-            : null,
-      ));
+      list.add(
+        _EmptyFieldCheck(
+          id: 'totalPages',
+          label: labels.pageCount,
+          isEmpty: media.totalPages == null || media.totalPages! <= 0,
+          getPreviewValue: (ext) => ext.totalCount != null
+              ? labels.pages(count: ext.totalCount!)
+              : null,
+        ),
+      );
     } else if (type == 'manga') {
-      list.add(_EmptyFieldCheck(
-        id: 'totalChapters',
-        label: labels.chapterCount,
-        isEmpty: media.totalChapters == null || media.totalChapters! <= 0,
-        getPreviewValue: (ext) =>
-            ext.chapters != null || ext.totalCount != null
-                ? labels.chapters(count: (ext.chapters ?? ext.totalCount)!)
-                : null,
-      ));
+      list.add(
+        _EmptyFieldCheck(
+          id: 'totalChapters',
+          label: labels.chapterCount,
+          isEmpty: media.totalChapters == null || media.totalChapters! <= 0,
+          getPreviewValue: (ext) =>
+              ext.chapters != null || ext.totalCount != null
+              ? labels.chapters(count: (ext.chapters ?? ext.totalCount)!)
+              : null,
+        ),
+      );
     }
 
     // Trailer.
-    list.add(_EmptyFieldCheck(
-      id: 'trailer',
-      label: t.detail.trailerTitle,
-      isEmpty: media.trailerVideoId?.trim().isEmpty ?? true,
-      getPreviewValue: (ext) => (ext.trailerVideoId?.trim().isNotEmpty ?? false)
-          ? labels.found
-          : null,
-    ));
+    list.add(
+      _EmptyFieldCheck(
+        id: 'trailer',
+        label: t.detail.trailerTitle,
+        isEmpty: media.trailerVideoId?.trim().isEmpty ?? true,
+        getPreviewValue: (ext) =>
+            (ext.trailerVideoId?.trim().isNotEmpty ?? false)
+            ? labels.found
+            : null,
+      ),
+    );
 
     // Cast.
     if (type == 'movie' || type == 'tvshow') {
-      list.add(_EmptyFieldCheck(
-        id: 'cast',
-        label: labels.cast,
-        isEmpty: media.cast == null || media.cast!.isEmpty,
-        getPreviewValue: (ext) => null,
-      ));
+      list.add(
+        _EmptyFieldCheck(
+          id: 'cast',
+          label: labels.cast,
+          isEmpty: media.cast == null || media.cast!.isEmpty,
+          getPreviewValue: (ext) => null,
+        ),
+      );
     }
 
     return list;
@@ -364,7 +392,9 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
     _previewToken = token;
     if (mounted) setState(() => _previewLoading = true);
 
-    final data = await ref.read(apiClientProvider).getExternalDetails(
+    final data = await ref
+        .read(apiClientProvider)
+        .getExternalDetails(
           media.type.wire,
           media.externalId ?? '',
           media.title,
@@ -404,8 +434,7 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(LucideIcons.sparkles,
-                        size: 16, color: _kAccentSoft),
+                    Icon(LucideIcons.sparkles, size: 16, color: _kAccentSoft),
                     const SizedBox(width: 8), // gap-2
                     Text(
                       t.detail.fillMissingTitle,
@@ -437,7 +466,8 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
             padding: const EdgeInsets.all(20), // p-5
             decoration: const BoxDecoration(
               border: Border(
-                  top: BorderSide(color: Color(0x14FFFFFF))), // /[0.08]
+                top: BorderSide(color: Color(0x14FFFFFF)),
+              ), // /[0.08]
             ),
             child: Row(
               children: [
@@ -483,7 +513,9 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
               child: Text(
                 t.detail.fillMissingSourcesFailed,
                 style: const TextStyle(
-                    fontSize: 12, color: _kRose300), // text-xs text-rose-300
+                  fontSize: 12,
+                  color: _kRose300,
+                ), // text-xs text-rose-300
               ),
             ),
 
@@ -493,7 +525,8 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
             padding: const EdgeInsets.all(20), // p-5
             decoration: const BoxDecoration(
               border: Border(
-                  top: BorderSide(color: Color(0x14FFFFFF))), // /[0.08]
+                top: BorderSide(color: Color(0x14FFFFFF)),
+              ), // /[0.08]
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
@@ -543,10 +576,13 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
                     final disabled = widget.busy || options.isEmpty;
                     return MouseRegion(
                       cursor: disabled
-                          ? SystemMouseCursors.wait // disabled:cursor-wait
+                          ? SystemMouseCursors
+                                .wait // disabled:cursor-wait
                           : SystemMouseCursors.click,
                       child: GestureDetector(
-                        onTap: disabled ? null : () => widget.onFill(selectedValue),
+                        onTap: disabled
+                            ? null
+                            : () => widget.onFill(selectedValue),
                         child: Opacity(
                           opacity: disabled ? 0.6 : 1, // disabled:opacity-60
                           child: Container(
@@ -554,10 +590,12 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
                             padding: const EdgeInsets.symmetric(horizontal: 18),
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              borderRadius:
-                                  BorderRadius.circular(8), // rounded-lg
+                              borderRadius: BorderRadius.circular(
+                                8,
+                              ), // rounded-lg
                               color: hovered && !disabled
-                                  ? th.accentHover // hover:bg-accent-hover
+                                  ? th
+                                        .accentHover // hover:bg-accent-hover
                                   : th.accent, // bg-accent
                             ),
                             child: Row(
@@ -568,8 +606,9 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
                                     width: 14,
                                     height: 14,
                                     child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white),
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
                                   ),
                                   const SizedBox(width: 8), // gap-2
                                 ],
@@ -600,8 +639,7 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
   }
 
   Widget _buildPreview(Translations t, TsundokuTheme th) {
-    final emptyFields =
-        _candidateFields.where((f) => f.isEmpty).toList();
+    final emptyFields = _candidateFields.where((f) => f.isEmpty).toList();
     final skeletonRows = (emptyFields.isEmpty ? 3 : emptyFields.length) < 4
         ? (emptyFields.isEmpty ? 3 : emptyFields.length)
         : 4;
@@ -610,8 +648,7 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
       width: double.infinity,
       padding: const EdgeInsets.all(20), // p-5
       decoration: const BoxDecoration(
-        border: Border(
-            top: BorderSide(color: Color(0x14FFFFFF))), // /[0.08]
+        border: Border(top: BorderSide(color: Color(0x14FFFFFF))), // /[0.08]
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -636,13 +673,17 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
                       width: 13,
                       height: 13,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: _kAccentSoft),
+                        strokeWidth: 2,
+                        color: _kAccentSoft,
+                      ),
                     ),
                     const SizedBox(width: 6), // gap-1.5
                     Text(
                       t.mediaDetailUi.fillMissing.checking,
                       style: TextStyle(
-                          fontSize: 12, color: th.textMuted), // text-muted
+                        fontSize: 12,
+                        color: th.textMuted,
+                      ), // text-muted
                     ),
                   ],
                 ),
@@ -665,18 +706,20 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
           ] else if (emptyFields.isEmpty)
             Container(
               margin: const EdgeInsets.only(top: 12),
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8), // rounded-lg
                 border: Border.all(
-                    color: _kEmerald400.withAlpha(51)), // border-emerald-500/20
+                  color: _kEmerald400.withAlpha(51),
+                ), // border-emerald-500/20
                 color: _kEmerald400.withAlpha(26), // bg-emerald-500/10
               ),
               child: Text(
                 t.mediaDetailUi.fillMissing.allFilled,
                 style: const TextStyle(
-                    fontSize: 12, color: _kEmerald300), // text-emerald-300
+                  fontSize: 12,
+                  color: _kEmerald300,
+                ), // text-emerald-300
               ),
             )
           else ...[
@@ -723,8 +766,10 @@ class _PreviewRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasValue = value != null;
     return Container(
-      padding:
-          const EdgeInsets.symmetric(horizontal: 10, vertical: 6), // px-2.5 py-1.5
+      padding: const EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: 6,
+      ), // px-2.5 py-1.5
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8), // rounded-lg
         border: Border.all(
@@ -746,9 +791,10 @@ class _PreviewRow extends StatelessWidget {
                   const Text(
                     '✓',
                     style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: _kEmerald400), // text-emerald-400
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: _kEmerald400,
+                    ), // text-emerald-400
                   ),
                   const SizedBox(width: 8), // gap-2
                   Flexible(
@@ -767,7 +813,9 @@ class _PreviewRow extends StatelessWidget {
                             text: ' — $value',
                             style: TextStyle(
                               fontSize: 12,
-                              color: _kEmerald300.withAlpha(204), // text-emerald-300/80
+                              color: _kEmerald300.withAlpha(
+                                204,
+                              ), // text-emerald-300/80
                             ),
                           ),
                         ],
@@ -777,10 +825,13 @@ class _PreviewRow extends StatelessWidget {
                     ),
                   ),
                 ] else ...[
-                  Text('—',
-                      style: TextStyle(
-                          fontSize: 12,
-                          color: TsundokuTheme.of(context).textMuted)),
+                  Text(
+                    '—',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: TsundokuTheme.of(context).textMuted,
+                    ),
+                  ),
                   const SizedBox(width: 8), // gap-2
                   Flexible(
                     child: Text.rich(
@@ -794,10 +845,12 @@ class _PreviewRow extends StatelessWidget {
                             ),
                           ),
                           TextSpan(
-                            text: ' — ${t.mediaDetailUi.fillMissing.noSourceData}',
+                            text:
+                                ' — ${t.mediaDetailUi.fillMissing.noSourceData}',
                             style: TextStyle(
                               fontSize: 11, // text-[11px]
-                              color: TsundokuTheme.of(context).textMuted, // text-muted
+                              color: TsundokuTheme.of(context)
+                                  .textMuted, // text-muted
                             ),
                           ),
                         ],
@@ -813,12 +866,14 @@ class _PreviewRow extends StatelessWidget {
           if (hasValue) ...[
             const SizedBox(width: 8), // gap-2
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 6, vertical: 2), // px-1.5 py-0.5
+              padding: const EdgeInsets.symmetric(
+                horizontal: 6,
+                vertical: 2,
+              ), // px-1.5 py-0.5
               decoration: BoxDecoration(
                 border: Border.all(
-                    color: _kEmerald400
-                        .withAlpha(77)), // border-emerald-500/30
+                  color: _kEmerald400.withAlpha(77),
+                ), // border-emerald-500/30
                 color: _kEmerald400.withAlpha(51), // bg-emerald-500/20
                 borderRadius: BorderRadius.circular(4), // rounded
               ),
@@ -837,7 +892,6 @@ class _PreviewRow extends StatelessWidget {
     );
   }
 }
-
 
 class _Hover extends StatefulWidget {
   final Widget Function(BuildContext context, bool hovered) builder;

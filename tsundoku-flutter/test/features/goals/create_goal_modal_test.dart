@@ -84,11 +84,60 @@ void main() {
     expect(find.text('Новая цель'), findsNothing);
   });
 
-  testWidgets('вкладка шаблонов: выбор шаблона вызывает createGoal и закрывает модалку',
-      (tester) async {
+  testWidgets(
+    'вкладка шаблонов: выбор шаблона вызывает createGoal и закрывает модалку',
+    (tester) async {
+      CreateGoalPayload? submittedPayload;
+      bool closed = false;
+      GoalDto? createdGoal;
+
+      final api = _StubGoalApi(
+        onCreateGoal: (payload) async {
+          submittedPayload = payload;
+          return _dummyGoal(title: payload.title, year: payload.year);
+        },
+      );
+
+      await pumpModal(
+        tester,
+        api: api,
+        year: 2026,
+        onClose: () => closed = true,
+        onCreated: (g) => createdGoal = g,
+      );
+
+      expect(find.text('Новая цель'), findsOneWidget);
+      expect(find.text('Быстрые шаблоны'), findsOneWidget);
+      expect(find.text('Своя цель'), findsOneWidget);
+
+      // Доступны 4 шаблона
+      expect(find.text('Прочитать 15 книг'), findsOneWidget);
+      expect(find.text('Пройти 10 игр'), findsOneWidget);
+      expect(find.text('Посмотреть 30 аниме'), findsOneWidget);
+      expect(
+        find.text('Ретро-марафон: 5 фильмов до 2000 года'),
+        findsOneWidget,
+      );
+
+      // Тапаем по первому шаблону (Прочитать 15 книг)
+      await tester.tap(find.text('Прочитать 15 книг'));
+      await tester.pumpAndSettle();
+
+      expect(submittedPayload, isNotNull);
+      expect(submittedPayload!.title, 'Прочитать 15 книг 2026');
+      expect(submittedPayload!.targetCount, 15);
+      expect(submittedPayload!.category, 'book');
+      expect(submittedPayload!.icon, 'book');
+      expect(closed, isTrue);
+      expect(createdGoal, isNotNull);
+    },
+  );
+
+  testWidgets('вкладка своя цель: заполнение формы и отправка цели', (
+    tester,
+  ) async {
     CreateGoalPayload? submittedPayload;
     bool closed = false;
-    GoalDto? createdGoal;
 
     final api = _StubGoalApi(
       onCreateGoal: (payload) async {
@@ -97,55 +146,7 @@ void main() {
       },
     );
 
-    await pumpModal(
-      tester,
-      api: api,
-      year: 2026,
-      onClose: () => closed = true,
-      onCreated: (g) => createdGoal = g,
-    );
-
-    expect(find.text('Новая цель'), findsOneWidget);
-    expect(find.text('Быстрые шаблоны'), findsOneWidget);
-    expect(find.text('Своя цель'), findsOneWidget);
-
-    // Доступны 4 шаблона
-    expect(find.text('Прочитать 15 книг'), findsOneWidget);
-    expect(find.text('Пройти 10 игр'), findsOneWidget);
-    expect(find.text('Посмотреть 30 аниме'), findsOneWidget);
-    expect(find.text('Ретро-марафон: 5 фильмов до 2000 года'), findsOneWidget);
-
-    // Тапаем по первому шаблону (Прочитать 15 книг)
-    await tester.tap(find.text('Прочитать 15 книг'));
-    await tester.pumpAndSettle();
-
-    expect(submittedPayload, isNotNull);
-    expect(submittedPayload!.title, 'Прочитать 15 книг 2026');
-    expect(submittedPayload!.targetCount, 15);
-    expect(submittedPayload!.category, 'book');
-    expect(submittedPayload!.icon, 'book');
-    expect(closed, isTrue);
-    expect(createdGoal, isNotNull);
-  });
-
-  testWidgets('вкладка своя цель: заполнение формы и отправка цели',
-      (tester) async {
-    CreateGoalPayload? submittedPayload;
-    bool closed = false;
-
-    final api = _StubGoalApi(
-      onCreateGoal: (payload) async {
-        submittedPayload = payload;
-        return _dummyGoal(title: payload.title, year: payload.year);
-      },
-    );
-
-    await pumpModal(
-      tester,
-      api: api,
-      year: 2026,
-      onClose: () => closed = true,
-    );
+    await pumpModal(tester, api: api, year: 2026, onClose: () => closed = true);
 
     // Переключаемся на вкладку «Своя цель»
     await tester.tap(find.text('Своя цель'));
@@ -157,7 +158,10 @@ void main() {
     expect(find.text('Категория'), findsOneWidget);
 
     // Вводим название цели
-    await tester.enterText(find.byType(TextField).at(0), 'Марафон визуальных новелл');
+    await tester.enterText(
+      find.byType(TextField).at(0),
+      'Марафон визуальных новелл',
+    );
     await tester.pumpAndSettle();
 
     // Тапаем «Создать цель»
@@ -171,8 +175,9 @@ void main() {
     expect(closed, isTrue);
   });
 
-  testWidgets('ошибка создания цели: отображается сообщение об ошибке',
-      (tester) async {
+  testWidgets('ошибка создания цели: отображается сообщение об ошибке', (
+    tester,
+  ) async {
     final api = _StubGoalApi(
       onCreateGoal: (_) async => Future.error(Exception('Ошибка сервера')),
     );

@@ -6,23 +6,21 @@ import 'package:tsundoku_flutter/features/edit-media/module_card.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 
 void main() {
-  Future<void> pumpCard(
-    WidgetTester tester, {
-    required Widget card,
-  }) async {
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: Center(child: card),
+  Future<void> pumpCard(WidgetTester tester, {required Widget card}) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(child: Center(child: card)),
         ),
       ),
-    ));
+    );
     await tester.pump(const Duration(milliseconds: 50));
   }
 
-  testWidgets('обычный режим: иконка-плитка, uppercase-тайтл, чип count',
-      (tester) async {
+  testWidgets('обычный режим: иконка-плитка, uppercase-тайтл, чип count', (
+    tester,
+  ) async {
     await pumpCard(
       tester,
       card: const ModuleCard(

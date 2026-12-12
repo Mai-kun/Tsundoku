@@ -26,10 +26,10 @@ import 'package:tsundoku_flutter/widgets/stats/tracker_badges.dart';
 
 enum _StatsTab { summary, taste }
 
-final _statsSwrProvider =
-    Provider<SwrCache<AdvancedStats>>((_) => SwrCache());
-final _tasteProfileSwrProvider =
-    Provider<SwrCache<TasteProfile>>((_) => SwrCache());
+final _statsSwrProvider = Provider<SwrCache<AdvancedStats>>((_) => SwrCache());
+final _tasteProfileSwrProvider = Provider<SwrCache<TasteProfile>>(
+  (_) => SwrCache(),
+);
 
 /// Displays the library summary and taste profile.
 class StatsView extends ConsumerStatefulWidget {
@@ -91,10 +91,12 @@ class _StatsViewState extends ConsumerState<StatsView> {
     final cachedStats = _statsByScope[scope] ?? statsCache.peek(scope);
     final cachedProfile = _profileByScope[scope] ?? profileCache.peek(scope);
     final freshKey = '$scope|${widget.refreshKey}';
-    final skipStatsFetch = !forceRefresh &&
+    final skipStatsFetch =
+        !forceRefresh &&
         cachedStats != null &&
         _loadedStatsKeys.contains(freshKey);
-    final skipProfileFetch = !forceRefresh &&
+    final skipProfileFetch =
+        !forceRefresh &&
         cachedProfile != null &&
         _loadedProfileKeys.contains(freshKey);
 
@@ -113,43 +115,57 @@ class _StatsViewState extends ConsumerState<StatsView> {
 
     final futures = <Future<void>>[];
     if (!skipStatsFetch) {
-      futures.add(api.getAdvancedStats(scope: scope).then((v) {
-        if (sequence != _requestSequence || !mounted) return;
-        _statsByScope[scope] = v;
-        _loadedStatsKeys.add(freshKey);
-        statsCache.set(scope, v);
-        setState(() {
-          _stats = v;
-          _loadError = null;
-          _loadingStats = false;
-        });
-      }, onError: (Object e) {
-        if (sequence != _requestSequence || !mounted) return;
-        setState(() {
-          if (_stats == null) _loadError = e;
-          _loadingStats = false;
-        });
-      }));
+      futures.add(
+        api
+            .getAdvancedStats(scope: scope)
+            .then(
+              (v) {
+                if (sequence != _requestSequence || !mounted) return;
+                _statsByScope[scope] = v;
+                _loadedStatsKeys.add(freshKey);
+                statsCache.set(scope, v);
+                setState(() {
+                  _stats = v;
+                  _loadError = null;
+                  _loadingStats = false;
+                });
+              },
+              onError: (Object e) {
+                if (sequence != _requestSequence || !mounted) return;
+                setState(() {
+                  if (_stats == null) _loadError = e;
+                  _loadingStats = false;
+                });
+              },
+            ),
+      );
     }
 
     if (!skipProfileFetch) {
-      futures.add(api.getTasteProfile(scope: scope).then((v) {
-        if (sequence != _requestSequence || !mounted) return;
-        _profileByScope[scope] = v;
-        _loadedProfileKeys.add(freshKey);
-        profileCache.set(scope, v);
-        setState(() {
-          _profile = v;
-          _profileError = null;
-          _loadingProfile = false;
-        });
-      }, onError: (Object e) {
-        if (sequence != _requestSequence || !mounted) return;
-        setState(() {
-          if (_profile == null) _profileError = e;
-          _loadingProfile = false;
-        });
-      }));
+      futures.add(
+        api
+            .getTasteProfile(scope: scope)
+            .then(
+              (v) {
+                if (sequence != _requestSequence || !mounted) return;
+                _profileByScope[scope] = v;
+                _loadedProfileKeys.add(freshKey);
+                profileCache.set(scope, v);
+                setState(() {
+                  _profile = v;
+                  _profileError = null;
+                  _loadingProfile = false;
+                });
+              },
+              onError: (Object e) {
+                if (sequence != _requestSequence || !mounted) return;
+                setState(() {
+                  if (_profile == null) _profileError = e;
+                  _loadingProfile = false;
+                });
+              },
+            ),
+      );
     }
 
     await Future.wait(futures);
@@ -182,122 +198,119 @@ class _StatsViewState extends ConsumerState<StatsView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final isSm = constraints.maxWidth >= 640; // sm:flex-row
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final isSm = constraints.maxWidth >= 640; // sm:flex-row
 
-                  final tabList = TsundokuSegmentedControl<_StatsTab>(
-                    value: _activeTab,
-                    equalWidth: true,
-                    expand: !isSm,
-                    itemHeight: 36,
-                    options: [
-                      SegmentedOption(
-                        value: _StatsTab.summary,
-                        label: t.stats.tabSummary,
-                        icon: LucideIcons.barChart3,
-                      ),
-                      SegmentedOption(
-                        value: _StatsTab.taste,
-                        label: t.stats.tabTaste,
-                        icon: LucideIcons.sparkles,
-                      ),
-                    ],
-                    onChanged: (val) => setState(() {
-                      _activeTab = val;
-                      if (val == _StatsTab.taste) _tasteMounted = true;
-                    }),
-                  );
-
-                  final scopeRadios = TsundokuSegmentedControl<String>(
-                    value: currentScope,
-                    equalWidth: true,
-                    expand: !isSm,
-                    itemHeight: 36,
-                    options: [
-                      SegmentedOption(
-                        value: 'completed',
-                        label: t.stats.scopeCompleted,
-                      ),
-                      SegmentedOption(
-                        value: 'all',
-                        label: t.stats.scopeAll,
-                      ),
-                    ],
-                    activeColor: currentScope == 'completed'
-                        ? const Color(0x33228B57) // var(--success) #228b57
-                        : const Color(0x33F59E0B), // amber-500/20
-                    activeTextColor: currentScope == 'completed'
-                        ? const Color(0xFF6EE7B7) // emerald-300
-                        : const Color(0xFFFCD34D), // amber-300
-                    onChanged: (val) => _setScope(val),
-                  );
-
-                  if (isSm) {
-                    return Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [tabList, scopeRadios],
-                    );
-                  } else {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        tabList,
-                        const SizedBox(height: 12),
-                        scopeRadios,
-                      ],
-                    );
-                  }
-                },
-              ),
-              const SizedBox(height: 16), // space-y-6 (incl. 8px progress slot)
-              SizedBox(
-                height: 8,
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: (_activeTab == _StatsTab.summary
-                          ? (_loadingStats && _stats != null)
-                          : (_loadingProfile && _profile != null))
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(999),
-                          child: LinearProgressIndicator(
-                            minHeight: 2,
-                            color: theme.accent,
-                            backgroundColor: Colors.white.withAlpha(16),
-                          ),
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ),
-
-              // Mount the taste profile on its first visit and retain it offstage for instant tab switching.
-              TickerMode(
-                enabled: _activeTab == _StatsTab.summary,
-                child: Offstage(
-                  offstage: _activeTab != _StatsTab.summary,
-                  child: RepaintBoundary(
-                    child: _buildSummaryBody(t, locale, theme),
-                  ),
-                ),
-              ),
-              if (_tasteMounted || _activeTab == _StatsTab.taste)
-                TickerMode(
-                  enabled: _activeTab == _StatsTab.taste,
-                  child: Offstage(
-                    offstage: _activeTab != _StatsTab.taste,
-                    child: RepaintBoundary(
-                      child: _buildTasteBody(t, locale, theme),
+                final tabList = TsundokuSegmentedControl<_StatsTab>(
+                  value: _activeTab,
+                  equalWidth: true,
+                  expand: !isSm,
+                  itemHeight: 36,
+                  options: [
+                    SegmentedOption(
+                      value: _StatsTab.summary,
+                      label: t.stats.tabSummary,
+                      icon: LucideIcons.barChart3,
                     ),
+                    SegmentedOption(
+                      value: _StatsTab.taste,
+                      label: t.stats.tabTaste,
+                      icon: LucideIcons.sparkles,
+                    ),
+                  ],
+                  onChanged: (val) => setState(() {
+                    _activeTab = val;
+                    if (val == _StatsTab.taste) _tasteMounted = true;
+                  }),
+                );
+
+                final scopeRadios = TsundokuSegmentedControl<String>(
+                  value: currentScope,
+                  equalWidth: true,
+                  expand: !isSm,
+                  itemHeight: 36,
+                  options: [
+                    SegmentedOption(
+                      value: 'completed',
+                      label: t.stats.scopeCompleted,
+                    ),
+                    SegmentedOption(value: 'all', label: t.stats.scopeAll),
+                  ],
+                  activeColor: currentScope == 'completed'
+                      ? const Color(0x33228B57) // var(--success) #228b57
+                      : const Color(0x33F59E0B), // amber-500/20
+                  activeTextColor: currentScope == 'completed'
+                      ? const Color(0xFF6EE7B7) // emerald-300
+                      : const Color(0xFFFCD34D), // amber-300
+                  onChanged: (val) => _setScope(val),
+                );
+
+                if (isSm) {
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [tabList, scopeRadios],
+                  );
+                } else {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      tabList,
+                      const SizedBox(height: 12),
+                      scopeRadios,
+                    ],
+                  );
+                }
+              },
+            ),
+            const SizedBox(height: 16), // space-y-6 (incl. 8px progress slot)
+            SizedBox(
+              height: 8,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child:
+                    (_activeTab == _StatsTab.summary
+                        ? (_loadingStats && _stats != null)
+                        : (_loadingProfile && _profile != null))
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          minHeight: 2,
+                          color: theme.accent,
+                          backgroundColor: Colors.white.withAlpha(16),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ),
+
+            // Mount the taste profile on its first visit and retain it offstage for instant tab switching.
+            TickerMode(
+              enabled: _activeTab == _StatsTab.summary,
+              child: Offstage(
+                offstage: _activeTab != _StatsTab.summary,
+                child: RepaintBoundary(
+                  child: _buildSummaryBody(t, locale, theme),
+                ),
+              ),
+            ),
+            if (_tasteMounted || _activeTab == _StatsTab.taste)
+              TickerMode(
+                enabled: _activeTab == _StatsTab.taste,
+                child: Offstage(
+                  offstage: _activeTab != _StatsTab.taste,
+                  child: RepaintBoundary(
+                    child: _buildTasteBody(t, locale, theme),
                   ),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
-      );
+      ),
+    );
   }
 
-  Widget _buildSummaryBody(
-      Translations t, Locale locale, TsundokuTheme theme) {
+  Widget _buildSummaryBody(Translations t, Locale locale, TsundokuTheme theme) {
     if (_loadingStats && _stats == null) {
       return const _StatsSkeleton();
     }
@@ -320,8 +333,7 @@ class _StatsViewState extends ConsumerState<StatsView> {
           builder: (context, constraints) {
             final isLg = constraints.maxWidth >= 1024; // lg:grid-cols-12
             if (isLg) {
-              final donutInnerWidth =
-                  (constraints.maxWidth - 24) * 7 / 12 - 40;
+              final donutInnerWidth = (constraints.maxWidth - 24) * 7 / 12 - 40;
               return IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -331,9 +343,7 @@ class _StatsViewState extends ConsumerState<StatsView> {
                       child: Container(
                         decoration: BoxDecoration(
                           color: const Color(0xFF151A26),
-                          border: Border.all(
-                            color: Colors.white.withAlpha(13),
-                          ),
+                          border: Border.all(color: Colors.white.withAlpha(13)),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         padding: const EdgeInsets.all(20),
@@ -351,9 +361,7 @@ class _StatsViewState extends ConsumerState<StatsView> {
                       child: Container(
                         decoration: BoxDecoration(
                           color: const Color(0xFF151A26),
-                          border: Border.all(
-                            color: Colors.white.withAlpha(13),
-                          ),
+                          border: Border.all(color: Colors.white.withAlpha(13)),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         padding: const EdgeInsets.all(20),
@@ -369,9 +377,7 @@ class _StatsViewState extends ConsumerState<StatsView> {
                   Container(
                     decoration: BoxDecoration(
                       color: const Color(0xFF151A26),
-                      border: Border.all(
-                        color: Colors.white.withAlpha(13),
-                      ),
+                      border: Border.all(color: Colors.white.withAlpha(13)),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     padding: const EdgeInsets.all(20),
@@ -381,9 +387,7 @@ class _StatsViewState extends ConsumerState<StatsView> {
                   Container(
                     decoration: BoxDecoration(
                       color: const Color(0xFF151A26),
-                      border: Border.all(
-                        color: Colors.white.withAlpha(13),
-                      ),
+                      border: Border.all(color: Colors.white.withAlpha(13)),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     padding: const EdgeInsets.all(20),
@@ -400,9 +404,7 @@ class _StatsViewState extends ConsumerState<StatsView> {
         ),
         const SizedBox(height: 24),
         RepaintBoundary(
-          child: ActivityHeatmap(
-            dailyActivity: _stats!.dailyActivity,
-          ),
+          child: ActivityHeatmap(dailyActivity: _stats!.dailyActivity),
         ),
         const SizedBox(height: 24),
         RepaintBoundary(
@@ -512,7 +514,9 @@ class _ErrorBox extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: const Color(0x0DF43F5E), // bg-rose-500/5
-        border: Border.all(color: const Color(0x1AF43F5E)), // border-rose-500/10
+        border: Border.all(
+          color: const Color(0x1AF43F5E),
+        ), // border-rose-500/10
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -534,13 +538,18 @@ class _ErrorBox extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
               onTap: onRetry,
               child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(LucideIcons.refreshCw,
-                        size: 15, color: Colors.white),
+                    const Icon(
+                      LucideIcons.refreshCw,
+                      size: 15,
+                      color: Colors.white,
+                    ),
                     const SizedBox(width: 8),
                     Text(
                       retryLabel,

@@ -160,8 +160,9 @@ class _DivergenceItemCard extends StatelessWidget {
 
   static String _formatDelta(double delta) {
     final prefix = delta >= 0 ? '+' : '';
-    final val =
-        delta % 1 == 0 ? delta.toInt().toString() : delta.toStringAsFixed(1);
+    final val = delta % 1 == 0
+        ? delta.toInt().toString()
+        : delta.toStringAsFixed(1);
     return '$prefix$val';
   }
 
@@ -175,13 +176,15 @@ class _DivergenceItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final headerText =
-        isGem ? t.stats.taste.hiddenGem : t.stats.taste.disappointment;
+    final headerText = isGem
+        ? t.stats.taste.hiddenGem
+        : t.stats.taste.disappointment;
     final hintText = isGem
         ? t.stats.taste.hiddenGemHint
         : t.stats.taste.disappointmentHint;
-    final headerColor =
-        isGem ? const Color(0xFF6EE7B7) : const Color(0xFFFDA4AF); // emerald-300 / rose-300
+    final headerColor = isGem
+        ? const Color(0xFF6EE7B7)
+        : const Color(0xFFFDA4AF); // emerald-300 / rose-300
     final borderColor = isGem
         ? const Color(0x3310B981) // border-emerald-500/20
         : const Color(0x33F43F5E); // border-rose-500/20
@@ -248,7 +251,8 @@ class _DivergenceItemCard extends StatelessWidget {
                       children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(6), // rounded-md
-                          child: item.coverUrl != null && item.coverUrl!.isNotEmpty
+                          child:
+                              item.coverUrl != null && item.coverUrl!.isNotEmpty
                               ? TsundokuImage(
                                   imageUrl: item.coverUrl!,
                                   width: 56, // w-14
@@ -257,12 +261,16 @@ class _DivergenceItemCard extends StatelessWidget {
                                   errorWidget: Container(
                                     width: 56,
                                     height: 80,
-                                    color: Colors.white.withAlpha(13), // bg-white/5
+                                    color: Colors.white.withAlpha(
+                                      13,
+                                    ), // bg-white/5
                                     alignment: Alignment.center,
                                     child: const Icon(
                                       LucideIcons.image,
                                       size: 20,
-                                      color: Color(0xFF64748B), // text-slate-500
+                                      color: Color(
+                                        0xFF64748B,
+                                      ), // text-slate-500
                                     ),
                                   ),
                                 )
@@ -315,14 +323,18 @@ class _DivergenceItemCard extends StatelessWidget {
                                           style: const TextStyle(
                                             fontSize: 12, // text-xs
                                             fontWeight: FontWeight.bold,
-                                            color: Color(0xFFFCD34D), // text-amber-300
+                                            color: Color(
+                                              0xFFFCD34D,
+                                            ), // text-amber-300
                                           ),
                                         ),
                                         Text(
                                           t.stats.taste.comparisonDivider,
                                           style: const TextStyle(
                                             fontSize: 12,
-                                            color: Color(0xFF64748B), // text-slate-500
+                                            color: Color(
+                                              0xFF64748B,
+                                            ), // text-slate-500
                                           ),
                                         ),
                                         Text(
@@ -330,7 +342,9 @@ class _DivergenceItemCard extends StatelessWidget {
                                           style: const TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w500,
-                                            color: Color(0xFFCBD5E1), // text-slate-300
+                                            color: Color(
+                                              0xFFCBD5E1,
+                                            ), // text-slate-300
                                           ),
                                         ),
                                       ]
@@ -340,14 +354,18 @@ class _DivergenceItemCard extends StatelessWidget {
                                           style: const TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.bold,
-                                            color: Color(0xFFCBD5E1), // text-slate-300
+                                            color: Color(
+                                              0xFFCBD5E1,
+                                            ), // text-slate-300
                                           ),
                                         ),
                                         Text(
                                           t.stats.taste.comparisonDivider,
                                           style: const TextStyle(
                                             fontSize: 12,
-                                            color: Color(0xFF64748B), // text-slate-500
+                                            color: Color(
+                                              0xFF64748B,
+                                            ), // text-slate-500
                                           ),
                                         ),
                                         Text(
@@ -355,7 +373,9 @@ class _DivergenceItemCard extends StatelessWidget {
                                           style: const TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w500,
-                                            color: Color(0xFFFDA4AF), // text-rose-300
+                                            color: Color(
+                                              0xFFFDA4AF,
+                                            ), // text-rose-300
                                           ),
                                         ),
                                       ],
@@ -387,7 +407,9 @@ class _DivergenceItemCard extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: deltaBg,
                         border: Border.all(color: deltaBorder),
-                        borderRadius: BorderRadius.circular(9999), // rounded-full
+                        borderRadius: BorderRadius.circular(
+                          9999,
+                        ), // rounded-full
                       ),
                       child: Text(
                         _formatDelta(item.delta),

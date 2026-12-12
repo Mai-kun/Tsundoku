@@ -19,8 +19,8 @@ import 'package:tsundoku_flutter/widgets/layout/toast_container.dart';
 
 BacklogDeadlineDto _sampleDeadline() {
   final now = DateTime.now();
-  final deadlineDate =
-      DateFormat('yyyy-MM-dd').format(now.add(const Duration(days: 5)));
+  final deadlineDate = DateFormat('yyyy-MM-dd')
+      .format(now.add(const Duration(days: 5)));
   return BacklogDeadlineDto(
     mediaId: 'm-backlog-1',
     title: 'Sousou no Frieren S2',
@@ -41,8 +41,8 @@ BacklogDeadlineDto _sampleDeadline() {
 CalendarScheduleDto _sampleSchedule() {
   final now = DateTime.now();
   final todayStr = DateFormat('yyyy-MM-dd').format(now);
-  final tomorrowStr =
-      DateFormat('yyyy-MM-dd').format(now.add(const Duration(days: 1)));
+  final tomorrowStr = DateFormat('yyyy-MM-dd')
+      .format(now.add(const Duration(days: 1)));
 
   return CalendarScheduleDto(
     from: todayStr,
@@ -116,7 +116,7 @@ CalendarScheduleDto _sampleSchedule() {
 
 class _StubCalendarApi extends TsundokuApi {
   final Future<CalendarScheduleDto> Function(String? from, String? to)?
-      onGetCalendar;
+  onGetCalendar;
   final Future<List<BacklogDeadlineDto>> Function()? onGetBacklogDeadlines;
   final Future<MediaDetail> Function(String mediaId)? onTriggerAutoRefresh;
   final Future<Uint8List> Function()? onExportCalendarIcs;
@@ -129,15 +129,19 @@ class _StubCalendarApi extends TsundokuApi {
   }) : super(Dio());
 
   @override
-  Future<CalendarScheduleDto> getCalendar(
-      {String? from, String? to, CancelToken? cancelToken}) {
+  Future<CalendarScheduleDto> getCalendar({
+    String? from,
+    String? to,
+    CancelToken? cancelToken,
+  }) {
     if (onGetCalendar != null) return onGetCalendar!(from, to);
     return Future.value(_sampleSchedule());
   }
 
   @override
-  Future<List<BacklogDeadlineDto>> getBacklogDeadlines(
-      {CancelToken? cancelToken}) {
+  Future<List<BacklogDeadlineDto>> getBacklogDeadlines({
+    CancelToken? cancelToken,
+  }) {
     if (onGetBacklogDeadlines != null) return onGetBacklogDeadlines!();
     return Future.value([_sampleDeadline()]);
   }
@@ -145,15 +149,17 @@ class _StubCalendarApi extends TsundokuApi {
   @override
   Future<MediaDetail> triggerAutoRefresh(String mediaId) {
     if (onTriggerAutoRefresh != null) return onTriggerAutoRefresh!(mediaId);
-    return Future.value(MediaDetail.fromJson(<String, dynamic>{
-      'id': mediaId,
-      'title': 'Refreshed Item',
-      'type': 'tvshow',
-      'status': 1,
-      'source': 'manual',
-      'createdAt': '2024-01-01T00:00:00Z',
-      'updatedAt': '2024-01-01T00:00:00Z',
-    }));
+    return Future.value(
+      MediaDetail.fromJson(<String, dynamic>{
+        'id': mediaId,
+        'title': 'Refreshed Item',
+        'type': 'tvshow',
+        'status': 1,
+        'source': 'manual',
+        'createdAt': '2024-01-01T00:00:00Z',
+        'updatedAt': '2024-01-01T00:00:00Z',
+      }),
+    );
   }
 
   @override
@@ -202,27 +208,31 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  testWidgets('reloads a mounted calendar after its schedule is invalidated',
-      (tester) async {
+  testWidgets('reloads a mounted calendar after its schedule is invalidated', (
+    tester,
+  ) async {
     var checksEnabled = true;
     final sample = _sampleSchedule();
-    final api = _StubCalendarApi(onGetCalendar: (_, _) async {
-      return CalendarScheduleDto(
-        from: sample.from,
-        to: sample.to,
-        days: [
-          for (final day in sample.days)
-            CalendarDayDto(
-              date: day.date,
-              items: [
-                for (final item in day.items)
-                  if (checksEnabled || item.kind != CalendarEventKind.autoRefresh)
-                    item,
-              ],
-            ),
-        ],
-      );
-    });
+    final api = _StubCalendarApi(
+      onGetCalendar: (_, _) async {
+        return CalendarScheduleDto(
+          from: sample.from,
+          to: sample.to,
+          days: [
+            for (final day in sample.days)
+              CalendarDayDto(
+                date: day.date,
+                items: [
+                  for (final item in day.items)
+                    if (checksEnabled ||
+                        item.kind != CalendarEventKind.autoRefresh)
+                      item,
+                ],
+              ),
+          ],
+        );
+      },
+    );
     await _pumpCalendarView(tester, api: api);
     expect(find.text('One Piece'), findsOneWidget);
     expect(find.text('Elden Ring DLC'), findsOneWidget);
@@ -235,69 +245,64 @@ void main() {
     expect(find.text('Elden Ring DLC'), findsOneWidget);
   });
 
-  testWidgets('renders backlog deadlines section and calls onOpenMedia on tap',
-      (tester) async {
-    String? openedMediaId;
-    await _pumpCalendarView(
-      tester,
-      onOpenMedia: (id) => openedMediaId = id,
-    );
+  testWidgets(
+    'renders backlog deadlines section and calls onOpenMedia on tap',
+    (tester) async {
+      String? openedMediaId;
+      await _pumpCalendarView(tester, onOpenMedia: (id) => openedMediaId = id);
 
-    expect(find.text('Sousou no Frieren S2'), findsOneWidget);
-    expect(find.textContaining('Осталось 3 эп.'), findsOneWidget);
-    expect(find.textContaining('Через 5 дн.'), findsOneWidget);
+      expect(find.text('Sousou no Frieren S2'), findsOneWidget);
+      expect(find.textContaining('Осталось 3 эп.'), findsOneWidget);
+      expect(find.textContaining('Через 5 дн.'), findsOneWidget);
 
-    await tester.tap(find.text('Sousou no Frieren S2'));
-    await tester.pumpAndSettle();
-    expect(openedMediaId, 'm-backlog-1');
-  });
+      await tester.tap(find.text('Sousou no Frieren S2'));
+      await tester.pumpAndSettle();
+      expect(openedMediaId, 'm-backlog-1');
+    },
+  );
 
   testWidgets(
-      'backlog deadlines deduplicate multiple steps for the same mediaId',
-      (tester) async {
-    final now = DateTime.now();
-    BacklogDeadlineDto step(int ep, int days) => BacklogDeadlineDto(
-          mediaId: 'noragami-1',
-          title: 'Бездомный бог',
-          type: 'tvshow',
-          coverUrl: null,
-          kind: CalendarEventKind.airDate,
-          deadlineDate:
-              DateFormat('yyyy-MM-dd').format(now.add(Duration(days: days))),
-          daysLeft: days,
-          episodeNumber: ep,
-          seasonNumber: 1,
-          behindCount: 2,
-          blockerTitle: null,
-          blockerProgress: null,
-          blockerTotalCount: null,
-        );
+    'backlog deadlines deduplicate multiple steps for the same mediaId',
+    (tester) async {
+      final now = DateTime.now();
+      BacklogDeadlineDto step(int ep, int days) => BacklogDeadlineDto(
+        mediaId: 'noragami-1',
+        title: 'Бездомный бог',
+        type: 'tvshow',
+        coverUrl: null,
+        kind: CalendarEventKind.airDate,
+        deadlineDate: DateFormat('yyyy-MM-dd')
+            .format(now.add(Duration(days: days))),
+        daysLeft: days,
+        episodeNumber: ep,
+        seasonNumber: 1,
+        behindCount: 2,
+        blockerTitle: null,
+        blockerProgress: null,
+        blockerTotalCount: null,
+      );
 
-    final api = _StubCalendarApi(
-      onGetBacklogDeadlines: () => Future.value([
-        step(5, 6),
-        step(4, 3),
-        step(6, 9),
-      ]),
-    );
+      final api = _StubCalendarApi(
+        onGetBacklogDeadlines: () =>
+            Future.value([step(5, 6), step(4, 3), step(6, 9)]),
+      );
 
-    await _pumpCalendarView(tester, api: api);
+      await _pumpCalendarView(tester, api: api);
 
-    // Строго 1 карточка и только ближайший шаг (S1E4 Через 3 дн.)
-    expect(find.text('Бездомный бог'), findsOneWidget);
-    expect(find.text('Через 3 дн.'), findsOneWidget);
-    expect(find.text('Через 6 дн.'), findsNothing);
-    expect(find.text('Через 9 дн.'), findsNothing);
-    expect(find.text('1'), findsWidgets);
-  });
+      // Строго 1 карточка и только ближайший шаг (S1E4 Через 3 дн.)
+      expect(find.text('Бездомный бог'), findsOneWidget);
+      expect(find.text('Через 3 дн.'), findsOneWidget);
+      expect(find.text('Через 6 дн.'), findsNothing);
+      expect(find.text('Через 9 дн.'), findsNothing);
+      expect(find.text('1'), findsWidgets);
+    },
+  );
 
-  testWidgets('renders feed mode with compact horizontal cards',
-      (tester) async {
+  testWidgets('renders feed mode with compact horizontal cards', (
+    tester,
+  ) async {
     String? openedMediaId;
-    await _pumpCalendarView(
-      tester,
-      onOpenMedia: (id) => openedMediaId = id,
-    );
+    await _pumpCalendarView(tester, onOpenMedia: (id) => openedMediaId = id);
 
     // Dandadan card in today's group
     expect(find.text('Dandadan'), findsOneWidget);
@@ -305,10 +310,9 @@ void main() {
 
     // Карточка ленты компактная и горизонтальная (~98px)
     final cardBox = tester.getSize(
-      find.ancestor(
-        of: find.text('Dandadan'),
-        matching: find.byType(InkWell),
-      ).first,
+      find
+          .ancestor(of: find.text('Dandadan'), matching: find.byType(InkWell))
+          .first,
     );
     expect(cardBox.height, lessThanOrEqualTo(110));
     expect(cardBox.width, greaterThan(cardBox.height * 2));
@@ -340,9 +344,11 @@ void main() {
     final now = DateTime.now();
     final currentMonthFormat = DateFormat('LLLL yyyy', 'ru').format(now);
     expect(
-        find.textContaining(currentMonthFormat[0].toUpperCase() +
-            currentMonthFormat.substring(1)),
-        findsOneWidget);
+      find.textContaining(
+        currentMonthFormat[0].toUpperCase() + currentMonthFormat.substring(1),
+      ),
+      findsOneWidget,
+    );
 
     // Next month button (chevronRight)
     await tester.tap(find.byIcon(LucideIcons.chevronRight));
@@ -357,8 +363,9 @@ void main() {
     }
   });
 
-  testWidgets('switches between Feed and Grid views and selects a date',
-      (tester) async {
+  testWidgets('switches between Feed and Grid views and selects a date', (
+    tester,
+  ) async {
     await _pumpCalendarView(tester, height: 1040);
 
     // Find grid mode toggle button (LucideIcons.layoutGrid)
@@ -499,8 +506,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('auto-refresh button calls triggerAutoRefresh and shows toast',
-      (tester) async {
+  testWidgets('auto-refresh button calls triggerAutoRefresh and shows toast', (
+    tester,
+  ) async {
     String? refreshedMediaId;
     final api = _StubCalendarApi(
       onTriggerAutoRefresh: (mediaId) async {
@@ -560,7 +568,9 @@ void main() {
 
     await _pumpCalendarView(tester, api: api);
 
-    expect(find.text('В этом месяце нет запланированных событий'),
-        findsOneWidget);
+    expect(
+      find.text('В этом месяце нет запланированных событий'),
+      findsOneWidget,
+    );
   });
 }

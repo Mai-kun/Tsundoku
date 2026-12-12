@@ -13,14 +13,18 @@ import 'golden_test_helper.dart';
 class _StubAdapter implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
-    return ResponseBody.fromString(jsonEncode(<dynamic>[]), 200,
-        headers: {
-          Headers.contentTypeHeader: ['application/json'],
-          'x-total-count': ['0'],
-        });
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    return ResponseBody.fromString(
+      jsonEncode(<dynamic>[]),
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+        'x-total-count': ['0'],
+      },
+    );
   }
 
   @override
@@ -48,10 +52,12 @@ void main() {
 
   tsundokuGoldenTest(
     'app_scaffold_placeholder',
-    TsundokuApp(providerOverrides: <dynamic>[
-      apiClientProvider.overrideWithValue(TsundokuApi(_stubDio())),
-      jobsClientProvider.overrideWith(_NoopJobs.new),
-    ]),
+    TsundokuApp(
+      providerOverrides: <dynamic>[
+        apiClientProvider.overrideWithValue(TsundokuApi(_stubDio())),
+        jobsClientProvider.overrideWith(_NoopJobs.new),
+      ],
+    ),
     postPumpFrames: 400, // 400×50ms = 20s > 15s safety-таймера networkActivity
   );
 }

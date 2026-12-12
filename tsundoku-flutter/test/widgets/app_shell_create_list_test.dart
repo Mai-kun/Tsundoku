@@ -19,9 +19,10 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     seen.add(options);
     return handler(options);
   }
@@ -31,9 +32,13 @@ class StubAdapter implements HttpClientAdapter {
 }
 
 ResponseBody jsonBody(Object? json, [int status = 200]) =>
-    ResponseBody.fromString(jsonEncode(json), status, headers: {
-      Headers.contentTypeHeader: ['application/json'],
-    });
+    ResponseBody.fromString(
+      jsonEncode(json),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
 
 void main() {
   late ProviderContainer container;
@@ -75,57 +80,62 @@ void main() {
 
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     dio.httpClientAdapter = adapter;
-    container = ProviderContainer(overrides: [
-      apiClientProvider.overrideWithValue(TsundokuApi(dio)),
-    ]);
+    container = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+    );
     addTearDown(container.dispose);
   });
 
-  testWidgets('AppShell: нажатие «+ Новый список» открывает CreateListModal и сохранение обновляет список', (tester) async {
-    // Активируем ListPicker в AppShell для mediaId 'm1'
-    container.read(activeListPickerMediaIdProvider.notifier).set('m1');
+  testWidgets(
+    'AppShell: нажатие «+ Новый список» открывает CreateListModal и сохранение обновляет список',
+    (tester) async {
+      // Активируем ListPicker в AppShell для mediaId 'm1'
+      container.read(activeListPickerMediaIdProvider.notifier).set('m1');
 
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: const MaterialApp(
-        home: AppShell(
-          sidebar: SizedBox(),
-          header: SizedBox(),
-          child: Text('Main Content'),
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: AppShell(
+              sidebar: SizedBox(),
+              header: SizedBox(),
+              child: Text('Main Content'),
+            ),
+          ),
         ),
-      ),
-    ));
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    // Проверяем, что ListPicker открыт
-    expect(find.byType(ListPicker), findsOneWidget);
-    expect(find.text('+ Новый список'), findsOneWidget);
+      // Проверяем, что ListPicker открыт
+      expect(find.byType(ListPicker), findsOneWidget);
+      expect(find.text('+ Новый список'), findsOneWidget);
 
-    // Нажимаем «+ Новый список»
-    await tester.tap(find.text('+ Новый список'));
-    await tester.pumpAndSettle();
+      // Нажимаем «+ Новый список»
+      await tester.tap(find.text('+ Новый список'));
+      await tester.pumpAndSettle();
 
-    // Должна открыться модалка создания списка
-    expect(find.byType(CreateListModal), findsOneWidget);
+      // Должна открыться модалка создания списка
+      expect(find.byType(CreateListModal), findsOneWidget);
 
-    // Вводим название нового списка в первый TextField
-    final nameField = find.byType(TextField).first;
-    expect(nameField, findsOneWidget);
-    await tester.enterText(nameField, 'Новый 2026');
-    await tester.pumpAndSettle();
+      // Вводим название нового списка в первый TextField
+      final nameField = find.byType(TextField).first;
+      expect(nameField, findsOneWidget);
+      await tester.enterText(nameField, 'Новый 2026');
+      await tester.pumpAndSettle();
 
-    // Нажимаем «Создать список» на кнопке ElevatedButton
-    final btn = find.widgetWithText(ElevatedButton, 'Создать список');
-    expect(btn, findsOneWidget);
-    await tester.tap(btn);
-    await tester.pumpAndSettle();
+      // Нажимаем «Создать список» на кнопке ElevatedButton
+      final btn = find.widgetWithText(ElevatedButton, 'Создать список');
+      expect(btn, findsOneWidget);
+      await tester.tap(btn);
+      await tester.pumpAndSettle();
 
-    // Модалка закрылась
-    expect(find.byType(CreateListModal), findsNothing);
+      // Модалка закрылась
+      expect(find.byType(CreateListModal), findsNothing);
 
-    // Списки обновились через refreshLists (listsCallCount >= 2)
-    expect(createdList, isTrue);
-    expect(listsCallCount, greaterThanOrEqualTo(2));
-    expect(find.text('Новый 2026'), findsOneWidget);
-  });
+      // Списки обновились через refreshLists (listsCallCount >= 2)
+      expect(createdList, isTrue);
+      expect(listsCallCount, greaterThanOrEqualTo(2));
+      expect(find.text('Новый 2026'), findsOneWidget);
+    },
+  );
 }

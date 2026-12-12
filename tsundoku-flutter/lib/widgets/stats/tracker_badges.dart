@@ -75,8 +75,9 @@ class TrackerBadges extends ConsumerWidget {
     ];
 
     final unlockedCount = badges.where((b) => b.current >= b.target).length;
-    final overallPercent =
-        badges.isNotEmpty ? ((unlockedCount / badges.length) * 100).round() : 0;
+    final overallPercent = badges.isNotEmpty
+        ? ((unlockedCount / badges.length) * 100).round()
+        : 0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -121,7 +122,10 @@ class TrackerBadges extends ConsumerWidget {
                     color: const Color(0x1AF59E0B), // bg-amber-500/10
                   ),
                   child: Text(
-                    t.stats.unlockedCount(count: unlockedCount, percent: overallPercent),
+                    t.stats.unlockedCount(
+                      count: unlockedCount,
+                      percent: overallPercent,
+                    ),
                     style: const TextStyle(
                       fontSize: 12, // text-xs
                       fontWeight: FontWeight.w600, // font-semibold
@@ -141,8 +145,8 @@ class TrackerBadges extends ConsumerWidget {
             final cols = width >= 1024
                 ? 3
                 : width >= 768
-                    ? 2
-                    : 1;
+                ? 2
+                : 1;
 
             Widget buildBadgeCard(
               ({
@@ -151,11 +155,14 @@ class TrackerBadges extends ConsumerWidget {
                 IconData icon,
                 int target,
                 int current,
-              }) badge,
+              })
+              badge,
             ) {
               final isUnlocked = badge.current >= badge.target;
               final progressPercent =
-                  (badge.target > 0 ? (badge.current / badge.target) * 100 : 0.0)
+                  (badge.target > 0
+                          ? (badge.current / badge.target) * 100
+                          : 0.0)
                       .clamp(0.0, 100.0)
                       .round();
 
@@ -184,10 +191,16 @@ class TrackerBadges extends ConsumerWidget {
                                 : Colors.white.withAlpha(8), // bg-white/[0.03]
                             border: Border.all(
                               color: isUnlocked
-                                  ? const Color(0x4DF59E0B) // border-amber-500/30
-                                  : Colors.white.withAlpha(13), // border-white/5
+                                  ? const Color(
+                                      0x4DF59E0B,
+                                    ) // border-amber-500/30
+                                  : Colors.white.withAlpha(
+                                      13,
+                                    ), // border-white/5
                             ),
-                            borderRadius: BorderRadius.circular(8), // rounded-lg
+                            borderRadius: BorderRadius.circular(
+                              8,
+                            ), // rounded-lg
                           ),
                           alignment: Alignment.center,
                           child: Icon(
@@ -204,7 +217,8 @@ class TrackerBadges extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                t['stats.badges.${badge.translationKey}.title'] as String,
+                                t['stats.badges.${badge.translationKey}.title']
+                                    as String,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontSize: 14, // text-sm
@@ -214,7 +228,8 @@ class TrackerBadges extends ConsumerWidget {
                               ),
                               const SizedBox(height: 2), // mt-0.5
                               Text(
-                                t['stats.badges.${badge.translationKey}.description'] as String,
+                                t['stats.badges.${badge.translationKey}.description']
+                                    as String,
                                 style: TextStyle(
                                   fontSize: 12, // text-xs
                                   height: 1.375, // leading-snug
@@ -236,7 +251,9 @@ class TrackerBadges extends ConsumerWidget {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(6), // rounded-md
                           border: Border.all(
-                            color: const Color(0x33F59E0B), // border-amber-500/20
+                            color: const Color(
+                              0x33F59E0B,
+                            ), // border-amber-500/20
                           ),
                           color: const Color(0x1AF59E0B), // bg-amber-500/10
                         ),
@@ -261,12 +278,16 @@ class TrackerBadges extends ConsumerWidget {
                               color: Colors.white.withAlpha(13), // bg-white/5
                               child: FractionallySizedBox(
                                 alignment: Alignment.centerLeft,
-                                widthFactor: (progressPercent / 100).clamp(0.0, 1.0),
+                                widthFactor: (progressPercent / 100).clamp(
+                                  0.0,
+                                  1.0,
+                                ),
                                 child: Container(
                                   decoration: const BoxDecoration(
                                     color: Color(0xFFA855F7), // bg-purple-500
-                                    borderRadius:
-                                        BorderRadius.all(Radius.circular(9999)),
+                                    borderRadius: BorderRadius.all(
+                                      Radius.circular(9999),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -289,7 +310,7 @@ class TrackerBadges extends ConsumerWidget {
                                   fontSize: 11, // text-[11px]
                                   color: theme.textSecondary, // text-muted
                                   fontFeatures: const [
-                                    FontFeature.tabularFigures()
+                                    FontFeature.tabularFigures(),
                                   ],
                                 ),
                               ),

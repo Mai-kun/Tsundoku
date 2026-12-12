@@ -54,10 +54,9 @@ String formatLabel(MediaItem item, Translations t) {
 
 /// The linked source flagged as primary supplies both the source label and the provider link.
 /// Only MediaDetail has linked sources.
-LinkedSource? primaryLinkedSource(MediaItem item) =>
-    item is MediaDetail
-        ? item.linkedSources?.firstWhereOrNull((source) => source.isPrimary)
-        : null;
+LinkedSource? primaryLinkedSource(MediaItem item) => item is MediaDetail
+    ? item.linkedSources?.firstWhereOrNull((source) => source.isPrimary)
+    : null;
 
 String dataSource(MediaItem item) {
   final primary = primaryLinkedSource(item);
@@ -94,24 +93,27 @@ ProviderLink? providerLink(MediaItem item, Translations t) {
   if (primary?.url?.isNotEmpty ?? false) {
     return ProviderLink(name: primary!.source, url: primary.url!);
   }
-  final src =
-      (primary?.source ?? item.externalSource ?? dataSource(item)).toLowerCase();
+  final src = (primary?.source ?? item.externalSource ?? dataSource(item))
+      .toLowerCase();
   final id = (primary?.externalId ?? item.externalId ?? '').trim();
 
   if (src.contains('kinopoisk')) {
     return id.isNotEmpty
         ? ProviderLink(
             name: t.detail.linkedSourcesKinopoisk,
-            url: 'https://www.kinopoisk.ru/film/${Uri.encodeComponent(id)}/')
+            url: 'https://www.kinopoisk.ru/film/${Uri.encodeComponent(id)}/',
+          )
         : null;
   }
   if (src.contains('tmdb') || src.contains('movie database')) {
     if (id.isEmpty) return null;
-    final kind =
-        item.type == MediaType.tvshow || isAnime(item) ? 'tv' : 'movie';
+    final kind = item.type == MediaType.tvshow || isAnime(item)
+        ? 'tv'
+        : 'movie';
     return ProviderLink(
-        name: 'TMDb',
-        url: 'https://www.themoviedb.org/$kind/${Uri.encodeComponent(id)}');
+      name: 'TMDb',
+      url: 'https://www.themoviedb.org/$kind/${Uri.encodeComponent(id)}',
+    );
   }
   if (src.contains('rawg')) {
     // RAWG ids are numeric, but the site's own slug is what the page path
@@ -121,7 +123,7 @@ ProviderLink? providerLink(MediaItem item, Translations t) {
       name: 'RAWG',
       url: id.isNotEmpty
           ? 'https://rawg.io/games/${Uri.encodeComponent(_slugify(item.title))}'
-              '-${Uri.encodeComponent(id)}'
+                '-${Uri.encodeComponent(id)}'
           : 'https://rawg.io/search?q=${Uri.encodeComponent(item.title)}',
     );
   }
@@ -129,21 +131,24 @@ ProviderLink? providerLink(MediaItem item, Translations t) {
     return id.isNotEmpty
         ? ProviderLink(
             name: 'MangaDex',
-            url: 'https://mangadex.org/title/${Uri.encodeComponent(id)}')
+            url: 'https://mangadex.org/title/${Uri.encodeComponent(id)}',
+          )
         : null;
   }
   if (src.contains('ranobelib')) {
     return id.isNotEmpty
         ? ProviderLink(
             name: 'RanobeLib',
-            url: 'https://ranobelib.me/ru/${Uri.encodeComponent(id)}')
+            url: 'https://ranobelib.me/ru/${Uri.encodeComponent(id)}',
+          )
         : null;
   }
   if (src.contains('mangalib')) {
     return id.isNotEmpty
         ? ProviderLink(
             name: 'MangaLib',
-            url: 'https://mangalib.me/ru/${Uri.encodeComponent(id)}')
+            url: 'https://mangalib.me/ru/${Uri.encodeComponent(id)}',
+          )
         : null;
   }
   if (src.contains('animelib')) {
@@ -155,7 +160,8 @@ ProviderLink? providerLink(MediaItem item, Translations t) {
     return id.isNotEmpty
         ? ProviderLink(
             name: 'SlashLib',
-            url: 'https://slashlib.me/ru/${Uri.encodeComponent(id)}')
+            url: 'https://slashlib.me/ru/${Uri.encodeComponent(id)}',
+          )
         : null;
   }
   if (src.contains('sociallib')) {
@@ -167,31 +173,39 @@ ProviderLink? providerLink(MediaItem item, Translations t) {
     }
     final domain = item.type == MediaType.book ? 'ranobelib.me' : 'mangalib.me';
     return ProviderLink(
-        name: 'SocialLib', url: 'https://$domain/ru/${Uri.encodeComponent(id)}');
+      name: 'SocialLib',
+      url: 'https://$domain/ru/${Uri.encodeComponent(id)}',
+    );
   }
   if (src.contains('shikimori')) {
-    final section =
-        item.type == MediaType.tvshow || isAnime(item) ? 'animes' : 'mangas';
+    final section = item.type == MediaType.tvshow || isAnime(item)
+        ? 'animes'
+        : 'mangas';
     return id.isNotEmpty
         ? ProviderLink(
             name: 'Shikimori',
-            url: 'https://shikimori.io/$section/${Uri.encodeComponent(id)}')
+            url: 'https://shikimori.io/$section/${Uri.encodeComponent(id)}',
+          )
         : null;
   }
   if (src.contains('anilist')) {
     if (id.isEmpty) return null;
-    final kind = item.type == MediaType.manga ||
+    final kind =
+        item.type == MediaType.manga ||
             (item.type == MediaType.book &&
                 (item.format == 'light_novel' || item.format == 'web_novel'))
         ? 'manga'
         : item.type == MediaType.tvshow || isAnime(item)
-            ? 'anime'
-            : 'manga';
+        ? 'anime'
+        : 'manga';
     return ProviderLink(
-        name: 'AniList',
-        url: 'https://anilist.co/$kind/${Uri.encodeComponent(id)}');
+      name: 'AniList',
+      url: 'https://anilist.co/$kind/${Uri.encodeComponent(id)}',
+    );
   }
-  if (src.contains('mal') || src.contains('jikan') || src.contains('myanimelist')) {
+  if (src.contains('mal') ||
+      src.contains('jikan') ||
+      src.contains('myanimelist')) {
     return ProviderLink(
       name: 'MyAnimeList',
       url: id.isNotEmpty
@@ -210,14 +224,17 @@ ProviderLink? providerLink(MediaItem item, Translations t) {
         ? ProviderLink(
             name: 'IGDB',
             url:
-                'https://www.igdb.com/games/${Uri.encodeComponent(_slugify(item.title))}')
+                'https://www.igdb.com/games/${Uri.encodeComponent(_slugify(item.title))}',
+          )
         : null;
   }
   if (src.contains('steam')) {
     return id.isNotEmpty
         ? ProviderLink(
             name: 'Steam',
-            url: 'https://store.steampowered.com/app/${Uri.encodeComponent(id)}')
+            url:
+                'https://store.steampowered.com/app/${Uri.encodeComponent(id)}',
+          )
         : null;
   }
   return null;
@@ -331,9 +348,7 @@ ProgressInfo? readProgress(MediaItem item, Translations t) {
         current: isNovel ? (item.currentChapter ?? 0) : (item.currentPage ?? 0),
         total: isNovel ? item.totalChapters : item.totalPages,
         editable: true,
-        label: isNovel
-            ? t.detail.chaptersLabel
-            : t.detail.pagesLabel,
+        label: isNovel ? t.detail.chaptersLabel : t.detail.pagesLabel,
       );
     case MediaType.manga:
       final chapters = mangaChapterProgress(item);
@@ -359,7 +374,10 @@ ProgressInfo? readProgress(MediaItem item, Translations t) {
 /// that duplicates the main one, so "Re:Zero" shows "Re:ゼロ… · Re:Zero kara…"
 /// below the headline instead of repeating it.
 String? joinOriginalTitle(
-    String title, String? originalTitle, String? romajiTitle) {
+  String title,
+  String? originalTitle,
+  String? romajiTitle,
+) {
   final variants = <String>[];
   for (final raw in [originalTitle, romajiTitle]) {
     final value = raw?.trim();
@@ -453,8 +471,9 @@ List<EpisodeRow> buildEpisodes(TvSeason value, Translations t) {
 
   return List.generate(limit, (index) {
     final number = index + 1;
-    final found =
-        parsed.firstWhereOrNull((p) => (p['number'] as num?)?.toInt() == number);
+    final found = parsed.firstWhereOrNull(
+      (p) => (p['number'] as num?)?.toInt() == number,
+    );
     return EpisodeRow(
       id: '${value.id}:$number',
       number: number,
@@ -524,8 +543,7 @@ RelatedStatusColors relatedStatusColors(MediaStatus status) {
 }
 
 /// Relation label for a related entry, falling back to its media format.
-String formatMediaDisplayType(
-    String type, String? format, Translations t) {
+String formatMediaDisplayType(String type, String? format, Translations t) {
   if (type == 'game') return t.detail.formatGame;
   if (type == 'book') return t.detail.formatBook;
   final f = format?.toUpperCase();
@@ -541,8 +559,8 @@ String formatMediaDisplayType(
   return type == 'manga'
       ? t.detail.formats.manga
       : type == 'movie'
-          ? t.detail.formats.movie
-          : t.detail.formats.tv;
+      ? t.detail.formats.movie
+      : t.detail.formats.tv;
 }
 
 String formatRelationType(String? relType, Translations t) {
@@ -572,10 +590,10 @@ String currentFormatLabel(MediaItem item, Translations t) {
   return isTvShowDetail(item)
       ? t.detail.formats.tv
       : item.type == MediaType.movie
-          ? t.detail.formats.movie
-          : item.type == MediaType.manga
-              ? t.detail.formats.manga
-              : item.type.wire;
+      ? t.detail.formats.movie
+      : item.type == MediaType.manga
+      ? t.detail.formats.manga
+      : item.type.wire;
 }
 
 /// Media without an ongoing release cycle should not display a stale ongoing badge.
@@ -584,17 +602,18 @@ bool _hasAlreadyReleased(MediaItem item) {
     final parsed = _tryParseDate(item.releaseDate!);
     // An invalid date does not count as a past release.
     return parsed != null &&
-        parsed.millisecondsSinceEpoch <=
-            DateTime.now().millisecondsSinceEpoch;
+        parsed.millisecondsSinceEpoch <= DateTime.now().millisecondsSinceEpoch;
   }
-  return item.releaseYear != null &&
-      item.releaseYear! <= DateTime.now().year;
+  return item.releaseYear != null && item.releaseYear! <= DateTime.now().year;
 }
 
 List<String> _parseGenresList(Object? genres) {
   if (genres == null) return const [];
   if (genres is List) {
-    return genres.map((g) => g.toString().trim()).where((g) => g.isNotEmpty).toList();
+    return genres
+        .map((g) => g.toString().trim())
+        .where((g) => g.isNotEmpty)
+        .toList();
   }
   if (genres is String) {
     final trimmed = genres.trim();

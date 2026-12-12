@@ -15,9 +15,7 @@ Future<void> pumpEraAffinityCard(
 }) async {
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [
-        tProvider.overrideWithValue(translationsFor(locale)),
-      ],
+      overrides: [tProvider.overrideWithValue(translationsFor(locale))],
       child: MaterialApp(
         theme: buildTsundokuTheme(),
         home: Material(
@@ -54,8 +52,9 @@ void main() {
     );
   });
 
-  testWidgets('список эпох: отображаются лейблы, бары и проценты',
-      (tester) async {
+  testWidgets('список эпох: отображаются лейблы, бары и проценты', (
+    tester,
+  ) async {
     const eras = [
       EraAffinityStat(era: '2020s', count: 12, percentage: 40.0),
       EraAffinityStat(era: '2010s', count: 9, percentage: 30.0),
@@ -93,11 +92,7 @@ void main() {
       EraAffinityStat(era: '1980s', count: 4, percentage: 50.0),
     ];
 
-    await pumpEraAffinityCard(
-      tester,
-      eras: eras,
-      locale: Locale.en,
-    );
+    await pumpEraAffinityCard(tester, eras: eras, locale: Locale.en);
 
     expect(find.text('Golden era'), findsOneWidget);
     expect(find.text('Before 1980'), findsOneWidget);

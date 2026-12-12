@@ -8,10 +8,7 @@ import 'package:tsundoku_flutter/shared/types/models.dart';
 class TastePersonaCard extends ConsumerWidget {
   final TastePersona persona;
 
-  const TastePersonaCard({
-    super.key,
-    required this.persona,
-  });
+  const TastePersonaCard({super.key, required this.persona});
 
   static IconData _getPersonaIcon(String icon) {
     switch (icon) {
@@ -115,16 +112,13 @@ class TastePersonaCard extends ConsumerWidget {
               border: Border.all(color: theme.borderSubtle),
             ),
             alignment: Alignment.center,
-            child: Icon(
-              iconData,
-              size: 20,
-              color: theme.accentSoft,
-            ),
+            child: Icon(iconData, size: 20, color: theme.accentSoft),
           );
 
           final details = Column(
-            crossAxisAlignment:
-                isSm ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+            crossAxisAlignment: isSm
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.center,
             children: [
               Text(
                 t.stats.taste.personaBadge.toUpperCase(),
@@ -172,9 +166,7 @@ class TastePersonaCard extends ConsumerWidget {
                       ),
                       decoration: BoxDecoration(
                         color: Colors.white.withAlpha(13),
-                        border: Border.all(
-                          color: Colors.white.withAlpha(26),
-                        ),
+                        border: Border.all(color: Colors.white.withAlpha(26)),
                         borderRadius: BorderRadius.circular(9999),
                       ),
                       child: Text(
@@ -203,11 +195,7 @@ class TastePersonaCard extends ConsumerWidget {
           } else {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                iconBox,
-                const SizedBox(height: 16),
-                details,
-              ],
+              children: [iconBox, const SizedBox(height: 16), details],
             );
           }
         },

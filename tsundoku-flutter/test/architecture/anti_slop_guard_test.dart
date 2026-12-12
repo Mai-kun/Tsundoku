@@ -23,8 +23,7 @@ void main() {
       ..sort((a, b) => a.path.compareTo(b.path));
   }
 
-  String relativePath(File file) =>
-      file.path.replaceAll('\\', '/');
+  String relativePath(File file) => file.path.replaceAll('\\', '/');
 
   List<String> scanForPatterns(
     List<File> files,
@@ -37,7 +36,9 @@ void main() {
         final line = lines[i];
         for (final (label, pattern) in checks) {
           if (pattern.hasMatch(line)) {
-            violations.add('${relativePath(file)}:${i + 1} [$label] -> ${line.trim()}');
+            violations.add(
+              '${relativePath(file)}:${i + 1} [$label] -> ${line.trim()}',
+            );
           }
         }
       }
@@ -69,13 +70,17 @@ void main() {
       ];
       final checks = [
         for (final emoji in forbiddenEmojis)
-          ('decorative emoji "$emoji" (use LucideIcons instead)', RegExp(RegExp.escape(emoji))),
+          (
+            'decorative emoji "$emoji" (use LucideIcons instead)',
+            RegExp(RegExp.escape(emoji)),
+          ),
       ];
       final violations = scanForPatterns(libFiles, checks);
       expect(
         violations,
         isEmpty,
-        reason: 'Decorative emojis are forbidden in lib/ (use vector LucideIcons):\n${violations.join('\n')}',
+        reason:
+            'Decorative emojis are forbidden in lib/ (use vector LucideIcons):\n${violations.join('\n')}',
       );
     });
 
@@ -86,41 +91,65 @@ void main() {
         ('double plus "+ + " in button text', RegExp(r'\+ \+ ')),
       ]);
 
-      final searchModalFile = libFiles.where(
-        (f) => relativePath(f).endsWith('/search_modal.dart'),
-      ).toList();
-      expect(searchModalFile, isNotEmpty, reason: 'search_modal.dart must exist');
+      final searchModalFile = libFiles
+          .where((f) => relativePath(f).endsWith('/search_modal.dart'))
+          .toList();
+      expect(
+        searchModalFile,
+        isNotEmpty,
+        reason: 'search_modal.dart must exist',
+      );
       final searchViolations = scanForPatterns(searchModalFile, [
-        ('eyebrow kicker "Внешние базы" in search_modal.dart', RegExp(r'Внешние базы|searchModal\.eyebrow')),
+        (
+          'eyebrow kicker "Внешние базы" in search_modal.dart',
+          RegExp(r'Внешние базы|searchModal\.eyebrow'),
+        ),
       ]);
 
       final libraryKickerFiles = libFiles.where((f) {
         final p = relativePath(f);
-        return p.endsWith('/history_view.dart') || p.endsWith('/lists_view.dart');
+        return p.endsWith('/history_view.dart') ||
+            p.endsWith('/lists_view.dart');
       }).toList();
-      expect(libraryKickerFiles.length, 2, reason: 'history_view.dart and lists_view.dart must exist');
+      expect(
+        libraryKickerFiles.length,
+        2,
+        reason: 'history_view.dart and lists_view.dart must exist',
+      );
       final kickerViolations = scanForPatterns(libraryKickerFiles, [
         ('eyebrow kicker "МЕДИАТЕКА"', RegExp(r'МЕДИАТЕКА')),
       ]);
 
-      final all = [...globalViolations, ...searchViolations, ...kickerViolations];
+      final all = [
+        ...globalViolations,
+        ...searchViolations,
+        ...kickerViolations,
+      ];
       expect(
         all,
         isEmpty,
-        reason: 'Forbidden kickers/alarm banners/double-plus found:\n${all.join('\n')}',
+        reason:
+            'Forbidden kickers/alarm banners/double-plus found:\n${all.join('\n')}',
       );
     });
 
     test('forbids raw Material labelText and tautological hintText in lib/', () {
       final violations = scanForPatterns(libFiles, [
         ('raw Material "labelText:"', RegExp(r'\blabelText\s*:')),
-        ('tautological "hintText: \'Название\'"', RegExp(r'''hintText\s*:\s*['"]Название['"]''')),
-        ('tautological "hintText: \'Описание\'"', RegExp(r'''hintText\s*:\s*['"]Описание['"]''')),
+        (
+          'tautological "hintText: \'Название\'"',
+          RegExp(r'''hintText\s*:\s*['"]Название['"]'''),
+        ),
+        (
+          'tautological "hintText: \'Описание\'"',
+          RegExp(r'''hintText\s*:\s*['"]Описание['"]'''),
+        ),
       ]);
       expect(
         violations,
         isEmpty,
-        reason: 'Raw labelText or tautological hintText is forbidden in lib/:\n${violations.join('\n')}',
+        reason:
+            'Raw labelText or tautological hintText is forbidden in lib/:\n${violations.join('\n')}',
       );
     });
 
@@ -128,7 +157,9 @@ void main() {
       final violations = scanForPatterns(libFiles, [
         (
           'selectable non-input UI text',
-          RegExp(r'\b(?:SelectionArea|SelectableRegion|SelectableText)(?:\.rich)?\s*\('),
+          RegExp(
+            r'\b(?:SelectionArea|SelectableRegion|SelectableText)(?:\.rich)?\s*\(',
+          ),
         ),
       ]);
       expect(violations, isEmpty, reason: violations.join('\n'));
@@ -161,7 +192,10 @@ void main() {
         expect(cleaned, isNot(contains(mediaType)));
       }
       expect(cleaned, contains('Настольные и карточные'));
-      expect(genreLabel('Board & Card', t, Locale.ru), equals('Настольные и карточные'));
+      expect(
+        genreLabel('Board & Card', t, Locale.ru),
+        equals('Настольные и карточные'),
+      );
       // Deduplicates identical localized genres
       expect(cleaned.where((g) => g == 'Экшен' || g == 'Боевик').length, 1);
     });
@@ -172,8 +206,7 @@ void main() {
       expect(
         File('lib/shared/i18n/translations.dart').existsSync(),
         isFalse,
-        reason:
-            'Legacy translations.dart is removed; all translations live in lib/i18n/**/*.i18n.json + strings.g.dart',
+        reason: 'Legacy translations.dart is removed; all translations live in lib/i18n/**/*.i18n.json + strings.g.dart',
       );
     });
 
@@ -225,7 +258,8 @@ void main() {
       expect(
         ruFiles,
         enFiles,
-        reason: 'en and ru must contain the exact same namespace .i18n.json files',
+        reason:
+            'en and ru must contain the exact same namespace .i18n.json files',
       );
 
       const pluralKeys = {'zero', 'one', 'two', 'few', 'many', 'other'};

@@ -74,9 +74,7 @@ Widget _buildSubject({
   final api = TsundokuApi(dio);
 
   return ProviderScope(
-    overrides: [
-      apiClientProvider.overrideWithValue(api),
-    ],
+    overrides: [apiClientProvider.overrideWithValue(api)],
     child: MaterialApp(
       home: Scaffold(
         body: StaleBacklogModal(
@@ -102,20 +100,19 @@ void main() {
     expect(find.text('Ревизия заброшенного бэклога'), findsNothing);
   });
 
-  testWidgets('shows celebration state when no stale items exist',
-      (tester) async {
-    await tester.pumpWidget(_buildSubject(
-      isOpen: true,
-      items: [],
-    ));
+  testWidgets('shows celebration state when no stale items exist', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_buildSubject(isOpen: true, items: []));
     await tester.pumpAndSettle();
 
     expect(find.text('Ревизия заброшенного бэклога'), findsOneWidget);
     expect(find.text('Отличная работа!'), findsOneWidget);
   });
 
-  testWidgets('renders stale items with progress and days inactive',
-      (tester) async {
+  testWidgets('renders stale items with progress and days inactive', (
+    tester,
+  ) async {
     final item = _makeStaleItem(
       id: 'item-1',
       title: 'Steins;Gate',
@@ -125,10 +122,7 @@ void main() {
       totalEpisodesWatched: 12,
     );
 
-    await tester.pumpWidget(_buildSubject(
-      isOpen: true,
-      items: [item],
-    ));
+    await tester.pumpWidget(_buildSubject(isOpen: true, items: [item]));
     await tester.pumpAndSettle();
 
     expect(find.text('Steins;Gate'), findsOneWidget);
@@ -140,8 +134,9 @@ void main() {
     expect(find.text('В планы'), findsOneWidget);
   });
 
-  testWidgets('threshold buttons filter items and update count',
-      (tester) async {
+  testWidgets('threshold buttons filter items and update count', (
+    tester,
+  ) async {
     final item1 = _makeStaleItem(
       id: 'item-1',
       title: 'Active item',
@@ -155,10 +150,7 @@ void main() {
       daysInactive: 200, // Stale for 90d and 180d
     );
 
-    await tester.pumpWidget(_buildSubject(
-      isOpen: true,
-      items: [item1, item2],
-    ));
+    await tester.pumpWidget(_buildSubject(isOpen: true, items: [item1, item2]));
     await tester.pumpAndSettle();
 
     // Default threshold is 180d: only item2 is found
@@ -175,8 +167,9 @@ void main() {
     expect(find.text('Very stale item'), findsOneWidget);
   });
 
-  testWidgets('clicking Focus updates media and removes from list',
-      (tester) async {
+  testWidgets('clicking Focus updates media and removes from list', (
+    tester,
+  ) async {
     final adapter = _FakeTriageAdapter();
     final item = _makeStaleItem(
       id: 'item-1',
@@ -185,19 +178,19 @@ void main() {
       daysInactive: 200,
     );
 
-    await tester.pumpWidget(_buildSubject(
-      isOpen: true,
-      items: [item],
-      adapter: adapter,
-    ));
+    await tester.pumpWidget(
+      _buildSubject(isOpen: true, items: [item], adapter: adapter),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('В фокус'));
     await tester.pumpAndSettle();
 
     expect(find.text('Steins;Gate'), findsNothing);
-    expect(adapter.requests.any((r) => r.path.contains('/api/media/item-1')),
-        isTrue);
+    expect(
+      adapter.requests.any((r) => r.path.contains('/api/media/item-1')),
+      isTrue,
+    );
   });
 
   testWidgets('clicking Pause pauses media status', (tester) async {
@@ -209,11 +202,9 @@ void main() {
       daysInactive: 200,
     );
 
-    await tester.pumpWidget(_buildSubject(
-      isOpen: true,
-      items: [item],
-      adapter: adapter,
-    ));
+    await tester.pumpWidget(
+      _buildSubject(isOpen: true, items: [item], adapter: adapter),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('На паузу'));
@@ -221,14 +212,18 @@ void main() {
 
     expect(find.text('Steins;Gate'), findsNothing);
     expect(
-        adapter.requests.any((r) =>
+      adapter.requests.any(
+        (r) =>
             r.path.contains('/api/media/item-1/status') &&
-            r.data['status'] == 3),
-        isTrue);
+            r.data['status'] == 3,
+      ),
+      isTrue,
+    );
   });
 
-  testWidgets('clicking Drop drops media status and opens drop prompt',
-      (tester) async {
+  testWidgets('clicking Drop drops media status and opens drop prompt', (
+    tester,
+  ) async {
     final adapter = _FakeTriageAdapter();
     final item = _makeStaleItem(
       id: 'item-1',
@@ -239,7 +234,9 @@ void main() {
 
     final container = ProviderContainer(
       overrides: [
-        apiClientProvider.overrideWithValue(TsundokuApi(Dio()..httpClientAdapter = adapter)),
+        apiClientProvider.overrideWithValue(
+          TsundokuApi(Dio()..httpClientAdapter = adapter),
+        ),
       ],
     );
 

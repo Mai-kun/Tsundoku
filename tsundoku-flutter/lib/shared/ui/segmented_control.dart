@@ -7,11 +7,7 @@ class SegmentedOption<T> {
   final String label;
   final IconData? icon;
 
-  const SegmentedOption({
-    required this.value,
-    required this.label,
-    this.icon,
-  });
+  const SegmentedOption({required this.value, required this.label, this.icon});
 }
 
 /// Unified segmented control (pill tabs) strictly sized to its content (not stretched
@@ -60,8 +56,10 @@ class TsundokuSegmentedControl<T> extends StatefulWidget {
 class _TsundokuSegmentedControlState<T>
     extends State<TsundokuSegmentedControl<T>> {
   final GlobalKey _stackKey = GlobalKey();
-  late List<GlobalKey> _itemKeys =
-      List.generate(widget.options.length, (_) => GlobalKey());
+  late List<GlobalKey> _itemKeys = List.generate(
+    widget.options.length,
+    (_) => GlobalKey(),
+  );
   int? _hoveredIndex;
   double? _pillLeft;
   double? _pillWidth;
@@ -89,11 +87,11 @@ class _TsundokuSegmentedControlState<T>
 
   void _measureActivePill() {
     if (!mounted || !widget.animateSelection) return;
-    final activeIdx =
-        widget.options.indexWhere((opt) => opt.value == widget.value);
+    final activeIdx = widget.options.indexWhere(
+      (opt) => opt.value == widget.value,
+    );
     if (activeIdx < 0 || activeIdx >= _itemKeys.length) return;
-    final stackBox =
-        _stackKey.currentContext?.findRenderObject() as RenderBox?;
+    final stackBox = _stackKey.currentContext?.findRenderObject() as RenderBox?;
     final itemBox =
         _itemKeys[activeIdx].currentContext?.findRenderObject() as RenderBox?;
     if (stackBox == null ||
@@ -131,8 +129,8 @@ class _TsundokuSegmentedControlState<T>
       final fgColor = isSelected
           ? actText
           : isHovered
-              ? th.textPrimary
-              : inactText;
+          ? th.textPrimary
+          : inactText;
 
       Widget button = MouseRegion(
         cursor: SystemMouseCursors.click,
@@ -163,8 +161,8 @@ class _TsundokuSegmentedControlState<T>
               color: !hasMeasuredPill && isSelected
                   ? actBg
                   : isHovered
-                      ? Theme.of(context).hoverColor
-                      : Colors.transparent,
+                  ? Theme.of(context).hoverColor
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(8),
               boxShadow: !hasMeasuredPill && isSelected
                   ? [
@@ -181,11 +179,7 @@ class _TsundokuSegmentedControlState<T>
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (opt.icon != null) ...[
-                  Icon(
-                    opt.icon,
-                    size: widget.fontSize + 1,
-                    color: fgColor,
-                  ),
+                  Icon(opt.icon, size: widget.fontSize + 1, color: fgColor),
                   const SizedBox(width: 6),
                 ],
                 Text(
@@ -302,10 +296,7 @@ class TsundokuSectionHeader extends StatelessWidget {
       padding: padding,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          text,
-          trailing!,
-        ],
+        children: [text, trailing!],
       ),
     );
   }

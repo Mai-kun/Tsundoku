@@ -81,8 +81,9 @@ class ServerProfile {
   factory ServerProfile.fromJson(Map<String, dynamic> json) {
     final url = normalizeServerUrl(json['url'] as String? ?? '');
     final rawToken = json['apiToken'] as String?;
-    final token =
-        (rawToken == null || rawToken.trim().isEmpty) ? null : rawToken.trim();
+    final token = (rawToken == null || rawToken.trim().isEmpty)
+        ? null
+        : rawToken.trim();
     final rawName = (json['name'] as String? ?? '').trim();
     return ServerProfile(
       id: (json['id'] as String? ?? '').trim().isNotEmpty
@@ -110,16 +111,15 @@ class ServerProfile {
     String? url,
     Object? apiToken = _sentinel,
     bool? isLocalAuto,
-  }) =>
-      ServerProfile(
-        id: id ?? this.id,
-        name: name ?? this.name,
-        url: url ?? this.url,
-        apiToken: identical(apiToken, _sentinel)
-            ? this.apiToken
-            : apiToken as String?,
-        isLocalAuto: isLocalAuto ?? this.isLocalAuto,
-      );
+  }) => ServerProfile(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    url: url ?? this.url,
+    apiToken: identical(apiToken, _sentinel)
+        ? this.apiToken
+        : apiToken as String?,
+    isLocalAuto: isLocalAuto ?? this.isLocalAuto,
+  );
 
   static const Object _sentinel = Object();
 
@@ -155,8 +155,9 @@ class ServerConnectionsData {
           final parsed = ServerProfile.fromJson(item);
           if (parsed.url.isNotEmpty) profiles.add(parsed);
         } else if (item is Map) {
-          final parsed =
-              ServerProfile.fromJson(Map<String, dynamic>.from(item));
+          final parsed = ServerProfile.fromJson(
+            Map<String, dynamic>.from(item),
+          );
           if (parsed.url.isNotEmpty) profiles.add(parsed);
         }
       }
@@ -164,8 +165,9 @@ class ServerConnectionsData {
     final activeId = json['activeProfileId'] as String?;
     return ServerConnectionsData(
       profiles: profiles,
-      activeProfileId:
-          (activeId == null || activeId.trim().isEmpty) ? null : activeId,
+      activeProfileId: (activeId == null || activeId.trim().isEmpty)
+          ? null
+          : activeId,
     );
   }
 
@@ -216,15 +218,17 @@ Future<ServerPingResult> defaultServerPinger(
     );
   }
   final headers = TsundokuApi.authHeadersForToken(apiToken);
-  final dio = Dio(BaseOptions(
-    baseUrl: normalized,
-    headers: headers.isEmpty ? null : Map<String, dynamic>.from(headers),
-    followRedirects: headers.isEmpty,
-    connectTimeout: timeout,
-    receiveTimeout: timeout,
-    sendTimeout: timeout,
-    validateStatus: (_) => true,
-  ));
+  final dio = Dio(
+    BaseOptions(
+      baseUrl: normalized,
+      headers: headers.isEmpty ? null : Map<String, dynamic>.from(headers),
+      followRedirects: headers.isEmpty,
+      connectTimeout: timeout,
+      receiveTimeout: timeout,
+      sendTimeout: timeout,
+      validateStatus: (_) => true,
+    ),
+  );
   if (adapter != null) {
     dio.httpClientAdapter = adapter;
   }
@@ -394,7 +398,8 @@ class ServerSessionEpochController extends Notifier<int> {
 
 final serverSessionEpochProvider =
     NotifierProvider<ServerSessionEpochController, int>(
-        ServerSessionEpochController.new);
+      ServerSessionEpochController.new,
+    );
 
 @immutable
 class ServerConnectionsState {
@@ -430,18 +435,17 @@ class ServerConnectionsState {
     bool? isInitialized,
     bool? needsServerSelection,
     Object? lastConnectionError = _sentinel,
-  }) =>
-      ServerConnectionsState(
-        profiles: profiles ?? this.profiles,
-        activeProfileId: identical(activeProfileId, _sentinel)
-            ? this.activeProfileId
-            : activeProfileId as String?,
-        isInitialized: isInitialized ?? this.isInitialized,
-        needsServerSelection: needsServerSelection ?? this.needsServerSelection,
-        lastConnectionError: identical(lastConnectionError, _sentinel)
-            ? this.lastConnectionError
-            : lastConnectionError as String?,
-      );
+  }) => ServerConnectionsState(
+    profiles: profiles ?? this.profiles,
+    activeProfileId: identical(activeProfileId, _sentinel)
+        ? this.activeProfileId
+        : activeProfileId as String?,
+    isInitialized: isInitialized ?? this.isInitialized,
+    needsServerSelection: needsServerSelection ?? this.needsServerSelection,
+    lastConnectionError: identical(lastConnectionError, _sentinel)
+        ? this.lastConnectionError
+        : lastConnectionError as String?,
+  );
 
   static const Object _sentinel = Object();
 }
@@ -454,8 +458,8 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
   ServerConnectionsController({
     ServerConnectionsStorage? storage,
     ServerPinger? pinger,
-  })  : _storageOverride = storage,
-        _pingerOverride = pinger;
+  }) : _storageOverride = storage,
+       _pingerOverride = pinger;
 
   ServerConnectionsStorage get _storage =>
       _storageOverride ?? const DefaultServerConnectionsStorage();
@@ -472,10 +476,12 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
     List<ServerProfile> profiles,
     String? activeProfileId,
   ) async {
-    await _storage.save(ServerConnectionsData(
-      profiles: profiles,
-      activeProfileId: activeProfileId,
-    ));
+    await _storage.save(
+      ServerConnectionsData(
+        profiles: profiles,
+        activeProfileId: activeProfileId,
+      ),
+    );
   }
 
   void _applyConnectionProviders(ServerProfile profile) {
@@ -500,8 +506,9 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
 
   Future<void> resolveStartup({String? cliUrl, String? webOrigin}) async {
     final stored = await _storage.load();
-    final existingProfiles =
-        List<ServerProfile>.from(stored?.profiles ?? const <ServerProfile>[]);
+    final existingProfiles = List<ServerProfile>.from(
+      stored?.profiles ?? const <ServerProfile>[],
+    );
     String? activeId = stored?.activeProfileId;
 
     // 1. Connect to the URL supplied by the server on the command line.
@@ -675,10 +682,9 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
       return ping;
     }
 
-    final cleanName =
-        (name == null || name.trim().isEmpty)
-            ? defaultProfileNameForUrl(normalized)
-            : name.trim();
+    final cleanName = (name == null || name.trim().isEmpty)
+        ? defaultProfileNameForUrl(normalized)
+        : name.trim();
 
     final list = List<ServerProfile>.from(state.profiles);
     final ServerProfile saved;
@@ -715,7 +721,8 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
       }
     }
 
-    final changedServer = state.activeProfileId != saved.id ||
+    final changedServer =
+        state.activeProfileId != saved.id ||
         state.activeProfile?.url != saved.url ||
         state.activeProfile?.apiToken != saved.apiToken;
 
@@ -778,8 +785,9 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
   }
 
   Future<void> deleteProfile(String profileId) async {
-    final nextProfiles =
-        state.profiles.where((p) => p.id != profileId).toList();
+    final nextProfiles = state.profiles
+        .where((p) => p.id != profileId)
+        .toList();
     String? nextActive = state.activeProfileId;
     final deletedActive = state.activeProfile?.id == profileId;
     if (deletedActive) {
@@ -810,15 +818,10 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
       final ping = await _pinger(candidate);
       if (ping.isOnline) {
         final list = List<ServerProfile>.from(state.profiles);
-        final idx = list.indexWhere(
-          (p) => p.isLocalAuto || p.url == candidate,
-        );
+        final idx = list.indexWhere((p) => p.isLocalAuto || p.url == candidate);
         final ServerProfile localProfile;
         if (idx >= 0) {
-          localProfile = list[idx].copyWith(
-            url: candidate,
-            isLocalAuto: true,
-          );
+          localProfile = list[idx].copyWith(url: candidate, isLocalAuto: true);
           list[idx] = localProfile;
         } else {
           localProfile = ServerProfile(
@@ -865,4 +868,5 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
 
 final serverConnectionsProvider =
     NotifierProvider<ServerConnectionsController, ServerConnectionsState>(
-        ServerConnectionsController.new);
+      ServerConnectionsController.new,
+    );

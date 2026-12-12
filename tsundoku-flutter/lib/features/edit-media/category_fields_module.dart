@@ -53,8 +53,7 @@ class CategoryFieldsModule extends ConsumerWidget {
             GameFormFields(
               platform: category.platform,
               hoursPlayed: category.hoursPlayed,
-              onPlatformChange: (v) =>
-                  on?.call(category.copyWith(platform: v)),
+              onPlatformChange: (v) => on?.call(category.copyWith(platform: v)),
               onHoursPlayedChange: (v) =>
                   on?.call(category.copyWith(hoursPlayed: v)),
             )
@@ -68,8 +67,7 @@ class CategoryFieldsModule extends ConsumerWidget {
               onAuthorChange: (v) => on?.call(category.copyWith(author: v)),
               onTotalPagesChange: (v) =>
                   on?.call(category.copyWith(totalPages: v)),
-              onFormatChange: (v) =>
-                  on?.call(category.copyWith(bookFormat: v)),
+              onFormatChange: (v) => on?.call(category.copyWith(bookFormat: v)),
               onTotalChaptersChange: (v) =>
                   on?.call(category.copyWith(totalChapters: v)),
               onTotalVolumesChange: (v) =>
@@ -110,8 +108,7 @@ class CategoryFieldsModule extends ConsumerWidget {
               onStudioChange: (v) => on?.call(category.copyWith(studio: v)),
               onNetworkChange: (v) => on?.call(category.copyWith(network: v)),
               onIsAnimeChange: (v) => on?.call(category.copyWith(isAnime: v)),
-              onSeasonsChange: (v) =>
-                  on?.call(category.copyWith(seasons: v)),
+              onSeasonsChange: (v) => on?.call(category.copyWith(seasons: v)),
             ),
         ],
       ),
@@ -197,7 +194,8 @@ class _TvShowEditingFields extends ConsumerWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12), // rounded-xl
               border: Border.all(
-                  color: Colors.white.withAlpha(26)), // border-white/10
+                color: Colors.white.withAlpha(26),
+              ), // border-white/10
               color: th.bgSurface.withAlpha(128), // bg-field/50
             ),
             child: Column(
@@ -228,7 +226,8 @@ class _TvShowEditingFields extends ConsumerWidget {
                             child: Text(
                               season.title.isEmpty
                                   ? t.createModal.seasonNumber(
-                                      number: seasonNum)
+                                      number: seasonNum,
+                                    )
                                   : t.createModal.seasonNumberWithTitle(
                                       number: seasonNum,
                                       title: season.title,

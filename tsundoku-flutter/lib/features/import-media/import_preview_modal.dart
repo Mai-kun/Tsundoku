@@ -9,7 +9,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:tsundoku_flutter/shared/api/api.dart';
-import 'package:tsundoku_flutter/shared/i18n/generated/legacy_features.g.dart' as legacy;
+import 'package:tsundoku_flutter/shared/i18n/generated/legacy_features.g.dart'
+    as legacy;
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
@@ -136,7 +137,11 @@ String _buildSubtitle(ParsedMediaItemDto item, Translations t) {
     if (playtimeMinutes != null && playtimeMinutes > 0) {
       final hours = playtimeMinutes / 60.0;
       parts.add(
-        p.hoursShort(hours: hours.toStringAsFixed(playtimeMinutes >= 600 || playtimeMinutes % 60 == 0 ? 0 : 1)),
+        p.hoursShort(
+          hours: hours.toStringAsFixed(
+            playtimeMinutes >= 600 || playtimeMinutes % 60 == 0 ? 0 : 1,
+          ),
+        ),
       );
     } else if (progress != null && progress > 0) {
       parts.add(p.hoursShort(hours: progress.toString()));
@@ -144,7 +149,9 @@ String _buildSubtitle(ParsedMediaItemDto item, Translations t) {
       parts.add(p.notStarted);
     }
   } else {
-    final unit = (type == 'manga' || type == 'book') ? p.chapterPrefix : p.episodePrefix;
+    final unit = (type == 'manga' || type == 'book')
+        ? p.chapterPrefix
+        : p.episodePrefix;
     if (total != null && total > 0 && progress != null && progress > 0) {
       parts.add(p.progressOfTotal(unit: unit, count: progress, total: total));
     } else if (progress != null && progress > 0) {
@@ -308,7 +315,9 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
       return folder;
     }
     final name = item.sourceListName.trim();
-    return name.isNotEmpty ? name : ref.read(tProvider).importModal.preview.unnamedList;
+    return name.isNotEmpty
+        ? name
+        : ref.read(tProvider).importModal.preview.unnamedList;
   }
 
   static bool _isReadGroupName(String groupName) =>
@@ -882,9 +891,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
 
     return ScrollbarTheme(
       data: ScrollbarTheme.of(context).copyWith(
-        thickness: const WidgetStatePropertyAll(
-          TsundokuPalette.scrollbarWidth,
-        ),
+        thickness: const WidgetStatePropertyAll(TsundokuPalette.scrollbarWidth),
         radius: const Radius.circular(999),
       ),
       child: Scrollbar(
@@ -1038,7 +1045,10 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
               );
 
               final countText = Text(
-                p.visibleSelectionSummary(visible: visible.length, selected: visibleSelectedCount),
+                p.visibleSelectionSummary(
+                  visible: visible.length,
+                  selected: visibleSelectedCount,
+                ),
                 style: const TextStyle(fontSize: 13, color: _cTx2),
               );
 
@@ -1081,10 +1091,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                     value: _ImportSort.byDefault,
                     label: p.sortDefault,
                   ),
-                  PopoverOption(
-                    value: _ImportSort.byTitle,
-                    label: p.sortTitle,
-                  ),
+                  PopoverOption(value: _ImportSort.byTitle, label: p.sortTitle),
                   PopoverOption(value: _ImportSort.bySite, label: p.sortSite),
                 ],
                 onChanged: (val) => setState(() => _sort = val),
@@ -1138,7 +1145,8 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(p.nothingFound,
+                        Text(
+                          p.nothingFound,
                           style: TextStyle(fontSize: 15, color: _cTx2),
                         ),
                         const SizedBox(height: 10),
@@ -1219,7 +1227,6 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
   }
 }
 
-
 class _Header extends ConsumerWidget {
   final int foundCount;
   final int selectedCount;
@@ -1247,7 +1254,8 @@ class _Header extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(p.title,
+                Text(
+                  p.title,
                   style: TextStyle(
                     fontSize: 19,
                     fontWeight: FontWeight.w700,
@@ -1255,7 +1263,8 @@ class _Header extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(p.importInstructions,
+                Text(
+                  p.importInstructions,
                   style: TextStyle(fontSize: 14, color: _cTx2),
                 ),
                 const SizedBox(height: 8),
@@ -1339,7 +1348,6 @@ class _StatLabel extends StatelessWidget {
   }
 }
 
-
 class _Toolbar extends ConsumerWidget {
   final TextEditingController searchController;
   final String searchQuery;
@@ -1420,7 +1428,10 @@ class _Toolbar extends ConsumerWidget {
             value: selectedSite ?? '',
             height: 38,
             options: [
-              PopoverOption(value: '', label: p.allSitesCount(count: totalCount)),
+              PopoverOption(
+                value: '',
+                label: p.allSitesCount(count: totalCount),
+              ),
               for (final s in siteCounts)
                 PopoverOption(value: s.key, label: '${s.key} (${s.value})'),
             ],
@@ -1481,7 +1492,6 @@ class _Toolbar extends ConsumerWidget {
     );
   }
 }
-
 
 class _PresetButton extends StatefulWidget {
   final String label;
@@ -1634,7 +1644,9 @@ class _GroupCard extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(left: 28, top: 4),
                   child: Text(
-                    translations.importModal.preview.removedWarning(status: targetStatus.labelFor(mediaKind, translations)),
+                    translations.importModal.preview.removedWarning(
+                      status: targetStatus.labelFor(mediaKind, translations),
+                    ),
                     style: const TextStyle(fontSize: 12.5, color: _cWarn),
                   ),
                 ),
@@ -1645,7 +1657,6 @@ class _GroupCard extends StatelessWidget {
     );
   }
 }
-
 
 class _FilterChip extends StatelessWidget {
   final String label;
@@ -1730,7 +1741,9 @@ class _ItemRow extends StatelessWidget {
     }
     if (count != null && count > 0) {
       final t = type.toLowerCase();
-      final unit = (t == 'manga' || t == 'book') ? translations.importModal.preview.chapterUnit : translations.importModal.preview.episodeUnit;
+      final unit = (t == 'manga' || t == 'book')
+          ? translations.importModal.preview.chapterUnit
+          : translations.importModal.preview.episodeUnit;
       parts.add('$count $unit');
     }
     if (score != null && score > 0 && ratingLabel != null) {
@@ -2101,7 +2114,6 @@ class _ResolutionActionChip extends StatelessWidget {
   }
 }
 
-
 class _Footer extends ConsumerWidget {
   final int selectedCount;
   final Map<String, int> selectedBySite;
@@ -2249,7 +2261,6 @@ class _Footer extends ConsumerWidget {
     );
   }
 }
-
 
 class _ExclamationBadge extends StatelessWidget {
   final double size;
@@ -2559,7 +2570,8 @@ class _QuickClarifyActionsButton extends ConsumerWidget {
           children: [
             const _ExclamationBadge(size: 14),
             const SizedBox(width: 6),
-            Text(p.quickActions,
+            Text(
+              p.quickActions,
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,

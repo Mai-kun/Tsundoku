@@ -28,8 +28,9 @@ class ServerRestartController extends Notifier<bool> {
   void setForTest(bool value) => state = value;
 }
 
-final serverRestartProvider =
-    NotifierProvider<ServerRestartController, bool>(ServerRestartController.new);
+final serverRestartProvider = NotifierProvider<ServerRestartController, bool>(
+  ServerRestartController.new,
+);
 
 String _probeUrl() =>
     '/api/settings/storage?t=${DateTime.now().millisecondsSinceEpoch}';

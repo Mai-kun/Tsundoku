@@ -12,7 +12,9 @@ AdvancedStats _makeStats({
   int totalChaptersRead = 500, // bibliophile: 1100 >= 1000 unlocked
   int currentStreakDays = 5, // streak_master: 5 < 7 locked
   double totalHours = 80.0, // time_keeper: 80 < 100 locked
-  Map<String, dynamic> scoreDistribution = const {'10': 1.0}, // perfectionist: 1 < 3 locked
+  Map<String, dynamic> scoreDistribution = const {
+    '10': 1.0,
+  }, // perfectionist: 1 < 3 locked
   double gameHours = 10.0,
   double movieHours = 5.0,
   double seriesHours = 0.0,
@@ -66,8 +68,9 @@ Future<void> pumpTrackerBadges(
 }
 
 void main() {
-  testWidgets('шапка: трофей, заголовок, счётчик разблокированных',
-      (tester) async {
+  testWidgets('шапка: трофей, заголовок, счётчик разблокированных', (
+    tester,
+  ) async {
     // 2 unlocked (hundred_club & bibliophile)
     final stats = _makeStats();
     await pumpTrackerBadges(tester, stats: stats);
@@ -77,8 +80,9 @@ void main() {
     expect(find.text('2 из 6 разблокировано (33%)'), findsOneWidget);
   });
 
-  testWidgets('все 6 бейджей отображаются с тайтлами и описаниями',
-      (tester) async {
+  testWidgets('все 6 бейджей отображаются с тайтлами и описаниями', (
+    tester,
+  ) async {
     final stats = _makeStats();
     await pumpTrackerBadges(tester, stats: stats);
 
@@ -101,8 +105,9 @@ void main() {
     expect(find.text('Активность хотя бы в 4 форматах медиа'), findsOneWidget);
   });
 
-  testWidgets('разблокированные и заблокированные состояния бейджей',
-      (tester) async {
+  testWidgets('разблокированные и заблокированные состояния бейджей', (
+    tester,
+  ) async {
     final stats = _makeStats();
     await pumpTrackerBadges(tester, stats: stats);
 

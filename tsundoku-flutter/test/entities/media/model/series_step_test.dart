@@ -36,7 +36,9 @@ void main() {
 
   test('returns null once every season is at zero', () {
     expect(
-        nextSeriesEpisodeStep([season(1, 0, 7), season(2, 0, 13)], -1), isNull);
+      nextSeriesEpisodeStep([season(1, 0, 7), season(2, 0, 13)], -1),
+      isNull,
+    );
   });
 
   test('sorts by seasonNumber before walking', () {
@@ -51,7 +53,9 @@ void main() {
 
   test('returns null when all episodes in all seasons are watched', () {
     expect(
-        nextSeriesEpisodeStep([season(1, 7, 7), season(2, 13, 13)], 1), isNull);
+      nextSeriesEpisodeStep([season(1, 7, 7), season(2, 13, 13)], 1),
+      isNull,
+    );
   });
 
   test('handles seasons with unknown (uncapped) episode counts', () {

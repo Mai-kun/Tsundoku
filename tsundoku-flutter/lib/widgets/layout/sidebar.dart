@@ -86,8 +86,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
   Rect? _computeRect(GlobalKey stackKey, Map<AppView, GlobalKey> itemKeys) {
     final itemKey = itemKeys[widget.activeView];
     if (itemKey == null) return null;
-    final stackBox =
-        stackKey.currentContext?.findRenderObject() as RenderBox?;
+    final stackBox = stackKey.currentContext?.findRenderObject() as RenderBox?;
     final itemBox = itemKey.currentContext?.findRenderObject() as RenderBox?;
     if (stackBox == null ||
         !stackBox.hasSize ||
@@ -140,8 +139,10 @@ class _SidebarState extends ConsumerState<Sidebar> {
     final th = TsundokuTheme.of(context);
     final isDesktop = MediaQuery.sizeOf(context).width >= _lgBreakpoint;
     final promotedByParent = _promotedAfterBase();
-    final confirmedCategoryIds =
-        ref.watch(navigationCategoriesProvider).map((category) => category.id).toSet();
+    final confirmedCategoryIds = ref
+        .watch(navigationCategoriesProvider)
+        .map((category) => category.id)
+        .toSet();
 
     List<Widget> mainNavChildren(
       bool desktop,
@@ -149,34 +150,38 @@ class _SidebarState extends ConsumerState<Sidebar> {
     ) {
       final children = <Widget>[];
       void nav(AppView view, String label, IconData icon) {
-        children.add(_NavItem(
-          itemKey: _keyFor(itemKeys, view),
-          view: view,
-          label: label,
-          icon: icon,
-          iconSize: 18,
-          desktop: desktop,
-          active: widget.activeView == view,
-          th: th,
-          onNavigate: _navigate,
-        ));
+        children.add(
+          _NavItem(
+            itemKey: _keyFor(itemKeys, view),
+            view: view,
+            label: label,
+            icon: icon,
+            iconSize: 18,
+            desktop: desktop,
+            active: widget.activeView == view,
+            th: th,
+            onNavigate: _navigate,
+          ),
+        );
       }
 
       void promoted(String parent) {
         for (final sub
             in promotedByParent[parent] ?? const <PromotedSubcategory>[]) {
-          children.add(_NavItem(
-            itemKey: _keyFor(itemKeys, sub.id),
-            view: sub.id,
-            label: sub.label,
-            icon: promotedIcon(sub.icon),
-            iconSize: 18,
-            desktop: desktop,
-            active: widget.activeView == sub.id,
-            enabled: confirmedCategoryIds.contains(sub.id),
-            th: th,
-            onNavigate: _navigate,
-          ));
+          children.add(
+            _NavItem(
+              itemKey: _keyFor(itemKeys, sub.id),
+              view: sub.id,
+              label: sub.label,
+              icon: promotedIcon(sub.icon),
+              iconSize: 18,
+              desktop: desktop,
+              active: widget.activeView == sub.id,
+              enabled: confirmedCategoryIds.contains(sub.id),
+              th: th,
+              onNavigate: _navigate,
+            ),
+          );
         }
       }
 
@@ -227,19 +232,42 @@ class _SidebarState extends ConsumerState<Sidebar> {
         th: th,
         onNavigate: (_) => widget.onCreate(),
       ),
-      toolsItem(AppViews.stats, t.navigation.stats, LucideIcons.barChart3,
-          itemKeys: _desktopItemKeys),
-      toolsItem(AppViews.lists, t.navigation.lists, LucideIcons.list,
-          itemKeys: _desktopItemKeys),
-      toolsItem(AppViews.history, t.navigation.history, LucideIcons.history,
-          itemKeys: _desktopItemKeys),
       toolsItem(
-          AppViews.calendar, t.navigation.calendar, LucideIcons.calendarDays,
-          itemKeys: _desktopItemKeys),
-      toolsItem(AppViews.goals, t.navigation.goals, LucideIcons.trophy,
-          itemKeys: _desktopItemKeys),
-      toolsItem(AppViews.settings, t.navigation.settings, LucideIcons.settings,
-          itemKeys: _desktopItemKeys),
+        AppViews.stats,
+        t.navigation.stats,
+        LucideIcons.barChart3,
+        itemKeys: _desktopItemKeys,
+      ),
+      toolsItem(
+        AppViews.lists,
+        t.navigation.lists,
+        LucideIcons.list,
+        itemKeys: _desktopItemKeys,
+      ),
+      toolsItem(
+        AppViews.history,
+        t.navigation.history,
+        LucideIcons.history,
+        itemKeys: _desktopItemKeys,
+      ),
+      toolsItem(
+        AppViews.calendar,
+        t.navigation.calendar,
+        LucideIcons.calendarDays,
+        itemKeys: _desktopItemKeys,
+      ),
+      toolsItem(
+        AppViews.goals,
+        t.navigation.goals,
+        LucideIcons.trophy,
+        itemKeys: _desktopItemKeys,
+      ),
+      toolsItem(
+        AppViews.settings,
+        t.navigation.settings,
+        LucideIcons.settings,
+        itemKeys: _desktopItemKeys,
+      ),
     ];
 
     final Widget toolsColumn = Column(
@@ -253,7 +281,11 @@ class _SidebarState extends ConsumerState<Sidebar> {
 
     final Widget toolsLabel = TsundokuSectionHeader(
       t.navigation.toolsLabel,
-      padding: const EdgeInsets.only(left: 12, right: 12, bottom: 8), // px-3 pb-2
+      padding: const EdgeInsets.only(
+        left: 12,
+        right: 12,
+        bottom: 8,
+      ), // px-3 pb-2
     );
 
     if (isDesktop) {
@@ -282,8 +314,12 @@ class _SidebarState extends ConsumerState<Sidebar> {
                         child: IgnorePointer(
                           child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: th.accentBright.withAlpha(38), // bg-accent-bright/15
-                              borderRadius: BorderRadius.circular(6), // rounded-md
+                              color: th.accentBright.withAlpha(
+                                38,
+                              ), // bg-accent-bright/15
+                              borderRadius: BorderRadius.circular(
+                                6,
+                              ), // rounded-md
                             ),
                           ),
                         ),
@@ -293,7 +329,10 @@ class _SidebarState extends ConsumerState<Sidebar> {
                       children: [
                         Padding(
                           padding: const EdgeInsets.only(
-                              left: 12, right: 12, bottom: 24), // px-3 pb-7
+                            left: 12,
+                            right: 12,
+                            bottom: 24,
+                          ), // px-3 pb-7
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -327,16 +366,15 @@ class _SidebarState extends ConsumerState<Sidebar> {
                         Container(
                           decoration: BoxDecoration(
                             border: Border(
-                              top: BorderSide(color: th.borderSubtle), // border-border
+                              top: BorderSide(
+                                color: th.borderSubtle,
+                              ), // border-border
                             ),
                           ),
                           padding: const EdgeInsets.only(top: 16), // pt-4
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              toolsLabel,
-                              toolsColumn,
-                            ],
+                            children: [toolsLabel, toolsColumn],
                           ),
                         ),
                       ],
@@ -363,88 +401,119 @@ class _SidebarState extends ConsumerState<Sidebar> {
           right: 8,
           bottom: screenH - railTop + 8, // bottom-full mb-2
           child: Container(
-              padding: const EdgeInsets.all(8), // p-2
-              decoration: BoxDecoration(
-                color: th.bgElevated, // bg-elevated
-                borderRadius: BorderRadius.circular(8), // rounded-lg
-                border: Border.all(color: Colors.white.withAlpha(20)), // white/[0.08]
-                boxShadow: const [
-                  // shadow-2xl shadow-black/60
-                  BoxShadow(
-                    color: Color(0x99000000),
-                    offset: Offset(0, 25),
-                    blurRadius: 50,
-                    spreadRadius: -12,
-                  ),
-                ],
-              ),
-              child: Stack(
-                key: _mobileToolsStackKey,
-                children: [
-                  if (_mobileToolsIndicatorRect != null)
-                    AnimatedPositioned(
-                      duration: _indicatorDuration,
-                      curve: _indicatorCurve,
-                      left: _mobileToolsIndicatorRect!.left,
-                      top: _mobileToolsIndicatorRect!.top,
-                      width: _mobileToolsIndicatorRect!.width,
-                      height: _mobileToolsIndicatorRect!.height,
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: th.accentBright.withAlpha(38),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
+            padding: const EdgeInsets.all(8), // p-2
+            decoration: BoxDecoration(
+              color: th.bgElevated, // bg-elevated
+              borderRadius: BorderRadius.circular(8), // rounded-lg
+              border: Border.all(
+                color: Colors.white.withAlpha(20),
+              ), // white/[0.08]
+              boxShadow: const [
+                // shadow-2xl shadow-black/60
+                BoxShadow(
+                  color: Color(0x99000000),
+                  offset: Offset(0, 25),
+                  blurRadius: 50,
+                  spreadRadius: -12,
+                ),
+              ],
+            ),
+            child: Stack(
+              key: _mobileToolsStackKey,
+              children: [
+                if (_mobileToolsIndicatorRect != null)
+                  AnimatedPositioned(
+                    duration: _indicatorDuration,
+                    curve: _indicatorCurve,
+                    left: _mobileToolsIndicatorRect!.left,
+                    top: _mobileToolsIndicatorRect!.top,
+                    width: _mobileToolsIndicatorRect!.width,
+                    height: _mobileToolsIndicatorRect!.height,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: th.accentBright.withAlpha(38),
+                          borderRadius: BorderRadius.circular(6),
                         ),
                       ),
                     ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      TsundokuSectionHeader(
-                        t.navigation.toolsLabel,
-                        padding: const EdgeInsets.only(left: 12, right: 12, top: 4, bottom: 4),
-                      ),
-                      _NavItem(
-                        view: '',
-                        label: t.navigation.create,
-                        icon: LucideIcons.plus,
-                        iconSize: 18,
-                        desktop: true,
-                        active: false,
-                        th: th,
-                        onNavigate: (_) {
-                          setState(() => _toolsOpen = false);
-                          if (_toolsPortal.isShowing) _toolsPortal.hide();
-                          widget.onCreate();
-                        },
-                        py: 10,
-                      ),
-                      toolsItem(AppViews.stats, t.navigation.stats,
-                          LucideIcons.barChart3,
-                          itemKeys: _mobileToolsItemKeys, py: 10),
-                      toolsItem(AppViews.lists, t.navigation.lists,
-                          LucideIcons.list,
-                          itemKeys: _mobileToolsItemKeys, py: 10),
-                      toolsItem(AppViews.history, t.navigation.history,
-                          LucideIcons.history,
-                          itemKeys: _mobileToolsItemKeys, py: 10),
-                      toolsItem(AppViews.calendar, t.navigation.calendar,
-                          LucideIcons.calendarDays,
-                          itemKeys: _mobileToolsItemKeys, py: 10),
-                      toolsItem(AppViews.goals, t.navigation.goals,
-                          LucideIcons.trophy,
-                          itemKeys: _mobileToolsItemKeys, py: 10),
-                      toolsItem(AppViews.settings, t.navigation.settings,
-                          LucideIcons.settings,
-                          itemKeys: _mobileToolsItemKeys, py: 10),
-                    ],
                   ),
-                ],
-              ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TsundokuSectionHeader(
+                      t.navigation.toolsLabel,
+                      padding: const EdgeInsets.only(
+                        left: 12,
+                        right: 12,
+                        top: 4,
+                        bottom: 4,
+                      ),
+                    ),
+                    _NavItem(
+                      view: '',
+                      label: t.navigation.create,
+                      icon: LucideIcons.plus,
+                      iconSize: 18,
+                      desktop: true,
+                      active: false,
+                      th: th,
+                      onNavigate: (_) {
+                        setState(() => _toolsOpen = false);
+                        if (_toolsPortal.isShowing) _toolsPortal.hide();
+                        widget.onCreate();
+                      },
+                      py: 10,
+                    ),
+                    toolsItem(
+                      AppViews.stats,
+                      t.navigation.stats,
+                      LucideIcons.barChart3,
+                      itemKeys: _mobileToolsItemKeys,
+                      py: 10,
+                    ),
+                    toolsItem(
+                      AppViews.lists,
+                      t.navigation.lists,
+                      LucideIcons.list,
+                      itemKeys: _mobileToolsItemKeys,
+                      py: 10,
+                    ),
+                    toolsItem(
+                      AppViews.history,
+                      t.navigation.history,
+                      LucideIcons.history,
+                      itemKeys: _mobileToolsItemKeys,
+                      py: 10,
+                    ),
+                    toolsItem(
+                      AppViews.calendar,
+                      t.navigation.calendar,
+                      LucideIcons.calendarDays,
+                      itemKeys: _mobileToolsItemKeys,
+                      py: 10,
+                    ),
+                    toolsItem(
+                      AppViews.goals,
+                      t.navigation.goals,
+                      LucideIcons.trophy,
+                      itemKeys: _mobileToolsItemKeys,
+                      py: 10,
+                    ),
+                    toolsItem(
+                      AppViews.settings,
+                      t.navigation.settings,
+                      LucideIcons.settings,
+                      itemKeys: _mobileToolsItemKeys,
+                      py: 10,
+                    ),
+                  ],
+                ),
+              ],
             ),
-          );
-        },
+          ),
+        );
+      },
       child: LayoutBuilder(
         builder: (context, constraints) {
           if (_lastMobileSize != constraints.biggest) {
@@ -473,8 +542,11 @@ class _SidebarState extends ConsumerState<Sidebar> {
                 ),
               Row(
                 key: _railKey,
-                mainAxisAlignment: MainAxisAlignment.spaceAround, // justify-around
-                children: mainNavChildren(false, _mobileItemKeys) + [_mobileToolsButton(th)],
+                mainAxisAlignment:
+                    MainAxisAlignment.spaceAround, // justify-around
+                children:
+                    mainNavChildren(false, _mobileItemKeys) +
+                    [_mobileToolsButton(th)],
               ),
             ],
           );
@@ -570,8 +642,9 @@ class _NavItemState extends State<_NavItem> {
     final color = active
         ? const Color(0xFFA5B4FC) // text-[#a5b4fc]
         : hovered
-            ? th.textPrimary // hover:text-ink
-            : th.textMuted; // text-muted
+        ? th
+              .textPrimary // hover:text-ink
+        : th.textMuted; // text-muted
     final bg = hovered
         ? th.bgCard.withAlpha(153) // hover:bg-card/60
         : Colors.transparent;
@@ -581,7 +654,9 @@ class _NavItemState extends State<_NavItem> {
           ? EdgeInsets.zero
           : const EdgeInsets.symmetric(horizontal: 4),
       child: MouseRegion(
-        cursor: widget.enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        cursor: widget.enabled
+            ? SystemMouseCursors.click
+            : SystemMouseCursors.basic,
         onEnter: widget.enabled ? (_) => setState(() => _hovered = true) : null,
         onExit: (_) => setState(() => _hovered = false),
         child: GestureDetector(

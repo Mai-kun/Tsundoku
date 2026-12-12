@@ -5,7 +5,8 @@ import 'package:intl/intl.dart' show NumberFormat;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:tsundoku_flutter/shared/i18n/generated/legacy_widgets.g.dart' as legacy;
+import 'package:tsundoku_flutter/shared/i18n/generated/legacy_widgets.g.dart'
+    as legacy;
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
@@ -39,56 +40,55 @@ class StatsHeroBanner extends ConsumerWidget {
       required Color iconColor,
       required String label,
       required String value,
-    }) =>
-        Container(
-          padding: const EdgeInsets.all(16), // p-4
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12), // rounded-xl
-            border: Border.all(color: Colors.white.withAlpha(13)), // white/5
-            color: const Color(0xFF151A26), // bg-[#151a26]
+    }) => Container(
+      padding: const EdgeInsets.all(16), // p-4
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12), // rounded-xl
+        border: Border.all(color: Colors.white.withAlpha(13)), // white/5
+        color: const Color(0xFF151A26), // bg-[#151a26]
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8), // rounded-lg
+              color: iconBg,
+            ),
+            alignment: Alignment.center,
+            child: Icon(icon, size: 18, color: iconColor),
           ),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8), // rounded-lg
-                  color: iconBg,
+          const SizedBox(width: 14), // gap-3.5
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12, // text-xs
+                    fontWeight: FontWeight.w500,
+                    color: th.textMuted,
+                  ),
                 ),
-                alignment: Alignment.center,
-                child: Icon(icon, size: 18, color: iconColor),
-              ),
-              const SizedBox(width: 14), // gap-3.5
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 12, // text-xs
-                        fontWeight: FontWeight.w500,
-                        color: th.textMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 2), // mt-0.5
-                    Text(
-                      value,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 16, // text-base
-                        fontWeight: FontWeight.w700,
-                        color: th.textPrimary, // text-ink
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: 2), // mt-0.5
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 16, // text-base
+                    fontWeight: FontWeight.w700,
+                    color: th.textPrimary, // text-ink
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        );
+        ],
+      ),
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {

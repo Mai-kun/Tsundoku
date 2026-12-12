@@ -12,23 +12,23 @@ import 'package:tsundoku_flutter/widgets/layout/sidebar.dart';
 class _StubNavCategories extends NavigationCategoriesController {
   @override
   List<PromotedSubcategory> build() => const [
-        PromotedSubcategory(
-          id: 'comics',
-          label: 'Комиксы',
-          icon: 'book-open',
-          parentType: 'Book',
-          matchKind: 'format',
-          matchValue: 'comics',
-        ),
-      ];
+    PromotedSubcategory(
+      id: 'comics',
+      label: 'Комиксы',
+      icon: 'book-open',
+      parentType: 'Book',
+      matchKind: 'format',
+      matchValue: 'comics',
+    ),
+  ];
 
   @override
   bool get isLoaded => true;
 
   @override
-  Future<List<PromotedSubcategory>> loadNavigationCategories(
-          {bool force = false}) async =>
-      state;
+  Future<List<PromotedSubcategory>> loadNavigationCategories({
+    bool force = false,
+  }) async => state;
 }
 
 void main() {
@@ -49,43 +49,47 @@ void main() {
     created = 0;
     // Десктоп: рельса-колонка 240px; мобайл: рельса на всю ширину окна.
     final isMobile = size.width < 1024;
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        home: Scaffold(
-          body: isMobile
-              ? Align(
-                  // Рельса прижата к низу (как в AppShell) — поповер
-                  // инструментов открывается НАД ней.
-                  alignment: Alignment.bottomCenter,
-                  child: Sidebar(
-                    activeView: activeView,
-                    onNavigate: navigated.add,
-                    onCreate: () => created += 1,
-                  ),
-                )
-              : Align(
-                  alignment: Alignment.centerLeft,
-                  child: SizedBox(
-                    width: 240,
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Scaffold(
+            body: isMobile
+                ? Align(
+                    // Рельса прижата к низу (как в AppShell) — поповер
+                    // инструментов открывается НАД ней.
+                    alignment: Alignment.bottomCenter,
                     child: Sidebar(
                       activeView: activeView,
                       onNavigate: navigated.add,
                       onCreate: () => created += 1,
                     ),
+                  )
+                : Align(
+                    alignment: Alignment.centerLeft,
+                    child: SizedBox(
+                      width: 240,
+                      child: Sidebar(
+                        activeView: activeView,
+                        onNavigate: navigated.add,
+                        onCreate: () => created += 1,
+                      ),
+                    ),
                   ),
-                ),
+          ),
         ),
       ),
-    ));
+    );
     // Ленивая загрузка вынесенных категорий (postFrameCallback).
     await tester.pumpAndSettle();
   }
 
   setUp(() {
-    container = ProviderContainer(overrides: [
-      navigationCategoriesProvider.overrideWith(_StubNavCategories.new),
-    ]);
+    container = ProviderContainer(
+      overrides: [
+        navigationCategoriesProvider.overrideWith(_StubNavCategories.new),
+      ],
+    );
     addTearDown(container.dispose);
   });
 
@@ -102,7 +106,9 @@ void main() {
     expect(find.byType(Tooltip), findsNothing);
   });
 
-  testWidgets('активный пункт — «Главная»: onNavigate по клику', (tester) async {
+  testWidgets('активный пункт — «Главная»: onNavigate по клику', (
+    tester,
+  ) async {
     await pumpSidebar(tester, activeView: 'home', size: const Size(1440, 900));
     await tester.tap(find.text('Книги'));
     expect(navigated, ['book']);
@@ -110,8 +116,7 @@ void main() {
     expect(navigated, ['book', 'stats']);
   });
 
-  testWidgets('текст пункта использует курсор навигации',
-      (tester) async {
+  testWidgets('текст пункта использует курсор навигации', (tester) async {
     await pumpSidebar(tester, activeView: 'home');
     final mouse = await tester.createGesture(
       kind: PointerDeviceKind.mouse,
@@ -121,8 +126,10 @@ void main() {
     await mouse.addPointer(location: Offset(text.left + 12, text.center.dy));
     addTearDown(mouse.removePointer);
     await tester.pump();
-    expect(RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
-        SystemMouseCursors.click);
+    expect(
+      RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+      SystemMouseCursors.click,
+    );
   });
 
   testWidgets('onCreate вызывается по «Добавить медиа»', (tester) async {
@@ -132,8 +139,9 @@ void main() {
     expect(navigated, isEmpty);
   });
 
-  testWidgets('мобайл (500px): рельса иконок, tools-поповер по Menu',
-      (tester) async {
+  testWidgets('мобайл (500px): рельса иконок, tools-поповер по Menu', (
+    tester,
+  ) async {
     await pumpSidebar(tester, activeView: 'home', size: const Size(500, 900));
     // Лейблы скрыты (icons-only): текст пунктов навигации отсутствует.
     expect(find.text('Главная'), findsNothing);
@@ -156,7 +164,11 @@ void main() {
 
   testWidgets('вынесенные категории рендерятся после родителя', (tester) async {
     // Конфиг подменён _StubNavCategories (comics → Book).
-    await pumpSidebar(tester, activeView: 'comics', size: const Size(1440, 900));
+    await pumpSidebar(
+      tester,
+      activeView: 'comics',
+      size: const Size(1440, 900),
+    );
     expect(find.text('Комиксы'), findsOneWidget);
     // Комиксы после «Книг» (порядок).
     final widgets = tester.widgetList<Text>(find.byType(Text)).toList();
@@ -167,62 +179,68 @@ void main() {
   });
 
   testWidgets(
-      'десктоп: скользящий индикатор переезжает к нижним пунктам и при ресайзе, нет InkWell',
-      (tester) async {
-    String current = 'home';
-    late StateSetter outerSetState;
+    'десктоп: скользящий индикатор переезжает к нижним пунктам и при ресайзе, нет InkWell',
+    (tester) async {
+      String current = 'home';
+      late StateSetter outerSetState;
 
-    tester.view.physicalSize = const Size(1440, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        home: Scaffold(
-          body: StatefulBuilder(
-            builder: (context, setState) {
-              outerSetState = setState;
-              return Align(
-                alignment: Alignment.centerLeft,
-                child: SizedBox(
-                  width: 240,
-                  child: Sidebar(
-                    activeView: current,
-                    onNavigate: (v) => setState(() => current = v),
-                    onCreate: () {},
-                  ),
-                ),
-              );
-            },
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: Scaffold(
+              body: StatefulBuilder(
+                builder: (context, setState) {
+                  outerSetState = setState;
+                  return Align(
+                    alignment: Alignment.centerLeft,
+                    child: SizedBox(
+                      width: 240,
+                      child: Sidebar(
+                        activeView: current,
+                        onNavigate: (v) => setState(() => current = v),
+                        onCreate: () {},
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
           ),
         ),
-      ),
-    ));
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    // Никаких InkWell/Material-фокуса в пунктах сайдбара.
-    expect(find.byType(InkWell), findsNothing);
+      // Никаких InkWell/Material-фокуса в пунктах сайдбара.
+      expect(find.byType(InkWell), findsNothing);
 
-    final initialPos =
-        tester.widget<AnimatedPositioned>(find.byType(AnimatedPositioned).first);
-    final homeTop = initialPos.top!;
+      final initialPos = tester.widget<AnimatedPositioned>(
+        find.byType(AnimatedPositioned).first,
+      );
+      final homeTop = initialPos.top!;
 
-    // Переключаемся на нижний пункт «Настройки».
-    outerSetState(() => current = 'settings');
-    await tester.pumpAndSettle();
+      // Переключаемся на нижний пункт «Настройки».
+      outerSetState(() => current = 'settings');
+      await tester.pumpAndSettle();
 
-    final settingsPos =
-        tester.widget<AnimatedPositioned>(find.byType(AnimatedPositioned).first);
-    expect(settingsPos.top!, greaterThan(homeTop));
+      final settingsPos = tester.widget<AnimatedPositioned>(
+        find.byType(AnimatedPositioned).first,
+      );
+      expect(settingsPos.top!, greaterThan(homeTop));
 
-    // При изменении высоты окна (Spacer сжимается) плашка пересчитывает top.
-    tester.view.physicalSize = const Size(1440, 800);
-    await tester.pumpAndSettle();
+      // При изменении высоты окна (Spacer сжимается) плашка пересчитывает top.
+      tester.view.physicalSize = const Size(1440, 800);
+      await tester.pumpAndSettle();
 
-    final resizedPos =
-        tester.widget<AnimatedPositioned>(find.byType(AnimatedPositioned).first);
-    expect(resizedPos.top!, lessThan(settingsPos.top!));
-  });
+      final resizedPos = tester.widget<AnimatedPositioned>(
+        find.byType(AnimatedPositioned).first,
+      );
+      expect(resizedPos.top!, lessThan(settingsPos.top!));
+    },
+  );
 }

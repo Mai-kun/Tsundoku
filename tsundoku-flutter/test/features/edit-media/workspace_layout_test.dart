@@ -43,19 +43,22 @@ void main() {
       expect(rect.x + rect.w, 1440 - kSideMargin);
     });
 
-    test('узкий вьюпорт: полоса меньше минимума — окно в полосе (ниже min)', () {
-      final rect = clampWindowRect(
-        const WorkspaceRect(x: 0, y: 0, w: 800, h: 800),
-        'main',
-        300,
-        300,
-      );
-      // max(полоса, min) — не ниже min (позиция при этом всё равно в полосе).
-      expect(rect.w, 380.0);
-      expect(rect.h, 320.0);
-      expect(rect.x, kSideMargin); // max(300-16-380, 16) = 16
-      expect(rect.y, kTopBar);
-    });
+    test(
+      'узкий вьюпорт: полоса меньше минимума — окно в полосе (ниже min)',
+      () {
+        final rect = clampWindowRect(
+          const WorkspaceRect(x: 0, y: 0, w: 800, h: 800),
+          'main',
+          300,
+          300,
+        );
+        // max(полоса, min) — не ниже min (позиция при этом всё равно в полосе).
+        expect(rect.w, 380.0);
+        expect(rect.h, 320.0);
+        expect(rect.x, kSideMargin); // max(300-16-380, 16) = 16
+        expect(rect.y, kTopBar);
+      },
+    );
   });
 
   group('clampPoint', () {
@@ -86,7 +89,10 @@ void main() {
         expect(main.y + main.h, lessThan(quotes.y), reason: '$width');
         expect(notes.y + notes.h, lessThan(images.y), reason: '$width');
         expect(alt.y + alt.h, lessThan(layout.cover.y), reason: '$width');
-        expect(layout.cover.x + kCoverSize.w / 2, closeTo(alt.x + alt.w / 2, 1));
+        expect(
+          layout.cover.x + kCoverSize.w / 2,
+          closeTo(alt.x + alt.w / 2, 1),
+        );
       }
     });
 
@@ -96,10 +102,16 @@ void main() {
       for (final e in layout.windows.entries) {
         expect(e.value.x, greaterThanOrEqualTo(kSideMargin), reason: e.key);
         expect(e.value.y, greaterThanOrEqualTo(kTopBar), reason: e.key);
-        expect(e.value.x + e.value.w,
-            lessThanOrEqualTo(1440 - kSideMargin), reason: e.key);
-        expect(e.value.y + e.value.h,
-            lessThanOrEqualTo(900 - kBottomMargin), reason: e.key);
+        expect(
+          e.value.x + e.value.w,
+          lessThanOrEqualTo(1440 - kSideMargin),
+          reason: e.key,
+        );
+        expect(
+          e.value.y + e.value.h,
+          lessThanOrEqualTo(900 - kBottomMargin),
+          reason: e.key,
+        );
       }
       // Cover в центральной колонке.
       expect(layout.cover.x + kCoverSize.w / 2, closeTo(720, 0.5));
@@ -145,8 +157,10 @@ void main() {
       final loaded = await loadLayout(1440, 900);
       // Cover сохранён, окна клампнуты в вьюпорт.
       expect(loaded.cover, const OffsetPoint(500, 500));
-      expect(loaded.windows['main']!.x,
-          1440 - kSideMargin - loaded.windows['main']!.w);
+      expect(
+        loaded.windows['main']!.x,
+        1440 - kSideMargin - loaded.windows['main']!.w,
+      );
       // Не сохранённые окна — дефолт.
       expect(loaded.windows['alt'], original.windows['alt']);
     });

@@ -1,6 +1,7 @@
 library;
 
 import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,8 +24,7 @@ class GenreRadarChart extends ConsumerWidget {
     final locale = ref.watch(i18nProvider);
     final theme =
         Theme.of(context).extension<TsundokuTheme>() ?? TsundokuTheme.obsidian;
-    final filteredAxes =
-        axes.where((a) => !isMediaTypeGenre(a.genre)).toList();
+    final filteredAxes = axes.where((a) => !isMediaTypeGenre(a.genre)).toList();
 
     return Container(
       decoration: BoxDecoration(
@@ -165,11 +165,7 @@ class _RadarChartPainter extends CustomPainter {
 
     for (var i = 0; i < 6; i++) {
       final spoke = _axisPoint(i, maxR);
-      canvas.drawLine(
-        const Offset(centerCoord, centerCoord),
-        spoke,
-        gridPaint,
-      );
+      canvas.drawLine(const Offset(centerCoord, centerCoord), spoke, gridPaint);
     }
 
     if (axes.isNotEmpty) {
@@ -281,6 +277,7 @@ class _RadarChartPainter extends CustomPainter {
         return true;
       }
     }
-    return oldDelegate.locale != locale || oldDelegate.accentColor != accentColor;
+    return oldDelegate.locale != locale ||
+        oldDelegate.accentColor != accentColor;
   }
 }

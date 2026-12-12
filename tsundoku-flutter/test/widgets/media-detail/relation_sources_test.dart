@@ -13,9 +13,10 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     return handler(options);
   }
 
@@ -24,9 +25,13 @@ class StubAdapter implements HttpClientAdapter {
 }
 
 ResponseBody jsonBody(Object? json, [int status = 200]) =>
-    ResponseBody.fromString(jsonEncode(json), status, headers: {
-      Headers.contentTypeHeader: ['application/json'],
-    });
+    ResponseBody.fromString(
+      jsonEncode(json),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
 
 /// Тесты `relationSources.ts`: whitelist relations-источников × включённые
 /// пользователем (полный цикл через stub getSources).
@@ -36,30 +41,29 @@ void main() {
     String name,
     List<String> mediaTypes, {
     bool isEnabled = true,
-  }) =>
-      {
-        'id': id,
-        'name': name,
-        'description': '',
-        'mediaTypes': mediaTypes,
-        'requiresApiKey': false,
-        'optionalApiKey': false,
-        'isConfigured': true,
-        'hasKey': false,
-        'maskedKey': null,
-        'isEnabled': isEnabled,
-        'isScraper': false,
-        'isProxied': null,
-      };
+  }) => {
+    'id': id,
+    'name': name,
+    'description': '',
+    'mediaTypes': mediaTypes,
+    'requiresApiKey': false,
+    'optionalApiKey': false,
+    'isConfigured': true,
+    'hasKey': false,
+    'maskedKey': null,
+    'isEnabled': isEnabled,
+    'isScraper': false,
+    'isProxied': null,
+  };
 
   MediaItem item(String type, {bool? isAnime}) => MediaItem.fromJson({
-        'id': 'm1',
-        'type': type,
-        'title': 'X',
-        'status': 1,
-        'createdAt': '2024-01-01T00:00:00Z',
-        'isAnime': isAnime,
-      });
+    'id': 'm1',
+    'type': type,
+    'title': 'X',
+    'status': 1,
+    'createdAt': '2024-01-01T00:00:00Z',
+    'isAnime': isAnime,
+  });
 
   Future<List<RelationSourceOption>> options(TsundokuApi api, MediaItem item) =>
       availableRelationSources(api, item);
@@ -70,7 +74,10 @@ void main() {
       return jsonBody([
         sourceJson('anilist', 'AniList', ['anime', 'manga']),
         sourceJson('mangadex', 'MangaDex', ['manga']),
-        sourceJson('shikimori', 'Shikimori', ['anime', 'manga'], isEnabled: false),
+        sourceJson('shikimori', 'Shikimori', [
+          'anime',
+          'manga',
+        ], isEnabled: false),
         sourceJson('openlibrary', 'OpenLibrary', ['book']),
         sourceJson('sociallib', 'SocialLib', ['manga']),
       ]);
@@ -131,7 +138,9 @@ void main() {
     var calls = 0;
     final adapter = StubAdapter((options) {
       calls += 1;
-      return jsonBody([sourceJson('anilist', 'AniList', ['anime'])]);
+      return jsonBody([
+        sourceJson('anilist', 'AniList', ['anime']),
+      ]);
     });
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     dio.httpClientAdapter = adapter;

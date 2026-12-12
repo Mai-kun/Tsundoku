@@ -24,8 +24,6 @@ const Set<String> _formatSlugs = <String>{
 /// The server ignores these historical type names, but external payloads and older records can still include them.
 const _legacyMediaTypes = <String>{...legacy.genreMediaTypes};
 
-
-
 /// Resolves legacy aliases and provider tags to taxonomy slugs. Canonical slugs pass through unchanged.
 String resolveGenreSlug(String raw) {
   final slug = normalizeGenreSlug(raw);
@@ -48,7 +46,10 @@ String genreLabel(String genre, Translations t, Locale locale) {
 
 /// Localizes genres, filters media types and removes duplicate labels.
 List<String> formatGenresList(
-    Iterable<String> genres, Translations t, Locale locale) {
+  Iterable<String> genres,
+  Translations t,
+  Locale locale,
+) {
   final seen = <String>{};
   final out = <String>[];
   for (final genre in genres) {

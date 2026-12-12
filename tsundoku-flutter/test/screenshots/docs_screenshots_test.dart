@@ -94,9 +94,10 @@ void main() {
     await tester.runAsync(() async {
       await Future.wait([
         for (final el in images)
-          precacheImage((el.widget as Image).image, el)
-              .timeout(const Duration(seconds: 8))
-              .catchError((Object _) {}),
+          precacheImage(
+            (el.widget as Image).image,
+            el,
+          ).timeout(const Duration(seconds: 8)).catchError((Object _) {}),
       ]);
     });
     await tester.pump(const Duration(milliseconds: 32));
@@ -167,7 +168,10 @@ void main() {
       for (var pass = 0; pass < 3; pass++) {
         final extra = maxVerticalScrollExtent(tester);
         if (extra <= 1.0) break;
-        currentHeight = math.max(1080.0, (currentHeight + extra + 16).ceilToDouble());
+        currentHeight = math.max(
+          1080.0,
+          (currentHeight + extra + 16).ceilToDouble(),
+        );
         tester.view.physicalSize = Size(1920, currentHeight);
         await tester.pump(const Duration(milliseconds: 32));
         await waitForSettledAndImages(
@@ -194,10 +198,13 @@ void main() {
     print('  ✓ Captured $fileName (${image.width}x${image.height})');
   }
 
-  Future<void> tapText(WidgetTester tester, String label,
-      {bool containing = false, bool warnIfMissed = true}) async {
-    final finder =
-        containing ? find.textContaining(label) : find.text(label);
+  Future<void> tapText(
+    WidgetTester tester,
+    String label, {
+    bool containing = false,
+    bool warnIfMissed = true,
+  }) async {
+    final finder = containing ? find.textContaining(label) : find.text(label);
     await tester.ensureVisible(finder.first);
     await tester.pump(const Duration(milliseconds: 16));
     await tester.tap(finder.first, warnIfMissed: warnIfMissed);
@@ -231,7 +238,11 @@ void main() {
 
     // 2. 02_category_series.png
     await tapText(tester, t.navigation.tvshow);
-    await saveScreenshot(tester, '02_category_series.png', expandVertical: true);
+    await saveScreenshot(
+      tester,
+      '02_category_series.png',
+      expandVertical: true,
+    );
 
     // 3. 03_stats_summary.png
     await tapText(tester, t.navigation.stats);
@@ -402,11 +413,7 @@ void main() {
     );
 
     // 26. 26_detail_noragami_recommendations.png
-    await tapText(
-      tester,
-      t.detail.tabRecommendations,
-      containing: true,
-    );
+    await tapText(tester, t.detail.tabRecommendations, containing: true);
     await saveScreenshot(
       tester,
       '26_detail_noragami_recommendations.png',
@@ -475,8 +482,11 @@ void main() {
     final activityBtn = find.byTooltip(t.activity.open);
     await tester.tap(activityBtn.first);
     await pumpReal(tester);
-    final pendingPrefix =
-        t.backgroundJobs.pendingCount(count: 0).split('0').first.trim();
+    final pendingPrefix = t.backgroundJobs
+        .pendingCount(count: 0)
+        .split('0')
+        .first
+        .trim();
     final pendingBtn = find.textContaining(pendingPrefix);
     await tester.tap(pendingBtn.first);
     await pumpReal(tester);

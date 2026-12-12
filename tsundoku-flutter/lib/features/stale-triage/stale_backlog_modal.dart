@@ -81,25 +81,26 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
     api
         .getMedia(const MediaFilters(status: MediaStatus.inProgress))
         .then((res) {
-      if (mounted) {
-        setState(() {
-          _allInProgress = res;
-          _loading = false;
+          if (mounted) {
+            setState(() {
+              _allInProgress = res;
+              _loading = false;
+            });
+          }
+        })
+        .catchError((e) {
+          if (mounted) {
+            setState(() => _loading = false);
+            showToast(
+              ref,
+              ToastOptions(
+                title: t.toast.actionFailed,
+                description: errorMessage(e, locale),
+                type: ToastType.error,
+              ),
+            );
+          }
         });
-      }
-    }).catchError((e) {
-      if (mounted) {
-        setState(() => _loading = false);
-        showToast(
-          ref,
-          ToastOptions(
-            title: t.toast.actionFailed,
-            description: errorMessage(e, locale),
-            type: ToastType.error,
-          ),
-        );
-      }
-    });
   }
 
   List<MediaItem> get _staleItems {
@@ -240,7 +241,9 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
       await api.updateStatus(item.id, MediaStatus.dropped);
       widget.onMediaChanged?.call();
 
-      ref.read(dropPromptStateProvider.notifier).open(
+      ref
+          .read(dropPromptStateProvider.notifier)
+          .open(
             DropPromptTarget(
               id: item.id,
               title: item.title,
@@ -324,9 +327,7 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
             decoration: const BoxDecoration(
-              border: Border(
-                bottom: BorderSide(color: Color(0x0DFFFFFF)),
-              ),
+              border: Border(bottom: BorderSide(color: Color(0x0DFFFFFF))),
             ),
             child: Row(
               children: [
@@ -393,9 +394,7 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
             decoration: const BoxDecoration(
               color: Color(0x05FFFFFF),
-              border: Border(
-                bottom: BorderSide(color: Color(0x0DFFFFFF)),
-              ),
+              border: Border(bottom: BorderSide(color: Color(0x0DFFFFFF))),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -463,11 +462,7 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
     );
   }
 
-  Widget _buildBody(
-    Translations t,
-    Locale locale,
-    List<MediaItem> stale,
-  ) {
+  Widget _buildBody(Translations t, Locale locale, List<MediaItem> stale) {
     final Widget child;
     if (_loading) {
       child = Center(
@@ -544,157 +539,162 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
           return Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-            color: const Color(0x05FFFFFF),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0x0DFFFFFF)),
-          ),
-          child: Row(
-            children: [
-              // Cover
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  width: 56,
-                  height: 84,
-                  color: const Color(0x0DFFFFFF),
-                  child: item.coverUrl != null && item.coverUrl!.isNotEmpty
-                      ? TsundokuImage(
-                          imageUrl: item.coverUrl!,
-                          fit: BoxFit.cover,
-                          errorWidget: const Center(
+              color: const Color(0x05FFFFFF),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0x0DFFFFFF)),
+            ),
+            child: Row(
+              children: [
+                // Cover
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    width: 56,
+                    height: 84,
+                    color: const Color(0x0DFFFFFF),
+                    child: item.coverUrl != null && item.coverUrl!.isNotEmpty
+                        ? TsundokuImage(
+                            imageUrl: item.coverUrl!,
+                            fit: BoxFit.cover,
+                            errorWidget: const Center(
+                              child: Icon(
+                                LucideIcons.image,
+                                size: 20,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                          )
+                        : const Center(
                             child: Icon(
                               LucideIcons.image,
                               size: 20,
                               color: Color(0xFF64748B),
                             ),
                           ),
-                        )
-                      : const Center(
-                          child: Icon(
-                            LucideIcons.image,
-                            size: 20,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 14),
+                const SizedBox(width: 14),
 
-              // Title and details
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        Text(
-                          item.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0x0DFFFFFF),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: const Color(0x1AFFFFFF)),
-                          ),
-                          child: Text(
-                            cardTypeLabel(item, t),
+                // Title and details
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          Text(
+                            item.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              color: Color(0xFFCBD5E1),
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
                             ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0x0DFFFFFF),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: const Color(0x1AFFFFFF),
+                              ),
+                            ),
+                            child: Text(
+                              cardTypeLabel(item, t),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                                color: Color(0xFFCBD5E1),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (progress.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          progress,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF94A3B8),
                           ),
                         ),
                       ],
-                    ),
-                    if (progress.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text(
-                        progress,
+                        t.staleTriage.daysInactive(
+                          days: days,
+                          date: _formatDate(rawDate, locale),
+                        ),
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
-                          color: Color(0xFF94A3B8),
+                          color: Color(0xFFFBBF24),
                         ),
                       ),
                     ],
-                    const SizedBox(height: 4),
-                    Text(
-                      t.staleTriage.daysInactive(days: days, date: _formatDate(rawDate, locale)),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: Color(0xFFFBBF24),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
+                const SizedBox(width: 12),
 
-              // Action buttons (Focus, Pause, Drop, ToPlanned)
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildActionButton(
-                      icon: LucideIcons.flame,
-                      label: t.staleTriage.actionFocus,
-                      color: const Color(0xFFFB923C), // orange-400
-                      bgColor: const Color(0x1AFB923C),
-                      borderColor: const Color(0x33FB923C),
-                      onTap: () => _handleFocus(item),
-                    ),
-                    const SizedBox(width: 8),
-                    _buildActionButton(
-                      icon: LucideIcons.pause,
-                      label: t.staleTriage.actionOnHold,
-                      color: const Color(0xFFFBBF24), // amber-400
-                      bgColor: const Color(0x1AFBBF24),
-                      borderColor: const Color(0x33FBBF24),
-                      onTap: () => _handlePause(item),
-                    ),
-                    const SizedBox(width: 8),
-                    _buildActionButton(
-                      icon: LucideIcons.ban,
-                      label: t.staleTriage.actionDrop,
-                      color: const Color(0xFFFB7185), // rose-400
-                      bgColor: const Color(0x1AFB7185),
-                      borderColor: const Color(0x33FB7185),
-                      onTap: () => _handleDrop(item),
-                    ),
-                    const SizedBox(width: 8),
-                    _buildActionButton(
-                      icon: LucideIcons.bookmark,
-                      label: t.staleTriage.actionToPlanned,
-                      color: const Color(0xFF60A5FA), // blue-400
-                      bgColor: const Color(0x1A60A5FA),
-                      borderColor: const Color(0x3360A5FA),
-                      onTap: () => _handleToPlanned(item),
-                    ),
-                  ],
+                // Action buttons (Focus, Pause, Drop, ToPlanned)
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildActionButton(
+                        icon: LucideIcons.flame,
+                        label: t.staleTriage.actionFocus,
+                        color: const Color(0xFFFB923C), // orange-400
+                        bgColor: const Color(0x1AFB923C),
+                        borderColor: const Color(0x33FB923C),
+                        onTap: () => _handleFocus(item),
+                      ),
+                      const SizedBox(width: 8),
+                      _buildActionButton(
+                        icon: LucideIcons.pause,
+                        label: t.staleTriage.actionOnHold,
+                        color: const Color(0xFFFBBF24), // amber-400
+                        bgColor: const Color(0x1AFBBF24),
+                        borderColor: const Color(0x33FBBF24),
+                        onTap: () => _handlePause(item),
+                      ),
+                      const SizedBox(width: 8),
+                      _buildActionButton(
+                        icon: LucideIcons.ban,
+                        label: t.staleTriage.actionDrop,
+                        color: const Color(0xFFFB7185), // rose-400
+                        bgColor: const Color(0x1AFB7185),
+                        borderColor: const Color(0x33FB7185),
+                        onTap: () => _handleDrop(item),
+                      ),
+                      const SizedBox(width: 8),
+                      _buildActionButton(
+                        icon: LucideIcons.bookmark,
+                        label: t.staleTriage.actionToPlanned,
+                        color: const Color(0xFF60A5FA), // blue-400
+                        bgColor: const Color(0x1A60A5FA),
+                        borderColor: const Color(0x3360A5FA),
+                        onTap: () => _handleToPlanned(item),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
+              ],
+            ),
+          );
+        },
+      );
     }
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 200),

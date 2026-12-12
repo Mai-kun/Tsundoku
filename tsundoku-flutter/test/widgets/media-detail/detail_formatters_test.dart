@@ -16,15 +16,14 @@ void main() {
 
   ProviderLink? ruProviderLink(MediaItem item) => providerLink(item, ruT);
 
-  Map<String, Object?> baseJson([Map<String, Object?>? extra]) =>
-      {
-        'id': 'm1',
-        'type': 'book',
-        'title': 'Властелин колец',
-        'status': 2,
-        'createdAt': '2024-01-01T00:00:00Z',
-        ...?extra,
-      };
+  Map<String, Object?> baseJson([Map<String, Object?>? extra]) => {
+    'id': 'm1',
+    'type': 'book',
+    'title': 'Властелин колец',
+    'status': 2,
+    'createdAt': '2024-01-01T00:00:00Z',
+    ...?extra,
+  };
 
   MediaItem item([Map<String, Object?> extra = const {}]) =>
       MediaItem.fromJson(baseJson(extra));
@@ -38,8 +37,10 @@ void main() {
     });
 
     test('typeLabel: anime-привилка и types[type]', () {
-      expect(typeLabel(item({'type': 'tvshow', 'isAnime': true}), ruT),
-          'Аниме');
+      expect(
+        typeLabel(item({'type': 'tvshow', 'isAnime': true}), ruT),
+        'Аниме',
+      );
       expect(typeLabel(item({'type': 'book'}), ruT), 'Книга');
       expect(typeLabel(item({'type': 'game'}), enT), 'Game');
     });
@@ -55,11 +56,15 @@ void main() {
     });
 
     test('formatLabel: manga через mangaFormats с фолбэком', () {
-      expect(formatLabel(item({'type': 'manga', 'mangaFormat': 'manhwa'}), ruT),
-          'Манхва');
+      expect(
+        formatLabel(item({'type': 'manga', 'mangaFormat': 'manhwa'}), ruT),
+        'Манхва',
+      );
       // Неизвестный формат → typeLabel.
-      expect(formatLabel(item({'type': 'manga', 'mangaFormat': '???'}), ruT),
-          'Манга');
+      expect(
+        formatLabel(item({'type': 'manga', 'mangaFormat': '???'}), ruT),
+        'Манга',
+      );
       // Без формата → typeLabel.
       expect(formatLabel(item({'type': 'manga'}), ruT), 'Манга');
     });
@@ -112,16 +117,28 @@ void main() {
     });
 
     test('tmdb: tv для сериала/аниме, movie для остальных', () {
-      expect(ruProviderLink(item({'externalSource': 'tmdb', 'externalId': '9'}))!.url,
-          'https://www.themoviedb.org/movie/9');
       expect(
-          ruProviderLink(item({'externalSource': 'tmdb', 'externalId': '9', 'type': 'tvshow'}))!
-              .url,
-          'https://www.themoviedb.org/tv/9');
+        ruProviderLink(item({'externalSource': 'tmdb', 'externalId': '9'}))!
+            .url,
+        'https://www.themoviedb.org/movie/9',
+      );
       expect(
-          ruProviderLink(item({'externalSource': 'tmdb', 'externalId': '9', 'type': 'tvshow', 'isAnime': true}))!
-              .url,
-          'https://www.themoviedb.org/tv/9');
+        ruProviderLink(
+          item({'externalSource': 'tmdb', 'externalId': '9', 'type': 'tvshow'}),
+        )!.url,
+        'https://www.themoviedb.org/tv/9',
+      );
+      expect(
+        ruProviderLink(
+          item({
+            'externalSource': 'tmdb',
+            'externalId': '9',
+            'type': 'tvshow',
+            'isAnime': true,
+          }),
+        )!.url,
+        'https://www.themoviedb.org/tv/9',
+      );
       expect(ruProviderLink(item({'externalSource': 'tmdb'})), isNull);
     });
 
@@ -132,186 +149,322 @@ void main() {
         'externalSource': 'rawg',
         'externalId': '1234',
       });
-      expect(ruProviderLink(game)!.url, 'https://rawg.io/games/pokemon-sword-1234');
+      expect(
+        ruProviderLink(game)!.url,
+        'https://rawg.io/games/pokemon-sword-1234',
+      );
       final gameNoId = item({
         'type': 'game',
         'title': 'Elden Ring',
         'externalSource': 'rawg',
       });
-      expect(ruProviderLink(gameNoId)!.url,
-          'https://rawg.io/search?q=${Uri.encodeComponent('Elden Ring')}');
+      expect(
+        ruProviderLink(gameNoId)!.url,
+        'https://rawg.io/search?q=${Uri.encodeComponent('Elden Ring')}',
+      );
     });
 
     test('lib-источники: mangadex/ranobelib/mangalib/animelib/slashlib', () {
       expect(
-          ruProviderLink(item({'externalSource': 'mangadex', 'externalId': 'a1'}))!.url,
-          'https://mangadex.org/title/a1');
+        ruProviderLink(
+          item({'externalSource': 'mangadex', 'externalId': 'a1'}),
+        )!.url,
+        'https://mangadex.org/title/a1',
+      );
       expect(
-          ruProviderLink(item({'externalSource': 'ranobelib', 'externalId': 'r1'}))!.url,
-          'https://ranobelib.me/ru/r1');
+        ruProviderLink(
+          item({'externalSource': 'ranobelib', 'externalId': 'r1'}),
+        )!.url,
+        'https://ranobelib.me/ru/r1',
+      );
       expect(
-          ruProviderLink(item({'externalSource': 'mangalib', 'externalId': 'm1'}))!.url,
-          'https://mangalib.me/ru/m1');
+        ruProviderLink(
+          item({'externalSource': 'mangalib', 'externalId': 'm1'}),
+        )!.url,
+        'https://mangalib.me/ru/m1',
+      );
       // animelib — через buildAnimelibUrl: префиксы ru/anime/ зачищаются,
       // результат канонический (v5.animelib.org).
       expect(
-          ruProviderLink(item({'externalSource': 'animelib', 'externalId': '1234'}))!.url,
-          'https://v5.animelib.org/ru/anime/1234');
+        ruProviderLink(
+          item({'externalSource': 'animelib', 'externalId': '1234'}),
+        )!.url,
+        'https://v5.animelib.org/ru/anime/1234',
+      );
       expect(
-          ruProviderLink(item({'externalSource': 'animelib', 'externalId': 'ru/anime/8231'}))!.url,
-          'https://v5.animelib.org/ru/anime/8231');
+        ruProviderLink(
+          item({'externalSource': 'animelib', 'externalId': 'ru/anime/8231'}),
+        )!.url,
+        'https://v5.animelib.org/ru/anime/8231',
+      );
       expect(
-          ruProviderLink(item({'externalSource': 'slashlib', 'externalId': 's1'}))!.url,
-          'https://slashlib.me/ru/s1');
+        ruProviderLink(
+          item({'externalSource': 'slashlib', 'externalId': 's1'}),
+        )!.url,
+        'https://slashlib.me/ru/s1',
+      );
     });
 
-    test('sociallib: anime → animelib, book → ranobelib, остальное → mangalib',
-        () {
-      expect(
-          ruProviderLink(item({
-            'externalSource': 'sociallib',
-            'externalId': '7',
-            'type': 'tvshow',
-            'isAnime': true,
-          }))!.url,
-          'https://v5.animelib.org/ru/anime/7');
-      expect(
-          ruProviderLink(item({'externalSource': 'sociallib', 'externalId': '7', 'type': 'book'}))!
-              .url,
-          'https://ranobelib.me/ru/7');
-      expect(
-          ruProviderLink(item({'externalSource': 'sociallib', 'externalId': '7', 'type': 'manga'}))!
-              .url,
-          'https://mangalib.me/ru/7');
-      expect(ruProviderLink(item({'externalSource': 'sociallib'})), isNull);
-    });
+    test(
+      'sociallib: anime → animelib, book → ranobelib, остальное → mangalib',
+      () {
+        expect(
+          ruProviderLink(
+            item({
+              'externalSource': 'sociallib',
+              'externalId': '7',
+              'type': 'tvshow',
+              'isAnime': true,
+            }),
+          )!.url,
+          'https://v5.animelib.org/ru/anime/7',
+        );
+        expect(
+          ruProviderLink(
+            item({
+              'externalSource': 'sociallib',
+              'externalId': '7',
+              'type': 'book',
+            }),
+          )!.url,
+          'https://ranobelib.me/ru/7',
+        );
+        expect(
+          ruProviderLink(
+            item({
+              'externalSource': 'sociallib',
+              'externalId': '7',
+              'type': 'manga',
+            }),
+          )!.url,
+          'https://mangalib.me/ru/7',
+        );
+        expect(ruProviderLink(item({'externalSource': 'sociallib'})), isNull);
+      },
+    );
 
     test('shikimori: animes/mangas', () {
       expect(
-          ruProviderLink(item({'externalSource': 'shikimori', 'externalId': '99', 'type': 'tvshow'}))!
-              .url,
-          'https://shikimori.io/animes/99');
+        ruProviderLink(
+          item({
+            'externalSource': 'shikimori',
+            'externalId': '99',
+            'type': 'tvshow',
+          }),
+        )!.url,
+        'https://shikimori.io/animes/99',
+      );
       expect(
-          ruProviderLink(item({'externalSource': 'shikimori', 'externalId': '99', 'type': 'manga'}))!
-              .url,
-          'https://shikimori.io/mangas/99');
+        ruProviderLink(
+          item({
+            'externalSource': 'shikimori',
+            'externalId': '99',
+            'type': 'manga',
+          }),
+        )!.url,
+        'https://shikimori.io/mangas/99',
+      );
     });
 
     test('anilist: manga для манги/ранобэ, anime для аниме', () {
       expect(
-          ruProviderLink(item({'externalSource': 'anilist', 'externalId': '5', 'type': 'manga'}))!
-              .url,
-          'https://anilist.co/manga/5');
+        ruProviderLink(
+          item({
+            'externalSource': 'anilist',
+            'externalId': '5',
+            'type': 'manga',
+          }),
+        )!.url,
+        'https://anilist.co/manga/5',
+      );
       expect(
-          ruProviderLink(item({
+        ruProviderLink(
+          item({
             'externalSource': 'anilist',
             'externalId': '5',
             'type': 'book',
             'format': 'light_novel',
-          }))!.url,
-          'https://anilist.co/manga/5');
+          }),
+        )!.url,
+        'https://anilist.co/manga/5',
+      );
       expect(
-          ruProviderLink(item({
+        ruProviderLink(
+          item({
             'externalSource': 'anilist',
             'externalId': '5',
             'type': 'tvshow',
             'isAnime': true,
-          }))!.url,
-          'https://anilist.co/anime/5');
+          }),
+        )!.url,
+        'https://anilist.co/anime/5',
+      );
       expect(
-          ruProviderLink(item({'externalSource': 'anilist', 'externalId': '5', 'type': 'book'}))!
-              .url,
-          'https://anilist.co/manga/5');
+        ruProviderLink(
+          item({
+            'externalSource': 'anilist',
+            'externalId': '5',
+            'type': 'book',
+          }),
+        )!.url,
+        'https://anilist.co/manga/5',
+      );
       expect(ruProviderLink(item({'externalSource': 'anilist'})), isNull);
     });
 
     test('mal/jikan: id → /anime/<id>, без id → дом', () {
       expect(
-          ruProviderLink(item({'externalSource': 'myanimelist', 'externalId': '1'}))!.url,
-          'https://myanimelist.net/anime/1');
-      expect(ruProviderLink(item({'externalSource': 'jikan'}))!.url,
-          'https://myanimelist.net');
+        ruProviderLink(
+          item({'externalSource': 'myanimelist', 'externalId': '1'}),
+        )!.url,
+        'https://myanimelist.net/anime/1',
+      );
+      expect(
+        ruProviderLink(item({'externalSource': 'jikan'}))!.url,
+        'https://myanimelist.net',
+      );
     });
 
     test('openlibrary: сырой id с ведущим слэшем и без', () {
       expect(
-          ruProviderLink(item({'externalSource': 'openlibrary', 'externalId': '/OL123M'}))!.url,
-          'https://openlibrary.org/OL123M');
+        ruProviderLink(
+          item({'externalSource': 'openlibrary', 'externalId': '/OL123M'}),
+        )!.url,
+        'https://openlibrary.org/OL123M',
+      );
       expect(
-          ruProviderLink(item({'externalSource': 'openlibrary', 'externalId': 'OL123M'}))!.url,
-          'https://openlibrary.org/OL123M');
+        ruProviderLink(
+          item({'externalSource': 'openlibrary', 'externalId': 'OL123M'}),
+        )!.url,
+        'https://openlibrary.org/OL123M',
+      );
     });
 
     test('igdb: только с id (slug от title)', () {
       expect(
-          ruProviderLink(item({
+        ruProviderLink(
+          item({
             'type': 'game',
             'title': 'The Witcher 3: Wild Hunt',
             'externalSource': 'igdb',
             'externalId': '100',
-          }))!.url,
-          'https://www.igdb.com/games/the-witcher-3-wild-hunt');
+          }),
+        )!.url,
+        'https://www.igdb.com/games/the-witcher-3-wild-hunt',
+      );
       expect(ruProviderLink(item({'externalSource': 'igdb'})), isNull);
     });
 
     test('steam + неизвестный источник → null', () {
       expect(
-          ruProviderLink(item({'externalSource': 'steam', 'externalId': '570'}))!.url,
-          'https://store.steampowered.com/app/570');
-      expect(ruProviderLink(item({'externalSource': 'unheard-source'})), isNull);
+        ruProviderLink(item({'externalSource': 'steam', 'externalId': '570'}))!
+            .url,
+        'https://store.steampowered.com/app/570',
+      );
+      expect(
+        ruProviderLink(item({'externalSource': 'unheard-source'})),
+        isNull,
+      );
     });
   });
 
   group('releaseStatusLabel', () {
     test('game: raw-статусы', () {
-      final t = item({
-        'type': 'game',
-        'releaseStatus': 'coming_soon',
-      });
+      final t = item({'type': 'game', 'releaseStatus': 'coming_soon'});
       expect(releaseStatusLabel(t, ruT), 'Скоро выйдет');
-      expect(releaseStatusLabel(item({'type': 'game', 'releaseStatus': 'early_access'}), ruT),
-          'Ранний доступ');
-      expect(releaseStatusLabel(item({'type': 'game', 'releaseStatus': 'released'}), ruT),
-          'Релиз');
+      expect(
+        releaseStatusLabel(
+          item({'type': 'game', 'releaseStatus': 'early_access'}),
+          ruT,
+        ),
+        'Ранний доступ',
+      );
+      expect(
+        releaseStatusLabel(
+          item({'type': 'game', 'releaseStatus': 'released'}),
+          ruT,
+        ),
+        'Релиз',
+      );
     });
 
     test('game: будущая дата релиза → «Скоро выйдет»', () {
       expect(
-          releaseStatusLabel(
-              item({'type': 'game', 'releaseDate': '2099-01-01'}), ruT),
-          'Скоро выйдет');
+        releaseStatusLabel(
+          item({'type': 'game', 'releaseDate': '2099-01-01'}),
+          ruT,
+        ),
+        'Скоро выйдет',
+      );
       expect(
-          releaseStatusLabel(
-              item({'type': 'game', 'releaseDate': '2001-01-01'}), ruT),
-          'Релиз');
+        releaseStatusLabel(
+          item({'type': 'game', 'releaseDate': '2001-01-01'}),
+          ruT,
+        ),
+        'Релиз',
+      );
     });
 
     test('tv: точные raw-статусы', () {
-      expect(releaseStatusLabel(item({'type': 'tvshow', 'releaseStatus': 'RELEASING'}), ruT),
-          'Онгоинг');
-      expect(releaseStatusLabel(item({'type': 'tvshow', 'releaseStatus': 'ENDED'}), ruT),
-          'Завершён');
-      expect(releaseStatusLabel(item({'type': 'tvshow', 'releaseStatus': 'UPCOMING'}), ruT),
-          'Анонс');
-      expect(releaseStatusLabel(item({'type': 'tvshow', 'releaseStatus': 'CANCELLED'}), ruT),
-          'Отменён');
-      expect(releaseStatusLabel(item({'type': 'tvshow', 'releaseStatus': 'HIATUS'}), ruT),
-          'Приостановлен');
+      expect(
+        releaseStatusLabel(
+          item({'type': 'tvshow', 'releaseStatus': 'RELEASING'}),
+          ruT,
+        ),
+        'Онгоинг',
+      );
+      expect(
+        releaseStatusLabel(
+          item({'type': 'tvshow', 'releaseStatus': 'ENDED'}),
+          ruT,
+        ),
+        'Завершён',
+      );
+      expect(
+        releaseStatusLabel(
+          item({'type': 'tvshow', 'releaseStatus': 'UPCOMING'}),
+          ruT,
+        ),
+        'Анонс',
+      );
+      expect(
+        releaseStatusLabel(
+          item({'type': 'tvshow', 'releaseStatus': 'CANCELLED'}),
+          ruT,
+        ),
+        'Отменён',
+      );
+      expect(
+        releaseStatusLabel(
+          item({'type': 'tvshow', 'releaseStatus': 'HIATUS'}),
+          ruT,
+        ),
+        'Приостановлен',
+      );
     });
 
     test('fallback по датам: end ≤ сегодня → завершён', () {
       expect(
-          releaseStatusLabel(
-              item({'type': 'tvshow', 'endDate': '2001-01-01'}), ruT),
-          'Завершён');
+        releaseStatusLabel(
+          item({'type': 'tvshow', 'endDate': '2001-01-01'}),
+          ruT,
+        ),
+        'Завершён',
+      );
       expect(
-          releaseStatusLabel(
-              item({'type': 'tvshow', 'releaseDate': '2099-01-01'}), ruT),
-          'Анонс');
+        releaseStatusLabel(
+          item({'type': 'tvshow', 'releaseDate': '2099-01-01'}),
+          ruT,
+        ),
+        'Анонс',
+      );
       expect(
-          releaseStatusLabel(
-              item({'type': 'tvshow', 'releaseDate': '2001-01-01'}), ruT),
-          'Онгоинг');
+        releaseStatusLabel(
+          item({'type': 'tvshow', 'releaseDate': '2001-01-01'}),
+          ruT,
+        ),
+        'Онгоинг',
+      );
       expect(releaseStatusLabel(item({'type': 'tvshow'}), ruT), '—');
     });
   });
@@ -322,7 +475,8 @@ void main() {
       expect(r.current, 0);
       expect(r.total, isNull);
       final m = mangaChapterProgress(
-          item({'type': 'manga', 'currentChapter': 12, 'totalChapters': 100}));
+        item({'type': 'manga', 'currentChapter': 12, 'totalChapters': 100}),
+      );
       expect(m.current, 12);
       expect(m.total, 100);
     });
@@ -337,35 +491,40 @@ void main() {
 
     test('readProgress: book novel → главы, обычная → страницы', () {
       final novel = readProgress(
-          item({
-            'format': 'light_novel',
-            'currentChapter': 3,
-            'totalChapters': 8,
-          }),
-          ruT)!;
+        item({
+          'format': 'light_novel',
+          'currentChapter': 3,
+          'totalChapters': 8,
+        }),
+        ruT,
+      )!;
       expect(novel.current, 3);
       expect(novel.total, 8);
       expect(novel.label, 'Главы');
       final pages = readProgress(
-          item({'currentPage': 100, 'totalPages': 300}), ruT)!;
+        item({'currentPage': 100, 'totalPages': 300}),
+        ruT,
+      )!;
       expect(pages.current, 100);
       expect(pages.total, 300);
       expect(pages.label, 'Страницы');
     });
 
-    test('readProgress: manga → главы; tvshow → серии (не редактируется)',
-        () {
+    test('readProgress: manga → главы; tvshow → серии (не редактируется)', () {
       final manga = readProgress(
-          item({'type': 'manga', 'currentChapter': 2, 'totalChapters': 9}), ruT)!;
+        item({'type': 'manga', 'currentChapter': 2, 'totalChapters': 9}),
+        ruT,
+      )!;
       expect(manga.current, 2);
       expect(manga.total, 9);
       final tv = readProgress(
-          item({
-            'type': 'tvshow',
-            'totalEpisodesWatched': 5,
-            'totalEpisodesCount': 12,
-          }),
-          ruT)!;
+        item({
+          'type': 'tvshow',
+          'totalEpisodesWatched': 5,
+          'totalEpisodesCount': 12,
+        }),
+        ruT,
+      )!;
       expect(tv.current, 5);
       expect(tv.total, 12);
       expect(tv.editable, isFalse);
@@ -380,9 +539,13 @@ void main() {
   group('original/romaji title', () {
     test('joinOriginalTitle: дедупликация и пропуск главного', () {
       expect(
-          joinOriginalTitle(
-              'Re:Zero', 'Re:ゼロ', 'Re:Zero kara Hajimeru Isekai Seikatsu'),
-          'Re:ゼロ · Re:Zero kara Hajimeru Isekai Seikatsu');
+        joinOriginalTitle(
+          'Re:Zero',
+          'Re:ゼロ',
+          'Re:Zero kara Hajimeru Isekai Seikatsu',
+        ),
+        'Re:ゼロ · Re:Zero kara Hajimeru Isekai Seikatsu',
+      );
       expect(joinOriginalTitle('Re:Zero', 'Re:Zero ', null), isNull);
       expect(joinOriginalTitle('X', 'Y', 'Y'), 'Y');
     });
@@ -397,8 +560,14 @@ void main() {
     });
 
     test('readRomajiTitle: game/book → null, иначе trim', () {
-      expect(readRomajiTitle(item({'type': 'game', 'romajiTitle': ' X '})), isNull);
-      expect(readRomajiTitle(item({'type': 'manga', 'romajiTitle': ' X '})), 'X');
+      expect(
+        readRomajiTitle(item({'type': 'game', 'romajiTitle': ' X '})),
+        isNull,
+      );
+      expect(
+        readRomajiTitle(item({'type': 'manga', 'romajiTitle': ' X '})),
+        'X',
+      );
       expect(readRomajiTitle(item({'romajiTitle': '  '})), isNull);
     });
   });
@@ -417,18 +586,30 @@ void main() {
       expect(formatReleaseDate(item({'releaseYear': 2009}), ruT), '2009 год');
       expect(formatReleaseDate(item({'releaseYear': 2009}), enT), '2009');
       // Полная дата.
-      expect(formatReleaseDate(item({'releaseDate': '2024-05-05'}), ruT),
-          contains('мая'));
+      expect(
+        formatReleaseDate(item({'releaseDate': '2024-05-05'}), ruT),
+        contains('мая'),
+      );
       // End date: пусто → — (без годового фолбэка!).
       expect(
-          formatReleaseDate(item({'releaseYear': 2009}), ruT,
-              explicitDate: null, isEndDate: true),
-          '—');
+        formatReleaseDate(
+          item({'releaseYear': 2009}),
+          ruT,
+          explicitDate: null,
+          isEndDate: true,
+        ),
+        '—',
+      );
       // End date с датой.
       expect(
-          formatReleaseDate(item({}), ruT,
-              explicitDate: '2010-07-04', isEndDate: true),
-          contains('июл'));
+        formatReleaseDate(
+          item({}),
+          ruT,
+          explicitDate: '2010-07-04',
+          isEndDate: true,
+        ),
+        contains('июл'),
+      );
     });
   });
 
@@ -464,11 +645,13 @@ void main() {
 
     test('episodesData мержится: title/airDate/description', () {
       final rows = buildEpisodes(
-          season(
-              '[{"number":2,"title":"Сигнал","airDate":"2024-01-02","description":"d2"}]',
-              3,
-              3),
-          ruT);
+        season(
+          '[{"number":2,"title":"Сигнал","airDate":"2024-01-02","description":"d2"}]',
+          3,
+          3,
+        ),
+        ruT,
+      );
       expect(rows[1].title, 'СSignal'.replaceFirst('СSignal', 'Сигнал'));
       expect(rows[1].airDate, '2024-01-02');
       expect(rows[1].description, 'd2');
@@ -478,15 +661,18 @@ void main() {
       expect(rows[0].description, isNull);
     });
 
-    test('total = max(totalEpisodes, parsed.length); битый JSON игнорируется',
-        () {
-      final rows = buildEpisodes(
+    test(
+      'total = max(totalEpisodes, parsed.length); битый JSON игнорируется',
+      () {
+        final rows = buildEpisodes(
           season('[{"number":1},{"number":2},{"number":3},{"number":4}]', 2, 4),
-          ruT);
-      expect(rows, hasLength(4));
-      final broken = buildEpisodes(season('не-json{', 2, 2), ruT);
-      expect(broken, hasLength(2));
-    });
+          ruT,
+        );
+        expect(rows, hasLength(4));
+        final broken = buildEpisodes(season('не-json{', 2, 2), ruT);
+        expect(broken, hasLength(2));
+      },
+    );
 
     test('cap 200: не-просмотренный хвост 5000 серий → 200 строк', () {
       final rows = buildEpisodes(season(null, 5000, 3), ruT);
@@ -498,20 +684,29 @@ void main() {
   });
 
   test('relatedStatusColors: все 5 статусов', () {
-    expect(relatedStatusColors(MediaStatus.completed).background,
-        const Color(0xFF228B57));
-    expect(relatedStatusColors(MediaStatus.inProgress).background,
-        const Color(0xFF2563EB));
-    expect(relatedStatusColors(MediaStatus.onHold).background,
-        const Color(0xFFD97706));
-    expect(relatedStatusColors(MediaStatus.dropped).background,
-        const Color(0xFFB92B42));
-    expect(relatedStatusColors(MediaStatus.planned).background,
-        const Color(0xFF2A3040));
+    expect(
+      relatedStatusColors(MediaStatus.completed).background,
+      const Color(0xFF228B57),
+    );
+    expect(
+      relatedStatusColors(MediaStatus.inProgress).background,
+      const Color(0xFF2563EB),
+    );
+    expect(
+      relatedStatusColors(MediaStatus.onHold).background,
+      const Color(0xFFD97706),
+    );
+    expect(
+      relatedStatusColors(MediaStatus.dropped).background,
+      const Color(0xFFB92B42),
+    );
+    expect(
+      relatedStatusColors(MediaStatus.planned).background,
+      const Color(0xFF2A3040),
+    );
   });
 
-  group('formatMediaDisplayType / formatRelationType / currentFormatLabel',
-      () {
+  group('formatMediaDisplayType / formatRelationType / currentFormatLabel', () {
     test('formatMediaDisplayType: game/book/форматы/фолбэки', () {
       expect(formatMediaDisplayType('game', null, ruT), 'Игра');
       expect(formatMediaDisplayType('book', null, enT), 'Book');
@@ -529,18 +724,20 @@ void main() {
       expect(formatRelationType(null, ruT), 'Связанное');
     });
 
-    test('currentFormatLabel: tvshow-detail → tv, movie → фильм, manga → манга',
-        () {
-      expect(currentFormatLabel(item({'type': 'movie'}), ruT), 'Фильм');
-      expect(currentFormatLabel(item({'type': 'manga'}), ruT), 'Манга');
-      expect(currentFormatLabel(item({'type': 'book'}), ruT), 'book');
-      expect(currentFormatLabel(item({'type': 'game'}), ruT), 'game');
-      final tv = MediaDetail.fromJson({
-        ...baseJson({'type': 'tvshow'}),
-        'seasons': [],
-      });
-      expect(currentFormatLabel(tv, ruT), 'Сериал');
-    });
+    test(
+      'currentFormatLabel: tvshow-detail → tv, movie → фильм, manga → манга',
+      () {
+        expect(currentFormatLabel(item({'type': 'movie'}), ruT), 'Фильм');
+        expect(currentFormatLabel(item({'type': 'manga'}), ruT), 'Манга');
+        expect(currentFormatLabel(item({'type': 'book'}), ruT), 'book');
+        expect(currentFormatLabel(item({'type': 'game'}), ruT), 'game');
+        final tv = MediaDetail.fromJson({
+          ...baseJson({'type': 'tvshow'}),
+          'seasons': [],
+        });
+        expect(currentFormatLabel(tv, ruT), 'Сериал');
+      },
+    );
   });
 
   group('specRows', () {

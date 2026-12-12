@@ -675,7 +675,10 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                                           const SizedBox(width: 6),
                                           Expanded(
                                             child: Text(
-                                              t.settingsModal.storage.nextDataLocation,
+                                              t
+                                                  .settingsModal
+                                                  .storage
+                                                  .nextDataLocation,
                                               style: TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w600,
@@ -874,7 +877,13 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                             t.settingsModal.storage.searchCacheSummary(
                               entries: cache.entryCount,
                               images: cache.imageFileCount,
-                              size: _formatBytes(cache.entryCount == 0 && cache.imageFileCount == 0 ? 0 : cache.fileSizeBytes + cache.imageFileSizeBytes),
+                              size: _formatBytes(
+                                cache.entryCount == 0 &&
+                                        cache.imageFileCount == 0
+                                    ? 0
+                                    : cache.fileSizeBytes +
+                                          cache.imageFileSizeBytes,
+                              ),
                             ),
                             style: TextStyle(
                               fontSize: 12,
@@ -965,7 +974,8 @@ class _StorageTabState extends ConsumerState<StorageTab> {
         style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
       ),
       selected: selection?.mode == mode,
-      onSelected: state.isLoading ||
+      onSelected:
+          state.isLoading ||
               state.hasError ||
               selection == null ||
               selection.saving ||

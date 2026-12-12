@@ -95,15 +95,21 @@ class _GroupAdapter implements HttpClientAdapter {
               .cast<Map<String, dynamic>>();
         }
       }
-      return ResponseBody.fromString(jsonEncode({
-        'id': member,
-        'title': member == 'book-1' ? _firstTitle : _secondTitle,
-        'type': _mediaType,
-        'status': 1,
-        'notes': memberNotes[member],
-        'quotesJson': jsonEncode(memberQuotes[member] ?? []),
-        'createdAt': '2026-01-01T00:00:00Z',
-      }), 200, headers: {Headers.contentTypeHeader: ['application/json']});
+      return ResponseBody.fromString(
+        jsonEncode({
+          'id': member,
+          'title': member == 'book-1' ? _firstTitle : _secondTitle,
+          'type': _mediaType,
+          'status': 1,
+          'notes': memberNotes[member],
+          'quotesJson': jsonEncode(memberQuotes[member] ?? []),
+          'createdAt': '2026-01-01T00:00:00Z',
+        }),
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
     }
     final response = options.path.endsWith('/details') ? details : null;
     return ResponseBody.fromString(
@@ -354,17 +360,26 @@ void main() {
     expect(find.byType(Dialog), findsNothing);
     await tester.enterText(editor, 'Updated member note');
     await tester.pump();
-    await tester.tap(find.descendant(of: panel, matching: find.byTooltip('Save')));
+    await tester.tap(
+      find.descendant(of: panel, matching: find.byTooltip('Save')),
+    );
     await tester.pumpAndSettle();
     expect(adapter.memberNotes['book-2'], 'Updated member note');
     expect(find.text('Updated member note'), findsOneWidget);
 
-    await tester.tap(find.descendant(of: panel, matching: find.byTooltip('Add')));
+    await tester.tap(
+      find.descendant(of: panel, matching: find.byTooltip('Add')),
+    );
     await tester.pumpAndSettle();
-    expect(find.descendant(of: panel, matching: find.text('First book')), findsOneWidget);
+    expect(
+      find.descendant(of: panel, matching: find.text('First book')),
+      findsOneWidget,
+    );
     await tester.enterText(editor, 'A note for the first book');
     await tester.pump();
-    await tester.tap(find.descendant(of: panel, matching: find.byTooltip('Save')));
+    await tester.tap(
+      find.descendant(of: panel, matching: find.byTooltip('Save')),
+    );
     await tester.pumpAndSettle();
     expect(adapter.memberNotes['book-1'], 'A note for the first book');
     expect(find.text('A note for the first book'), findsOneWidget);
@@ -430,7 +445,8 @@ void main() {
 
     final newCard = find.byWidgetPredicate(
       (widget) =>
-          widget is DetailQuoteCard && widget.quote.text == 'New franchise quote',
+          widget is DetailQuoteCard &&
+          widget.quote.text == 'New franchise quote',
     );
     final edit = find.descendant(of: newCard, matching: find.byTooltip('Edit'));
     await tester.ensureVisible(edit);
@@ -752,7 +768,10 @@ void main() {
     final adapter = _GroupAdapter(customCover: custom);
     await _pumpGroup(tester, adapter);
     final poster = find.byKey(const ValueKey('franchise-cover-poster'));
-    final art = find.descendant(of: poster, matching: find.byType(TsundokuImage));
+    final art = find.descendant(
+      of: poster,
+      matching: find.byType(TsundokuImage),
+    );
     final makePrimary = find.descendant(
       of: poster,
       matching: find.text('Use as group cover'),
@@ -961,7 +980,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(secondPart).dx, secondTabStart);
     expect(tester.getSize(firstPart).width, firstTabWidth);
-    final activeFirstTabStyle = tester.widget<TextButton>(firstPartButton).style!;
+    final activeFirstTabStyle = tester
+        .widget<TextButton>(firstPartButton)
+        .style!;
     expect(
       activeFirstTabStyle.textStyle!.resolve({})?.fontWeight,
       firstTabStyle.textStyle!.resolve({})?.fontWeight,

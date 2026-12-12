@@ -187,8 +187,8 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
   late int _pace = widget.paceKind == null
       ? widget.paceDefault
       : ref
-          .read(uiSettingsProvider.notifier)
-          .paceFor(widget.paceKind!, widget.paceDefault);
+            .read(uiSettingsProvider.notifier)
+            .paceFor(widget.paceKind!, widget.paceDefault);
 
   bool _isEditing = false;
   bool _isDragging = false;
@@ -207,21 +207,20 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
 
   int get _watchedMinutes =>
       widget.minsPerUnit != null && widget.minsPerUnit! > 0
-          ? (widget.value * widget.minsPerUnit!).round()
-          : 0;
+      ? (widget.value * widget.minsPerUnit!).round()
+      : 0;
   int get _totalMinutes =>
       widget.minsPerUnit != null && widget.minsPerUnit! > 0 && widget.total > 0
-          ? (widget.total * widget.minsPerUnit!).round()
-          : 0;
+      ? (widget.total * widget.minsPerUnit!).round()
+      : 0;
   int get _remainingMinutes =>
       widget.minsPerUnit != null && widget.minsPerUnit! > 0
-          ? (_remainingUnits * widget.minsPerUnit!).round()
-          : 0;
+      ? (_remainingUnits * widget.minsPerUnit!).round()
+      : 0;
 
-  int? get _daysAtPace =>
-      (_pace > 0 && _remainingUnits > 0)
-          ? (_remainingUnits / _pace).ceil()
-          : null;
+  int? get _daysAtPace => (_pace > 0 && _remainingUnits > 0)
+      ? (_remainingUnits / _pace).ceil()
+      : null;
 
   String? _finishEstimate(Translations t, Locale locale) {
     final days = _daysAtPace;
@@ -272,14 +271,18 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
   String _formatDuration(int minutes, Translations t) {
     final hours = minutes ~/ 60;
     final mins = (minutes % 60).round();
-    if (hours > 0 && mins > 0) return t.progress.durationHM(hours: hours, minutes: mins);
+    if (hours > 0 && mins > 0) {
+      return t.progress.durationHM(hours: hours, minutes: mins);
+    }
     if (hours > 0) return t.progress.durationH(hours: hours);
     return t.progress.durationM(minutes: mins);
   }
 
   void _applyValue(int nextVal) {
     final clamped = math.max(
-        0, widget.total > 0 ? math.min(nextVal, widget.total) : nextVal);
+      0,
+      widget.total > 0 ? math.min(nextVal, widget.total) : nextVal,
+    );
     if (clamped == widget.value) return;
     if (widget.onCounterChange != null) {
       widget.onCounterChange!(clamped);
@@ -356,10 +359,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                     children: [
                       CustomPaint(
                         size: const Size.square(104),
-                        painter: _RingPainter(
-                          percent: _pct,
-                          stroke: a.stroke,
-                        ),
+                        painter: _RingPainter(percent: _pct, stroke: a.stroke),
                       ),
                       Center(
                         child: Text(
@@ -397,21 +397,26 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                         if (isCompleted)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 2), // px-2 py-0.5
+                              horizontal: 8,
+                              vertical: 2,
+                            ), // px-2 py-0.5
                             decoration: BoxDecoration(
-                              borderRadius:
-                                  BorderRadius.circular(999), // rounded-full
+                              borderRadius: BorderRadius.circular(
+                                999,
+                              ), // rounded-full
                               border: Border.all(
-                                  color:
-                                      const Color(0x4D34D399)), // emerald-400/30
-                              color:
-                                  const Color(0x1A34D399), // emerald-400/10
+                                color: const Color(0x4D34D399),
+                              ), // emerald-400/30
+                              color: const Color(0x1A34D399), // emerald-400/10
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(LucideIcons.check,
-                                    size: 11, color: Color(0xFF6EE7B7)),
+                                const Icon(
+                                  LucideIcons.check,
+                                  size: 11,
+                                  color: Color(0xFF6EE7B7),
+                                ),
                                 const SizedBox(width: 4), // gap-1
                                 Text(
                                   t.progress.completedBadge,
@@ -441,7 +446,8 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                         else
                           _ProgressCounter(
                             value: widget.value,
-                            text: widget.counterText ??
+                            text:
+                                widget.counterText ??
                                 formatNumber(widget.value, locale),
                             title: t.progress.manualInputTitle,
                             onTap: _startEditing,
@@ -491,7 +497,8 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                       label: '+1',
                       ariaLabel: '+1',
                       accent: a,
-                      disabled: widget.total > 0 && widget.value >= widget.total,
+                      disabled:
+                          widget.total > 0 && widget.value >= widget.total,
                       onTap: () => widget.onStep(1),
                     ),
                     if (widget.total == 0 || widget.total - widget.value >= 5)
@@ -531,115 +538,126 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
               slider: true,
               label: widget.label,
               value: '${widget.value}/${widget.total}',
-              child: LayoutBuilder(builder: (context, constraints) {
-                final barWidth = constraints.maxWidth;
-                return Listener(
-                key: const ValueKey('progress-bar'),
-                behavior: HitTestBehavior.opaque,
-                onPointerDown: (event) {
-                  if (widget.total <= 0) return;
-                  setState(() => _isDragging = true);
-                  _applyValue(_valueFromPointer(barWidth,
-                      (event.localPosition).dx.clamp(0.0, barWidth)));
-                },
-                onPointerMove: (event) {
-                  if (!_isDragging || widget.total <= 0) return;
-                  _applyValue(_valueFromPointer(barWidth,
-                      (event.localPosition).dx.clamp(0.0, barWidth)));
-                },
-                onPointerUp: (_) => _isDragging = false,
-                onPointerCancel: (_) => _isDragging = false,
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (_segmented)
-                        Row(
-                          children: [
-                            for (var i = 0; i < widget.total; i++)
-                              Expanded(
-                                child: Container(
-                                  height: 10, // h-2.5
-                                  margin: EdgeInsets.only(
-                                      right: i == widget.total - 1
-                                          ? 0
-                                          : 3), // gap-[3px]
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(3),
-                                    color: i < widget.value
-                                        ? a.fill
-                                        : i == widget.value
-                                            ? a.fillSoft
-                                            : const Color(0xFF222836),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final barWidth = constraints.maxWidth;
+                  return Listener(
+                    key: const ValueKey('progress-bar'),
+                    behavior: HitTestBehavior.opaque,
+                    onPointerDown: (event) {
+                      if (widget.total <= 0) return;
+                      setState(() => _isDragging = true);
+                      _applyValue(
+                        _valueFromPointer(
+                          barWidth,
+                          (event.localPosition).dx.clamp(0.0, barWidth),
+                        ),
+                      );
+                    },
+                    onPointerMove: (event) {
+                      if (!_isDragging || widget.total <= 0) return;
+                      _applyValue(
+                        _valueFromPointer(
+                          barWidth,
+                          (event.localPosition).dx.clamp(0.0, barWidth),
+                        ),
+                      );
+                    },
+                    onPointerUp: (_) => _isDragging = false,
+                    onPointerCancel: (_) => _isDragging = false,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (_segmented)
+                          Row(
+                            children: [
+                              for (var i = 0; i < widget.total; i++)
+                                Expanded(
+                                  child: Container(
+                                    height: 10, // h-2.5
+                                    margin: EdgeInsets.only(
+                                      right: i == widget.total - 1 ? 0 : 3,
+                                    ), // gap-[3px]
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(3),
+                                      color: i < widget.value
+                                          ? a.fill
+                                          : i == widget.value
+                                          ? a.fillSoft
+                                          : const Color(0xFF222836),
+                                    ),
                                   ),
                                 ),
-                              ),
-                          ],
-                        )
-                      else
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(999),
-                          child: Container(
-                            height: 10, // h-2.5
-                            color: const Color(0xFF222836),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: AnimatedContainer(
-                                duration:
-                                    const Duration(milliseconds: 150), // 150ms
-                                curve: Curves.easeOut,
-                                width: barWidth * _pct / 100,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(999),
-                                  color: a.fill,
+                            ],
+                          )
+                        else
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(999),
+                            child: Container(
+                              height: 10, // h-2.5
+                              color: const Color(0xFF222836),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: AnimatedContainer(
+                                  duration: const Duration(
+                                    milliseconds: 150,
+                                  ), // 150ms
+                                  curve: Curves.easeOut,
+                                  width: barWidth * _pct / 100,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(999),
+                                    color: a.fill,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      if (!_segmented) ...[
-                        const SizedBox(height: 6), // mt-1.5
-                        SizedBox(
-                          height: 6, // h-1.5
-                          child: Stack(
-                            children: [
-                              for (final m in _milestones)
+                        if (!_segmented) ...[
+                          const SizedBox(height: 6), // mt-1.5
+                          SizedBox(
+                            height: 6, // h-1.5
+                            child: Stack(
+                              children: [
+                                for (final m in _milestones)
+                                  Positioned(
+                                    left:
+                                        barWidth * m / 100 -
+                                        3, // -translate-x-1/2
+                                    top: 0,
+                                    child: Container(
+                                      width: 6, // size-1.5
+                                      height: 6,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: _pct >= m
+                                            ? Colors.white.withAlpha(102) // /40
+                                            : Colors.white.withAlpha(38), // /15
+                                      ),
+                                    ),
+                                  ),
                                 Positioned(
-                                  left:
-                                      barWidth * m / 100 - 3, // -translate-x-1/2
+                                  right: 0,
                                   top: 0,
                                   child: Container(
-                                    width: 6, // size-1.5
+                                    width: 6,
                                     height: 6,
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color: _pct >= m
-                                          ? Colors.white.withAlpha(102) // /40
-                                          : Colors.white.withAlpha(38), // /15
+                                      color: _pct >= 100
+                                          ? Colors.white.withAlpha(102)
+                                          : Colors.white.withAlpha(38),
                                     ),
                                   ),
                                 ),
-                              Positioned(
-                                right: 0,
-                                top: 0,
-                                child: Container(
-                                  width: 6,
-                                  height: 6,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: _pct >= 100
-                                        ? Colors.white.withAlpha(102)
-                                        : Colors.white.withAlpha(38),
-                                  ),
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
+                        ],
                       ],
-                    ],
-                  ),
-                );
-              }),
+                    ),
+                  );
+                },
+              ),
             ),
             const SizedBox(height: 16), // space-y-4
             Row(
@@ -654,7 +672,10 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                 const Spacer(),
                 if (!isCompleted)
                   Text(
-                    t.progress.remainingOf(remaining: _remainingUnits, total: widget.total),
+                    t.progress.remainingOf(
+                      remaining: _remainingUnits,
+                      total: widget.total,
+                    ),
                     style: TextStyle(
                       fontSize: 11,
                       color: th.textMuted,
@@ -684,11 +705,14 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                 padding: const EdgeInsets.only(top: 16), // space-y-4
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 14, vertical: 12), // px-3.5 py-3
+                    horizontal: 14,
+                    vertical: 12,
+                  ), // px-3.5 py-3
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(12), // rounded-xl
                     border: Border.all(
-                        color: const Color(0x3334D399)), // emerald-400/20
+                      color: const Color(0x3334D399),
+                    ), // emerald-400/20
                     color: const Color(0x0F34D399), // emerald-400/[0.06]
                   ),
                   child: Row(
@@ -743,8 +767,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                   ),
                 ),
               ),
-          ]
-          else if (widget.minsPerUnit != null &&
+          ] else if (widget.minsPerUnit != null &&
               widget.minsPerUnit! > 0 &&
               widget.total > 0) ...[
             const SizedBox(height: 16), // space-y-4
@@ -786,10 +809,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                     const SizedBox(height: 6),
                     Text(
                       unitDurationCaption,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: th.textMuted,
-                      ),
+                      style: TextStyle(fontSize: 12, color: th.textMuted),
                     ),
                   ],
                 ],
@@ -810,10 +830,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                         const SizedBox(width: 6),
                         Text(
                           t.progress.paceLabel,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: th.textMuted,
-                          ),
+                          style: TextStyle(fontSize: 12, color: th.textMuted),
                         ),
                       ],
                     ),
@@ -827,18 +844,17 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                           setState(() => _pace = p);
                           final kind = widget.paceKind;
                           if (kind != null) {
-                            unawaited(ref
-                                .read(uiSettingsProvider.notifier)
-                                .setPace(kind, p));
+                            unawaited(
+                              ref
+                                  .read(uiSettingsProvider.notifier)
+                                  .setPace(kind, p),
+                            );
                           }
                         },
                       ),
                     Text(
                       t.progress.pacePerDay(unit: widget.unitShort),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: th.textMuted,
-                      ),
+                      style: TextStyle(fontSize: 12, color: th.textMuted),
                     ),
                     if (finishEstimate != null)
                       Text(
@@ -879,8 +895,13 @@ class _RingPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..color = stroke;
     final rect = Rect.fromCircle(center: center, radius: _ringRadius);
-    canvas.drawArc(rect, -math.pi / 2, 2 * math.pi * percent / 100, false,
-        progressPaint);
+    canvas.drawArc(
+      rect,
+      -math.pi / 2,
+      2 * math.pi * percent / 100,
+      false,
+      progressPaint,
+    );
   }
 
   @override
@@ -963,17 +984,20 @@ class _EditValueField extends StatefulWidget {
 }
 
 class _EditValueFieldState extends State<_EditValueField> {
-  late final TextEditingController _controller =
-      TextEditingController(text: '${widget.value}');
-  late final FocusNode _focusNode = FocusNode(onKeyEvent: (node, event) {
-    // Escape cancels the edit without committing.
-    if (event is KeyDownEvent &&
-        event.logicalKey == LogicalKeyboardKey.escape) {
-      widget.onCancel();
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
-  });
+  late final TextEditingController _controller = TextEditingController(
+    text: '${widget.value}',
+  );
+  late final FocusNode _focusNode = FocusNode(
+    onKeyEvent: (node, event) {
+      // Escape cancels the edit without committing.
+      if (event is KeyDownEvent &&
+          event.logicalKey == LogicalKeyboardKey.escape) {
+        widget.onCancel();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    },
+  );
 
   @override
   void initState() {
@@ -1087,8 +1111,8 @@ class _QuietButtonState extends State<_QuietButton> {
                     color: widget.disabled
                         ? th.textMuted.withValues(alpha: 0.45)
                         : _hovered
-                            ? Colors.white
-                            : th.textSecondary,
+                        ? Colors.white
+                        : th.textSecondary,
                   ),
                 ),
               ),
@@ -1152,8 +1176,8 @@ class _FilledButtonState extends State<_FilledButton> {
                 color: widget.disabled
                     ? widget.accent.buttonFill.withAlpha(102)
                     : _hovered
-                        ? widget.accent.buttonHover
-                        : widget.accent.buttonFill,
+                    ? widget.accent.buttonHover
+                    : widget.accent.buttonFill,
               ),
               child: Center(
                 child: Text(
@@ -1364,14 +1388,14 @@ class _PaceChipState extends State<_PaceChip> {
                   color: selected
                       ? widget.accent.chipActiveBorder
                       : _hovered
-                          ? TsundokuTheme.of(context).borderHover
-                          : Colors.white.withAlpha(26),
+                      ? TsundokuTheme.of(context).borderHover
+                      : Colors.white.withAlpha(26),
                 ),
                 color: selected
                     ? widget.accent.chipActiveBg
                     : _hovered
-                        ? Theme.of(context).hoverColor
-                        : Colors.transparent,
+                    ? Theme.of(context).hoverColor
+                    : Colors.transparent,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -1385,8 +1409,8 @@ class _PaceChipState extends State<_PaceChip> {
                       color: selected
                           ? widget.accent.chipActiveText
                           : _hovered
-                              ? Colors.white
-                              : const Color(0xFF94A3B8), // text-slate-400
+                          ? Colors.white
+                          : const Color(0xFF94A3B8), // text-slate-400
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),

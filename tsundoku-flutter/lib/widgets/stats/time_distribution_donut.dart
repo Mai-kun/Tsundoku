@@ -1,6 +1,7 @@
 library;
 
 import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -93,176 +94,105 @@ class TimeDistributionDonut extends ConsumerWidget {
     final segments = totalCalculatedHours <= 0
         ? const <({Color color, double ratio})>[]
         : categories
-            .where((c) => c.hours > 0)
-            .map((c) => (
-                  color: c.color,
-                  ratio: c.hours / totalCalculatedHours,
-                ))
-            .toList();
+              .where((c) => c.hours > 0)
+              .map(
+                (c) => (color: c.color, ratio: c.hours / totalCalculatedHours),
+              )
+              .toList();
 
     Widget buildContent(bool isSm) {
-        Widget buildCategoryCard(
-          ({
-            String id,
-            String label,
-            double hours,
-            Color color,
-            String? extraText,
-          }) cat,
-        ) {
-          final pct = totalCalculatedHours > 0
-              ? (cat.hours / totalCalculatedHours * 100).round()
-              : 0;
+      Widget buildCategoryCard(
+        ({
+          String id,
+          String label,
+          double hours,
+          Color color,
+          String? extraText,
+        })
+        cat,
+      ) {
+        final pct = totalCalculatedHours > 0
+            ? (cat.hours / totalCalculatedHours * 100).round()
+            : 0;
 
-          return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), // p-2 px-3
-            decoration: BoxDecoration(
-              color: Colors.white.withAlpha(5), // bg-white/[0.02]
-              border: Border.all(
-                color: Colors.white.withAlpha(8), // border-white/[0.03]
-              ),
-              borderRadius: BorderRadius.circular(8), // rounded-lg
+        return Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 8,
+          ), // p-2 px-3
+          decoration: BoxDecoration(
+            color: Colors.white.withAlpha(5), // bg-white/[0.02]
+            border: Border.all(
+              color: Colors.white.withAlpha(8), // border-white/[0.03]
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 10, // h-2.5 w-2.5
-                        height: 10,
-                        decoration: BoxDecoration(
-                          color: cat.color,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 10), // gap-2.5
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              cat.label,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12, // text-xs
-                                fontWeight: FontWeight.w500, // font-medium
-                                color: theme.textPrimary, // text-ink
-                              ),
-                            ),
-                            if (cat.extraText != null)
-                              Text(
-                                cat.extraText!,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11, // text-[11px]
-                                  color: theme.textSecondary, // text-muted
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  mainAxisSize: MainAxisSize.min,
+            borderRadius: BorderRadius.circular(8), // rounded-lg
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Row(
                   children: [
-                    Text(
-                      t.stats.hoursFormattedValue(
-                        hours: formatStatsNumber(cat.hours, locale),
-                      ),
-                      style: TextStyle(
-                        fontSize: 12, // text-xs
-                        fontWeight: FontWeight.w600, // font-semibold
-                        color: theme.textPrimary, // text-ink
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                    Container(
+                      width: 10, // h-2.5 w-2.5
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: cat.color,
+                        shape: BoxShape.circle,
                       ),
                     ),
-                    Text(
-                      '$pct%',
-                      style: TextStyle(
-                        fontSize: 11, // text-[11px]
-                        color: theme.textSecondary, // text-muted
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                    const SizedBox(width: 10), // gap-2.5
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            cat.label,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12, // text-xs
+                              fontWeight: FontWeight.w500, // font-medium
+                              color: theme.textPrimary, // text-ink
+                            ),
+                          ),
+                          if (cat.extraText != null)
+                            Text(
+                              cat.extraText!,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11, // text-[11px]
+                                color: theme.textSecondary, // text-muted
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              ],
-            ),
-          );
-        }
-
-        Widget buildCardsGrid() {
-          if (isSm) {
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < categories.length; i += 2) ...[
-                  if (i > 0) const SizedBox(height: 10), // gap-2.5
-                  Row(
-                    children: [
-                      Expanded(child: buildCategoryCard(categories[i])),
-                      const SizedBox(width: 10), // gap-2.5
-                      if (i + 1 < categories.length)
-                        Expanded(child: buildCategoryCard(categories[i + 1]))
-                      else
-                        const Expanded(child: SizedBox.shrink()),
-                    ],
-                  ),
-                ],
-              ],
-            );
-          } else {
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < categories.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 10), // gap-2.5
-                  buildCategoryCard(categories[i]),
-                ],
-              ],
-            );
-          }
-        }
-
-        final donutWidget = SizedBox(
-          width: 192, // w-48
-          height: 192, // h-48
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              SizedBox.expand(
-                child: CustomPaint(
-                  painter: _DonutPainter(segments: segments),
-                ),
               ),
+              const SizedBox(width: 8),
               Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     t.stats.hoursFormattedValue(
-                      hours: formatStatsNumber(stats.totalHours, locale),
+                      hours: formatStatsNumber(cat.hours, locale),
                     ),
                     style: TextStyle(
-                      fontSize: 24, // text-2xl
-                      fontWeight: FontWeight.w900, // font-black
-                      letterSpacing: -0.5, // tracking-tight
+                      fontSize: 12, // text-xs
+                      fontWeight: FontWeight.w600, // font-semibold
                       color: theme.textPrimary, // text-ink
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                   Text(
-                    t.stats.totalTime,
+                    '$pct%',
                     style: TextStyle(
-                      fontSize: 12, // text-xs
-                      fontWeight: FontWeight.w500, // font-medium
+                      fontSize: 11, // text-[11px]
                       color: theme.textSecondary, // text-muted
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],
@@ -270,33 +200,106 @@ class TimeDistributionDonut extends ConsumerWidget {
             ],
           ),
         );
+      }
 
+      Widget buildCardsGrid() {
         if (isSm) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+          return Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              donutWidget,
-              const SizedBox(width: 24), // gap-6
-              Expanded(child: buildCardsGrid()),
+              for (var i = 0; i < categories.length; i += 2) ...[
+                if (i > 0) const SizedBox(height: 10), // gap-2.5
+                Row(
+                  children: [
+                    Expanded(child: buildCategoryCard(categories[i])),
+                    const SizedBox(width: 10), // gap-2.5
+                    if (i + 1 < categories.length)
+                      Expanded(child: buildCategoryCard(categories[i + 1]))
+                    else
+                      const Expanded(child: SizedBox.shrink()),
+                  ],
+                ),
+              ],
             ],
           );
         } else {
           return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              donutWidget,
-              const SizedBox(height: 24), // gap-6
-              buildCardsGrid(),
+              for (var i = 0; i < categories.length; i++) ...[
+                if (i > 0) const SizedBox(height: 10), // gap-2.5
+                buildCategoryCard(categories[i]),
+              ],
             ],
           );
         }
+      }
+
+      final donutWidget = SizedBox(
+        width: 192, // w-48
+        height: 192, // h-48
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            SizedBox.expand(
+              child: CustomPaint(painter: _DonutPainter(segments: segments)),
+            ),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  t.stats.hoursFormattedValue(
+                    hours: formatStatsNumber(stats.totalHours, locale),
+                  ),
+                  style: TextStyle(
+                    fontSize: 24, // text-2xl
+                    fontWeight: FontWeight.w900, // font-black
+                    letterSpacing: -0.5, // tracking-tight
+                    color: theme.textPrimary, // text-ink
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                Text(
+                  t.stats.totalTime,
+                  style: TextStyle(
+                    fontSize: 12, // text-xs
+                    fontWeight: FontWeight.w500, // font-medium
+                    color: theme.textSecondary, // text-muted
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+
+      if (isSm) {
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            donutWidget,
+            const SizedBox(width: 24), // gap-6
+            Expanded(child: buildCardsGrid()),
+          ],
+        );
+      } else {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            donutWidget,
+            const SizedBox(height: 24), // gap-6
+            buildCardsGrid(),
+          ],
+        );
+      }
     }
 
     if (isSmLayout != null) {
       return buildContent(isSmLayout!);
     }
     return LayoutBuilder(
-      builder: (context, constraints) => buildContent(constraints.maxWidth >= 480),
+      builder: (context, constraints) =>
+          buildContent(constraints.maxWidth >= 480),
     );
   }
 }

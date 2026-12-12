@@ -46,7 +46,9 @@ bool isActiveJob(JobProgress job) =>
     job.status == JobStatus.running || job.status == JobStatus.queued;
 
 String jobDisplayTitle(JobProgress job, Translations t) =>
-    job.isFranchiseRelations ? t.backgroundJobs.franchiseRelationsJob : job.title;
+    job.isFranchiseRelations
+    ? t.backgroundJobs.franchiseRelationsJob
+    : job.title;
 
 String runningJobStep(JobProgress job, Translations t) {
   final completed = job.completedItems;
@@ -83,8 +85,9 @@ class JobsState {
   int get clarificationCount =>
       pendingMatches.length + franchiseSuggestions.length;
 
-  JobProgress? get activeFranchiseRelations =>
-      jobs.where((job) => job.isFranchiseRelations && isActiveJob(job)).firstOrNull;
+  JobProgress? get activeFranchiseRelations => jobs
+      .where((job) => job.isFranchiseRelations && isActiveJob(job))
+      .firstOrNull;
 
   JobsState copyWith({
     List<JobProgress>? jobs,
@@ -94,16 +97,15 @@ class JobsState {
     JobsModalTab? modalTab,
     int? settledVersion,
     int? progressVersion,
-  }) =>
-      JobsState(
-        jobs: jobs ?? this.jobs,
-        pendingMatches: pendingMatches ?? this.pendingMatches,
-        franchiseSuggestions: franchiseSuggestions ?? this.franchiseSuggestions,
-        isModalOpen: isModalOpen ?? this.isModalOpen,
-        modalTab: modalTab ?? this.modalTab,
-        settledVersion: settledVersion ?? this.settledVersion,
-        progressVersion: progressVersion ?? this.progressVersion,
-      );
+  }) => JobsState(
+    jobs: jobs ?? this.jobs,
+    pendingMatches: pendingMatches ?? this.pendingMatches,
+    franchiseSuggestions: franchiseSuggestions ?? this.franchiseSuggestions,
+    isModalOpen: isModalOpen ?? this.isModalOpen,
+    modalTab: modalTab ?? this.modalTab,
+    settledVersion: settledVersion ?? this.settledVersion,
+    progressVersion: progressVersion ?? this.progressVersion,
+  );
 }
 
 /// The single live view of the background queue.
@@ -434,8 +436,7 @@ class JobsClientController extends Notifier<JobsState> {
   /// again.
   void clearPendingMatches() {
     if (state.pendingMatches.isNotEmpty) {
-      state =
-          state.copyWith(pendingMatches: const <PendingMatchItemDto>[]);
+      state = state.copyWith(pendingMatches: const <PendingMatchItemDto>[]);
     }
   }
 
@@ -513,19 +514,23 @@ class JobsClientController extends Notifier<JobsState> {
     if (result.jobId case final jobId?) {
       if (!state.jobs.any((job) => job.jobId == jobId)) {
         final t = ref.read(tProvider);
-        applyJson(jsonEncode(JobProgress(
-          jobId: jobId,
-          mediaId: null,
-          title: t.backgroundJobs.franchiseRelationsJob,
-          progressPercent: 0,
-          currentStep: t.activity.queued,
-          status: JobStatus.queued,
-          startedAt: DateTime.now().toUtc().toIso8601String(),
-          errorMessage: null,
-          kind: franchiseRelationsJobKind,
-          completedItems: 0,
-          totalItems: result.uncheckedCount,
-        ).toJson()));
+        applyJson(
+          jsonEncode(
+            JobProgress(
+              jobId: jobId,
+              mediaId: null,
+              title: t.backgroundJobs.franchiseRelationsJob,
+              progressPercent: 0,
+              currentStep: t.activity.queued,
+              status: JobStatus.queued,
+              startedAt: DateTime.now().toUtc().toIso8601String(),
+              errorMessage: null,
+              kind: franchiseRelationsJobKind,
+              completedItems: 0,
+              totalItems: result.uncheckedCount,
+            ).toJson(),
+          ),
+        );
       }
       startActivePolling();
     }
@@ -534,7 +539,8 @@ class JobsClientController extends Notifier<JobsState> {
 
   void _refreshPendingMatchesThrottled(bool force) {
     final now = DateTime.now().millisecondsSinceEpoch;
-    if (!force && now - _pendingRefreshedAt < pendingRefreshThrottle.inMilliseconds) {
+    if (!force &&
+        now - _pendingRefreshedAt < pendingRefreshThrottle.inMilliseconds) {
       return;
     }
     refreshPendingMatches();
@@ -567,15 +573,13 @@ class JobsClientController extends Notifier<JobsState> {
   void applyJson(String raw) {
     JobProgress job;
     try {
-      job = JobProgress.fromJson(
-          jsonDecode(raw) as Map<String, dynamic>);
+      job = JobProgress.fromJson(jsonDecode(raw) as Map<String, dynamic>);
     } catch (_) {
       return;
     }
 
     final wasActiveCount = state.jobs.where(isActiveJob).length;
-    final index =
-        state.jobs.indexWhere((entry) => entry.jobId == job.jobId);
+    final index = state.jobs.indexWhere((entry) => entry.jobId == job.jobId);
     final previous = index == -1 ? null : state.jobs[index];
     List<JobProgress> jobs;
     if (index == -1) {
@@ -601,7 +605,8 @@ class JobsClientController extends Notifier<JobsState> {
             previous.progressPercent != job.progressPercent ||
             previous.currentStep != job.currentStep)) {
       final now = DateTime.now().millisecondsSinceEpoch;
-      if (now - _progressRefreshedAt >= progressRefreshThrottle.inMilliseconds) {
+      if (now - _progressRefreshedAt >=
+          progressRefreshThrottle.inMilliseconds) {
         _progressRefreshedAt = now;
         nextProgressVersion++;
       }
@@ -629,7 +634,8 @@ class JobsClientController extends Notifier<JobsState> {
       }
     }
 
-    final settled = previous != null && isActiveJob(previous) != isActiveJob(job);
+    final settled =
+        previous != null && isActiveJob(previous) != isActiveJob(job);
     if (isActiveJob(job)) {
       // A batch job re-checks ambiguous rows as it walks through the import.
       _refreshPendingMatchesThrottled(false);
@@ -678,8 +684,9 @@ class JobsClientController extends Notifier<JobsState> {
 }
 
 /// `export const jobsClient = new JobsClient();`
-final jobsClientProvider =
-    NotifierProvider<JobsClientController, JobsState>(JobsClientController.new);
+final jobsClientProvider = NotifierProvider<JobsClientController, JobsState>(
+  JobsClientController.new,
+);
 
 /// `activeJobs` derived.
 final activeJobsProvider = Provider<List<JobProgress>>((ref) {
@@ -687,12 +694,15 @@ final activeJobsProvider = Provider<List<JobProgress>>((ref) {
 });
 
 /// `activeCount` derived.
-final activeJobsCountProvider =
-    Provider<int>((ref) => ref.watch(activeJobsProvider).length);
+final activeJobsCountProvider = Provider<int>(
+  (ref) => ref.watch(activeJobsProvider).length,
+);
 
 /// `pendingCount` derived.
 final pendingMatchesCountProvider = Provider<int>(
-    (ref) => ref.watch(jobsClientProvider).pendingMatches.length);
+  (ref) => ref.watch(jobsClientProvider).pendingMatches.length,
+);
 
 final clarificationCountProvider = Provider<int>(
-    (ref) => ref.watch(jobsClientProvider).clarificationCount);
+  (ref) => ref.watch(jobsClientProvider).clarificationCount,
+);

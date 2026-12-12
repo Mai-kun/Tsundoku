@@ -74,28 +74,31 @@ void main() {
     expect(find.text('Баланс медиатеки (Индекс Цундоку)'), findsOneWidget);
   });
 
-  testWidgets('легенда и бар: completed, inProgress, planned (без rawPlanned)',
-      (tester) async {
-    // total: 100, completed: 40 -> planned: 60, inProgress: 0
-    final stats = _makeStats(totalTitles: 100, completedTitles: 40);
-    await pumpBacklogHealth(tester, stats: stats);
+  testWidgets(
+    'легенда и бар: completed, inProgress, planned (без rawPlanned)',
+    (tester) async {
+      // total: 100, completed: 40 -> planned: 60, inProgress: 0
+      final stats = _makeStats(totalTitles: 100, completedTitles: 40);
+      await pumpBacklogHealth(tester, stats: stats);
 
-    // Легенда
-    expect(find.text('40'), findsOneWidget);
-    expect(find.text('60'), findsOneWidget);
-    expect(find.text('0'), findsOneWidget);
+      // Легенда
+      expect(find.text('40'), findsOneWidget);
+      expect(find.text('60'), findsOneWidget);
+      expect(find.text('0'), findsOneWidget);
 
-    // Тултипы прогресс-бара
-    final tooltips = tester
-        .widgetList<Tooltip>(find.byType(Tooltip))
-        .map((t) => t.message ?? '')
-        .toList();
-    expect(tooltips.any((m) => m.contains('Завершено: 40 (40%)')), isTrue);
-    expect(tooltips.any((m) => m.contains('В планах: 60 (60%)')), isTrue);
-  });
+      // Тултипы прогресс-бара
+      final tooltips = tester
+          .widgetList<Tooltip>(find.byType(Tooltip))
+          .map((t) => t.message ?? '')
+          .toList();
+      expect(tooltips.any((m) => m.contains('Завершено: 40 (40%)')), isTrue);
+      expect(tooltips.any((m) => m.contains('В планах: 60 (60%)')), isTrue);
+    },
+  );
 
-  testWidgets('расчёт с rawPlanned: inProgress вычисляется как остаток',
-      (tester) async {
+  testWidgets('расчёт с rawPlanned: inProgress вычисляется как остаток', (
+    tester,
+  ) async {
     // total: 100, completed: 30, planned: 50 -> inProgress = 100 - 30 - 50 = 20
     final stats = _makeStats(
       totalTitles: 100,
@@ -115,39 +118,57 @@ void main() {
     expect(tooltips.any((m) => m.contains('В процессе: 20 (20%)')), isTrue);
   });
 
-  testWidgets('вердикты: пустой, продуктивный, сбалансированный, цундоку',
-      (tester) async {
+  testWidgets('вердикты: пустой, продуктивный, сбалансированный, цундоку', (
+    tester,
+  ) async {
     // Пустой
     await pumpBacklogHealth(
       tester,
-      stats: _makeStats(totalTitles: 0, completedTitles: 0, completionRatePercent: 0),
+      stats: _makeStats(
+        totalTitles: 0,
+        completedTitles: 0,
+        completionRatePercent: 0,
+      ),
     );
     expect(find.textContaining('Ваша медиатека пока пуста'), findsOneWidget);
 
     // Продуктивный >= 60%
     await pumpBacklogHealth(
       tester,
-      stats: _makeStats(totalTitles: 10, completedTitles: 7, completionRatePercent: 70),
+      stats: _makeStats(
+        totalTitles: 10,
+        completedTitles: 7,
+        completionRatePercent: 70,
+      ),
     );
     expect(find.textContaining('Высокая продуктивность'), findsOneWidget);
 
     // Сбалансированный >= 30% и < 60%
     await pumpBacklogHealth(
       tester,
-      stats: _makeStats(totalTitles: 10, completedTitles: 4, completionRatePercent: 40),
+      stats: _makeStats(
+        totalTitles: 10,
+        completedTitles: 4,
+        completionRatePercent: 40,
+      ),
     );
     expect(find.textContaining('Здоровый культурный баланс'), findsOneWidget);
 
     // Цундоку < 30%
     await pumpBacklogHealth(
       tester,
-      stats: _makeStats(totalTitles: 10, completedTitles: 1, completionRatePercent: 10),
+      stats: _makeStats(
+        totalTitles: 10,
+        completedTitles: 1,
+        completionRatePercent: 10,
+      ),
     );
     expect(find.textContaining('Истинный дух Цундоку'), findsOneWidget);
   });
 
-  testWidgets('тап по ссылке ревизии вызывает onOpenStaleBacklog',
-      (tester) async {
+  testWidgets('тап по ссылке ревизии вызывает onOpenStaleBacklog', (
+    tester,
+  ) async {
     var opened = false;
     final stats = _makeStats();
     await pumpBacklogHealth(

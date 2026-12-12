@@ -14,7 +14,9 @@ void main() {
       const card = ValueKey('detail-card');
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildTsundokuTheme().copyWith(platform: TargetPlatform.windows),
+          theme: buildTsundokuTheme().copyWith(
+            platform: TargetPlatform.windows,
+          ),
           home: const DetailPageLayout(
             padding: EdgeInsets.fromLTRB(24, 20, 24, 24),
             header: SizedBox(height: 32),

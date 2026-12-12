@@ -19,9 +19,10 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     seen.add(options);
     return handler(options);
   }
@@ -31,9 +32,13 @@ class StubAdapter implements HttpClientAdapter {
 }
 
 ResponseBody jsonBody(Object? json, [int status = 200]) =>
-    ResponseBody.fromString(jsonEncode(json), status, headers: {
-      Headers.contentTypeHeader: ['application/json'],
-    });
+    ResponseBody.fromString(
+      jsonEncode(json),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
 
 /// Тесты `CreatorSection.svelte`: шапка создателя, сводка коллекции,
 /// staff-карточки, другие работы, unknown-создатель.
@@ -54,37 +59,38 @@ void main() {
     addTearDown(tester.view.reset);
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     final container = ProviderContainer(
-      overrides: [
-        apiClientProvider.overrideWithValue(TsundokuApi(dio)),
-      ],
+      overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
     );
     addTearDown(container.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        home: Material(
-          child: SingleChildScrollView(
-            child: CreatorSection(
-              creatorName: creatorName,
-              role: role,
-              mediaType: mediaType,
-              currentMediaId: 'm1',
-              staff: staff,
-              category: 'book',
-              onOpenMedia: (_) {},
-              onSearch: (_) {},
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Material(
+            child: SingleChildScrollView(
+              child: CreatorSection(
+                creatorName: creatorName,
+                role: role,
+                mediaType: mediaType,
+                currentMediaId: 'm1',
+                staff: staff,
+                category: 'book',
+                onOpenMedia: (_) {},
+                onSearch: (_) {},
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pumpAndSettle();
     return container;
   }
 
-  testWidgets('автор: шапка с лейблом АВТОР + BookOpen-иконка, поиск',
-      (tester) async {
+  testWidgets('автор: шапка с лейблом АВТОР + BookOpen-иконка, поиск', (
+    tester,
+  ) async {
     String? searchedCreator;
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     dio.httpClientAdapter = StubAdapter((options) {
@@ -97,24 +103,26 @@ void main() {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        home: Material(
-          child: SingleChildScrollView(
-            child: CreatorSection(
-              creatorName: 'Kentaro Miura',
-              role: CreatorRole.author,
-              mediaType: 'book',
-              currentMediaId: 'm1',
-              category: 'book',
-              onOpenMedia: _noopOpen,
-              onSearch: (creator) => searchedCreator = creator,
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Material(
+            child: SingleChildScrollView(
+              child: CreatorSection(
+                creatorName: 'Kentaro Miura',
+                role: CreatorRole.author,
+                mediaType: 'book',
+                currentMediaId: 'm1',
+                category: 'book',
+                onOpenMedia: _noopOpen,
+                onSearch: (creator) => searchedCreator = creator,
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pumpAndSettle();
 
@@ -131,8 +139,9 @@ void main() {
     expect(searchedCreator, 'Kentaro Miura');
   });
 
-  testWidgets('сводка: «В вашей коллекции: N • Завершено: M (P%)» + бар',
-      (tester) async {
+  testWidgets('сводка: «В вашей коллекции: N • Завершено: M (P%)» + бар', (
+    tester,
+  ) async {
     late ProviderContainer container;
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -156,24 +165,26 @@ void main() {
       overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
     );
     addTearDown(container.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: const MaterialApp(
-        home: Material(
-          child: SingleChildScrollView(
-            child: CreatorSection(
-              creatorName: 'Kentaro Miura',
-              role: CreatorRole.author,
-              mediaType: 'book',
-              currentMediaId: 'm1',
-              category: 'book',
-              onOpenMedia: _noopOpen,
-              onSearch: _noopSearch,
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: Material(
+            child: SingleChildScrollView(
+              child: CreatorSection(
+                creatorName: 'Kentaro Miura',
+                role: CreatorRole.author,
+                mediaType: 'book',
+                currentMediaId: 'm1',
+                category: 'book',
+                onOpenMedia: _noopOpen,
+                onSearch: _noopSearch,
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pumpAndSettle();
 
@@ -183,8 +194,9 @@ void main() {
     expect(find.text('★ 8.8'), findsOneWidget); // toFixed(1)
   });
 
-  testWidgets('unknown-создатель: карточка без загрузки сводки и поиска',
-      (tester) async {
+  testWidgets('unknown-создатель: карточка без загрузки сводки и поиска', (
+    tester,
+  ) async {
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     final adapter = StubAdapter((options) => jsonBody(null));
     dio.httpClientAdapter = adapter;
@@ -195,24 +207,26 @@ void main() {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: const MaterialApp(
-        home: Material(
-          child: SingleChildScrollView(
-            child: CreatorSection(
-              creatorName: 'Неизвестный автор',
-              role: CreatorRole.author,
-              mediaType: 'book',
-              currentMediaId: 'm1',
-              category: 'book',
-              onOpenMedia: _noopOpen,
-              onSearch: _noopSearch,
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: Material(
+            child: SingleChildScrollView(
+              child: CreatorSection(
+                creatorName: 'Неизвестный автор',
+                role: CreatorRole.author,
+                mediaType: 'book',
+                currentMediaId: 'm1',
+                category: 'book',
+                onOpenMedia: _noopOpen,
+                onSearch: _noopSearch,
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pumpAndSettle();
 
@@ -221,8 +235,9 @@ void main() {
     expect(find.text('Неизвестный автор'), findsOneWidget); // имя без аперкейса
   });
 
-  testWidgets('staff-карточки: имена + роли, PeopleSizeToggle staff',
-      (tester) async {
+  testWidgets('staff-карточки: имена + роли, PeopleSizeToggle staff', (
+    tester,
+  ) async {
     late ProviderContainer container;
     container = await pumpCreator(
       tester,
@@ -230,16 +245,24 @@ void main() {
       role: CreatorRole.studio,
       staff: [
         const StaffMember(
-            name: 'Hayao Miyazaki', role: 'Director', imageUrl: null),
+          name: 'Hayao Miyazaki',
+          role: 'Director',
+          imageUrl: null,
+        ),
         const StaffMember(
-            name: 'Isao Takahata',
-            role: 'Producer',
-            imageUrl: 'https://s4.anilist.co/file/anilistcdn/staff/large/default.jpg'),
+          name: 'Isao Takahata',
+          role: 'Producer',
+          imageUrl:
+              'https://s4.anilist.co/file/anilistcdn/staff/large/default.jpg',
+        ),
       ],
     );
 
     expect(find.text('СТУДИЯ'), findsOneWidget);
-    expect(find.textContaining(RegExp('Авторы и создатели', caseSensitive: false)), findsOneWidget);
+    expect(
+      find.textContaining(RegExp('Авторы и создатели', caseSensitive: false)),
+      findsOneWidget,
+    );
     expect(find.text('Hayao Miyazaki'), findsOneWidget);
     expect(find.text('Director'), findsOneWidget);
     expect(find.text('Isao Takahata'), findsOneWidget);
@@ -259,24 +282,26 @@ void main() {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: const MaterialApp(
-        home: Material(
-          child: SingleChildScrollView(
-            child: CreatorSection(
-              creatorName: 'Team Cherry',
-              role: CreatorRole.studio,
-              mediaType: 'game',
-              currentMediaId: 'm1',
-              category: 'game',
-              onOpenMedia: _noopOpen,
-              onSearch: _noopSearch,
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: Material(
+            child: SingleChildScrollView(
+              child: CreatorSection(
+                creatorName: 'Team Cherry',
+                role: CreatorRole.studio,
+                mediaType: 'game',
+                currentMediaId: 'm1',
+                category: 'game',
+                onOpenMedia: _noopOpen,
+                onSearch: _noopSearch,
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pumpAndSettle();
 
@@ -284,8 +309,9 @@ void main() {
     expect(find.byIcon(LucideIcons.gamepad2), findsOneWidget);
   });
 
-  testWidgets('одиночный staff-автор прижат строго к левому краю',
-      (tester) async {
+  testWidgets('одиночный staff-автор прижат строго к левому краю', (
+    tester,
+  ) async {
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     dio.httpClientAdapter = StubAdapter((options) => jsonBody(null));
     final container = ProviderContainer(
@@ -296,37 +322,39 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        home: Material(
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: SizedBox(
-              width: 440,
-              child: SingleChildScrollView(
-                child: CreatorSection(
-                  creatorName: 'Kentaro Miura',
-                  role: CreatorRole.author,
-                  mediaType: 'manga',
-                  currentMediaId: 'm1',
-                  category: 'manga',
-                  staff: const [
-                    StaffMember(
-                      name: 'Kentaro Miura',
-                      role: 'Story & Art',
-                      imageUrl: null,
-                    ),
-                  ],
-                  onOpenMedia: _noopOpen,
-                  onSearch: _noopSearch,
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Material(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 440,
+                child: SingleChildScrollView(
+                  child: CreatorSection(
+                    creatorName: 'Kentaro Miura',
+                    role: CreatorRole.author,
+                    mediaType: 'manga',
+                    currentMediaId: 'm1',
+                    category: 'manga',
+                    staff: const [
+                      StaffMember(
+                        name: 'Kentaro Miura',
+                        role: 'Story & Art',
+                        imageUrl: null,
+                      ),
+                    ],
+                    onOpenMedia: _noopOpen,
+                    onSearch: _noopSearch,
+                  ),
                 ),
               ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pumpAndSettle();
 

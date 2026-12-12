@@ -31,16 +31,17 @@ class _GameCardState extends ConsumerState<GameCard> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_progress != null) return;
-    _progress = CardProgressState(CardProgressOptions(
-      getItem: () => widget.props.item,
-      getOnProgress: () => widget.props.onProgress,
-      getOnProgressCommitted: () =>
-          widget.props.onProgressCommitted ?? () {},
-      getOnStatusChange: () => widget.props.onStatusChange,
-      showPromotionToast: (spec) => showStatusPromotionToast(ref, spec),
-      ref: ProviderScope.containerOf(context),
-      onChange: _onControllerChanged,
-    ));
+    _progress = CardProgressState(
+      CardProgressOptions(
+        getItem: () => widget.props.item,
+        getOnProgress: () => widget.props.onProgress,
+        getOnProgressCommitted: () => widget.props.onProgressCommitted ?? () {},
+        getOnStatusChange: () => widget.props.onStatusChange,
+        showPromotionToast: (spec) => showStatusPromotionToast(ref, spec),
+        ref: ProviderScope.containerOf(context),
+        onChange: _onControllerChanged,
+      ),
+    );
     _progress!.addChangeListener(_onControllerChanged);
   }
 
@@ -59,24 +60,23 @@ class _GameCardState extends ConsumerState<GameCard> {
 
     /** Games list every platform shipped on; only the user's pick is meaningful. */
     final userPlatform = item.userPlatform?.trim();
-    final platform =
-        (userPlatform?.isNotEmpty ?? false) ? userPlatform : item.platform?.trim();
+    final platform = (userPlatform?.isNotEmpty ?? false)
+        ? userPlatform
+        : item.platform?.trim();
 
     return BaseCard(
       props: widget.props,
       hoverBuilder: widget.props.showProgress
           ? () => CardProgressControls(
-                text: t.card.hours(hours: _progress!.value),
-                onStep: _progress!.step,
-                decrementDisabled: _progress!.value <= 0,
-                error: _progress!.error,
-              )
+              text: t.card.hours(hours: _progress!.value),
+              onStep: _progress!.step,
+              decrementDisabled: _progress!.value <= 0,
+              error: _progress!.error,
+            )
           : null,
       children: CardTitleBlock(
         title: item.title,
-        subtitle: (platform?.isNotEmpty ?? false)
-            ? platform!
-            : t.types.game,
+        subtitle: (platform?.isNotEmpty ?? false) ? platform! : t.types.game,
         deferTooltip: widget.props.deferHover,
       ),
     );

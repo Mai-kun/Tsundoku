@@ -110,8 +110,9 @@ class _StubHistoryApi extends TsundokuApi {
   }) : super(Dio());
 
   @override
-  Future<List<MediaItem>> getMedia(
-      [MediaFilters filters = const MediaFilters()]) {
+  Future<List<MediaItem>> getMedia([
+    MediaFilters filters = const MediaFilters(),
+  ]) {
     if (onGetMedia != null) return onGetMedia!();
     return Future.value(_sampleMedia());
   }
@@ -177,8 +178,9 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  testWidgets('loading state: скелетоны отображаются во время запроса медиа',
-      (tester) async {
+  testWidgets('loading state: скелетоны отображаются во время запроса медиа', (
+    tester,
+  ) async {
     final completer = Completer<List<MediaItem>>();
     final api = _StubHistoryApi(onGetMedia: () => completer.future);
 
@@ -193,8 +195,9 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('ошибка загрузки: отображается сообщение и кнопка retry',
-      (tester) async {
+  testWidgets('ошибка загрузки: отображается сообщение и кнопка retry', (
+    tester,
+  ) async {
     int calls = 0;
     final api = _StubHistoryApi(
       onGetMedia: () {
@@ -215,60 +218,63 @@ void main() {
     expect(find.text('Elden Ring'), findsWidgets);
   });
 
-  testWidgets('успешная хроника: отображаются таймлайн, карточки, якоря и блок без даты',
-      (tester) async {
-    String? openedMediaId;
-    final api = _StubHistoryApi();
+  testWidgets(
+    'успешная хроника: отображаются таймлайн, карточки, якоря и блок без даты',
+    (tester) async {
+      String? openedMediaId;
+      final api = _StubHistoryApi();
 
-    await pumpHistoryView(
-      tester,
-      api: api,
-      onOpenMedia: (id) => openedMediaId = id,
-    );
-    await tester.pumpAndSettle();
+      await pumpHistoryView(
+        tester,
+        api: api,
+        onOpenMedia: (id) => openedMediaId = id,
+      );
+      await tester.pumpAndSettle();
 
-    // Нет кикера МЕДИАТЕКА и дубля заголовка в теле страницы; вкладки на месте
-    expect(find.text('МЕДИАТЕКА'), findsNothing);
-    expect(find.text('История активности'), findsNothing);
-    expect(find.text('Хроника'), findsOneWidget);
-    expect(find.text('Активность'), findsOneWidget);
+      // Нет кикера МЕДИАТЕКА и дубля заголовка в теле страницы; вкладки на месте
+      expect(find.text('МЕДИАТЕКА'), findsNothing);
+      expect(find.text('История активности'), findsNothing);
+      expect(find.text('Хроника'), findsOneWidget);
+      expect(find.text('Активность'), findsOneWidget);
 
-    // Бейдж «Топ года» использует иконку LucideIcons.trophy, а не эмодзи 🏆
-    expect(find.byIcon(LucideIcons.trophy), findsWidgets);
-    expect(find.textContaining('🏆'), findsNothing);
+      // Бейдж «Топ года» использует иконку LucideIcons.trophy, а не эмодзи 🏆
+      expect(find.byIcon(LucideIcons.trophy), findsWidgets);
+      expect(find.textContaining('🏆'), findsNothing);
 
-    // Контролы хроники
-    expect(find.text('По месяцам'), findsOneWidget);
-    expect(find.text('По годам'), findsOneWidget);
-    expect(find.text('Все'), findsOneWidget);
-    expect(find.text('Игры'), findsOneWidget);
-    expect(find.text('Включая начатые'), findsOneWidget);
+      // Контролы хроники
+      expect(find.text('По месяцам'), findsOneWidget);
+      expect(find.text('По годам'), findsOneWidget);
+      expect(find.text('Все'), findsOneWidget);
+      expect(find.text('Игры'), findsOneWidget);
+      expect(find.text('Включая начатые'), findsOneWidget);
 
-    // Годы в таймлайне и якоря (2024 и 2023)
-    expect(find.text('2024'), findsWidgets);
-    expect(find.text('2023'), findsWidgets);
+      // Годы в таймлайне и якоря (2024 и 2023)
+      expect(find.text('2024'), findsWidgets);
+      expect(find.text('2023'), findsWidgets);
 
-    // Карточки тайтлов
-    expect(find.text('Elden Ring'), findsWidgets);
-    expect(find.text('Sousou no Frieren'), findsWidgets);
-    expect(find.text('Steins;Gate'), findsWidgets);
+      // Карточки тайтлов
+      expect(find.text('Elden Ring'), findsWidgets);
+      expect(find.text('Sousou no Frieren'), findsWidgets);
+      expect(find.text('Steins;Gate'), findsWidgets);
 
-    // Тап по карточке открывает тайтл
-    await tester.tap(find.text('Elden Ring').first);
-    expect(openedMediaId, 'm1');
+      // Тап по карточке открывает тайтл
+      await tester.tap(find.text('Elden Ring').first);
+      expect(openedMediaId, 'm1');
 
-    // Блок тайтлов без точной даты
-    final undatedFinder = find.textContaining('Завершено без точной даты');
-    expect(undatedFinder, findsOneWidget);
-    await tester.ensureVisible(undatedFinder);
-    await tester.pumpAndSettle();
-    await tester.tap(undatedFinder);
-    await tester.pumpAndSettle();
-    expect(find.text('Старый фильм без даты'), findsOneWidget);
-  });
+      // Блок тайтлов без точной даты
+      final undatedFinder = find.textContaining('Завершено без точной даты');
+      expect(undatedFinder, findsOneWidget);
+      await tester.ensureVisible(undatedFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(undatedFinder);
+      await tester.pumpAndSettle();
+      expect(find.text('Старый фильм без даты'), findsOneWidget);
+    },
+  );
 
-  testWidgets('переключение масштаба на "По годам": мозаика мини-карточек',
-      (tester) async {
+  testWidgets('переключение масштаба на "По годам": мозаика мини-карточек', (
+    tester,
+  ) async {
     final api = _StubHistoryApi();
 
     await pumpHistoryView(tester, api: api);
@@ -288,51 +294,56 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Хроника пуста'), findsOneWidget);
-    expect(find.textContaining('Отметьте тайтлы как завершённые'), findsOneWidget);
-  });
-
-  testWidgets('вкладка активность: лента событий и удаление одного события с подтверждением',
-      (tester) async {
-    String? deletedId;
-    final api = _StubHistoryApi(
-      onDeleteHistoryEvent: (id) async {
-        deletedId = id;
-      },
+    expect(
+      find.textContaining('Отметьте тайтлы как завершённые'),
+      findsOneWidget,
     );
-
-    await pumpHistoryView(tester, api: api);
-    await tester.pumpAndSettle();
-
-    // Переключаемся на вкладку "Активность"
-    await tester.tap(find.text('Активность'));
-    await tester.pumpAndSettle();
-
-    // События отображаются в единой компактной таблице-логе с разделителями
-    expect(find.text('Elden Ring'), findsOneWidget);
-    expect(find.text('Sousou no Frieren'), findsOneWidget);
-    expect(find.byType(Divider), findsOneWidget);
-    final rowRect = tester.getRect(find.text('Elden Ring'));
-    expect(rowRect.height, lessThan(46));
-
-    // Тап по корзине первого события
-    final trashButtons = find.byIcon(LucideIcons.trash2);
-    expect(trashButtons, findsWidgets);
-
-    // Удаляем второе событие (Sousou no Frieren)
-    await tester.tap(trashButtons.last);
-    await tester.pumpAndSettle();
-
-    // ConfirmModal открыт
-    expect(find.text('Удалить эту запись из истории?'), findsOneWidget);
-    expect(find.text('Удалить'), findsOneWidget);
-
-    // Подтверждаем удаление
-    await tester.tap(find.text('Удалить'));
-    await tester.pumpAndSettle();
-
-    expect(deletedId, 'e2');
-    expect(find.text('Sousou no Frieren'), findsNothing);
   });
+
+  testWidgets(
+    'вкладка активность: лента событий и удаление одного события с подтверждением',
+    (tester) async {
+      String? deletedId;
+      final api = _StubHistoryApi(
+        onDeleteHistoryEvent: (id) async {
+          deletedId = id;
+        },
+      );
+
+      await pumpHistoryView(tester, api: api);
+      await tester.pumpAndSettle();
+
+      // Переключаемся на вкладку "Активность"
+      await tester.tap(find.text('Активность'));
+      await tester.pumpAndSettle();
+
+      // События отображаются в единой компактной таблице-логе с разделителями
+      expect(find.text('Elden Ring'), findsOneWidget);
+      expect(find.text('Sousou no Frieren'), findsOneWidget);
+      expect(find.byType(Divider), findsOneWidget);
+      final rowRect = tester.getRect(find.text('Elden Ring'));
+      expect(rowRect.height, lessThan(46));
+
+      // Тап по корзине первого события
+      final trashButtons = find.byIcon(LucideIcons.trash2);
+      expect(trashButtons, findsWidgets);
+
+      // Удаляем второе событие (Sousou no Frieren)
+      await tester.tap(trashButtons.last);
+      await tester.pumpAndSettle();
+
+      // ConfirmModal открыт
+      expect(find.text('Удалить эту запись из истории?'), findsOneWidget);
+      expect(find.text('Удалить'), findsOneWidget);
+
+      // Подтверждаем удаление
+      await tester.tap(find.text('Удалить'));
+      await tester.pumpAndSettle();
+
+      expect(deletedId, 'e2');
+      expect(find.text('Sousou no Frieren'), findsNothing);
+    },
+  );
 
   testWidgets('вкладка активность: фильтр по дате и сброс', (tester) async {
     String? queriedDate;
@@ -373,8 +384,10 @@ void main() {
     await tester.pumpAndSettle();
 
     // ConfirmModal
-    expect(find.text('Вы уверены, что хотите полностью очистить историю?'),
-        findsOneWidget);
+    expect(
+      find.text('Вы уверены, что хотите полностью очистить историю?'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Удалить'));
     await tester.pumpAndSettle();
 

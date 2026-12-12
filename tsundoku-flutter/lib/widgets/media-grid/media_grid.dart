@@ -91,7 +91,9 @@ class MediaGrid extends ConsumerWidget {
       t: t,
     );
     return CardTimeHint(
-        label: res.sessionLabel, canFinishNow: res.canFinishNow);
+      label: res.sessionLabel,
+      canFinishNow: res.canFinishNow,
+    );
   }
 
   Widget _card(MediaItem item, Translations t, Locale locale, WidgetRef ref) {
@@ -163,62 +165,70 @@ class MediaGrid extends ConsumerWidget {
       if (sections.isNotEmpty) return SliverMainAxisGroup(slivers: slivers);
     }
 
-
     if ((loading || isInitialLoading) && items.isEmpty) {
       // Clean placeholder: a quiet empty box holds the layout without pulsing
       // skeleton cards, which strobed on every category switch.
-      slivers.add(const SliverToBoxAdapter(
-        child: SizedBox(height: 240, key: ValueKey('grid-loading')), // min-h-60
-      ));
-      slivers.add(SliverToBoxAdapter(
-        // sr-only role="status"
-        child: Semantics(
-          liveRegion: true,
-          child: Visibility(
-            visible: false,
-            maintainState: true,
-            child: Text(t.common.loading),
+      slivers.add(
+        const SliverToBoxAdapter(
+          child: SizedBox(
+            height: 240,
+            key: ValueKey('grid-loading'),
+          ), // min-h-60
+        ),
+      );
+      slivers.add(
+        SliverToBoxAdapter(
+          // sr-only role="status"
+          child: Semantics(
+            liveRegion: true,
+            child: Visibility(
+              visible: false,
+              maintainState: true,
+              child: Text(t.common.loading),
+            ),
           ),
         ),
-      ));
+      );
       return SliverMainAxisGroup(slivers: slivers);
     }
 
     if (error != null && items.isEmpty) {
-      slivers.add(SliverToBoxAdapter(
-        child: Container(
-          margin: const EdgeInsets.only(top: 16, bottom: 16),
-          constraints: const BoxConstraints(minHeight: 288), // min-h-72
-          decoration: BoxDecoration(
-            color: const Color(0x0DF43F5E), // bg-rose-400/5
-            borderRadius: BorderRadius.circular(8), // rounded-lg
-          ),
-          padding: const EdgeInsets.all(24), // p-6
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                // role="alert"
-                errorMessage(error!, locale),
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 14, // text-sm
-                  color: Color(0xFFFECDD3), // text-rose-200
+      slivers.add(
+        SliverToBoxAdapter(
+          child: Container(
+            margin: const EdgeInsets.only(top: 16, bottom: 16),
+            constraints: const BoxConstraints(minHeight: 288), // min-h-72
+            decoration: BoxDecoration(
+              color: const Color(0x0DF43F5E), // bg-rose-400/5
+              borderRadius: BorderRadius.circular(8), // rounded-lg
+            ),
+            padding: const EdgeInsets.all(24), // p-6
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  // role="alert"
+                  errorMessage(error!, locale),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 14, // text-sm
+                    color: Color(0xFFFECDD3), // text-rose-200
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12), // gap-3
-              Center(
-                child: _RetryButton(
-                  label: t.common.retry,
-                  onRetry: onRetry ?? () {},
+                const SizedBox(height: 12), // gap-3
+                Center(
+                  child: _RetryButton(
+                    label: t.common.retry,
+                    onRetry: onRetry ?? () {},
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-      ));
+      );
       return SliverMainAxisGroup(slivers: slivers);
     }
 
@@ -231,82 +241,86 @@ class MediaGrid extends ConsumerWidget {
           ],
         );
       }
-      slivers.add(SliverToBoxAdapter(
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 288), // min-h-72
-          decoration: BoxDecoration(
-            color: TsundokuTheme.of(context).bgSurface, // bg-surface
-            borderRadius: BorderRadius.circular(8), // rounded-lg
-          ),
-          padding: const EdgeInsets.all(24), // p-6
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 48, // h-12 w-12
-                height: 48,
-                decoration: BoxDecoration(
-                  color: TsundokuTheme.of(context).bgCard, // bg-card
-                  borderRadius: BorderRadius.circular(8), // rounded-lg
-                ),
-                child: Icon(
-                  LucideIcons.inbox, // Inbox size={22}
-                  size: 22,
-                  color: Colors.white.withAlpha(120), // text-muted
-                ),
-              ),
-              const SizedBox(height: 12), // gap-3
-              Text(
-                t.library.emptyTitle,
-                style: TextStyle(
-                  fontWeight: FontWeight.w600, // font-semibold
-                  color: TsundokuTheme.of(context).textPrimary, // text-ink
-                ),
-              ),
-              const SizedBox(height: 4), // mt-1
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 384), // max-w-sm
-                child: Text(
-                  t.library.emptyHint,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14, // text-sm
+      slivers.add(
+        SliverToBoxAdapter(
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 288), // min-h-72
+            decoration: BoxDecoration(
+              color: TsundokuTheme.of(context).bgSurface, // bg-surface
+              borderRadius: BorderRadius.circular(8), // rounded-lg
+            ),
+            padding: const EdgeInsets.all(24), // p-6
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 48, // h-12 w-12
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: TsundokuTheme.of(context).bgCard, // bg-card
+                    borderRadius: BorderRadius.circular(8), // rounded-lg
+                  ),
+                  child: Icon(
+                    LucideIcons.inbox, // Inbox size={22}
+                    size: 22,
                     color: Colors.white.withAlpha(120), // text-muted
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 12), // gap-3
+                Text(
+                  t.library.emptyTitle,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600, // font-semibold
+                    color: TsundokuTheme.of(context).textPrimary, // text-ink
+                  ),
+                ),
+                const SizedBox(height: 4), // mt-1
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 384), // max-w-sm
+                  child: Text(
+                    t.library.emptyHint,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 14, // text-sm
+                      color: Colors.white.withAlpha(120), // text-muted
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-      ));
+      );
       return SliverMainAxisGroup(slivers: slivers);
     }
 
     Map<String, int>? indexById;
 
-    slivers.add(SliverGrid(
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: columnsCount,
-        crossAxisSpacing: rowGap,
-        mainAxisSpacing: rowGap,
-        childAspectRatio: 2 / 3,
+    slivers.add(
+      SliverGrid(
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: columnsCount,
+          crossAxisSpacing: rowGap,
+          mainAxisSpacing: rowGap,
+          childAspectRatio: 2 / 3,
+        ),
+        delegate: SliverChildBuilderDelegate(
+          (context, index) => _card(items[index], t, locale, ref),
+          childCount: items.length,
+          addAutomaticKeepAlives: false,
+          addRepaintBoundaries: true,
+          // Build ID->index map lazily on reconciliation so large 5000+ grids skip O(N) allocs per build.
+          findChildIndexCallback: (key) {
+            if (key is! ValueKey<String>) return null;
+            indexById ??= <String, int>{
+              for (var i = 0; i < items.length; i++) items[i].id: i,
+            };
+            return indexById![key.value];
+          },
+        ),
       ),
-      delegate: SliverChildBuilderDelegate(
-        (context, index) => _card(items[index], t, locale, ref),
-        childCount: items.length,
-        addAutomaticKeepAlives: false,
-        addRepaintBoundaries: true,
-        // Build ID->index map lazily on reconciliation so large 5000+ grids skip O(N) allocs per build.
-        findChildIndexCallback: (key) {
-          if (key is! ValueKey<String>) return null;
-          indexById ??= <String, int>{
-            for (var i = 0; i < items.length; i++) items[i].id: i,
-          };
-          return indexById![key.value];
-        },
-      ),
-    ));
+    );
 
     return SliverMainAxisGroup(slivers: slivers);
   }
@@ -346,7 +360,9 @@ class _RemoveFromListButtonState extends State<_RemoveFromListButton> {
                   ? const Color(0xFFF43F5E) // hover:bg-rose-500
                   : const Color(0xBF000000), // bg-black/75
               borderRadius: BorderRadius.circular(8), // rounded-lg
-              border: Border.all(color: Colors.white.withAlpha(26)), // border-white/10
+              border: Border.all(
+                color: Colors.white.withAlpha(26),
+              ), // border-white/10
             ),
             child: const Icon(LucideIcons.x, size: 15, color: Colors.white),
           ),
@@ -378,8 +394,10 @@ class _RetryButtonState extends State<_RetryButton> {
       child: GestureDetector(
         onTap: widget.onRetry,
         child: Container(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 8), // px-4 py-2
+          padding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 8,
+          ), // px-4 py-2
           decoration: BoxDecoration(
             color: _hovered ? th.accentHover : th.accent, // bg-accent(-hover)
             borderRadius: BorderRadius.circular(6), // rounded-md

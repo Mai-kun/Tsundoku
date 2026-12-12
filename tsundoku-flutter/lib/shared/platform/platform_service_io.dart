@@ -91,12 +91,9 @@ class IoPlatformService implements PlatformService {
         // WindowOptions cannot set the position. Apply the clamped bounds
         // after the window is ready.
         if (position != null) {
-          await windowManager.setBounds(Rect.fromLTWH(
-            position.dx,
-            position.dy,
-            size.width,
-            size.height,
-          ));
+          await windowManager.setBounds(
+            Rect.fromLTWH(position.dx, position.dy, size.width, size.height),
+          );
         }
         if (restored.isMaximized) {
           await windowManager.maximize();
@@ -143,12 +140,14 @@ class IoPlatformService implements PlatformService {
       }
       return nativeapi.DisplayManager.instance
           .getAll()
-          .map((display) => Rect.fromLTWH(
-                display.position.x.toDouble(),
-                display.position.y.toDouble(),
-                display.size.width.toDouble(),
-                display.size.height.toDouble(),
-              ))
+          .map(
+            (display) => Rect.fromLTWH(
+              display.position.x.toDouble(),
+              display.position.y.toDouble(),
+              display.size.width.toDouble(),
+              display.size.height.toDouble(),
+            ),
+          )
           .toList();
     } catch (_) {
       return const <Rect>[];

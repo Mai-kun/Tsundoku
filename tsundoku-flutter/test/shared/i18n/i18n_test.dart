@@ -10,15 +10,17 @@ void main() {
     await LocaleSettings.setLocale(AppLocale.ru);
   });
 
-  test('slang: оба языка (en base, ru lazy) содержат единый набор ключей',
-      () async {
-    final en = await AppLocale.en.build();
-    final ru = await AppLocale.ru.build();
-    expect(en.common.add, 'Add');
-    expect(ru.common.add, 'Добавить');
-    expect(en.$meta.locale, AppLocale.en);
-    expect(ru.$meta.locale, AppLocale.ru);
-  });
+  test(
+    'slang: оба языка (en base, ru lazy) содержат единый набор ключей',
+    () async {
+      final en = await AppLocale.en.build();
+      final ru = await AppLocale.ru.build();
+      expect(en.common.add, 'Add');
+      expect(ru.common.add, 'Добавить');
+      expect(en.$meta.locale, AppLocale.en);
+      expect(ru.$meta.locale, AppLocale.ru);
+    },
+  );
 
   group('Typed slang Translations / flatStringList / locales', () {
     test('типобезопасные строковые геттеры (ru/en)', () {
@@ -62,18 +64,22 @@ void main() {
     test('flatStringList и списочные геттеры 1-в-1', () {
       final ru = translationsFor(Locale.ru);
       final en = translationsFor(Locale.en);
-      expect(
-        flatStringList(ru, 'stats.taste.personas.action_junkie.traits'),
-        ['Высокий темп', 'Драйв и зрелищность', 'Боевой дух'],
-      );
-      expect(
-        flatStringList(en, 'stats.taste.personas.action_junkie.traits'),
-        ['High tempo', 'Kinetic spectacle', 'Fighting spirit'],
-      );
-      expect(ru.detail.readingFormatPresets,
-          ['Электронная', 'Печатная', 'Аудиокнига']);
-      expect(en.detail.readingFormatPresets,
-          ['E-book', 'Print', 'Audiobook']);
+      expect(flatStringList(ru, 'stats.taste.personas.action_junkie.traits'), [
+        'Высокий темп',
+        'Драйв и зрелищность',
+        'Боевой дух',
+      ]);
+      expect(flatStringList(en, 'stats.taste.personas.action_junkie.traits'), [
+        'High tempo',
+        'Kinetic spectacle',
+        'Fighting spirit',
+      ]);
+      expect(ru.detail.readingFormatPresets, [
+        'Электронная',
+        'Печатная',
+        'Аудиокнига',
+      ]);
+      expect(en.detail.readingFormatPresets, ['E-book', 'Print', 'Audiobook']);
     });
 
     test('locales: только ru/en (как в исходнике)', () {
@@ -111,18 +117,20 @@ void main() {
       expect(container2.read(i18nProvider), Locale.en);
     });
 
-    test(r'tProvider пересоздаёт словарь при смене локали (аналог $state)',
-        () async {
-      SharedPreferences.setMockInitialValues(<String, Object>{});
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-      final ctrl = container.read(i18nProvider.notifier);
-      await ctrl.loadStored();
+    test(
+      r'tProvider пересоздаёт словарь при смене локали (аналог $state)',
+      () async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        final ctrl = container.read(i18nProvider.notifier);
+        await ctrl.loadStored();
 
-      expect(container.read(tProvider).common.cancel, 'Отмена');
-      await ctrl.setLocale(Locale.en);
-      expect(container.read(tProvider).common.cancel, 'Cancel');
-    });
+        expect(container.read(tProvider).common.cancel, 'Отмена');
+        await ctrl.setLocale(Locale.en);
+        expect(container.read(tProvider).common.cancel, 'Cancel');
+      },
+    );
 
     test('stored мусор → ru (localStorage.getItem !== "en")', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{

@@ -573,18 +573,22 @@ class _GroupCoverViewer extends StatelessWidget {
   Widget build(BuildContext context) {
     final covers = _availableCovers(group);
     final customCover = group.customCoverUrl;
-    final primaryMemberId = group.summary.coverMediaId ??
-        group.summary.primaryCoverMediaId;
+    final primaryMemberId =
+        group.summary.coverMediaId ?? group.summary.primaryCoverMediaId;
     final activeMember = customCover == null
-        ? covers.where((cover) => cover.mediaId == primaryMemberId).firstOrNull ??
-            covers.firstOrNull
+        ? covers
+                  .where((cover) => cover.mediaId == primaryMemberId)
+                  .firstOrNull ??
+              covers.firstOrNull
         : null;
-    final selected = covers.where((cover) => cover.mediaId == coverId).firstOrNull ??
+    final selected =
+        covers.where((cover) => cover.mediaId == coverId).firstOrNull ??
         activeMember;
     final primary = selected?.mediaId == activeMember?.mediaId;
     final theme = TsundokuTheme.of(context);
     final heroUrl = selected?.coverUrl ?? customCover ?? group.summary.coverUrl;
-    final heroBlurred = selected?.isCoverBlurred ?? group.summary.isCoverBlurred;
+    final heroBlurred =
+        selected?.isCoverBlurred ?? group.summary.isCoverBlurred;
     final thumbnails = [
       if (customCover != null)
         (
@@ -708,7 +712,8 @@ class _GroupPosterCoverAction extends StatefulWidget {
   final VoidCallback? onPressed;
 
   @override
-  State<_GroupPosterCoverAction> createState() => _GroupPosterCoverActionState();
+  State<_GroupPosterCoverAction> createState() =>
+      _GroupPosterCoverActionState();
 }
 
 class _GroupPosterCoverActionState extends State<_GroupPosterCoverAction> {

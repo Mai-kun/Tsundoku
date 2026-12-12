@@ -60,18 +60,22 @@ String formatHistoryEventLabel(HistoryEvent event, Translations t) {
     case HistoryEventType.progressChanged:
       final isPages =
           (event.oldValue?.contains(legacy.historyPageFragment) ?? false) ||
-              (event.oldValue?.contains('pp') ?? false) ||
-              (event.oldValue?.contains('page') ?? false) ||
-              (event.newValue?.contains(legacy.historyPageFragment) ?? false) ||
-              (event.newValue?.contains('pp') ?? false) ||
-              (event.newValue?.contains('page') ?? false);
+          (event.oldValue?.contains('pp') ?? false) ||
+          (event.oldValue?.contains('page') ?? false) ||
+          (event.newValue?.contains(legacy.historyPageFragment) ?? false) ||
+          (event.newValue?.contains('pp') ?? false) ||
+          (event.newValue?.contains('page') ?? false);
 
       if (event.oldValue != null && event.newValue != null) {
         return isPages
             ? t.views.historyReadChange(
-                from: event.oldValue!, to: event.newValue!)
+                from: event.oldValue!,
+                to: event.newValue!,
+              )
             : t.views.historyProgressChange(
-                from: event.oldValue!, to: event.newValue!);
+                from: event.oldValue!,
+                to: event.newValue!,
+              );
       }
       if (event.newValue != null) {
         return isPages
@@ -91,13 +95,13 @@ String formatHistoryEventLabel(HistoryEvent event, Translations t) {
 /// Maps history events to Lucide icons.
 const Map<HistoryEventType, IconData> historyEventIcons =
     <HistoryEventType, IconData>{
-  HistoryEventType.added: LucideIcons.plus,
-  HistoryEventType.statusChanged: LucideIcons.flag,
-  HistoryEventType.scoreChanged: LucideIcons.star,
-  HistoryEventType.progressChanged: LucideIcons.play,
-  HistoryEventType.deleted: LucideIcons.trash2,
-  HistoryEventType.achievementUnlocked: LucideIcons.star,
-};
+      HistoryEventType.added: LucideIcons.plus,
+      HistoryEventType.statusChanged: LucideIcons.flag,
+      HistoryEventType.scoreChanged: LucideIcons.star,
+      HistoryEventType.progressChanged: LucideIcons.play,
+      HistoryEventType.deleted: LucideIcons.trash2,
+      HistoryEventType.achievementUnlocked: LucideIcons.star,
+    };
 
 String formatHistoryTime(String value, Locale locale) {
   return _dateFormat(locale, 'HH:mm').format(DateTime.parse(value).toLocal());

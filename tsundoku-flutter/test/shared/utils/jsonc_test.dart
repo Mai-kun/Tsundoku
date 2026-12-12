@@ -22,11 +22,16 @@ void main() {
 
       final parsed = parseJsonc(raw) as Map<String, dynamic>;
 
-      expect(parsed['proxyUrl'], 'http://127.0.0.1:2080',
-          reason: '// внутри строки URL не должен срезаться как комментарий');
+      expect(
+        parsed['proxyUrl'],
+        'http://127.0.0.1:2080',
+        reason: '// внутри строки URL не должен срезаться как комментарий',
+      );
       expect(parsed['proxyEnabled'], isTrue);
-      expect(parsed['proxiedSources'], ['anilist', 'shikimori'],
-          reason: 'висячая запятая перед ] допустима');
+      expect(parsed['proxiedSources'], [
+        'anilist',
+        'shikimori',
+      ], reason: 'висячая запятая перед ] допустима');
     });
 
     test('escapes и кавычки внутри строк не ломают парсер', () {

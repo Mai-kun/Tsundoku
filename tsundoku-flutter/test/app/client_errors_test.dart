@@ -7,11 +7,14 @@ void main() {
   test('ResizeObserver loop → игнорируется', () {
     expect(
       isIgnorableClientError(
-          'ResizeObserver loop completed with undelivered notifications'),
+        'ResizeObserver loop completed with undelivered notifications',
+      ),
       isTrue,
     );
     expect(
-        isIgnorableClientError('ResizeObserver loop limit exceeded'), isTrue);
+      isIgnorableClientError('ResizeObserver loop limit exceeded'),
+      isTrue,
+    );
   });
 
   test('прочие ошибки → не игнорируются', () {

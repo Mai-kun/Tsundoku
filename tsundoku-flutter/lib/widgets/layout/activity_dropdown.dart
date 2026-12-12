@@ -52,22 +52,25 @@ class _ActivityDropdownState extends ConsumerState<ActivityDropdown> {
       if (_rateLimits.isEmpty) return;
       setState(() {
         _rateLimits = _rateLimits
-            .map((item) => ApiRateLimitStatus(
-                  provider: item.provider,
-                  remaining: item.remaining,
-                  limit: item.limit,
-                  resetSecondsRemaining:
-                      item.resetSecondsRemaining > 0
-                          ? item.resetSecondsRemaining - 1
-                          : 0,
-                  updatedAt: item.updatedAt,
-                ))
+            .map(
+              (item) => ApiRateLimitStatus(
+                provider: item.provider,
+                remaining: item.remaining,
+                limit: item.limit,
+                resetSecondsRemaining: item.resetSecondsRemaining > 0
+                    ? item.resetSecondsRemaining - 1
+                    : 0,
+                updatedAt: item.updatedAt,
+              ),
+            )
             .toList();
       });
     });
 
     _pollTimer = Timer.periodic(
-        const Duration(seconds: 10), (_) => unawaited(_refreshRateLimits()));
+      const Duration(seconds: 10),
+      (_) => unawaited(_refreshRateLimits()),
+    );
   }
 
   void _stopRateLimitTracking() {
@@ -147,8 +150,7 @@ class _ActivityDropdownState extends ConsumerState<ActivityDropdown> {
         final box = _buttonKey.currentContext?.findRenderObject() as RenderBox?;
         if (box == null) return const SizedBox.shrink();
         final buttonTop = box.localToGlobal(Offset.zero).dy;
-        final buttonRight = box.localToGlobal(
-            Offset(box.size.width, 0)).dx;
+        final buttonRight = box.localToGlobal(Offset(box.size.width, 0)).dx;
         final screenWidth = MediaQuery.sizeOf(overlayContext).width;
 
         return Positioned(
@@ -159,12 +161,7 @@ class _ActivityDropdownState extends ConsumerState<ActivityDropdown> {
             onExit: (_) {
               if (_portal.isShowing) _scheduleHoverClose();
             },
-            child: _Popover(
-              state: this,
-              t: t,
-              th: th,
-              jobs: jobs,
-            ),
+            child: _Popover(state: this, t: t, th: th, jobs: jobs),
           ),
         );
       },
@@ -246,26 +243,26 @@ class _ActivityButtonState extends State<_ActivityButton>
             ),
           )
         : widget.pendingCount > 0
-            ? Container(
-                constraints: const BoxConstraints(minWidth: 16),
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xE6F59E0B), // bg-amber-500/90
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  '${widget.pendingCount}',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    height: 16 / 10,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.black,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-              )
-            : null;
+        ? Container(
+            constraints: const BoxConstraints(minWidth: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xE6F59E0B), // bg-amber-500/90
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              '${widget.pendingCount}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 10,
+                height: 16 / 10,
+                fontWeight: FontWeight.w700,
+                color: Colors.black,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          )
+        : null;
 
     return GestureDetector(
       onTap: widget.onPressed,
@@ -280,7 +277,9 @@ class _ActivityButtonState extends State<_ActivityButton>
               decoration: BoxDecoration(
                 color: th.bgElevated, // bg-elevated
                 borderRadius: BorderRadius.circular(8), // rounded-lg
-                border: Border.all(color: Colors.white.withAlpha(20)), // white/[0.08]
+                border: Border.all(
+                  color: Colors.white.withAlpha(20),
+                ), // white/[0.08]
               ),
               child: Center(
                 child: widget.spinning
@@ -292,11 +291,7 @@ class _ActivityButtonState extends State<_ActivityButton>
                           color: th.textMuted, // text-muted
                         ),
                       )
-                    : Icon(
-                        LucideIcons.activity,
-                        size: 17,
-                        color: th.textMuted,
-                      ),
+                    : Icon(LucideIcons.activity, size: 17, color: th.textMuted),
               ),
             ),
             if (badge != null)
@@ -337,7 +332,9 @@ class _Popover extends StatelessWidget {
         decoration: BoxDecoration(
           color: const Color(0xFF181B24), // bg-[#181b24]
           borderRadius: BorderRadius.circular(8), // rounded-lg
-          border: Border.all(color: Colors.white.withAlpha(26)), // border-white/10
+          border: Border.all(
+            color: Colors.white.withAlpha(26),
+          ), // border-white/10
           boxShadow: const [
             BoxShadow(
               color: Color(0xB3000000), // shadow-black/70
@@ -379,7 +376,9 @@ class _Popover extends StatelessWidget {
                     ? Padding(
                         key: const ValueKey('empty-jobs'),
                         padding: const EdgeInsets.symmetric(
-                            vertical: 24, horizontal: 4),
+                          vertical: 24,
+                          horizontal: 4,
+                        ),
                         child: Column(
                           children: [
                             Text(
@@ -414,19 +413,17 @@ class _Popover extends StatelessWidget {
                               th: th,
                               statusLabel: _statusLabel(job),
                               cancellable: _isCancellable(job),
-                              onCancel: () => unawaited(state.ref
-                                  .read(jobsClientProvider.notifier)
-                                  .cancel(job.jobId)),
+                              onCancel: () => unawaited(
+                                state.ref
+                                    .read(jobsClientProvider.notifier)
+                                    .cancel(job.jobId),
+                              ),
                             ),
                         ],
                       ),
               ),
               if (state._rateLimits.isNotEmpty)
-                _RateLimitsSection(
-                  state: state,
-                  t: t,
-                  th: th,
-                ),
+                _RateLimitsSection(state: state, t: t, th: th),
               const SizedBox(height: 12), // mt-3
               _OpenWindowButton(
                 t: t,
@@ -465,7 +462,10 @@ class _Header extends StatelessWidget {
         ),
         if (activeCount > 0)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), // px-2 py-0.5
+            padding: const EdgeInsets.symmetric(
+              horizontal: 8,
+              vertical: 2,
+            ), // px-2 py-0.5
             decoration: BoxDecoration(
               color: th.accentBright.withAlpha(51), // bg-accent-bright/20
               borderRadius: BorderRadius.circular(999), // rounded-full
@@ -511,8 +511,10 @@ class _PendingReviewButtonState extends State<_PendingReviewButton> {
       child: GestureDetector(
         onTap: widget.onPressed,
         child: Container(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 8), // px-3 py-2
+          padding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 8,
+          ), // px-3 py-2
           decoration: BoxDecoration(
             color: _hovered
                 ? const Color(0xE6FBBF24) // hover:bg-amber-400/90
@@ -709,7 +711,9 @@ class _RateLimitsSection extends StatelessWidget {
       margin: const EdgeInsets.only(top: 12), // mt-3
       padding: const EdgeInsets.only(top: 10), // pt-2.5
       decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: Color(0x14FFFFFF))), // white/[0.08]
+        border: Border(
+          top: BorderSide(color: Color(0x14FFFFFF)),
+        ), // white/[0.08]
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -876,8 +880,8 @@ class _RateLimitCard extends StatelessWidget {
     final barColor = limit.remaining <= 0
         ? const Color(0xE6F43F5E) // bg-rose-500/90
         : ratio < 0.3
-            ? const Color(0xE6F59E0B) // bg-amber-500/90
-            : const Color(0xE610B981); // bg-emerald-500/90
+        ? const Color(0xE6F59E0B) // bg-amber-500/90
+        : const Color(0xE610B981); // bg-emerald-500/90
 
     return Container(
       margin: const EdgeInsets.only(top: 8), // space-y-2
@@ -905,7 +909,10 @@ class _RateLimitCard extends StatelessWidget {
                 ),
               ),
               Text(
-                t.activity.remaining(remaining: limit.remaining, limit: limit.limit),
+                t.activity.remaining(
+                  remaining: limit.remaining,
+                  limit: limit.limit,
+                ),
                 style: const TextStyle(
                   fontSize: 11, // text-[11px]
                   fontWeight: FontWeight.w500, // font-medium
@@ -935,7 +942,9 @@ class _RateLimitCard extends StatelessWidget {
             children: [
               Text(
                 limit.resetSecondsRemaining > 0
-                    ? t.activity.resetInSeconds(sec: limit.resetSecondsRemaining)
+                    ? t.activity.resetInSeconds(
+                        sec: limit.resetSecondsRemaining,
+                      )
                     : t.activity.resetReady,
                 style: TextStyle(
                   fontSize: 10, // text-[10px]
@@ -985,11 +994,15 @@ class _OpenWindowButtonState extends State<_OpenWindowButton> {
       child: GestureDetector(
         onTap: widget.onPressed,
         child: Container(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 8), // px-3 py-2
+          padding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 8,
+          ), // px-3 py-2
           decoration: BoxDecoration(
             color: _hovered
-                ? widget.th.bgElevated // hover:bg-elevated
+                ? widget
+                      .th
+                      .bgElevated // hover:bg-elevated
                 : widget.th.bgSurface, // bg-field (— var(--bg-surface))
             borderRadius: BorderRadius.circular(6), // rounded-md
             border: Border.all(color: Colors.white.withAlpha(26)), // white/10
@@ -1003,7 +1016,8 @@ class _OpenWindowButtonState extends State<_OpenWindowButton> {
                   fontSize: 12, // text-xs
                   fontWeight: FontWeight.w600, // font-semibold
                   color: _hovered
-                      ? Colors.white // hover:text-white
+                      ? Colors
+                            .white // hover:text-white
                       : widget.th.textPrimary, // text-ink
                 ),
               ),

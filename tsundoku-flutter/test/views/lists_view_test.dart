@@ -69,9 +69,7 @@ CustomListDetail _sampleDetail(String id) {
       icon: 'sparkles',
       color: '#8b5cf6',
       createdAt: '2024-05-16T12:00:00Z',
-      items: [
-        _makeItem(id: 'm3', title: 'Sousou no Frieren'),
-      ],
+      items: [_makeItem(id: 'm3', title: 'Sousou no Frieren')],
       isSmart: true,
       smartQueryJson: '{"categories":["anime"],"minScore":8,"maxEpisodes":24}',
     );
@@ -97,7 +95,7 @@ class _StubListsApi extends TsundokuApi {
   final Future<CustomListDetail> Function(String id)? onGetListDetail;
   final Future<void> Function(String id)? onDeleteList;
   final Future<void> Function(String listId, String mediaId)?
-      onRemoveMediaFromList;
+  onRemoveMediaFromList;
 
   _StubListsApi({
     this.onGetLists,
@@ -195,33 +193,33 @@ void main() {
     expect(createdList, isNull);
   });
 
-  testWidgets('renders gallery of lists without header duplication or double plus',
-      (tester) async {
-    await _pumpListsView(tester);
+  testWidgets(
+    'renders gallery of lists without header duplication or double plus',
+    (tester) async {
+      await _pumpListsView(tester);
 
-    expect(find.text('Списки'), findsNothing);
-    expect(find.text('МЕДИАТЕКА'), findsNothing);
-    expect(find.textContaining('+ +'), findsNothing);
-    expect(find.text('Создать список'), findsOneWidget);
-    expect(find.byIcon(LucideIcons.plus), findsOneWidget);
-    expect(find.text('Избранное аниме'), findsOneWidget);
-    expect(find.text('Умный топ'), findsOneWidget);
+      expect(find.text('Списки'), findsNothing);
+      expect(find.text('МЕДИАТЕКА'), findsNothing);
+      expect(find.textContaining('+ +'), findsNothing);
+      expect(find.text('Создать список'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.plus), findsOneWidget);
+      expect(find.text('Избранное аниме'), findsOneWidget);
+      expect(find.text('Умный топ'), findsOneWidget);
 
-    // Smart list badge
-    expect(find.text('Умный'), findsOneWidget);
-    expect(find.byIcon(LucideIcons.zap), findsOneWidget);
-    expect(find.text('anime'), findsOneWidget);
-    expect(find.text('★8+'), findsOneWidget);
-    expect(find.text('≤24 эп.'), findsOneWidget);
-  });
+      // Smart list badge
+      expect(find.text('Умный'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.zap), findsOneWidget);
+      expect(find.text('anime'), findsOneWidget);
+      expect(find.text('★8+'), findsOneWidget);
+      expect(find.text('≤24 эп.'), findsOneWidget);
+    },
+  );
 
-  testWidgets('clicking a list card opens list detail and shows media grid',
-      (tester) async {
+  testWidgets('clicking a list card opens list detail and shows media grid', (
+    tester,
+  ) async {
     MediaItem? openedItem;
-    await _pumpListsView(
-      tester,
-      onOpen: (item) => openedItem = item,
-    );
+    await _pumpListsView(tester, onOpen: (item) => openedItem = item);
 
     // Click on "Избранное аниме" card
     await tester.tap(find.text('Избранное аниме'));
@@ -243,7 +241,9 @@ void main() {
     expect(find.text('Избранное аниме'), findsOneWidget);
   });
 
-  testWidgets('smart list detail view shows smart rules banner', (tester) async {
+  testWidgets('smart list detail view shows smart rules banner', (
+    tester,
+  ) async {
     await _pumpListsView(tester);
 
     // Click on "Умный топ" card
@@ -256,8 +256,9 @@ void main() {
     expect(find.byIcon(LucideIcons.zap), findsOneWidget);
   });
 
-  testWidgets('deleting a list shows confirmation dialog and removes it',
-      (tester) async {
+  testWidgets('deleting a list shows confirmation dialog and removes it', (
+    tester,
+  ) async {
     var deletedListId = '';
     final api = _StubListsApi(
       onDeleteList: (id) async {
@@ -275,8 +276,10 @@ void main() {
     await tester.pumpAndSettle();
 
     // Confirm dialog is shown
-    expect(find.textContaining('Удалить список «Избранное аниме»?'),
-        findsOneWidget);
+    expect(
+      find.textContaining('Удалить список «Избранное аниме»?'),
+      findsOneWidget,
+    );
 
     // Tap confirm button
     await tester.tap(find.text('Удалить'));
@@ -287,10 +290,7 @@ void main() {
 
   testWidgets('import button triggers onOpenImport', (tester) async {
     var importTriggered = false;
-    await _pumpListsView(
-      tester,
-      onOpenImport: () => importTriggered = true,
-    );
+    await _pumpListsView(tester, onOpenImport: () => importTriggered = true);
 
     final importBtn = find.text('Начать импорт');
     expect(importBtn, findsOneWidget);
@@ -300,8 +300,9 @@ void main() {
     expect(importTriggered, isTrue);
   });
 
-  testWidgets('error state shows error message and retry button',
-      (tester) async {
+  testWidgets('error state shows error message and retry button', (
+    tester,
+  ) async {
     var retried = false;
     final api = _StubListsApi(
       onGetLists: () {
@@ -324,86 +325,87 @@ void main() {
   });
 
   testWidgets(
-      'removing an item from a list optimistically removes it and calls removeMediaFromList',
-      (tester) async {
-    String? removedListId;
-    String? removedMediaId;
-    final items = [
-      _makeItem(id: 'm1', title: 'Steins;Gate'),
-      _makeItem(id: 'm2', title: 'Fullmetal Alchemist'),
-    ];
-    final api = _StubListsApi(
-      onGetListDetail: (id) => Future.value(CustomListDetail(
-        id: 'list-1',
-        name: 'Избранное аниме',
-        description: null,
-        icon: 'star',
-        color: '#f59e0b',
-        createdAt: '2024-05-15T12:00:00Z',
-        items: List.of(items),
-        isSmart: false,
-        smartQueryJson: null,
-      )),
-      onRemoveMediaFromList: (listId, mediaId) async {
-        removedListId = listId;
-        removedMediaId = mediaId;
-        items.removeWhere((i) => i.id == mediaId);
-      },
-    );
+    'removing an item from a list optimistically removes it and calls removeMediaFromList',
+    (tester) async {
+      String? removedListId;
+      String? removedMediaId;
+      final items = [
+        _makeItem(id: 'm1', title: 'Steins;Gate'),
+        _makeItem(id: 'm2', title: 'Fullmetal Alchemist'),
+      ];
+      final api = _StubListsApi(
+        onGetListDetail: (id) => Future.value(
+          CustomListDetail(
+            id: 'list-1',
+            name: 'Избранное аниме',
+            description: null,
+            icon: 'star',
+            color: '#f59e0b',
+            createdAt: '2024-05-15T12:00:00Z',
+            items: List.of(items),
+            isSmart: false,
+            smartQueryJson: null,
+          ),
+        ),
+        onRemoveMediaFromList: (listId, mediaId) async {
+          removedListId = listId;
+          removedMediaId = mediaId;
+          items.removeWhere((i) => i.id == mediaId);
+        },
+      );
 
-    await _pumpListsView(tester, api: api);
+      await _pumpListsView(tester, api: api);
 
-    // Open "Избранное аниме"
-    await tester.tap(find.text('Избранное аниме'));
-    await tester.pumpAndSettle();
+      // Open "Избранное аниме"
+      await tester.tap(find.text('Избранное аниме'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Steins;Gate'), findsOneWidget);
-    expect(find.text('Fullmetal Alchemist'), findsOneWidget);
+      expect(find.text('Steins;Gate'), findsOneWidget);
+      expect(find.text('Fullmetal Alchemist'), findsOneWidget);
 
-    // Tap remove button (X) on Steins;Gate card
-    final removeBtn = find.byIcon(LucideIcons.x).first;
-    await tester.tap(removeBtn);
-    await tester.pumpAndSettle();
+      // Tap remove button (X) on Steins;Gate card
+      final removeBtn = find.byIcon(LucideIcons.x).first;
+      await tester.tap(removeBtn);
+      await tester.pumpAndSettle();
 
-    expect(removedListId, 'list-1');
-    expect(removedMediaId, 'm1');
-    expect(find.text('Steins;Gate'), findsNothing);
-    expect(find.text('Fullmetal Alchemist'), findsOneWidget);
-  });
+      expect(removedListId, 'list-1');
+      expect(removedMediaId, 'm1');
+      expect(find.text('Steins;Gate'), findsNothing);
+      expect(find.text('Fullmetal Alchemist'), findsOneWidget);
+    },
+  );
 
   testWidgets(
-      'empty state create button opens CreateListModal even inside SingleChildScrollView',
-      (tester) async {
-    tester.view.physicalSize = const Size(1200, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+    'empty state create button opens CreateListModal even inside SingleChildScrollView',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-    final api = _StubListsApi(onGetLists: () => Future.value(const []));
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          apiClientProvider.overrideWithValue(api),
-          tProvider.overrideWithValue(translationsFor(Locale.ru)),
-        ],
-        child: MaterialApp(
-          theme: buildTsundokuTheme(),
-          home: const Material(
-            child: SingleChildScrollView(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: ListsView(),
+      final api = _StubListsApi(onGetLists: () => Future.value(const []));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            apiClientProvider.overrideWithValue(api),
+            tProvider.overrideWithValue(translationsFor(Locale.ru)),
+          ],
+          child: MaterialApp(
+            theme: buildTsundokuTheme(),
+            home: const Material(
+              child: SingleChildScrollView(
+                child: Padding(padding: EdgeInsets.all(24), child: ListsView()),
               ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Создать первый список'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Создать первый список'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Создать список'), findsWidgets);
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.text('Создать список'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

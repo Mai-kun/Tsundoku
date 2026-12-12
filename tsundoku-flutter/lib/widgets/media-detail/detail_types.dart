@@ -209,8 +209,10 @@ enum SubTab {
 
   const SubTab(this.wire);
 
-  static SubTab fromWire(String wire) => values
-      .firstWhere((v) => v.wire == wire, orElse: () => throw ArgumentError.value(wire, 'wire'));
+  static SubTab fromWire(String wire) => values.firstWhere(
+    (v) => v.wire == wire,
+    orElse: () => throw ArgumentError.value(wire, 'wire'),
+  );
 }
 
 enum RelatedViewMode {
@@ -223,6 +225,7 @@ enum RelatedViewMode {
   const RelatedViewMode(this.wire);
 
   static RelatedViewMode fromWire(String wire) => values.firstWhere(
-      (v) => v.wire == wire,
-      orElse: () => throw ArgumentError.value(wire, 'wire'));
+    (v) => v.wire == wire,
+    orElse: () => throw ArgumentError.value(wire, 'wire'),
+  );
 }

@@ -163,62 +163,62 @@ class _ConfirmBody extends ConsumerWidget {
 
     // The parent keyboard listener owns the focus node.
     return Container(
-        padding: const EdgeInsets.all(24), // p-6
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 40, // size-10
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: style.background,
-                    borderRadius:
-                        BorderRadius.circular(12), // rounded-xl
-                    border: Border.all(color: style.border),
-                  ),
-                  child: Icon(style.icon, size: 19, color: style.text),
+      padding: const EdgeInsets.all(24), // p-6
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40, // size-10
+                height: 40,
+                decoration: BoxDecoration(
+                  color: style.background,
+                  borderRadius: BorderRadius.circular(12), // rounded-xl
+                  border: Border.all(color: style.border),
                 ),
-                const SizedBox(width: 14), // gap-3.5
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 2), // pt-0.5
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          request.title,
-                          style: TextStyle(
-                            fontSize: 16, // text-base
-                            fontWeight: FontWeight.w700, // font-bold
-                            letterSpacing: -0.4, // tracking-tight
-                            color: th.textPrimary, // text-ink
-                          ),
+                child: Icon(style.icon, size: 19, color: style.text),
+              ),
+              const SizedBox(width: 14), // gap-3.5
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2), // pt-0.5
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        request.title,
+                        style: TextStyle(
+                          fontSize: 16, // text-base
+                          fontWeight: FontWeight.w700, // font-bold
+                          letterSpacing: -0.4, // tracking-tight
+                          color: th.textPrimary, // text-ink
                         ),
-                        const SizedBox(height: 6), // mt-1.5
-                        Text(
-                          request.description ??
-                              (request.danger
-                                  ? t.confirmDialog.irreversible
-                                  : ''),
-                          style: TextStyle(
-                            fontSize: 14, // text-sm
-                            height: 1.625, // leading-relaxed
-                            color: th.textMuted, // text-muted
-                          ),
+                      ),
+                      const SizedBox(height: 6), // mt-1.5
+                      Text(
+                        request.description ??
+                            (request.danger
+                                ? t.confirmDialog.irreversible
+                                : ''),
+                        style: TextStyle(
+                          fontSize: 14, // text-sm
+                          height: 1.625, // leading-relaxed
+                          color: th.textMuted, // text-muted
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
+          ),
 
-            // Memory choices: strictly one at a time, none pre-ticked.
-            if (request.allowRemember) Container(
+          // Memory choices: strictly one at a time, none pre-ticked.
+          if (request.allowRemember)
+            Container(
               margin: const EdgeInsets.only(top: 16), // mt-4
               padding: const EdgeInsets.all(6), // p-1.5
               decoration: BoxDecoration(
@@ -231,8 +231,7 @@ class _ConfirmBody extends ConsumerWidget {
                     label: t.confirmDialog.rememberForever,
                     checked: remember == ConfirmRemember.forever,
                     th: th,
-                    onToggle: () =>
-                        onToggleRemember(ConfirmRemember.forever),
+                    onToggle: () => onToggleRemember(ConfirmRemember.forever),
                   ),
                   _RememberRow(
                     label: t.confirmDialog.rememberHour,
@@ -244,40 +243,38 @@ class _ConfirmBody extends ConsumerWidget {
               ),
             ),
 
-            Container(
-              margin: const EdgeInsets.only(top: 20), // mt-5
-              padding: const EdgeInsets.only(top: 16), // pt-4
-              decoration: const BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: Color(0x1AFFFFFF)), // border-subtle
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TsundokuButton(
-                    variant: ButtonVariant.secondary,
-                    size: ButtonSize.lg,
-                    onPressed: () => onChoose(false),
-                    child: Text(
-                        request.cancelLabel ?? t.confirmDialog.cancel),
-                  ),
-                  const SizedBox(width: 8), // gap-2
-                  TsundokuButton(
-                    variant: request.danger
-                        ? ButtonVariant.danger
-                        : ButtonVariant.primary,
-                    size: ButtonSize.lg,
-                    onPressed: () => onChoose(true),
-                    child: Text(request.confirmLabel ??
-                        t.confirmDialog.confirm),
-                  ),
-                ],
+          Container(
+            margin: const EdgeInsets.only(top: 20), // mt-5
+            padding: const EdgeInsets.only(top: 16), // pt-4
+            decoration: const BoxDecoration(
+              border: Border(
+                top: BorderSide(color: Color(0x1AFFFFFF)), // border-subtle
               ),
             ),
-          ],
-        ),
-      );
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TsundokuButton(
+                  variant: ButtonVariant.secondary,
+                  size: ButtonSize.lg,
+                  onPressed: () => onChoose(false),
+                  child: Text(request.cancelLabel ?? t.confirmDialog.cancel),
+                ),
+                const SizedBox(width: 8), // gap-2
+                TsundokuButton(
+                  variant: request.danger
+                      ? ButtonVariant.danger
+                      : ButtonVariant.primary,
+                  size: ButtonSize.lg,
+                  onPressed: () => onChoose(true),
+                  child: Text(request.confirmLabel ?? t.confirmDialog.confirm),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -302,8 +299,10 @@ class _RememberRow extends StatelessWidget {
       child: GestureDetector(
         onTap: onToggle,
         child: Container(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 8, vertical: 6), // px-2 py-1.5
+          padding: const EdgeInsets.symmetric(
+            horizontal: 8,
+            vertical: 6,
+          ), // px-2 py-1.5
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(6), // rounded-md
           ),
@@ -323,8 +322,11 @@ class _RememberRow extends StatelessWidget {
                   ),
                 ),
                 child: checked
-                    ? const Icon(LucideIcons.check,
-                        size: 11, color: Colors.white)
+                    ? const Icon(
+                        LucideIcons.check,
+                        size: 11,
+                        color: Colors.white,
+                      )
                     : const SizedBox.shrink(),
               ),
               const SizedBox(width: 10), // gap-2.5

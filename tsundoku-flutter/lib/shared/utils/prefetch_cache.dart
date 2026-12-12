@@ -52,16 +52,18 @@ class _PrefetchCacheImpl<T> implements PrefetchCache<T> {
     if (running != null) return running;
 
     late final Future<T> request;
-    request = fetcher().then<T>((value) {
-      if (!identical(_inFlight[id], request)) return peek(id) ?? value;
-      _entries[id] = (
-        value: value,
-        expiresAt: DateTime.now().add(Duration(milliseconds: ttlMs)),
-      );
-      return value;
-    }).whenComplete(() {
-      if (identical(_inFlight[id], request)) _inFlight.remove(id);
-    });
+    request = fetcher()
+        .then<T>((value) {
+          if (!identical(_inFlight[id], request)) return peek(id) ?? value;
+          _entries[id] = (
+            value: value,
+            expiresAt: DateTime.now().add(Duration(milliseconds: ttlMs)),
+          );
+          return value;
+        })
+        .whenComplete(() {
+          if (identical(_inFlight[id], request)) _inFlight.remove(id);
+        });
 
     _inFlight[id] = request;
     return request;
@@ -74,7 +76,8 @@ class _PrefetchCacheImpl<T> implements PrefetchCache<T> {
     final existing = _entries[key];
     _entries[key] = (
       value: value,
-      expiresAt: existing?.expiresAt ??
+      expiresAt:
+          existing?.expiresAt ??
           DateTime.now().add(Duration(milliseconds: ttlMs)),
     );
   }

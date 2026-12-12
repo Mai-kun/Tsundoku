@@ -70,7 +70,7 @@ class DetailSidebar extends ConsumerStatefulWidget {
   final Future<void> Function(int score) onSetScore;
   final VoidCallback onClearScore;
   final Future<void> Function(String? detailedJson, [int? newScore])?
-      onSaveDetailedScore;
+  onSaveDetailedScore;
   final String Function(String? value) formatDate;
   final String watchedOnInput;
   final void Function(String value) onWatchedOnInput;
@@ -147,7 +147,8 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
   bool _isActivityOpen = false;
   bool _isListPickerOpen = false;
   bool _isCreateListOpen = false;
-  final GlobalKey<ListPickerState> _listPickerKey = GlobalKey<ListPickerState>();
+  final GlobalKey<ListPickerState> _listPickerKey =
+      GlobalKey<ListPickerState>();
   bool _detailedExpanded = false;
   DetailedScoreMap _detailedDraft = <String, int>{};
   String? _lastMediaJson;
@@ -185,7 +186,10 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
   void _resetAndReloadCover() {
     final cover = widget.media.coverUrl;
     if (cover != null && cover.isNotEmpty) {
-      final resolved = resolveTsundokuImageUrl(cover, ref.read(apiBaseUrlProvider));
+      final resolved = resolveTsundokuImageUrl(
+        cover,
+        ref.read(apiBaseUrlProvider),
+      );
       evictTsundokuImageCache(resolved);
     }
     if (!mounted) return;
@@ -232,8 +236,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       parseDetailedScore(widget.media.detailedScoreJson);
   DetailedAverage? get _savedSummary =>
       computeDetailedAverage(_savedDetailedMap);
-  DetailedAverage? get _draftSummary =>
-      computeDetailedAverage(_detailedDraft);
+  DetailedAverage? get _draftSummary => computeDetailedAverage(_detailedDraft);
 
   /// Reads translations for child widgets that do not have a WidgetRef.
   Translations readT() => ref.read(tProvider);
@@ -282,16 +285,14 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
   VoiceOptionMemory? get _comboMemory {
     final scope = _comboScope;
     if (scope == null) return null;
-    return ref
-        .read(uiSettingsProvider.notifier)
-        .getVoiceOptions(scope);
+    return ref.read(uiSettingsProvider.notifier).getVoiceOptions(scope);
   }
 
   List<String> get _comboOptions {
     final memory = _comboMemory;
     if (memory == null) return const <String>[];
-    bool isFavorite(String value) => memory.favorites
-        .any((v) => v.toLowerCase() == value.toLowerCase());
+    bool isFavorite(String value) =>
+        memory.favorites.any((v) => v.toLowerCase() == value.toLowerCase());
     final seen = <String>{};
     final merged = <String>[];
     for (final value in [..._comboPresets, ...memory.custom]) {
@@ -300,8 +301,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       seen.add(key);
       merged.add(value);
     }
-    merged.sort((a, b) =>
-        (isFavorite(b) ? 1 : 0) - (isFavorite(a) ? 1 : 0));
+    merged.sort((a, b) => (isFavorite(b) ? 1 : 0) - (isFavorite(a) ? 1 : 0));
     return merged;
   }
 
@@ -312,7 +312,8 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     final scope = _comboScope;
     if (scope == null) return;
     unawaited(
-        ref.read(uiSettingsProvider.notifier).toggleVoiceFavorite(scope, value));
+      ref.read(uiSettingsProvider.notifier).toggleVoiceFavorite(scope, value),
+    );
   }
 
   /// Store the selection and add it to the favorites list.
@@ -320,9 +321,9 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     widget.onWatchedOnInput(value);
     final scope = _comboScope;
     if (scope != null) {
-      unawaited(ref
-          .read(uiSettingsProvider.notifier)
-          .rememberVoiceOption(scope, value));
+      unawaited(
+        ref.read(uiSettingsProvider.notifier).rememberVoiceOption(scope, value),
+      );
     }
     unawaited(widget.onSaveWatchedOn());
   }
@@ -333,8 +334,9 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     final t = ref.read(tProvider);
     final locale = ref.read(i18nProvider);
     try {
-      final updated =
-          await ref.read(apiClientProvider).triggerAutoRefresh(widget.media.id);
+      final updated = await ref
+          .read(apiClientProvider)
+          .triggerAutoRefresh(widget.media.id);
       widget.onAutoRefreshed?.call(updated);
       showToast(
         ref,
@@ -387,10 +389,10 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
   }
 
   String _autoRefreshLabel(Translations t, int? days) => switch (days) {
-        null => t.detail.autoRefreshDefault,
-        0 => t.detail.autoRefreshDisabled,
-        _ => t.detail.autoRefreshFixedInterval(days: days),
-      };
+    null => t.detail.autoRefreshDefault,
+    0 => t.detail.autoRefreshDisabled,
+    _ => t.detail.autoRefreshFixedInterval(days: days),
+  };
 
   Widget _autoRefreshMenu(
     Translations t,
@@ -455,7 +457,9 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                   child: Text(
                     errorMessage(widget.statusError!, ref.read(i18nProvider)),
                     style: const TextStyle(
-                        fontSize: 12, color: _kRose300), // text-xs rose-300
+                      fontSize: 12,
+                      color: _kRose300,
+                    ), // text-xs rose-300
                   ),
                 ),
               if (widget.media.status == MediaStatus.dropped) ...[
@@ -528,16 +532,16 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
   }
 
   Widget _buildPoster(Translations t, TsundokuTheme th) {
-    ref.listen<int>(
-      jobsClientProvider.select((s) => s.settledVersion),
-      (previous, next) {
-        if (previous != null &&
-            previous != next &&
-            (_imgError || widget.syncing)) {
-          _resetAndReloadCover();
-        }
-      },
-    );
+    ref.listen<int>(jobsClientProvider.select((s) => s.settledVersion), (
+      previous,
+      next,
+    ) {
+      if (previous != null &&
+          previous != next &&
+          (_imgError || widget.syncing)) {
+        _resetAndReloadCover();
+      }
+    });
 
     final media = widget.media;
     final showCover = media.coverUrl != null && !_imgError;
@@ -557,7 +561,9 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 t.activity.loadingCover,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                    fontSize: 12, color: th.textMuted), // text-muted text-xs
+                  fontSize: 12,
+                  color: th.textMuted,
+                ), // text-muted text-xs
               ),
             ),
           ],
@@ -570,7 +576,9 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
             : () {
                 final cover = media.coverUrl;
                 if (cover != null) {
-                  ref.read(lightboxProvider.notifier).openLightbox(
+                  ref
+                      .read(lightboxProvider.notifier)
+                      .openLightbox(
                         proxiedExternalCoverUrl(fullSizeCoverUrl(cover)),
                         media.title,
                       );
@@ -599,23 +607,27 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       child: _HoverBuilder(
         builder: (context, hovered) => Container(
           decoration: BoxDecoration(
-            borderRadius:
-                BorderRadius.circular(TsundokuPalette.radiusBox), // rounded-xl
+            borderRadius: BorderRadius.circular(
+              TsundokuPalette.radiusBox,
+            ), // rounded-xl
             border: Border.all(
-                color: Colors.white.withAlpha(15)), // border-white/[0.06]
+              color: Colors.white.withAlpha(15),
+            ), // border-white/[0.06]
             color: th.bgSurface, // bg-panel-line
             boxShadow: const [
               // shadow-lg
               BoxShadow(
-                  color: Color(0x1A000000),
-                  offset: Offset(0, 10),
-                  blurRadius: 15,
-                  spreadRadius: -3),
+                color: Color(0x1A000000),
+                offset: Offset(0, 10),
+                blurRadius: 15,
+                spreadRadius: -3,
+              ),
               BoxShadow(
-                  color: Color(0x1A000000),
-                  offset: Offset(0, 4),
-                  blurRadius: 6,
-                  spreadRadius: -4),
+                color: Color(0x1A000000),
+                offset: Offset(0, 4),
+                blurRadius: 6,
+                spreadRadius: -4,
+              ),
             ],
           ),
           clipBehavior: Clip.antiAlias,
@@ -627,8 +639,9 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 top: 8,
                 right: 8,
                 child: AnimatedOpacity(
-                  opacity:
-                      hovered || _imgError || media.coverUrl == null ? 1 : 0,
+                  opacity: hovered || _imgError || media.coverUrl == null
+                      ? 1
+                      : 0,
                   duration: const Duration(milliseconds: 150),
                   curve: Curves.easeOutCubic,
                   child: _HoverBuilder(
@@ -642,62 +655,69 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                           curve: Curves.easeOutCubic,
                           scale: btnHovered ? 1.03 : 1.0,
                           child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4), // px-2.5 py-1
-                          decoration: BoxDecoration(
-                            borderRadius:
-                                BorderRadius.circular(8), // rounded-lg
-                            border: Border.all(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ), // px-2.5 py-1
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(
+                                8,
+                              ), // rounded-lg
+                              border: Border.all(
+                                color: btnHovered
+                                    ? TsundokuTheme.of(context).borderHover
+                                    : Colors.white.withAlpha(51), // white/20
+                              ),
                               color: btnHovered
-                                  ? TsundokuTheme.of(context).borderHover
-                                  : Colors.white.withAlpha(51), // white/20
+                                  ? Colors.black.withAlpha(230) // bg-black/90
+                                  : Colors.black.withAlpha(179), // bg-black/70
                             ),
-                            color: btnHovered
-                                ? Colors.black.withAlpha(230) // bg-black/90
-                                : Colors.black.withAlpha(179), // bg-black/70
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(LucideIcons.image,
-                                  size: 13, color: Colors.white),
-                              const SizedBox(width: 6), // gap-1.5
-                              Text(
-                                t.coversModal.openCovers,
-                                style: const TextStyle(
-                                  fontSize: 12, // text-xs
-                                  fontWeight: FontWeight.w600,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  LucideIcons.image,
+                                  size: 13,
                                   color: Colors.white,
                                 ),
-                              ),
-                              if ((media.covers?.length ?? 0) > 1) ...[
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 6, vertical: 1),
-                                  decoration: BoxDecoration(
-                                    color: _kAccentSoft
-                                        .withAlpha(204),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: Text(
-                                    '${media.covers!.length}',
-                                    style: const TextStyle(
-                                      fontSize: 10, // text-[10px]
-                                      fontWeight: FontWeight.w700,
-                                      color: Colors.white,
-                                    ),
+                                const SizedBox(width: 6), // gap-1.5
+                                Text(
+                                  t.coversModal.openCovers,
+                                  style: const TextStyle(
+                                    fontSize: 12, // text-xs
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
                                   ),
                                 ),
+                                if ((media.covers?.length ?? 0) > 1) ...[
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 1,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _kAccentSoft.withAlpha(204),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      '${media.covers!.length}',
+                                      style: const TextStyle(
+                                        fontSize: 10, // text-[10px]
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
               ),
             ],
           ),
@@ -727,13 +747,15 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                   duration: const Duration(milliseconds: 150),
                   curve: Curves.easeOutCubic,
                   height: 40, // size-lg h-10
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14), // px-3.5
+                  padding: const EdgeInsets.symmetric(horizontal: 14), // px-3.5
                   decoration: BoxDecoration(
-                    borderRadius:
-                        BorderRadius.circular(TsundokuPalette.radiusField),
+                    borderRadius: BorderRadius.circular(
+                      TsundokuPalette.radiusField,
+                    ),
                     border: Border.all(color: th.borderSubtle),
-                    color: hovered ? const Color(0xFF1D2230) : const Color(0xFF151821),
+                    color: hovered
+                        ? const Color(0xFF1D2230)
+                        : const Color(0xFF151821),
                     // has-[:popover-open]:ring-2 ring-accent-soft
                     boxShadow: ctx.isOpen
                         ? [
@@ -762,8 +784,11 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                       AnimatedRotation(
                         turns: ctx.isOpen ? 0.5 : 0,
                         duration: const Duration(milliseconds: 200),
-                        child: Icon(LucideIcons.chevronDown,
-                            size: 15, color: th.textMuted),
+                        child: Icon(
+                          LucideIcons.chevronDown,
+                          size: 15,
+                          color: th.textMuted,
+                        ),
                       ),
                     ],
                   ),
@@ -792,69 +817,75 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
           children: [
             GestureDetector(
               onTap: widget.onRatingOpen,
-            child: Semantics(
-              button: true,
-              // title/aria-label
-              label: hasScore
-                  ? t.detail.yourRatingWithScore(score: score)
-                  : t.detail.yourRating,
-              child: _HoverBuilder(
-                builder: (context, hovered) => Container(
-                  width: 40, // h-10 w-10
-                  height: 40,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    borderRadius:
-                        BorderRadius.circular(TsundokuPalette.radiusField),
-                    border: Border.all(
+              child: Semantics(
+                button: true,
+                // title/aria-label
+                label: hasScore
+                    ? t.detail.yourRatingWithScore(score: score)
+                    : t.detail.yourRating,
+                child: _HoverBuilder(
+                  builder: (context, hovered) => Container(
+                    width: 40, // h-10 w-10
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(
+                        TsundokuPalette.radiusField,
+                      ),
+                      border: Border.all(
+                        color: hasScore
+                            ? _kAmber400.withAlpha(102) // border-amber-400/40
+                            : Colors.white.withAlpha(21), // white/[0.08]
+                      ),
                       color: hasScore
-                          ? _kAmber400.withAlpha(102) // border-amber-400/40
-                          : Colors.white.withAlpha(21), // white/[0.08]
+                          ? _kAmber400.withAlpha(26) // bg-amber-400/10
+                          : (hovered
+                                ? const Color(
+                                    0xFF1D2230,
+                                  ) // hover:bg-panel-raised
+                                : const Color(0xFF151821)), // panel-line
                     ),
-                    color: hasScore
-                        ? _kAmber400.withAlpha(26) // bg-amber-400/10
-                        : (hovered
-                            ? const Color(0xFF1D2230) // hover:bg-panel-raised
-                            : const Color(0xFF151821)), // panel-line
-                  ),
-                  child: hasScore
-                      ? _ScorePop(
-                          key: ValueKey(score),
-                          child: Text(
-                            '$score',
-                            style: const TextStyle(
-                              fontSize: 17, // text-[17px]
-                              fontWeight: FontWeight.w900, // font-black
-                              color: _kAmber300,
-                              letterSpacing: -0.5, // tracking-tight
+                    child: hasScore
+                        ? _ScorePop(
+                            key: ValueKey(score),
+                            child: Text(
+                              '$score',
+                              style: const TextStyle(
+                                fontSize: 17, // text-[17px]
+                                fontWeight: FontWeight.w900, // font-black
+                                color: _kAmber300,
+                                letterSpacing: -0.5, // tracking-tight
+                              ),
                             ),
+                          )
+                        : Icon(
+                            LucideIcons.star,
+                            size: 18,
+                            color: Colors.white.withAlpha(204),
                           ),
-                        )
-                      : Icon(LucideIcons.star,
-                          size: 18, color: Colors.white.withAlpha(204)),
+                  ),
                 ),
               ),
             ),
-          ),
             OverlayPortal(
               controller: _ratingPortal,
               overlayChildBuilder: (context) => Align(
                 alignment: Alignment.topLeft,
                 child: CompositedTransformFollower(
-                link: _ratingLink,
-                targetAnchor: Alignment.bottomRight,
-                followerAnchor: Alignment.topRight,
-                offset: const Offset(0, 8), // mt-2
-                showWhenUnlinked: false,
-                child: MouseRegion(
-                  // Keep the rating popover open while the pointer moves between its trigger
-                  // and content.
-                  onEnter: (_) => widget.onRatingOpen(),
-                  onExit: (_) => widget.onRatingClose(),
-                  child: _RatingPopover(state: this, th: th),
+                  link: _ratingLink,
+                  targetAnchor: Alignment.bottomRight,
+                  followerAnchor: Alignment.topRight,
+                  offset: const Offset(0, 8), // mt-2
+                  showWhenUnlinked: false,
+                  child: MouseRegion(
+                    // Keep the rating popover open while the pointer moves between its trigger
+                    // and content.
+                    onEnter: (_) => widget.onRatingOpen(),
+                    onExit: (_) => widget.onRatingClose(),
+                    child: _RatingPopover(state: this, th: th),
+                  ),
                 ),
               ),
-            ),
             ),
           ],
         ),
@@ -877,8 +908,9 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
         builder: (context, hovered) => Container(
           padding: const EdgeInsets.all(12), // p-3
           decoration: BoxDecoration(
-            borderRadius:
-                BorderRadius.circular(TsundokuPalette.radiusBox), // rounded-xl
+            borderRadius: BorderRadius.circular(
+              TsundokuPalette.radiusBox,
+            ), // rounded-xl
             border: Border.all(
               color: hovered
                   ? TsundokuTheme.of(context).borderHover
@@ -941,8 +973,8 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                                     color: Colors.white.withAlpha(20),
                                     child: FractionallySizedBox(
                                       alignment: Alignment.centerLeft,
-                                      widthFactor:
-                                          (savedMap[axis.key]! * 0.1).clamp(0, 1),
+                                      widthFactor: (savedMap[axis.key]! * 0.1)
+                                          .clamp(0, 1),
                                       child: Container(
                                         decoration: BoxDecoration(
                                           gradient: LinearGradient(
@@ -989,10 +1021,12 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
 
     void addRow(Widget row, {bool first = false}) {
       if (!first && rows.isNotEmpty) {
-        rows.add(Container(
-          height: 1,
-          color: Colors.white.withAlpha(15), // divide-white/[0.06]
-        ));
+        rows.add(
+          Container(
+            height: 1,
+            color: Colors.white.withAlpha(15), // divide-white/[0.06]
+          ),
+        );
       }
       rows.add(row);
     }
@@ -1013,29 +1047,40 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
 
     // Skip the start date for movies, which track a single watch date.
     if (media.type != MediaType.movie) {
-      addRow(dlRow(
-        left: Text(t.detail.startedLabel,
-            style: TextStyle(fontSize: 12, color: th.textMuted)),
-        right: Text(
-          widget.formatDate(media.startedAt),
-          style: const TextStyle(
+      addRow(
+        dlRow(
+          left: Text(
+            t.detail.startedLabel,
+            style: TextStyle(fontSize: 12, color: th.textMuted),
+          ),
+          right: Text(
+            widget.formatDate(media.startedAt),
+            style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,
-              color: Colors.white),
+              color: Colors.white,
+            ),
+          ),
         ),
-      ), first: true);
+        first: true,
+      );
     }
-    addRow(dlRow(
-      left: Text(t.detail.endedLabel,
-          style: TextStyle(fontSize: 12, color: th.textMuted)),
-      right: Text(
-        widget.formatDate(media.finishedAt),
-        style: const TextStyle(
+    addRow(
+      dlRow(
+        left: Text(
+          t.detail.endedLabel,
+          style: TextStyle(fontSize: 12, color: th.textMuted),
+        ),
+        right: Text(
+          widget.formatDate(media.finishedAt),
+          style: const TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w500,
-            color: Colors.white),
+            color: Colors.white,
+          ),
+        ),
       ),
-    ));
+    );
 
     if (_hasAutoRefreshSettings) {
       final value = switch (media.autoRefreshOverrideDays) {
@@ -1048,86 +1093,93 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
           t.detail.autoRefreshInterval(days: media.autoRefreshIntervalDays!),
         null => t.detail.autoRefreshDefault,
       };
-      addRow(_autoRefreshMenu(
-        t,
-        'history',
-        (isOpen) => dlRow(
-          left: Text(t.detail.autoRefreshTitle,
-              style: TextStyle(fontSize: 12, color: th.textMuted)),
-          right: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: th.textPrimary,
+      addRow(
+        _autoRefreshMenu(
+          t,
+          'history',
+          (isOpen) => dlRow(
+            left: Text(
+              t.detail.autoRefreshTitle,
+              style: TextStyle(fontSize: 12, color: th.textMuted),
+            ),
+            right: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: th.textPrimary,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 4),
-              Icon(
-                isOpen ? LucideIcons.chevronUp : LucideIcons.chevronDown,
-                size: 12,
-                color: th.textMuted,
-              ),
-            ],
+                const SizedBox(width: 4),
+                Icon(
+                  isOpen ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                  size: 12,
+                  color: th.textMuted,
+                ),
+              ],
+            ),
           ),
         ),
-      ));
+      );
     }
 
     // Voice/reading combobox.
     final comboScope = _comboScope;
     if (comboScope != null) {
-      addRow(Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Row(
-          children: [
-            Text(
-              t[comboScope == VoiceOptionScope.read
-                  ? 'detail.readingFormatLabel'
-                  : 'detail.voiceStudioLabel'] as String,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: th.textMuted),
-            ),
-            const SizedBox(width: 8), // gap-2
-            Expanded(
-              child: _VoiceCombo(
-                state: this,
-                t: t,
-                th: th,
+      addRow(
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            children: [
+              Text(
+                t[comboScope == VoiceOptionScope.read
+                        ? 'detail.readingFormatLabel'
+                        : 'detail.voiceStudioLabel']
+                    as String,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: th.textMuted),
               ),
-            ),
-          ],
+              const SizedBox(width: 8), // gap-2
+              Expanded(
+                child: _VoiceCombo(state: this, t: t, th: th),
+              ),
+            ],
+          ),
         ),
-      ));
+      );
     }
 
     if (media.type == MediaType.game) {
-      addRow(Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Row(
-          children: [
-            Text(t.detail.playLocationLabel,
-                style: TextStyle(fontSize: 12, color: th.textMuted)),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _PlayLocationField(
-                key: ValueKey(media.id),
-                value: media.userPlatform ?? '',
-                onSelected: widget.onSelectPlatform,
-                t: t,
+      addRow(
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            children: [
+              Text(
+                t.detail.playLocationLabel,
+                style: TextStyle(fontSize: 12, color: th.textMuted),
               ),
-            ),
-          ],
+              const SizedBox(width: 8),
+              Expanded(
+                child: _PlayLocationField(
+                  key: ValueKey(media.id),
+                  value: media.userPlatform ?? '',
+                  onSelected: widget.onSelectPlatform,
+                  t: t,
+                ),
+              ),
+            ],
+          ),
         ),
-      ));
+      );
     }
 
     return Column(
@@ -1176,17 +1228,15 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
             TsundokuPopoverMenu<String>(
               id: 'detail-actions-more-${widget.media.id}',
               options: [
-                PopoverOption(
-                    value: 'covers', label: t.coversModal.openCovers),
+                PopoverOption(value: 'covers', label: t.coversModal.openCovers),
                 PopoverOption(value: 'lists', label: t.views.listAddTo),
                 PopoverOption(value: 'relink', label: t.detail.changeSource),
                 PopoverOption(value: 'activity', label: t.detail.activity),
               ],
               selected: '',
-              onSelect: (value) =>
-                  _runMoreAction(_MoreAction.values.firstWhere(
-                (a) => a.name == value,
-              )),
+              onSelect: (value) => _runMoreAction(
+                _MoreAction.values.firstWhere((a) => a.name == value),
+              ),
               label: t.detail.actionsMore,
               placement: PopoverPlacement.bottomEnd,
               matchTriggerWidth: false,
@@ -1198,8 +1248,9 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                     height: 28,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      borderRadius:
-                          BorderRadius.circular(TsundokuPalette.radiusField),
+                      borderRadius: BorderRadius.circular(
+                        TsundokuPalette.radiusField,
+                      ),
                       color: hovered ? th.bgHover : Colors.transparent,
                     ),
                     child: Icon(
@@ -1233,7 +1284,9 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                   child: Text(
                     widget.syncStep!,
                     style: TextStyle(
-                        fontSize: 11, color: th.textMuted), // text-[11px]
+                      fontSize: 11,
+                      color: th.textMuted,
+                    ), // text-[11px]
                   ),
                 ),
               if (widget.refreshError != null)
@@ -1242,7 +1295,9 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                   child: Text(
                     errorMessage(widget.refreshError!, ref.read(i18nProvider)),
                     style: const TextStyle(
-                        fontSize: 12, color: _kRose300), // text-xs rose-300
+                      fontSize: 12,
+                      color: _kRose300,
+                    ), // text-xs rose-300
                   ),
                 ),
               if (_isOngoing)
@@ -1313,7 +1368,9 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                   child: Text(
                     errorMessage(widget.deleteError!, ref.read(i18nProvider)),
                     style: const TextStyle(
-                        fontSize: 12, color: _kRose300), // text-xs rose-300
+                      fontSize: 12,
+                      color: _kRose300,
+                    ), // text-xs rose-300
                   ),
                 ),
             ],
@@ -1322,7 +1379,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       ],
     );
   }
-
 }
 
 /// MouseRegion-hover builder.
@@ -1366,11 +1422,12 @@ class _ScorePopState extends State<_ScorePop>
   void initState() {
     super.initState();
     _controller = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 160));
-    _scale = Tween<double>(begin: 1.3, end: 1.0).animate(CurvedAnimation(
-      parent: _controller,
-      curve: const Cubic(0.16, 1, 0.3, 1),
-    ));
+      vsync: this,
+      duration: const Duration(milliseconds: 160),
+    );
+    _scale = Tween<double>(begin: 1.3, end: 1.0).animate(
+      CurvedAnimation(parent: _controller, curve: const Cubic(0.16, 1, 0.3, 1)),
+    );
     _controller.forward();
   }
 
@@ -1400,20 +1457,26 @@ class _DropReasonPill extends ConsumerWidget {
     return _HoverBuilder(
       builder: (context, hovered) => GestureDetector(
         onTap: () {
-          ref.read(dropPromptStateProvider.notifier).open(DropPromptTarget(
-                id: media.id,
-                title: media.title,
-                type: media.type.wire,
-                isAnime: media.isAnime,
-                dropReason: media.dropReason,
-                dropNotes: media.dropNotes,
-              ));
+          ref
+              .read(dropPromptStateProvider.notifier)
+              .open(
+                DropPromptTarget(
+                  id: media.id,
+                  title: media.title,
+                  type: media.type.wire,
+                  isAnime: media.isAnime,
+                  dropReason: media.dropReason,
+                  dropNotes: media.dropNotes,
+                ),
+              );
         },
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           curve: Curves.easeOutCubic,
-          padding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 8), // px-3 py-2
+          padding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 8,
+          ), // px-3 py-2
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8), // rounded-lg
             border: Border.all(
@@ -1464,8 +1527,11 @@ class _DropReasonPill extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              Icon(LucideIcons.pencil,
-                  size: 12, color: hovered ? _kRose400 : Colors.transparent),
+              Icon(
+                LucideIcons.pencil,
+                size: 12,
+                color: hovered ? _kRose400 : Colors.transparent,
+              ),
             ],
           ),
         ),
@@ -1501,14 +1567,16 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12), // rounded-xl
         border: Border.all(
-            color: Colors.white.withAlpha(31)), // border-white/[0.12]
+          color: Colors.white.withAlpha(31),
+        ), // border-white/[0.12]
         color: th.bgOverlay, // bg-overlay
         boxShadow: const [
           BoxShadow(
-              color: Color(0xE6000000), // shadow-black/90
-              offset: Offset(0, 25),
-              blurRadius: 50,
-              spreadRadius: -12),
+            color: Color(0xE6000000), // shadow-black/90
+            offset: Offset(0, 25),
+            blurRadius: 50,
+            spreadRadius: -12,
+          ),
         ],
       ),
       child: Column(
@@ -1529,15 +1597,20 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
                       ),
                     ),
                   TextSpan(
-                    text: t[score != null ? 'detail.yourRating' : 'detail.rateButton'] as String,
+                    text:
+                        t[score != null
+                                ? 'detail.yourRating'
+                                : 'detail.rateButton']
+                            as String,
                   ),
                 ],
               ),
               textAlign: TextAlign.center,
               style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: _kSlate300),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: _kSlate300,
+              ),
             ),
           ),
           Wrap(
@@ -1545,11 +1618,7 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
             runSpacing: 6,
             children: [
               for (var index = 0; index < 10; index++)
-                _ScoreButton(
-                  state: st,
-                  th: th,
-                  value: index + 1,
-                ),
+                _ScoreButton(state: st, th: th, value: index + 1),
             ],
           ),
           Padding(
@@ -1557,20 +1626,23 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
             child: Container(
               decoration: const BoxDecoration(
                 border: Border(
-                    top: BorderSide(color: Color(0x14FFFFFF))), // /[0.08]
+                  top: BorderSide(color: Color(0x14FFFFFF)),
+                ), // /[0.08]
               ),
               padding: const EdgeInsets.only(top: 8), // pt-2
               child: GestureDetector(
                 onTap: () => st.sidebarSetState(
-                    () => st._detailedExpanded = !st._detailedExpanded),
+                  () => st._detailedExpanded = !st._detailedExpanded,
+                ),
                 child: Row(
                   children: [
                     Text(
                       t.detail.byCriteria,
                       style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: th.textPrimary),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: th.textPrimary,
+                      ),
                     ),
                     if (savedSummary != null) ...[
                       const SizedBox(width: 6), // gap-1.5
@@ -1589,8 +1661,11 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
                     AnimatedRotation(
                       turns: st._detailedExpanded ? 0.5 : 0,
                       duration: const Duration(milliseconds: 200),
-                      child: Icon(LucideIcons.chevronDown,
-                          size: 14, color: th.textMuted),
+                      child: Icon(
+                        LucideIcons.chevronDown,
+                        size: 14,
+                        color: th.textMuted,
+                      ),
                     ),
                   ],
                 ),
@@ -1602,8 +1677,7 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
               padding: const EdgeInsets.only(top: 8),
               child: Container(
                 decoration: const BoxDecoration(
-                  border: Border(
-                      top: BorderSide(color: Color(0x14FFFFFF))),
+                  border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
                 ),
                 padding: const EdgeInsets.only(top: 10), // pt-2.5
                 child: Column(
@@ -1617,7 +1691,8 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
                         child: Container(
                           decoration: const BoxDecoration(
                             border: Border(
-                                top: BorderSide(color: Color(0x14FFFFFF))),
+                              top: BorderSide(color: Color(0x14FFFFFF)),
+                            ),
                           ),
                           padding: const EdgeInsets.only(top: 8),
                           child: Column(
@@ -1646,36 +1721,43 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
                               ),
                               const SizedBox(height: 6), // gap-1.5
                               _HoverBuilder(
-                                builder: (context, hovered) =>
-                                    GestureDetector(
+                                builder: (context, hovered) => GestureDetector(
                                   onTap: () async {
                                     final json = serializeDetailedScore(
-                                        st._detailedDraft);
-                                    if (st.widget.onSaveDetailedScore !=
-                                        null) {
+                                      st._detailedDraft,
+                                    );
+                                    if (st.widget.onSaveDetailedScore != null) {
                                       await st.widget.onSaveDetailedScore!(
-                                          json, draftSummary.rounded);
+                                        json,
+                                        draftSummary.rounded,
+                                      );
                                     } else {
-                                      await st.widget
-                                          .onSetScore(draftSummary.rounded);
+                                      await st.widget.onSetScore(
+                                        draftSummary.rounded,
+                                      );
                                     }
                                     st.widget.onRatingHide();
                                   },
                                   child: Container(
                                     width: double.infinity,
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 6), // px-3 py-1.5
+                                      horizontal: 12,
+                                      vertical: 6,
+                                    ), // px-3 py-1.5
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(8),
                                       color: hovered
                                           ? _kAmber400.withAlpha(
-                                              77) // hover:amber-400/30
+                                              77,
+                                            ) // hover:amber-400/30
                                           : _kAmber400.withAlpha(
-                                              51), // bg-amber-400/20
+                                              51,
+                                            ), // bg-amber-400/20
                                     ),
                                     child: Text(
-                                      t.detail.saveDetailedScore(score: draftSummary.rounded),
+                                      t.detail.saveDetailedScore(
+                                        score: draftSummary.rounded,
+                                      ),
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(
                                         fontSize: 12, // text-xs
@@ -1692,39 +1774,45 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
                                 _HoverBuilder(
                                   builder: (context, hovered) =>
                                       GestureDetector(
-                                    onTap: () async {
-                                      final json = serializeDetailedScore(
-                                          st._detailedDraft);
-                                      await st.widget.onSaveDetailedScore!(
-                                          json);
-                                      st.widget.onRatingHide();
-                                    },
-                                    child: Container(
-                                      width: double.infinity,
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 4), // px-2 py-1
-                                      decoration: BoxDecoration(
-                                        borderRadius:
-                                            BorderRadius.circular(8),
-                                        color: hovered
-                                            ? Colors.white
-                                                .withAlpha(26) // white/10
-                                            : Colors.white
-                                                .withAlpha(13), // white/5
-                                      ),
-                                      child: Text(
-                                        t.detail.saveCriteriaOnly,
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontSize: 11, // text-[11px]
-                                          color: hovered
-                                              ? Colors.white
-                                              : _kSlate300,
+                                        onTap: () async {
+                                          final json = serializeDetailedScore(
+                                            st._detailedDraft,
+                                          );
+                                          await st.widget.onSaveDetailedScore!(
+                                            json,
+                                          );
+                                          st.widget.onRatingHide();
+                                        },
+                                        child: Container(
+                                          width: double.infinity,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 4,
+                                          ), // px-2 py-1
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                            color: hovered
+                                                ? Colors.white.withAlpha(
+                                                    26,
+                                                  ) // white/10
+                                                : Colors.white.withAlpha(
+                                                    13,
+                                                  ), // white/5
+                                          ),
+                                          child: Text(
+                                            t.detail.saveCriteriaOnly,
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontSize: 11, // text-[11px]
+                                              color: hovered
+                                                  ? Colors.white
+                                                  : _kSlate300,
+                                            ),
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  ),
                                 ),
                             ],
                           ),
@@ -1740,14 +1828,15 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
               padding: const EdgeInsets.only(top: 10),
               child: Container(
                 decoration: const BoxDecoration(
-                  border: Border(
-                      top: BorderSide(color: Color(0x14FFFFFF))),
+                  border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
                 ),
                 padding: const EdgeInsets.only(top: 8),
                 child: GestureDetector(
                   onTap: () {
                     st.widget.onClearScore();
-                    st.sidebarSetState(() => st._detailedDraft = <String, int>{});
+                    st.sidebarSetState(
+                      () => st._detailedDraft = <String, int>{},
+                    );
                     st.widget.onRatingHide();
                   },
                   child: Text(
@@ -1797,10 +1886,11 @@ class _ScoreButton extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(6), // rounded-md
             color: selected
-                ? th.chartBlue // bg-chart-blue
+                ? th
+                      .chartBlue // bg-chart-blue
                 : (hovered
-                    ? th.bgHover
-                    : Colors.white.withAlpha(13)), // bg-white/5
+                      ? th.bgHover
+                      : Colors.white.withAlpha(13)), // bg-white/5
           ),
           child: Text(
             '$value',
@@ -1890,14 +1980,14 @@ class _AxisSlider extends StatelessWidget {
           SliderTheme(
             data: SliderTheme.of(context).copyWith(
               trackHeight: 6, // h-1.5
-              activeTrackColor:
-                  val == null ? Colors.white.withAlpha(10) : _kAmber400,
+              activeTrackColor: val == null
+                  ? Colors.white.withAlpha(10)
+                  : _kAmber400,
               inactiveTrackColor: Colors.white.withAlpha(10),
               thumbColor: _kAmber400,
               overlayColor: Colors.transparent,
               trackShape: const RoundedRectSliderTrackShape(),
-              thumbShape:
-                  const RoundSliderThumbShape(enabledThumbRadius: 6),
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
             ),
             child: Slider(
               value: (val ?? 5).toDouble(),
@@ -1927,11 +2017,7 @@ class _VoiceCombo extends ConsumerStatefulWidget {
   final Translations t;
   final TsundokuTheme th;
 
-  const _VoiceCombo({
-    required this.state,
-    required this.t,
-    required this.th,
-  });
+  const _VoiceCombo({required this.state, required this.t, required this.th});
 
   @override
   ConsumerState<_VoiceCombo> createState() => _VoiceComboState();
@@ -1952,8 +2038,9 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
   @override
   void initState() {
     super.initState();
-    _controller =
-        TextEditingController(text: widget.state.widget.watchedOnInput);
+    _controller = TextEditingController(
+      text: widget.state.widget.watchedOnInput,
+    );
     _lastExternal = widget.state.widget.watchedOnInput;
     _focusNode.addListener(_onFocusChanged);
   }
@@ -2032,9 +2119,11 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
     final widget = this.widget;
     final state = widget.state;
     final t = widget.t;
-    final comboLabel = t[state._comboScope == VoiceOptionScope.read
-        ? 'detail.readingFormatLabel'
-        : 'detail.voiceStudioLabel'] as String;
+    final comboLabel =
+        t[state._comboScope == VoiceOptionScope.read
+                ? 'detail.readingFormatLabel'
+                : 'detail.voiceStudioLabel']
+            as String;
     final watchedOnInput = state.widget.watchedOnInput;
 
     return OverlayPortal(
@@ -2044,8 +2133,9 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
         if (options.isEmpty) return const SizedBox.shrink();
 
         final box = _comboKey.currentContext?.findRenderObject() as RenderBox?;
-        final comboWidth =
-            (box != null && box.hasSize) ? box.size.width : 190.0;
+        final comboWidth = (box != null && box.hasSize)
+            ? box.size.width
+            : 190.0;
         final menuWidth = comboWidth < 190.0 ? 190.0 : comboWidth;
 
         return Align(
@@ -2065,8 +2155,9 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
                 shadowColor: const Color(0x80000000),
                 borderOnForeground: true,
                 shape: RoundedRectangleBorder(
-                  borderRadius:
-                      BorderRadius.circular(TsundokuPalette.radiusSelector),
+                  borderRadius: BorderRadius.circular(
+                    TsundokuPalette.radiusSelector,
+                  ),
                   side: const BorderSide(color: Color(0x14FFFFFF)),
                 ),
                 child: ConstrainedBox(
@@ -2095,11 +2186,15 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
                               },
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 6),
+                                  horizontal: 8,
+                                  vertical: 6,
+                                ),
                                 child: _ComboOptionRow(
                                   state: state,
                                   option: PopoverOption(
-                                      value: value, label: value),
+                                    value: value,
+                                    label: value,
+                                  ),
                                   selected: value == watchedOnInput,
                                 ),
                               ),
@@ -2452,9 +2547,9 @@ class _ComboOptionRow extends StatelessWidget {
           onTap: () => state._toggleComboFavorite(option.value),
           child: Semantics(
             button: true,
-            label: t[isFavorite
-                ? 'detail.unmarkFavorite'
-                : 'detail.markFavorite'] as String,
+            label:
+                t[isFavorite ? 'detail.unmarkFavorite' : 'detail.markFavorite']
+                    as String,
             child: Container(
               width: 20, // size-5
               height: 20,
@@ -2467,8 +2562,7 @@ class _ComboOptionRow extends StatelessWidget {
             ),
           ),
         ),
-        if (isSelected)
-          Icon(LucideIcons.check, size: 14, color: th.accentSoft),
+        if (isSelected) Icon(LucideIcons.check, size: 14, color: th.accentSoft),
       ],
     );
   }

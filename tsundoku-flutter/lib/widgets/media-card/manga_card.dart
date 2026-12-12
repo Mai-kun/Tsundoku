@@ -32,16 +32,17 @@ class _MangaCardState extends ConsumerState<MangaCard> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_progress != null) return;
-    _progress = CardProgressState(CardProgressOptions(
-      getItem: () => widget.props.item,
-      getOnProgress: () => widget.props.onProgress,
-      getOnProgressCommitted: () =>
-          widget.props.onProgressCommitted ?? () {},
-      getOnStatusChange: () => widget.props.onStatusChange,
-      showPromotionToast: (spec) => showStatusPromotionToast(ref, spec),
-      ref: ProviderScope.containerOf(context),
-      onChange: _onControllerChanged,
-    ));
+    _progress = CardProgressState(
+      CardProgressOptions(
+        getItem: () => widget.props.item,
+        getOnProgress: () => widget.props.onProgress,
+        getOnProgressCommitted: () => widget.props.onProgressCommitted ?? () {},
+        getOnStatusChange: () => widget.props.onStatusChange,
+        showPromotionToast: (spec) => showStatusPromotionToast(ref, spec),
+        ref: ProviderScope.containerOf(context),
+        onChange: _onControllerChanged,
+      ),
+    );
     _progress!.addChangeListener(_onControllerChanged);
   }
 
@@ -61,24 +62,26 @@ class _MangaCardState extends ConsumerState<MangaCard> {
     // Keep the card and the detail view on the same chapter total.
     final totalChapters =
         (item.totalChapters != null && item.totalChapters! > 0)
-            ? item.totalChapters
-            : null;
+        ? item.totalChapters
+        : null;
     final subtitle = (item.author?.trim().isNotEmpty ?? false)
         ? item.author!.trim()
         : (item.mangaFormat?.trim().isNotEmpty ?? false)
-            ? item.mangaFormat!.trim()
-            : t.types.manga;
+        ? item.mangaFormat!.trim()
+        : t.types.manga;
 
     return BaseCard(
       props: widget.props,
       hoverBuilder: widget.props.showProgress
           ? () => CardProgressControls(
-                text: t.card.chapters(
-                    current: _progress!.value, total: totalChapters ?? 0),
-                onStep: _progress!.step,
-                decrementDisabled: _progress!.value <= 0,
-                error: _progress!.error,
-              )
+              text: t.card.chapters(
+                current: _progress!.value,
+                total: totalChapters ?? 0,
+              ),
+              onStep: _progress!.step,
+              decrementDisabled: _progress!.value <= 0,
+              error: _progress!.error,
+            )
           : null,
       children: CardTitleBlock(
         title: item.title,

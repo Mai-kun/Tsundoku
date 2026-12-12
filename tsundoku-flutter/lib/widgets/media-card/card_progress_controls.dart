@@ -59,7 +59,11 @@ class CardProgressControls extends ConsumerWidget {
                     fontFeatures: [FontFeature.tabularFigures()],
                     shadows: [
                       // drop-shadow-sm
-                      Shadow(color: Color(0x0D000000), offset: Offset(0, 1), blurRadius: 1),
+                      Shadow(
+                        color: Color(0x0D000000),
+                        offset: Offset(0, 1),
+                        blurRadius: 1,
+                      ),
                     ],
                   ),
                 ),
@@ -141,8 +145,8 @@ class _StepButtonState extends State<_StepButton> {
               color: pressed
                   ? const Color(0xFF2D374A) // active:bg-[#2d374a]
                   : hovered
-                      ? const Color(0xFF252D3D) // hover:bg-[#252d3d]
-                      : const Color(0xE61A202C), // bg-[#1a202c]/90
+                  ? const Color(0xFF252D3D) // hover:bg-[#252d3d]
+                  : const Color(0xE61A202C), // bg-[#1a202c]/90
               borderRadius: BorderRadius.circular(6), // rounded-md
               border: Border.all(
                 color: hovered
@@ -151,7 +155,11 @@ class _StepButtonState extends State<_StepButton> {
               ),
               boxShadow: const [
                 // shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05)
-                BoxShadow(color: Color(0x0D000000), offset: Offset(0, 1), blurRadius: 2),
+                BoxShadow(
+                  color: Color(0x0D000000),
+                  offset: Offset(0, 1),
+                  blurRadius: 2,
+                ),
               ],
             ),
             child: Opacity(
@@ -159,7 +167,9 @@ class _StepButtonState extends State<_StepButton> {
               child: Icon(
                 widget.icon,
                 size: 14,
-                color: hovered ? Colors.white : const Color(0xFFD4D4D8), // text-zinc-300
+                color: hovered
+                    ? Colors.white
+                    : const Color(0xFFD4D4D8), // text-zinc-300
               ),
             ),
           ),

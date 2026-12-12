@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 @immutable
 class ImportSourceTheme {
   final Color accent;
+
   /// Dimmed accent for large buttons, currently used by MangaLib and
   /// SocialLib.
   final Color? accentDim;
@@ -54,6 +55,7 @@ class BadgeSourceTheme {
   final Color color;
   final Color surface;
   final Color border;
+
   /// Optional color used by Shikimori.
   final Color? borderSubtle;
   final Color? text;
@@ -100,6 +102,7 @@ class TsundokuTheme extends ThemeExtension<TsundokuTheme> {
   final Color bgSurface;
   final Color bgCard;
   final Color bgElevated;
+
   /// Popovers, dialogs and other chrome that must stay fully opaque over posters.
   final Color bgOverlay;
   final Color bgHover;
@@ -122,6 +125,7 @@ class TsundokuTheme extends ThemeExtension<TsundokuTheme> {
   final Color accentHover;
   final Color accentSoft;
   final Color accentBright;
+
   /// Hover step for accent-bright CTAs: one notch lighter, still matte.
   final Color accentBrightHover;
 
@@ -515,8 +519,11 @@ class TsundokuTheme extends ThemeExtension<TsundokuTheme> {
       accentHover: Color.lerp(accentHover, other.accentHover, t)!,
       accentSoft: Color.lerp(accentSoft, other.accentSoft, t)!,
       accentBright: Color.lerp(accentBright, other.accentBright, t)!,
-      accentBrightHover:
-          Color.lerp(accentBrightHover, other.accentBrightHover, t)!,
+      accentBrightHover: Color.lerp(
+        accentBrightHover,
+        other.accentBrightHover,
+        t,
+      )!,
       danger: Color.lerp(danger, other.danger, t)!,
       dangerHover: Color.lerp(dangerHover, other.dangerHover, t)!,
       dangerSoft: Color.lerp(dangerSoft, other.dangerSoft, t)!,
@@ -698,20 +705,74 @@ class TsundokuTheme extends ThemeExtension<TsundokuTheme> {
 
   @override
   int get hashCode => Object.hash(
-      // Split hashing across groups because Object.hash accepts at most 20
-      // arguments.
-      Object.hash(bgCanvas, bgSurface, bgCard, bgElevated, bgOverlay, bgHover,
-          bgActive, borderSubtle, borderStrong, textPrimary, textSecondary,
-          textMuted, accent, accentHover, accentSoft, accentBright,
-          accentBrightHover, danger, dangerHover, dangerSoft),
-      Object.hash(dangerText, success, warning, warningText, chartIndigo,
-          chartCyan, chartBlue, chartViolet, chartPurple, chartAmber,
-          chartOrange, chartYellow, chartLime, chartGreen, chartEmerald,
-          chartRose, chartPink, importMangalib, importSociallib, importTmdb),
-      Object.hash(importRawg, importSimkl, importKinopoisk, importImdb,
-          importKitsu, importMangadex, importMangaupdates, importOpenlibrary,
-          importLetterboxd, importGoodreads, importSteam, importAnilist,
-          importShikimori, importCustom, importAnixart, badgeAnilist,
-          badgeSociallib, badgeShikimori, badgeMalText, badgeMangadex),
-      Object.hash(badgeMangaupdates, badgeTmdb, badgeKitsu, badgeIgdb));
+    // Split hashing across groups because Object.hash accepts at most 20
+    // arguments.
+    Object.hash(
+      bgCanvas,
+      bgSurface,
+      bgCard,
+      bgElevated,
+      bgOverlay,
+      bgHover,
+      bgActive,
+      borderSubtle,
+      borderStrong,
+      textPrimary,
+      textSecondary,
+      textMuted,
+      accent,
+      accentHover,
+      accentSoft,
+      accentBright,
+      accentBrightHover,
+      danger,
+      dangerHover,
+      dangerSoft,
+    ),
+    Object.hash(
+      dangerText,
+      success,
+      warning,
+      warningText,
+      chartIndigo,
+      chartCyan,
+      chartBlue,
+      chartViolet,
+      chartPurple,
+      chartAmber,
+      chartOrange,
+      chartYellow,
+      chartLime,
+      chartGreen,
+      chartEmerald,
+      chartRose,
+      chartPink,
+      importMangalib,
+      importSociallib,
+      importTmdb,
+    ),
+    Object.hash(
+      importRawg,
+      importSimkl,
+      importKinopoisk,
+      importImdb,
+      importKitsu,
+      importMangadex,
+      importMangaupdates,
+      importOpenlibrary,
+      importLetterboxd,
+      importGoodreads,
+      importSteam,
+      importAnilist,
+      importShikimori,
+      importCustom,
+      importAnixart,
+      badgeAnilist,
+      badgeSociallib,
+      badgeShikimori,
+      badgeMalText,
+      badgeMangadex,
+    ),
+    Object.hash(badgeMangaupdates, badgeTmdb, badgeKitsu, badgeIgdb),
+  );
 }

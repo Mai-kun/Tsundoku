@@ -10,13 +10,14 @@ library;
 /// stripped before substitution, so the result is always canonical:
 /// https://v5.animelib.org/ru/anime/8231--noragami-anime.
 String buildAnimelibUrl(String id) {
-  final cleanSlug =
-      id.trim().replaceFirst(RegExp(r'^(?:ru\/)?(?:anime\/)?', caseSensitive: false), '');
+  final cleanSlug = id.trim().replaceFirst(
+    RegExp(r'^(?:ru\/)?(?:anime\/)?', caseSensitive: false),
+    '',
+  );
   return 'https://v5.animelib.org/ru/anime/${Uri.encodeComponent(cleanSlug)}';
 }
 
-String? buildSourceUrl(String source, String externalId,
-    {String? mediaType}) {
+String? buildSourceUrl(String source, String externalId, {String? mediaType}) {
   final key = source.toLowerCase();
   final id = Uri.encodeComponent(externalId.trim());
   // OpenLibrary expects the complete path when the ID starts with a slash.

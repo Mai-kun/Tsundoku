@@ -70,8 +70,8 @@ class _TvShowCardState extends ConsumerState<TvShowCard> {
     // covers a show whose seasons have not been written yet.
     final totalEpisodes =
         (item.totalEpisodesCount != null && item.totalEpisodesCount! > 0)
-            ? item.totalEpisodesCount
-            : null;
+        ? item.totalEpisodesCount
+        : null;
 
     final subtitle = (item.seasonsCount != null && item.seasonsCount! > 0)
         ? '${cardTypeLabel(item, t)} • ${item.seasonsCount}'

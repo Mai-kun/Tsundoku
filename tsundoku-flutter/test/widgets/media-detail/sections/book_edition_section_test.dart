@@ -13,13 +13,13 @@ void main() {
   });
 
   MediaDetail media(Map<String, Object?> extra) => MediaDetail.fromJson({
-        'id': 'm1',
-        'type': 'book',
-        'title': 'Book',
-        'status': 1,
-        'createdAt': '2024-01-01T00:00:00Z',
-        ...extra,
-      });
+    'id': 'm1',
+    'type': 'book',
+    'title': 'Book',
+    'status': 1,
+    'createdAt': '2024-01-01T00:00:00Z',
+    ...extra,
+  });
 
   Future<void> pumpEdition(
     WidgetTester tester, {
@@ -29,22 +29,25 @@ void main() {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        i18n.tProvider.overrideWithValue(i18n.translationsFor(locale)),
-      ],
-      child: MaterialApp(
-        home: Material(
-          child: SingleChildScrollView(child: BookEditionSection(media: media)),
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          i18n.tProvider.overrideWithValue(i18n.translationsFor(locale)),
+        ],
+        child: MaterialApp(
+          home: Material(
+            child: SingleChildScrollView(
+              child: BookEditionSection(media: media),
+            ),
+          ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pump();
   }
 
-  testWidgets('строки: издатель, страницы, год, язык, формат',
-      (tester) async {
+  testWidgets('строки: издатель, страницы, год, язык, формат', (tester) async {
     await pumpEdition(
       tester,
       media: media({
@@ -61,22 +64,23 @@ void main() {
     expect(find.text('320 стр.'), findsOneWidget);
     expect(find.text('2018'), findsOneWidget);
     expect(find.text('EN'), findsOneWidget);
-    expect(find.text('Электронная книга'), findsOneWidget); // format book → дефолт
+    expect(
+      find.text('Электронная книга'),
+      findsOneWidget,
+    ); // format book → дефолт
   });
 
-  testWidgets('ISBN: строка col-span-2 с кнопкой «Копировать»',
-      (tester) async {
-    await pumpEdition(
-      tester,
-      media: media({'isbn': '978-5-17-012345-6'}),
-    );
+  testWidgets('ISBN: строка col-span-2 с кнопкой «Копировать»', (tester) async {
+    await pumpEdition(tester, media: media({'isbn': '978-5-17-012345-6'}));
 
     expect(find.text('ISBN'), findsOneWidget);
     expect(find.text('978-5-17-012345-6'), findsOneWidget);
     expect(find.text('Копировать'), findsOneWidget);
   });
 
-  testWidgets('renders book metadata and copy action in English', (tester) async {
+  testWidgets('renders book metadata and copy action in English', (
+    tester,
+  ) async {
     await pumpEdition(
       tester,
       media: media({'totalPages': 320, 'isbn': '978-5-17-012345-6'}),
@@ -90,21 +94,16 @@ void main() {
   });
 
   testWidgets('userPlatform переопределяет формат', (tester) async {
-    await pumpEdition(
-      tester,
-      media: media({'userPlatform': 'Печатная'}),
-    );
+    await pumpEdition(tester, media: media({'userPlatform': 'Печатная'}));
 
     expect(find.text('Печатная'), findsOneWidget);
     expect(find.text('Электронная книга'), findsNothing);
   });
 
-  testWidgets('формат из provider format ≠ book показывается как есть',
-      (tester) async {
-    await pumpEdition(
-      tester,
-      media: media({'format': 'paperback'}),
-    );
+  testWidgets('формат из provider format ≠ book показывается как есть', (
+    tester,
+  ) async {
+    await pumpEdition(tester, media: media({'format': 'paperback'}));
 
     expect(find.text('paperback'), findsOneWidget);
   });

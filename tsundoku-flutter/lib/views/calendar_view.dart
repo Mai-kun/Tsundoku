@@ -450,7 +450,9 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
   }
 
   String _backlogUnit(BacklogDeadlineDto item, Translations t) =>
-      item.type == 'manga' ? t.views.calendarChapterUnit : t.views.calendarEpisodeUnit;
+      item.type == 'manga'
+      ? t.views.calendarChapterUnit
+      : t.views.calendarEpisodeUnit;
 
   String _backlogTypeLabel(String type, Translations t) {
     if (type == 'anime') return t.navigation.anime;
@@ -473,13 +475,13 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
   String? _formatBacklogBehind(BacklogDeadlineDto item, Translations t) {
     if (item.behindCount == null || item.behindCount! <= 0) return null;
     final unit = _backlogUnit(item, t);
-    return t.views.calendarBacklogRemaining(count: item.behindCount!, unit: unit);
+    return t.views.calendarBacklogRemaining(
+      count: item.behindCount!,
+      unit: unit,
+    );
   }
 
-  String? _formatBacklogPace(
-    BacklogDeadlineDto item,
-    Translations t,
-  ) {
+  String? _formatBacklogPace(BacklogDeadlineDto item, Translations t) {
     if (item.behindCount == null ||
         item.behindCount! <= 0 ||
         item.daysLeft <= 0) {
@@ -539,7 +541,8 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
       if (hasEpisode) {
         spans.add(
           TextSpan(
-            text: ' · ${t.mediaDetailUi.seasonEpisodeNumber(season: item.seasonNumber!, episode: item.episodeNumber!)}',
+            text:
+                ' · ${t.mediaDetailUi.seasonEpisodeNumber(season: item.seasonNumber!, episode: item.episodeNumber!)}',
             style: TextStyle(color: tokens.textMuted.withAlpha(153)),
           ),
         );
@@ -585,7 +588,11 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
   String _formatEventsCount(int count, Translations t) =>
       t.views.calendarEventsCount(count: count);
 
-  String? _formatItemProgress(CalendarItemDto item, Locale locale, Translations t) {
+  String? _formatItemProgress(
+    CalendarItemDto item,
+    Locale locale,
+    Translations t,
+  ) {
     if (item.currentProgress == null) return null;
     final format = NumberFormat.decimalPattern(locale.wire);
     final cur = format.format(item.currentProgress);

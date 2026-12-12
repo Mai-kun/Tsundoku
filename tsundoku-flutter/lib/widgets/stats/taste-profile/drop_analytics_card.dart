@@ -11,10 +11,7 @@ import 'package:tsundoku_flutter/shared/types/models.dart';
 class DropAnalyticsCard extends ConsumerWidget {
   final DropAnalytics analytics;
 
-  const DropAnalyticsCard({
-    super.key,
-    required this.analytics,
-  });
+  const DropAnalyticsCard({super.key, required this.analytics});
 
   static String _formatNum(num val) {
     return val % 1 == 0 ? val.toInt().toString() : val.toStringAsFixed(1);
@@ -103,7 +100,9 @@ class DropAnalyticsCard extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(9999), // rounded-full
                 ),
                 child: Text(
-                  t.stats.taste.dropAnalytics.totalDropped(count: analytics.totalDropped),
+                  t.stats.taste.dropAnalytics.totalDropped(
+                    count: analytics.totalDropped,
+                  ),
                   style: const TextStyle(
                     fontSize: 12, // text-xs
                     fontWeight: FontWeight.bold, // font-bold
@@ -138,8 +137,7 @@ class DropAnalyticsCard extends ConsumerWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      t.stats.taste.dropAnalytics.noReturnTitle
-                          .toUpperCase(),
+                      t.stats.taste.dropAnalytics.noReturnTitle.toUpperCase(),
                       style: const TextStyle(
                         fontSize: 12, // text-xs
                         fontWeight: FontWeight.w600, // font-semibold
@@ -183,13 +181,15 @@ class DropAnalyticsCard extends ConsumerWidget {
                           Expanded(
                             flex: earlyShare,
                             child: Tooltip(
-                              message:
-                                  t.stats.taste.dropAnalytics.earlyDropStat(
+                              message: t.stats.taste.dropAnalytics
+                                  .earlyDropStat(
                                     count: analytics.earlyDropCount,
                                     percent: earlyShare,
                                   ),
                               child: Container(
-                                color: const Color(0xE634D399), // bg-emerald-400/90
+                                color: const Color(
+                                  0xE634D399,
+                                ), // bg-emerald-400/90
                               ),
                             ),
                           ),
@@ -202,7 +202,9 @@ class DropAnalyticsCard extends ConsumerWidget {
                                 percent: midShare,
                               ),
                               child: Container(
-                                color: const Color(0xE6FBBF24), // bg-amber-400/90
+                                color: const Color(
+                                  0xE6FBBF24,
+                                ), // bg-amber-400/90
                               ),
                             ),
                           ),
@@ -215,7 +217,9 @@ class DropAnalyticsCard extends ConsumerWidget {
                                 percent: lateShare,
                               ),
                               child: Container(
-                                color: const Color(0xE6FB7185), // bg-rose-400/90
+                                color: const Color(
+                                  0xE6FB7185,
+                                ), // bg-rose-400/90
                               ),
                             ),
                           ),
@@ -264,8 +268,7 @@ class DropAnalyticsCard extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      t.stats.taste.dropAnalytics.topReasonsTitle
-                          .toUpperCase(),
+                      t.stats.taste.dropAnalytics.topReasonsTitle.toUpperCase(),
                       style: const TextStyle(
                         fontSize: 12, // text-xs
                         fontWeight: FontWeight.w600, // font-semibold
@@ -278,7 +281,10 @@ class DropAnalyticsCard extends ConsumerWidget {
                       if (i > 0) const SizedBox(height: 10), // space-y-2.5
                       _DropReasonRow(
                         stat: analytics.topReasons[i],
-                        label: getDropReasonLabel(analytics.topReasons[i].reason, t),
+                        label: getDropReasonLabel(
+                          analytics.topReasons[i].reason,
+                          t,
+                        ),
                       ),
                     ],
                   ],
@@ -323,10 +329,7 @@ class _LegendItem extends StatelessWidget {
         Container(
           width: 8, // size-2
           height: 8,
-          decoration: BoxDecoration(
-            color: dotColor,
-            shape: BoxShape.circle,
-          ),
+          decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
         ),
         const SizedBox(width: 6), // gap-1.5
         Text(
@@ -355,10 +358,7 @@ class _DropReasonRow extends StatelessWidget {
   final DropReasonStat stat;
   final String label;
 
-  const _DropReasonRow({
-    required this.stat,
-    required this.label,
-  });
+  const _DropReasonRow({required this.stat, required this.label});
 
   static String _formatNum(num val) {
     return val % 1 == 0 ? val.toInt().toString() : val.toStringAsFixed(1);

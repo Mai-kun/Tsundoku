@@ -20,12 +20,11 @@ class SeasonDraft {
     String? seasonNumber,
     String? title,
     String? totalEpisodes,
-  }) =>
-      SeasonDraft(
-        seasonNumber: seasonNumber ?? this.seasonNumber,
-        title: title ?? this.title,
-        totalEpisodes: totalEpisodes ?? this.totalEpisodes,
-      );
+  }) => SeasonDraft(
+    seasonNumber: seasonNumber ?? this.seasonNumber,
+    title: title ?? this.title,
+    totalEpisodes: totalEpisodes ?? this.totalEpisodes,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -71,20 +70,20 @@ class CategoryDraft {
 
   /// Return a fresh draft for each caller.
   static CategoryDraft empty() => CategoryDraft(
-        platform: '',
-        hoursPlayed: '',
-        author: '',
-        bookFormat: 'book',
-        totalPages: '',
-        totalChapters: '',
-        bookTotalVolumes: '',
-        currentVolume: '',
-        durationMinutes: '',
-        isAnime: false,
-        studio: '',
-        network: '',
-        seasons: <SeasonDraft>[],
-      );
+    platform: '',
+    hoursPlayed: '',
+    author: '',
+    bookFormat: 'book',
+    totalPages: '',
+    totalChapters: '',
+    bookTotalVolumes: '',
+    currentVolume: '',
+    durationMinutes: '',
+    isAnime: false,
+    studio: '',
+    network: '',
+    seasons: <SeasonDraft>[],
+  );
 
   CategoryDraft copyWith({
     String? platform,
@@ -100,22 +99,21 @@ class CategoryDraft {
     String? studio,
     String? network,
     List<SeasonDraft>? seasons,
-  }) =>
-      CategoryDraft(
-        platform: platform ?? this.platform,
-        hoursPlayed: hoursPlayed ?? this.hoursPlayed,
-        author: author ?? this.author,
-        bookFormat: bookFormat ?? this.bookFormat,
-        totalPages: totalPages ?? this.totalPages,
-        totalChapters: totalChapters ?? this.totalChapters,
-        bookTotalVolumes: bookTotalVolumes ?? this.bookTotalVolumes,
-        currentVolume: currentVolume ?? this.currentVolume,
-        durationMinutes: durationMinutes ?? this.durationMinutes,
-        isAnime: isAnime ?? this.isAnime,
-        studio: studio ?? this.studio,
-        network: network ?? this.network,
-        seasons: seasons ?? this.seasons,
-      );
+  }) => CategoryDraft(
+    platform: platform ?? this.platform,
+    hoursPlayed: hoursPlayed ?? this.hoursPlayed,
+    author: author ?? this.author,
+    bookFormat: bookFormat ?? this.bookFormat,
+    totalPages: totalPages ?? this.totalPages,
+    totalChapters: totalChapters ?? this.totalChapters,
+    bookTotalVolumes: bookTotalVolumes ?? this.bookTotalVolumes,
+    currentVolume: currentVolume ?? this.currentVolume,
+    durationMinutes: durationMinutes ?? this.durationMinutes,
+    isAnime: isAnime ?? this.isAnime,
+    studio: studio ?? this.studio,
+    network: network ?? this.network,
+    seasons: seasons ?? this.seasons,
+  );
 }
 
 /// The caller serializes edited quotes to the API's quotesJson field.

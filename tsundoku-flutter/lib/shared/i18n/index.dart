@@ -65,15 +65,14 @@ String formatLocalizedFileSize(Translations t, num bytes) {
   if (bytes < 1024 * 1024) {
     return t.detail.filesSizeKb(size: (bytes / 1024).toStringAsFixed(1));
   }
-  return t.detail
-      .filesSizeMb(size: (bytes / (1024 * 1024)).toStringAsFixed(1));
+  return t.detail.filesSizeMb(size: (bytes / (1024 * 1024)).toStringAsFixed(1));
 }
 
 /// Reads a string list from Slang's flat map by prefix, such as a persona's
 /// traits.
 List<String> flatStringList(Translations t, String path) {
   final out = <String>[];
-  for (var i = 0;; i++) {
+  for (var i = 0; ; i++) {
     final entry = t['$path.$i'];
     if (entry is! String) break;
     out.add(entry);
@@ -110,8 +109,9 @@ class I18nController extends Notifier<Locale> {
 }
 
 /// `export const i18n = new I18nService();`
-final i18nProvider =
-    NotifierProvider<I18nController, Locale>(I18nController.new);
+final i18nProvider = NotifierProvider<I18nController, Locale>(
+  I18nController.new,
+);
 
 /// Rebuilds consumers when the selected language changes.
 final tProvider = Provider<Translations>((ref) {

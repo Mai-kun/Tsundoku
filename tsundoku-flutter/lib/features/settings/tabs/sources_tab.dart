@@ -56,8 +56,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   ProxySettings? _proxySettings;
   bool _proxyEnabled = false;
   final TextEditingController _proxyUrlController = TextEditingController();
-  final TextEditingController _proxyUsernameController = TextEditingController();
-  final TextEditingController _proxyPasswordController = TextEditingController();
+  final TextEditingController _proxyUsernameController =
+      TextEditingController();
+  final TextEditingController _proxyPasswordController =
+      TextEditingController();
   bool _proxyPasswordDirty = false;
   int _proxyPasswordRevision = 0;
   int _proxyTestRevision = 0;
@@ -144,11 +146,15 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     return _keyControllers.putIfAbsent(sourceId, () => TextEditingController());
   }
 
-  void _toast({required String title, required String description, ToastType type = ToastType.info}) {
+  void _toast({
+    required String title,
+    required String description,
+    ToastType type = ToastType.info,
+  }) {
     if (!mounted) return;
-    ref.read(toastStoreProvider.notifier).show(
-          ToastOptions(title: title, description: description, type: type),
-        );
+    ref
+        .read(toastStoreProvider.notifier)
+        .show(ToastOptions(title: title, description: description, type: type));
   }
 
   // ── Offline Databases ────────────────────────────────────────────────────────
@@ -163,8 +169,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       final summary = await ref.read(apiClientProvider).getOfflineDatabases();
       if (mounted) {
         setState(() => _offlineSummary = summary);
-        final needsSourceStatus = summary.databases.any((db) =>
-          db.isActive && !_sources.any((source) => source.id == 'offline:${db.fileName}'),
+        final needsSourceStatus = summary.databases.any(
+          (db) =>
+              db.isActive &&
+              !_sources.any((source) => source.id == 'offline:${db.fileName}'),
         );
         if (needsSourceStatus && (!_showsProviders || _sources.isNotEmpty)) {
           unawaited(_loadSources(forceRefresh: _sources.isNotEmpty));
@@ -172,7 +180,9 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _offlineLoadError = errorMessage(e, ref.read(i18nProvider)));
+        setState(
+          () => _offlineLoadError = errorMessage(e, ref.read(i18nProvider)),
+        );
       }
     } finally {
       if (mounted) {
@@ -210,7 +220,9 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     if (_offlineModeToggling || offlineState.loading) return;
     setState(() => _offlineModeToggling = true);
     try {
-      await ref.read(offlineModeProvider.notifier).toggle(!offlineState.isOffline);
+      await ref
+          .read(offlineModeProvider.notifier)
+          .toggle(!offlineState.isOffline);
     } catch (e) {
       _toast(
         title: t.toast.actionFailed,
@@ -224,13 +236,18 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     }
   }
 
-  Future<void> _handleDeleteDump(OfflineDatabaseStatusDto db, Translations t) async {
+  Future<void> _handleDeleteDump(
+    OfflineDatabaseStatusDto db,
+    Translations t,
+  ) async {
     if (_deletingDump.isNotEmpty || db.sourceDumpFileName == null) return;
     final confirmed = await confirmAction(
       ref,
       ConfirmRequest(
         key: 'delete-source-dump',
-        title: t.settingsModal.sources.offline.deleteDumpConfirm(file: db.sourceDumpFileName!),
+        title: t.settingsModal.sources.offline.deleteDumpConfirm(
+          file: db.sourceDumpFileName!,
+        ),
         confirmLabel: t.settingsModal.sources.offline.confirmDeleteBtn,
         danger: true,
       ),
@@ -239,7 +256,9 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
 
     setState(() => _deletingDump = db.fileName);
     try {
-      await ref.read(apiClientProvider).deleteOfflineDatabaseDump(db.sourceDumpFileName!);
+      await ref
+          .read(apiClientProvider)
+          .deleteOfflineDatabaseDump(db.sourceDumpFileName!);
       _toast(
         title: t.settingsModal.sources.offline.deleteDumpDone,
         description: t.toast.descSaved,
@@ -301,7 +320,9 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       });
     } catch (e) {
       if (mounted) {
-        setState(() => _proxyLoadError = errorMessage(e, ref.read(i18nProvider)));
+        setState(
+          () => _proxyLoadError = errorMessage(e, ref.read(i18nProvider)),
+        );
       }
     }
   }
@@ -365,13 +386,18 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       _proxyTestResult = null;
     });
     try {
-      final res = await ref.read(apiClientProvider).testProxy(
+      final res = await ref
+          .read(apiClientProvider)
+          .testProxy(
             proxyUrl: _proxyUrl,
             username: _proxyUsername,
             password: _proxyPasswordDirty
-                ? (_proxyPasswordController.text.isEmpty ? null : _proxyPasswordController.text)
+                ? (_proxyPasswordController.text.isEmpty
+                      ? null
+                      : _proxyPasswordController.text)
                 : null,
-            useStoredPassword: !_proxyPasswordDirty && (_proxySettings?.hasPassword == true),
+            useStoredPassword:
+                !_proxyPasswordDirty && (_proxySettings?.hasPassword == true),
           );
       if (!mounted || testRevision != _proxyTestRevision) return;
       setState(() => _proxyTestResult = res);
@@ -405,23 +431,31 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         if (source.id == 'offline' || source.id.startsWith('offline:'))
           source
         else
-          source.copyWith(isProxied: assignments.contains(source.id.toLowerCase())),
+          source.copyWith(
+            isProxied: assignments.contains(source.id.toLowerCase()),
+          ),
     ];
   }
 
-  Future<void> _handleToggleSourceProxy(SourceInfo source, Translations t) async {
-    if (_proxyMutationBusy || _proxySettings?.proxyUrl.isNotEmpty != true) return;
+  Future<void> _handleToggleSourceProxy(
+    SourceInfo source,
+    Translations t,
+  ) async {
+    if (_proxyMutationBusy || _proxySettings?.proxyUrl.isNotEmpty != true) {
+      return;
+    }
     final proxied = source.isProxied != true;
     setState(() => _pendingProxied = (id: source.id, value: proxied));
     try {
-      final res = await ref.read(apiClientProvider).toggleSourceProxy(
-            source.id,
-            proxied,
-          );
+      final res = await ref
+          .read(apiClientProvider)
+          .toggleSourceProxy(source.id, proxied);
       if (mounted) {
         setState(() {
           _applyProxyAssignments(res.proxiedSources);
-          _proxySettings = _proxySettings?.copyWith(proxiedSources: res.proxiedSources);
+          _proxySettings = _proxySettings?.copyWith(
+            proxiedSources: res.proxiedSources,
+          );
           _testResults.remove(source.id);
         });
       }
@@ -455,13 +489,19 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       _sourcesError = null;
     });
     try {
-      final res = await ref.read(apiClientProvider).getSources(forceRefresh: forceRefresh);
+      final res = await ref
+          .read(apiClientProvider)
+          .getSources(forceRefresh: forceRefresh);
       if (!mounted) return;
       setState(() {
-        _sources = forceRefresh && _sources.isNotEmpty ? [
-          ..._sources.where((source) => !source.id.startsWith('offline:')),
-          ...res.where((source) => source.id.startsWith('offline:')),
-        ] : res;
+        _sources = forceRefresh && _sources.isNotEmpty
+            ? [
+                ..._sources.where(
+                  (source) => !source.id.startsWith('offline:'),
+                ),
+                ...res.where((source) => source.id.startsWith('offline:')),
+              ]
+            : res;
       });
       if (_showsProviders) _startBrowserDetection(res);
     } catch (e) {
@@ -484,11 +524,15 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     unawaited(_autoDetectBrowserSessions(sources, ref.read(tProvider)));
   }
 
-  Future<void> _autoDetectBrowserSessions(List<SourceInfo> sources, Translations t) async {
+  Future<void> _autoDetectBrowserSessions(
+    List<SourceInfo> sources,
+    Translations t,
+  ) async {
     if (sources.any((source) => source.id == 'sociallib' && !source.hasKey)) {
       await _detectBrowserSession('sociallib', t, automatic: true);
     }
-    if (mounted && sources.any((source) => source.id == 'simkl' && !source.hasSession)) {
+    if (mounted &&
+        sources.any((source) => source.id == 'simkl' && !source.hasSession)) {
       await _detectBrowserSession('simkl', t, automatic: true);
     }
   }
@@ -499,12 +543,16 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     final nextState = !source.isEnabled;
     setState(() => _pendingEnabled[source.id] = nextState);
     try {
-      final res = await ref.read(apiClientProvider).toggleSourceEnabled(source.id, nextState);
+      final res = await ref
+          .read(apiClientProvider)
+          .toggleSourceEnabled(source.id, nextState);
       if (!mounted) return;
       setState(() {
         _sources = [
           for (final item in _sources)
-            item.id == source.id ? item.copyWith(isEnabled: res.isEnabled) : item,
+            item.id == source.id
+                ? item.copyWith(isEnabled: res.isEnabled)
+                : item,
         ];
       });
       _toast(
@@ -535,13 +583,17 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       _testResults.remove(sourceId);
     });
     try {
-      final res = await ref.read(apiClientProvider).testSourceConnection(sourceId);
+      final res = await ref
+          .read(apiClientProvider)
+          .testSourceConnection(sourceId);
       if (mounted) {
         setState(() => _testResults[sourceId] = res);
       }
       if (!res.success) {
         _toast(
-          title: res.message.isNotEmpty ? res.message : t.settingsModal.sources.testFailed,
+          title: res.message.isNotEmpty
+              ? res.message
+              : t.settingsModal.sources.testFailed,
           description: t.toast.descRetry,
           type: ToastType.error,
         );
@@ -569,7 +621,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   }
 
   Future<void> _handleSaveKey(String sourceId, Translations t) async {
-    if (_savingKey.isNotEmpty || (sourceId == 'sociallib' && _detectingSocialLib)) return;
+    if (_savingKey.isNotEmpty ||
+        (sourceId == 'sociallib' && _detectingSocialLib)) {
+      return;
+    }
     final controller = _getKeyController(sourceId);
     final submittedText = controller.text;
     final key = submittedText.trim();
@@ -580,7 +635,9 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     });
 
     try {
-      final res = await ref.read(apiClientProvider).saveSourceKey(sourceId, key);
+      final res = await ref
+          .read(apiClientProvider)
+          .saveSourceKey(sourceId, key);
       if (mounted) {
         setState(() {
           _keySuccess[sourceId] = t.settingsModal.sources.saved;
@@ -605,7 +662,9 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       );
     } catch (e) {
       if (mounted) {
-        setState(() => _keyErrors[sourceId] = errorMessage(e, ref.read(i18nProvider)));
+        setState(
+          () => _keyErrors[sourceId] = errorMessage(e, ref.read(i18nProvider)),
+        );
       }
       _toast(
         title: t.toast.actionFailed,
@@ -625,7 +684,8 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     bool automatic = false,
   }) async {
     final socialLib = sourceId == 'sociallib';
-    if (_detectingSocialLib || _detectingSimkl ||
+    if (_detectingSocialLib ||
+        _detectingSimkl ||
         (socialLib && _savingKey == sourceId) ||
         !ref.read(serverConnectionsProvider).isLocalServer) {
       return;
@@ -654,7 +714,9 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       } else if (!automatic) {
         _toast(
           title: res?.message ?? session.notFound(source: provider),
-          description: session.fallbackHint(site: socialLib ? 'lib.social' : 'simkl.com'),
+          description: session.fallbackHint(
+            site: socialLib ? 'lib.social' : 'simkl.com',
+          ),
           type: ToastType.warning,
         );
       }
@@ -678,7 +740,9 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
 
   Future<void> _refreshSessionSource(TsundokuApi api, String sourceId) async {
     final refreshed = await api.getSources();
-    final session = refreshed.where((source) => source.id == sourceId).firstOrNull;
+    final session = refreshed
+        .where((source) => source.id == sourceId)
+        .firstOrNull;
     if (!mounted || session == null) return;
     setState(() {
       _sources = [
@@ -694,7 +758,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
               userId: session.userId,
             )
           else
-            source.copyWith(hasSession: session.hasSession, maskedSession: session.maskedSession),
+            source.copyWith(
+              hasSession: session.hasSession,
+              maskedSession: session.maskedSession,
+            ),
       ];
     });
   }
@@ -715,16 +782,28 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
 
   static IconData _getOfflineDbIcon(String type, String name) {
     final lower = '$type $name'.toLowerCase();
-    if (lower.contains('manga') || lower.contains('comic') || lower.contains('ranobe')) return LucideIcons.bookOpen;
+    if (lower.contains('manga') ||
+        lower.contains('comic') ||
+        lower.contains('ranobe')) {
+      return LucideIcons.bookOpen;
+    }
     if (lower.contains('anime')) return LucideIcons.film;
     if (lower.contains('game')) return LucideIcons.gamepad2;
     if (lower.contains('book')) return LucideIcons.book;
     return LucideIcons.database;
   }
 
-  static ({Color accent, Color border, Color surface, Color text}) _sourceTheme(String sourceId, TsundokuTheme theme) {
+  static ({Color accent, Color border, Color surface, Color text}) _sourceTheme(
+    String sourceId,
+    TsundokuTheme theme,
+  ) {
     final st = theme.sourceTheme(sourceId);
-    return (accent: st.accent, border: st.border, surface: st.surface, text: st.text);
+    return (
+      accent: st.accent,
+      border: st.border,
+      surface: st.surface,
+      text: st.text,
+    );
   }
 
   static String _categoryLabel(String key, Translations t) {
@@ -764,7 +843,11 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_showsNetwork) ...[
-            _buildOfflineDatabasesBlock(t, theme, ref.watch(offlineModeProvider)),
+            _buildOfflineDatabasesBlock(
+              t,
+              theme,
+              ref.watch(offlineModeProvider),
+            ),
             const Divider(height: 32),
             _buildProxyBlock(t, theme, _proxyUrl.isNotEmpty),
           ],
@@ -775,7 +858,12 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
             const SizedBox(height: 16),
             if (!_showsNetwork && _proxyLoadError != null)
               _buildLoadError(_proxyLoadError!, t, _loadProxySettings),
-            _buildSourcesList(t, theme, filteredSources, _proxySettings?.proxyUrl.isNotEmpty == true),
+            _buildSourcesList(
+              t,
+              theme,
+              filteredSources,
+              _proxySettings?.proxyUrl.isNotEmpty == true,
+            ),
           ],
         ],
       ),
@@ -801,11 +889,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Color(0x661E1B4B),
-            Color(0xB3151A26),
-            Color(0xE610141D),
-          ],
+          colors: [Color(0x661E1B4B), Color(0xB3151A26), Color(0xE610141D)],
         ),
       ),
       child: Column(
@@ -827,7 +911,11 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                       border: Border.all(color: const Color(0x4D6366F1)),
                     ),
                     alignment: Alignment.center,
-                    child: const Icon(LucideIcons.server, size: 20, color: Color(0xFF818CF8)),
+                    child: const Icon(
+                      LucideIcons.server,
+                      size: 20,
+                      color: Color(0xFF818CF8),
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -841,19 +929,34 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                           children: [
                             Text(
                               t.settingsModal.sources.offline.title,
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
                             ),
                             if (totalTitles > 0)
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
                                 decoration: BoxDecoration(
                                   color: const Color(0x266366F1),
                                   borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: const Color(0x4D6366F1)),
+                                  border: Border.all(
+                                    color: const Color(0x4D6366F1),
+                                  ),
                                 ),
                                 child: Text(
-                                  t.settingsModal.sources.offline.titleCount(count: totalTitles),
-                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFFA5B4FC)),
+                                  t.settingsModal.sources.offline.titleCount(
+                                    count: totalTitles,
+                                  ),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFFA5B4FC),
+                                  ),
                                 ),
                               ),
                           ],
@@ -861,7 +964,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                         const SizedBox(height: 2),
                         Text(
                           t.settingsModal.sources.offline.subtitle,
-                          style: TextStyle(fontSize: 12, color: theme.textMuted),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: theme.textMuted,
+                          ),
                         ),
                       ],
                     ),
@@ -871,23 +977,41 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
 
               final isOfflineBusy = _offlineReindexing || _offlineLoading;
               final reindexButton = OutlinedButton.icon(
-                onPressed: isOfflineBusy ? null : () => _handleReindexOffline(t),
+                onPressed: isOfflineBusy
+                    ? null
+                    : () => _handleReindexOffline(t),
                 style: OutlinedButton.styleFrom(
                   backgroundColor: const Color(0x266366F1),
                   side: const BorderSide(color: Color(0x4D6366F1)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
                 ),
                 icon: isOfflineBusy
                     ? const SizedBox(
                         width: 14,
                         height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF818CF8)),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Color(0xFF818CF8),
+                        ),
                       )
-                    : const Icon(LucideIcons.refreshCw, size: 14, color: Color(0xFFA5B4FC)),
+                    : const Icon(
+                        LucideIcons.refreshCw,
+                        size: 14,
+                        color: Color(0xFFA5B4FC),
+                      ),
                 label: Text(
                   t.settingsModal.sources.offline.reindexBtn,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFC7D2FE)),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFFC7D2FE),
+                  ),
                 ),
               );
 
@@ -932,20 +1056,37 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                           children: [
                             Text(
                               t.settingsModal.sources.offline.offlineModeTitle,
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
                             ),
                             if (offlineState.isOffline) ...[
                               const SizedBox(width: 8),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
                                 decoration: BoxDecoration(
                                   color: const Color(0x26F59E0B),
                                   borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: const Color(0x4DF59E0B)),
+                                  border: Border.all(
+                                    color: const Color(0x4DF59E0B),
+                                  ),
                                 ),
                                 child: Text(
-                                  t.settingsModal.sources.offline.offlineModeActive,
-                                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFFFBBF24)),
+                                  t
+                                      .settingsModal
+                                      .sources
+                                      .offline
+                                      .offlineModeActive,
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFFFBBF24),
+                                  ),
                                 ),
                               ),
                             ],
@@ -954,7 +1095,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                         const SizedBox(height: 2),
                         Text(
                           t.settingsModal.sources.offline.offlineModeDesc,
-                          style: TextStyle(fontSize: 11, color: theme.textMuted),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: theme.textMuted,
+                          ),
                         ),
                       ],
                     ),
@@ -984,12 +1128,21 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(LucideIcons.triangleAlert, size: 16, color: Color(0xFFFBBF24)),
+                  const Icon(
+                    LucideIcons.triangleAlert,
+                    size: 16,
+                    color: Color(0xFFFBBF24),
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      t.settingsModal.sources.offline.pendingDumpsWarning(files: pendingDumps.join(', ')),
-                      style: const TextStyle(fontSize: 12, color: Color(0xFFFDE68A)),
+                      t.settingsModal.sources.offline.pendingDumpsWarning(
+                        files: pendingDumps.join(', '),
+                      ),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFFFDE68A),
+                      ),
                     ),
                   ),
                 ],
@@ -1051,7 +1204,11 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     );
   }
 
-  Widget _buildDatabaseCard(OfflineDatabaseStatusDto db, Translations t, TsundokuTheme theme) {
+  Widget _buildDatabaseCard(
+    OfflineDatabaseStatusDto db,
+    Translations t,
+    TsundokuTheme theme,
+  ) {
     final id = 'offline:${db.fileName}';
     final source = _sources.where((item) => item.id == id).firstOrNull;
     final isEnabled = _pendingEnabled[id] ?? source?.isEnabled;
@@ -1083,7 +1240,11 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                         db.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ],
@@ -1092,7 +1253,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
               _buildSwitch(
                 value: isEnabled ?? false,
                 activeColor: const Color(0xFF059669),
-                disabled: source == null || _pendingEnabled.isNotEmpty || _sourcesLoading,
+                disabled:
+                    source == null ||
+                    _pendingEnabled.isNotEmpty ||
+                    _sourcesLoading,
                 onChanged: (_) {
                   if (source != null) _handleToggleSource(source, t);
                 },
@@ -1102,13 +1266,22 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
           Row(
             children: [
               Text(
-                t.settingsModal.sources.offline.titleCount(count: db.totalTitles),
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Colors.white),
+                t.settingsModal.sources.offline.titleCount(
+                  count: db.totalTitles,
+                ),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.white,
+                ),
               ),
               const SizedBox(width: 6),
               Text('•', style: TextStyle(fontSize: 11, color: theme.textMuted)),
               const SizedBox(width: 6),
-              Text(_formatBytes(db.fileSizeBytes), style: TextStyle(fontSize: 11, color: theme.textMuted)),
+              Text(
+                _formatBytes(db.fileSizeBytes),
+                style: TextStyle(fontSize: 11, color: theme.textMuted),
+              ),
             ],
           ),
           Container(
@@ -1124,7 +1297,11 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                     db.fileName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 10, fontFamily: 'monospace', color: theme.textMuted),
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontFamily: 'monospace',
+                      color: theme.textMuted,
+                    ),
                   ),
                 ),
                 if (_deletingDump == db.fileName)
@@ -1138,7 +1315,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                     onTap: () => _handleDeleteDump(db, t),
                     borderRadius: BorderRadius.circular(6),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0x1AF43F5E),
                         borderRadius: BorderRadius.circular(6),
@@ -1146,16 +1326,24 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                       ),
                       child: Text(
                         t.settingsModal.sources.offline.deleteDumpBtn,
-                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFFFDA4AF)),
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFFFDA4AF),
+                        ),
                       ),
                     ),
                   )
                 else if (isEnabled == true && widget.onTestSearch != null)
                   InkWell(
-                    onTap: () => widget.onTestSearch!('offline:${db.fileName}', db.type),
+                    onTap: () =>
+                        widget.onTestSearch!('offline:${db.fileName}', db.type),
                     borderRadius: BorderRadius.circular(6),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0x266366F1),
                         borderRadius: BorderRadius.circular(6),
@@ -1163,7 +1351,11 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                       ),
                       child: Text(
                         '🔍 ${t.settingsModal.sources.offline.testSearchBtn}',
-                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFFC7D2FE)),
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFFC7D2FE),
+                        ),
                       ),
                     ),
                   ),
@@ -1179,13 +1371,20 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(message, style: const TextStyle(color: Color(0xFFFDA4AF), fontSize: 12)),
+        Text(
+          message,
+          style: const TextStyle(color: Color(0xFFFDA4AF), fontSize: 12),
+        ),
         TextButton(onPressed: retry, child: Text(t.common.retry)),
       ],
     );
   }
 
-  Widget _buildProxyBlock(Translations t, TsundokuTheme theme, bool proxyReady) {
+  Widget _buildProxyBlock(
+    Translations t,
+    TsundokuTheme theme,
+    bool proxyReady,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1215,10 +1414,20 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                     children: [
                       Text(
                         t.settingsModal.sources.proxy.title,
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
                       ),
                       if (_proxySettings?.enabled == true && proxyReady)
-                        TsundokuBadge(tone: BadgeTone.success, size: BadgeSize.sm, child: Text(t.settingsModal.sources.proxy.enabledLabel)),
+                        TsundokuBadge(
+                          tone: BadgeTone.success,
+                          size: BadgeSize.sm,
+                          child: Text(
+                            t.settingsModal.sources.proxy.enabledLabel,
+                          ),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 2),
@@ -1246,7 +1455,11 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
           const SizedBox(height: 16),
           Text(
             t.settingsModal.sources.proxy.urlLabel,
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.textSecondary),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: theme.textSecondary,
+            ),
           ),
           const SizedBox(height: 6),
           TsundokuTextField(
@@ -1264,7 +1477,11 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                   children: [
                     Text(
                       t.settingsModal.sources.proxy.usernameLabel,
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.textSecondary),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: theme.textSecondary,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     TsundokuTextField(
@@ -1281,14 +1498,19 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                   children: [
                     Text(
                       t.settingsModal.sources.proxy.passwordLabel,
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.textSecondary),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: theme.textSecondary,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     TsundokuTextField(
                       controller: _proxyPasswordController,
                       obscureText: true,
                       onChanged: (_) => _editProxy(password: true),
-                      placeholder: t.settingsModal.sources.proxy.passwordPlaceholder,
+                      placeholder:
+                          t.settingsModal.sources.proxy.passwordPlaceholder,
                     ),
                   ],
                 ),
@@ -1310,10 +1532,17 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               OutlinedButton.icon(
-                onPressed: _testingProxy || _savingProxy || !proxyReady ? null : () => _handleTestProxy(t),
+                onPressed: _testingProxy || _savingProxy || !proxyReady
+                    ? null
+                    : () => _handleTestProxy(t),
                 style: OutlinedButton.styleFrom(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
                 ),
                 icon: _testingProxy
                     ? const SizedBox(
@@ -1330,24 +1559,36 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                 ),
               ),
               ElevatedButton.icon(
-                onPressed: _proxyMutationBusy || !_hasProxyEdits ? null : () => _handleSaveProxy(t),
+                onPressed: _proxyMutationBusy || !_hasProxyEdits
+                    ? null
+                    : () => _handleSaveProxy(t),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: theme.accent,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
                 ),
                 icon: const Icon(LucideIcons.check, size: 13),
                 label: Text(
                   _savingProxy
                       ? t.settingsModal.sources.proxy.saving
                       : t.settingsModal.sources.proxy.saveButton,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
               if (_proxyTestResult != null)
                 TsundokuBadge(
-                  tone: _proxyTestResult!.success ? BadgeTone.success : BadgeTone.danger,
+                  tone: _proxyTestResult!.success
+                      ? BadgeTone.success
+                      : BadgeTone.danger,
                   size: BadgeSize.sm,
                   child: Text(
                     _proxyTestResult!.success
@@ -1369,20 +1610,25 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       spacing: 16,
       runSpacing: 12,
       children: [
-        if (!widget.embedded) Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              t.settingsModal.sources.title,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              t.settingsModal.sources.description,
-              style: TextStyle(fontSize: 12, color: theme.textMuted),
-            ),
-          ],
-        ),
+        if (!widget.embedded)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                t.settingsModal.sources.title,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                t.settingsModal.sources.description,
+                style: TextStyle(fontSize: 12, color: theme.textMuted),
+              ),
+            ],
+          ),
         Wrap(
           spacing: 12,
           runSpacing: 10,
@@ -1421,7 +1667,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                   height: 36,
                   value: _selectedTypeFilter,
                   options: [
-                    PopoverOption(value: 'all', label: t.settingsModal.sources.filterAll),
+                    PopoverOption(
+                      value: 'all',
+                      label: t.settingsModal.sources.filterAll,
+                    ),
                     PopoverOption(value: 'anime', label: t.navigation.anime),
                     PopoverOption(value: 'manga', label: t.types.manga),
                     PopoverOption(value: 'movie', label: t.types.movie),
@@ -1477,12 +1726,20 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                 color: const Color(0x268B5CF6),
                 borderRadius: BorderRadius.circular(24),
               ),
-              child: const Icon(LucideIcons.globe, size: 24, color: Color(0xFFC4B5FD)),
+              child: const Icon(
+                LucideIcons.globe,
+                size: 24,
+                color: Color(0xFFC4B5FD),
+              ),
             ),
             const SizedBox(height: 12),
             Text(
               t.settingsModal.sources.scraperEmptyTitle,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
             ),
             const SizedBox(height: 4),
             Text(
@@ -1522,7 +1779,9 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     final testRes = _testResults[source.id];
     final pendingProxy = _pendingProxied;
     final togglingProxy = pendingProxy?.id == source.id;
-    final isProxied = togglingProxy ? pendingProxy!.value : source.isProxied == true;
+    final isProxied = togglingProxy
+        ? pendingProxy!.value
+        : source.isProxied == true;
 
     return _HoverSurfaceCard(
       padding: const EdgeInsets.all(16),
@@ -1558,10 +1817,17 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                         ),
                         Text(
                           source.name,
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
                         ),
                         if (!source.isEnabled)
-                          TsundokuBadge(size: BadgeSize.sm, child: Text(t.settingsModal.sources.disabledBadge))
+                          TsundokuBadge(
+                            size: BadgeSize.sm,
+                            child: Text(t.settingsModal.sources.disabledBadge),
+                          )
                         else if (source.isScraper)
                           TsundokuBadge(
                             tone: BadgeTone.info,
@@ -1572,9 +1838,16 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                           TsundokuBadge(
                             tone: BadgeTone.info,
                             size: BadgeSize.sm,
-                            child: Text(t.settingsModal.sources.browserSession.socialLibTokenBadge),
+                            child: Text(
+                              t
+                                  .settingsModal
+                                  .sources
+                                  .browserSession
+                                  .socialLibTokenBadge,
+                            ),
                           )
-                        else if (source.optionalApiKey && !source.requiresApiKey)
+                        else if (source.optionalApiKey &&
+                            !source.requiresApiKey)
                           TsundokuBadge(
                             tone: BadgeTone.info,
                             size: BadgeSize.sm,
@@ -1582,7 +1855,9 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                           )
                         else if (source.requiresApiKey) ...[
                           TsundokuBadge(
-                            tone: source.hasKey ? BadgeTone.success : BadgeTone.warning,
+                            tone: source.hasKey
+                                ? BadgeTone.success
+                                : BadgeTone.warning,
                             size: BadgeSize.sm,
                             child: Text(
                               source.hasKey
@@ -1594,10 +1869,11 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                             TsundokuBadge(
                               tone: BadgeTone.success,
                               size: BadgeSize.sm,
-                              child: Text(t.settingsModal.sources.browserSession.active),
+                              child: Text(
+                                t.settingsModal.sources.browserSession.active,
+                              ),
                             ),
-                        ]
-                        else
+                        ] else
                           TsundokuBadge(
                             tone: BadgeTone.info,
                             size: BadgeSize.sm,
@@ -1616,14 +1892,21 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                       runSpacing: 4,
                       children: source.mediaTypes.map((mt) {
                         return Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: const Color(0x0FFFFFFF),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
                             _categoryLabel(mt, t),
-                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: theme.textMuted),
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w500,
+                              color: theme.textMuted,
+                            ),
                           ),
                         );
                       }).toList(),
@@ -1641,22 +1924,47 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                   if (source.id != 'offline') ...[
                     // Proxy toggle button
                     OutlinedButton.icon(
-                      onPressed: !proxyReady || _proxyMutationBusy ? null : () => _handleToggleSourceProxy(source, t),
+                      onPressed: !proxyReady || _proxyMutationBusy
+                          ? null
+                          : () => _handleToggleSourceProxy(source, t),
                       style: OutlinedButton.styleFrom(
-                        backgroundColor: isProxied ? const Color(0x26059669) : Colors.transparent,
-                        side: BorderSide(color: isProxied ? const Color(0x4D059669) : const Color(0x1AFFFFFF)),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        backgroundColor: isProxied
+                            ? const Color(0x26059669)
+                            : Colors.transparent,
+                        side: BorderSide(
+                          color: isProxied
+                              ? const Color(0x4D059669)
+                              : const Color(0x1AFFFFFF),
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
                       ),
                       icon: togglingProxy
-                          ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2))
-                          : Icon(LucideIcons.globe, size: 12, color: isProxied ? const Color(0xFF6EE7B7) : theme.textMuted),
+                          ? const SizedBox(
+                              width: 12,
+                              height: 12,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Icon(
+                              LucideIcons.globe,
+                              size: 12,
+                              color: isProxied
+                                  ? const Color(0xFF6EE7B7)
+                                  : theme.textMuted,
+                            ),
                       label: Text(
                         t.settingsModal.sources.proxy.perSourceToggle,
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: isProxied ? const Color(0xFF6EE7B7) : theme.textMuted,
+                          color: isProxied
+                              ? const Color(0xFF6EE7B7)
+                              : theme.textMuted,
                         ),
                       ),
                     ),
@@ -1664,16 +1972,29 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
 
                     // Test Connection button
                     OutlinedButton.icon(
-                      onPressed: isTesting ? null : () => _handleTestSource(source.id, t),
+                      onPressed: isTesting
+                          ? null
+                          : () => _handleTestSource(source.id, t),
                       style: OutlinedButton.styleFrom(
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
                       ),
                       icon: isTesting
-                          ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2))
+                          ? const SizedBox(
+                              width: 12,
+                              height: 12,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
                           : const Icon(LucideIcons.refreshCw, size: 12),
                       label: Text(
-                        isTesting ? t.settingsModal.sources.testing : t.settingsModal.sources.testConnection,
+                        isTesting
+                            ? t.settingsModal.sources.testing
+                            : t.settingsModal.sources.testConnection,
                         style: const TextStyle(fontSize: 11),
                       ),
                     ),
@@ -1699,7 +2020,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
               children: [
                 if (testRes.success)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0x26059669),
                       borderRadius: BorderRadius.circular(6),
@@ -1707,18 +2031,31 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(LucideIcons.check, size: 12, color: Color(0xFF34D399)),
+                        const Icon(
+                          LucideIcons.check,
+                          size: 12,
+                          color: Color(0xFF34D399),
+                        ),
                         const SizedBox(width: 4),
                         Text(
-                          t.settingsModal.sources.testSuccess(ms: testRes.latencyMs),
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFF34D399)),
+                          t.settingsModal.sources.testSuccess(
+                            ms: testRes.latencyMs,
+                          ),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF34D399),
+                          ),
                         ),
                       ],
                     ),
                   )
                 else
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0x26F43F5E),
                       borderRadius: BorderRadius.circular(6),
@@ -1726,11 +2063,21 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(LucideIcons.circleAlert, size: 12, color: Color(0xFFFB7185)),
+                        const Icon(
+                          LucideIcons.circleAlert,
+                          size: 12,
+                          color: Color(0xFFFB7185),
+                        ),
                         const SizedBox(width: 4),
                         Text(
-                          testRes.message.isNotEmpty ? testRes.message : t.settingsModal.sources.testFailed,
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFFFB7185)),
+                          testRes.message.isNotEmpty
+                              ? testRes.message
+                              : t.settingsModal.sources.testFailed,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFFFB7185),
+                          ),
                         ),
                       ],
                     ),
@@ -1767,10 +2114,27 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
               padding: const EdgeInsets.only(bottom: 8),
               child: Row(
                 children: [
-                  const Icon(LucideIcons.check, size: 12, color: Color(0xFF34D399)),
+                  const Icon(
+                    LucideIcons.check,
+                    size: 12,
+                    color: Color(0xFF34D399),
+                  ),
                   const SizedBox(width: 6),
-                  Text('${session.active}: ', style: const TextStyle(fontSize: 12, color: Color(0xFF34D399))),
-                  Text(source.maskedKey!, style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: Colors.white)),
+                  Text(
+                    '${session.active}: ',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF34D399),
+                    ),
+                  ),
+                  Text(
+                    source.maskedKey!,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontFamily: 'monospace',
+                      color: Colors.white,
+                    ),
+                  ),
                 ],
               ),
             )
@@ -1784,24 +2148,45 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
             ),
           Row(
             children: [
-              if (isLocalServer) OutlinedButton.icon(
-                onPressed: _detectingSocialLib || _detectingSimkl || _savingKey == source.id
-                    ? null
-                    : () => _detectBrowserSession(source.id, t),
-                style: OutlinedButton.styleFrom(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              if (isLocalServer)
+                OutlinedButton.icon(
+                  onPressed:
+                      _detectingSocialLib ||
+                          _detectingSimkl ||
+                          _savingKey == source.id
+                      ? null
+                      : () => _detectBrowserSession(source.id, t),
+                  style: OutlinedButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                  ),
+                  icon: _detectingSocialLib
+                      ? const SizedBox(
+                          width: 13,
+                          height: 13,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(LucideIcons.refreshCw, size: 13),
+                  label: Text(
+                    session.detect,
+                    style: const TextStyle(fontSize: 12),
+                  ),
                 ),
-                icon: _detectingSocialLib
-                    ? const SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(LucideIcons.refreshCw, size: 13),
-                label: Text(session.detect, style: const TextStyle(fontSize: 12)),
-              ),
               if (isLocalServer) const SizedBox(width: 8),
               TextButton.icon(
-                onPressed: () => setState(() => _showSocialLibManualToken = !_showSocialLibManualToken),
+                onPressed: () => setState(
+                  () => _showSocialLibManualToken = !_showSocialLibManualToken,
+                ),
                 icon: const Icon(LucideIcons.key, size: 13),
-                label: Text(session.manualInput, style: const TextStyle(fontSize: 12)),
+                label: Text(
+                  session.manualInput,
+                  style: const TextStyle(fontSize: 12),
+                ),
               ),
             ],
           ),
@@ -1822,10 +2207,27 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
               padding: const EdgeInsets.only(bottom: 8),
               child: Row(
                 children: [
-                  const Icon(LucideIcons.check, size: 12, color: Color(0xFF34D399)),
+                  const Icon(
+                    LucideIcons.check,
+                    size: 12,
+                    color: Color(0xFF34D399),
+                  ),
                   const SizedBox(width: 6),
-                  Text('${session.activeFor(source: 'Simkl')} ', style: const TextStyle(fontSize: 12, color: Color(0xFF34D399))),
-                  Text(source.maskedSession!, style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: Colors.white)),
+                  Text(
+                    '${session.activeFor(source: 'Simkl')} ',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF34D399),
+                    ),
+                  ),
+                  Text(
+                    source.maskedSession!,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontFamily: 'monospace',
+                      color: Colors.white,
+                    ),
+                  ),
                 ],
               ),
             )
@@ -1839,22 +2241,32 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
             ),
           Row(
             children: [
-              if (isLocalServer) OutlinedButton.icon(
-                onPressed: _detectingSocialLib || _detectingSimkl
-                    ? null
-                    : () => _detectBrowserSession(source.id, t),
-                style: OutlinedButton.styleFrom(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              if (isLocalServer)
+                OutlinedButton.icon(
+                  onPressed: _detectingSocialLib || _detectingSimkl
+                      ? null
+                      : () => _detectBrowserSession(source.id, t),
+                  style: OutlinedButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                  ),
+                  icon: _detectingSimkl
+                      ? const SizedBox(
+                          width: 13,
+                          height: 13,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(LucideIcons.refreshCw, size: 13),
+                  label: Text(
+                    source.hasSession ? session.refresh : session.detect,
+                    style: const TextStyle(fontSize: 12),
+                  ),
                 ),
-                icon: _detectingSimkl
-                    ? const SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(LucideIcons.refreshCw, size: 13),
-                label: Text(
-                  source.hasSession ? session.refresh : session.detect,
-                  style: const TextStyle(fontSize: 12),
-                ),
-              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -1884,8 +2296,18 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         if (source.hasKey && source.maskedKey != null) ...[
           Row(
             children: [
-              Text(t.settingsModal.sources.currentKeyColon, style: TextStyle(fontSize: 11, color: theme.textMuted)),
-              Text(source.maskedKey!, style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: Colors.white)),
+              Text(
+                t.settingsModal.sources.currentKeyColon,
+                style: TextStyle(fontSize: 11, color: theme.textMuted),
+              ),
+              Text(
+                source.maskedKey!,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontFamily: 'monospace',
+                  color: Colors.white,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 6),
@@ -1896,38 +2318,62 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
               child: TsundokuTextField(
                 controller: controller,
                 obscureText: !showKey,
-                placeholder: customPlaceholder ??
+                placeholder:
+                    customPlaceholder ??
                     (source.hasKey
                         ? t.settingsModal.sources.replaceKeyPlaceholder
                         : t.settingsModal.sources.inputPlaceholder),
                 suffix: IconButton(
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                  constraints: const BoxConstraints(
+                    minWidth: 24,
+                    minHeight: 24,
+                  ),
                   style: IconButton.styleFrom(
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  icon: Icon(showKey ? LucideIcons.eyeOff : LucideIcons.eye, size: 14),
-                  onPressed: () => setState(() => _showKeys[source.id] = !showKey),
+                  icon: Icon(
+                    showKey ? LucideIcons.eyeOff : LucideIcons.eye,
+                    size: 14,
+                  ),
+                  onPressed: () =>
+                      setState(() => _showKeys[source.id] = !showKey),
                 ),
               ),
             ),
             const SizedBox(width: 8),
             ElevatedButton.icon(
-              onPressed: _savingKey.isNotEmpty || (source.id == 'sociallib' && _detectingSocialLib)
+              onPressed:
+                  _savingKey.isNotEmpty ||
+                      (source.id == 'sociallib' && _detectingSocialLib)
                   ? null
                   : () => _handleSaveKey(source.id, t),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0x266366F1),
                 foregroundColor: const Color(0xFFC7D2FE),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
               ),
               icon: isSaving
-                  ? const SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 2))
+                  ? const SizedBox(
+                      width: 13,
+                      height: 13,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                   : const Icon(LucideIcons.shieldCheck, size: 13),
               label: Text(
-                isSaving ? t.settingsModal.sources.savingKey : t.settingsModal.sources.saveKey,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                isSaving
+                    ? t.settingsModal.sources.savingKey
+                    : t.settingsModal.sources.saveKey,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ],
@@ -1935,12 +2381,18 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         if (successMsg != null)
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text(successMsg, style: const TextStyle(fontSize: 11, color: Color(0xFF34D399))),
+            child: Text(
+              successMsg,
+              style: const TextStyle(fontSize: 11, color: Color(0xFF34D399)),
+            ),
           ),
         if (errorMsg != null)
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text(errorMsg, style: const TextStyle(fontSize: 11, color: Color(0xFFFDA4AF))),
+            child: Text(
+              errorMsg,
+              style: const TextStyle(fontSize: 11, color: Color(0xFFFDA4AF)),
+            ),
           ),
       ],
     );
@@ -1969,7 +2421,9 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
               borderRadius: BorderRadius.circular(12),
               color: value ? activeColor : const Color(0x1AFFFFFF),
               border: Border.all(
-                color: value ? activeColor.withAlpha(200) : const Color(0x1AFFFFFF),
+                color: value
+                    ? activeColor.withAlpha(200)
+                    : const Color(0x1AFFFFFF),
               ),
             ),
             alignment: value ? Alignment.centerRight : Alignment.centerLeft,

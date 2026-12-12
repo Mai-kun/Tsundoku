@@ -17,10 +17,10 @@ void main() {
     }
 
     // 1. Search Naruto (type=anime)
-    final searchRes = await dio.get('/api/external/search', queryParameters: {
-      'type': 'anime',
-      'query': 'Naruto',
-    });
+    final searchRes = await dio.get(
+      '/api/external/search',
+      queryParameters: {'type': 'anime', 'query': 'Naruto'},
+    );
     expect(searchRes.statusCode, 200);
     final results = (searchRes.data as List<dynamic>).take(5).toList();
     expect(results.length, 5);
@@ -45,11 +45,10 @@ void main() {
     }
 
     // 3. External details for Naruto
-    final detailsRes = await dio.get('/api/external/details', queryParameters: {
-      'type': 'anime',
-      'id': '20',
-      'title': 'Naruto',
-    });
+    final detailsRes = await dio.get(
+      '/api/external/details',
+      queryParameters: {'type': 'anime', 'id': '20', 'title': 'Naruto'},
+    );
     expect(detailsRes.statusCode, 200);
     final detailCover = detailsRes.data['coverUrl'] as String?;
     expect(detailCover, isNotNull);

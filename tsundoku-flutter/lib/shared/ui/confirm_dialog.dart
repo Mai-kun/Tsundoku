@@ -20,8 +20,10 @@ enum ConfirmDecision { confirmed, cancelled }
 @immutable
 class ConfirmMemoryEntry {
   final ConfirmDecision decision;
+
   /// "forever" | "hour".
   final String scope;
+
   /// Present for the hourly scope only; stale once `DateTime.now()` passes it.
   final int? expiresAt;
 
@@ -34,7 +36,9 @@ class ConfirmMemoryEntry {
   factory ConfirmMemoryEntry.fromJson(Object? raw) {
     if (raw is! Map<String, dynamic>) {
       return const ConfirmMemoryEntry(
-          decision: ConfirmDecision.cancelled, scope: 'forever');
+        decision: ConfirmDecision.cancelled,
+        scope: 'forever',
+      );
     }
     final decision = raw['decision'] == 'confirmed'
         ? ConfirmDecision.confirmed
@@ -48,10 +52,12 @@ class ConfirmMemoryEntry {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'decision': decision == ConfirmDecision.confirmed ? 'confirmed' : 'cancelled',
-        'scope': scope,
-        if (expiresAt != null) 'expiresAt': expiresAt,
-      };
+    'decision': decision == ConfirmDecision.confirmed
+        ? 'confirmed'
+        : 'cancelled',
+    'scope': scope,
+    if (expiresAt != null) 'expiresAt': expiresAt,
+  };
 }
 
 class ConfirmRequest {
@@ -101,8 +107,7 @@ class ConfirmDialogState {
 
 class ConfirmDialogController extends Notifier<ConfirmDialogState> {
   @override
-  ConfirmDialogState build() =>
-      const ConfirmDialogState();
+  ConfirmDialogState build() => const ConfirmDialogState();
 
   Future<SharedPreferences> _prefs() => SharedPreferences.getInstance();
 
@@ -122,9 +127,9 @@ class ConfirmDialogController extends Notifier<ConfirmDialogState> {
     try {
       final prefs = await _prefs();
       await prefs.setString(
-          _memoryKey,
-          jsonEncode(memory
-              .map((k, v) => MapEntry(k, v.toJson()))));
+        _memoryKey,
+        jsonEncode(memory.map((k, v) => MapEntry(k, v.toJson()))),
+      );
     } catch (_) {
       // Storage full / disabled: the dialog simply asks again next time.
     }
@@ -137,7 +142,8 @@ class ConfirmDialogController extends Notifier<ConfirmDialogState> {
       final memory = await _readMemory();
       final entry = memory[options.key];
       if (entry != null) {
-        final expired = entry.scope == 'hour' &&
+        final expired =
+            entry.scope == 'hour' &&
             (entry.expiresAt ?? 0) <= DateTime.now().millisecondsSinceEpoch;
         if (!expired) {
           return entry.decision == ConfirmDecision.confirmed;
@@ -151,8 +157,7 @@ class ConfirmDialogController extends Notifier<ConfirmDialogState> {
     // live one.
     final completer = Completer<bool>();
     state = ConfirmDialogState(
-      current: PendingConfirm(
-          request: options, resolve: completer.complete),
+      current: PendingConfirm(request: options, resolve: completer.complete),
       memoryVersion: state.memoryVersion,
     );
     return completer.future;
@@ -167,19 +172,18 @@ class ConfirmDialogController extends Notifier<ConfirmDialogState> {
 
     if (pending.request.allowRemember && remember != ConfirmRemember.none) {
       final memory = await _readMemory();
-      final decision =
-          confirmed ? ConfirmDecision.confirmed : ConfirmDecision.cancelled;
+      final decision = confirmed
+          ? ConfirmDecision.confirmed
+          : ConfirmDecision.cancelled;
       memory[pending.request.key] = remember == ConfirmRemember.forever
           ? ConfirmMemoryEntry(decision: decision, scope: 'forever')
           : ConfirmMemoryEntry(
               decision: decision,
               scope: 'hour',
-              expiresAt:
-                  DateTime.now().add(_hour).millisecondsSinceEpoch,
+              expiresAt: DateTime.now().add(_hour).millisecondsSinceEpoch,
             );
       await _writeMemory(memory);
-      state = ConfirmDialogState(
-          memoryVersion: state.memoryVersion + 1);
+      state = ConfirmDialogState(memoryVersion: state.memoryVersion + 1);
     }
     pending.resolve(confirmed);
   }
@@ -198,8 +202,7 @@ class ConfirmDialogController extends Notifier<ConfirmDialogState> {
     final count = memory.length;
     if (count > 0) {
       await _writeMemory({});
-      state = ConfirmDialogState(
-          memoryVersion: state.memoryVersion + 1);
+      state = ConfirmDialogState(memoryVersion: state.memoryVersion + 1);
     }
     return count;
   }
@@ -210,8 +213,9 @@ class ConfirmDialogController extends Notifier<ConfirmDialogState> {
     final memory = await _readMemory();
     final now = DateTime.now().millisecondsSinceEpoch;
     return memory.values
-        .where((entry) =>
-            entry.scope == 'forever' || (entry.expiresAt ?? 0) > now)
+        .where(
+          (entry) => entry.scope == 'forever' || (entry.expiresAt ?? 0) > now,
+        )
         .length;
   }
 }
@@ -219,7 +223,8 @@ class ConfirmDialogController extends Notifier<ConfirmDialogState> {
 /// `export const confirmDialog = new ConfirmDialogStore();`
 final confirmDialogProvider =
     NotifierProvider<ConfirmDialogController, ConfirmDialogState>(
-        ConfirmDialogController.new);
+      ConfirmDialogController.new,
+    );
 
 /// Returns the confirmation result. A widget passes its ref when requesting
 /// confirmation.

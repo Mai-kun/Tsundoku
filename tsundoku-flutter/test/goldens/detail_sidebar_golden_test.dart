@@ -13,21 +13,23 @@ import 'package:tsundoku_flutter/widgets/media-detail/detail_sidebar.dart';
 class StubAdapter implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     return ResponseBody.fromString(
-        jsonEncode(<String, Object?>{
-          'id': 'm1',
-          'type': 'manga',
-          'title': 'Frieren',
-          'status': 1,
-          'createdAt': '2024-01-01T00:00:00Z',
-        }),
-        200,
-        headers: {
-          Headers.contentTypeHeader: ['application/json'],
-        });
+      jsonEncode(<String, Object?>{
+        'id': 'm1',
+        'type': 'manga',
+        'title': 'Frieren',
+        'status': 1,
+        'createdAt': '2024-01-01T00:00:00Z',
+      }),
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
   }
 
   @override
@@ -62,52 +64,54 @@ void main() {
       'detailedScoreJson': jsonEncode(<String, int>{'story': 8, 'visuals': 6}),
     });
 
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: SingleChildScrollView(
-            child: DetailSidebar(
-              media: media,
-              statusOptions: const [
-                MediaStatus.planned,
-                MediaStatus.inProgress,
-                MediaStatus.completed,
-                MediaStatus.dropped,
-              ],
-              statusBusy: false,
-              onChangeStatus: (_) async {},
-              statusError: null,
-              scoreValue: 7,
-              ratingOpen: false,
-              onRatingOpen: () {},
-              onRatingClose: () {},
-              onRatingHide: () {},
-              onSetScore: (_) async {},
-              onClearScore: () {},
-              formatDate: (v) => v ?? '—',
-              watchedOnInput: '2024-01-05',
-              onWatchedOnInput: (_) {},
-              onWatchedOnDirty: () {},
-              onSaveWatchedOn: () async {},
-              onSelectPlatform: (_) async {},
-              refreshBusy: false,
-              refreshError: null,
-              onRefreshMetadata: () async {},
-              fillMissingBusy: false,
-              onFillMissing: () {},
-              onRelink: () {},
-              onStartEdit: () {},
-              deleteBusy: false,
-              deleteError: null,
-              onDelete: () async {},
-              specRows: const [],
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: SingleChildScrollView(
+              child: DetailSidebar(
+                media: media,
+                statusOptions: const [
+                  MediaStatus.planned,
+                  MediaStatus.inProgress,
+                  MediaStatus.completed,
+                  MediaStatus.dropped,
+                ],
+                statusBusy: false,
+                onChangeStatus: (_) async {},
+                statusError: null,
+                scoreValue: 7,
+                ratingOpen: false,
+                onRatingOpen: () {},
+                onRatingClose: () {},
+                onRatingHide: () {},
+                onSetScore: (_) async {},
+                onClearScore: () {},
+                formatDate: (v) => v ?? '—',
+                watchedOnInput: '2024-01-05',
+                onWatchedOnInput: (_) {},
+                onWatchedOnDirty: () {},
+                onSaveWatchedOn: () async {},
+                onSelectPlatform: (_) async {},
+                refreshBusy: false,
+                refreshError: null,
+                onRefreshMetadata: () async {},
+                fillMissingBusy: false,
+                onFillMissing: () {},
+                onRelink: () {},
+                onStartEdit: () {},
+                deleteBusy: false,
+                deleteError: null,
+                onDelete: () async {},
+                specRows: const [],
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }

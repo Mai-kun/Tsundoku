@@ -13,7 +13,8 @@ int getDaysInactive({
   final rawDate = lastActivityAt ?? startedAt ?? createdAt;
   if (rawDate == null || rawDate.isEmpty) return 0;
   final diffMs =
-      DateTime.now().millisecondsSinceEpoch - DateTime.parse(rawDate).millisecondsSinceEpoch;
+      DateTime.now().millisecondsSinceEpoch -
+      DateTime.parse(rawDate).millisecondsSinceEpoch;
   final days = diffMs ~/ (1000 * 60 * 60 * 24);
   return days < 0 ? 0 : days;
 }

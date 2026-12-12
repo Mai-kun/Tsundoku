@@ -7,7 +7,6 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 
-
 class HoldToDeleteOptions {
   /// Hold duration in ms (default 1000).
   final int? durationMs;
@@ -150,12 +149,14 @@ class HoldToDeleteController {
   void _showHint() {
     _clearHint(notify: false);
     hintVisible = true;
-    _hintTimer = Timer(Duration(milliseconds: options.hintMs ?? _defaultHintMs),
-        () {
-      hintVisible = false;
-      _hintTimer = null;
-      _notifier.notify();
-    });
+    _hintTimer = Timer(
+      Duration(milliseconds: options.hintMs ?? _defaultHintMs),
+      () {
+        hintVisible = false;
+        _hintTimer = null;
+        _notifier.notify();
+      },
+    );
   }
 
   void _clearHint({bool notify = true}) {
@@ -168,11 +169,9 @@ class HoldToDeleteController {
     if (changed && notify) _notifier.notify();
   }
 
-  double _duration() =>
-      (options.durationMs ?? _defaultDurationMs).toDouble();
+  double _duration() => (options.durationMs ?? _defaultDurationMs).toDouble();
 
-  double _rollback() =>
-      (options.rollbackMs ?? _defaultRollbackMs).toDouble();
+  double _rollback() => (options.rollbackMs ?? _defaultRollbackMs).toDouble();
 }
 
 double _min(double a, double b) => a < b ? a : b;

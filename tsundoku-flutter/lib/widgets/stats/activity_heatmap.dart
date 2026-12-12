@@ -58,10 +58,7 @@ class ActivityHeatmap extends ConsumerWidget {
     }
     // Offset the first week to start on Monday.
     final mondayOffset = (days.first.date!.weekday % 7 + 6) % 7;
-    return [
-      ...List.filled(mondayOffset, _Cell.empty),
-      ...days,
-    ];
+    return [...List.filled(mondayOffset, _Cell.empty), ...days];
   }
 
   String _formatDate(DateTime date, Locale locale) {
@@ -81,8 +78,9 @@ class ActivityHeatmap extends ConsumerWidget {
     final locale = ref.watch(i18nProvider);
     final th = TsundokuTheme.of(context);
     final cells = _cells(today ?? DateTime.now());
-    final totalActivity =
-        dailyActivity.values.fold<num>(0, (s, c) => s + c).round();
+    final totalActivity = dailyActivity.values
+        .fold<num>(0, (s, c) => s + c)
+        .round();
     final totalLabel = t.stats.heatmapTotal(count: totalActivity);
 
     return Container(
@@ -119,69 +117,79 @@ class ActivityHeatmap extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 16), // mb-4
-          LayoutBuilder(builder: (context, constraints) {
-            final available = constraints.maxWidth.isFinite
-                ? constraints.maxWidth
-                : _minGridWidth;
-            final gridWidth = available < _minGridWidth
-                ? _minGridWidth
-                : available;
-            final cellSize = (gridWidth - 52 * _gap) / 53;
-            final grid = RepaintBoundary(
-              child: Row(
-                children: [
-                  for (var w = 0; w < 53; w++)
-                    Padding(
-                      padding: EdgeInsets.only(left: w == 0 ? 0 : _gap),
-                      child: Column(
-                        children: [
-                          for (var d = 0; d < 7; d++)
-                            Builder(builder: (context) {
-                              if (w * 7 + d >= cells.length) {
-                                return SizedBox(
-                                  width: cellSize,
-                                  height: cellSize,
-                                );
-                              }
-                              final cell = cells[w * 7 + d];
-                              if (cell.date == null) {
-                                return SizedBox(
-                                  width: cellSize,
-                                  height: cellSize,
-                                );
-                              }
-                              return Tooltip(
-                                message: t.stats.heatmapTooltip(date: _formatDate(cell.date!, locale), count: cell.count.round()),
-                                child: Container(
-                                  margin:
-                                      const EdgeInsets.all(2), // m-0.5
-                                  width: cellSize - 4,
-                                  height: cellSize - 4,
-                                  decoration: BoxDecoration(
-                                    borderRadius:
-                                        BorderRadius.circular(2),
-                                    color: _intensity(
-                                        cell.count, th.accentBright),
-                                  ),
-                                ),
-                              );
-                            }),
-                        ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final available = constraints.maxWidth.isFinite
+                  ? constraints.maxWidth
+                  : _minGridWidth;
+              final gridWidth = available < _minGridWidth
+                  ? _minGridWidth
+                  : available;
+              final cellSize = (gridWidth - 52 * _gap) / 53;
+              final grid = RepaintBoundary(
+                child: Row(
+                  children: [
+                    for (var w = 0; w < 53; w++)
+                      Padding(
+                        padding: EdgeInsets.only(left: w == 0 ? 0 : _gap),
+                        child: Column(
+                          children: [
+                            for (var d = 0; d < 7; d++)
+                              Builder(
+                                builder: (context) {
+                                  if (w * 7 + d >= cells.length) {
+                                    return SizedBox(
+                                      width: cellSize,
+                                      height: cellSize,
+                                    );
+                                  }
+                                  final cell = cells[w * 7 + d];
+                                  if (cell.date == null) {
+                                    return SizedBox(
+                                      width: cellSize,
+                                      height: cellSize,
+                                    );
+                                  }
+                                  return Tooltip(
+                                    message: t.stats.heatmapTooltip(
+                                      date: _formatDate(cell.date!, locale),
+                                      count: cell.count.round(),
+                                    ),
+                                    child: Container(
+                                      margin: const EdgeInsets.all(2), // m-0.5
+                                      width: cellSize - 4,
+                                      height: cellSize - 4,
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(2),
+                                        color: _intensity(
+                                          cell.count,
+                                          th.accentBright,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
-                ],
-              ),
-            );
-            if (available < _minGridWidth) {
-              // overflow-x-auto.
-              return SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: SizedBox(
-                    width: _minGridWidth, height: 7 * cellSize, child: grid),
+                  ],
+                ),
               );
-            }
-            return SizedBox(height: 7 * cellSize, child: grid);
-          }),
+              if (available < _minGridWidth) {
+                // overflow-x-auto.
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: _minGridWidth,
+                    height: 7 * cellSize,
+                    child: grid,
+                  ),
+                );
+              }
+              return SizedBox(height: 7 * cellSize, child: grid);
+            },
+          ),
           const SizedBox(height: 8), // mt-2
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
@@ -198,8 +206,12 @@ class ActivityHeatmap extends ConsumerWidget {
                   const SizedBox(width: 6), // gap-1.5
                   for (final color in [
                     Colors.white.withAlpha(10), // bg-white/[0.04]
-                    th.accentBright.withAlpha((255 * 0.35).round()), // bg-accent-bright/35
-                    th.accentBright.withAlpha((255 * 0.65).round()), // bg-accent-bright/65
+                    th.accentBright.withAlpha(
+                      (255 * 0.35).round(),
+                    ), // bg-accent-bright/35
+                    th.accentBright.withAlpha(
+                      (255 * 0.65).round(),
+                    ), // bg-accent-bright/65
                     th.accentBright, // bg-accent-bright
                     const Color(0xFF818CF8), // bg-[#818cf8]
                   ]) ...[

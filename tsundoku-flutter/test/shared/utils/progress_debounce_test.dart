@@ -102,8 +102,9 @@ void main() {
       debouncer.flush();
       async.flushMicrotasks();
       async.flushMicrotasks();
-      expect(sends, {'m1': 10},
-          reason: 'flush немедленно отправляет отложенное значение');
+      expect(sends, {
+        'm1': 10,
+      }, reason: 'flush немедленно отправляет отложенное значение');
     });
   });
 
@@ -144,8 +145,11 @@ void main() {
       debouncer.schedule('m1', 9);
       debouncer.cancel();
       async.elapse(const Duration(seconds: 5));
-      expect(sends, isEmpty,
-          reason: 'undo-действие не должно гонять pending PUT');
+      expect(
+        sends,
+        isEmpty,
+        reason: 'undo-действие не должно гонять pending PUT',
+      );
     });
   });
 
@@ -167,13 +171,14 @@ void main() {
           ),
         );
 
-      debouncer.schedule('m1', 4);
-      async.elapse(const Duration(seconds: 3));
-      expect(attempts, 1);
-      expect(caught, isA<StateError>());
-      expect(committed, isEmpty);
-    });
-  });
+        debouncer.schedule('m1', 4);
+        async.elapse(const Duration(seconds: 3));
+        expect(attempts, 1);
+        expect(caught, isA<StateError>());
+        expect(committed, isEmpty);
+      });
+    },
+  );
 
   test('sending-флаг: повторный flush не дублирует отправку', () {
     fakeAsync((async) {
@@ -195,8 +200,9 @@ void main() {
       debouncer.flush();
       async.flushMicrotasks();
       async.flushMicrotasks();
-      expect(sends, {'m1': 2},
-          reason: 'ровно одна отправка: второй flush не дублирует');
+      expect(sends, {
+        'm1': 2,
+      }, reason: 'ровно одна отправка: второй flush не дублирует');
     });
   });
 

@@ -27,13 +27,14 @@ class _MovieCardState extends ConsumerState<MovieCard> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_status != null) return;
-    _status = createCardStatus(CardStatusOptions(
-      getItem: () => widget.props.item,
-      getOnStatusChange: () => widget.props.onStatusChange,
-      getOnProgressCommitted: () =>
-          widget.props.onProgressCommitted ?? () {},
-      ref: ProviderScope.containerOf(context),
-    ));
+    _status = createCardStatus(
+      CardStatusOptions(
+        getItem: () => widget.props.item,
+        getOnStatusChange: () => widget.props.onStatusChange,
+        getOnProgressCommitted: () => widget.props.onProgressCommitted ?? () {},
+        ref: ProviderScope.containerOf(context),
+      ),
+    );
   }
 
   @override
@@ -44,8 +45,7 @@ class _MovieCardState extends ConsumerState<MovieCard> {
     /* A film has no episode/page counter: watched is a single 0/1 toggle. */
     final watched = item.status == MediaStatus.completed;
 
-    Future<void> changeStatus(MediaStatus next) =>
-        _status!.changeStatus(next);
+    Future<void> changeStatus(MediaStatus next) => _status!.changeStatus(next);
 
     void toggleWatched(int delta) {
       if ((delta > 0) == watched) return;
@@ -56,11 +56,11 @@ class _MovieCardState extends ConsumerState<MovieCard> {
       props: widget.props,
       hoverBuilder: widget.props.showProgress
           ? () => CardProgressControls(
-                text: watched ? '1 / 1' : '0 / 1',
-                onStep: toggleWatched,
-                decrementDisabled: !watched,
-                incrementDisabled: watched,
-              )
+              text: watched ? '1 / 1' : '0 / 1',
+              onStep: toggleWatched,
+              decrementDisabled: !watched,
+              incrementDisabled: watched,
+            )
           : null,
       children: CardTitleBlock(
         title: item.title,

@@ -17,6 +17,7 @@ class MenuItem {
   final String id;
   final String? label;
   final String? icon;
+
   /// `"default" | "separator" | "danger" | "choice"`.
   final String kind;
   final bool disabled;
@@ -24,6 +25,7 @@ class MenuItem {
   final void Function()? action;
   final List<MenuItem>? children;
   final String? mediaId;
+
   /// Requires a 1-second hold instead of a click; the menu stays open until it
   /// completes.
   final bool holdToDelete;
@@ -41,8 +43,7 @@ class MenuItem {
     this.holdToDelete = false,
   });
 
-  const MenuItem.separator()
-      : this(id: 'sep', kind: 'separator');
+  const MenuItem.separator() : this(id: 'sep', kind: 'separator');
 }
 
 @immutable
@@ -87,7 +88,8 @@ class ContextMenuController extends Notifier<ContextMenuState> {
 /// `export const contextMenuStore = createContextMenuStore();`
 final contextMenuStoreProvider =
     NotifierProvider<ContextMenuController, ContextMenuState>(
-        ContextMenuController.new);
+      ContextMenuController.new,
+    );
 
 /// Opens the context menu at the given coordinates through the widget's ref.
 void openContextMenu(WidgetRef ref, double x, double y, List<MenuItem> items) {
@@ -96,11 +98,7 @@ void openContextMenu(WidgetRef ref, double x, double y, List<MenuItem> items) {
 
 /// Opens the global app context menu, prepending link actions when
 /// [targetUrl] is provided.
-void openAppContextMenu(
-  WidgetRef ref,
-  Offset position, {
-  String? targetUrl,
-}) {
+void openAppContextMenu(WidgetRef ref, Offset position, {String? targetUrl}) {
   final controller = ref.read(contextMenuStoreProvider.notifier);
   final appItems = controller.buildAppMenuItems();
   final trimmedUrl = targetUrl?.trim();
@@ -144,11 +142,7 @@ class LinkContextArea extends ConsumerWidget {
   final String? url;
   final Widget child;
 
-  const LinkContextArea({
-    super.key,
-    required this.url,
-    required this.child,
-  });
+  const LinkContextArea({super.key, required this.url, required this.child});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -178,7 +172,8 @@ class ActiveListPickerMediaIdController extends Notifier<String?> {
 
 final activeListPickerMediaIdProvider =
     NotifierProvider<ActiveListPickerMediaIdController, String?>(
-        ActiveListPickerMediaIdController.new);
+      ActiveListPickerMediaIdController.new,
+    );
 
 void openListPicker(WidgetRef ref, String mediaId) {
   ref.read(activeListPickerMediaIdProvider.notifier).set(mediaId);

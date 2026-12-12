@@ -134,9 +134,7 @@ class OverviewTab extends ConsumerWidget {
         return (
           name: media.author!.trim(),
           role: CreatorRole.author,
-          label: typeWire == 'manga'
-              ? t.creator.mangaka
-              : t.creator.author,
+          label: typeWire == 'manga' ? t.creator.mangaka : t.creator.author,
         );
       }
     } else if (typeWire == 'game' &&
@@ -152,9 +150,9 @@ class OverviewTab extends ConsumerWidget {
 
   String get _categoryKey =>
       (media.type == MediaType.tvshow || media.type == MediaType.movie) &&
-              (media.isAnime ?? false)
-          ? 'anime'
-          : media.type.wire;
+          (media.isAnime ?? false)
+      ? 'anime'
+      : media.type.wire;
 
   String get _linkedSourcesType {
     // Register anime under its own source category so anime links do not use the manga route.
@@ -196,11 +194,12 @@ class OverviewTab extends ConsumerWidget {
     final isManga = media.type == MediaType.manga;
     final isMovie = media.type == MediaType.movie;
     final isTvShow = media.type == MediaType.tvshow;
-    final hasQuotes =
-        media.quotesJson != null && media.quotesJson != '[]';
-    final showQuotes = isBook || isManga || hasQuotes || ref.watch(
-      uiSettingsProvider.select((s) => s.quotesNotesSideBySide),
-    );
+    final hasQuotes = media.quotesJson != null && media.quotesJson != '[]';
+    final showQuotes =
+        isBook ||
+        isManga ||
+        hasQuotes ||
+        ref.watch(uiSettingsProvider.select((s) => s.quotesNotesSideBySide));
     final creator = _creator(t);
     final staff = media.staff ?? const <StaffMember>[];
     final statusLabel = _statusLabel(t);
@@ -294,7 +293,11 @@ class OverviewTab extends ConsumerWidget {
           border: Border.all(color: Colors.white.withAlpha(15)),
           color: th.bgSurface, // panel-line
           boxShadow: const [
-            BoxShadow(color: Color(0x0D000000), offset: Offset(0, 1), blurRadius: 2),
+            BoxShadow(
+              color: Color(0x0D000000),
+              offset: Offset(0, 1),
+              blurRadius: 2,
+            ),
           ],
         ),
         child: Column(
@@ -348,7 +351,11 @@ class OverviewTab extends ConsumerWidget {
           border: Border.all(color: Colors.white.withAlpha(15)),
           color: th.bgSurface,
           boxShadow: const [
-            BoxShadow(color: Color(0x0D000000), offset: Offset(0, 1), blurRadius: 2),
+            BoxShadow(
+              color: Color(0x0D000000),
+              offset: Offset(0, 1),
+              blurRadius: 2,
+            ),
           ],
         ),
         child: Row(
@@ -389,7 +396,9 @@ class OverviewTab extends ConsumerWidget {
       records,
       if (media.trailerVideoId != null && media.trailerVideoId!.isNotEmpty)
         TrailerSection(
-            trailerVideoId: media.trailerVideoId, title: media.title),
+          trailerVideoId: media.trailerVideoId,
+          title: media.title,
+        ),
       MediaFilesSection(
         mediaId: media.id,
         attachments: media.attachments ?? const <MediaAttachment>[],
@@ -454,7 +463,9 @@ class OverviewTab extends ConsumerWidget {
       creatorBlock(),
       if (media.trailerVideoId != null && media.trailerVideoId!.isNotEmpty)
         TrailerSection(
-            trailerVideoId: media.trailerVideoId, title: media.title),
+          trailerVideoId: media.trailerVideoId,
+          title: media.title,
+        ),
       if (isBook) BookEditionSection(media: media),
       MediaFilesSection(
         mediaId: media.id,

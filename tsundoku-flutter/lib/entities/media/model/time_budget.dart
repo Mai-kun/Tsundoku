@@ -11,10 +11,13 @@ typedef TimeBudgetMinutes = int?;
 class TimeFitResult {
   /// Whether the title fits the selected time slot.
   final bool fits;
+
   /// Whether the title can be finished in the selected time slot.
   final bool canFinishNow;
+
   /// Total minutes remaining to finish the title.
   final int? remainingMinutes;
+
   /// Short label for the badge.
   final String sessionLabel;
 
@@ -34,7 +37,8 @@ class TimeFitResult {
       other.sessionLabel == sessionLabel;
 
   @override
-  int get hashCode => Object.hash(fits, canFinishNow, remainingMinutes, sessionLabel);
+  int get hashCode =>
+      Object.hash(fits, canFinishNow, remainingMinutes, sessionLabel);
 
   @override
   String toString() =>
@@ -74,12 +78,17 @@ TimeFitResult evaluateTimeFit(
 }) {
   if (budgetMinutes <= 0) {
     return const TimeFitResult(
-        fits: false, canFinishNow: false, remainingMinutes: null, sessionLabel: '');
+      fits: false,
+      canFinishNow: false,
+      remainingMinutes: null,
+      sessionLabel: '',
+    );
   }
 
   if (item.type == MediaType.movie) {
-    final dur =
-        (item.durationMinutes != null && item.durationMinutes! > 0) ? item.durationMinutes! : 90;
+    final dur = (item.durationMinutes != null && item.durationMinutes! > 0)
+        ? item.durationMinutes!
+        : 90;
     final fits = dur <= budgetMinutes;
     return TimeFitResult(
       fits: fits,
@@ -90,12 +99,12 @@ TimeFitResult evaluateTimeFit(
   }
 
   if (item.type == MediaType.tvshow) {
-    final rawEpDur =
-        (item.durationMinutes != null && item.durationMinutes! > 0)
-            ? item.durationMinutes
-            : (item.episodeDurationMinutes != null && item.episodeDurationMinutes! > 0)
-                ? item.episodeDurationMinutes
-                : null;
+    final rawEpDur = (item.durationMinutes != null && item.durationMinutes! > 0)
+        ? item.durationMinutes
+        : (item.episodeDurationMinutes != null &&
+              item.episodeDurationMinutes! > 0)
+        ? item.episodeDurationMinutes
+        : null;
     final epDur = rawEpDur ?? (item.isAnime == true ? 24 : 45);
     final fits = epDur <= budgetMinutes;
     final possibleEps = fits ? budgetMinutes ~/ epDur : 0;
@@ -104,18 +113,29 @@ TimeFitResult evaluateTimeFit(
         : null;
     final remainingMinutes = leftEps != null ? leftEps * epDur : null;
 
-    if (fits && leftEps != null && leftEps > 0 && leftEps * epDur <= budgetMinutes) {
+    if (fits &&
+        leftEps != null &&
+        leftEps > 0 &&
+        leftEps * epDur <= budgetMinutes) {
       return TimeFitResult(
         fits: fits,
         canFinishNow: true,
         remainingMinutes: remainingMinutes,
-        sessionLabel: t.timeBudget.episodesFinish(count: leftEps, minutes: leftEps * epDur),
+        sessionLabel: t.timeBudget.episodesFinish(
+          count: leftEps,
+          minutes: leftEps * epDur,
+        ),
       );
     }
 
-    final epsToWatch = leftEps != null ? _min(possibleEps, leftEps) : possibleEps;
+    final epsToWatch = leftEps != null
+        ? _min(possibleEps, leftEps)
+        : possibleEps;
     final sessionLabel = fits
-        ? t.timeBudget.episodesSession(count: epsToWatch, minutes: epsToWatch * epDur)
+        ? t.timeBudget.episodesSession(
+            count: epsToWatch,
+            minutes: epsToWatch * epDur,
+          )
         : t.timeBudget.oneEpisode(minutes: epDur);
     return TimeFitResult(
       fits: fits,
@@ -132,14 +152,22 @@ TimeFitResult evaluateTimeFit(
         ? _max(0, item.totalPages! - (item.currentPage ?? 0))
         : null;
     final fits = pagesInSlot >= 5;
-    final remainingMinutes = leftPages != null ? (leftPages * pageMin).round() : null;
+    final remainingMinutes = leftPages != null
+        ? (leftPages * pageMin).round()
+        : null;
 
-    if (fits && leftPages != null && leftPages > 0 && leftPages * pageMin <= budgetMinutes) {
+    if (fits &&
+        leftPages != null &&
+        leftPages > 0 &&
+        leftPages * pageMin <= budgetMinutes) {
       return TimeFitResult(
         fits: fits,
         canFinishNow: true,
         remainingMinutes: remainingMinutes,
-        sessionLabel: t.timeBudget.pagesFinish(count: leftPages, minutes: (leftPages * pageMin).round()),
+        sessionLabel: t.timeBudget.pagesFinish(
+          count: leftPages,
+          minutes: (leftPages * pageMin).round(),
+        ),
       );
     }
 
@@ -159,7 +187,9 @@ TimeFitResult evaluateTimeFit(
     final leftChapters = (item.totalChapters ?? 0) > 0
         ? _max(0, item.totalChapters! - (item.currentChapter ?? 0))
         : null;
-    final remainingMinutes = leftChapters != null ? (leftChapters * chMin).round() : null;
+    final remainingMinutes = leftChapters != null
+        ? (leftChapters * chMin).round()
+        : null;
 
     if (fits &&
         leftChapters != null &&
@@ -169,7 +199,10 @@ TimeFitResult evaluateTimeFit(
         fits: fits,
         canFinishNow: true,
         remainingMinutes: remainingMinutes,
-        sessionLabel: t.timeBudget.chaptersFinish(count: leftChapters, minutes: (leftChapters * chMin).round()),
+        sessionLabel: t.timeBudget.chaptersFinish(
+          count: leftChapters,
+          minutes: (leftChapters * chMin).round(),
+        ),
       );
     }
 
@@ -195,5 +228,9 @@ TimeFitResult evaluateTimeFit(
   }
 
   return const TimeFitResult(
-      fits: false, canFinishNow: false, remainingMinutes: null, sessionLabel: '');
+    fits: false,
+    canFinishNow: false,
+    remainingMinutes: null,
+    sessionLabel: '',
+  );
 }

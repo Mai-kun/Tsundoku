@@ -17,9 +17,10 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     seen.add(options);
     return handler(options);
   }
@@ -29,9 +30,13 @@ class StubAdapter implements HttpClientAdapter {
 }
 
 ResponseBody jsonBody(Object? json, [int status = 200]) =>
-    ResponseBody.fromString(jsonEncode(json), status, headers: {
-      Headers.contentTypeHeader: ['application/json'],
-    });
+    ResponseBody.fromString(
+      jsonEncode(json),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
 
 /// Тесты `LinkedSourcesSection.svelte`: загрузка, добавление (ссылка →
 /// источник по сайту), сделать основным/удалить, чипы полей.
@@ -59,19 +64,18 @@ void main() {
       overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
     );
     addTearDown(container.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: const MaterialApp(
-        home: Material(
-          child: SingleChildScrollView(
-            child: LinkedSourcesSection(
-              mediaId: 'm1',
-              mediaType: 'manga',
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: Material(
+            child: SingleChildScrollView(
+              child: LinkedSourcesSection(mediaId: 'm1', mediaType: 'manga'),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pumpAndSettle();
     return container;
@@ -80,77 +84,103 @@ void main() {
   testWidgets('пусто: приглашение «Привяжите MangaLib…»', (tester) async {
     await pumpSources(tester, handlers: {});
     expect(find.textContaining('Привяжите MangaLib'), findsOneWidget);
-    expect(find.textContaining(RegExp('Внешние источники', caseSensitive: false)), findsOneWidget);
+    expect(
+      find.textContaining(RegExp('Внешние источники', caseSensitive: false)),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('загрузка: строки источников, crown у primary, чипы полей',
-      (tester) async {
-    await pumpSources(tester, handlers: {
-      '/linked-sources': (options) => jsonBody([
-            {
-              'source': 'anilist',
-              'externalId': '30002',
-              'url': null,
-              'isPrimary': true,
-              'title': 'Frieren — AniList',
-              'providedFields': ['title', 'cover', 'episodes'],
-            },
-            {
-              'source': 'mangadex',
-              'externalId': 'a1b2c3d4-12e5-4f6a-9b8c-1d2e3f4a5b6c',
-              'isPrimary': false,
-              'title': null,
-              'providedFields': null,
-            },
-          ]),
-    });
+  testWidgets('загрузка: строки источников, crown у primary, чипы полей', (
+    tester,
+  ) async {
+    await pumpSources(
+      tester,
+      handlers: {
+        '/linked-sources': (options) => jsonBody([
+          {
+            'source': 'anilist',
+            'externalId': '30002',
+            'url': null,
+            'isPrimary': true,
+            'title': 'Frieren — AniList',
+            'providedFields': ['title', 'cover', 'episodes'],
+          },
+          {
+            'source': 'mangadex',
+            'externalId': 'a1b2c3d4-12e5-4f6a-9b8c-1d2e3f4a5b6c',
+            'isPrimary': false,
+            'title': null,
+            'providedFields': null,
+          },
+        ]),
+      },
+    );
 
     expect(find.text('anilist'), findsOneWidget);
     expect(find.text('mangadex'), findsOneWidget);
     expect(find.text('3'), findsOneWidget); // счётчик полей
-    expect(find.byIcon(LucideIcons.crown), findsNWidgets(2)); // primary + кнопка
+    expect(
+      find.byIcon(LucideIcons.crown),
+      findsNWidgets(2),
+    ); // primary + кнопка
   });
 
-  testWidgets('добавление: вставленная ссылка mangadex → source по сайту',
-      (tester) async {
+  testWidgets('добавление: вставленная ссылка mangadex → source по сайту', (
+    tester,
+  ) async {
     final bodies = <Map<String, Object?>>[];
-    await pumpSources(tester, handlers: {
-      '/api/settings/sources': (options) => jsonBody([
-            {
-              'id': 'mangadex', 'name': 'MangaDex', 'description': '',
-              'mediaTypes': ['manga'],
-              'requiresApiKey': false, 'optionalApiKey': false,
-              'isConfigured': true, 'hasKey': false, 'maskedKey': null,
-              'isEnabled': true, 'isScraper': false, 'isProxied': null,
-            },
-          ]),
-      '/linked-sources': (options) {
-        if (options.method == 'POST') {
-          // dio-трансформер мог оставить тело Map'ой (stub-адаптер до сериализации).
-          final raw = options.data;
-          bodies.add(raw is String
-              ? jsonDecode(raw) as Map<String, Object?>
-              : Map<String, Object?>.from(raw as Map));
-          return jsonBody([
-            {
-              'source': 'mangadex',
-              'externalId': 'a1b2c3d4-12e5-4f6a-9b8c-1d2e3f4a5b6c',
-              'isPrimary': false,
-              'title': null,
-              'providedFields': null,
-            },
-          ]);
-        }
-        return jsonBody([]);
+    await pumpSources(
+      tester,
+      handlers: {
+        '/api/settings/sources': (options) => jsonBody([
+          {
+            'id': 'mangadex',
+            'name': 'MangaDex',
+            'description': '',
+            'mediaTypes': ['manga'],
+            'requiresApiKey': false,
+            'optionalApiKey': false,
+            'isConfigured': true,
+            'hasKey': false,
+            'maskedKey': null,
+            'isEnabled': true,
+            'isScraper': false,
+            'isProxied': null,
+          },
+        ]),
+        '/linked-sources': (options) {
+          if (options.method == 'POST') {
+            // dio-трансформер мог оставить тело Map'ой (stub-адаптер до сериализации).
+            final raw = options.data;
+            bodies.add(
+              raw is String
+                  ? jsonDecode(raw) as Map<String, Object?>
+                  : Map<String, Object?>.from(raw as Map),
+            );
+            return jsonBody([
+              {
+                'source': 'mangadex',
+                'externalId': 'a1b2c3d4-12e5-4f6a-9b8c-1d2e3f4a5b6c',
+                'isPrimary': false,
+                'title': null,
+                'providedFields': null,
+              },
+            ]);
+          }
+          return jsonBody([]);
+        },
       },
-    });
+    );
 
     // Открыть форму.
     await tester.tap(find.bySemanticsLabel('Добавить'));
     await tester.pumpAndSettle();
 
     // Ввести ссылку mangadex в поле ID.
-    await tester.enterText(find.byType(TextField), 'https://mangadex.org/title/a1b2c3d4-12e5-4f6a-9b8c-1d2e3f4a5b6c/frieren');
+    await tester.enterText(
+      find.byType(TextField),
+      'https://mangadex.org/title/a1b2c3d4-12e5-4f6a-9b8c-1d2e3f4a5b6c/frieren',
+    );
     await tester.pump();
     // ignore: avoid_print
     print('BTN: ${find.text('Привязать').evaluate().length}');

@@ -43,7 +43,8 @@ void main() {
     var edited = false;
     var episodeStep = 0;
 
-    Future<void> progress(String id, int value) async => progressed = '$id:$value';
+    Future<void> progress(String id, int value) async =>
+        progressed = '$id:$value';
     Future<void> delete(MediaItem i) async => deleted = true;
     FutureOr<void> episode(MediaItem i, int w) => episodeStep = w;
 

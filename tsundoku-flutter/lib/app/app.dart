@@ -183,9 +183,9 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   String _detailTabRequest = 'overview';
 
   List<String> get _categories => <String>[
-        ...baseCategories,
-        ...ref.read(navigationCategoriesProvider).map((c) => c.id),
-      ];
+    ...baseCategories,
+    ...ref.read(navigationCategoriesProvider).map((c) => c.id),
+  ];
 
   @override
   void initState() {
@@ -210,8 +210,9 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       unawaited(handleExitClick(forcePrompt: false));
     });
     // Restore window geometry and debounce saves from window changes.
-    _removeWindowGeometryListener =
-        platformService.addWindowGeometryListener(_scheduleGeometrySave);
+    _removeWindowGeometryListener = platformService.addWindowGeometryListener(
+      _scheduleGeometrySave,
+    );
     // Load promoted categories before restoring a route that depends on one.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -241,10 +242,15 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
           .read(apiClientProvider)
           .getStorageSettings()
           .then((settings) {
-        if (!mounted) return;
-        setState(() => _firstRunSetupRequired =
-            !kDebugMode && !settings.isDevSandbox && settings.isFirstRunSetupRequired);
-      }).catchError((Object _) {});
+            if (!mounted) return;
+            setState(
+              () => _firstRunSetupRequired =
+                  !kDebugMode &&
+                  !settings.isDevSandbox &&
+                  settings.isFirstRunSetupRequired,
+            );
+          })
+          .catchError((Object _) {});
     });
   }
 
@@ -340,8 +346,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
         displays: displays,
       );
       await platformService.applyWindowGeometry(clamped);
-    } catch (_) {
-    }
+    } catch (_) {}
   }
 
   /// Coalesce resize and move events into one persisted geometry update.
@@ -362,7 +367,9 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   }
 
   bool _isTransientView(AppView view) =>
-      view == AppViews.detail || view == AppViews.seasons || view == AppViews.franchise;
+      view == AppViews.detail ||
+      view == AppViews.seasons ||
+      view == AppViews.franchise;
 
   // ------------------------------------------------------------------
   // ------------------------------------------------------------------
@@ -645,7 +652,8 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     });
   }
 
-  void openSearch([Object? context]) => _openSearch(context, external: context != null);
+  void openSearch([Object? context]) =>
+      _openSearch(context, external: context != null);
 
   void _openSearch(Object? context, {required bool external}) {
     setState(() {
@@ -683,7 +691,8 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     'manga': t.navigation.manga,
     'game': t.navigation.game,
     'book': t.navigation.book,
-    for (final category in ref.read(navigationCategoriesProvider)) category.id: category.label,
+    for (final category in ref.read(navigationCategoriesProvider))
+      category.id: category.label,
     AppViews.stats: t.navigation.stats,
     AppViews.lists: t.navigation.lists,
     AppViews.history: t.navigation.history,
@@ -748,10 +757,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     _appExit.closeToTray(
       closeWindow: () => platformService.closeWindow(),
       showToast: ({required title, required description}) {
-        showToast(
-          ref,
-          ToastOptions(title: title, description: description),
-        );
+        showToast(ref, ToastOptions(title: title, description: description));
       },
     );
   }
@@ -777,10 +783,12 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   bool _handleGlobalKeyEvent(KeyEvent event) {
     if (!mounted || event is! KeyDownEvent) return false;
 
-    final isControlOrMeta = HardwareKeyboard.instance.isControlPressed ||
+    final isControlOrMeta =
+        HardwareKeyboard.instance.isControlPressed ||
         HardwareKeyboard.instance.isMetaPressed;
     // Use the physical key so the shortcut also works in non-Latin layouts.
-    final isKeyK = event.physicalKey == PhysicalKeyboardKey.keyK ||
+    final isKeyK =
+        event.physicalKey == PhysicalKeyboardKey.keyK ||
         event.logicalKey == LogicalKeyboardKey.keyK;
 
     if (isControlOrMeta && isKeyK) {
@@ -800,7 +808,8 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       return goForward();
     }
 
-    final isAltOnly = HardwareKeyboard.instance.isAltPressed &&
+    final isAltOnly =
+        HardwareKeyboard.instance.isAltPressed &&
         !HardwareKeyboard.instance.isControlPressed &&
         !HardwareKeyboard.instance.isMetaPressed &&
         !HardwareKeyboard.instance.isShiftPressed;
@@ -886,8 +895,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
         id: 'background-jobs',
         label: t.contextMenu.backgroundJobs,
         icon: 'status',
-        action: () =>
-            ref.read(jobsClientProvider.notifier).openModal(),
+        action: () => ref.read(jobsClientProvider.notifier).openModal(),
       ),
       MenuItem(id: 'separator1', kind: 'separator'),
       MenuItem(
@@ -986,8 +994,12 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
               selectedCategory: _activeCategory,
               active: _cachedKey(_renderedView) == viewKey,
               refreshKey: _mediaRevision,
-              loadLibraryCards: ref.read(omniLibraryProvider.notifier).loadCards,
-              invalidateLibraryCards: ref.read(omniLibraryProvider.notifier).refresh,
+              loadLibraryCards: ref
+                  .read(omniLibraryProvider.notifier)
+                  .loadCards,
+              invalidateLibraryCards: ref
+                  .read(omniLibraryProvider.notifier)
+                  .refresh,
               onOpen: openDetail,
               onGroupCreated: _openNewFranchise,
               onMediaChanged: mediaChanged,
@@ -1011,7 +1023,9 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
             initialTab: SettingsTab.fromWire(_settingsTabRequest),
             onTabChanged: (tab) {
               _settingsTabRequest = tab.wire;
-              ref.read(navigationHistoryProvider.notifier).push(
+              ref
+                  .read(navigationHistoryProvider.notifier)
+                  .push(
                     AppNavigationState(
                       view: AppViews.settings,
                       settingsTab: tab.wire,
@@ -1053,31 +1067,28 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
         active: _renderedView == viewKey,
         onListSelected: (listId) {
           setState(() => _selectedListId = listId);
-          ref.read(navigationHistoryProvider.notifier).push(
-                AppNavigationState(
-                  view: AppViews.lists,
-                  listId: listId,
-                ),
-              );
+          ref
+              .read(navigationHistoryProvider.notifier)
+              .push(AppNavigationState(view: AppViews.lists, listId: listId));
         },
         onOpen: openDetail,
         onImportCompleted: mediaChanged,
         createListModalBuilder: (context, editing, onClose, onSaved) =>
             CreateListModal(
-          isOpen: true,
-          list: editing,
-          onClose: onClose,
-          onSaved: onSaved,
-        ),
+              isOpen: true,
+              list: editing,
+              onClose: onClose,
+              onSaved: onSaved,
+            ),
         importModalBuilder:
             (context, onClose, onImportCompleted, onNavigateToList) =>
                 ImportModal(
-          isOpen: true,
-          onClose: onClose,
-          onImportCompleted: onImportCompleted,
-          onNavigateToList: onNavigateToList,
-          onNavigateToMedia: (mediaId) => openDetailById(mediaId),
-        ),
+                  isOpen: true,
+                  onClose: onClose,
+                  onImportCompleted: onImportCompleted,
+                  onNavigateToList: onNavigateToList,
+                  onNavigateToMedia: (mediaId) => openDetailById(mediaId),
+                ),
       );
     } else if (viewKey == AppViews.history) {
       return Padding(
@@ -1150,12 +1161,12 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
         initialSubTab: _detailTabRequest == 'episodes'
             ? SubTab.episodes
             : _detailTabRequest == 'gallery'
-                ? SubTab.gallery
-                : _detailTabRequest == 'related'
-                    ? SubTab.related
-                    : _detailTabRequest == 'recommendations'
-                        ? SubTab.recommendations
-                        : SubTab.overview,
+            ? SubTab.gallery
+            : _detailTabRequest == 'related'
+            ? SubTab.related
+            : _detailTabRequest == 'recommendations'
+            ? SubTab.recommendations
+            : SubTab.overview,
       );
     }
     if (rendered == AppViews.seasons && _selectedMediaId != null) {
@@ -1202,8 +1213,9 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     });
     final rendered = _renderedView;
     final title = _titleForView(_activeView);
-    final jobsModalOpen =
-        ref.watch(jobsClientProvider.select((s) => s.isModalOpen));
+    final jobsModalOpen = ref.watch(
+      jobsClientProvider.select((s) => s.isModalOpen),
+    );
     final dropPrompt = ref.watch(dropPromptStateProvider);
     final confirmOpen = ref.watch(
       confirmDialogProvider.select((s) => s.current != null),
@@ -1397,11 +1409,7 @@ class _PlaceholderView extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 24),
-          Icon(
-            LucideIcons.construction,
-            size: 32,
-            color: th.textMuted,
-          ),
+          Icon(LucideIcons.construction, size: 32, color: th.textMuted),
         ],
       ),
     );

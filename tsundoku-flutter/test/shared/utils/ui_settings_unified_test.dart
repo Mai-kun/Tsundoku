@@ -19,10 +19,10 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async =>
-      handler(options);
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async => handler(options);
 
   @override
   void close({bool force = false}) {}
@@ -34,46 +34,50 @@ void main() {
   late Directory tmpDir;
 
   ResponseBody jsonBody(Object? json, [int status = 200]) =>
-      ResponseBody.fromString(jsonEncode(json), status, headers: {
-        Headers.contentTypeHeader: ['application/json'],
-      });
+      ResponseBody.fromString(
+        jsonEncode(json),
+        status,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
 
   Map<String, dynamic> serverConfig() => <String, dynamic>{
-        'window': {
-          'width': 1600,
-          'height': 1000,
-          'x': 20,
-          'y': 30,
-          'isMaximized': false,
-          'closeBehavior': 'exit',
-        },
-        'appearance': {
-          'language': 'ru',
-          'theme': 'obsidian',
-          'appIcon': 'alt',
-          'castSizeByCategory': {'anime': 'compact'},
-          'staffSizeByCategory': <String, dynamic>{},
-        },
-        'network': {
-          // Серверная секция, которую клиент не трогает — должна пережить PATCH.
-          'proxyEnabled': true,
-          'proxyUrl': 'http://127.0.0.1:2080',
-          'proxiedSources': ['anilist'],
-        },
-        'importPresets': <String, dynamic>{},
-        'readingAndPace': {
-          'bookMinutesPerPage': 2.0,
-          'mangaMinutesPerChapter': 7.0,
-          'defaultEpisodePace': 3,
-          'defaultChapterPace': 5,
-          'defaultPagePace': 20,
-        },
-        'libraryView': {
-          'defaultSort': 'newest',
-          'sortDescending': true,
-          'defaultGroupBy': 'status',
-        },
-      };
+    'window': {
+      'width': 1600,
+      'height': 1000,
+      'x': 20,
+      'y': 30,
+      'isMaximized': false,
+      'closeBehavior': 'exit',
+    },
+    'appearance': {
+      'language': 'ru',
+      'theme': 'obsidian',
+      'appIcon': 'alt',
+      'castSizeByCategory': {'anime': 'compact'},
+      'staffSizeByCategory': <String, dynamic>{},
+    },
+    'network': {
+      // Серверная секция, которую клиент не трогает — должна пережить PATCH.
+      'proxyEnabled': true,
+      'proxyUrl': 'http://127.0.0.1:2080',
+      'proxiedSources': ['anilist'],
+    },
+    'importPresets': <String, dynamic>{},
+    'readingAndPace': {
+      'bookMinutesPerPage': 2.0,
+      'mangaMinutesPerChapter': 7.0,
+      'defaultEpisodePace': 3,
+      'defaultChapterPace': 5,
+      'defaultPagePace': 20,
+    },
+    'libraryView': {
+      'defaultSort': 'newest',
+      'sortDescending': true,
+      'defaultGroupBy': 'status',
+    },
+  };
 
   /// Тестовый стенд: dio-стаб + локальное зеркало во временной папке.
   ({
@@ -174,58 +178,75 @@ void main() {
     expect(mirrorText, contains('"proxyUrl": "http://127.0.0.1:2080"'));
   });
 
-  test('search aliases hydrate, replace old names, and survive the JSONC mirror', () async {
-    final config = serverConfig()
-      ..['sourcesAndSearch'] = {
-        'autoExternalSearch': false,
-        'searchAliases': [
-          {'alias': 'st', 'target': 'steam'},
-          {'alias': 'ма', 'target': 'manga'},
-        ],
-      };
-    final h = buildHarness(serverResponse: config);
-    addTearDown(h.container.dispose);
-    await h.ctrl.loadPersisted();
-    expect(h.container.read(searchAliasesProvider), {'st': 'steam', 'ма': 'manga'});
-    expect(h.container.read(uiSettingsProvider).autoExternalSearch, isFalse);
-    h.ctrl.setSearchAliases({'steam': 'steam'});
-    h.ctrl.setAutoExternalSearch(true);
-    await h.ctrl.flushUnifiedSync();
-    final patch = jsonDecode(h.lastPatchBody());
-    expect(patch['sourcesAndSearch']['searchAliases'], [
-      {'alias': 'steam', 'target': 'steam'},
-    ]);
-    final mirror = parseJsonc(await File(h.mirrorPath).readAsString()) as Map;
-    expect(mirror['sourcesAndSearch']['searchAliases'], patch['sourcesAndSearch']['searchAliases']);
-    expect(patch['sourcesAndSearch']['autoExternalSearch'], isTrue);
-    expect(mirror['sourcesAndSearch']['autoExternalSearch'], isTrue);
-  });
+  test(
+    'search aliases hydrate, replace old names, and survive the JSONC mirror',
+    () async {
+      final config = serverConfig()
+        ..['sourcesAndSearch'] = {
+          'autoExternalSearch': false,
+          'searchAliases': [
+            {'alias': 'st', 'target': 'steam'},
+            {'alias': 'ма', 'target': 'manga'},
+          ],
+        };
+      final h = buildHarness(serverResponse: config);
+      addTearDown(h.container.dispose);
+      await h.ctrl.loadPersisted();
+      expect(h.container.read(searchAliasesProvider), {
+        'st': 'steam',
+        'ма': 'manga',
+      });
+      expect(h.container.read(uiSettingsProvider).autoExternalSearch, isFalse);
+      h.ctrl.setSearchAliases({'steam': 'steam'});
+      h.ctrl.setAutoExternalSearch(true);
+      await h.ctrl.flushUnifiedSync();
+      final patch = jsonDecode(h.lastPatchBody());
+      expect(patch['sourcesAndSearch']['searchAliases'], [
+        {'alias': 'steam', 'target': 'steam'},
+      ]);
+      final mirror = parseJsonc(await File(h.mirrorPath).readAsString()) as Map;
+      expect(
+        mirror['sourcesAndSearch']['searchAliases'],
+        patch['sourcesAndSearch']['searchAliases'],
+      );
+      expect(patch['sourcesAndSearch']['autoExternalSearch'], isTrue);
+      expect(mirror['sourcesAndSearch']['autoExternalSearch'], isTrue);
+    },
+  );
 
-  test('quotes and notes layout and split ratio survive unified settings sync', () async {
-    final config = serverConfig();
-    (config['appearance'] as Map).addAll(<String, Object>{
-      'quotesNotesSideBySide': true,
-      'quotesNotesRatio': 0.68,
-    });
-    final h = buildHarness(serverResponse: config);
-    addTearDown(h.container.dispose);
-    await h.ctrl.loadPersisted();
+  test(
+    'quotes and notes layout and split ratio survive unified settings sync',
+    () async {
+      final config = serverConfig();
+      (config['appearance'] as Map).addAll(<String, Object>{
+        'quotesNotesSideBySide': true,
+        'quotesNotesRatio': 0.68,
+      });
+      final h = buildHarness(serverResponse: config);
+      addTearDown(h.container.dispose);
+      await h.ctrl.loadPersisted();
 
-    expect(h.container.read(uiSettingsProvider).quotesNotesSideBySide, isTrue);
-    expect(h.container.read(uiSettingsProvider).quotesNotesRatio, 0.68);
-    h.ctrl.setQuotesNotesSideBySide(false);
-    h.ctrl.setQuotesNotesRatio(0.27);
-    await h.ctrl.flushUnifiedSync();
-    expect(jsonDecode(h.lastPatchBody()), {
-      'appearance': {'quotesNotesSideBySide': false, 'quotesNotesRatio': 0.27},
-    });
-    final mirror = parseJsonc(await File(h.mirrorPath).readAsString());
-    expect((mirror['appearance'] as Map)['quotesNotesRatio'], 0.27);
-  });
+      expect(
+        h.container.read(uiSettingsProvider).quotesNotesSideBySide,
+        isTrue,
+      );
+      expect(h.container.read(uiSettingsProvider).quotesNotesRatio, 0.68);
+      h.ctrl.setQuotesNotesSideBySide(false);
+      h.ctrl.setQuotesNotesRatio(0.27);
+      await h.ctrl.flushUnifiedSync();
+      expect(jsonDecode(h.lastPatchBody()), {
+        'appearance': {
+          'quotesNotesSideBySide': false,
+          'quotesNotesRatio': 0.27,
+        },
+      });
+      final mirror = parseJsonc(await File(h.mirrorPath).readAsString());
+      expect((mirror['appearance'] as Map)['quotesNotesRatio'], 0.27);
+    },
+  );
 
   test('loadUnified: сервер недоступен → читаем локальный файл', () async {
-    final mirrorPath =
-        '${tmpDir.path}${Platform.pathSeparator}settings.jsonc';
+    final mirrorPath = '${tmpDir.path}${Platform.pathSeparator}settings.jsonc';
     final store = IoSettingsJsoncFileStore(customPath: mirrorPath);
     await store.write('''
     {
@@ -253,13 +274,15 @@ void main() {
     await h.ctrl.setGroupByType(true);
     await h.ctrl.setOnCloseAction(OnCloseActionPref.tray);
     await h.ctrl.setPace(paceKindChapter, 7);
-    await h.ctrl.setWindowGeometry(const WindowGeometry(
-      width: 1024,
-      height: 768,
-      x: 5,
-      y: 10,
-      isMaximized: false,
-    ));
+    await h.ctrl.setWindowGeometry(
+      const WindowGeometry(
+        width: 1024,
+        height: 768,
+        x: 5,
+        y: 10,
+        isMaximized: false,
+      ),
+    );
     await h.ctrl.flushUnifiedSync();
 
     final sent = jsonDecode(h.lastPatchBody()) as Map<String, dynamic>;
@@ -268,8 +291,11 @@ void main() {
     expect(appearance['castSizeByCategory'], isNot(contains('anime')));
     final library = sent['libraryView'] as Map;
     expect(library['defaultSort'], 'title');
-    expect(library['sortDescending'], isFalse,
-        reason: 'title — по возрастанию');
+    expect(
+      library['sortDescending'],
+      isFalse,
+      reason: 'title — по возрастанию',
+    );
     expect(library['defaultGroupBy'], 'type');
     final window = sent['window'] as Map;
     expect(window['closeBehavior'], 'tray');
@@ -302,36 +328,47 @@ void main() {
     expect(sent.keys, ['window']);
   });
 
-  test('an in-flight settings response preserves a newer status order', () async {
-    final firstPatchStarted = Completer<void>();
-    final releaseFirstPatch = Completer<void>();
-    final h = buildHarness(
-      serverResponse: serverConfig(),
-      syncDebounce: const Duration(minutes: 1),
-      beforePatchResponse: () async {
-        if (firstPatchStarted.isCompleted) return;
-        firstPatchStarted.complete();
-        await releaseFirstPatch.future;
-      },
-    );
-    addTearDown(h.container.dispose);
-    await h.ctrl.loadPersisted();
-    await h.ctrl.setStatusGroupOrder([MediaStatus.completed]);
-    final firstSync = h.ctrl.flushUnifiedSync();
-    await firstPatchStarted.future;
-    await h.ctrl.setStatusGroupOrder([MediaStatus.onHold]);
-    releaseFirstPatch.complete();
-    await firstSync;
-    await h.ctrl.flushUnifiedSync();
+  test(
+    'an in-flight settings response preserves a newer status order',
+    () async {
+      final firstPatchStarted = Completer<void>();
+      final releaseFirstPatch = Completer<void>();
+      final h = buildHarness(
+        serverResponse: serverConfig(),
+        syncDebounce: const Duration(minutes: 1),
+        beforePatchResponse: () async {
+          if (firstPatchStarted.isCompleted) return;
+          firstPatchStarted.complete();
+          await releaseFirstPatch.future;
+        },
+      );
+      addTearDown(h.container.dispose);
+      await h.ctrl.loadPersisted();
+      await h.ctrl.setStatusGroupOrder([MediaStatus.completed]);
+      final firstSync = h.ctrl.flushUnifiedSync();
+      await firstPatchStarted.future;
+      await h.ctrl.setStatusGroupOrder([MediaStatus.onHold]);
+      releaseFirstPatch.complete();
+      await firstSync;
+      await h.ctrl.flushUnifiedSync();
 
-    const statusOrder = ['onHold', 'inProgress', 'planned', 'completed', 'dropped'];
-    final saved = jsonDecode(h.lastPatchBody()) as Map<String, dynamic>;
-    expect(saved, {
-      'libraryView': {'statusGroupOrder': statusOrder},
-    });
-    expect(h.ctrl.unifiedSnapshot()['libraryView'],
-        containsPair('statusGroupOrder', statusOrder));
-  });
+      const statusOrder = [
+        'onHold',
+        'inProgress',
+        'planned',
+        'completed',
+        'dropped',
+      ];
+      final saved = jsonDecode(h.lastPatchBody()) as Map<String, dynamic>;
+      expect(saved, {
+        'libraryView': {'statusGroupOrder': statusOrder},
+      });
+      expect(
+        h.ctrl.unifiedSnapshot()['libraryView'],
+        containsPair('statusGroupOrder', statusOrder),
+      );
+    },
+  );
 
   test('setImportPreset: пресеты провайдеров живут в unified-снимке', () async {
     final h = buildHarness();
@@ -372,12 +409,13 @@ void main() {
     expect(h.ctrl.getImportPreset('mangalib').selectedSites, ['1', '5']);
   });
 
-  test('applyImportedJsonc: импорт файла применяет настройки и уходит на сервер',
-      () async {
-    final h = buildHarness();
-    await h.ctrl.loadPersisted();
+  test(
+    'applyImportedJsonc: импорт файла применяет настройки и уходит на сервер',
+    () async {
+      final h = buildHarness();
+      await h.ctrl.loadPersisted();
 
-    const imported = '''
+      const imported = '''
     // Экспорт с другого устройства
     {
         "window": { "closeBehavior": "exit", "width": 800, },
@@ -386,79 +424,84 @@ void main() {
         },
     }
     ''';
-    final error = await h.ctrl.applyImportedJsonc(imported);
-    expect(error, isNull);
+      final error = await h.ctrl.applyImportedJsonc(imported);
+      expect(error, isNull);
 
-    final s = h.container.read(uiSettingsProvider);
-    expect(s.onCloseAction, OnCloseActionPref.exit);
-    expect(s.window.width, 800);
-    expect(s.importPresets['anilist']?.lastUsername, 'imported');
+      final s = h.container.read(uiSettingsProvider);
+      expect(s.onCloseAction, OnCloseActionPref.exit);
+      expect(s.window.width, 800);
+      expect(s.importPresets['anilist']?.lastUsername, 'imported');
 
       expect(h.lastPatchBody(), isEmpty);
     },
   );
 
-  test('applyImportedJsonc: битый файл возвращает ошибку и ничего не меняет',
-      () async {
-    final h = buildHarness();
-    await h.ctrl.loadPersisted();
-    final before = h.container.read(uiSettingsProvider).onCloseAction;
+  test(
+    'applyImportedJsonc: битый файл возвращает ошибку и ничего не меняет',
+    () async {
+      final h = buildHarness();
+      await h.ctrl.loadPersisted();
+      final before = h.container.read(uiSettingsProvider).onCloseAction;
 
-    final error = await h.ctrl.applyImportedJsonc('{ "window": ');
-    expect(error, isNotNull);
-    expect(h.container.read(uiSettingsProvider).onCloseAction, before);
-  });
+      final error = await h.ctrl.applyImportedJsonc('{ "window": ');
+      expect(error, isNotNull);
+      expect(h.container.read(uiSettingsProvider).onCloseAction, before);
+    },
+  );
 
-  test('clampWindowGeometry: окно возвращается на монитор и вписывается в него',
-      () {
-    const displays = [
-      Rect.fromLTWH(0, 0, 1920, 1080),
-      Rect.fromLTWH(1920, 0, 2560, 1440),
-    ];
+  test(
+    'clampWindowGeometry: окно возвращается на монитор и вписывается в него',
+    () {
+      const displays = [
+        Rect.fromLTWH(0, 0, 1920, 1080),
+        Rect.fromLTWH(1920, 0, 2560, 1440),
+      ];
 
-    // Окно уехало за второй монитор — кламп к хост-монитору с видимостью.
-    final away = clampWindowGeometry(
-      const WindowGeometry(width: 1200, height: 800, x: 5000, y: 5000),
-      minimumSize: const Size(960, 640),
-      displays: displays,
-    );
-    final awayRect = Rect.fromLTWH(
-      away.x!.toDouble(),
-      away.y!.toDouble(),
-      away.width.toDouble(),
-      away.height.toDouble(),
-    );
-    expect(
-      awayRect.overlaps(displays[1]),
-      isTrue,
-      reason: 'окно обязано пересекаться с монитором, на который указывает x/y',
-    );
+      // Окно уехало за второй монитор — кламп к хост-монитору с видимостью.
+      final away = clampWindowGeometry(
+        const WindowGeometry(width: 1200, height: 800, x: 5000, y: 5000),
+        minimumSize: const Size(960, 640),
+        displays: displays,
+      );
+      final awayRect = Rect.fromLTWH(
+        away.x!.toDouble(),
+        away.y!.toDouble(),
+        away.width.toDouble(),
+        away.height.toDouble(),
+      );
+      expect(
+        awayRect.overlaps(displays[1]),
+        isTrue,
+        reason:
+            'окно обязано пересекаться с монитором, на который указывает x/y',
+      );
 
-    // Слишком большое окно — вписывается в монитор.
-    final huge = clampWindowGeometry(
-      const WindowGeometry(width: 9999, height: 9999, x: 1920, y: 0),
-      minimumSize: const Size(960, 640),
-      displays: displays,
-    );
-    expect(huge.width, lessThanOrEqualTo(2560));
-    expect(huge.height, lessThanOrEqualTo(1440));
+      // Слишком большое окно — вписывается в монитор.
+      final huge = clampWindowGeometry(
+        const WindowGeometry(width: 9999, height: 9999, x: 1920, y: 0),
+        minimumSize: const Size(960, 640),
+        displays: displays,
+      );
+      expect(huge.width, lessThanOrEqualTo(2560));
+      expect(huge.height, lessThanOrEqualTo(1440));
 
-    // Без мониторов — консервативный кламп и валидный размер.
-    final blind = clampWindowGeometry(
-      const WindowGeometry(width: 0, height: 0, x: 100, y: 100),
-      minimumSize: const Size(960, 640),
-    );
-    expect(blind.width, 1440);
-    expect(blind.height, 900);
-    expect(blind.width, greaterThanOrEqualTo(960));
+      // Без мониторов — консервативный кламп и валидный размер.
+      final blind = clampWindowGeometry(
+        const WindowGeometry(width: 0, height: 0, x: 100, y: 100),
+        minimumSize: const Size(960, 640),
+      );
+      expect(blind.width, 1440);
+      expect(blind.height, 900);
+      expect(blind.width, greaterThanOrEqualTo(960));
 
-    // Позиция не сохранялась — null x/y остаются (центрирование).
-    final noPosition = clampWindowGeometry(
-      const WindowGeometry(width: 800, height: 600),
-      minimumSize: const Size(960, 640),
-      displays: displays,
-    );
-    expect(noPosition.x, isNull);
-    expect(noPosition.y, isNull);
-  });
+      // Позиция не сохранялась — null x/y остаются (центрирование).
+      final noPosition = clampWindowGeometry(
+        const WindowGeometry(width: 800, height: 600),
+        minimumSize: const Size(960, 640),
+        displays: displays,
+      );
+      expect(noPosition.x, isNull);
+      expect(noPosition.y, isNull);
+    },
+  );
 }

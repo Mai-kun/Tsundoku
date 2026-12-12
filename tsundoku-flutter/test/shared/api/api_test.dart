@@ -22,9 +22,10 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     seen.add(options);
     return handler(options);
   }
@@ -33,16 +34,18 @@ class StubAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-ResponseBody jsonBody(Object? json,
-        {int status = 200, Map<String, List<String>>? headers}) =>
-    ResponseBody.fromString(
-      jsonEncode(json),
-      status,
-      headers: {
-        Headers.contentTypeHeader: ['application/json'],
-        ...?headers,
-      },
-    );
+ResponseBody jsonBody(
+  Object? json, {
+  int status = 200,
+  Map<String, List<String>>? headers,
+}) => ResponseBody.fromString(
+  jsonEncode(json),
+  status,
+  headers: {
+    Headers.contentTypeHeader: ['application/json'],
+    ...?headers,
+  },
+);
 
 ResponseBody bytesBody(List<int> bytes, {int status = 200}) =>
     ResponseBody.fromBytes(bytes, status);
@@ -53,15 +56,16 @@ void main() {
   var started = 0;
   var ended = 0;
 
-  TsundokuApi makeApi(
-      ResponseBody Function(RequestOptions options) handler) {
+  TsundokuApi makeApi(ResponseBody Function(RequestOptions options) handler) {
     adapter = StubAdapter(handler);
-    final dio = Dio(BaseOptions(
-      baseUrl: 'http://127.0.0.1:5150',
-      connectTimeout: TsundokuApi.requestTimeout,
-      receiveTimeout: TsundokuApi.requestTimeout,
-      sendTimeout: TsundokuApi.requestTimeout,
-    ));
+    final dio = Dio(
+      BaseOptions(
+        baseUrl: 'http://127.0.0.1:5150',
+        connectTimeout: TsundokuApi.requestTimeout,
+        receiveTimeout: TsundokuApi.requestTimeout,
+        sendTimeout: TsundokuApi.requestTimeout,
+      ),
+    );
     dio.httpClientAdapter = adapter;
     final api = TsundokuApi(dio);
     api.onRequestStart = () {
@@ -78,27 +82,39 @@ void main() {
     ended = 0;
   });
 
-  test('changing the token immediately releases active network tracking', () async {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    final client = container.read(apiClientProvider);
-    final started = Completer<RequestInterceptorHandler>();
-    client.dio.interceptors.add(InterceptorsWrapper(onRequest: (_, handler) {
-      started.complete(handler);
-    }));
+  test(
+    'changing the token immediately releases active network tracking',
+    () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final client = container.read(apiClientProvider);
+      final started = Completer<RequestInterceptorHandler>();
+      client.dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (_, handler) {
+            started.complete(handler);
+          },
+        ),
+      );
 
-    final request = client.requestVoid('/api/slow');
-    final handler = await started.future;
-    expect(container.read(networkActivityProvider), 1);
-    container.read(apiTokenProvider.notifier).set('new-token');
-    container.read(apiClientProvider);
-    await Future<void>.delayed(Duration.zero);
-    expect(container.read(networkActivityProvider), 0);
+      final request = client.requestVoid('/api/slow');
+      final handler = await started.future;
+      expect(container.read(networkActivityProvider), 1);
+      container.read(apiTokenProvider.notifier).set('new-token');
+      container.read(apiClientProvider);
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(networkActivityProvider), 0);
 
-    handler.resolve(Response(requestOptions: RequestOptions(path: '/api/slow'), statusCode: 204));
-    await request;
-    expect(container.read(networkActivityProvider), 0);
-  });
+      handler.resolve(
+        Response(
+          requestOptions: RequestOptions(path: '/api/slow'),
+          statusCode: 204,
+        ),
+      );
+      await request;
+      expect(container.read(networkActivityProvider), 0);
+    },
+  );
 
   group('getMediaWithCount (X-Total-Count + query-построение)', () {
     test('a new media type does not hide supported titles', () async {
@@ -141,17 +157,28 @@ void main() {
         // Дефолты sortBy=createdAt/sortOrder=desc из исходника:
         expect(options.queryParameters['sortBy'], 'createdAt');
         expect(options.queryParameters['sortOrder'], 'desc');
-        return jsonBody([
-          {
-            'id': 'm1', 'type': 'book', 'title': 'Дюна', 'status': 1,
-            'createdAt': '2026-11-01T00:00:00Z', 'author': 'Герберт',
-            'currentPage': 3, 'totalPages': 412,
+        return jsonBody(
+          [
+            {
+              'id': 'm1',
+              'type': 'book',
+              'title': 'Дюна',
+              'status': 1,
+              'createdAt': '2026-11-01T00:00:00Z',
+              'author': 'Герберт',
+              'currentPage': 3,
+              'totalPages': 412,
+            },
+          ],
+          headers: {
+            'x-total-count': ['25'],
           },
-        ], headers: {'x-total-count': ['25']});
+        );
       });
 
       final page = await api.getMediaWithCount(
-          const MediaFilters(type: MediaType.book, search: 'дюна'));
+        const MediaFilters(type: MediaType.book, search: 'дюна'),
+      );
       expect(page.items.single.title, 'Дюна');
       expect(page.items.single.currentPage, 3);
       expect(page.totalCount, 25);
@@ -164,8 +191,17 @@ void main() {
     });
 
     test('нет валидного X-Total-Count → totalCount = items.length', () async {
-      api = makeApi((options) =>
-          jsonBody([{'id': 'm1', 'type': 'game', 'title': 'Hades', 'status': 0, 'createdAt': '2026-11-01T00:00:00Z'}]));
+      api = makeApi(
+        (options) => jsonBody([
+          {
+            'id': 'm1',
+            'type': 'game',
+            'title': 'Hades',
+            'status': 0,
+            'createdAt': '2026-11-01T00:00:00Z',
+          },
+        ]),
+      );
       final page = await api.getMediaWithCount();
       expect(page.totalCount, 1);
     });
@@ -189,41 +225,67 @@ void main() {
     });
 
     test('422 + errors → ApiError со validationErrors', () async {
-      api = makeApi((options) => jsonBody({
-            'detail': 'Validation failed',
-            'errors': {
-              'title': ['Title is required', 'Title is too long'],
-              'score': ['Score out of range'],
-            },
-          }, status: 422));
+      api = makeApi(
+        (options) => jsonBody({
+          'detail': 'Validation failed',
+          'errors': {
+            'title': ['Title is required', 'Title is too long'],
+            'score': ['Score out of range'],
+          },
+        }, status: 422),
+      );
 
       await expectLater(
-        api.createMedia(const CreateGamePayload(
-          platform: 'PC',
-          hoursPlayed: null,
-          title: '',
-          status: MediaStatus.planned,
-          altTitles: null, score: null, coverUrl: null, notes: null,
-          description: null, trailerVideoId: null, franchiseId: null,
-          franchiseName: null, franchiseOrder: null, externalId: null,
-          externalSource: null, importSource: null, externalRating: null,
-          externalRatingVotes: null, externalRatingsJson: null,
-          releaseDate: null, endDate: null, releaseStatus: null,
-          genres: null, tags: null, unlockedAchievements: null,
-          userPlatform: null,
-        )),
-        throwsA(isA<ApiError>()
-            .having((e) => e.status, 'status', 422)
-            .having((e) => e.detail, 'detail', 'Validation failed')
-            .having((e) => e.validationErrors['title'], 'title errors',
-                ['Title is required', 'Title is too long'])),
+        api.createMedia(
+          const CreateGamePayload(
+            platform: 'PC',
+            hoursPlayed: null,
+            title: '',
+            status: MediaStatus.planned,
+            altTitles: null,
+            score: null,
+            coverUrl: null,
+            notes: null,
+            description: null,
+            trailerVideoId: null,
+            franchiseId: null,
+            franchiseName: null,
+            franchiseOrder: null,
+            externalId: null,
+            externalSource: null,
+            importSource: null,
+            externalRating: null,
+            externalRatingVotes: null,
+            externalRatingsJson: null,
+            releaseDate: null,
+            endDate: null,
+            releaseStatus: null,
+            genres: null,
+            tags: null,
+            unlockedAchievements: null,
+            userPlatform: null,
+          ),
+        ),
+        throwsA(
+          isA<ApiError>()
+              .having((e) => e.status, 'status', 422)
+              .having((e) => e.detail, 'detail', 'Validation failed')
+              .having((e) => e.validationErrors['title'], 'title errors', [
+                'Title is required',
+                'Title is too long',
+              ]),
+        ),
       );
     });
 
     test('errorMessage: validation message → detail → i18n', () {
-      final err = ApiError(422, detail: 'Validation failed', validationErrors: {
-        'title': ['Title is required'],
-      });
+      final err = ApiError(
+        422,
+        detail: 'Validation failed',
+        validationErrors: {
+          'title': ['Title is required'],
+        },
+      );
       expect(errorMessage(err, Locale.en), 'Title is required');
 
       final err2 = ApiError(500, detail: 'Server exploded');
@@ -233,32 +295,43 @@ void main() {
       expect(errorMessage(err3, Locale.en), isNotEmpty);
       expect(errorMessage(err3, Locale.ru), isNotEmpty);
 
-      final err403 = ApiError(403, detail: "Token lacks 'canWrite' permission.");
-      expect(errorMessage(err403, Locale.ru),
-          "Недостаточно прав токена: Token lacks 'canWrite' permission.");
-      expect(errorMessage(err403, Locale.en),
-          "Insufficient token permissions: Token lacks 'canWrite' permission.");
+      final err403 = ApiError(
+        403,
+        detail: "Token lacks 'canWrite' permission.",
+      );
+      expect(
+        errorMessage(err403, Locale.ru),
+        "Недостаточно прав токена: Token lacks 'canWrite' permission.",
+      );
+      expect(
+        errorMessage(err403, Locale.en),
+        "Insufficient token permissions: Token lacks 'canWrite' permission.",
+      );
 
       // Не-ApiError → errors.unexpected (не пустая строка, для ru/en).
-      expect(errorMessage(StateError('boom'), Locale.en),
-          isNot(equals('boom')));
+      expect(
+        errorMessage(StateError('boom'), Locale.en),
+        isNot(equals('boom')),
+      );
       expect(errorMessage(StateError('boom'), Locale.en), isNotEmpty);
     });
 
-    test('ошибка валидации: не-объектный payload → пустая ProblemDetails',
-        () async {
-      api = makeApi((options) => jsonBody('not an object', status: 500));
-      try {
-        await api.getMediaItem('m1');
-        fail('must throw');
-      } on ApiError catch (e) {
-        expect(e.status, 500);
-        expect(e.detail, isEmpty);
-        expect(e.validationErrors, isEmpty);
-      }
-      // При ошибке end() всё равно вызван (finally):
-      expect(ended, 1);
-    });
+    test(
+      'ошибка валидации: не-объектный payload → пустая ProblemDetails',
+      () async {
+        api = makeApi((options) => jsonBody('not an object', status: 500));
+        try {
+          await api.getMediaItem('m1');
+          fail('must throw');
+        } on ApiError catch (e) {
+          expect(e.status, 500);
+          expect(e.detail, isEmpty);
+          expect(e.validationErrors, isEmpty);
+        }
+        // При ошибке end() всё равно вызван (finally):
+        expect(ended, 1);
+      },
+    );
   });
 
   group('updateStatus / updateStatusWithDropInfo (решение #9)', () {
@@ -271,17 +344,23 @@ void main() {
       expect(opts.data, {'status': 4});
     });
 
-    test('статус с drop-полями: null сериализуется явно (1-в-1 TS-объект)',
-        () async {
-      api = makeApi((options) => jsonBody(null));
-      await api.updateStatusWithDropInfo('m1', MediaStatus.dropped,
-          dropReason: 'Не зашло', dropNotes: null);
-      expect(adapter.seen.single.data, {
-        'status': 4,
-        'dropReason': 'Не зашло',
-        'dropNotes': null,
-      });
-    });
+    test(
+      'статус с drop-полями: null сериализуется явно (1-в-1 TS-объект)',
+      () async {
+        api = makeApi((options) => jsonBody(null));
+        await api.updateStatusWithDropInfo(
+          'm1',
+          MediaStatus.dropped,
+          dropReason: 'Не зашло',
+          dropNotes: null,
+        );
+        expect(adapter.seen.single.data, {
+          'status': 4,
+          'dropReason': 'Не зашло',
+          'dropNotes': null,
+        });
+      },
+    );
   });
 
   group('setProgress / setSeasonProgress (payload-проверки)', () {
@@ -311,8 +390,11 @@ void main() {
         }
         if (options.path == '/api/settings/sources/mangalib/detect-token') {
           return jsonBody({
-            'success': true, 'userId': 42, 'username': 'user',
-            'source': 'zen-profile', 'message': null,
+            'success': true,
+            'userId': 42,
+            'username': 'user',
+            'source': 'zen-profile',
+            'message': null,
           });
         }
         return jsonBody(null, status: 404);
@@ -341,7 +423,8 @@ void main() {
 
     test('500 → ApiError (не null)', () async {
       api = makeApi(
-          (options) => jsonBody({'detail': 'no browser'}, status: 500));
+        (options) => jsonBody({'detail': 'no browser'}, status: 500),
+      );
       await expectLater(
         api.detectMangalibBrowserSession(),
         throwsA(isA<ApiError>().having((e) => e.status, 'status', 500)),
@@ -371,8 +454,7 @@ void main() {
   group('getExternalDetails (catch → null)', () {
     test('любая ошибка → null (1-в-1 .catch(() => null))', () async {
       api = makeApi((options) => jsonBody({'detail': 'miss'}, status: 404));
-      final result =
-          await api.getExternalDetails('manga', 'x1', 'Frieren');
+      final result = await api.getExternalDetails('manga', 'x1', 'Frieren');
       expect(result, isNull);
     });
 
@@ -382,16 +464,38 @@ void main() {
         expect(options.queryParameters['id'], 'x1');
         expect(options.queryParameters['title'], 'Frieren');
         return jsonBody({
-          'externalId': 'x1', 'externalSource': 'AniList', 'title': 'Frieren',
-          'originalTitle': null, 'romajiTitle': null, 'coverUrl': null,
-          'description': null, 'trailerVideoId': null, 'releaseYear': null,
-          'releaseDate': null, 'endDate': null, 'releaseStatus': null,
-          'format': null, 'runtimeMinutes': null, 'type': 'anime',
-          'author': null, 'studio': null, 'isbn': null, 'covers': null,
-          'totalCount': null, 'chapters': null, 'volumes': null,
-          'mangaFormat': null, 'countryOfOrigin': null, 'platform': null,
-          'rating': null, 'ratingVotes': null, 'ratings': null,
-          'episodes': null, 'genres': null, 'tags': null, 'synonyms': null,
+          'externalId': 'x1',
+          'externalSource': 'AniList',
+          'title': 'Frieren',
+          'originalTitle': null,
+          'romajiTitle': null,
+          'coverUrl': null,
+          'description': null,
+          'trailerVideoId': null,
+          'releaseYear': null,
+          'releaseDate': null,
+          'endDate': null,
+          'releaseStatus': null,
+          'format': null,
+          'runtimeMinutes': null,
+          'type': 'anime',
+          'author': null,
+          'studio': null,
+          'isbn': null,
+          'covers': null,
+          'totalCount': null,
+          'chapters': null,
+          'volumes': null,
+          'mangaFormat': null,
+          'countryOfOrigin': null,
+          'platform': null,
+          'rating': null,
+          'ratingVotes': null,
+          'ratings': null,
+          'episodes': null,
+          'genres': null,
+          'tags': null,
+          'synonyms': null,
         });
       });
       final result = await api.getExternalDetails('anime', 'x1', 'Frieren');
@@ -427,7 +531,10 @@ void main() {
         return jsonBody({'id': 'list-9'});
       });
       const payload = CreateListPayload(
-        name: '2026', description: null, icon: null, color: null,
+        name: '2026',
+        description: null,
+        icon: null,
+        color: null,
         smartQueryJson: null,
       );
       final id = await api.createList(payload);
@@ -436,13 +543,19 @@ void main() {
   });
 
   group('Desktop HTTP Transport (baseUrl propagation)', () {
-    test('_opts propagates baseUrl to RequestOptions so uri has full host', () async {
-      api = makeApi((options) => jsonBody([]));
-      await api.getMedia();
-      final seenOptions = adapter.seen.single;
-      expect(seenOptions.baseUrl, 'http://127.0.0.1:5150');
-      expect(seenOptions.uri.toString(), startsWith('http://127.0.0.1:5150/api/media'));
-    });
+    test(
+      '_opts propagates baseUrl to RequestOptions so uri has full host',
+      () async {
+        api = makeApi((options) => jsonBody([]));
+        await api.getMedia();
+        final seenOptions = adapter.seen.single;
+        expect(seenOptions.baseUrl, 'http://127.0.0.1:5150');
+        expect(
+          seenOptions.uri.toString(),
+          startsWith('http://127.0.0.1:5150/api/media'),
+        );
+      },
+    );
   });
 
   group('Таймаут 15s (аналог AbortSignal.timeout(15000))', () {
@@ -450,10 +563,14 @@ void main() {
       api = makeApi((options) => jsonBody(null));
       await api.shutdownApp();
       expect(TsundokuApi.requestTimeout, const Duration(milliseconds: 15000));
-      expect(adapter.seen.single.sendTimeout,
-          const Duration(milliseconds: 15000));
-      expect(adapter.seen.single.receiveTimeout,
-          const Duration(milliseconds: 15000));
+      expect(
+        adapter.seen.single.sendTimeout,
+        const Duration(milliseconds: 15000),
+      );
+      expect(
+        adapter.seen.single.receiveTimeout,
+        const Duration(milliseconds: 15000),
+      );
     });
   });
 
@@ -473,7 +590,10 @@ void main() {
       });
       final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:5150'))
         ..httpClientAdapter = adapter;
-      api = TsundokuApi(dio, connectionRetryDelay: const Duration(milliseconds: 1));
+      api = TsundokuApi(
+        dio,
+        connectionRetryDelay: const Duration(milliseconds: 1),
+      );
       api.onRequestStart = () => started++;
       api.onRequestEnd = () => ended++;
 
@@ -484,113 +604,132 @@ void main() {
       expect(ended, 1);
     });
 
-    test('throws DioException after 10 connection retries are exhausted', () async {
-      var attempts = 0;
-      adapter = StubAdapter((options) {
-        attempts++;
-        throw DioException(
-          requestOptions: options,
-          type: DioExceptionType.connectionError,
-          error: 'SocketException: Connection refused',
+    test(
+      'throws DioException after 10 connection retries are exhausted',
+      () async {
+        var attempts = 0;
+        adapter = StubAdapter((options) {
+          attempts++;
+          throw DioException(
+            requestOptions: options,
+            type: DioExceptionType.connectionError,
+            error: 'SocketException: Connection refused',
+          );
+        });
+        final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:5150'))
+          ..httpClientAdapter = adapter;
+        api = TsundokuApi(
+          dio,
+          connectionRetryDelay: const Duration(milliseconds: 1),
         );
-      });
-      final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:5150'))
-        ..httpClientAdapter = adapter;
-      api = TsundokuApi(dio, connectionRetryDelay: const Duration(milliseconds: 1));
-      api.onRequestStart = () => started++;
-      api.onRequestEnd = () => ended++;
+        api.onRequestStart = () => started++;
+        api.onRequestEnd = () => ended++;
 
-      await expectLater(api.getStorageSettings(), throwsA(isA<DioException>()));
-      expect(attempts, TsundokuApi.maxConnectionRetries + 1);
-      expect(started, 1);
-      expect(ended, 1);
-    });
+        await expectLater(
+          api.getStorageSettings(),
+          throwsA(isA<DioException>()),
+        );
+        expect(attempts, TsundokuApi.maxConnectionRetries + 1);
+        expect(started, 1);
+        expect(ended, 1);
+      },
+    );
   });
 
   group('Import timeouts and localized DioException messages', () {
-    test('import requests use 5-minute sendTimeout and receiveTimeout', () async {
-      api = makeApi((options) => jsonBody({
+    test(
+      'import requests use 5-minute sendTimeout and receiveTimeout',
+      () async {
+        api = makeApi(
+          (options) => jsonBody({
             'totalFound': 1,
             'importedCount': 1,
             'skippedDuplicates': 0,
-          }));
+          }),
+        );
 
-      await api.importMangaLibProfile(
-        const MangaLibProfilePayload(
-          profileUrlOrId: '123456',
-          siteIds: [1],
-          bearerToken: null,
-          statusIds: null,
-          includeCustomFolders: true,
-          skipDuplicates: true,
-          targetListId: null,
-          newListName: null,
-        ),
-      );
-      await api.importAniListProfile(
-        const AniListProfilePayload(
-          username: 'demo',
-          createList: false,
-          targetListId: null,
-          newListName: null,
-          skipDuplicates: true,
-        ),
-      );
-      await api.importSteamProfile(
-        const SteamImportPayload(
-          steamId: '76561198000000001',
-          profileUrl: null,
-          steamApiKey: null,
-          skipDuplicates: true,
-          targetListId: null,
-          newListName: null,
-          minPlaytimeMinutes: null,
-          syncAchievements: false,
-        ),
-      );
-      await api.importFile(FormData.fromMap({'provider': 'custom'}));
+        await api.importMangaLibProfile(
+          const MangaLibProfilePayload(
+            profileUrlOrId: '123456',
+            siteIds: [1],
+            bearerToken: null,
+            statusIds: null,
+            includeCustomFolders: true,
+            skipDuplicates: true,
+            targetListId: null,
+            newListName: null,
+          ),
+        );
+        await api.importAniListProfile(
+          const AniListProfilePayload(
+            username: 'demo',
+            createList: false,
+            targetListId: null,
+            newListName: null,
+            skipDuplicates: true,
+          ),
+        );
+        await api.importSteamProfile(
+          const SteamImportPayload(
+            steamId: '76561198000000001',
+            profileUrl: null,
+            steamApiKey: null,
+            skipDuplicates: true,
+            targetListId: null,
+            newListName: null,
+            minPlaytimeMinutes: null,
+            syncAchievements: false,
+          ),
+        );
+        await api.importFile(FormData.fromMap({'provider': 'custom'}));
 
-      expect(adapter.seen, hasLength(4));
-      for (final opts in adapter.seen) {
-        expect(opts.sendTimeout, const Duration(minutes: 5));
-        expect(opts.receiveTimeout, const Duration(minutes: 5));
-      }
-    });
+        expect(adapter.seen, hasLength(4));
+        for (final opts in adapter.seen) {
+          expect(opts.sendTimeout, const Duration(minutes: 5));
+          expect(opts.receiveTimeout, const Duration(minutes: 5));
+        }
+      },
+    );
 
-    test('errorMessage translates DioException timeouts without raw English text',
-        () {
-      final req = RequestOptions(path: '/api/media/import/mangalib-profile');
-      final receiveTimeoutErr = DioException(
-        requestOptions: req,
-        type: DioExceptionType.receiveTimeout,
-        message:
-            'The request connection took longer than 0:00:15.000000. It was aborted. To get rid of this exception, try raising RequestOptions.receiveTimeout.',
-      );
+    test(
+      'errorMessage translates DioException timeouts without raw English text',
+      () {
+        final req = RequestOptions(path: '/api/media/import/mangalib-profile');
+        final receiveTimeoutErr = DioException(
+          requestOptions: req,
+          type: DioExceptionType.receiveTimeout,
+          message: 'The request connection took longer than 0:00:15.000000. It was aborted. To get rid of this exception, try raising RequestOptions.receiveTimeout.',
+        );
 
-      final ruMsg = TsundokuApi.errorMessage(receiveTimeoutErr, Locale.ru);
-      expect(ruMsg, isNot(contains('DioException')));
-      expect(ruMsg, isNot(contains('RequestOptions.receiveTimeout')));
-      expect(ruMsg, contains('Сервер не успел'));
+        final ruMsg = TsundokuApi.errorMessage(receiveTimeoutErr, Locale.ru);
+        expect(ruMsg, isNot(contains('DioException')));
+        expect(ruMsg, isNot(contains('RequestOptions.receiveTimeout')));
+        expect(ruMsg, contains('Сервер не успел'));
 
-      final enMsg = TsundokuApi.errorMessage(receiveTimeoutErr, Locale.en);
-      expect(enMsg, isNot(contains('RequestOptions.receiveTimeout')));
-      expect(enMsg, contains('too long'));
+        final enMsg = TsundokuApi.errorMessage(receiveTimeoutErr, Locale.en);
+        expect(enMsg, isNot(contains('RequestOptions.receiveTimeout')));
+        expect(enMsg, contains('too long'));
 
-      final connTimeoutErr = DioException(
-        requestOptions: req,
-        type: DioExceptionType.connectionTimeout,
-        message: 'DioException [connection timeout]',
-      );
-      expect(TsundokuApi.errorMessage(connTimeoutErr, Locale.ru),
-          contains('Превышено время ожидания'));
+        final connTimeoutErr = DioException(
+          requestOptions: req,
+          type: DioExceptionType.connectionTimeout,
+          message: 'DioException [connection timeout]',
+        );
+        expect(
+          TsundokuApi.errorMessage(connTimeoutErr, Locale.ru),
+          contains('Превышено время ожидания'),
+        );
 
-      final connErr = DioException(
-        requestOptions: req,
-        type: DioExceptionType.connectionError,
-        message: 'DioException [connection error]',
-      );
-      expect(TsundokuApi.errorMessage(connErr, Locale.ru),
-          contains('Не удалось подключиться'));
-    });
+        final connErr = DioException(
+          requestOptions: req,
+          type: DioExceptionType.connectionError,
+          message: 'DioException [connection error]',
+        );
+        expect(
+          TsundokuApi.errorMessage(connErr, Locale.ru),
+          contains('Не удалось подключиться'),
+        );
+      },
+    );
   });
 }

@@ -82,8 +82,9 @@ void main() {
     expect(find.textContaining('Средняя:'), findsNothing);
   });
 
-  testWidgets('распределение: 10 строк оценок и пропорциональные бары',
-      (tester) async {
+  testWidgets('распределение: 10 строк оценок и пропорциональные бары', (
+    tester,
+  ) async {
     // maxCount = 20 (оценка 8)
     final stats = _makeStats();
     await pumpRatingPsychology(tester, stats: stats);
@@ -109,8 +110,9 @@ void main() {
     expect(factors.contains(0.5), isTrue);
   });
 
-  testWidgets('средний балл по категориям: отображаются только ненулевые',
-      (tester) async {
+  testWidgets('средний балл по категориям: отображаются только ненулевые', (
+    tester,
+  ) async {
     final stats = _makeStats(
       averageScoreByType: {
         'game': 8.5,
@@ -133,14 +135,10 @@ void main() {
     expect(find.text('Книги: '), findsNothing);
   });
 
-  testWidgets('если все средние по категориям 0 — секция скрыта',
-      (tester) async {
-    final stats = _makeStats(
-      averageScoreByType: {
-        'game': 0.0,
-        'movie': 0.0,
-      },
-    );
+  testWidgets('если все средние по категориям 0 — секция скрыта', (
+    tester,
+  ) async {
+    final stats = _makeStats(averageScoreByType: {'game': 0.0, 'movie': 0.0});
     await pumpRatingPsychology(tester, stats: stats);
 
     expect(find.text('СРЕДНИЙ БАЛЛ ПО КАТЕГОРИЯМ'), findsNothing);

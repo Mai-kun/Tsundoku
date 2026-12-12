@@ -75,7 +75,9 @@ Widget _buildSubject({
 }
 
 void main() {
-  testWidgets('renders all 5 presets with Lucide icons and no emojis', (tester) async {
+  testWidgets('renders all 5 presets with Lucide icons and no emojis', (
+    tester,
+  ) async {
     await tester.pumpWidget(_buildSubject());
     await tester.pumpAndSettle();
 
@@ -99,9 +101,7 @@ void main() {
   testWidgets('clicking preset applies filter', (tester) async {
     SmartListQuery? applied;
 
-    await tester.pumpWidget(_buildSubject(
-      onQueryChange: (q) => applied = q,
-    ));
+    await tester.pumpWidget(_buildSubject(onQueryChange: (q) => applied = q));
     await tester.pumpAndSettle();
 
     await tester.tap(find.textContaining('Шедевры'));
@@ -113,13 +113,12 @@ void main() {
     expect(applied!.sortOrder, 'desc');
   });
 
-  testWidgets('toggles category filter and reports query change',
-      (tester) async {
+  testWidgets('toggles category filter and reports query change', (
+    tester,
+  ) async {
     SmartListQuery? applied;
 
-    await tester.pumpWidget(_buildSubject(
-      onQueryChange: (q) => applied = q,
-    ));
+    await tester.pumpWidget(_buildSubject(onQueryChange: (q) => applied = q));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Игры'));
@@ -128,16 +127,17 @@ void main() {
     expect(applied?.categories, contains('game'));
   });
 
-  testWidgets('evaluates matches locally and notifies onMatchesChange',
-      (tester) async {
+  testWidgets('evaluates matches locally and notifies onMatchesChange', (
+    tester,
+  ) async {
     List<MediaItem>? matched;
 
-    await tester.pumpWidget(_buildSubject(
-      query: const SmartListQuery(
-        minScore: 9,
+    await tester.pumpWidget(
+      _buildSubject(
+        query: const SmartListQuery(minScore: 9),
+        onMatchesChange: (m) => matched = m,
       ),
-      onMatchesChange: (m) => matched = m,
-    ));
+    );
     await tester.pumpAndSettle();
 
     expect(matched, isNotNull);
@@ -147,17 +147,15 @@ void main() {
     expect(matched!.any((m) => m.title == 'Cyberpunk 2077'), isFalse);
   });
 
-  testWidgets('evaluateLocally filters categories, author, and sorts',
-      (tester) async {
+  testWidgets('evaluateLocally filters categories, author, and sorts', (
+    tester,
+  ) async {
     final media = _sampleMedia();
 
     // Filter manga by author
     final res = evaluateLocally(
       media,
-      const SmartListQuery(
-        categories: ['manga'],
-        creatorContains: 'Miura',
-      ),
+      const SmartListQuery(categories: ['manga'], creatorContains: 'Miura'),
     );
 
     expect(res.length, 1);

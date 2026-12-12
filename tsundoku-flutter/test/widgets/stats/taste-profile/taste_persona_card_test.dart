@@ -44,74 +44,80 @@ class _FixedLocaleController extends I18nController {
 }
 
 void main() {
-  testWidgets('известная персона (critic): иконка, локализованные тексты и черты',
-      (tester) async {
-    const persona = TastePersona(
-      icon: 'critic',
-      title: 'Fallback Critic',
-      description: 'Fallback Description',
-      traits: ['Fallback 1'],
-    );
+  testWidgets(
+    'известная персона (critic): иконка, локализованные тексты и черты',
+    (tester) async {
+      const persona = TastePersona(
+        icon: 'critic',
+        title: 'Fallback Critic',
+        description: 'Fallback Description',
+        traits: ['Fallback 1'],
+      );
 
-    await pumpTastePersonaCard(tester, persona: persona);
+      await pumpTastePersonaCard(tester, persona: persona);
 
-    // Иконка scale
-    expect(find.byIcon(LucideIcons.scale), findsOneWidget);
+      // Иконка scale
+      expect(find.byIcon(LucideIcons.scale), findsOneWidget);
 
-    // Бейдж
-    expect(find.text('АРХЕТИП ВКУСА'), findsOneWidget);
+      // Бейдж
+      expect(find.text('АРХЕТИП ВКУСА'), findsOneWidget);
 
-    // Локализованный заголовок
-    expect(find.text('Строгий критик'), findsOneWidget);
+      // Локализованный заголовок
+      expect(find.text('Строгий критик'), findsOneWidget);
 
-    // Локализованное описание
-    expect(
-      find.textContaining('Ваши оценки в среднем строже большинства'),
-      findsOneWidget,
-    );
+      // Локализованное описание
+      expect(
+        find.textContaining('Ваши оценки в среднем строже большинства'),
+        findsOneWidget,
+      );
 
-    // Плоский фон и компактная иконка 40x40 без glowing orb (Stack/LinearGradient)
-    expect(find.byType(Stack), findsNothing);
-    final iconBox = tester.getSize(
-      find.ancestor(
-        of: find.byIcon(LucideIcons.scale),
-        matching: find.byType(Container),
-      ).first,
-    );
-    expect(iconBox.width, 40.0);
-    expect(iconBox.height, 40.0);
+      // Плоский фон и компактная иконка 40x40 без glowing orb (Stack/LinearGradient)
+      expect(find.byType(Stack), findsNothing);
+      final iconBox = tester.getSize(
+        find
+            .ancestor(
+              of: find.byIcon(LucideIcons.scale),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      expect(iconBox.width, 40.0);
+      expect(iconBox.height, 40.0);
 
-    // Черты
-    expect(find.text('Высокие стандарты'), findsOneWidget);
-    expect(find.text('Честные оценки'), findsOneWidget);
-    expect(find.text('Неподкупный вкус'), findsOneWidget);
-  });
+      // Черты
+      expect(find.text('Высокие стандарты'), findsOneWidget);
+      expect(find.text('Честные оценки'), findsOneWidget);
+      expect(find.text('Неподкупный вкус'), findsOneWidget);
+    },
+  );
 
-  testWidgets('неизвестная персона: фолбэк на свойства модели и дефолтную иконку',
-      (tester) async {
-    const persona = TastePersona(
-      icon: 'unknown_alien',
-      title: 'Космический странник',
-      description: 'Исследует неизведанные уголки медиапространства.',
-      traits: ['all_formats', 'Необычная черта'],
-    );
+  testWidgets(
+    'неизвестная персона: фолбэк на свойства модели и дефолтную иконку',
+    (tester) async {
+      const persona = TastePersona(
+        icon: 'unknown_alien',
+        title: 'Космический странник',
+        description: 'Исследует неизведанные уголки медиапространства.',
+        traits: ['all_formats', 'Необычная черта'],
+      );
 
-    await pumpTastePersonaCard(tester, persona: persona);
+      await pumpTastePersonaCard(tester, persona: persona);
 
-    // Дефолтная иконка sparkles
-    expect(find.byIcon(LucideIcons.sparkles), findsOneWidget);
+      // Дефолтная иконка sparkles
+      expect(find.byIcon(LucideIcons.sparkles), findsOneWidget);
 
-    expect(find.text('Космический странник'), findsOneWidget);
-    expect(
-      find.text('Исследует неизведанные уголки медиапространства.'),
-      findsOneWidget,
-    );
+      expect(find.text('Космический странник'), findsOneWidget);
+      expect(
+        find.text('Исследует неизведанные уголки медиапространства.'),
+        findsOneWidget,
+      );
 
-    // all_formats локализуется через stats.taste.traits.all_formats ('Все форматы')
-    expect(find.text('Все форматы'), findsOneWidget);
-    // Неизвестная черта проходит как есть
-    expect(find.text('Необычная черта'), findsOneWidget);
-  });
+      // all_formats локализуется через stats.taste.traits.all_formats ('Все форматы')
+      expect(find.text('Все форматы'), findsOneWidget);
+      // Неизвестная черта проходит как есть
+      expect(find.text('Необычная черта'), findsOneWidget);
+    },
+  );
 
   testWidgets('английская локаль: все тексты на английском', (tester) async {
     const persona = TastePersona(
@@ -121,11 +127,7 @@ void main() {
       traits: ['Fallback 1'],
     );
 
-    await pumpTastePersonaCard(
-      tester,
-      persona: persona,
-      locale: Locale.en,
-    );
+    await pumpTastePersonaCard(tester, persona: persona, locale: Locale.en);
 
     expect(find.text('TASTE ARCHETYPE'), findsOneWidget);
     expect(find.text('Strict Critic'), findsOneWidget);

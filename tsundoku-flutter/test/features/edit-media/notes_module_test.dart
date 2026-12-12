@@ -14,41 +14,42 @@ void main() {
     bool flat = false,
   }) async {
     var current = notes;
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: Center(
-            child: SizedBox(
-              width: 380,
-              height: flat ? 300 : null,
-              child: StatefulBuilder(builder: (context, setOuter) {
-                return NotesModule(
-                  notes: current,
-                  onNotesChange: (v) {
-                    current = v;
-                    onNotesChange(v);
-                    setOuter(() {});
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: Center(
+              child: SizedBox(
+                width: 380,
+                height: flat ? 300 : null,
+                child: StatefulBuilder(
+                  builder: (context, setOuter) {
+                    return NotesModule(
+                      notes: current,
+                      onNotesChange: (v) {
+                        current = v;
+                        onNotesChange(v);
+                        setOuter(() {});
+                      },
+                      flat: flat,
+                    );
                   },
-                  flat: flat,
-                );
-              }),
+                ),
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump(const Duration(milliseconds: 50));
   }
 
-  testWidgets('стейч-режим: тайтл, placeholder, ввод отдаёт значение',
-      (tester) async {
+  testWidgets('стейч-режим: тайтл, placeholder, ввод отдаёт значение', (
+    tester,
+  ) async {
     String? changed;
-    await pumpModule(
-      tester,
-      notes: '',
-      onNotesChange: (v) => changed = v,
-    );
+    await pumpModule(tester, notes: '', onNotesChange: (v) => changed = v);
     expect(find.text('ЗАМЕТКИ'), findsOneWidget);
     expect(find.byIcon(LucideIcons.fileText), findsOneWidget);
     expect(find.byType(ModuleCard), findsOneWidget);
@@ -59,36 +60,37 @@ void main() {
     expect(changed, 'Моя заметка');
   });
 
-  testWidgets('внешнее значение синхронизируется в контроллер (bindable)',
-      (tester) async {
+  testWidgets('внешнее значение синхронизируется в контроллер (bindable)', (
+    tester,
+  ) async {
     var external = 'старое';
     await pumpModule(tester, notes: external, onNotesChange: (v) {});
     expect(find.text('старое'), findsOneWidget);
     external = 'новое';
     // didUpdateWidget: parent rebuild с новым notes.
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: Center(
-            child: SizedBox(
-              width: 380,
-              child: NotesModule(
-                notes: 'новое',
-                onNotesChange: (v) {},
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: Center(
+              child: SizedBox(
+                width: 380,
+                child: NotesModule(notes: 'новое', onNotesChange: (v) {}),
               ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.text('новое'), findsOneWidget);
     expect(find.text('старое'), findsNothing);
   });
 
-  testWidgets('flat: без фикс-высоты (растяжение обеспечивает хост)',
-      (tester) async {
+  testWidgets('flat: без фикс-высоты (растяжение обеспечивает хост)', (
+    tester,
+  ) async {
     await pumpModule(tester, notes: 'x', onNotesChange: (v) {}, flat: true);
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.expands, isTrue);

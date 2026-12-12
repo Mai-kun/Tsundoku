@@ -60,9 +60,21 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
     final th = TsundokuTheme.of(context);
 
     final views = <({RelatedViewMode mode, String title, IconData icon})>[
-      (mode: RelatedViewMode.grouped, title: t.detail.viewGrouped, icon: LucideIcons.layers),
-      (mode: RelatedViewMode.timeline, title: t.detail.viewTimeline, icon: LucideIcons.gitBranch),
-      (mode: RelatedViewMode.grid, title: t.detail.viewGrid, icon: LucideIcons.layoutGrid),
+      (
+        mode: RelatedViewMode.grouped,
+        title: t.detail.viewGrouped,
+        icon: LucideIcons.layers,
+      ),
+      (
+        mode: RelatedViewMode.timeline,
+        title: t.detail.viewTimeline,
+        icon: LucideIcons.gitBranch,
+      ),
+      (
+        mode: RelatedViewMode.grid,
+        title: t.detail.viewGrid,
+        icon: LucideIcons.layoutGrid,
+      ),
     ];
 
     return Column(
@@ -115,7 +127,8 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(8), // rounded-lg
                   border: Border.all(
-                      color: Colors.white.withAlpha(21)), // /[0.08]
+                    color: Colors.white.withAlpha(21),
+                  ), // /[0.08]
                   color: _kTrackAlt, // color-track-alt
                 ),
                 child: Wrap(
@@ -134,17 +147,20 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
                               width: 32, // h-8 w-8
                               height: 32,
                               decoration: BoxDecoration(
-                                borderRadius:
-                                    BorderRadius.circular(6), // rounded-md
+                                borderRadius: BorderRadius.circular(
+                                  6,
+                                ), // rounded-md
                                 color: widget.viewMode == view.mode
-                                    ? th.accent // bg-accent
+                                    ? th
+                                          .accent // bg-accent
                                     : Colors.transparent,
                                 boxShadow: widget.viewMode == view.mode
                                     ? const [
                                         BoxShadow(
-                                            color: Color(0x33000000),
-                                            offset: Offset(0, 1),
-                                            blurRadius: 2),
+                                          color: Color(0x33000000),
+                                          offset: Offset(0, 1),
+                                          blurRadius: 2,
+                                        ),
                                       ]
                                     : null,
                               ),
@@ -182,14 +198,12 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Container(
-                        padding:
-                            const EdgeInsets.only(bottom: 10), // pb-2.5
-                        margin:
-                            const EdgeInsets.only(bottom: 12), // space-y-3
+                        padding: const EdgeInsets.only(bottom: 10), // pb-2.5
+                        margin: const EdgeInsets.only(bottom: 12), // space-y-3
                         decoration: const BoxDecoration(
                           border: Border(
-                              bottom: BorderSide(
-                                  color: Color(0x14FFFFFF))), // /[0.08]
+                            bottom: BorderSide(color: Color(0x14FFFFFF)),
+                          ), // /[0.08]
                         ),
                         child: Row(
                           children: [
@@ -207,7 +221,9 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
                             const SizedBox(width: 10), // gap-2.5
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 2), // px-2.5 py-0.5
+                                horizontal: 10,
+                                vertical: 2,
+                              ), // px-2.5 py-0.5
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(999),
                                 color: Colors.white.withAlpha(26), // white/10
@@ -256,19 +272,22 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
   }
 
   Widget _responsiveGrid(
-      BuildContext context, List<Widget> Function(double cardWidth) buildItems) {
+    BuildContext context,
+    List<Widget> Function(double cardWidth) buildItems,
+  ) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final screenWidth = MediaQuery.sizeOf(context).width;
-        final availableWidth =
-            constraints.maxWidth.isFinite ? constraints.maxWidth : screenWidth;
+        final availableWidth = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : screenWidth;
         final columns = screenWidth >= 1280
             ? 5
             : screenWidth >= 960
-                ? 4
-                : screenWidth >= 640
-                    ? 3
-                    : 2;
+            ? 4
+            : screenWidth >= 640
+            ? 3
+            : 2;
         const gap = 12.0; // gap-3
         final cardWidth = ((availableWidth - gap * (columns - 1)) / columns)
             .clamp(120.0, double.infinity)
@@ -283,14 +302,22 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
     );
   }
 
-  Widget _cardGrid(BuildContext context, List<RelatedEntry> entries, TsundokuTheme th) {
+  Widget _cardGrid(
+    BuildContext context,
+    List<RelatedEntry> entries,
+    TsundokuTheme th,
+  ) {
     return _responsiveGrid(
       context,
       (cardWidth) => [
         for (final rel in entries)
           SizedBox(
             width: cardWidth,
-            child: _RelatedCard(rel: rel, th: th, onOpen: () => widget.onOpen(rel)),
+            child: _RelatedCard(
+              rel: rel,
+              th: th,
+              onOpen: () => widget.onOpen(rel),
+            ),
           ),
       ],
     );
@@ -339,7 +366,8 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12), // rounded-xl
         border: Border.all(
-            color: const Color(0x33F87171)), // border-rose-400/20
+          color: const Color(0x33F87171),
+        ), // border-rose-400/20
         color: _kShellGrey, // bg-[#1c202b]
       ),
       child: Column(
@@ -438,11 +466,14 @@ class _RetryButtonState extends State<_RetryButton> {
         onTap: widget.onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(
-              horizontal: 12, vertical: 6), // px-3 py-1.5
+            horizontal: 12,
+            vertical: 6,
+          ), // px-3 py-1.5
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(6), // rounded-md
             border: Border.all(
-                color: widget.th.accent.withAlpha(102)), // accent/40
+              color: widget.th.accent.withAlpha(102),
+            ), // accent/40
             color: _hovered
                 ? widget.th.accent.withAlpha(51) // hover:accent/20
                 : widget.th.accent.withAlpha(26), // accent/10
@@ -450,11 +481,11 @@ class _RetryButtonState extends State<_RetryButton> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(LucideIcons.refreshCw,
-                  size: 14,
-                  color: _hovered
-                      ? Colors.white
-                      : widget.th.accentSoft), // text-accent-soft
+              Icon(
+                LucideIcons.refreshCw,
+                size: 14,
+                color: _hovered ? Colors.white : widget.th.accentSoft,
+              ), // text-accent-soft
               const SizedBox(width: 8), // gap-2
               Text(
                 widget.label,
@@ -502,16 +533,16 @@ class _RelatedCard extends ConsumerWidget {
             fit: StackFit.expand,
             children: [
               if (rel.coverUrl != null && rel.coverUrl!.isNotEmpty)
-                TsundokuImage(
-                  imageUrl: rel.coverUrl,
-                  fit: BoxFit.cover,
-                )
+                TsundokuImage(imageUrl: rel.coverUrl, fit: BoxFit.cover)
               else
                 Container(
                   color: th.bgSurface, // color-field
                   child: Center(
-                    child: Icon(LucideIcons.image,
-                        size: 32, color: th.textMuted),
+                    child: Icon(
+                      LucideIcons.image,
+                      size: 32,
+                      color: th.textMuted,
+                    ),
                   ),
                 ),
               if (rel.localItem != null)
@@ -530,8 +561,7 @@ class _RelatedCard extends ConsumerWidget {
                         Transform.translate(
                           offset: const Offset(-8, 0), // -ml-2 (#27)
                           child: Tooltip(
-                            message:
-                                '${rel.localItem!.score}',
+                            message: '${rel.localItem!.score}',
                             child: Container(
                               width: 28, // h-7 w-7
                               height: 28,
@@ -539,7 +569,8 @@ class _RelatedCard extends ConsumerWidget {
                                 shape: BoxShape.circle,
                                 color: const Color(0xFF4A63C9), // score-bg
                                 border: Border.all(
-                                    color: Colors.white.withAlpha(51)),
+                                  color: Colors.white.withAlpha(51),
+                                ),
                               ),
                               child: Center(
                                 child: Text(
@@ -560,7 +591,12 @@ class _RelatedCard extends ConsumerWidget {
               Align(
                 alignment: Alignment.bottomCenter,
                 child: Container(
-                  padding: const EdgeInsets.fromLTRB(12, 48, 12, 12), // p-3 pt-12
+                  padding: const EdgeInsets.fromLTRB(
+                    12,
+                    48,
+                    12,
+                    12,
+                  ), // p-3 pt-12
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.bottomCenter,
@@ -593,14 +629,17 @@ class _RelatedCard extends ConsumerWidget {
                           if (rel.relationType != null)
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 2), // px-2 py-0.5
+                                horizontal: 8,
+                                vertical: 2,
+                              ), // px-2 py-0.5
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(4),
                                 border: Border.all(
-                                    color: Colors.white.withAlpha(
-                                        64)), // border-accent/40
+                                  color: Colors.white.withAlpha(64),
+                                ), // border-accent/40
                                 color: Colors.white.withAlpha(
-                                    38), // bg-accent/25
+                                  38,
+                                ), // bg-accent/25
                               ),
                               child: Text(
                                 rel.relationType!,
@@ -613,8 +652,7 @@ class _RelatedCard extends ConsumerWidget {
                             )
                           else
                             Text(
-                              formatMediaDisplayType(
-                                  rel.type, rel.format, t),
+                              formatMediaDisplayType(rel.type, rel.format, t),
                               style: const TextStyle(
                                 fontSize: 11, // text-[11px]
                                 color: Color(0xFFCBD5E1), // text-slate-300
@@ -679,10 +717,11 @@ class _TimelineRow extends StatelessWidget {
               border: Border.all(
                 width: 2,
                 color: isCurrent
-                    ? th.accent // border-accent
+                    ? th
+                          .accent // border-accent
                     : hasLocal
-                        ? const Color(0xFF10B981) // border-emerald-500
-                        : Colors.white.withAlpha(36), // /[0.14]
+                    ? const Color(0xFF10B981) // border-emerald-500
+                    : Colors.white.withAlpha(36), // /[0.14]
               ),
               color: th.bgSurface, // color-field
             ),
@@ -697,16 +736,19 @@ class _TimelineRow extends StatelessWidget {
                       ),
                     )
                   : hasLocal
-                      ? const Icon(LucideIcons.check,
-                          size: 12, color: Color(0xFF34D399)) // emerald-400
-                      : Container(
-                          width: 6, // h-1.5 w-1.5
-                          height: 6,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withAlpha(102), // /40
-                          ),
-                        ),
+                  ? const Icon(
+                      LucideIcons.check,
+                      size: 12,
+                      color: Color(0xFF34D399),
+                    ) // emerald-400
+                  : Container(
+                      width: 6, // h-1.5 w-1.5
+                      height: 6,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withAlpha(102), // /40
+                      ),
+                    ),
             ),
           ),
           const SizedBox(width: 16), // gap-4
@@ -736,8 +778,7 @@ class _TimelineRow extends StatelessWidget {
                         color: th.bgSurface, // color-field
                       ),
                       clipBehavior: Clip.antiAlias,
-                      child: item.coverUrl != null &&
-                              item.coverUrl!.isNotEmpty
+                      child: item.coverUrl != null && item.coverUrl!.isNotEmpty
                           ? Stack(
                               fit: StackFit.expand,
                               children: [
@@ -755,20 +796,28 @@ class _TimelineRow extends StatelessWidget {
                                       decoration: BoxDecoration(
                                         shape: BoxShape.circle,
                                         color: relatedStatusColor(
-                                            item.localItem!.status),
+                                          item.localItem!.status,
+                                        ),
                                       ),
-                                      child: item.localItem!.status ==
+                                      child:
+                                          item.localItem!.status ==
                                               MediaStatus.completed
-                                          ? const Icon(LucideIcons.check,
-                                              size: 8, color: Colors.white)
+                                          ? const Icon(
+                                              LucideIcons.check,
+                                              size: 8,
+                                              color: Colors.white,
+                                            )
                                           : null,
                                     ),
                                   ),
                               ],
                             )
                           : Center(
-                              child: Icon(LucideIcons.image,
-                                  size: 18, color: th.textMuted),
+                              child: Icon(
+                                LucideIcons.image,
+                                size: 18,
+                                color: th.textMuted,
+                              ),
                             ),
                     ),
                     const SizedBox(width: 14), // gap-3.5
@@ -783,10 +832,14 @@ class _TimelineRow extends StatelessWidget {
                               if (item.year != null)
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 6, vertical: 2), // px-1.5 py-0.5
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ), // px-1.5 py-0.5
                                   decoration: BoxDecoration(
                                     borderRadius: BorderRadius.circular(4),
-                                    color: Colors.white.withAlpha(26), // white/10
+                                    color: Colors.white.withAlpha(
+                                      26,
+                                    ), // white/10
                                   ),
                                   child: Text(
                                     '${item.year}',
@@ -799,23 +852,29 @@ class _TimelineRow extends StatelessWidget {
                                 ),
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 2),
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(4),
                                   color: isCurrent
-                                      ? th.accent // bg-accent
-                                      : Colors.white.withAlpha(13), // bg-white/5
+                                      ? th
+                                            .accent // bg-accent
+                                      : Colors.white.withAlpha(
+                                          13,
+                                        ), // bg-white/5
                                   border: isCurrent
                                       ? null
                                       : Border.all(
-                                          color: Colors.white
-                                              .withAlpha(21)), // /[0.08]
+                                          color: Colors.white.withAlpha(21),
+                                        ), // /[0.08]
                                 ),
                                 child: Text(
                                   item.relationType,
                                   style: TextStyle(
                                     fontSize: 10, // text-[10px]
-                                    fontWeight: FontWeight.w600, // font-semibold
+                                    fontWeight:
+                                        FontWeight.w600, // font-semibold
                                     color: isCurrent
                                         ? Colors.white
                                         : const Color(0xFFCBD5E1), // slate-300
@@ -841,7 +900,8 @@ class _TimelineRow extends StatelessWidget {
                                 fontSize: 14, // text-sm
                                 fontWeight: FontWeight.w700, // font-bold
                                 color: isCurrent
-                                    ? th.accentSoft // text-accent-soft
+                                    ? th
+                                          .accentSoft // text-accent-soft
                                     : Colors.white,
                               ),
                             ),
@@ -854,13 +914,16 @@ class _TimelineRow extends StatelessWidget {
                       child: item.localItem?.score != null
                           ? Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 2), // px-2.5 py-0.5
+                                horizontal: 10,
+                                vertical: 2,
+                              ), // px-2.5 py-0.5
                               decoration: BoxDecoration(
-                                borderRadius:
-                                    BorderRadius.circular(999), // rounded-full
+                                borderRadius: BorderRadius.circular(
+                                  999,
+                                ), // rounded-full
                                 border: Border.all(
-                                    color: Colors.white.withAlpha(51)),
+                                  color: Colors.white.withAlpha(51),
+                                ),
                                 color: const Color(0xFF4A63C9), // score-bg
                               ),
                               child: Text(
@@ -873,28 +936,30 @@ class _TimelineRow extends StatelessWidget {
                               ),
                             )
                           : (!hasLocal && !isCurrent)
-                              ? Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 4), // px-2.5 py-1
-                                  decoration: BoxDecoration(
-                                    borderRadius:
-                                        BorderRadius.circular(6), // rounded-md
-                                    border: Border.all(
-                                        color: Colors.white
-                                            .withAlpha(21)), // /[0.08]
-                                    color: Colors.white.withAlpha(13), // /5
-                                  ),
-                                  child: Text(
-                                    t.detail.overviewBadge,
-                                    style: TextStyle(
-                                      fontSize: 12, // text-xs
-                                      fontWeight: FontWeight.w500, // font-medium
-                                      color: const Color(0xFFCBD5E1), // slate-300
-                                    ),
-                                  ),
-                                )
-                              : null,
+                          ? Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ), // px-2.5 py-1
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(
+                                  6,
+                                ), // rounded-md
+                                border: Border.all(
+                                  color: Colors.white.withAlpha(21),
+                                ), // /[0.08]
+                                color: Colors.white.withAlpha(13), // /5
+                              ),
+                              child: Text(
+                                t.detail.overviewBadge,
+                                style: TextStyle(
+                                  fontSize: 12, // text-xs
+                                  fontWeight: FontWeight.w500, // font-medium
+                                  color: const Color(0xFFCBD5E1), // slate-300
+                                ),
+                              ),
+                            )
+                          : null,
                     ),
                   ],
                 ),

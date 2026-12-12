@@ -14,7 +14,13 @@ void main() {
     });
 
     test('ignores unrelated flags and finds --url', () {
-      final url = parseBaseUrl(['--verbose', '--data-dir', '/tmp', '--url', 'http://localhost:5000']);
+      final url = parseBaseUrl([
+        '--verbose',
+        '--data-dir',
+        '/tmp',
+        '--url',
+        'http://localhost:5000',
+      ]);
       expect(url, 'http://localhost:5000');
     });
 

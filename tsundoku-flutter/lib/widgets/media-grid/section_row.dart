@@ -40,56 +40,60 @@ class SectionRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final th = TsundokuTheme.of(context);
 
-    return SliverMainAxisGroup(slivers: [
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 0),
-          child: Row(
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 25, // text-[25px]
-                  fontWeight: FontWeight.w700, // font-bold
-                  letterSpacing: 0.5, // tracking-wide @ 25px (0.025em)
-                  color: Colors.white, // text-white
-                ),
-              ),
-              const SizedBox(width: 8), // gap-2
-              Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 10, vertical: 2), // px-2.5 py-0.5
-                decoration: BoxDecoration(
-                  color: th.bgSurface, // bg-surface
-                  borderRadius: BorderRadius.circular(999), // rounded-full
-                ),
-                child: Text(
-                  '${items.length}',
-                  style: TextStyle(
-                    fontSize: 12, // text-xs
-                    fontWeight: FontWeight.w600, // font-semibold
-                    color: th.textMuted, // text-muted
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 0),
+            child: Row(
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 25, // text-[25px]
+                    fontWeight: FontWeight.w700, // font-bold
+                    letterSpacing: 0.5, // tracking-wide @ 25px (0.025em)
+                    color: Colors.white, // text-white
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 8), // gap-2
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 2,
+                  ), // px-2.5 py-0.5
+                  decoration: BoxDecoration(
+                    color: th.bgSurface, // bg-surface
+                    borderRadius: BorderRadius.circular(999), // rounded-full
+                  ),
+                  child: Text(
+                    '${items.length}',
+                    style: TextStyle(
+                      fontSize: 12, // text-xs
+                      fontWeight: FontWeight.w600, // font-semibold
+                      color: th.textMuted, // text-muted
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
-      const SliverToBoxAdapter(child: SizedBox(height: 12)), // space-y-3
-      MediaGrid(
-        items: items,
-        loading: false,
-        error: null,
-        onRetry: onRetry,
-        onOpen: onOpen,
-        onProgress: onProgress,
-        onProgressCommitted: onProgressCommitted,
-        onStatusChange: onStatusChange,
-        onDelete: onDelete,
-        onEdit: onEdit,
-        onEpisodeStep: onEpisodeStep,
-      ),
-    ]);
+        const SliverToBoxAdapter(child: SizedBox(height: 12)), // space-y-3
+        MediaGrid(
+          items: items,
+          loading: false,
+          error: null,
+          onRetry: onRetry,
+          onOpen: onOpen,
+          onProgress: onProgress,
+          onProgressCommitted: onProgressCommitted,
+          onStatusChange: onStatusChange,
+          onDelete: onDelete,
+          onEdit: onEdit,
+          onEpisodeStep: onEpisodeStep,
+        ),
+      ],
+    );
   }
 }

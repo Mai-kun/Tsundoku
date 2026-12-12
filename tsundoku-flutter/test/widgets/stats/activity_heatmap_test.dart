@@ -8,27 +8,29 @@ import 'package:tsundoku_flutter/widgets/stats/activity_heatmap.dart';
 final DateTime kToday = DateTime(2026, 1, 15);
 
 Map<String, num> _activity() => <String, num>{
-      '2026-01-14': 3,
-      '2026-01-13': 6,
-      '2026-01-12': 10,
-      '2025-06-01': 1,
-    };
+  '2026-01-14': 3,
+  '2026-01-13': 6,
+  '2026-01-12': 10,
+  '2025-06-01': 1,
+};
 
 Future<void> pumpHeatmap(WidgetTester tester, {double width = 900}) async {
-  await tester.pumpWidget(ProviderScope(
-    child: MaterialApp(
-      theme: buildTsundokuTheme(),
-      home: Material(
-        child: Center(
-          child: SizedBox(
-            width: width,
-            height: 320,
-            child: ActivityHeatmap(dailyActivity: _activity(), today: kToday),
+  await tester.pumpWidget(
+    ProviderScope(
+      child: MaterialApp(
+        theme: buildTsundokuTheme(),
+        home: Material(
+          child: Center(
+            child: SizedBox(
+              width: width,
+              height: 320,
+              child: ActivityHeatmap(dailyActivity: _activity(), today: kToday),
+            ),
           ),
         ),
       ),
     ),
-  ));
+  );
   await tester.pump(const Duration(milliseconds: 50));
 }
 
@@ -46,8 +48,12 @@ void main() {
     await pumpHeatmap(tester);
     // Ячейки с count 0 (365-4), 1, 3, 6, 10 → уровни 0..4.
     final containers = tester
-        .widgetList<Container>(find.descendant(
-            of: find.byType(ActivityHeatmap), matching: find.byType(Container)))
+        .widgetList<Container>(
+          find.descendant(
+            of: find.byType(ActivityHeatmap),
+            matching: find.byType(Container),
+          ),
+        )
         .where((c) => c.decoration is BoxDecoration)
         .toList();
     final colors = containers
@@ -57,7 +63,9 @@ void main() {
     expect(colors.length >= 5, isTrue); // ≥5 уровней (легенда добавляет ещё)
   });
 
-  testWidgets('Monday-offset: первая колонка — 3 пустых ячейки', (tester) async {
+  testWidgets('Monday-offset: первая колонка — 3 пустых ячейки', (
+    tester,
+  ) async {
     await pumpHeatmap(tester);
     // 2026-01-15 четверг; первая колонка 2025-01-13 (пн); offset до пн = 0?
     // days[0].date = 2026-01-15 - 364 = 2025-01-16 — пятница → offset 4.
@@ -79,52 +87,63 @@ void main() {
         .where((m) => m.isNotEmpty)
         .toList();
     // DateFormat 'd MMM y' ru: «14 янв. 2026 г.».
-    final jan2026 =
-        tooltips.where((m) => m.contains('янв. 2026')).toList();
-    expect(jan2026.any((m) => m.startsWith('14 янв. 2026: 3 действия')),
-        isTrue,
-        reason: 'actual: $jan2026');
+    final jan2026 = tooltips.where((m) => m.contains('янв. 2026')).toList();
     expect(
-        tooltips.any((m) => m.contains('13 янв. 2026') &&
-            m.contains(': 6 действий')),
-        isTrue);
+      jan2026.any((m) => m.startsWith('14 янв. 2026: 3 действия')),
+      isTrue,
+      reason: 'actual: $jan2026',
+    );
     expect(
-        tooltips.any((m) => m.contains('12 янв. 2026') &&
-            m.contains(': 10 действий')),
-        isTrue);
+      tooltips.any(
+        (m) => m.contains('13 янв. 2026') && m.contains(': 6 действий'),
+      ),
+      isTrue,
+    );
     expect(
-        tooltips.any((m) => m.contains('1 июн. 2025') &&
-            m.contains(': 1 действие')),
-        isTrue);
+      tooltips.any(
+        (m) => m.contains('12 янв. 2026') && m.contains(': 10 действий'),
+      ),
+      isTrue,
+    );
+    expect(
+      tooltips.any(
+        (m) => m.contains('1 июн. 2025') && m.contains(': 1 действие'),
+      ),
+      isTrue,
+    );
   });
 
   testWidgets('узкий вьюпорт: горизонтальный скролл (min 760)', (tester) async {
     await pumpHeatmap(tester, width: 400);
     expect(find.byType(SingleChildScrollView), findsOneWidget);
     final scroll = tester.widget<SingleChildScrollView>(
-        find.byType(SingleChildScrollView));
+      find.byType(SingleChildScrollView),
+    );
     expect(scroll.scrollDirection, Axis.horizontal);
   });
 
-  testWidgets('целое число без .0 и без дублирования при double-значениях',
-      (tester) async {
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: Center(
-            child: SizedBox(
-              width: 900,
-              height: 320,
-              child: ActivityHeatmap(
-                dailyActivity: const {'2026-01-14': 10.0, '2026-01-13': 20.0},
-                today: kToday,
+  testWidgets('целое число без .0 и без дублирования при double-значениях', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: Center(
+              child: SizedBox(
+                width: 900,
+                height: 320,
+                child: ActivityHeatmap(
+                  dailyActivity: const {'2026-01-14': 10.0, '2026-01-13': 20.0},
+                  today: kToday,
+                ),
               ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.text('30 действий за год'), findsOneWidget);

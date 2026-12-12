@@ -120,12 +120,14 @@ class _BaseCardState extends ConsumerState<BaseCard>
   CardStatusState _buildStatus() {
     final props = widget.props;
     // Progress controllers need the Riverpod container for their callbacks.
-    return createCardStatus(CardStatusOptions(
-      getItem: () => props.item,
-      getOnStatusChange: () => props.onStatusChange,
-      getOnProgressCommitted: () => props.onProgressCommitted ?? () {},
-      ref: ProviderScope.containerOf(context),
-    ));
+    return createCardStatus(
+      CardStatusOptions(
+        getItem: () => props.item,
+        getOnStatusChange: () => props.onStatusChange,
+        getOnProgressCommitted: () => props.onProgressCommitted ?? () {},
+        ref: ProviderScope.containerOf(context),
+      ),
+    );
   }
 
   KeyEventResult _handleKeydown(FocusNode node, KeyEvent event) {
@@ -249,8 +251,7 @@ class _BaseCardState extends ConsumerState<BaseCard>
           icon: 'link',
           action: () async {
             try {
-              await platformService
-                  .copyText(_absoluteCoverUrl(item.coverUrl));
+              await platformService.copyText(_absoluteCoverUrl(item.coverUrl));
             } catch (_) {}
             showToast(
               ref,
@@ -344,7 +345,8 @@ class _BaseCardState extends ConsumerState<BaseCard>
   }
 
   Future<void> _savePosterAs() async {
-    final url = _fullSizeCoverUrl(widget.props.item.coverUrl) ??
+    final url =
+        _fullSizeCoverUrl(widget.props.item.coverUrl) ??
         widget.props.item.coverUrl;
     if (url == null) return;
     final api = ref.read(apiClientProvider);
@@ -356,10 +358,7 @@ class _BaseCardState extends ConsumerState<BaseCard>
         options: Options(responseType: ResponseType.bytes),
       );
       final bytes = Uint8List.fromList(response.data ?? const <int>[]);
-      await platformService.saveFile(
-        suggestedName: 'cover.webp',
-        bytes: bytes,
-      );
+      await platformService.saveFile(suggestedName: 'cover.webp', bytes: bytes);
     } catch (error) {
       showToast(
         ref,
@@ -375,7 +374,8 @@ class _BaseCardState extends ConsumerState<BaseCard>
   Future<void> _copyPosterToClipboard() async {
     final t = ref.read(tProvider);
     final locale = ref.read(i18nProvider);
-    final url = _fullSizeCoverUrl(widget.props.item.coverUrl) ??
+    final url =
+        _fullSizeCoverUrl(widget.props.item.coverUrl) ??
         widget.props.item.coverUrl;
     if (url == null) return;
     final api = ref.read(apiClientProvider);
@@ -633,7 +633,10 @@ class _TimeHintChip extends ConsumerWidget {
     return Tooltip(
       message: hint.label, // title={timeHint.label}
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), // px-2 py-0.5
+        padding: const EdgeInsets.symmetric(
+          horizontal: 8,
+          vertical: 2,
+        ), // px-2 py-0.5
         constraints: const BoxConstraints(maxWidth: double.infinity),
         decoration: BoxDecoration(
           color: canFinish

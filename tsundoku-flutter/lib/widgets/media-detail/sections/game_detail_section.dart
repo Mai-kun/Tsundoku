@@ -91,20 +91,21 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
     final q = _searchQuery.toLowerCase().trim();
     if (q.isEmpty) return widget.achievements;
     return widget.achievements
-        .where((ach) =>
-            ach.name.toLowerCase().contains(q) ||
-            (ach.description?.toLowerCase().contains(q) ?? false))
+        .where(
+          (ach) =>
+              ach.name.toLowerCase().contains(q) ||
+              (ach.description?.toLowerCase().contains(q) ?? false),
+        )
         .toList();
   }
 
   int get _totalPages =>
       math.max(1, (_filteredAchievements.length / _pageSize).ceil());
 
-  List<GameAchievementItem> get _pagedAchievements =>
-      _filteredAchievements
-          .skip((_currentPage - 1) * _pageSize)
-          .take(_pageSize)
-          .toList();
+  List<GameAchievementItem> get _pagedAchievements => _filteredAchievements
+      .skip((_currentPage - 1) * _pageSize)
+      .take(_pageSize)
+      .toList();
 
   List<Object> get _paginationPages {
     if (_totalPages <= 7) {
@@ -124,7 +125,15 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
         _totalPages,
       ];
     }
-    return [1, '...', _currentPage - 1, _currentPage, _currentPage + 1, '...', _totalPages];
+    return [
+      1,
+      '...',
+      _currentPage - 1,
+      _currentPage,
+      _currentPage + 1,
+      '...',
+      _totalPages,
+    ];
   }
 
   void _goToPage(int page) {
@@ -332,15 +341,18 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
                     child: Center(
                       child: Text(
                         strings.noResults,
-                        style:
-                            TextStyle(fontSize: 12, color: th.textMuted), // text-xs
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: th.textMuted,
+                        ), // text-xs
                       ),
                     ),
                   )
                 else ...[
                   ConstrainedBox(
                     constraints: const BoxConstraints(
-                        maxHeight: 520), // max-h-[520px]
+                      maxHeight: 520,
+                    ), // max-h-[520px]
                     child: TsundokuSmoothScrollView(
                       child: LayoutBuilder(
                         builder: (context, constraints) {
@@ -398,8 +410,8 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
               sync == null
                   ? strings.notLoaded
                   : widget.achievementsStored
-                      ? strings.syncEmpty
-                      : strings.syncNotLoaded,
+                  ? strings.syncEmpty
+                  : strings.syncNotLoaded,
               style: TextStyle(fontSize: 12, color: th.textMuted), // text-xs
             ),
         ],
@@ -478,12 +490,15 @@ class _ToggleAllButtonState extends State<_ToggleAllButton> {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 140),
             curve: Curves.easeOutCubic,
-            padding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 4), // px-2.5 py-1
+            padding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 4,
+            ), // px-2.5 py-1
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8), // rounded-lg
               border: Border.all(
-                  color: const Color(0x4DFBBF24)), // border-amber-400/30
+                color: const Color(0x4DFBBF24),
+              ), // border-amber-400/30
               color: _hovered && !widget.disabled
                   ? const Color(0x33FBBF24) // hover:bg-amber-400/20
                   : const Color(0x1AFBBF24), // bg-amber-400/10
@@ -494,7 +509,8 @@ class _ToggleAllButtonState extends State<_ToggleAllButton> {
                 fontSize: 11, // text-[11px]
                 fontWeight: FontWeight.w600, // font-semibold
                 color: widget.disabled
-                    ? const Color(0xFFFCD34D).withAlpha(102) // disabled:opacity-40
+                    ? const Color(0xFFFCD34D)
+                          .withAlpha(102) // disabled:opacity-40
                     : const Color(0xFFFCD34D), // text-amber-300
               ),
             ),
@@ -554,7 +570,9 @@ class _AchievementCard extends StatelessWidget {
                         child: Container(
                           color: Colors.black.withAlpha(102), // bg-black/40
                           child: Opacity(
-                            opacity: isUnlocked ? 1.0 : 0.6, // grayscale/contrast ⏭️
+                            opacity: isUnlocked
+                                ? 1.0
+                                : 0.6, // grayscale/contrast ⏭️
                             child: TsundokuImage(
                               imageUrl: ach.iconUrl,
                               fit: BoxFit.cover,
@@ -595,14 +613,19 @@ class _AchievementCard extends StatelessWidget {
                             color: const Color(0xE610B981), // bg-emerald-500/90
                             boxShadow: [
                               BoxShadow(
-                                color: const Color(0xFF13231B), // ring-success-deep (lit.)
+                                color: const Color(
+                                  0xFF13231B,
+                                ), // ring-success-deep (lit.)
                                 blurRadius: 0,
                                 spreadRadius: 1,
                               ),
                             ],
                           ),
-                          child: const Icon(LucideIcons.check,
-                              size: 10, color: Colors.black),
+                          child: const Icon(
+                            LucideIcons.check,
+                            size: 10,
+                            color: Colors.black,
+                          ),
                         ),
                       ),
                   ],
@@ -625,8 +648,7 @@ class _AchievementCard extends StatelessWidget {
                             : Colors.white,
                       ),
                     ),
-                    if (ach.description != null &&
-                        ach.description!.isNotEmpty)
+                    if (ach.description != null && ach.description!.isNotEmpty)
                       Text(
                         ach.description!,
                         maxLines: 1, // line-clamp-1
@@ -783,11 +805,13 @@ class _PageNavButtonState extends State<_PageNavButton> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (widget.iconFirst)
-                Icon(widget.icon,
-                    size: 14,
-                    color: widget.disabled
-                        ? Colors.white.withAlpha(102)
-                        : const Color(0xFFCBD5E1)),
+                Icon(
+                  widget.icon,
+                  size: 14,
+                  color: widget.disabled
+                      ? Colors.white.withAlpha(102)
+                      : const Color(0xFFCBD5E1),
+                ),
               const SizedBox(width: 4),
               Text(
                 widget.label,
@@ -797,16 +821,19 @@ class _PageNavButtonState extends State<_PageNavButton> {
                   color: widget.disabled
                       ? Colors.white.withAlpha(102) // disabled:opacity-40
                       : _hovered
-                          ? Colors.white // hover:text-white
-                          : const Color(0xFFCBD5E1), // text-slate-300
+                      ? Colors
+                            .white // hover:text-white
+                      : const Color(0xFFCBD5E1), // text-slate-300
                 ),
               ),
               if (!widget.iconFirst)
-                Icon(widget.icon,
-                    size: 14,
-                    color: widget.disabled
-                        ? Colors.white.withAlpha(102)
-                        : const Color(0xFFCBD5E1)),
+                Icon(
+                  widget.icon,
+                  size: 14,
+                  color: widget.disabled
+                      ? Colors.white.withAlpha(102)
+                      : const Color(0xFFCBD5E1),
+                ),
             ],
           ),
         ),
@@ -852,10 +879,12 @@ class _PageNumberButtonState extends State<_PageNumberButton> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(6), // rounded-md
             color: widget.active
-                ? widget.th.accentBright // bg-accent-bright
+                ? widget
+                      .th
+                      .accentBright // bg-accent-bright
                 : _hovered
-                    ? widget.th.bgHover
-                    : Colors.transparent,
+                ? widget.th.bgHover
+                : Colors.transparent,
             border: widget.active
                 ? null
                 : Border.all(color: Colors.white.withAlpha(26)), // /10
@@ -868,8 +897,9 @@ class _PageNumberButtonState extends State<_PageNumberButton> {
               color: widget.active
                   ? Colors.white
                   : _hovered
-                      ? Colors.white // hover:text-white
-                      : const Color(0xFFCBD5E1), // text-slate-300
+                  ? Colors
+                        .white // hover:text-white
+                  : const Color(0xFFCBD5E1), // text-slate-300
             ),
           ),
         ),

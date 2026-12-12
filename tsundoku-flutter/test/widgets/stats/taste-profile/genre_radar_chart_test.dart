@@ -7,7 +7,15 @@ import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/widgets/stats/taste-profile/genre_radar_chart.dart';
 
 List<RadarAxis> _makeAxes({int count = 6}) {
-  const genres = ['action', 'comedy', 'drama', 'fantasy', 'horror', 'romance', 'scifi'];
+  const genres = [
+    'action',
+    'comedy',
+    'drama',
+    'fantasy',
+    'horror',
+    'romance',
+    'scifi',
+  ];
   return List.generate(
     count,
     (i) => RadarAxis(
@@ -72,28 +80,31 @@ void main() {
     expect(find.byType(AspectRatio), findsOneWidget);
   });
 
-  testWidgets('при более чем 6 осях радар ограничивается первыми 6',
-      (tester) async {
+  testWidgets('при более чем 6 осях радар ограничивается первыми 6', (
+    tester,
+  ) async {
     final axes = _makeAxes(count: 7);
     await pumpGenreRadarChart(tester, axes: axes);
 
     expect(find.byType(AspectRatio), findsOneWidget);
   });
 
-  testWidgets('типы медиа отфильтровываются: если только типы медиа, показывается empty state',
-      (tester) async {
-    const mediaTypeAxes = [
-      RadarAxis(genre: 'Anime', volumeScore: 100, averageScore: 8.5),
-      RadarAxis(genre: 'Книга', volumeScore: 50, averageScore: 8.0),
-    ];
-    await pumpGenreRadarChart(tester, axes: mediaTypeAxes);
+  testWidgets(
+    'типы медиа отфильтровываются: если только типы медиа, показывается empty state',
+    (tester) async {
+      const mediaTypeAxes = [
+        RadarAxis(genre: 'Anime', volumeScore: 100, averageScore: 8.5),
+        RadarAxis(genre: 'Книга', volumeScore: 50, averageScore: 8.0),
+      ];
+      await pumpGenreRadarChart(tester, axes: mediaTypeAxes);
 
-    expect(find.byType(AspectRatio), findsNothing);
-    expect(
-      find.text(
-        'Недостаточно данных — добавьте и оцените тайтлы, чтобы профиль вкуса раскрылся.',
-      ),
-      findsOneWidget,
-    );
-  });
+      expect(find.byType(AspectRatio), findsNothing);
+      expect(
+        find.text(
+          'Недостаточно данных — добавьте и оцените тайтлы, чтобы профиль вкуса раскрылся.',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
 }

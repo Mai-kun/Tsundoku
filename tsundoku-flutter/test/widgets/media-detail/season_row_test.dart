@@ -13,15 +13,15 @@ void main() {
   });
 
   TvSeason season(Map<String, Object?> extra) => TvSeason.fromJson({
-        'id': 's1',
-        'seasonNumber': 1,
-        'title': 'Season 1',
-        'status': 1,
-        'currentEpisode': 3,
-        'totalEpisodes': 10,
-        'tvShowId': 'tv1',
-        ...extra,
-      });
+    'id': 's1',
+    'seasonNumber': 1,
+    'title': 'Season 1',
+    'status': 1,
+    'currentEpisode': 3,
+    'totalEpisodes': 10,
+    'tvShowId': 'tv1',
+    ...extra,
+  });
 
   Future<void> pumpRow(
     WidgetTester tester, {
@@ -32,24 +32,28 @@ void main() {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        home: Material(
-          child: SingleChildScrollView(
-            child: SeasonRow(
-              season: tvSeason,
-              onProgress: onProgress,
-              onProgressCommitted: onProgressCommitted ?? () {},
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Material(
+            child: SingleChildScrollView(
+              child: SeasonRow(
+                season: tvSeason,
+                onProgress: onProgress,
+                onProgressCommitted: onProgressCommitted ?? () {},
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pump();
   }
 
-  testWidgets('рендер: номер сезона, title, счётчик 3 / 10, бар', (tester) async {
+  testWidgets('рендер: номер сезона, title, счётчик 3 / 10, бар', (
+    tester,
+  ) async {
     await pumpRow(tester, tvSeason: season({}), onProgress: (id, v) async {});
 
     expect(find.text('СЕЗОН 1'), findsOneWidget); // createModal.fields.season
@@ -82,8 +86,9 @@ void main() {
     expect(committedFired, 1);
   });
 
-  testWidgets('burst +1 +1 +1 → один send с финальным значением',
-      (tester) async {
+  testWidgets('burst +1 +1 +1 → один send с финальным значением', (
+    tester,
+  ) async {
     final sends = <int>[];
     await pumpRow(
       tester,
@@ -140,24 +145,29 @@ void main() {
     expect(sends, isEmpty); // next == current → schedule не вызван
   });
 
-  testWidgets('смена сезона: счётчик сбрасывается на новый season',
-      (tester) async {
+  testWidgets('смена сезона: счётчик сбрасывается на новый season', (
+    tester,
+  ) async {
     TvSeason current = season({});
     late StateSetter setter;
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        home: Material(
-          child: StatefulBuilder(builder: (context, setState) {
-            setter = setState;
-            return SeasonRow(
-              season: current,
-              onProgress: (id, v) async {},
-              onProgressCommitted: () {},
-            );
-          }),
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Material(
+            child: StatefulBuilder(
+              builder: (context, setState) {
+                setter = setState;
+                return SeasonRow(
+                  season: current,
+                  onProgress: (id, v) async {},
+                  onProgressCommitted: () {},
+                );
+              },
+            ),
+          ),
         ),
       ),
-    ));
+    );
     await tester.pump();
 
     setter(() => current = season({'id': 's2', 'currentEpisode': 7}));

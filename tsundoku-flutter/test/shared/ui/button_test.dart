@@ -14,20 +14,22 @@ void main() {
     bool disabled = false,
     VoidCallback? onPressed,
   }) async {
-    await tester.pumpWidget(MaterialApp(
-      home: Center(
-        child: TsundokuButton(
-          variant: variant,
-          size: size,
-          loading: loading,
-          iconOnly: iconOnly,
-          holdProgress: holdProgress,
-          disabled: disabled,
-          onPressed: onPressed,
-          child: const Text('OK'),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: TsundokuButton(
+            variant: variant,
+            size: size,
+            loading: loading,
+            iconOnly: iconOnly,
+            holdProgress: holdProgress,
+            disabled: disabled,
+            onPressed: onPressed,
+            child: const Text('OK'),
+          ),
         ),
       ),
-    ));
+    );
     await tester.pump();
   }
 
@@ -52,7 +54,9 @@ void main() {
     expect(pressed, 0);
   });
 
-  testWidgets('holdProgress fill: FractionallySizedBox отрисован', (tester) async {
+  testWidgets('holdProgress fill: FractionallySizedBox отрисован', (
+    tester,
+  ) async {
     await pump(tester, holdProgress: 0.5);
     expect(find.byType(FractionallySizedBox), findsOneWidget);
   });
@@ -60,32 +64,38 @@ void main() {
   testWidgets('iconOnly: квадрат минимальной ширины = высоте', (tester) async {
     await pump(tester, iconOnly: true, size: ButtonSize.md);
     // Внутренний Container держит constraints minWidth/minHeight = 36 (size-9).
-    final container = tester.widget<Container>(find.byWidgetPredicate(
-        (w) => w is Container && w.constraints?.minWidth == 36));
+    final container = tester.widget<Container>(
+      find.byWidgetPredicate(
+        (w) => w is Container && w.constraints?.minWidth == 36,
+      ),
+    );
     expect(container.constraints!.minHeight, 36);
   });
 
-  testWidgets('golden: primary/md — 1440×900 эталон (Svelte-parity)',
-      (tester) async {
+  testWidgets('golden: primary/md — 1440×900 эталон (Svelte-parity)', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1.0;
     tester.view.physicalSize = const Size(1440, 900);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
 
-    await tester.pumpWidget(MaterialApp(
-      home: Center(
-        child: TsundokuButton(
-          variant: ButtonVariant.primary,
-          onPressed: () {},
-          child: const Text('OK'),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: TsundokuButton(
+            variant: ButtonVariant.primary,
+            onPressed: () {},
+            child: const Text('OK'),
+          ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await expectLater(
-        find.byType(TsundokuButton),
-        matchesGoldenFile(
-            'goldens/button_primary_md.png'));
+      find.byType(TsundokuButton),
+      matchesGoldenFile('goldens/button_primary_md.png'),
+    );
   });
 
   testWidgets('golden: danger + holdProgress 0.6', (tester) async {
@@ -94,20 +104,22 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
 
-    await tester.pumpWidget(MaterialApp(
-      home: Center(
-        child: TsundokuButton(
-          variant: ButtonVariant.danger,
-          holdProgress: 0.6,
-          onPressed: () {},
-          child: const Text('Удалить'),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: TsundokuButton(
+            variant: ButtonVariant.danger,
+            holdProgress: 0.6,
+            onPressed: () {},
+            child: const Text('Удалить'),
+          ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await expectLater(
-        find.byType(TsundokuButton),
-        matchesGoldenFile(
-            'goldens/button_danger_hold.png'));
+      find.byType(TsundokuButton),
+      matchesGoldenFile('goldens/button_danger_hold.png'),
+    );
   });
 }

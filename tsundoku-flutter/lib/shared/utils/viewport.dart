@@ -17,8 +17,9 @@ class ViewportController extends Notifier<double> {
   }
 }
 
-final viewportProvider =
-    NotifierProvider<ViewportController, double>(ViewportController.new);
+final viewportProvider = NotifierProvider<ViewportController, double>(
+  ViewportController.new,
+);
 
 /// Reads the current viewport width from the provider.
 double windowWidth(Ref ref) => ref.watch(viewportProvider);

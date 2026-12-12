@@ -22,33 +22,36 @@ void main() {
       expect(normalizeIsoDate(null), isNull);
     });
 
-    test('ExternalRating and ExternalEpisode serialize to JSON without throwing', () {
-      const rating = ExternalRating(
-        source: 'metacritic',
-        rating: 8.5,
-        score: 85,
-        votes: 120,
-      );
-      expect(rating.toJson(), {
-        'source': 'metacritic',
-        'rating': 8.5,
-        'score': 85.0,
-        'votes': 120,
-      });
-      expect(() => jsonEncode(rating.toJson()), returnsNormally);
+    test(
+      'ExternalRating and ExternalEpisode serialize to JSON without throwing',
+      () {
+        const rating = ExternalRating(
+          source: 'metacritic',
+          rating: 8.5,
+          score: 85,
+          votes: 120,
+        );
+        expect(rating.toJson(), {
+          'source': 'metacritic',
+          'rating': 8.5,
+          'score': 85.0,
+          'votes': 120,
+        });
+        expect(() => jsonEncode(rating.toJson()), returnsNormally);
 
-      const episode = ExternalEpisode(
-        number: 1,
-        title: 'Pilot',
-        airDate: '2023-01-01',
-      );
-      expect(episode.toJson(), {
-        'number': 1,
-        'title': 'Pilot',
-        'airDate': '2023-01-01',
-      });
-      expect(() => jsonEncode(episode.toJson()), returnsNormally);
-    });
+        const episode = ExternalEpisode(
+          number: 1,
+          title: 'Pilot',
+          airDate: '2023-01-01',
+        );
+        expect(episode.toJson(), {
+          'number': 1,
+          'title': 'Pilot',
+          'airDate': '2023-01-01',
+        });
+        expect(() => jsonEncode(episode.toJson()), returnsNormally);
+      },
+    );
 
     test('CreateMediaBase.baseToJson sanitizes empty strings, formats genres/tags as strings, cleans scores', () {
       const payload = CreateGamePayload(
@@ -88,26 +91,29 @@ void main() {
       expect(json['tags'], 'Open World, Masterpiece');
     });
 
-    test('CreateSeasonPayload.toJson ensures non-null status and normalized dates', () {
-      const season = CreateSeasonPayload(
-        seasonNumber: 0, // Clamped to >= 1
-        title: '', // Fallback to 'Season 1'
-        coverUrl: null,
-        totalEpisodes: -5, // Clamped to 0
-        status: null, // Fallback to planned (0)
-        score: 11, // Invalid score > 10 sanitized to null
-        notes: null,
-        airDate: '2014',
-        episodesData: null,
-      );
-      final json = season.toJson();
-      expect(json['seasonNumber'], 1);
-      expect(json['title'], 'Season 1');
-      expect(json['totalEpisodes'], 0);
-      expect(json['status'], MediaStatus.planned.value);
-      expect(json['score'], isNull);
-      expect(json['airDate'], '2014-01-01');
-    });
+    test(
+      'CreateSeasonPayload.toJson ensures non-null status and normalized dates',
+      () {
+        const season = CreateSeasonPayload(
+          seasonNumber: 0, // Clamped to >= 1
+          title: '', // Fallback to 'Season 1'
+          coverUrl: null,
+          totalEpisodes: -5, // Clamped to 0
+          status: null, // Fallback to planned (0)
+          score: 11, // Invalid score > 10 sanitized to null
+          notes: null,
+          airDate: '2014',
+          episodesData: null,
+        );
+        final json = season.toJson();
+        expect(json['seasonNumber'], 1);
+        expect(json['title'], 'Season 1');
+        expect(json['totalEpisodes'], 0);
+        expect(json['status'], MediaStatus.planned.value);
+        expect(json['score'], isNull);
+        expect(json['airDate'], '2014-01-01');
+      },
+    );
 
     test('CreateBookPayload ensures non-empty author fallback', () {
       const book = CreateBookPayload(
@@ -198,12 +204,15 @@ void main() {
     });
 
     test('Live HTTP create against running MediaTracker.Server verifies all 5 media types return 201 Created', () async {
-      final portCandidate = Platform.environment['TSUNDOKU_TEST_PORT'] ?? '5096';
-      final dio = Dio(BaseOptions(
-        baseUrl: 'http://localhost:$portCandidate',
-        connectTimeout: const Duration(milliseconds: 1500),
-        receiveTimeout: const Duration(milliseconds: 1500),
-      ));
+      final portCandidate =
+          Platform.environment['TSUNDOKU_TEST_PORT'] ?? '5096';
+      final dio = Dio(
+        BaseOptions(
+          baseUrl: 'http://localhost:$portCandidate',
+          connectTimeout: const Duration(milliseconds: 1500),
+          receiveTimeout: const Duration(milliseconds: 1500),
+        ),
+      );
 
       try {
         await dio.get('/api/media');
@@ -248,7 +257,10 @@ void main() {
           unlockedAchievements: null,
           userPlatform: null,
         );
-        final mangaRes = await dio.post('/api/media', data: mangaPayload.toJson());
+        final mangaRes = await dio.post(
+          '/api/media',
+          data: mangaPayload.toJson(),
+        );
         expect(mangaRes.statusCode, 201);
         final mangaData = mangaRes.data as Map<String, dynamic>;
         expect(mangaData['id'], isNotNull);
@@ -300,7 +312,10 @@ void main() {
           unlockedAchievements: null,
           userPlatform: null,
         );
-        final animeRes = await dio.post('/api/media', data: animePayload.toJson());
+        final animeRes = await dio.post(
+          '/api/media',
+          data: animePayload.toJson(),
+        );
         expect(animeRes.statusCode, 201);
         final animeData = animeRes.data as Map<String, dynamic>;
         expect(animeData['id'], isNotNull);
@@ -338,7 +353,10 @@ void main() {
           unlockedAchievements: null,
           userPlatform: null,
         );
-        final movieRes = await dio.post('/api/media', data: moviePayload.toJson());
+        final movieRes = await dio.post(
+          '/api/media',
+          data: moviePayload.toJson(),
+        );
         expect(movieRes.statusCode, 201);
         final movieData = movieRes.data as Map<String, dynamic>;
         expect(movieData['id'], isNotNull);
@@ -380,7 +398,10 @@ void main() {
           unlockedAchievements: null,
           userPlatform: null,
         );
-        final bookRes = await dio.post('/api/media', data: bookPayload.toJson());
+        final bookRes = await dio.post(
+          '/api/media',
+          data: bookPayload.toJson(),
+        );
         expect(bookRes.statusCode, 201);
         final bookData = bookRes.data as Map<String, dynamic>;
         expect(bookData['id'], isNotNull);
@@ -415,7 +436,10 @@ void main() {
           unlockedAchievements: null,
           userPlatform: 'Steam',
         );
-        final gameRes = await dio.post('/api/media', data: gamePayload.toJson());
+        final gameRes = await dio.post(
+          '/api/media',
+          data: gamePayload.toJson(),
+        );
         expect(gameRes.statusCode, 201);
         final gameData = gameRes.data as Map<String, dynamic>;
         expect(gameData['id'], isNotNull);

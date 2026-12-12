@@ -7,22 +7,25 @@ import 'package:tsundoku_flutter/entities/media/ui/placeholder404.dart';
 /// MediaCoverPlaceholder, undefined → дефолт activity.coverMissing.
 void main() {
   Future<void> pump(WidgetTester tester, {String? label}) async {
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        home: Center(
-          child: SizedBox(
-            width: 100,
-            height: 150,
-            child: Placeholder404(label: label),
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Center(
+            child: SizedBox(
+              width: 100,
+              height: 150,
+              child: Placeholder404(label: label),
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
   }
 
-  testWidgets('без label → дефолтный activity.coverMissing (ru)',
-      (tester) async {
+  testWidgets('без label → дефолтный activity.coverMissing (ru)', (
+    tester,
+  ) async {
     await pump(tester);
     expect(find.text('Обложка не найдена'), findsOneWidget);
   });

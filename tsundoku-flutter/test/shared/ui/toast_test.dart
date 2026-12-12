@@ -19,8 +19,11 @@ void main() {
     ctrl.show(const ToastOptions(title: 'T', description: 'D'));
     final items = container.read(toastStoreProvider);
     expect(items, hasLength(1));
-    expect(items.single.type, ToastType.success,
-        reason: 'дефолт type = success');
+    expect(
+      items.single.type,
+      ToastType.success,
+      reason: 'дефолт type = success',
+    );
     expect(items.single.durationMs, 4000, reason: 'DEFAULT_DURATION_MS');
     expect(items.single.showOk, isFalse);
     expect(items.single.actions, isEmpty);
@@ -46,22 +49,33 @@ void main() {
   });
 
   test('error-gate: при рестарте бэкенда error-тост не показывается', () {
-    final container2 = ProviderContainer(overrides: [
-      serverRestartProvider.overrideWith(ServerRestartController.new),
-    ]);
+    final container2 = ProviderContainer(
+      overrides: [
+        serverRestartProvider.overrideWith(ServerRestartController.new),
+      ],
+    );
     addTearDown(container2.dispose);
     final ctrl2 = container2.read(toastStoreProvider.notifier);
     // Рестарт активен: контроллер сервера переводится в isRestarting=true.
     container2.read(serverRestartProvider.notifier).setForTest(true);
 
-    ctrl2.show(const ToastOptions(
-        title: 'boom', description: 'D', type: ToastType.error));
-    expect(container2.read(toastStoreProvider), isEmpty,
-        reason: 'гейт 1-в-1: error при isRestarting → ""');
+    ctrl2.show(
+      const ToastOptions(
+        title: 'boom',
+        description: 'D',
+        type: ToastType.error,
+      ),
+    );
+    expect(
+      container2.read(toastStoreProvider),
+      isEmpty,
+      reason: 'гейт 1-в-1: error при isRestarting → ""',
+    );
 
     // Не-error тосты показываются:
-    ctrl2.show(const ToastOptions(
-        title: 'ok', description: 'D', type: ToastType.info));
+    ctrl2.show(
+      const ToastOptions(title: 'ok', description: 'D', type: ToastType.info),
+    );
     expect(container2.read(toastStoreProvider), hasLength(1));
   });
 
@@ -70,12 +84,16 @@ void main() {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final ctrl = container.read(toastStoreProvider.notifier);
-    ctrl.show(const ToastOptions(
-        title: 'A', description: 'D', durationMs: 300));
+    ctrl.show(
+      const ToastOptions(title: 'A', description: 'D', durationMs: 300),
+    );
     expect(container.read(toastStoreProvider), hasLength(1));
     // Время идёт, стор ничего не удаляет (dismiss за контейнером).
-    expect(container.read(toastStoreProvider), hasLength(1),
-        reason: 'стор — чистое состояние, без таймеров');
+    expect(
+      container.read(toastStoreProvider),
+      hasLength(1),
+      reason: 'стор — чистое состояние, без таймеров',
+    );
   });
 
   test('durationMs 0/длинный: стор не удаляет сам — договорённость Фазы 3', () {

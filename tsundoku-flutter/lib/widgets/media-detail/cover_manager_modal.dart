@@ -129,8 +129,12 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
     try {
       final updated = await ref
           .read(apiClientProvider)
-          .addCoverByFile(widget.media.id, file.bytes,
-              fileName: file.name, setAsActive: _setAsActive);
+          .addCoverByFile(
+            widget.media.id,
+            file.bytes,
+            fileName: file.name,
+            setAsActive: _setAsActive,
+          );
       setState(() => _selectedFile = null);
       widget.onUpdate(updated);
       showToast(
@@ -280,7 +284,10 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
   // ---- Header ----
 
   Widget _buildHeader(
-      Translations t, TsundokuTheme th, List<MediaCoverItem> covers) {
+    Translations t,
+    TsundokuTheme th,
+    List<MediaCoverItem> covers,
+  ) {
     return Container(
       decoration: const BoxDecoration(
         border: Border(
@@ -309,7 +316,10 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
                 if (covers.isNotEmpty) ...[
                   const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white.withAlpha(26),
                       borderRadius: BorderRadius.circular(999),
@@ -324,7 +334,10 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
             ),
           ),
           const SizedBox(width: 8),
-          _HoverCloseButton(onClose: widget.onClose, label: t.coversModal.close),
+          _HoverCloseButton(
+            onClose: widget.onClose,
+            label: t.coversModal.close,
+          ),
         ],
       ),
     );
@@ -360,7 +373,8 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                              color: Colors.white.withAlpha(26)), // /10
+                            color: Colors.white.withAlpha(26),
+                          ), // /10
                           color: Colors.white.withAlpha(13), // bg-white/5
                         ),
                         child: Row(
@@ -370,7 +384,8 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
                               icon: LucideIcons.link2,
                               label: t.coversModal.addByUrl,
                               active: _addMode == _AddMode.url,
-                              onTap: () => setState(() => _addMode = _AddMode.url),
+                              onTap: () =>
+                                  setState(() => _addMode = _AddMode.url),
                             ),
                             _SegmentButton(
                               icon: LucideIcons.upload,
@@ -413,10 +428,11 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
                             color: Color(0x33FFFFFF), // border-white/20
                             width: 1,
                           ),
-                          fillColor: WidgetStateProperty.resolveWith((states) =>
-                              states.contains(WidgetState.selected)
-                                  ? _kIndigo600
-                                  : Colors.white.withAlpha(26)),
+                          fillColor: WidgetStateProperty.resolveWith(
+                            (states) => states.contains(WidgetState.selected)
+                                ? _kIndigo600
+                                : Colors.white.withAlpha(26),
+                          ),
                           materialTapTargetSize:
                               MaterialTapTargetSize.shrinkWrap,
                           visualDensity: VisualDensity.compact,
@@ -426,7 +442,9 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
                       Text(
                         t.coversModal.setAsActive,
                         style: const TextStyle(
-                            fontSize: 12, color: _kSlate300), // text-xs
+                          fontSize: 12,
+                          color: _kSlate300,
+                        ), // text-xs
                       ),
                     ],
                   ),
@@ -445,7 +463,9 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
                     height: 36,
                     onSubmitted: (_) => unawaited(_addByUrl()),
                     style: const TextStyle(
-                        fontSize: 12, color: Colors.white), // text-xs
+                      fontSize: 12,
+                      color: Colors.white,
+                    ), // text-xs
                     placeholder: t.coversModal.urlPlaceholder,
                     hintStyle: const TextStyle(fontSize: 12, color: _kSlate500),
                     backgroundColor: _kInputBg,
@@ -473,14 +493,16 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
                     onFilesDropped: (files) {
                       if (files.isNotEmpty && mounted) {
                         setState(() {
-                          _selectedFile = (name: files.first.name, bytes: files.first.bytes);
+                          _selectedFile = (
+                            name: files.first.name,
+                            bytes: files.first.bytes,
+                          );
                         });
                         unawaited(_addByFile());
                       }
                     },
                     child: _FileChooseField(
-                      label:
-                          _selectedFile?.name ?? t.coversModal.chooseFile,
+                      label: _selectedFile?.name ?? t.coversModal.chooseFile,
                       busy: _busy,
                       onPick: () async {
                         final picked = await platformService.pickFile();
@@ -509,7 +531,9 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
               child: Text(
                 errorMessage(_error!, ref.read(i18nProvider)),
                 style: const TextStyle(
-                    fontSize: 12, color: _kRose300), // text-xs text-rose-300
+                  fontSize: 12,
+                  color: _kRose300,
+                ), // text-xs text-rose-300
               ),
             ),
         ],
@@ -522,7 +546,11 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
   Widget _buildGallery(Translations t, List<MediaCoverItem> covers) {
     final coverUrl = widget.media.coverUrl;
     final vw = MediaQuery.sizeOf(context).width;
-    final columns = vw >= 768 ? 4 : vw >= 640 ? 3 : 2;
+    final columns = vw >= 768
+        ? 4
+        : vw >= 640
+        ? 3
+        : 2;
 
     if (covers.isEmpty && (coverUrl == null || coverUrl.isEmpty)) {
       return Padding(
@@ -534,8 +562,11 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
               padding: const EdgeInsets.symmetric(vertical: 48), // py-12
               child: Column(
                 children: [
-                  Icon(LucideIcons.image,
-                      size: 36, color: _kSlate500), // text-slate-500
+                  Icon(
+                    LucideIcons.image,
+                    size: 36,
+                    color: _kSlate500,
+                  ), // text-slate-500
                   const SizedBox(height: 8), // mb-2
                   Text(
                     t.coversModal.noCovers,
@@ -572,7 +603,8 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
           deleteButtonLabel: t.coversModal.deleteConfirmBtn,
           cancelButtonLabel: t.coversModal.cancel,
           onSelect: null,
-          onRequestDelete: null, // The active cover fallback is not a gallery entry.
+          onRequestDelete:
+              null, // The active cover fallback is not a gallery entry.
           onCancelDelete: () {},
           onDelete: () {},
         )
@@ -615,10 +647,7 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
               runSpacing: 16,
               children: [
                 for (final tile in tiles)
-                  SizedBox(
-                    width: tileWidth,
-                    child: tile,
-                  ),
+                  SizedBox(width: tileWidth, child: tile),
               ],
             );
           },
@@ -660,9 +689,7 @@ class _HoverCloseButtonState extends State<_HoverCloseButton> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8), // rounded-lg
-              color: _hovered
-                  ? th.bgHover
-                  : Colors.transparent,
+              color: _hovered ? th.bgHover : Colors.transparent,
             ),
             child: Icon(
               LucideIcons.x,
@@ -705,8 +732,10 @@ class _SegmentButtonState extends State<_SegmentButton> {
       child: GestureDetector(
         onTap: widget.onTap,
         child: Container(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 6), // px-3 py-1.5
+          padding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 6,
+          ), // px-3 py-1.5
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(6), // rounded-md
             color: widget.active
@@ -722,8 +751,9 @@ class _SegmentButtonState extends State<_SegmentButton> {
                 color: widget.active
                     ? Colors.white
                     : _hovered
-                        ? Colors.white // hover:text-white
-                        : _kSlate400, // text-slate-400
+                    ? Colors
+                          .white // hover:text-white
+                    : _kSlate400, // text-slate-400
               ),
               const SizedBox(width: 6), // gap-1.5
               Text(
@@ -734,8 +764,8 @@ class _SegmentButtonState extends State<_SegmentButton> {
                   color: widget.active
                       ? Colors.white
                       : _hovered
-                          ? Colors.white
-                          : _kSlate400,
+                      ? Colors.white
+                      : _kSlate400,
                 ),
               ),
             ],
@@ -786,7 +816,9 @@ class _FetchVolumesButtonState extends State<_FetchVolumesButton> {
             opacity: disabled ? 0.5 : 1, // disabled:opacity-50
             child: Container(
               padding: const EdgeInsets.symmetric(
-                  horizontal: 12, vertical: 6), // px-3 py-1.5
+                horizontal: 12,
+                vertical: 6,
+              ), // px-3 py-1.5
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8), // rounded-lg
                 border: Border.all(
@@ -815,7 +847,8 @@ class _FetchVolumesButtonState extends State<_FetchVolumesButton> {
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
                         color: _hovered && !disabled
-                            ? Colors.white // hover:text-white
+                            ? Colors
+                                  .white // hover:text-white
                             : _kIndigo300,
                       ),
                     ),
@@ -831,7 +864,9 @@ class _FetchVolumesButtonState extends State<_FetchVolumesButton> {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
-                        color: _hovered && !disabled ? Colors.white : _kIndigo300,
+                        color: _hovered && !disabled
+                            ? Colors.white
+                            : _kIndigo300,
                       ),
                     ),
                   ],
@@ -930,7 +965,9 @@ class _AddSubmitButtonState extends State<_AddSubmitButton> {
           opacity: widget.busy ? 0.5 : 1, // disabled:opacity-50
           child: Container(
             padding: const EdgeInsets.symmetric(
-                horizontal: 12, vertical: 6), // px-3 py-1.5
+              horizontal: 12,
+              vertical: 6,
+            ), // px-3 py-1.5
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8), // rounded-lg
               color: _hovered && !widget.busy
@@ -1074,8 +1111,7 @@ class _CoverTileState extends State<_CoverTile> {
               top: 8,
               left: 8,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(6), // rounded-md
                   color: _kEmerald600.withAlpha(242), // bg-emerald-600/95
@@ -1083,8 +1119,11 @@ class _CoverTileState extends State<_CoverTile> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(LucideIcons.check,
-                        size: 14, color: Colors.white),
+                    const Icon(
+                      LucideIcons.check,
+                      size: 14,
+                      color: Colors.white,
+                    ),
                     const SizedBox(width: 4), // gap-1
                     Text(
                       widget.activeBadgeLabel,
@@ -1139,8 +1178,11 @@ class _CoverTileState extends State<_CoverTile> {
                                   color: Colors.white,
                                 ),
                               )
-                            : const Icon(LucideIcons.check,
-                                size: 16, color: Colors.white),
+                            : const Icon(
+                                LucideIcons.check,
+                                size: 16,
+                                color: Colors.white,
+                              ),
                       ),
                     ),
                   ),
@@ -1185,7 +1227,8 @@ class _CoverTileState extends State<_CoverTile> {
                         LucideIcons.trash2,
                         size: 14,
                         color: _deleteHovered
-                            ? Colors.white // hover:text-white
+                            ? Colors
+                                  .white // hover:text-white
                             : _kSlate300, // text-slate-300
                       ),
                     ),
@@ -1226,13 +1269,16 @@ class _CoverTileState extends State<_CoverTile> {
                               opacity: busy ? 0.5 : 1,
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4), // px-2.5 py-1
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ), // px-2.5 py-1
                                 decoration: BoxDecoration(
-                                  borderRadius:
-                                      BorderRadius.circular(6), // rounded-md
+                                  borderRadius: BorderRadius.circular(
+                                    6,
+                                  ), // rounded-md
                                   color: _kRose600.withAlpha(
-                                      230), // bg-rose-600/90 (hover 500/90)
+                                    230,
+                                  ), // bg-rose-600/90 (hover 500/90)
                                 ),
                                 child: busy && widget.actionId != null
                                     ? const SizedBox(
@@ -1247,7 +1293,8 @@ class _CoverTileState extends State<_CoverTile> {
                                         widget.deleteButtonLabel,
                                         style: const TextStyle(
                                           fontSize: 12,
-                                          fontWeight: FontWeight.w700, // font-bold
+                                          fontWeight:
+                                              FontWeight.w700, // font-bold
                                           color: Colors.white,
                                         ),
                                       ),
@@ -1258,7 +1305,9 @@ class _CoverTileState extends State<_CoverTile> {
                             onTap: widget.onCancelDelete,
                             child: Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(6),
                                 color: Colors.white.withAlpha(26), // white/10
@@ -1293,7 +1342,12 @@ class _CoverTileState extends State<_CoverTile> {
                   duration: const Duration(milliseconds: 150),
                   curve: Curves.easeOutCubic,
                   child: Container(
-                    padding: const EdgeInsets.fromLTRB(12, 32, 12, 12), // p-3 pt-8
+                    padding: const EdgeInsets.fromLTRB(
+                      12,
+                      32,
+                      12,
+                      12,
+                    ), // p-3 pt-8
                     decoration: const BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.bottomCenter,
@@ -1347,10 +1401,7 @@ class _CoverTileState extends State<_CoverTile> {
                 ]
               : const [],
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: tile,
-        ),
+        child: ClipRRect(borderRadius: BorderRadius.circular(10), child: tile),
       ),
     );
   }

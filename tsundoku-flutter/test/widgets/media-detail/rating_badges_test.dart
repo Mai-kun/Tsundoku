@@ -11,21 +11,20 @@ void main() {
     String name,
     List<String> mediaTypes, {
     bool isEnabled = true,
-  }) =>
-      SourceInfo.fromJson({
-        'id': id,
-        'name': name,
-        'description': '',
-        'mediaTypes': mediaTypes,
-        'requiresApiKey': false,
-        'optionalApiKey': false,
-        'isConfigured': true,
-        'hasKey': false,
-        'maskedKey': null,
-        'isEnabled': isEnabled,
-        'isScraper': false,
-        'isProxied': null,
-      });
+  }) => SourceInfo.fromJson({
+    'id': id,
+    'name': name,
+    'description': '',
+    'mediaTypes': mediaTypes,
+    'requiresApiKey': false,
+    'optionalApiKey': false,
+    'isConfigured': true,
+    'hasKey': false,
+    'maskedKey': null,
+    'isEnabled': isEnabled,
+    'isScraper': false,
+    'isProxied': null,
+  });
 
   final mockSources = <SourceInfo>[
     source('openlibrary', 'OpenLibrary', ['book']),
@@ -36,15 +35,17 @@ void main() {
 
   group('buildRatingBadges с linkedSources (vitest)', () {
     test('renders only linked sources and excludes unlinked ones', () {
-      final badges = buildRatingBadges(RatingBadgeInput(
-        ratings: [
-          const RawRating(source: 'LiveLib', rating: 8.4, votes: 120),
-          const RawRating(source: 'AniList', rating: 7.5, votes: 300),
-        ],
-        category: 'book',
-        availableSources: mockSources,
-        linkedSources: const ['openlibrary', 'livelib'],
-      ));
+      final badges = buildRatingBadges(
+        RatingBadgeInput(
+          ratings: [
+            const RawRating(source: 'LiveLib', rating: 8.4, votes: 120),
+            const RawRating(source: 'AniList', rating: 7.5, votes: 300),
+          ],
+          category: 'book',
+          availableSources: mockSources,
+          linkedSources: const ['openlibrary', 'livelib'],
+        ),
+      );
 
       final sources = badges.map((b) => b.source.toLowerCase()).toList();
       expect(sources, contains('livelib'));
@@ -52,22 +53,26 @@ void main() {
       expect(sources, isNot(contains('anilist')));
       expect(sources, isNot(contains('shikimori')));
 
-      final livelibBadge =
-          badges.firstWhere((b) => b.source.toLowerCase() == 'livelib');
+      final livelibBadge = badges.firstWhere(
+        (b) => b.source.toLowerCase() == 'livelib',
+      );
       expect(livelibBadge.score, 8.4);
 
-      final openLibraryBadge =
-          badges.firstWhere((b) => b.source.toLowerCase() == 'openlibrary');
+      final openLibraryBadge = badges.firstWhere(
+        (b) => b.source.toLowerCase() == 'openlibrary',
+      );
       expect(openLibraryBadge.score, isNull);
     });
 
     test('renders no badges if no sources are linked', () {
-      final badges = buildRatingBadges(RatingBadgeInput(
-        ratings: [const RawRating(source: 'AniList', rating: 8.0)],
-        category: 'book',
-        availableSources: mockSources,
-        linkedSources: const [],
-      ));
+      final badges = buildRatingBadges(
+        RatingBadgeInput(
+          ratings: [const RawRating(source: 'AniList', rating: 8.0)],
+          category: 'book',
+          availableSources: mockSources,
+          linkedSources: const [],
+        ),
+      );
 
       expect(badges, isEmpty);
     });
@@ -75,12 +80,16 @@ void main() {
 
   group('buildRatingBadges: базовые поведения (TDD)', () {
     test('score 0 → плейсхолдер (queried), а не отсутствие источника', () {
-      final badges = buildRatingBadges(RatingBadgeInput(
-        ratings: [const RawRating(source: 'AniList', rating: 0, queried: true)],
-        category: 'anime',
-        availableSources: mockSources,
-        includeMissing: false,
-      ));
+      final badges = buildRatingBadges(
+        RatingBadgeInput(
+          ratings: [
+            const RawRating(source: 'AniList', rating: 0, queried: true),
+          ],
+          category: 'anime',
+          availableSources: mockSources,
+          includeMissing: false,
+        ),
+      );
 
       expect(badges.length, 1);
       expect(badges.first.source, 'AniList');
@@ -89,15 +98,17 @@ void main() {
     });
 
     test('sociallib-зонт выбрасывается, per-site остаётся', () {
-      final badges = buildRatingBadges(RatingBadgeInput(
-        ratings: [
-          const RawRating(source: 'SocialLib', rating: 7.0),
-          const RawRating(source: 'MangaLib', rating: 8.0),
-        ],
-        category: 'manga',
-        availableSources: mockSources,
-        includeMissing: false,
-      ));
+      final badges = buildRatingBadges(
+        RatingBadgeInput(
+          ratings: [
+            const RawRating(source: 'SocialLib', rating: 7.0),
+            const RawRating(source: 'MangaLib', rating: 8.0),
+          ],
+          category: 'manga',
+          availableSources: mockSources,
+          includeMissing: false,
+        ),
+      );
 
       expect(badges.length, 1);
       expect(badges.first.source, 'MangaLib');
@@ -108,42 +119,52 @@ void main() {
         ...mockSources,
         source('kitsu', 'Kitsu', ['manga'], isEnabled: false),
       ];
-      final badges = buildRatingBadges(RatingBadgeInput(
-        ratings: [
-          const RawRating(source: 'Kitsu', rating: 9.0),
-          const RawRating(source: 'AniList', rating: 8.0),
-        ],
-        category: 'manga',
-        availableSources: disabled,
-        includeMissing: false,
-      ));
+      final badges = buildRatingBadges(
+        RatingBadgeInput(
+          ratings: [
+            const RawRating(source: 'Kitsu', rating: 9.0),
+            const RawRating(source: 'AniList', rating: 8.0),
+          ],
+          category: 'manga',
+          availableSources: disabled,
+          includeMissing: false,
+        ),
+      );
 
       expect(badges.map((b) => b.source), ['AniList']);
     });
 
     test('дедуп по lowercase имени источника', () {
-      final badges = buildRatingBadges(RatingBadgeInput(
-        ratings: [
-          const RawRating(source: 'AniList', rating: 8.0),
-          const RawRating(source: 'anilist', rating: 9.0),
-        ],
-        category: 'anime',
-        availableSources: mockSources,
-        includeMissing: false,
-      ));
+      final badges = buildRatingBadges(
+        RatingBadgeInput(
+          ratings: [
+            const RawRating(source: 'AniList', rating: 8.0),
+            const RawRating(source: 'anilist', rating: 9.0),
+          ],
+          category: 'anime',
+          availableSources: mockSources,
+          includeMissing: false,
+        ),
+      );
 
       expect(badges.length, 1);
       expect(badges.first.score, 8.0); // первый побеждает
     });
 
     test('fallback одиночного score — только при пустом ratings', () {
-      final badges = buildRatingBadges(RatingBadgeInput(
-        ratings: const [],
-        fallback: const FallbackRating(source: 'Steam', score: 8.7, votes: 320),
-        category: 'game',
-        availableSources: const [],
-        includeMissing: false,
-      ));
+      final badges = buildRatingBadges(
+        RatingBadgeInput(
+          ratings: const [],
+          fallback: const FallbackRating(
+            source: 'Steam',
+            score: 8.7,
+            votes: 320,
+          ),
+          category: 'game',
+          availableSources: const [],
+          includeMissing: false,
+        ),
+      );
 
       expect(badges.length, 1);
       expect(badges.first.source, 'Steam');
@@ -151,35 +172,43 @@ void main() {
       expect(badges.first.votes, 320);
     });
 
-    test('includeMissing: ожидаемые источники получают пустые плейсхолдеры',
-        () {
-      final badges = buildRatingBadges(RatingBadgeInput(
-        ratings: [const RawRating(source: 'AniList', rating: 8.0)],
-        category: 'manga',
-        availableSources: const [],
-        // fallbackSources из kCategoryExpectedSources['manga'].
-        includeMissing: true,
-      ));
+    test(
+      'includeMissing: ожидаемые источники получают пустые плейсхолдеры',
+      () {
+        final badges = buildRatingBadges(
+          RatingBadgeInput(
+            ratings: [const RawRating(source: 'AniList', rating: 8.0)],
+            category: 'manga',
+            availableSources: const [],
+            // fallbackSources из kCategoryExpectedSources['manga'].
+            includeMissing: true,
+          ),
+        );
 
-      final sources = badges.map((b) => b.source).toList();
-      expect(sources, contains('AniList'));
-      expect(sources, contains('MangaDex'));
-      expect(sources, contains('MangaUpdates'));
-      // У плейсхолдеров нет score.
-      final mangaDex = badges.firstWhere((b) => b.source == 'MangaDex');
-      expect(mangaDex.score, isNull);
-    });
+        final sources = badges.map((b) => b.source).toList();
+        expect(sources, contains('AniList'));
+        expect(sources, contains('MangaDex'));
+        expect(sources, contains('MangaUpdates'));
+        // У плейсхолдеров нет score.
+        final mangaDex = badges.firstWhere((b) => b.source == 'MangaDex');
+        expect(mangaDex.score, isNull);
+      },
+    );
 
-    test('availableSources ≠ [] → ожидаемые = включённые источники категории',
-        () {
-      final badges = buildRatingBadges(RatingBadgeInput(
-        ratings: const [],
-        category: 'book',
-        availableSources: mockSources,
-        includeMissing: true,
-      ));
+    test(
+      'availableSources ≠ [] → ожидаемые = включённые источники категории',
+      () {
+        final badges = buildRatingBadges(
+          RatingBadgeInput(
+            ratings: const [],
+            category: 'book',
+            availableSources: mockSources,
+            includeMissing: true,
+          ),
+        );
 
-      expect(badges.map((b) => b.source), ['OpenLibrary', 'LiveLib']);
-    });
+        expect(badges.map((b) => b.source), ['OpenLibrary', 'LiveLib']);
+      },
+    );
   });
 }

@@ -59,8 +59,14 @@ void main() {
   group('ThreadSpring', () {
     test('step: пружина подтягивает концы к цели и даёт C-кривую', () {
       final target = AnchorPair(
-        sx: 100, sy: 50, snx: 1, sny: 0,
-        ex: 300, ey: 50, enx: -1, eny: 0,
+        sx: 100,
+        sy: 50,
+        snx: 1,
+        sny: 0,
+        ex: 300,
+        ey: 50,
+        enx: -1,
+        eny: 0,
       );
       final spring = ThreadSpring(target, 0);
       final d = spring.step(target, 0, 0.2);
@@ -78,8 +84,14 @@ void main() {
 
     test('controlTargets: выступ по нормали + провис, дыхание по времени', () {
       const target = AnchorPair(
-        sx: 100, sy: 50, snx: 1, sny: 0,
-        ex: 300, ey: 50, enx: -1, eny: 0,
+        sx: 100,
+        sy: 50,
+        snx: 1,
+        sny: 0,
+        ex: 300,
+        ey: 50,
+        enx: -1,
+        eny: 0,
       );
       final spring = ThreadSpring(target, 0);
       final (c1x, c1y, c2x, c2y) = spring.controlTargets(target, 0);

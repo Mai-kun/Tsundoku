@@ -16,10 +16,10 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async =>
-      handler(options);
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async => handler(options);
 
   @override
   void close({bool force = false}) {}
@@ -34,9 +34,13 @@ void main() {
   late TsundokuApi api;
 
   ResponseBody jsonBody(Object? json, [int status = 200]) =>
-      ResponseBody.fromString(jsonEncode(json), status, headers: {
-        Headers.contentTypeHeader: ['application/json'],
-      });
+      ResponseBody.fromString(
+        jsonEncode(json),
+        status,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
 
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -72,9 +76,9 @@ void main() {
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     dio.httpClientAdapter = adapter;
     api = TsundokuApi(dio);
-    container = ProviderContainer(overrides: [
-      apiClientProvider.overrideWithValue(api),
-    ]);
+    container = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(api)],
+    );
     container.read(apiClientProvider);
     return container.read(uiSettingsProvider.notifier);
   }
@@ -102,8 +106,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 30));
   }
 
-  testWidgets('настройки AniList сохраняются в importPresets',
-      (tester) async {
+  testWidgets('настройки AniList сохраняются в importPresets', (tester) async {
     final ctrl = await prepareApi();
 
     await pumpPanel(tester);
@@ -119,8 +122,9 @@ void main() {
     await tester.runAsync(() => ctrl.flushUnifiedSync());
   });
 
-  testWidgets('сайты и списки MangaLib сохраняются в свой пресет',
-      (tester) async {
+  testWidgets('сайты и списки MangaLib сохраняются в свой пресет', (
+    tester,
+  ) async {
     final ctrl = await prepareApi();
 
     await pumpPanel(tester);
@@ -133,8 +137,11 @@ void main() {
 
     final preset = ctrl.getImportPreset('mangalib');
     expect(preset.selectedSites, contains('1'));
-    expect(preset.selectedSites, isNot(contains('5')),
-        reason: 'AnimeLib снят — пресет mangalib обновляется');
+    expect(
+      preset.selectedSites,
+      isNot(contains('5')),
+      reason: 'AnimeLib снят — пресет mangalib обновляется',
+    );
     expect(preset.mode, 'collector');
     // Пресет anilist не задет (у каждого провайдера свой).
     expect(ctrl.getImportPreset('anilist').selectedSites, isEmpty);
@@ -142,8 +149,9 @@ void main() {
     await tester.runAsync(() => ctrl.flushUnifiedSync());
   });
 
-  testWidgets('пресет восстанавливается при повторном открытии панели',
-      (tester) async {
+  testWidgets('пресет восстанавливается при повторном открытии панели', (
+    tester,
+  ) async {
     // Предзаполняем сохранённые пресеты (как после прошлого запуска).
     SharedPreferences.setMockInitialValues(<String, Object>{
       'tsundoku_import_presets': jsonEncode({

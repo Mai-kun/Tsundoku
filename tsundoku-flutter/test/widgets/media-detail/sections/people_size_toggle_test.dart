@@ -21,19 +21,22 @@ void main() {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(ProviderScope(
-      child: const MaterialApp(
-        home: Material(
-          child: PeopleSizeToggle(category: 'anime', block: PeopleBlock.cast),
+    await tester.pumpWidget(
+      ProviderScope(
+        child: const MaterialApp(
+          home: Material(
+            child: PeopleSizeToggle(category: 'anime', block: PeopleBlock.cast),
+          ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pump();
   }
 
-  testWidgets('дефолт large: LayoutGrid активен, List неактивен',
-      (tester) async {
+  testWidgets('дефолт large: LayoutGrid активен, List неактивен', (
+    tester,
+  ) async {
     await pumpToggle(tester, category: 'anime', block: PeopleBlock.cast);
 
     // Обе иконки присутствуют; крупная (layoutGrid) — активная (белая).
@@ -45,17 +48,20 @@ void main() {
     expect(listIcon.color, isNot(Colors.white)); // text-muted
   });
 
-  testWidgets('тап на компактный вид → переключение в uiSettings (cast)',
-      (tester) async {
+  testWidgets('тап на компактный вид → переключение в uiSettings (cast)', (
+    tester,
+  ) async {
     late ProviderContainer container;
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container = ProviderContainer(),
-      child: const MaterialApp(
-        home: Material(
-          child: PeopleSizeToggle(category: 'anime', block: PeopleBlock.cast),
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container = ProviderContainer(),
+        child: const MaterialApp(
+          home: Material(
+            child: PeopleSizeToggle(category: 'anime', block: PeopleBlock.cast),
+          ),
         ),
       ),
-    ));
+    );
     await tester.pump();
 
     await tester.tap(find.byIcon(LucideIcons.list));
@@ -72,14 +78,19 @@ void main() {
 
   testWidgets('staff-блок хранит размер отдельно от cast', (tester) async {
     late ProviderContainer container;
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container = ProviderContainer(),
-      child: const MaterialApp(
-        home: Material(
-          child: PeopleSizeToggle(category: 'anime', block: PeopleBlock.staff),
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container = ProviderContainer(),
+        child: const MaterialApp(
+          home: Material(
+            child: PeopleSizeToggle(
+              category: 'anime',
+              block: PeopleBlock.staff,
+            ),
+          ),
         ),
       ),
-    ));
+    );
     await tester.pump();
 
     await tester.tap(find.byIcon(LucideIcons.list));

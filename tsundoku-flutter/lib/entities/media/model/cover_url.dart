@@ -13,7 +13,9 @@ library;
 /// Replaces the thumbnail filename with its original image filename.
 String fullSizeCoverUrl(String coverUrl) {
   return coverUrl.replaceFirstMapped(
-    RegExp(r'\/media-assets\/([^\/]+)\/(cover|covers\/[^\/]+)\/thumb\.webp(\?.*)?$'),
+    RegExp(
+      r'\/media-assets\/([^\/]+)\/(cover|covers\/[^\/]+)\/thumb\.webp(\?.*)?$',
+    ),
     (m) => '/media-assets/${m[1]}/${m[2]}/original.webp${m[3] ?? ''}',
   );
 }

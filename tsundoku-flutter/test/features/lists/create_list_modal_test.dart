@@ -18,9 +18,10 @@ class _CapturingAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     lastRequest = options;
     lastBody = options.data;
 
@@ -29,14 +30,18 @@ class _CapturingAdapter implements HttpClientAdapter {
       return ResponseBody.fromString(
         jsonEncode({'id': 'new-list-id'}),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
     if (options.method == 'PUT' && path.contains('/api/lists/l1')) {
       return ResponseBody.fromString(
         jsonEncode(<String, dynamic>{}),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
     if (path.contains('/api/media')) {
@@ -51,14 +56,18 @@ class _CapturingAdapter implements HttpClientAdapter {
           },
         ]),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
 
     return ResponseBody.fromString(
       jsonEncode(<String, dynamic>{}),
       200,
-      headers: {Headers.contentTypeHeader: ['application/json']},
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
     );
   }
 
@@ -76,9 +85,7 @@ Widget _buildSubject({
 }) {
   final dio = Dio()..httpClientAdapter = adapter ?? _CapturingAdapter();
   return ProviderScope(
-    overrides: [
-      apiClientProvider.overrideWithValue(TsundokuApi(dio)),
-    ],
+    overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
     child: MaterialApp(
       theme: buildTsundokuTheme(),
       home: Scaffold(
@@ -115,12 +122,14 @@ void main() {
     var saved = false;
     var closed = false;
 
-    await tester.pumpWidget(_buildSubject(
-      isOpen: true,
-      onSaved: () => saved = true,
-      onClose: () => closed = true,
-      adapter: adapter,
-    ));
+    await tester.pumpWidget(
+      _buildSubject(
+        isOpen: true,
+        onSaved: () => saved = true,
+        onClose: () => closed = true,
+        adapter: adapter,
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Создать список'), findsWidgets);
@@ -129,8 +138,10 @@ void main() {
     expect(find.text('Напр. Любимая фантастика'), findsOneWidget);
     expect(find.text('О чём эта подборка...'), findsOneWidget);
 
-    final saveButtonFinder =
-        find.widgetWithText(ElevatedButton, 'Создать список');
+    final saveButtonFinder = find.widgetWithText(
+      ElevatedButton,
+      'Создать список',
+    );
     expect(saveButtonFinder, findsOneWidget);
 
     // Enter name & description
@@ -165,8 +176,9 @@ void main() {
     expect(closed, isTrue);
   });
 
-  testWidgets('renders edit mode with existing values and updates list',
-      (tester) async {
+  testWidgets('renders edit mode with existing values and updates list', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -186,13 +198,15 @@ void main() {
       'isSmart': false,
     });
 
-    await tester.pumpWidget(_buildSubject(
-      isOpen: true,
-      list: existingList,
-      onSaved: () => saved = true,
-      onClose: () => closed = true,
-      adapter: adapter,
-    ));
+    await tester.pumpWidget(
+      _buildSubject(
+        isOpen: true,
+        list: existingList,
+        onSaved: () => saved = true,
+        onClose: () => closed = true,
+        adapter: adapter,
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Редактировать список'), findsOneWidget);
@@ -218,41 +232,46 @@ void main() {
     expect(closed, isTrue);
   });
 
-  testWidgets('switches to smart list and renders smart list builder',
-      (tester) async {
+  testWidgets('switches to smart list and renders smart list builder', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(_buildSubject(
-      isOpen: true,
-      smartListBuilder: (context, {
-        required query,
-        required onQueryChange,
-        required onMatchesChange,
-        required allMedia,
-      }) {
-        return Column(
-          children: [
-            const Text('Custom Smart List Builder'),
-            ElevatedButton(
-              onPressed: () {
-                onMatchesChange([
-                  MediaItem.fromJson(<String, dynamic>{
-                    'id': 'm1',
-                    'title': 'Test Media',
-                    'type': 'game',
-                    'status': 0,
-                    'createdAt': '2024-01-01T00:00:00Z',
-                  }),
-                ]);
-              },
-              child: const Text('Simulate Matches'),
-            ),
-          ],
-        );
-      },
-    ));
+    await tester.pumpWidget(
+      _buildSubject(
+        isOpen: true,
+        smartListBuilder:
+            (
+              context, {
+              required query,
+              required onQueryChange,
+              required onMatchesChange,
+              required allMedia,
+            }) {
+              return Column(
+                children: [
+                  const Text('Custom Smart List Builder'),
+                  ElevatedButton(
+                    onPressed: () {
+                      onMatchesChange([
+                        MediaItem.fromJson(<String, dynamic>{
+                          'id': 'm1',
+                          'title': 'Test Media',
+                          'type': 'game',
+                          'status': 0,
+                          'createdAt': '2024-01-01T00:00:00Z',
+                        }),
+                      ]);
+                    },
+                    child: const Text('Simulate Matches'),
+                  ),
+                ],
+              );
+            },
+      ),
+    );
     await tester.pumpAndSettle();
 
     // Click Smart list tab
@@ -269,32 +288,34 @@ void main() {
     expect(find.text('Сейчас подходит: 1 тайтл'), findsOneWidget);
   });
 
-  testWidgets('switches to smart list with real SmartListBuilder without setState-during-build error',
-      (tester) async {
-    tester.view.physicalSize = const Size(1200, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'switches to smart list with real SmartListBuilder without setState-during-build error',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(_buildSubject(isOpen: true));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpWidget(_buildSubject(isOpen: true));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
 
-    await tester.tap(find.text('Умный список'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text('Умный список'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
 
-    expect(tester.takeException(), isNull);
-    expect(find.byIcon(LucideIcons.zap), findsWidgets);
-    expect(find.text('Сейчас подходит: 1 тайтл'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(find.byIcon(LucideIcons.zap), findsWidgets);
+      expect(find.text('Сейчас подходит: 1 тайтл'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Аниме'));
-    await tester.pump();
-    await tester.tap(find.text('Аниме'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+      await tester.ensureVisible(find.text('Аниме'));
+      await tester.pump();
+      await tester.tap(find.text('Аниме'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
 
-    expect(tester.takeException(), isNull);
-    expect(find.byIcon(LucideIcons.zap), findsWidgets);
-    expect(find.text('Сейчас подходит: 0 тайтлов'), findsOneWidget);
-  });
+      expect(tester.takeException(), isNull);
+      expect(find.byIcon(LucideIcons.zap), findsWidgets);
+      expect(find.text('Сейчас подходит: 0 тайтлов'), findsOneWidget);
+    },
+  );
 }

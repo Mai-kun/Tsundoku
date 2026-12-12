@@ -3,11 +3,13 @@ import 'package:tsundoku_flutter/entities/media/model/chronicle_timeline.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 
-MediaItem game(String id,
-    {MediaStatus status = MediaStatus.completed,
-    String? finishedAt,
-    int? score,
-    String? startedAt}) {
+MediaItem game(
+  String id, {
+  MediaStatus status = MediaStatus.completed,
+  String? finishedAt,
+  int? score,
+  String? startedAt,
+}) {
   return MediaItem.fromJson({
     'id': id,
     'type': 'game',
@@ -79,7 +81,11 @@ void main() {
       game('g4', finishedAt: '2024-03-20T00:00:00Z', score: null),
     ];
 
-    final result = buildChronicle(items, category: 'all', includeInProgress: false);
+    final result = buildChronicle(
+      items,
+      category: 'all',
+      includeInProgress: false,
+    );
 
     expect(result.years.map((y) => y.year).toList(), [2025, 2024]);
 
@@ -99,7 +105,11 @@ void main() {
       game('g4', finishedAt: '2024-06-25T00:00:00Z', score: null),
     ];
 
-    final result = buildChronicle(items, category: 'all', includeInProgress: false);
+    final result = buildChronicle(
+      items,
+      category: 'all',
+      includeInProgress: false,
+    );
     final year = result.years.first;
 
     expect(year.averageScore, 8.0);
@@ -118,39 +128,51 @@ void main() {
       tvshow('tv2', isAnime: false, finishedAt: '2024-05-05T00:00:00Z'),
     ];
 
-    final animeResult =
-        buildChronicle(items, category: 'anime', includeInProgress: false);
-    final animeIds = animeResult.years.firstOrNull?.entries
-        .map((e) => e.item.id)
-        .toList()
-      ?..sort();
+    final animeResult = buildChronicle(
+      items,
+      category: 'anime',
+      includeInProgress: false,
+    );
+    final animeIds =
+        animeResult.years.firstOrNull?.entries.map((e) => e.item.id).toList()
+          ?..sort();
     expect(animeIds, ['m2', 'tv1']);
 
-    final movieResult =
-        buildChronicle(items, category: 'movie', includeInProgress: false);
-    final movieIds = movieResult.years.firstOrNull?.entries
-        .map((e) => e.item.id)
-        .toList()
-      ?..sort();
+    final movieResult = buildChronicle(
+      items,
+      category: 'movie',
+      includeInProgress: false,
+    );
+    final movieIds =
+        movieResult.years.firstOrNull?.entries.map((e) => e.item.id).toList()
+          ?..sort();
     expect(movieIds, ['m1']);
 
-    final tvResult =
-        buildChronicle(items, category: 'tvshow', includeInProgress: false);
-    final tvIds = tvResult.years.firstOrNull?.entries
-        .map((e) => e.item.id)
-        .toList()
-      ?..sort();
+    final tvResult = buildChronicle(
+      items,
+      category: 'tvshow',
+      includeInProgress: false,
+    );
+    final tvIds =
+        tvResult.years.firstOrNull?.entries.map((e) => e.item.id).toList()
+          ?..sort();
     expect(tvIds, ['tv2']);
 
-    final gameResult =
-        buildChronicle(items, category: 'game', includeInProgress: false);
-    final gameIds = gameResult.years.firstOrNull?.entries
-        .map((e) => e.item.id)
-        .toList()
-      ?..sort();
+    final gameResult = buildChronicle(
+      items,
+      category: 'game',
+      includeInProgress: false,
+    );
+    final gameIds =
+        gameResult.years.firstOrNull?.entries.map((e) => e.item.id).toList()
+          ?..sort();
     expect(gameIds, ['g1']);
 
-    final allResult = buildChronicle(items, category: 'all', includeInProgress: false);
+    final allResult = buildChronicle(
+      items,
+      category: 'all',
+      includeInProgress: false,
+    );
     expect(allResult.totalDatedCount, 5);
   });
 
@@ -159,10 +181,18 @@ void main() {
       game('g_dated', finishedAt: '2024-09-01T00:00:00Z'),
       game('g_undated1', finishedAt: null, startedAt: null),
       game('g_undated2', finishedAt: null, startedAt: null),
-      game('g_startedonly', finishedAt: null, startedAt: '2024-08-01T00:00:00Z'),
+      game(
+        'g_startedonly',
+        finishedAt: null,
+        startedAt: '2024-08-01T00:00:00Z',
+      ),
     ];
 
-    final result = buildChronicle(items, category: 'all', includeInProgress: false);
+    final result = buildChronicle(
+      items,
+      category: 'all',
+      includeInProgress: false,
+    );
 
     expect(result.undatedCompleted.length, 2);
     expect(result.undatedCompleted.any((i) => i.id == 'g_undated1'), isTrue);
@@ -172,27 +202,41 @@ void main() {
 
   test('respects includeInProgress flag', () {
     final items = [
-      game('g_done', finishedAt: '2024-04-01T00:00:00Z',
-          status: MediaStatus.completed),
-      game('g_ip_dated',
-          status: MediaStatus.inProgress,
-          startedAt: '2024-04-15T00:00:00Z',
-          finishedAt: null),
-      game('g_ip_nodates',
-          status: MediaStatus.inProgress,
-          startedAt: null,
-          finishedAt: null),
+      game(
+        'g_done',
+        finishedAt: '2024-04-01T00:00:00Z',
+        status: MediaStatus.completed,
+      ),
+      game(
+        'g_ip_dated',
+        status: MediaStatus.inProgress,
+        startedAt: '2024-04-15T00:00:00Z',
+        finishedAt: null,
+      ),
+      game(
+        'g_ip_nodates',
+        status: MediaStatus.inProgress,
+        startedAt: null,
+        finishedAt: null,
+      ),
     ];
 
-    final withoutIP =
-        buildChronicle(items, category: 'all', includeInProgress: false);
+    final withoutIP = buildChronicle(
+      items,
+      category: 'all',
+      includeInProgress: false,
+    );
     expect(withoutIP.totalDatedCount, 1);
 
-    final withIP =
-        buildChronicle(items, category: 'all', includeInProgress: true);
+    final withIP = buildChronicle(
+      items,
+      category: 'all',
+      includeInProgress: true,
+    );
     expect(withIP.totalDatedCount, 2);
-    final ipEntry = withIP.years.firstOrNull?.entries
-        .firstWhere((e) => e.item.id == 'g_ip_dated');
+    final ipEntry = withIP.years.firstOrNull?.entries.firstWhere(
+      (e) => e.item.id == 'g_ip_dated',
+    );
     expect(ipEntry?.isCompleted, isFalse);
   });
 }

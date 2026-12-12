@@ -8,6 +8,7 @@ enum SyncStatus {
   ready(0),
   syncing(1),
   failed(2),
+
   /// Ambiguous matches found; the user has to pick one or skip.
   needsReview(3);
 
@@ -83,32 +84,32 @@ class JobProgress {
   bool get isFranchiseRelations => kind == franchiseRelationsJobKind;
 
   factory JobProgress.fromJson(Map<String, dynamic> json) => JobProgress(
-        jobId: json['jobId'] as String,
-        mediaId: json['mediaId'] as String?,
-        title: json['title'] as String,
-        progressPercent: (json['progressPercent'] as num).toDouble(),
-        currentStep: json['currentStep'] as String,
-        status: JobStatus.fromWire(json['status'] as String),
-        startedAt: json['startedAt'] as String,
-        errorMessage: json['errorMessage'] as String?,
-        kind: json['kind'] as String?,
-        completedItems: (json['completedItems'] as num?)?.toInt(),
-        totalItems: (json['totalItems'] as num?)?.toInt(),
-      );
+    jobId: json['jobId'] as String,
+    mediaId: json['mediaId'] as String?,
+    title: json['title'] as String,
+    progressPercent: (json['progressPercent'] as num).toDouble(),
+    currentStep: json['currentStep'] as String,
+    status: JobStatus.fromWire(json['status'] as String),
+    startedAt: json['startedAt'] as String,
+    errorMessage: json['errorMessage'] as String?,
+    kind: json['kind'] as String?,
+    completedItems: (json['completedItems'] as num?)?.toInt(),
+    totalItems: (json['totalItems'] as num?)?.toInt(),
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'jobId': jobId,
-        'mediaId': mediaId,
-        'title': title,
-        'progressPercent': progressPercent,
-        'currentStep': currentStep,
-        'status': status.wire,
-        'startedAt': startedAt,
-        'errorMessage': errorMessage,
-        if (kind != null) 'kind': kind,
-        if (completedItems != null) 'completedItems': completedItems,
-        if (totalItems != null) 'totalItems': totalItems,
-      };
+    'jobId': jobId,
+    'mediaId': mediaId,
+    'title': title,
+    'progressPercent': progressPercent,
+    'currentStep': currentStep,
+    'status': status.wire,
+    'startedAt': startedAt,
+    'errorMessage': errorMessage,
+    if (kind != null) 'kind': kind,
+    if (completedItems != null) 'completedItems': completedItems,
+    if (totalItems != null) 'totalItems': totalItems,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -126,12 +127,22 @@ class JobProgress {
       other.totalItems == totalItems;
 
   @override
-  int get hashCode => Object.hash(jobId, mediaId, title, progressPercent,
-      currentStep, status, startedAt, errorMessage, kind, completedItems, totalItems);
+  int get hashCode => Object.hash(
+    jobId,
+    mediaId,
+    title,
+    progressPercent,
+    currentStep,
+    status,
+    startedAt,
+    errorMessage,
+    kind,
+    completedItems,
+    totalItems,
+  );
 
   @override
-  String toString() =>
-      'JobProgress(${toJson()})';
+  String toString() => 'JobProgress(${toJson()})';
 }
 
 /// Mirrors `MEDIA_STATUS` (numeric const object).
@@ -178,8 +189,9 @@ class StatusFilter {
   int get hashCode => status.hashCode;
 
   @override
-  String toString() =>
-      isAll ? 'StatusFilter.all' : 'StatusFilter(${MediaStatus.tryValue(status!)})';
+  String toString() => isAll
+      ? 'StatusFilter.all'
+      : 'StatusFilter(${MediaStatus.tryValue(status!)})';
 }
 
 /// `type MediaType = "game" | "movie" | "tvshow" | "book" | "manga"`.
@@ -351,5 +363,9 @@ enum HistoryEventType {
 
   static HistoryEventType fromWire(String wire) =>
       tryFromWire(wire) ??
-      (throw ArgumentError.value(wire, 'HistoryEventType', 'unknown wire value'));
+      (throw ArgumentError.value(
+        wire,
+        'HistoryEventType',
+        'unknown wire value',
+      ));
 }

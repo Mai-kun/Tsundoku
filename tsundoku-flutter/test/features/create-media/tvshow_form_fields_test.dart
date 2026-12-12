@@ -7,44 +7,49 @@ import 'package:tsundoku_flutter/features/edit-media/module_types.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 
 void main() {
-  testWidgets('TvShowFormFields: студия/сеть + чекбокс + сезоны',
-      (tester) async {
+  testWidgets('TvShowFormFields: студия/сеть + чекбокс + сезоны', (
+    tester,
+  ) async {
     bool? anime;
     bool isAnime = false;
     var seasons = const [
       SeasonDraft(seasonNumber: '1', title: 'S1', totalEpisodes: '12'),
     ];
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: SingleChildScrollView(
-            child: SizedBox(
-              width: 620,
-              child: StatefulBuilder(builder: (context, setOuter) {
-                return TvShowFormFields(
-                  studio: 'Studio',
-                  network: '',
-                  isAnime: isAnime,
-                  seasons: seasons,
-                  onStudioChange: (_) {},
-                  onNetworkChange: (_) {},
-                  onIsAnimeChange: (v) {
-                    anime = v;
-                    isAnime = v;
-                    setOuter(() {});
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: SingleChildScrollView(
+              child: SizedBox(
+                width: 620,
+                child: StatefulBuilder(
+                  builder: (context, setOuter) {
+                    return TvShowFormFields(
+                      studio: 'Studio',
+                      network: '',
+                      isAnime: isAnime,
+                      seasons: seasons,
+                      onStudioChange: (_) {},
+                      onNetworkChange: (_) {},
+                      onIsAnimeChange: (v) {
+                        anime = v;
+                        isAnime = v;
+                        setOuter(() {});
+                      },
+                      onSeasonsChange: (v) {
+                        seasons = v;
+                        setOuter(() {});
+                      },
+                    );
                   },
-                  onSeasonsChange: (v) {
-                    seasons = v;
-                    setOuter(() {});
-                  },
-                );
-              }),
+                ),
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.text('Студия'), findsWidgets);
     expect(find.text('Сеть'), findsWidgets);

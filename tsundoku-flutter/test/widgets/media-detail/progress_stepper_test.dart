@@ -23,33 +23,36 @@ void main() {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        home: Material(
-          child: SingleChildScrollView(
-            child: ProgressStepper(
-              progress: ProgressInfo(
-                current: value,
-                total: total,
-                editable: true,
-                label: 'Главы',
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Material(
+            child: SingleChildScrollView(
+              child: ProgressStepper(
+                progress: ProgressInfo(
+                  current: value,
+                  total: total,
+                  editable: true,
+                  label: 'Главы',
+                ),
+                value: value,
+                percent: percent,
+                error: null,
+                onStep: onStep ?? (_) {},
+                onCounterChange: onCounterChange,
               ),
-              value: value,
-              percent: percent,
-              error: null,
-              onStep: onStep ?? (_) {},
-              onCounterChange: onCounterChange,
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pump();
   }
 
-  testWidgets('пустой прогресс: Start → onStep(1), подсказка startGeneric',
-      (tester) async {
+  testWidgets('пустой прогресс: Start → onStep(1), подсказка startGeneric', (
+    tester,
+  ) async {
     var stepped = 0;
     await pumpStepper(
       tester,
@@ -68,8 +71,9 @@ void main() {
     expect(stepped, 1);
   });
 
-  testWidgets('total известен: кольцо, /total, +1/+5 через onStep',
-      (tester) async {
+  testWidgets('total известен: кольцо, /total, +1/+5 через onStep', (
+    tester,
+  ) async {
     final steps = <int>[];
     await pumpStepper(
       tester,
@@ -87,8 +91,9 @@ void main() {
     expect(steps, [1]);
   });
 
-  testWidgets('onCounterChange пробрасывается в ProgressCard (ручной ввод)',
-      (tester) async {
+  testWidgets('onCounterChange пробрасывается в ProgressCard (ручной ввод)', (
+    tester,
+  ) async {
     int? changed;
     await pumpStepper(
       tester,
@@ -108,8 +113,9 @@ void main() {
     expect(changed, 10);
   });
 
-  testWidgets('использует ProgressCard с theme-акцентом и без времени',
-      (tester) async {
+  testWidgets('использует ProgressCard с theme-акцентом и без времени', (
+    tester,
+  ) async {
     await pumpStepper(tester, value: 3, total: 20, percent: 15);
 
     // minsPerUnit = null → блока времени «Осталось» нет.

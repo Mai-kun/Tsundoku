@@ -2,5 +2,4 @@
 /// debug builds enable the native tooling.
 library;
 
-export 'dev_tools_stub.dart'
-    if (dart.library.io) 'dev_tools_io.dart';
+export 'dev_tools_stub.dart' if (dart.library.io) 'dev_tools_io.dart';

@@ -10,20 +10,10 @@ import 'package:tsundoku_flutter/shared/types/models.dart';
 class EraAffinityCard extends ConsumerWidget {
   final List<EraAffinityStat> eras;
 
-  const EraAffinityCard({
-    super.key,
-    required this.eras,
-  });
+  const EraAffinityCard({super.key, required this.eras});
 
   static String _eraLabel(Translations t, String era) {
-    const knownEras = {
-      '1980s',
-      '1990s',
-      '2000s',
-      '2010s',
-      '2020s',
-      'pre-1980',
-    };
+    const knownEras = {'1980s', '1990s', '2000s', '2010s', '2020s', 'pre-1980'};
     if (knownEras.contains(era)) {
       return t['stats.taste.eras.$era'] as String;
     }
@@ -37,10 +27,7 @@ class EraAffinityCard extends ConsumerWidget {
         Theme.of(context).extension<TsundokuTheme>() ?? TsundokuTheme.obsidian;
 
     final maxPercentage = eras.isNotEmpty
-        ? math.max(
-            eras.map((era) => era.percentage).reduce(math.max),
-            0.01,
-          )
+        ? math.max(eras.map((era) => era.percentage).reduce(math.max), 0.01)
         : 1.0;
 
     return Container(
@@ -106,8 +93,9 @@ class EraAffinityCard extends ConsumerWidget {
                     stat: eras[i],
                     maxPercentage: maxPercentage,
                     label: _eraLabel(t, eras[i].era),
-                    barColor:
-                        i % 2 == 0 ? theme.accent : const Color(0xFF818CF8),
+                    barColor: i % 2 == 0
+                        ? theme.accent
+                        : const Color(0xFF818CF8),
                   ),
                 ],
               ],

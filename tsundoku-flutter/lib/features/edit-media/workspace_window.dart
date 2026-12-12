@@ -104,14 +104,26 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
           .toDouble();
       _apply(WorkspaceRect(x: x, y: y, w: rect.w, h: rect.h));
     } else {
-      _apply(WorkspaceRect(
-        x: rect.x,
-        y: rect.y,
-        w: math.max(min.w,
-            math.min(origin.w + (global.dx - drag.start.dx), vw - rect.x - _sideMargin)),
-        h: math.max(min.h,
-            math.min(origin.h + (global.dy - drag.start.dy), vh - rect.y - _bottomMargin)),
-      ));
+      _apply(
+        WorkspaceRect(
+          x: rect.x,
+          y: rect.y,
+          w: math.max(
+            min.w,
+            math.min(
+              origin.w + (global.dx - drag.start.dx),
+              vw - rect.x - _sideMargin,
+            ),
+          ),
+          h: math.max(
+            min.h,
+            math.min(
+              origin.h + (global.dy - drag.start.dy),
+              vh - rect.y - _bottomMargin,
+            ),
+          ),
+        ),
+      );
     }
   }
 
@@ -184,7 +196,8 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
                       decoration: BoxDecoration(
                         border: Border(
                           bottom: BorderSide(
-                              color: Colors.white.withAlpha(15)), // white/[0.06]
+                            color: Colors.white.withAlpha(15),
+                          ), // white/[0.06]
                         ),
                         color: Colors.white.withAlpha(8), // bg-white/[0.03]
                       ),
@@ -195,14 +208,19 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
                             width: 24, // size-6
                             height: 24,
                             decoration: BoxDecoration(
-                              borderRadius:
-                                  BorderRadius.circular(6), // rounded-md
-                              color:
-                                  Colors.white.withAlpha(13), // bg-white/[0.05]
+                              borderRadius: BorderRadius.circular(
+                                6,
+                              ), // rounded-md
+                              color: Colors.white.withAlpha(
+                                13,
+                              ), // bg-white/[0.05]
                             ),
                             alignment: Alignment.center,
-                            child: Icon(widget.icon,
-                                size: 15, color: th.accentSoft),
+                            child: Icon(
+                              widget.icon,
+                              size: 15,
+                              color: th.accentSoft,
+                            ),
                           ),
                           const SizedBox(width: 8), // gap-2
                           Expanded(
@@ -222,11 +240,14 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
                             const SizedBox(width: 4),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 2), // px-2 py-0.5
+                                horizontal: 8,
+                                vertical: 2,
+                              ), // px-2 py-0.5
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(999),
-                                color: Colors.white
-                                    .withAlpha(15), // bg-white/[0.06]
+                                color: Colors.white.withAlpha(
+                                  15,
+                                ), // bg-white/[0.06]
                               ),
                               child: Text(
                                 '${widget.count}',
@@ -254,8 +275,11 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
                                 child: AnimatedRotation(
                                   turns: collapsed ? 0.5 : 0, // rotate-180
                                   duration: const Duration(milliseconds: 200),
-                                  child: Icon(LucideIcons.chevronUp,
-                                      size: 14, color: th.textMuted),
+                                  child: Icon(
+                                    LucideIcons.chevronUp,
+                                    size: 14,
+                                    color: th.textMuted,
+                                  ),
                                 ),
                               ),
                             ),

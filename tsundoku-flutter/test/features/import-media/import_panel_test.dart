@@ -76,7 +76,9 @@ class _CapturingAdapter implements HttpClientAdapter {
       return ResponseBody.fromString(
         '{"success":true,"hasKey":true}',
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
     if (path.contains('/api/settings/sources/mangalib/key')) {
@@ -318,22 +320,19 @@ void main() {
     expect(calls('/api/settings/sources/mangalib/key'), 1);
   });
 
-  testWidgets(
-    'renders the enabled import providers',
-    (tester) async {
-      await _pumpSubject(tester);
+  testWidgets('renders the enabled import providers', (tester) async {
+    await _pumpSubject(tester);
 
-      expect(find.text('AniList'), findsOneWidget);
-      expect(find.text('MangaLib'), findsOneWidget);
-      expect(find.text('MyAnimeList'), findsNothing);
-      expect(find.text('Shikimori'), findsNothing);
-      expect(find.text('Letterboxd'), findsNothing);
-      expect(find.text('Goodreads'), findsNothing);
-      expect(find.text('Steam'), findsOneWidget);
-      expect(find.text('Anixart'), findsOneWidget);
-      expect(find.text('Свой файл'), findsOneWidget);
-    },
-  );
+    expect(find.text('AniList'), findsOneWidget);
+    expect(find.text('MangaLib'), findsOneWidget);
+    expect(find.text('MyAnimeList'), findsNothing);
+    expect(find.text('Shikimori'), findsNothing);
+    expect(find.text('Letterboxd'), findsNothing);
+    expect(find.text('Goodreads'), findsNothing);
+    expect(find.text('Steam'), findsOneWidget);
+    expect(find.text('Anixart'), findsOneWidget);
+    expect(find.text('Свой файл'), findsOneWidget);
+  });
 
   testWidgets('switches to Steam provider and shows Steam inputs', (
     tester,
@@ -344,9 +343,18 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Публичный профиль'), findsOneWidget);
-    expect(find.text('SteamID64 или ссылка на публичный профиль'), findsOneWidget);
-    expect(find.text('Steam Web API key (необязательно, если настроен на сервере)'), findsOneWidget);
-    expect(find.text('Пропускать игры с временем менее 2 часов'), findsOneWidget);
+    expect(
+      find.text('SteamID64 или ссылка на публичный профиль'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Steam Web API key (необязательно, если настроен на сервере)'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Пропускать игры с временем менее 2 часов'),
+      findsOneWidget,
+    );
     final link = find.text(
       'Получить API-ключ Steam: steamcommunity.com/dev/apikey',
     );
@@ -597,7 +605,10 @@ void main() {
       );
       expect((adapter.lastPreviewBody as Map)['profileUrlOrId'], '987654');
       expect((adapter.lastPreviewBody as Map)['provider'], 'mangalib');
-      expect((adapter.lastPreviewBody as Map).containsKey('statusIds'), isFalse);
+      expect(
+        (adapter.lastPreviewBody as Map).containsKey('statusIds'),
+        isFalse,
+      );
 
       // Groups on the left and site dropdown in the toolbar appear inside preview modal
       expect(find.text('Прочитано'), findsWidgets);
@@ -1221,7 +1232,9 @@ void main() {
     },
   );
 
-  testWidgets('Anixart accepts .csv and localizes the open preview', (tester) async {
+  testWidgets('Anixart accepts .csv and localizes the open preview', (
+    tester,
+  ) async {
     final adapter = _CapturingAdapter();
 
     await _pumpSubject(tester, adapter: adapter);
@@ -1263,13 +1276,17 @@ void main() {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(ImportPreviewModal)),
     );
-    await container.read(app_i18n.i18nProvider.notifier).setLocale(app_i18n.Locale.en);
+    await container
+        .read(app_i18n.i18nProvider.notifier)
+        .setLocale(app_i18n.Locale.en);
     await tester.pumpAndSettle();
 
     expect(find.text('Import Preview'), findsOneWidget);
     expect(find.textContaining('Ch. 374 of 374'), findsOneWidget);
 
-    await container.read(app_i18n.i18nProvider.notifier).setLocale(app_i18n.Locale.ru);
+    await container
+        .read(app_i18n.i18nProvider.notifier)
+        .setLocale(app_i18n.Locale.ru);
   });
 
   testWidgets(

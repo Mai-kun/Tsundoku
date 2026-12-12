@@ -70,8 +70,9 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
       final nextEvents = await ref
           .read(apiClientProvider)
           .getHistoryEvents(
-              mediaId: widget.mediaId,
-              date: _selectedDate.isNotEmpty ? _selectedDate : null);
+            mediaId: widget.mediaId,
+            date: _selectedDate.isNotEmpty ? _selectedDate : null,
+          );
       if (sequence == _requestSequence && mounted) {
         setState(() => _events = nextEvents);
       }
@@ -161,16 +162,22 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
           children: [
             // Header.
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 20, vertical: 16), // px-5 py-4
+              padding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 16,
+              ), // px-5 py-4
               decoration: const BoxDecoration(
                 border: Border(
-                    bottom: BorderSide(color: Color(0x14FFFFFF))), // /[0.08]
+                  bottom: BorderSide(color: Color(0x14FFFFFF)),
+                ), // /[0.08]
               ),
               child: Row(
                 children: [
-                  Icon(LucideIcons.history,
-                      size: 18, color: th.accentSoft), // accent-soft
+                  Icon(
+                    LucideIcons.history,
+                    size: 18,
+                    color: th.accentSoft,
+                  ), // accent-soft
                   const SizedBox(width: 12), // gap-3
                   Expanded(
                     child: Column(
@@ -206,199 +213,210 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
             ),
             Container(
               padding: const EdgeInsets.symmetric(
-                  horizontal: 20, vertical: 12), // px-5 py-3
+                horizontal: 20,
+                vertical: 12,
+              ), // px-5 py-3
               decoration: BoxDecoration(
                 color: th.bgSurface.withAlpha(77), // bg-surface/30
-                border: const Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
+                border: const Border(
+                  bottom: BorderSide(color: Color(0x14FFFFFF)),
+                ),
               ),
-            child: Row(
-              children: [
-                Text(
-                  t.detail.activityModal.filterByDateLabel,
-                  style: TextStyle(
-                    fontSize: 12, // text-xs
-                    fontWeight: FontWeight.w500, // font-medium
-                    color: th.textMuted, // text-muted
-                  ),
-                ),
-                const SizedBox(width: 8), // gap-2
-                MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  child: GestureDetector(
-                    onTap: () async {
-                      final picked = await showDatePicker(
-                        context: context,
-                        initialDate: _selectedDate.isNotEmpty
-                            ? DateTime.parse(_selectedDate)
-                            : DateTime.now(),
-                        firstDate: DateTime(2000),
-                        lastDate: DateTime(2100),
-                      );
-                      if (picked != null) {
-                        setState(() {
-                          _selectedDate = DateFormat('yyyy-MM-dd').format(picked);
-                        });
-                        _loadEvents(++_requestSequence);
-                      }
-                    },
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 140),
-                      curve: Curves.easeOutCubic,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 6), // px-3 py-1.5
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8), // rounded-lg
-                      border: Border.all(
-                          color: Colors.white.withAlpha(26)), // white/10
-                      color: th.bgSurface, // bg-field
-                    ),
-                      child: Text(
-                        _selectedDate.isEmpty
-                            ? '—'
-                            : _selectedDate,
-                        style: TextStyle(
-                          fontSize: 12, // text-xs
-                          color: Colors.white,
-                        ),
-                      ),
+              child: Row(
+                children: [
+                  Text(
+                    t.detail.activityModal.filterByDateLabel,
+                    style: TextStyle(
+                      fontSize: 12, // text-xs
+                      fontWeight: FontWeight.w500, // font-medium
+                      color: th.textMuted, // text-muted
                     ),
                   ),
-                ),
-                if (_selectedDate.isNotEmpty) ...[
                   const SizedBox(width: 8), // gap-2
-                  GestureDetector(
-                    onTap: () {
-                      setState(() => _selectedDate = '');
-                      _loadEvents(++_requestSequence);
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6), // px-2.5 py-1.5
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                            color: Colors.white.withAlpha(26)),
-                        color: th.bgSurface, // bg-field
-                      ),
-                      child: Text(
-                        t.views.resetDate,
-                        style: TextStyle(
-                          fontSize: 12, // text-xs
-                          color: th.textMuted, // text-muted
+                  MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: _selectedDate.isNotEmpty
+                              ? DateTime.parse(_selectedDate)
+                              : DateTime.now(),
+                          firstDate: DateTime(2000),
+                          lastDate: DateTime(2100),
+                        );
+                        if (picked != null) {
+                          setState(() {
+                            _selectedDate = DateFormat('yyyy-MM-dd')
+                                .format(picked);
+                          });
+                          _loadEvents(++_requestSequence);
+                        }
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 140),
+                        curve: Curves.easeOutCubic,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ), // px-3 py-1.5
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8), // rounded-lg
+                          border: Border.all(
+                            color: Colors.white.withAlpha(26),
+                          ), // white/10
+                          color: th.bgSurface, // bg-field
+                        ),
+                        child: Text(
+                          _selectedDate.isEmpty ? '—' : _selectedDate,
+                          style: TextStyle(
+                            fontSize: 12, // text-xs
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                     ),
                   ),
+                  if (_selectedDate.isNotEmpty) ...[
+                    const SizedBox(width: 8), // gap-2
+                    GestureDetector(
+                      onTap: () {
+                        setState(() => _selectedDate = '');
+                        _loadEvents(++_requestSequence);
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ), // px-2.5 py-1.5
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.white.withAlpha(26)),
+                          color: th.bgSurface, // bg-field
+                        ),
+                        child: Text(
+                          t.views.resetDate,
+                          style: TextStyle(
+                            fontSize: 12, // text-xs
+                            color: th.textMuted, // text-muted
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-          Flexible(
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 220), // min-h-[220px]
-              padding: const EdgeInsets.all(20), // p-5
-              child: _loading
-                  ? Column(
-                      children: [
-                        for (var index = 0; index < 3; index++)
-                          Container(
-                            width: double.infinity,
-                            height: 56, // h-14
-                            margin:
-                                const EdgeInsets.only(bottom: 12), // space-y-3
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(8),
-                              color: th.bgCard, // bg-card
-                            ),
-                          ),
-                      ],
-                    )
-                  : _loadError != null
-                      ? Container(
-                          padding: const EdgeInsets.all(24), // p-6
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(8),
-                            color: const Color(0x0DF87171), // rose-400/5
-                          ),
-                          child: Column(
-                            children: [
-                              Text(
-                                errorMessage(_loadError!, locale),
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 14, // text-sm
-                                  color: Color(0xFFFECDD3), // text-rose-200
-                                ),
-                              ),
-                              const SizedBox(height: 12), // gap-3
-                              _RetryActivityButton(
-                                label: t.common.retry,
-                                th: th,
-                                onTap: _retry,
-                              ),
-                            ],
-                          ),
-                        )
-                      : _events.isEmpty
-                          ? Container(
-                              padding: const EdgeInsets.all(24), // p-6
+            Flexible(
+              child: Container(
+                constraints: const BoxConstraints(
+                  minHeight: 220,
+                ), // min-h-[220px]
+                padding: const EdgeInsets.all(20), // p-5
+                child: _loading
+                    ? Column(
+                        children: [
+                          for (var index = 0; index < 3; index++)
+                            Container(
+                              width: double.infinity,
+                              height: 56, // h-14
+                              margin: const EdgeInsets.only(
+                                bottom: 12,
+                              ), // space-y-3
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(8),
-                                color: th.bgSurface
-                                    .withAlpha(128), // bg-surface/50
-                              ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Container(
-                                    width: 40, // h-10 w-10
-                                    height: 40,
-                                    decoration: BoxDecoration(
-                                      borderRadius:
-                                          BorderRadius.circular(8), // rounded-lg
-                                      color: th.bgCard, // bg-card
-                                    ),
-                                    child: Icon(LucideIcons.history,
-                                        size: 20, color: th.textMuted),
-                                  ),
-                                  const SizedBox(height: 12), // gap-3
-                                  Text(
-                                    _selectedDate.isNotEmpty
-                                        ? t.views.noActivityForDate
-                                        : t.views.noActivity,
-                                    style: TextStyle(
-                                      fontSize: 12, // text-xs
-                                      color: th.textMuted, // text-muted
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )
-                          : TsundokuSmoothScrollView(
-                              child: Column(
-                                children: [
-                                  for (final event in _events)
-                                    _ActivityRow(
-                                      event: event,
-                                      th: th,
-                                      t: t,
-                                      locale: locale,
-                                      busy: _deletingId != null,
-                                      deleting:
-                                          _deletingId == event.id,
-                                      deleteLabel: t
-                                          .views.confirmDeleteHistoryEntry,
-                                      onDelete: () => _handleDeleteEvent(event),
-                                    ),
-                                ],
+                                color: th.bgCard, // bg-card
                               ),
                             ),
+                        ],
+                      )
+                    : _loadError != null
+                    ? Container(
+                        padding: const EdgeInsets.all(24), // p-6
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                          color: const Color(0x0DF87171), // rose-400/5
+                        ),
+                        child: Column(
+                          children: [
+                            Text(
+                              errorMessage(_loadError!, locale),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 14, // text-sm
+                                color: Color(0xFFFECDD3), // text-rose-200
+                              ),
+                            ),
+                            const SizedBox(height: 12), // gap-3
+                            _RetryActivityButton(
+                              label: t.common.retry,
+                              th: th,
+                              onTap: _retry,
+                            ),
+                          ],
+                        ),
+                      )
+                    : _events.isEmpty
+                    ? Container(
+                        padding: const EdgeInsets.all(24), // p-6
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                          color: th.bgSurface.withAlpha(128), // bg-surface/50
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 40, // h-10 w-10
+                              height: 40,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(
+                                  8,
+                                ), // rounded-lg
+                                color: th.bgCard, // bg-card
+                              ),
+                              child: Icon(
+                                LucideIcons.history,
+                                size: 20,
+                                color: th.textMuted,
+                              ),
+                            ),
+                            const SizedBox(height: 12), // gap-3
+                            Text(
+                              _selectedDate.isNotEmpty
+                                  ? t.views.noActivityForDate
+                                  : t.views.noActivity,
+                              style: TextStyle(
+                                fontSize: 12, // text-xs
+                                color: th.textMuted, // text-muted
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : TsundokuSmoothScrollView(
+                        child: Column(
+                          children: [
+                            for (final event in _events)
+                              _ActivityRow(
+                                event: event,
+                                th: th,
+                                t: t,
+                                locale: locale,
+                                busy: _deletingId != null,
+                                deleting: _deletingId == event.id,
+                                deleteLabel: t.views.confirmDeleteHistoryEntry,
+                                onDelete: () => _handleDeleteEvent(event),
+                              ),
+                          ],
+                        ),
+                      ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
   }
 }
 
@@ -504,13 +522,17 @@ class _ActivityRow extends StatelessWidget {
                       width: 13,
                       height: 13,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Color(0xFF94A3B8)),
+                        strokeWidth: 2,
+                        color: Color(0xFF94A3B8),
+                      ),
                     )
-                  : Icon(LucideIcons.trash2,
+                  : Icon(
+                      LucideIcons.trash2,
                       size: 13,
                       color: busy
                           ? Colors.white.withAlpha(102) // disabled:opacity-40
-                          : th.textMuted), // text-muted
+                          : th.textMuted,
+                    ), // text-muted
             ),
           ),
         ],
@@ -535,8 +557,10 @@ class _RetryActivityButton extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 8), // px-4 py-2
+        padding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 8,
+        ), // px-4 py-2
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(6), // rounded-md
           color: th.accent, // bg-accent
@@ -544,8 +568,7 @@ class _RetryActivityButton extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(LucideIcons.refreshCw,
-                size: 14, color: Colors.white),
+            const Icon(LucideIcons.refreshCw, size: 14, color: Colors.white),
             const SizedBox(width: 8), // gap-2
             Text(
               label,
@@ -602,7 +625,8 @@ class _ActivityCloseButtonState extends State<_ActivityCloseButton> {
               LucideIcons.x,
               size: 16,
               color: _hovered
-                  ? Colors.white // hover:text-white
+                  ? Colors
+                        .white // hover:text-white
                   : widget.th.textMuted, // text-muted
             ),
           ),

@@ -18,8 +18,10 @@ String normalizeTitle(String? s) {
 
 bool hasMovieMarker(String? s) {
   if (s == null || s.isEmpty) return false;
-  return RegExp(r'\b(movie|the\s+movie|film|the\s+film)\b', caseSensitive: false)
-          .hasMatch(s) ||
+  return RegExp(
+        r'\b(movie|the\s+movie|film|the\s+film)\b',
+        caseSensitive: false,
+      ).hasMatch(s) ||
       RegExp(legacy.movieMarkerPattern, caseSensitive: false).hasMatch(s) ||
       RegExp(r'(劇場版|映画)').hasMatch(s);
 }
@@ -28,11 +30,17 @@ bool hasMovieMarker(String? s) {
 String stripMovieMarker(String? s) {
   if (s == null || s.isEmpty) return '';
   return s
-      .replaceAll(RegExp(r'\b(the\s+movie|movie|the\s+film|film)\b', caseSensitive: false), '')
       .replaceAll(
-          RegExp(legacy.movieTitleSuffixPattern,
-              caseSensitive: false),
-          '')
+        RegExp(
+          r'\b(the\s+movie|movie|the\s+film|film)\b',
+          caseSensitive: false,
+        ),
+        '',
+      )
+      .replaceAll(
+        RegExp(legacy.movieTitleSuffixPattern, caseSensitive: false),
+        '',
+      )
       .replaceAll(RegExp(r'(劇場版|映画)'), '')
       .replaceAll(RegExp(r'\b(the|a|an)\b', caseSensitive: false), '')
       .trim();
@@ -62,7 +70,10 @@ bool isRelatedMatch(RelatedEntry rel, MediaItem item) {
   final relRomaji = rel.romajiTitle?.trim();
 
   // 2. Original title match
-  if (itemOrig != null && itemOrig.isNotEmpty && relOrig != null && relOrig.isNotEmpty) {
+  if (itemOrig != null &&
+      itemOrig.isNotEmpty &&
+      relOrig != null &&
+      relOrig.isNotEmpty) {
     final normItemOrig = normalizeTitle(itemOrig);
     final normRelOrig = normalizeTitle(relOrig);
     if (normItemOrig.isNotEmpty && normItemOrig == normRelOrig) {
@@ -80,11 +91,7 @@ bool isRelatedMatch(RelatedEntry rel, MediaItem item) {
   }
 
   // 4. Normalized cross-title match
-  final itemCandidates = <String>[
-    item.title,
-    ?itemRomaji,
-    ?itemOrig,
-  ];
+  final itemCandidates = <String>[item.title, ?itemRomaji, ?itemOrig];
   final relCandidates = <String>[
     rel.title,
     if (relRomaji != null && relRomaji.isNotEmpty) relRomaji,
@@ -104,14 +111,15 @@ bool isRelatedMatch(RelatedEntry rel, MediaItem item) {
   }
 
   // Compare base titles without film markers only when both entries are films.
-  final itemIsMovie = item.type.wire == 'movie' ||
+  final itemIsMovie =
+      item.type.wire == 'movie' ||
       hasMovieMarker(item.title) ||
       hasMovieMarker(itemRomaji);
   final relIsMovie =
       rel.format?.toUpperCase() == 'MOVIE' ||
-          rel.type == 'movie' ||
-          hasMovieMarker(rel.title) ||
-          hasMovieMarker(relRomaji);
+      rel.type == 'movie' ||
+      hasMovieMarker(rel.title) ||
+      hasMovieMarker(relRomaji);
 
   if (itemIsMovie && relIsMovie) {
     final strippedRelList = relCandidates

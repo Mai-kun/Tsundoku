@@ -46,26 +46,36 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
   @override
   void initState() {
     super.initState();
-    _creatorController =
-        TextEditingController(text: widget.query.creatorContains ?? '');
-    _minScoreController =
-        TextEditingController(text: widget.query.minScore?.toString() ?? '');
+    _creatorController = TextEditingController(
+      text: widget.query.creatorContains ?? '',
+    );
+    _minScoreController = TextEditingController(
+      text: widget.query.minScore?.toString() ?? '',
+    );
     _minRatingController = TextEditingController(
-        text: widget.query.minExternalRating?.toString() ?? '');
+      text: widget.query.minExternalRating?.toString() ?? '',
+    );
     _yearFromController = TextEditingController(
-        text: widget.query.releaseYearFrom?.toString() ?? '');
+      text: widget.query.releaseYearFrom?.toString() ?? '',
+    );
     _yearToController = TextEditingController(
-        text: widget.query.releaseYearTo?.toString() ?? '');
+      text: widget.query.releaseYearTo?.toString() ?? '',
+    );
     _durationController = TextEditingController(
-        text: widget.query.maxDurationMinutes?.toString() ?? '');
+      text: widget.query.maxDurationMinutes?.toString() ?? '',
+    );
     _episodesController = TextEditingController(
-        text: widget.query.maxEpisodes?.toString() ?? '');
-    _pagesController =
-        TextEditingController(text: widget.query.maxPages?.toString() ?? '');
-    _chaptersController =
-        TextEditingController(text: widget.query.maxChapters?.toString() ?? '');
-    _limitController =
-        TextEditingController(text: widget.query.limit?.toString() ?? '');
+      text: widget.query.maxEpisodes?.toString() ?? '',
+    );
+    _pagesController = TextEditingController(
+      text: widget.query.maxPages?.toString() ?? '',
+    );
+    _chaptersController = TextEditingController(
+      text: widget.query.maxChapters?.toString() ?? '',
+    );
+    _limitController = TextEditingController(
+      text: widget.query.limit?.toString() ?? '',
+    );
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _evaluateAndReport();
@@ -75,7 +85,8 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
   @override
   void didUpdateWidget(covariant SmartListBuilder oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.query != oldWidget.query || widget.allMedia != oldWidget.allMedia) {
+    if (widget.query != oldWidget.query ||
+        widget.allMedia != oldWidget.allMedia) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _evaluateAndReport();
       });
@@ -108,7 +119,8 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
         ? current.where((c) => c != cat).toList()
         : [...current, cat];
     widget.onQueryChange(
-        widget.query.copyWith(categories: next.isNotEmpty ? next : null));
+      widget.query.copyWith(categories: next.isNotEmpty ? next : null),
+    );
   }
 
   void _toggleStatus(int status) {
@@ -117,19 +129,18 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
         ? current.where((s) => s != status).toList()
         : [...current, status];
     widget.onQueryChange(
-        widget.query.copyWith(statuses: next.isNotEmpty ? next : null));
+      widget.query.copyWith(statuses: next.isNotEmpty ? next : null),
+    );
   }
 
   void _applyPreset(SmartListQuery presetQuery) {
     widget.onQueryChange(presetQuery);
     _creatorController.text = presetQuery.creatorContains ?? '';
     _minScoreController.text = presetQuery.minScore?.toString() ?? '';
-    _minRatingController.text =
-        presetQuery.minExternalRating?.toString() ?? '';
+    _minRatingController.text = presetQuery.minExternalRating?.toString() ?? '';
     _yearFromController.text = presetQuery.releaseYearFrom?.toString() ?? '';
     _yearToController.text = presetQuery.releaseYearTo?.toString() ?? '';
-    _durationController.text =
-        presetQuery.maxDurationMinutes?.toString() ?? '';
+    _durationController.text = presetQuery.maxDurationMinutes?.toString() ?? '';
     _episodesController.text = presetQuery.maxEpisodes?.toString() ?? '';
     _pagesController.text = presetQuery.maxPages?.toString() ?? '';
     _chaptersController.text = presetQuery.maxChapters?.toString() ?? '';
@@ -155,48 +166,58 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
               _buildPresetChip(
                 icon: LucideIcons.trophy,
                 label: t.views.smartPresetMasterpieces,
-                onTap: () => _applyPreset(const SmartListQuery(
-                  minScore: 9,
-                  sortBy: 'score',
-                  sortOrder: 'desc',
-                )),
+                onTap: () => _applyPreset(
+                  const SmartListQuery(
+                    minScore: 9,
+                    sortBy: 'score',
+                    sortOrder: 'desc',
+                  ),
+                ),
               ),
               _buildPresetChip(
                 icon: LucideIcons.film,
                 label: t.views.smartPresetMovieNight,
-                onTap: () => _applyPreset(const SmartListQuery(
-                  categories: ['movie'],
-                  statuses: [0],
-                  maxDurationMinutes: 100,
-                )),
+                onTap: () => _applyPreset(
+                  const SmartListQuery(
+                    categories: ['movie'],
+                    statuses: [0],
+                    maxDurationMinutes: 100,
+                  ),
+                ),
               ),
               _buildPresetChip(
                 icon: LucideIcons.zap,
                 label: t.views.smartPresetShortAnime,
-                onTap: () => _applyPreset(const SmartListQuery(
-                  categories: ['anime'],
-                  statuses: [0],
-                  maxEpisodes: 13,
-                )),
+                onTap: () => _applyPreset(
+                  const SmartListQuery(
+                    categories: ['anime'],
+                    statuses: [0],
+                    maxEpisodes: 13,
+                  ),
+                ),
               ),
               _buildPresetChip(
                 icon: LucideIcons.gem,
                 label: t.views.smartPresetHighRated,
-                onTap: () => _applyPreset(const SmartListQuery(
-                  statuses: [0],
-                  minExternalRating: 8.0,
-                  sortBy: 'externalRating',
-                  sortOrder: 'desc',
-                )),
+                onTap: () => _applyPreset(
+                  const SmartListQuery(
+                    statuses: [0],
+                    minExternalRating: 8.0,
+                    sortBy: 'externalRating',
+                    sortOrder: 'desc',
+                  ),
+                ),
               ),
               _buildPresetChip(
                 icon: LucideIcons.bookOpen,
                 label: t.views.smartPresetShortBooks,
-                onTap: () => _applyPreset(const SmartListQuery(
-                  categories: ['book'],
-                  statuses: [0],
-                  maxPages: 250,
-                )),
+                onTap: () => _applyPreset(
+                  const SmartListQuery(
+                    categories: ['book'],
+                    statuses: [0],
+                    maxPages: 250,
+                  ),
+                ),
               ),
             ],
           ),
@@ -213,25 +234,30 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: [
-                  ('game', t.views.smartCategoryGame),
-                  ('anime', t.views.smartCategoryAnime),
-                  ('manga', t.views.smartCategoryManga),
-                  ('movie', t.views.smartCategoryMovie),
-                  ('tvshow', t.views.smartCategoryTvShow),
-                  ('book', t.views.smartCategoryBook),
-                ].map((item) {
-                  final active =
-                      (widget.query.categories ?? const []).contains(item.$1);
-                  return _buildFilterPill(
-                    label: item.$2,
-                    active: active,
-                    activeColor: const Color(0xFFC4B5FD), // violet-300
-                    activeBorderColor: const Color(0x668B5CF6), // border-violet-500/40
-                    activeBgColor: const Color(0x268B5CF6), // bg-violet-500/15
-                    onTap: () => _toggleCategory(item.$1),
-                  );
-                }).toList(),
+                children:
+                    [
+                      ('game', t.views.smartCategoryGame),
+                      ('anime', t.views.smartCategoryAnime),
+                      ('manga', t.views.smartCategoryManga),
+                      ('movie', t.views.smartCategoryMovie),
+                      ('tvshow', t.views.smartCategoryTvShow),
+                      ('book', t.views.smartCategoryBook),
+                    ].map((item) {
+                      final active = (widget.query.categories ?? const [])
+                          .contains(item.$1);
+                      return _buildFilterPill(
+                        label: item.$2,
+                        active: active,
+                        activeColor: const Color(0xFFC4B5FD), // violet-300
+                        activeBorderColor: const Color(
+                          0x668B5CF6,
+                        ), // border-violet-500/40
+                        activeBgColor: const Color(
+                          0x268B5CF6,
+                        ), // bg-violet-500/15
+                        onTap: () => _toggleCategory(item.$1),
+                      );
+                    }).toList(),
               ),
               const SizedBox(height: 12),
 
@@ -239,24 +265,29 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: [
-                  (0, statusLabel(MediaStatus.planned, t)),
-                  (1, statusLabel(MediaStatus.inProgress, t)),
-                  (2, statusLabel(MediaStatus.completed, t)),
-                  (3, statusLabel(MediaStatus.onHold, t)),
-                  (4, statusLabel(MediaStatus.dropped, t)),
-                ].map((item) {
-                  final active =
-                      (widget.query.statuses ?? const []).contains(item.$1);
-                  return _buildFilterPill(
-                    label: item.$2,
-                    active: active,
-                    activeColor: const Color(0xFFFCD34D), // amber-300
-                    activeBorderColor: const Color(0x66F59E0B), // border-amber-500/40
-                    activeBgColor: const Color(0x26F59E0B), // bg-amber-500/15
-                    onTap: () => _toggleStatus(item.$1),
-                  );
-                }).toList(),
+                children:
+                    [
+                      (0, statusLabel(MediaStatus.planned, t)),
+                      (1, statusLabel(MediaStatus.inProgress, t)),
+                      (2, statusLabel(MediaStatus.completed, t)),
+                      (3, statusLabel(MediaStatus.onHold, t)),
+                      (4, statusLabel(MediaStatus.dropped, t)),
+                    ].map((item) {
+                      final active = (widget.query.statuses ?? const [])
+                          .contains(item.$1);
+                      return _buildFilterPill(
+                        label: item.$2,
+                        active: active,
+                        activeColor: const Color(0xFFFCD34D), // amber-300
+                        activeBorderColor: const Color(
+                          0x66F59E0B,
+                        ), // border-amber-500/40
+                        activeBgColor: const Color(
+                          0x26F59E0B,
+                        ), // bg-amber-500/15
+                        onTap: () => _toggleStatus(item.$1),
+                      );
+                    }).toList(),
               ),
               const SizedBox(height: 12),
 
@@ -281,43 +312,57 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                       initialValue: widget.query.releaseStatus ?? '',
                       dropdownColor: const Color(0xFF1E2230),
                       style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 13,
-                          color: Colors.white),
+                        fontFamily: 'Inter',
+                        fontSize: 13,
+                        color: Colors.white,
+                      ),
                       decoration: InputDecoration(
                         filled: true,
                         fillColor: const Color(0xFF0F1219),
-                        constraints:
-                            const BoxConstraints(minHeight: 36, maxHeight: 36),
+                        constraints: const BoxConstraints(
+                          minHeight: 36,
+                          maxHeight: 36,
+                        ),
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 8,
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0x1AFFFFFF)),
+                          borderSide: const BorderSide(
+                            color: Color(0x1AFFFFFF),
+                          ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0x1AFFFFFF)),
+                          borderSide: const BorderSide(
+                            color: Color(0x1AFFFFFF),
+                          ),
                         ),
                       ),
-                      items: [
-                        ('', t.views.smartReleaseStatusAny),
-                        ('FINISHED', t.views.smartReleaseStatusFinished),
-                        ('RELEASING', t.views.smartReleaseStatusReleasing),
-                        ('NOT_YET_RELEASED',
-                            t.views.smartReleaseStatusAnnounced),
-                      ].map((opt) {
-                        return DropdownMenuItem<String>(
-                          value: opt.$1,
-                          child: Text(opt.$2),
-                        );
-                      }).toList(),
+                      items:
+                          [
+                            ('', t.views.smartReleaseStatusAny),
+                            ('FINISHED', t.views.smartReleaseStatusFinished),
+                            ('RELEASING', t.views.smartReleaseStatusReleasing),
+                            (
+                              'NOT_YET_RELEASED',
+                              t.views.smartReleaseStatusAnnounced,
+                            ),
+                          ].map((opt) {
+                            return DropdownMenuItem<String>(
+                              value: opt.$1,
+                              child: Text(opt.$2),
+                            );
+                          }).toList(),
                       onChanged: (val) {
-                        widget.onQueryChange(widget.query.copyWith(
-                          releaseStatus: val != null && val.isNotEmpty ? val : null,
-                        ));
+                        widget.onQueryChange(
+                          widget.query.copyWith(
+                            releaseStatus: val != null && val.isNotEmpty
+                                ? val
+                                : null,
+                          ),
+                        );
                       },
                     ),
                   ],
@@ -360,9 +405,9 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                       ),
                       onChanged: (val) {
                         final parsed = int.tryParse(val.trim());
-                        widget.onQueryChange(widget.query.copyWith(
-                          minScore: parsed,
-                        ));
+                        widget.onQueryChange(
+                          widget.query.copyWith(minScore: parsed),
+                        );
                       },
                     ),
                   ],
@@ -396,9 +441,9 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                       ),
                       onChanged: (val) {
                         final parsed = double.tryParse(val.trim());
-                        widget.onQueryChange(widget.query.copyWith(
-                          minExternalRating: parsed,
-                        ));
+                        widget.onQueryChange(
+                          widget.query.copyWith(minExternalRating: parsed),
+                        );
                       },
                     ),
                   ],
@@ -412,9 +457,9 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                 child: InkWell(
                   onTap: () {
                     final next = !(widget.query.onlyUnrated ?? false);
-                    widget.onQueryChange(widget.query.copyWith(
-                      onlyUnrated: next ? true : null,
-                    ));
+                    widget.onQueryChange(
+                      widget.query.copyWith(onlyUnrated: next ? true : null),
+                    );
                   },
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -423,9 +468,11 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                         value: widget.query.onlyUnrated ?? false,
                         activeColor: const Color(0xFF8B5CF6),
                         onChanged: (val) {
-                          widget.onQueryChange(widget.query.copyWith(
-                            onlyUnrated: val == true ? true : null,
-                          ));
+                          widget.onQueryChange(
+                            widget.query.copyWith(
+                              onlyUnrated: val == true ? true : null,
+                            ),
+                          );
                         },
                       ),
                       Text(
@@ -459,9 +506,11 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                       unit: t.views.smartUnitMinutes,
                       controller: _durationController,
                       onChanged: (val) {
-                        widget.onQueryChange(widget.query.copyWith(
-                          maxDurationMinutes: int.tryParse(val.trim()),
-                        ));
+                        widget.onQueryChange(
+                          widget.query.copyWith(
+                            maxDurationMinutes: int.tryParse(val.trim()),
+                          ),
+                        );
                       },
                     ),
                   ),
@@ -473,9 +522,11 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                       unit: t.views.smartUnitEpisodes,
                       controller: _episodesController,
                       onChanged: (val) {
-                        widget.onQueryChange(widget.query.copyWith(
-                          maxEpisodes: int.tryParse(val.trim()),
-                        ));
+                        widget.onQueryChange(
+                          widget.query.copyWith(
+                            maxEpisodes: int.tryParse(val.trim()),
+                          ),
+                        );
                       },
                     ),
                   ),
@@ -491,9 +542,11 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                       unit: t.views.smartUnitPages,
                       controller: _pagesController,
                       onChanged: (val) {
-                        widget.onQueryChange(widget.query.copyWith(
-                          maxPages: int.tryParse(val.trim()),
-                        ));
+                        widget.onQueryChange(
+                          widget.query.copyWith(
+                            maxPages: int.tryParse(val.trim()),
+                          ),
+                        );
                       },
                     ),
                   ),
@@ -505,9 +558,11 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                       unit: t.views.smartUnitChapters,
                       controller: _chaptersController,
                       onChanged: (val) {
-                        widget.onQueryChange(widget.query.copyWith(
-                          maxChapters: int.tryParse(val.trim()),
-                        ));
+                        widget.onQueryChange(
+                          widget.query.copyWith(
+                            maxChapters: int.tryParse(val.trim()),
+                          ),
+                        );
                       },
                     ),
                   ),
@@ -546,9 +601,11 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                           keyboardType: TextInputType.number,
                           placeholder: '2000',
                           onChanged: (val) {
-                            widget.onQueryChange(widget.query.copyWith(
-                              releaseYearFrom: int.tryParse(val.trim()),
-                            ));
+                            widget.onQueryChange(
+                              widget.query.copyWith(
+                                releaseYearFrom: int.tryParse(val.trim()),
+                              ),
+                            );
                           },
                         ),
                       ],
@@ -556,7 +613,10 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                   ),
                   const Padding(
                     padding: EdgeInsets.fromLTRB(8, 0, 8, 8),
-                    child: Text('—', style: TextStyle(color: Color(0xFF94A3B8))),
+                    child: Text(
+                      '—',
+                      style: TextStyle(color: Color(0xFF94A3B8)),
+                    ),
                   ),
                   SizedBox(
                     width: 112,
@@ -577,9 +637,11 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                           keyboardType: TextInputType.number,
                           placeholder: '2024',
                           onChanged: (val) {
-                            widget.onQueryChange(widget.query.copyWith(
-                              releaseYearTo: int.tryParse(val.trim()),
-                            ));
+                            widget.onQueryChange(
+                              widget.query.copyWith(
+                                releaseYearTo: int.tryParse(val.trim()),
+                              ),
+                            );
                           },
                         ),
                       ],
@@ -609,9 +671,13 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                       color: Color(0xFF94A3B8),
                     ),
                     onChanged: (val) {
-                      widget.onQueryChange(widget.query.copyWith(
-                        creatorContains: val.trim().isNotEmpty ? val.trim() : null,
-                      ));
+                      widget.onQueryChange(
+                        widget.query.copyWith(
+                          creatorContains: val.trim().isNotEmpty
+                              ? val.trim()
+                              : null,
+                        ),
+                      );
                     },
                   ),
                 ],
@@ -646,43 +712,51 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                       initialValue: widget.query.sortBy ?? 'createdAt',
                       dropdownColor: const Color(0xFF1E2230),
                       style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 13,
-                          color: Colors.white),
+                        fontFamily: 'Inter',
+                        fontSize: 13,
+                        color: Colors.white,
+                      ),
                       decoration: InputDecoration(
                         filled: true,
                         fillColor: const Color(0xFF0F1219),
-                        constraints:
-                            const BoxConstraints(minHeight: 36, maxHeight: 36),
+                        constraints: const BoxConstraints(
+                          minHeight: 36,
+                          maxHeight: 36,
+                        ),
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 8,
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0x1AFFFFFF)),
+                          borderSide: const BorderSide(
+                            color: Color(0x1AFFFFFF),
+                          ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0x1AFFFFFF)),
+                          borderSide: const BorderSide(
+                            color: Color(0x1AFFFFFF),
+                          ),
                         ),
                       ),
-                      items: [
-                        ('createdAt', t.views.smartSortCreatedAt),
-                        ('score', t.views.smartSortScore),
-                        ('externalRating', t.views.smartSortExternalRating),
-                        ('releaseYear', t.views.smartSortReleaseYear),
-                        ('title', t.views.smartSortTitle),
-                      ].map((opt) {
-                        return DropdownMenuItem<String>(
-                          value: opt.$1,
-                          child: Text(opt.$2),
-                        );
-                      }).toList(),
+                      items:
+                          [
+                            ('createdAt', t.views.smartSortCreatedAt),
+                            ('score', t.views.smartSortScore),
+                            ('externalRating', t.views.smartSortExternalRating),
+                            ('releaseYear', t.views.smartSortReleaseYear),
+                            ('title', t.views.smartSortTitle),
+                          ].map((opt) {
+                            return DropdownMenuItem<String>(
+                              value: opt.$1,
+                              child: Text(opt.$2),
+                            );
+                          }).toList(),
                       onChanged: (val) {
-                        widget.onQueryChange(widget.query.copyWith(
-                          sortBy: val ?? 'createdAt',
-                        ));
+                        widget.onQueryChange(
+                          widget.query.copyWith(sortBy: val ?? 'createdAt'),
+                        );
                       },
                     ),
                   ],
@@ -708,40 +782,48 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                       initialValue: widget.query.sortOrder ?? 'desc',
                       dropdownColor: const Color(0xFF1E2230),
                       style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 13,
-                          color: Colors.white),
+                        fontFamily: 'Inter',
+                        fontSize: 13,
+                        color: Colors.white,
+                      ),
                       decoration: InputDecoration(
                         filled: true,
                         fillColor: const Color(0xFF0F1219),
-                        constraints:
-                            const BoxConstraints(minHeight: 36, maxHeight: 36),
+                        constraints: const BoxConstraints(
+                          minHeight: 36,
+                          maxHeight: 36,
+                        ),
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 8,
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0x1AFFFFFF)),
+                          borderSide: const BorderSide(
+                            color: Color(0x1AFFFFFF),
+                          ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0x1AFFFFFF)),
+                          borderSide: const BorderSide(
+                            color: Color(0x1AFFFFFF),
+                          ),
                         ),
                       ),
-                      items: [
-                        ('desc', t.views.smartSortDesc),
-                        ('asc', t.views.smartSortAsc),
-                      ].map((opt) {
-                        return DropdownMenuItem<String>(
-                          value: opt.$1,
-                          child: Text(opt.$2),
-                        );
-                      }).toList(),
+                      items:
+                          [
+                            ('desc', t.views.smartSortDesc),
+                            ('asc', t.views.smartSortAsc),
+                          ].map((opt) {
+                            return DropdownMenuItem<String>(
+                              value: opt.$1,
+                              child: Text(opt.$2),
+                            );
+                          }).toList(),
                       onChanged: (val) {
-                        widget.onQueryChange(widget.query.copyWith(
-                          sortOrder: val ?? 'desc',
-                        ));
+                        widget.onQueryChange(
+                          widget.query.copyWith(sortOrder: val ?? 'desc'),
+                        );
                       },
                     ),
                   ],
@@ -767,9 +849,11 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                       keyboardType: TextInputType.number,
                       placeholder: '50',
                       onChanged: (val) {
-                        widget.onQueryChange(widget.query.copyWith(
-                          limit: int.tryParse(val.trim()),
-                        ));
+                        widget.onQueryChange(
+                          widget.query.copyWith(
+                            limit: int.tryParse(val.trim()),
+                          ),
+                        );
                       },
                     ),
                   ],
@@ -924,10 +1008,10 @@ bool matchesCategory(MediaItem item, String cat) {
 String getCreatorString(MediaItem item) {
   switch (item.type) {
     case MediaType.movie:
-      return [item.studio, item.director]
-          .whereType<String>()
-          .where((s) => s.isNotEmpty)
-          .join(' ');
+      return [
+        item.studio,
+        item.director,
+      ].whereType<String>().where((s) => s.isNotEmpty).join(' ');
     case MediaType.tvshow:
     case MediaType.game:
       return item.studio ?? '';
@@ -955,12 +1039,14 @@ List<MediaItem> evaluateLocally(List<MediaItem> items, SmartListQuery q) {
         .toList();
   } else {
     if (q.minScore != null) {
-      result =
-          result.where((item) => (item.score ?? 0) >= q.minScore!).toList();
+      result = result
+          .where((item) => (item.score ?? 0) >= q.minScore!)
+          .toList();
     }
     if (q.maxScore != null) {
-      result =
-          result.where((item) => (item.score ?? 0) <= q.maxScore!).toList();
+      result = result
+          .where((item) => (item.score ?? 0) <= q.maxScore!)
+          .toList();
     }
   }
   if (q.minExternalRating != null) {
@@ -970,7 +1056,8 @@ List<MediaItem> evaluateLocally(List<MediaItem> items, SmartListQuery q) {
   }
   if (q.releaseYearFrom != null) {
     result = result.where((item) {
-      final year = item.releaseYear ??
+      final year =
+          item.releaseYear ??
           (item.releaseDate != null
               ? DateTime.tryParse(item.releaseDate!)?.year
               : null);
@@ -979,7 +1066,8 @@ List<MediaItem> evaluateLocally(List<MediaItem> items, SmartListQuery q) {
   }
   if (q.releaseYearTo != null) {
     result = result.where((item) {
-      final year = item.releaseYear ??
+      final year =
+          item.releaseYear ??
           (item.releaseDate != null
               ? DateTime.tryParse(item.releaseDate!)?.year
               : null);

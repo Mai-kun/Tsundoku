@@ -50,8 +50,8 @@ class NetworkActivityController extends Notifier<int> {
 /// Shared network activity provider.
 final networkActivityProvider =
     NotifierProvider<NetworkActivityController, int>(
-  NetworkActivityController.new,
-);
+      NetworkActivityController.new,
+    );
 
 /// `$derived(this.activeRequests > 0)`.
 final networkActivityLoadingProvider = Provider<bool>((ref) {

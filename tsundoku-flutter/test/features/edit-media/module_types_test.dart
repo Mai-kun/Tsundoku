@@ -28,8 +28,7 @@ void main() {
       hoursPlayed: '12',
       isAnime: true,
       seasons: [
-        const SeasonDraft(
-            seasonNumber: '1', title: 'S1', totalEpisodes: '12'),
+        const SeasonDraft(seasonNumber: '1', title: 'S1', totalEpisodes: '12'),
       ],
     );
     expect(updated.platform, 'PC');
@@ -46,13 +45,13 @@ void main() {
     );
     expect(
       const SeasonDraft(seasonNumber: '1', title: 'x', totalEpisodes: '9'),
-      isNot(const SeasonDraft(
-          seasonNumber: '1', title: 'x', totalEpisodes: '10')),
+      isNot(
+        const SeasonDraft(seasonNumber: '1', title: 'x', totalEpisodes: '10'),
+      ),
     );
   });
 
   test('kEditMediaTypes — порядок как в EDIT_MEDIA_TYPES', () {
-    expect(kEditMediaTypes,
-        ['game', 'movie', 'tvshow', 'book', 'manga']);
+    expect(kEditMediaTypes, ['game', 'movie', 'tvshow', 'book', 'manga']);
   });
 }

@@ -62,7 +62,8 @@ class _Load5000StubAdapter implements HttpClientAdapter {
         'title': 'Bench Item $i',
         'status': status,
         'score': (i % 3 == 0) ? null : 5 + (i % 6),
-        'genres': '${genresPool[i % genresPool.length]},${genresPool[(i + 2) % genresPool.length]}',
+        'genres':
+            '${genresPool[i % genresPool.length]},${genresPool[(i + 2) % genresPool.length]}',
         'releaseYear': 1990 + (i % 35),
         'createdAt': stamp,
         'updatedAt': stamp,
@@ -135,11 +136,20 @@ class _Load5000StubAdapter implements HttpClientAdapter {
           'relatedSource': 'anilist',
           'gallery': [
             for (var g = 0; g < 12; g++)
-              {'id': 'gal-$g', 'url': 'https://example.com/g$g.jpg', 'caption': 'Cap $g'},
+              {
+                'id': 'gal-$g',
+                'url': 'https://example.com/g$g.jpg',
+                'caption': 'Cap $g',
+              },
           ],
           'recommendations': [
             for (var rec = 0; rec < 12; rec++)
-              {'id': 'rec-$rec', 'title': 'Rec $rec', 'source': 'anilist', 'rating': 8.5},
+              {
+                'id': 'rec-$rec',
+                'title': 'Rec $rec',
+                'source': 'anilist',
+                'rating': 8.5,
+              },
           ],
         }),
     };
@@ -177,7 +187,14 @@ class _Load5000StubAdapter implements HttpClientAdapter {
       'animeCompleted': 100,
       'booksCompleted': 200,
       'mangaCompleted': 200,
-      'scoreDistribution': {'5': 100, '6': 200, '7': 300, '8': 500, '9': 400, '10': 250},
+      'scoreDistribution': {
+        '5': 100,
+        '6': 200,
+        '7': 300,
+        '8': 500,
+        '9': 400,
+        '10': 250,
+      },
       'averageScoreByType': {
         'game': 7.9,
         'movie': 7.7,
@@ -188,18 +205,36 @@ class _Load5000StubAdapter implements HttpClientAdapter {
       },
       'monthlyCompletions': [
         for (var m = 1; m <= 12; m++)
-          {'monthYear': '2026-${m.toString().padLeft(2, '0')}', 'count': 40 + (m * 5)},
+          {
+            'monthYear': '2026-${m.toString().padLeft(2, '0')}',
+            'count': 40 + (m * 5),
+          },
       ],
       'topGenres': [
         for (var g = 0; g < genresPool.length; g++)
-          {'genre': genresPool[g], 'count': 500 - g * 30, 'percentage': 18.0 - g},
+          {
+            'genre': genresPool[g],
+            'count': 500 - g * 30,
+            'percentage': 18.0 - g,
+          },
         {'genre': 'Anime', 'count': 999, 'percentage': 99.0},
       ],
       'topGenresByType': {
-        for (final typeKey in ['game', 'movie', 'series', 'anime', 'manga', 'book'])
+        for (final typeKey in [
+          'game',
+          'movie',
+          'series',
+          'anime',
+          'manga',
+          'book',
+        ])
           typeKey: [
             for (var g = 0; g < genresPool.length; g++)
-              {'genre': genresPool[g], 'count': 120 - g * 10, 'percentage': 20.0 - g},
+              {
+                'genre': genresPool[g],
+                'count': 120 - g * 10,
+                'percentage': 20.0 - g,
+              },
           ],
       },
       'dailyActivity': dailyActivity,
@@ -207,7 +242,10 @@ class _Load5000StubAdapter implements HttpClientAdapter {
       'unlockedBadgesCount': 6,
       'badges': <dynamic>[],
     });
-    _statsAllJson = _statsCompletedJson.replaceFirst('"completedTitles":1000', '"completedTitles":3500');
+    _statsAllJson = _statsCompletedJson.replaceFirst(
+      '"completedTitles":1000',
+      '"completedTitles":3500',
+    );
 
     _tasteJson = jsonEncode({
       'persona': {
@@ -258,7 +296,8 @@ class _Load5000StubAdapter implements HttpClientAdapter {
           'type': 'StatusChanged',
           'oldValue': '0',
           'newValue': '2',
-          'createdAt': '2026-01-${((e % 28) + 1).toString().padLeft(2, '0')}T10:00:00Z',
+          'createdAt':
+              '2026-01-${((e % 28) + 1).toString().padLeft(2, '0')}T10:00:00Z',
         },
     ]);
   }
@@ -290,15 +329,17 @@ class _Load5000StubAdapter implements HttpClientAdapter {
     final path = options.path;
     final qp = options.queryParameters;
 
-    ResponseBody ok(String body, [Map<String, List<String>> extra = const {}]) =>
-        ResponseBody.fromString(
-          body,
-          200,
-          headers: {
-            Headers.contentTypeHeader: ['application/json'],
-            ...extra,
-          },
-        );
+    ResponseBody ok(
+      String body, [
+      Map<String, List<String>> extra = const {},
+    ]) => ResponseBody.fromString(
+      body,
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+        ...extra,
+      },
+    );
 
     if (path.contains('/stats/advanced')) {
       final scope = qp['scope']?.toString() ?? 'completed';
@@ -316,43 +357,49 @@ class _Load5000StubAdapter implements HttpClientAdapter {
     }
     if (path.contains('/api/settings/sources')) {
       _bump('sources');
-      return ok(jsonEncode([
-        {
-          'id': 'anilist',
-          'name': 'AniList',
-          'description': 'AniList source',
-          'mediaTypes': ['anime', 'manga'],
-          'requiresApiKey': false,
-          'optionalApiKey': false,
-          'isConfigured': true,
-          'hasKey': false,
-          'isEnabled': true,
-          'isScraper': false,
-          'hasSession': false,
-        },
-        {
-          'id': 'tmdb',
-          'name': 'TMDB',
-          'description': 'TMDB source',
-          'mediaTypes': ['movie', 'tvshow'],
-          'requiresApiKey': false,
-          'optionalApiKey': true,
-          'isConfigured': true,
-          'hasKey': false,
-          'isEnabled': true,
-          'isScraper': false,
-          'hasSession': false,
-        },
-      ]));
+      return ok(
+        jsonEncode([
+          {
+            'id': 'anilist',
+            'name': 'AniList',
+            'description': 'AniList source',
+            'mediaTypes': ['anime', 'manga'],
+            'requiresApiKey': false,
+            'optionalApiKey': false,
+            'isConfigured': true,
+            'hasKey': false,
+            'isEnabled': true,
+            'isScraper': false,
+            'hasSession': false,
+          },
+          {
+            'id': 'tmdb',
+            'name': 'TMDB',
+            'description': 'TMDB source',
+            'mediaTypes': ['movie', 'tvshow'],
+            'requiresApiKey': false,
+            'optionalApiKey': true,
+            'isConfigured': true,
+            'hasKey': false,
+            'isEnabled': true,
+            'isScraper': false,
+            'hasSession': false,
+          },
+        ]),
+      );
     }
     if (path.contains('/api/settings/storage')) {
       return ok(jsonEncode({'isFirstRunSetupRequired': false}));
     }
     if (path.contains('/api/settings/offline-databases')) {
-      return ok(jsonEncode({'isEnabled': false, 'databases': [], 'isIndexing': false}));
+      return ok(
+        jsonEncode({'isEnabled': false, 'databases': [], 'isIndexing': false}),
+      );
     }
     if (path.contains('/api/settings/proxy')) {
-      return ok(jsonEncode({'enabled': false, 'proxyUrl': '', 'hasPassword': false}));
+      return ok(
+        jsonEncode({'enabled': false, 'proxyUrl': '', 'hasPassword': false}),
+      );
     }
     if (path.contains('/api/settings/category-order') ||
         path.contains('/api/settings/navigation-categories') ||
@@ -388,8 +435,9 @@ class _Load5000StubAdapter implements HttpClientAdapter {
       };
       final offset = (qp['offset'] as int?) ?? 0;
       final limit = (qp['limit'] as int?) ?? items.length;
-      return ok(jsonEncode(items.skip(offset).take(limit).toList()),
-          {'x-total-count': ['${items.length}']});
+      return ok(jsonEncode(items.skip(offset).take(limit).toList()), {
+        'x-total-count': ['${items.length}'],
+      });
     }
     return ok('{}');
   }
@@ -403,8 +451,9 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  testWidgets('UI 5000-item benchmark: nav switching, card open, stats & views',
-      (tester) async {
+  testWidgets('UI 5000-item benchmark: nav switching, card open, stats & views', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -466,11 +515,7 @@ void main() {
         ],
         child: MaterialApp(
           theme: buildTsundokuTheme(),
-          home: const Scaffold(
-            body: SingleChildScrollView(
-              child: StatsView(),
-            ),
-          ),
+          home: const Scaffold(body: SingleChildScrollView(child: StatsView())),
         ),
       ),
     );
@@ -512,13 +557,28 @@ void main() {
             body: TopGenresBar(
               genres: [
                 for (var g = 0; g < 8; g++)
-                  GenreCount(genre: 'Action $g', count: 500 - g * 20, percentage: 15.0 - g),
+                  GenreCount(
+                    genre: 'Action $g',
+                    count: 500 - g * 20,
+                    percentage: 15.0 - g,
+                  ),
               ],
               genresByType: {
-                for (final t in ['game', 'movie', 'series', 'anime', 'manga', 'book'])
+                for (final t in [
+                  'game',
+                  'movie',
+                  'series',
+                  'anime',
+                  'manga',
+                  'book',
+                ])
                   t: [
                     for (var g = 0; g < 8; g++)
-                      GenreCount(genre: '$t-$g', count: 100 - g * 5, percentage: 16.0 - g),
+                      GenreCount(
+                        genre: '$t-$g',
+                        count: 100 - g * 5,
+                        percentage: 16.0 - g,
+                      ),
                   ],
               },
             ),
@@ -527,7 +587,15 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    for (final catLabel in ['Игры', 'Фильмы', 'Сериалы', 'Аниме', 'Манга', 'Книги', 'Все']) {
+    for (final catLabel in [
+      'Игры',
+      'Фильмы',
+      'Сериалы',
+      'Аниме',
+      'Манга',
+      'Книги',
+      'Все',
+    ]) {
       await tester.tap(find.text(catLabel).first);
       await tester.pump();
     }
@@ -547,9 +615,7 @@ void main() {
         child: MaterialApp(
           theme: buildTsundokuTheme(),
           home: const Scaffold(
-            body: SingleChildScrollView(
-              child: HistoryView(refreshKey: 0),
-            ),
+            body: SingleChildScrollView(child: HistoryView(refreshKey: 0)),
           ),
         ),
       ),
@@ -645,9 +711,7 @@ void main() {
         ],
         child: MaterialApp(
           theme: buildTsundokuTheme(),
-          home: const Scaffold(
-            body: SettingsView(),
-          ),
+          home: const Scaffold(body: SettingsView()),
         ),
       ),
     );
@@ -681,11 +745,7 @@ void main() {
           home: Scaffold(
             body: CustomScrollView(
               slivers: [
-                HomeView(
-                  refreshKey: 0,
-                  onOpen: (_) {},
-                  onMediaChanged: () {},
-                ),
+                HomeView(refreshKey: 0, onOpen: (_) {}, onMediaChanged: () {}),
               ],
             ),
           ),
@@ -704,11 +764,21 @@ void main() {
     homeGroupSw.stop();
     home5000Sw.stop();
 
-    debugPrint('[UI-5000] NavHome=${initialHomeMs}ms ->Movies=${toMoviesMs}ms ->Stats=${toStatsMs}ms ->Hist=${toHistoryMs}ms ->Set=${toSettingsMs}ms BackMovies=${backToMoviesMs}ms BackStats=${backToStatsMs}ms BackHome=${backToHomeMs}ms reqs=$navReqCounts');
-    debugPrint('[UI-5000] StatsMount=${statsMountSw.elapsedMilliseconds}ms Scope4x=${scopeSw.elapsedMilliseconds}ms Tab2x=${tabSwitchSw.elapsedMilliseconds}ms reqs=$statsReqCounts GenreBar7=${genreBarSw.elapsedMilliseconds}ms');
-    debugPrint('[UI-5000] HistoryMount=${historyMountSw.elapsedMilliseconds}ms HistSwitch4x=${historySwitchSw.elapsedMilliseconds}ms reqs=$historyReqCounts');
-    debugPrint('[UI-5000] CardOpen3x=${cardOpenSw.elapsedMilliseconds}ms cardReqs=$cardReqCounts DetailTab4=${detailTabSw.elapsedMilliseconds}ms');
-    debugPrint('[UI-5000] SettingsSwitch6=${settingsSw.elapsedMilliseconds}ms sourcesReqs=$settingsSourcesReqs');
+    debugPrint(
+      '[UI-5000] NavHome=${initialHomeMs}ms ->Movies=${toMoviesMs}ms ->Stats=${toStatsMs}ms ->Hist=${toHistoryMs}ms ->Set=${toSettingsMs}ms BackMovies=${backToMoviesMs}ms BackStats=${backToStatsMs}ms BackHome=${backToHomeMs}ms reqs=$navReqCounts',
+    );
+    debugPrint(
+      '[UI-5000] StatsMount=${statsMountSw.elapsedMilliseconds}ms Scope4x=${scopeSw.elapsedMilliseconds}ms Tab2x=${tabSwitchSw.elapsedMilliseconds}ms reqs=$statsReqCounts GenreBar7=${genreBarSw.elapsedMilliseconds}ms',
+    );
+    debugPrint(
+      '[UI-5000] HistoryMount=${historyMountSw.elapsedMilliseconds}ms HistSwitch4x=${historySwitchSw.elapsedMilliseconds}ms reqs=$historyReqCounts',
+    );
+    debugPrint(
+      '[UI-5000] CardOpen3x=${cardOpenSw.elapsedMilliseconds}ms cardReqs=$cardReqCounts DetailTab4=${detailTabSw.elapsedMilliseconds}ms',
+    );
+    debugPrint(
+      '[UI-5000] SettingsSwitch6=${settingsSw.elapsedMilliseconds}ms sourcesReqs=$settingsSourcesReqs',
+    );
     debugPrint('[UI-5000] Home5000Mount=${home5000Sw.elapsedMilliseconds}ms');
 
     // Enforce optimization invariants under 5000-item load:

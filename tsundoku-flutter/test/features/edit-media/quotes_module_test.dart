@@ -14,28 +14,32 @@ void main() {
     ValueChanged<List<MediaQuote>> onChange,
   ) async {
     var current = quotes;
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: SingleChildScrollView(
-            child: SizedBox(
-              width: 500,
-              child: StatefulBuilder(builder: (context, setOuter) {
-                return QuotesModule(
-                  quotes: current,
-                  onChange: (next) {
-                    current = next;
-                    onChange(next);
-                    setOuter(() {});
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: SingleChildScrollView(
+              child: SizedBox(
+                width: 500,
+                child: StatefulBuilder(
+                  builder: (context, setOuter) {
+                    return QuotesModule(
+                      quotes: current,
+                      onChange: (next) {
+                        current = next;
+                        onChange(next);
+                        setOuter(() {});
+                      },
+                    );
                   },
-                );
-              }),
+                ),
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump(const Duration(milliseconds: 50));
   }
 
@@ -67,8 +71,7 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'Быть или не быть');
     await tester.pump();
     // Контекст — второй TextField.
-    await tester.enterText(
-        find.byType(TextField).at(1), 'акт 3, сцена 1');
+    await tester.enterText(find.byType(TextField).at(1), 'акт 3, сцена 1');
     await tester.pump();
     await tester.tap(find.text('Сохранить цитату'));
     await tester.pump();
@@ -99,17 +102,21 @@ void main() {
 
   testWidgets('edit: pencil → правка текста → check-commit', (tester) async {
     List<List<MediaQuote>>? commits;
-    await pumpModule(tester, [
-      const MediaQuote(
-        id: 'q1',
-        text: 'Старый текст',
-        pageOrContext: 'стр. 5',
-        createdAt: '2024-01-01T00:00:00Z',
-      ),
-    ], (next) {
-      commits ??= [];
-      commits!.add(next);
-    });
+    await pumpModule(
+      tester,
+      [
+        const MediaQuote(
+          id: 'q1',
+          text: 'Старый текст',
+          pageOrContext: 'стр. 5',
+          createdAt: '2024-01-01T00:00:00Z',
+        ),
+      ],
+      (next) {
+        commits ??= [];
+        commits!.add(next);
+      },
+    );
     await tester.tap(find.byIcon(LucideIcons.pencil).first);
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.text('Старый текст'), findsOneWidget);
@@ -125,17 +132,21 @@ void main() {
 
   testWidgets('удаление trash2', (tester) async {
     List<List<MediaQuote>>? commits;
-    await pumpModule(tester, [
-      const MediaQuote(
-        id: 'q1',
-        text: 'A',
-        pageOrContext: null,
-        createdAt: '2024-01-01T00:00:00Z',
-      ),
-    ], (next) {
-      commits ??= [];
-      commits!.add(next);
-    });
+    await pumpModule(
+      tester,
+      [
+        const MediaQuote(
+          id: 'q1',
+          text: 'A',
+          pageOrContext: null,
+          createdAt: '2024-01-01T00:00:00Z',
+        ),
+      ],
+      (next) {
+        commits ??= [];
+        commits!.add(next);
+      },
+    );
     await tester.tap(find.byIcon(LucideIcons.trash2).first);
     await tester.pump();
     expect(commits!.last, isEmpty);

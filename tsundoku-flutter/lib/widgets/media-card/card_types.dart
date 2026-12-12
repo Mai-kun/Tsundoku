@@ -47,17 +47,17 @@ class MediaCardProps {
 
   /// Copies the configuration for a different media item.
   MediaCardProps withItem(MediaItem newItem) => MediaCardProps(
-        item: newItem,
-        timeHint: timeHint,
-        showProgress: showProgress,
-        deferHover: deferHover,
-        onOpen: onOpen,
-        onProgress: onProgress,
-        onProgressCommitted: onProgressCommitted,
-        onStatusChange: onStatusChange,
-        onDelete: onDelete,
-        onEdit: onEdit,
-        onGroupCreated: onGroupCreated,
-        onEpisodeStep: onEpisodeStep,
-      );
+    item: newItem,
+    timeHint: timeHint,
+    showProgress: showProgress,
+    deferHover: deferHover,
+    onOpen: onOpen,
+    onProgress: onProgress,
+    onProgressCommitted: onProgressCommitted,
+    onStatusChange: onStatusChange,
+    onDelete: onDelete,
+    onEdit: onEdit,
+    onGroupCreated: onGroupCreated,
+    onEpisodeStep: onEpisodeStep,
+  );
 }

@@ -46,7 +46,9 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text(r'\gm-steam Hollow    /an Frieren    \steam Hollow    Hollow /game'),
+      find.text(
+        r'\gm-steam Hollow    /an Frieren    \steam Hollow    Hollow /game',
+      ),
       findsOneWidget,
     );
 

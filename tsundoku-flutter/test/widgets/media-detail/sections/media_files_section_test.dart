@@ -20,9 +20,10 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     seen.add(options);
     return handler(options);
   }
@@ -32,9 +33,13 @@ class StubAdapter implements HttpClientAdapter {
 }
 
 ResponseBody jsonBody(Object? json, [int status = 200]) =>
-    ResponseBody.fromString(jsonEncode(json), status, headers: {
-      Headers.contentTypeHeader: ['application/json'],
-    });
+    ResponseBody.fromString(
+      jsonEncode(json),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
 
 /// Тесты `MediaFilesSection.svelte`: рендер вложений, удаление через
 /// confirm, пустое состояние, иконки по расширению.
@@ -44,19 +49,19 @@ void main() {
   });
 
   List<MediaAttachment> attachments() => [
-        MediaAttachment.fromJson({
-          'id': 'f1',
-          'fileName': 'book.epub',
-          'fileSizeBytes': 2048,
-          'addedAt': '2024-01-01T00:00:00Z',
-        }),
-        MediaAttachment.fromJson({
-          'id': 'f2',
-          'fileName': 'scan.pdf',
-          'fileSizeBytes': 1048576,
-          'addedAt': '2024-01-02T00:00:00Z',
-        }),
-      ];
+    MediaAttachment.fromJson({
+      'id': 'f1',
+      'fileName': 'book.epub',
+      'fileSizeBytes': 2048,
+      'addedAt': '2024-01-01T00:00:00Z',
+    }),
+    MediaAttachment.fromJson({
+      'id': 'f2',
+      'fileName': 'scan.pdf',
+      'fileSizeBytes': 1048576,
+      'addedAt': '2024-01-02T00:00:00Z',
+    }),
+  ];
 
   Future<ProviderContainer> pumpFiles(
     WidgetTester tester, {
@@ -73,39 +78,46 @@ void main() {
       overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
     );
     addTearDown(container.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        home: Material(
-          child: Stack(
-            children: [
-              SingleChildScrollView(
-                child: MediaFilesSection(mediaId: 'm1', attachments: attachments),
-              ),
-              const ConfirmModal(),
-            ],
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Material(
+            child: Stack(
+              children: [
+                SingleChildScrollView(
+                  child: MediaFilesSection(
+                    mediaId: 'm1',
+                    attachments: attachments,
+                  ),
+                ),
+                const ConfirmModal(),
+              ],
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pump();
     return container;
   }
 
   testWidgets('пусто: «Пока нет прикреплённых файлов»', (tester) async {
-    await pumpFiles(
-      tester,
-      attachments: [],
-      stubBuilder: (stub) => stub,
+    await pumpFiles(tester, attachments: [], stubBuilder: (stub) => stub);
+    expect(
+      find.textContaining('Пока нет прикреплённых файлов'),
+      findsOneWidget,
     );
-    expect(find.textContaining('Пока нет прикреплённых файлов'),
-        findsOneWidget);
-    expect(find.textContaining(RegExp('Файлы и документы', caseSensitive: false)), findsOneWidget);
+    expect(
+      find.textContaining(RegExp('Файлы и документы', caseSensitive: false)),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('вложения: имена, размеры (Б/МБ), иконки по расширению',
-      (tester) async {
+  testWidgets('вложения: имена, размеры (Б/МБ), иконки по расширению', (
+    tester,
+  ) async {
     await pumpFiles(
       tester,
       attachments: attachments(),
@@ -132,7 +144,12 @@ void main() {
         if (options.method == 'DELETE' &&
             options.path.contains('/api/media/m1/files/f1')) {
           return jsonBody([
-            {'id': 'f2', 'fileName': 'scan.pdf', 'fileSizeBytes': 1048576, 'addedAt': '2024-01-02T00:00:00Z'},
+            {
+              'id': 'f2',
+              'fileName': 'scan.pdf',
+              'fileSizeBytes': 1048576,
+              'addedAt': '2024-01-02T00:00:00Z',
+            },
           ]);
         }
         return jsonBody([]);
@@ -148,8 +165,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-        container.read(toastStoreProvider).any((t) =>
-            t.title == 'Файл удалён'),
-        isTrue);
+      container.read(toastStoreProvider).any((t) => t.title == 'Файл удалён'),
+      isTrue,
+    );
   });
 }

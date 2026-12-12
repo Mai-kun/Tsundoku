@@ -9,8 +9,12 @@ void main() {
     fakeAsync((async) {
       var completed = 0;
       final ctrl = HoldToDeleteController(
-          HoldToDeleteOptions(
-              durationMs: 1000, shortPressMs: 300, onComplete: () => completed++));
+        HoldToDeleteOptions(
+          durationMs: 1000,
+          shortPressMs: 300,
+          onComplete: () => completed++,
+        ),
+      );
 
       ctrl.press();
       expect(ctrl.holding, isTrue);
@@ -25,12 +29,15 @@ void main() {
     fakeAsync((async) {
       var completed = 0;
       var shortPress = 0;
-      final ctrl = HoldToDeleteController(HoldToDeleteOptions(
+      final ctrl = HoldToDeleteController(
+        HoldToDeleteOptions(
           durationMs: 1000,
           shortPressMs: 300,
           hintMs: 1500,
           onComplete: () => completed++,
-          onShortPress: () => shortPress++));
+          onShortPress: () => shortPress++,
+        ),
+      );
 
       ctrl.press();
       async.elapse(const Duration(milliseconds: 150)); // < 300ms
@@ -49,11 +56,14 @@ void main() {
 
   test('rollback после раннего release: progress → 0', () {
     fakeAsync((async) {
-      final ctrl = HoldToDeleteController(HoldToDeleteOptions(
+      final ctrl = HoldToDeleteController(
+        HoldToDeleteOptions(
           durationMs: 1000,
           shortPressMs: 300,
           rollbackMs: 220,
-          onComplete: () {}));
+          onComplete: () {},
+        ),
+      );
       ctrl.press();
       async.elapse(const Duration(milliseconds: 200));
       ctrl.release();
@@ -67,10 +77,13 @@ void main() {
   test('isEnabled=false: press/release игнорируются', () {
     fakeAsync((async) {
       var completed = 0;
-      final ctrl = HoldToDeleteController(HoldToDeleteOptions(
+      final ctrl = HoldToDeleteController(
+        HoldToDeleteOptions(
           isEnabled: () => false,
           durationMs: 1000,
-          onComplete: () => completed++));
+          onComplete: () => completed++,
+        ),
+      );
       ctrl.press();
       async.elapse(const Duration(milliseconds: 1200));
       expect(completed, 0);
@@ -81,7 +94,8 @@ void main() {
   test('completeNow: мгновенное завершение (клавиатурный путь)', () {
     var completed = 0;
     final c = HoldToDeleteController(
-        HoldToDeleteOptions(durationMs: 1000, onComplete: () => completed++));
+      HoldToDeleteOptions(durationMs: 1000, onComplete: () => completed++),
+    );
     c.press();
     c.completeNow();
     expect(completed, 1);
@@ -92,7 +106,8 @@ void main() {
     fakeAsync((async) {
       var completed = 0;
       final ctrl = HoldToDeleteController(
-          HoldToDeleteOptions(durationMs: 1000, onComplete: () => completed++));
+        HoldToDeleteOptions(durationMs: 1000, onComplete: () => completed++),
+      );
       ctrl.press();
       ctrl.dispose();
       async.elapse(const Duration(milliseconds: 1500));
@@ -104,7 +119,8 @@ void main() {
     fakeAsync((async) {
       var completed = 0;
       final c = HoldToDeleteController(
-          HoldToDeleteOptions(onComplete: () => completed++));
+        HoldToDeleteOptions(onComplete: () => completed++),
+      );
       c.press();
       async.elapse(const Duration(milliseconds: 1100));
       expect(completed, 1, reason: 'default durationMs = 1000');

@@ -22,12 +22,11 @@ class OfflineModeState {
     bool? isOffline,
     bool? hasDatabases,
     bool? loading,
-  }) =>
-      OfflineModeState(
-        isOffline: isOffline ?? this.isOffline,
-        hasDatabases: hasDatabases ?? this.hasDatabases,
-        loading: loading ?? this.loading,
-      );
+  }) => OfflineModeState(
+    isOffline: isOffline ?? this.isOffline,
+    hasDatabases: hasDatabases ?? this.hasDatabases,
+    loading: loading ?? this.loading,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -63,7 +62,9 @@ class OfflineModeController extends Notifier<OfflineModeState> {
     final prev = state.isOffline;
     state = state.copyWith(isOffline: enable);
     try {
-      final serverValue = await ref.read(apiClientProvider).setOfflineMode(enable);
+      final serverValue = await ref
+          .read(apiClientProvider)
+          .setOfflineMode(enable);
       state = state.copyWith(isOffline: serverValue);
     } catch (e) {
       state = state.copyWith(isOffline: prev);
@@ -81,4 +82,5 @@ class OfflineModeController extends Notifier<OfflineModeState> {
 
 final offlineModeProvider =
     NotifierProvider<OfflineModeController, OfflineModeState>(
-        OfflineModeController.new);
+      OfflineModeController.new,
+    );

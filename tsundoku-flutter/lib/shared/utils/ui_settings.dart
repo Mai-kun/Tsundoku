@@ -89,9 +89,8 @@ class ImportPreset {
 
   factory ImportPreset.fromJson(Object? raw) {
     if (raw is! Map<String, dynamic>) return const ImportPreset();
-    List<String> pick(Object? list) => list is List
-        ? list.whereType<String>().toList()
-        : const <String>[];
+    List<String> pick(Object? list) =>
+        list is List ? list.whereType<String>().toList() : const <String>[];
     return ImportPreset(
       mode: raw['mode'] is String ? raw['mode'] as String : 'profile',
       lastUsername: raw['lastUsername'] is String
@@ -103,8 +102,9 @@ class ImportPreset {
           ? raw['skipDuplicates'] as bool
           : true,
       addToList: raw['addToList'] == true,
-      targetListId:
-          raw['targetListId'] is String ? raw['targetListId'] as String : null,
+      targetListId: raw['targetListId'] is String
+          ? raw['targetListId'] as String
+          : null,
       includeCustomFolders: raw['includeCustomFolders'] is bool
           ? raw['includeCustomFolders'] as bool
           : null,
@@ -130,32 +130,33 @@ class ImportPreset {
     bool? skipShortSessions,
     bool clearTargetList = false,
     bool clearLastUsername = false,
-  }) =>
-      ImportPreset(
-        mode: mode ?? this.mode,
-        lastUsername: clearLastUsername ? null : (lastUsername ?? this.lastUsername),
-        selectedLists: selectedLists ?? this.selectedLists,
-        selectedSites: selectedSites ?? this.selectedSites,
-        skipDuplicates: skipDuplicates ?? this.skipDuplicates,
-        addToList: addToList ?? this.addToList,
-        targetListId: clearTargetList ? null : (targetListId ?? this.targetListId),
-        includeCustomFolders: includeCustomFolders ?? this.includeCustomFolders,
-        syncAchievements: syncAchievements ?? this.syncAchievements,
-        skipShortSessions: skipShortSessions ?? this.skipShortSessions,
-      );
+  }) => ImportPreset(
+    mode: mode ?? this.mode,
+    lastUsername: clearLastUsername
+        ? null
+        : (lastUsername ?? this.lastUsername),
+    selectedLists: selectedLists ?? this.selectedLists,
+    selectedSites: selectedSites ?? this.selectedSites,
+    skipDuplicates: skipDuplicates ?? this.skipDuplicates,
+    addToList: addToList ?? this.addToList,
+    targetListId: clearTargetList ? null : (targetListId ?? this.targetListId),
+    includeCustomFolders: includeCustomFolders ?? this.includeCustomFolders,
+    syncAchievements: syncAchievements ?? this.syncAchievements,
+    skipShortSessions: skipShortSessions ?? this.skipShortSessions,
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'mode': mode,
-        'lastUsername': lastUsername,
-        'selectedLists': selectedLists,
-        'selectedSites': selectedSites,
-        'skipDuplicates': skipDuplicates,
-        'addToList': addToList,
-        'targetListId': targetListId,
-        'includeCustomFolders': includeCustomFolders,
-        'syncAchievements': syncAchievements,
-        'skipShortSessions': skipShortSessions,
-      };
+    'mode': mode,
+    'lastUsername': lastUsername,
+    'selectedLists': selectedLists,
+    'selectedSites': selectedSites,
+    'skipDuplicates': skipDuplicates,
+    'addToList': addToList,
+    'targetListId': targetListId,
+    'includeCustomFolders': includeCustomFolders,
+    'syncAchievements': syncAchievements,
+    'skipShortSessions': skipShortSessions,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -173,17 +174,17 @@ class ImportPreset {
 
   @override
   int get hashCode => Object.hash(
-        mode,
-        lastUsername,
-        selectedLists.join('\u001f'),
-        selectedSites.join('\u001f'),
-        skipDuplicates,
-        addToList,
-        targetListId,
-        includeCustomFolders,
-        syncAchievements,
-        skipShortSessions,
-      );
+    mode,
+    lastUsername,
+    selectedLists.join('\u001f'),
+    selectedSites.join('\u001f'),
+    skipDuplicates,
+    addToList,
+    targetListId,
+    includeCustomFolders,
+    syncAchievements,
+    skipShortSessions,
+  );
 }
 
 /// `type PeopleCardSize = "compact" | "large"`.
@@ -246,21 +247,17 @@ class VoiceOptionMemory {
 
   factory VoiceOptionMemory.fromJson(Object? raw) {
     if (raw is! Map<String, dynamic>) return const VoiceOptionMemory();
-    List<String> pick(Object? list) => list is List
-        ? list.whereType<String>().toList()
-        : const <String>[];
+    List<String> pick(Object? list) =>
+        list is List ? list.whereType<String>().toList() : const <String>[];
     final custom = raw['custom'];
     final favorites = raw['favorites'];
-    return VoiceOptionMemory(
-      custom: pick(custom),
-      favorites: pick(favorites),
-    );
+    return VoiceOptionMemory(custom: pick(custom), favorites: pick(favorites));
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'custom': custom,
-        'favorites': favorites,
-      };
+    'custom': custom,
+    'favorites': favorites,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -289,15 +286,12 @@ class VoiceOptionMemoryMap {
     VoiceOptionMemory? watch,
     VoiceOptionMemory? read,
   }) =>
-      VoiceOptionMemoryMap(
-        watch: watch ?? this.watch,
-        read: read ?? this.read,
-      );
+      VoiceOptionMemoryMap(watch: watch ?? this.watch, read: read ?? this.read);
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'watch': watch.toJson(),
-        'read': read.toJson(),
-      };
+    'watch': watch.toJson(),
+    'read': read.toJson(),
+  };
 }
 
 /// `type PeopleSizeMap = Record<string, PeopleCardSize>`.
@@ -316,6 +310,7 @@ class UiSettingsState {
   final double mangaChapterMinutes;
   final PeopleSizeMap castSizeByCategory;
   final PeopleSizeMap staffSizeByCategory;
+
   /// `"completed" | "all"`.
   final String statsScope;
   final OnCloseActionPref onCloseAction;
@@ -326,16 +321,21 @@ class UiSettingsState {
   final Map<String, String>? _searchAliases;
   final bool autoExternalSearch;
 
-  Map<String, String> get searchAliases => _searchAliases ?? defaultSearchAliases;
+  Map<String, String> get searchAliases =>
+      _searchAliases ?? defaultSearchAliases;
 
   /// Color theme id (`ThemeId = "obsidian"`).
   final String theme;
+
   /// Import presets by provider.
   final Map<String, ImportPreset> importPresets;
+
   /// Selected pace for each progress type: episode, chapter, or page.
   final Map<String, int> paceByKind;
+
   /// Saved window bounds.
   final WindowGeometry window;
+
   /// Indicates whether settings were loaded from the server or local mirror.
   final bool isLoaded;
 
@@ -478,15 +478,19 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     String? legacyKey,
   }) {
     try {
-      final parsed = prefs.getString(key) ??
+      final parsed =
+          prefs.getString(key) ??
           (legacyKey != null ? prefs.getString(legacyKey) : null);
       if (parsed == null) return <String, PeopleCardSize>{};
       final decoded = jsonDecode(parsed);
       if (decoded is! Map<String, dynamic>) return <String, PeopleCardSize>{};
-      return decoded.map((k, v) => MapEntry(
+      return decoded.map(
+        (k, v) => MapEntry(
           k,
           PeopleCardSize.tryFromWire(v as String? ?? '') ??
-              PeopleCardSize.large));
+              PeopleCardSize.large,
+        ),
+      );
     } catch (_) {
       // Unreadable payload: fall through to an empty map.
       return <String, PeopleCardSize>{};
@@ -495,16 +499,18 @@ class UiSettingsController extends Notifier<UiSettingsState> {
 
   Future<void> _writeStoredMap(String key, PeopleSizeMap value) async {
     final prefs = await _prefs();
-    await prefs.setString(key, jsonEncode(
-      value.map((k, v) => MapEntry(k, v.wire)),
-    ));
+    await prefs.setString(
+      key,
+      jsonEncode(value.map((k, v) => MapEntry(k, v.wire))),
+    );
   }
 
   VoiceOptionMemoryMap _readVoiceOptionMemory(SharedPreferences prefs) {
     try {
       final parsed = prefs.getString(_voiceOptionMemoryKey);
-      final decoded =
-          parsed == null ? null : jsonDecode(parsed) as Map<String, dynamic>?;
+      final decoded = parsed == null
+          ? null
+          : jsonDecode(parsed) as Map<String, dynamic>?;
       if (decoded == null) return const VoiceOptionMemoryMap();
       return VoiceOptionMemoryMap(
         watch: VoiceOptionMemory.fromJson(decoded['watch']),
@@ -518,7 +524,9 @@ class UiSettingsController extends Notifier<UiSettingsState> {
   Future<void> _writeVoiceOptionMemory() async {
     final prefs = await _prefs();
     await prefs.setString(
-        _voiceOptionMemoryKey, jsonEncode(state.voiceOptionMemory.toJson()));
+      _voiceOptionMemoryKey,
+      jsonEncode(state.voiceOptionMemory.toJson()),
+    );
   }
 
   UiSettingsState _readStateFromPrefs(
@@ -534,10 +542,16 @@ class UiSettingsController extends Notifier<UiSettingsState> {
         prefs.getStringList('${_prefix}status_group_order'),
       ),
       statusFilter: _read<String>(prefs, 'status_filter', 'all'),
-      bookPageMinutes:
-          _readStoredNumber(prefs, _bookPageMinutesKey, defaultBookPageMinutes),
+      bookPageMinutes: _readStoredNumber(
+        prefs,
+        _bookPageMinutesKey,
+        defaultBookPageMinutes,
+      ),
       mangaChapterMinutes: _readStoredNumber(
-          prefs, _mangaChapterMinutesKey, defaultMangaChapterMinutes),
+        prefs,
+        _mangaChapterMinutesKey,
+        defaultMangaChapterMinutes,
+      ),
       castSizeByCategory: _readStoredMap(
         prefs,
         _castSizeByCategoryKey,
@@ -549,17 +563,26 @@ class UiSettingsController extends Notifier<UiSettingsState> {
         legacyKey: 'tsundoku_staff_size',
       ),
       statsScope: prefs.getString('stats_scope') == 'all' ? 'all' : 'completed',
-      onCloseAction: OnCloseActionPref.tryFromWire(
-              prefs.getString(_onCloseActionKey) ?? '') ??
+      onCloseAction:
+          OnCloseActionPref.tryFromWire(
+            prefs.getString(_onCloseActionKey) ?? '',
+          ) ??
           OnCloseActionPref.ask,
       voiceOptionMemory: _readVoiceOptionMemory(prefs),
       appIcon: _read<String>(prefs, 'app_icon', 'default'),
-      theme: prefs.getString('$_prefix' 'theme') == 'obsidian'
+      theme:
+          prefs.getString(
+                '$_prefix'
+                'theme',
+              ) ==
+              'obsidian'
           ? 'obsidian'
           : 'obsidian',
       importPresets: _readImportPresets(prefs),
       paceByKind: _readPaceByKind(prefs),
-      window: WindowGeometry.fromJson(_read<Object?>(prefs, 'window_geometry', null)),
+      window: WindowGeometry.fromJson(
+        _read<Object?>(prefs, 'window_geometry', null),
+      ),
     );
   }
 
@@ -569,9 +592,7 @@ class UiSettingsController extends Notifier<UiSettingsState> {
       if (raw == null) return <String, ImportPreset>{};
       final decoded = jsonDecode(raw);
       if (decoded is! Map<String, dynamic>) return <String, ImportPreset>{};
-      return decoded.map(
-        (k, v) => MapEntry(k, ImportPreset.fromJson(v)),
-      );
+      return decoded.map((k, v) => MapEntry(k, ImportPreset.fromJson(v)));
     } catch (_) {
       return <String, ImportPreset>{};
     }
@@ -611,7 +632,11 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     await loadUnified();
   }
 
-  double _readStoredNumber(SharedPreferences prefs, String key, double fallback) {
+  double _readStoredNumber(
+    SharedPreferences prefs,
+    String key,
+    double fallback,
+  ) {
     final val = prefs.getString(key);
     if (val == null || val.isEmpty) return fallback;
     final num = double.tryParse(val);
@@ -657,7 +682,9 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     }
     _writeUnifiedLibraryView(
       defaultSort: primary?.criterion.toSortBy().wire,
-      sortDescending: primary == null ? null : primary.direction == SortOrder.desc,
+      sortDescending: primary == null
+          ? null
+          : primary.direction == SortOrder.desc,
       sortPriorities: [for (final r in normalized) r.toJson()],
     );
     final prefs = await _prefs();
@@ -754,8 +781,7 @@ class UiSettingsController extends Notifier<UiSettingsState> {
   Future<void> setLanguage(String wire) async {
     if (wire != 'ru' && wire != 'en') return;
     _writeUnifiedAppearance(language: wire);
-    final target =
-        wire == 'en' ? app_i18n.Locale.en : app_i18n.Locale.ru;
+    final target = wire == 'en' ? app_i18n.Locale.en : app_i18n.Locale.ru;
     if (ref.read(app_i18n.i18nProvider) != target) {
       await ref.read(app_i18n.i18nProvider.notifier).setLocale(target);
     }
@@ -765,7 +791,10 @@ class UiSettingsController extends Notifier<UiSettingsState> {
       state.castSizeByCategory[category] ?? PeopleCardSize.large;
 
   Future<void> setCastSize(String category, PeopleCardSize size) async {
-    final next = <String, PeopleCardSize>{...state.castSizeByCategory, category: size};
+    final next = <String, PeopleCardSize>{
+      ...state.castSizeByCategory,
+      category: size,
+    };
     state = state.copyWith(castSizeByCategory: next);
     _writeUnifiedAppearance(castSizeByCategory: {category: size.wire});
     await _writeStoredMap(_castSizeByCategoryKey, next);
@@ -775,7 +804,10 @@ class UiSettingsController extends Notifier<UiSettingsState> {
       state.staffSizeByCategory[category] ?? PeopleCardSize.large;
 
   Future<void> setStaffSize(String category, PeopleCardSize size) async {
-    final next = <String, PeopleCardSize>{...state.staffSizeByCategory, category: size};
+    final next = <String, PeopleCardSize>{
+      ...state.staffSizeByCategory,
+      category: size,
+    };
     state = state.copyWith(staffSizeByCategory: next);
     _writeUnifiedAppearance(staffSizeByCategory: {category: size.wire});
     await _writeStoredMap(_staffSizeByCategoryKey, next);
@@ -786,7 +818,10 @@ class UiSettingsController extends Notifier<UiSettingsState> {
 
   /// A user-applied value lands in the permanent list and is starred
   /// automatically.
-  Future<void> rememberVoiceOption(VoiceOptionScope scope, String rawValue) async {
+  Future<void> rememberVoiceOption(
+    VoiceOptionScope scope,
+    String rawValue,
+  ) async {
     final value = rawValue.trim();
     if (value.isEmpty) return;
     final current = state.voiceOptionMemory.byScope(scope);
@@ -809,7 +844,10 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     await _writeVoiceOptionMemory();
   }
 
-  Future<void> toggleVoiceFavorite(VoiceOptionScope scope, String rawValue) async {
+  Future<void> toggleVoiceFavorite(
+    VoiceOptionScope scope,
+    String rawValue,
+  ) async {
     final value = rawValue.trim();
     if (value.isEmpty) return;
     final current = state.voiceOptionMemory.byScope(scope);
@@ -843,7 +881,10 @@ class UiSettingsController extends Notifier<UiSettingsState> {
   /// copies.
   Future<void> setImportPreset(String providerId, ImportPreset preset) async {
     if (getImportPreset(providerId) == preset) return;
-    final next = <String, ImportPreset>{...state.importPresets, providerId: preset};
+    final next = <String, ImportPreset>{
+      ...state.importPresets,
+      providerId: preset,
+    };
     state = state.copyWith(importPresets: next);
     _writeUnifiedSection('importPresets', {providerId: preset.toJson()});
     final prefs = await _prefs();
@@ -898,8 +939,11 @@ class UiSettingsController extends Notifier<UiSettingsState> {
         return;
       }
       final speed = ReadingSettings(
-        bookPageMinutes: _positiveDouble(data.bookPageMinutes) ?? state.bookPageMinutes,
-        mangaChapterMinutes: _positiveDouble(data.mangaChapterMinutes) ?? state.mangaChapterMinutes,
+        bookPageMinutes:
+            _positiveDouble(data.bookPageMinutes) ?? state.bookPageMinutes,
+        mangaChapterMinutes:
+            _positiveDouble(data.mangaChapterMinutes) ??
+            state.mangaChapterMinutes,
       );
       state = state.copyWith(
         bookPageMinutes: speed.bookPageMinutes,
@@ -961,7 +1005,9 @@ class UiSettingsController extends Notifier<UiSettingsState> {
       mangaChapterMinutes: desired.mangaChapterMinutes,
     );
     bool isCurrent() =>
-        ref.mounted && session == _unifiedSession && revision == _readingRevision;
+        ref.mounted &&
+        session == _unifiedSession &&
+        revision == _readingRevision;
     late final ReadingSettings saved;
     try {
       saved = await ref.read(apiClientProvider).saveReadingSettings(desired);
@@ -1001,10 +1047,17 @@ class UiSettingsController extends Notifier<UiSettingsState> {
   ) async {
     try {
       final prefs = await _prefs();
-      if (!ref.mounted || session != _unifiedSession || revision != _readingRevision) return;
+      if (!ref.mounted ||
+          session != _unifiedSession ||
+          revision != _readingRevision) {
+        return;
+      }
       await Future.wait([
         prefs.setString(_bookPageMinutesKey, '${confirmed.bookPageMinutes}'),
-        prefs.setString(_mangaChapterMinutesKey, '${confirmed.mangaChapterMinutes}'),
+        prefs.setString(
+          _mangaChapterMinutesKey,
+          '${confirmed.mangaChapterMinutes}',
+        ),
       ]);
     } catch (_) {
       // The server already confirmed these settings.
@@ -1037,7 +1090,10 @@ class UiSettingsController extends Notifier<UiSettingsState> {
         mangaChapterMinutes: reading.mangaChapterMinutes,
       );
     }
-    state = state.copyWith(searchAliases: defaultSearchAliases, autoExternalSearch: true);
+    state = state.copyWith(
+      searchAliases: defaultSearchAliases,
+      autoExternalSearch: true,
+    );
     disposeWatchers();
     _unified = <String, dynamic>{};
     _pendingUnifiedPatch = <String, dynamic>{};
@@ -1096,8 +1152,7 @@ class UiSettingsController extends Notifier<UiSettingsState> {
   }
 
   /// Provides current settings for export when the server is unavailable.
-  Map<String, dynamic> unifiedSnapshot() =>
-      Map<String, dynamic>.of(_unified);
+  Map<String, dynamic> unifiedSnapshot() => Map<String, dynamic>.of(_unified);
 
   Map<String, dynamic>? _tryParseJsoncMap(String raw) {
     try {
@@ -1188,7 +1243,8 @@ class UiSettingsController extends Notifier<UiSettingsState> {
       theme: _readWire(appearance['theme'], const {'obsidian'}) ?? state.theme,
       importPresets: presets.isNotEmpty ? presets : state.importPresets,
       paceByKind: pace.isNotEmpty ? pace : state.paceByKind,
-      sortOption: _mapServerSort('${library['defaultSort'] ?? ''}') ?? state.sortOption,
+      sortOption:
+          _mapServerSort('${library['defaultSort'] ?? ''}') ?? state.sortOption,
       sortPriorities: library['sortPriorities'] is List
           ? deserializeSortPriorities(library['sortPriorities'])
           : state.sortPriorities,
@@ -1198,22 +1254,29 @@ class UiSettingsController extends Notifier<UiSettingsState> {
       groupByType: library['defaultGroupBy'] == 'type'
           ? true
           : library['defaultGroupBy'] == 'status'
-              ? false
-              : state.groupByType,
-      bookPageMinutes: _pendingReading?.bookPageMinutes ??
-          _positiveDouble(reading['bookMinutesPerPage']) ?? state.bookPageMinutes,
+          ? false
+          : state.groupByType,
+      bookPageMinutes:
+          _pendingReading?.bookPageMinutes ??
+          _positiveDouble(reading['bookMinutesPerPage']) ??
+          state.bookPageMinutes,
       mangaChapterMinutes:
           _pendingReading?.mangaChapterMinutes ??
-          _positiveDouble(reading['mangaMinutesPerChapter']) ?? state.mangaChapterMinutes,
+          _positiveDouble(reading['mangaMinutesPerChapter']) ??
+          state.mangaChapterMinutes,
     );
 
     // Apply the saved locale if it differs from the active locale.
     final language = appearance['language'];
     if ((language == 'ru' || language == 'en') &&
         ref.read(app_i18n.i18nProvider).wire != language) {
-      unawaited(ref.read(app_i18n.i18nProvider.notifier).setLocale(
-            language == 'en' ? app_i18n.Locale.en : app_i18n.Locale.ru,
-          ));
+      unawaited(
+        ref
+            .read(app_i18n.i18nProvider.notifier)
+            .setLocale(
+              language == 'en' ? app_i18n.Locale.en : app_i18n.Locale.ru,
+            ),
+      );
     }
   }
 
@@ -1230,8 +1293,10 @@ class UiSettingsController extends Notifier<UiSettingsState> {
 
   PeopleSizeMap? _readPeopleSizeMap(Object? raw) {
     if (raw is! Map<String, dynamic>) return null;
-    return raw.map((k, v) => MapEntry(
-        k, PeopleCardSize.tryFromWire('$v') ?? PeopleCardSize.large));
+    return raw.map(
+      (k, v) =>
+          MapEntry(k, PeopleCardSize.tryFromWire('$v') ?? PeopleCardSize.large),
+    );
   }
 
   String? _readWire(Object? raw, Set<String> allowed) {
@@ -1402,41 +1467,42 @@ class UiSettingsController extends Notifier<UiSettingsState> {
   }
 
   Map<String, dynamic> _defaultUnified() => <String, dynamic>{
-        '\$schema': './settings.schema.json',
-        'window': const WindowGeometry().toJson()
-          ..['closeBehavior'] = state.onCloseAction.wire,
-        'appearance': <String, dynamic>{
-          'language': 'ru',
-          'theme': state.theme,
-          'appIcon': state.appIcon,
-          'quotesNotesSideBySide': false,
-          'quotesNotesRatio': 0.5,
-          'castSizeByCategory':
-              state.castSizeByCategory.map((k, v) => MapEntry(k, v.wire)),
-          'staffSizeByCategory':
-              state.staffSizeByCategory.map((k, v) => MapEntry(k, v.wire)),
-        },
-        'importPresets':
-            state.importPresets.map((k, v) => MapEntry(k, v.toJson())),
-        'readingAndPace': <String, dynamic>{
-          'bookMinutesPerPage': state.bookPageMinutes,
-          'mangaMinutesPerChapter': state.mangaChapterMinutes,
-          'defaultEpisodePace': state.paceByKind[paceKindEpisode] ?? 2,
-          'defaultChapterPace': state.paceByKind[paceKindChapter] ?? 5,
-          'defaultPagePace': state.paceByKind[paceKindPage] ?? 20,
-        },
-        'libraryView': <String, dynamic>{
-          'defaultSort': state.sortOption,
-          'sortDescending':
-              !const {'oldest', 'title'}.contains(state.sortOption),
-          'defaultGroupBy': state.groupByType ? 'type' : 'status',
-        },
-      };
+    '\$schema': './settings.schema.json',
+    'window': const WindowGeometry().toJson()
+      ..['closeBehavior'] = state.onCloseAction.wire,
+    'appearance': <String, dynamic>{
+      'language': 'ru',
+      'theme': state.theme,
+      'appIcon': state.appIcon,
+      'quotesNotesSideBySide': false,
+      'quotesNotesRatio': 0.5,
+      'castSizeByCategory': state.castSizeByCategory.map(
+        (k, v) => MapEntry(k, v.wire),
+      ),
+      'staffSizeByCategory': state.staffSizeByCategory.map(
+        (k, v) => MapEntry(k, v.wire),
+      ),
+    },
+    'importPresets': state.importPresets.map((k, v) => MapEntry(k, v.toJson())),
+    'readingAndPace': <String, dynamic>{
+      'bookMinutesPerPage': state.bookPageMinutes,
+      'mangaMinutesPerChapter': state.mangaChapterMinutes,
+      'defaultEpisodePace': state.paceByKind[paceKindEpisode] ?? 2,
+      'defaultChapterPace': state.paceByKind[paceKindChapter] ?? 5,
+      'defaultPagePace': state.paceByKind[paceKindPage] ?? 20,
+    },
+    'libraryView': <String, dynamic>{
+      'defaultSort': state.sortOption,
+      'sortDescending': !const {'oldest', 'title'}.contains(state.sortOption),
+      'defaultGroupBy': state.groupByType ? 'type' : 'status',
+    },
+  };
 }
 
 final uiSettingsProvider =
     NotifierProvider<UiSettingsController, UiSettingsState>(
-        UiSettingsController.new);
+      UiSettingsController.new,
+    );
 
 final searchAliasesProvider = Provider<Map<String, String>>(
   (ref) => ref.watch(uiSettingsProvider.select((state) => state.searchAliases)),

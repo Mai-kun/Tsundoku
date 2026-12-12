@@ -15,9 +15,7 @@ Widget _buildSubject({TsundokuApi? api}) {
     overrides: [if (api != null) apiClientProvider.overrideWithValue(api)],
     child: MaterialApp(
       theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
-      home: const Scaffold(
-        body: AppearanceTab(),
-      ),
+      home: const Scaffold(body: AppearanceTab()),
     ),
   );
 }
@@ -27,29 +25,37 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('AppearanceTab renders language buttons, icon cards and accent preview', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(1440, 1200));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+  testWidgets(
+    'AppearanceTab renders language buttons, icon cards and accent preview',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1440, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(_buildSubject());
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(_buildSubject());
+      await tester.pumpAndSettle();
 
-    expect(find.text('Внешний вид'), findsOneWidget);
-    expect(find.text('Язык интерфейса'), findsOneWidget);
-    expect(find.text('Русский'), findsOneWidget);
-    expect(find.text('English'), findsOneWidget);
+      expect(find.text('Внешний вид'), findsOneWidget);
+      expect(find.text('Язык интерфейса'), findsOneWidget);
+      expect(find.text('Русский'), findsOneWidget);
+      expect(find.text('English'), findsOneWidget);
 
-    expect(find.text('Иконка приложения'), findsOneWidget);
-    expect(find.text('Основная (Tsundoku)'), findsOneWidget);
-    expect(find.text('Альтернативная'), findsOneWidget);
+      expect(find.text('Иконка приложения'), findsOneWidget);
+      expect(find.text('Основная (Tsundoku)'), findsOneWidget);
+      expect(find.text('Альтернативная'), findsOneWidget);
 
-    expect(find.text('Акцентный цвет'), findsOneWidget);
-    expect(find.text('Выбор основной цветовой палитры и акцентов интерфейса'), findsOneWidget);
-    expect(find.textContaining('киберпанк'), findsNothing);
-    expect(find.text('СКОРО'), findsOneWidget);
-  });
+      expect(find.text('Акцентный цвет'), findsOneWidget);
+      expect(
+        find.text('Выбор основной цветовой палитры и акцентов интерфейса'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('киберпанк'), findsNothing);
+      expect(find.text('СКОРО'), findsOneWidget);
+    },
+  );
 
-  testWidgets('AppearanceTab switches language to English and changes text', (tester) async {
+  testWidgets('AppearanceTab switches language to English and changes text', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(1440, 1200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -88,7 +94,9 @@ void main() {
     expect(container.read(uiSettingsProvider).appIcon, 'default');
   });
 
-  testWidgets('AppearanceTab selects side-by-side quotes and notes', (tester) async {
+  testWidgets('AppearanceTab selects side-by-side quotes and notes', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(1440, 1200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(_buildSubject());
@@ -99,7 +107,9 @@ void main() {
     await tester.tap(find.text('В два столбца (рядом)'));
     await tester.pumpAndSettle();
 
-    final container = ProviderScope.containerOf(tester.element(find.byType(AppearanceTab)));
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(AppearanceTab)),
+    );
     expect(container.read(uiSettingsProvider).quotesNotesSideBySide, isTrue);
     expect(find.text('В два столбца (рядом)'), findsOneWidget);
   });

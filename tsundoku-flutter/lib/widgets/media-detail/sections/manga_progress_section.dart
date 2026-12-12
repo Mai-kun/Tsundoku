@@ -38,10 +38,12 @@ class MangaProgressSection extends ConsumerWidget {
     final t = ref.watch(tProvider);
     final settings = ref.watch(uiSettingsProvider);
 
-    final minsPerChapter =
-        settings.mangaChapterMinutes > 0 ? settings.mangaChapterMinutes : 6.0;
-    final effectiveTotal =
-        totalChapters > 0 ? totalChapters : (progress.total ?? 0);
+    final minsPerChapter = settings.mangaChapterMinutes > 0
+        ? settings.mangaChapterMinutes
+        : 6.0;
+    final effectiveTotal = totalChapters > 0
+        ? totalChapters
+        : (progress.total ?? 0);
 
     return ProgressCard(
       label: t.progress.unitsChapters,

@@ -19,37 +19,48 @@ import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 class StubAdapter implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     final path = options.uri.path;
     if (options.method == 'POST' && path.contains('/api/media')) {
       return ResponseBody.fromString(
-          jsonEncode(<String, Object?>{
-            'id': 'm-new',
-            'type': 'game',
-            'title': 'Created',
-            'status': 0,
-            'createdAt': '2024-01-01T00:00:00Z',
-          }),
-          200,
-          headers: {Headers.contentTypeHeader: ['application/json']});
+        jsonEncode(<String, Object?>{
+          'id': 'm-new',
+          'type': 'game',
+          'title': 'Created',
+          'status': 0,
+          'createdAt': '2024-01-01T00:00:00Z',
+        }),
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
     }
     if (options.method == 'PUT' && path.contains('/api/media/m1')) {
       return ResponseBody.fromString(
-          jsonEncode(<String, Object?>{
-            'id': 'm1',
-            'type': 'game',
-            'title': 'Updated',
-            'status': 0,
-            'createdAt': '2024-01-01T00:00:00Z',
-          }),
-          200,
-          headers: {Headers.contentTypeHeader: ['application/json']});
+        jsonEncode(<String, Object?>{
+          'id': 'm1',
+          'type': 'game',
+          'title': 'Updated',
+          'status': 0,
+          'createdAt': '2024-01-01T00:00:00Z',
+        }),
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
     }
     return ResponseBody.fromString(
-        jsonEncode(<String, Object?>{}), 200,
-        headers: {Headers.contentTypeHeader: ['application/json']});
+      jsonEncode(<String, Object?>{}),
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
   }
 
   @override
@@ -57,15 +68,15 @@ class StubAdapter implements HttpClientAdapter {
 }
 
 MediaItem _gameItem() => MediaItem.fromJson(<String, dynamic>{
-      'id': 'm1',
-      'type': 'game',
-      'title': 'Witcher',
-      'status': 1,
-      'createdAt': '2024-01-01T00:00:00Z',
-      'platform': 'PC',
-      'hoursPlayed': 12,
-      'score': 9,
-    });
+  'id': 'm1',
+  'type': 'game',
+  'title': 'Witcher',
+  'status': 1,
+  'createdAt': '2024-01-01T00:00:00Z',
+  'platform': 'PC',
+  'hoursPlayed': 12,
+  'score': 9,
+});
 
 Future<void> pumpWorkspace(
   WidgetTester tester, {
@@ -78,20 +89,22 @@ Future<void> pumpWorkspace(
   addTearDown(tester.view.reset);
   final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
   dio.httpClientAdapter = StubAdapter();
-  await tester.pumpWidget(ProviderScope(
-    overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
-    child: MaterialApp(
-      theme: buildTsundokuTheme(),
-      home: Material(
-        child: EditMediaWorkspace(
-          isOpen: true,
-          onClose: onClose,
-          onCreated: onCreated,
-          editingItem: editingItem,
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+      child: MaterialApp(
+        theme: buildTsundokuTheme(),
+        home: Material(
+          child: EditMediaWorkspace(
+            isOpen: true,
+            onClose: onClose,
+            onCreated: onCreated,
+            editingItem: editingItem,
+          ),
         ),
       ),
     ),
-  ));
+  );
   for (var i = 0; i < 8; i++) {
     await tester.pump(const Duration(milliseconds: 50));
   }
@@ -141,7 +154,9 @@ void main() {
       tester.view.physicalSize = size;
       await tester.pump();
       final expected = defaultLayout(size.width, size.height);
-      for (final window in tester.widgetList<WorkspaceWindow>(find.byType(WorkspaceWindow))) {
+      for (final window in tester.widgetList<WorkspaceWindow>(
+        find.byType(WorkspaceWindow),
+      )) {
         expect(window.rect, expected.windows[window.id], reason: window.id);
       }
     }
@@ -173,8 +188,9 @@ void main() {
     expect(closed, isTrue);
   });
 
-  testWidgets('валидация: пустой title → ошибка, submit не отправляется',
-      (tester) async {
+  testWidgets('валидация: пустой title → ошибка, submit не отправляется', (
+    tester,
+  ) async {
     await pumpWorkspace(
       tester,
       editingItem: null,
@@ -227,7 +243,10 @@ void main() {
     expect(find.text('PC'), findsOneWidget); // триггер type + поле platform
     expect(find.widgetWithText(TextField, '9'), findsOneWidget); // score
     expect(find.widgetWithText(TextField, '12'), findsOneWidget); // hours
-    expect(find.text('СОХРАНИТЬ'), findsNothing); // uppercase не применяется к кнопке
+    expect(
+      find.text('СОХРАНИТЬ'),
+      findsNothing,
+    ); // uppercase не применяется к кнопке
     // Тайтл control bar — editTitle в uppercase.
     expect(find.textContaining('РЕДАКТИРОВАТЬ МЕДИА'), findsOneWidget);
   });
@@ -238,20 +257,22 @@ void main() {
     addTearDown(tester.view.reset);
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     dio.httpClientAdapter = StubAdapter();
-    await tester.pumpWidget(ProviderScope(
-      overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: EditMediaWorkspace(
-            isOpen: true,
-            onClose: () {},
-            onCreated: (_) {},
-            editingItem: null,
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: EditMediaWorkspace(
+              isOpen: true,
+              onClose: () {},
+              onCreated: (_) {},
+              editingItem: null,
+            ),
           ),
         ),
       ),
-    ));
+    );
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
@@ -263,43 +284,46 @@ void main() {
   });
 
   testWidgets(
-      'ниточки CustomPainter рисуют непустые Path и зазор между левыми окнами >= 16px',
-      (tester) async {
-    await pumpWorkspace(
-      tester,
-      editingItem: null,
-      onCreated: (_) {},
-      onClose: () {},
-    );
+    'ниточки CustomPainter рисуют непустые Path и зазор между левыми окнами >= 16px',
+    (tester) async {
+      await pumpWorkspace(
+        tester,
+        editingItem: null,
+        onCreated: (_) {},
+        onClose: () {},
+      );
 
-    final threadsPaintFinder =
-        find.byKey(const ValueKey('workspace-threads-paint'));
-    expect(threadsPaintFinder, findsOneWidget);
-    final customPaint = tester.widget<CustomPaint>(threadsPaintFinder);
-    expect(customPaint.painter, isNotNull);
+      final threadsPaintFinder = find.byKey(
+        const ValueKey('workspace-threads-paint'),
+      );
+      expect(threadsPaintFinder, findsOneWidget);
+      final customPaint = tester.widget<CustomPaint>(threadsPaintFinder);
+      expect(customPaint.painter, isNotNull);
 
-    // Записываем команды Canvas — painter должен отрисовать 5 непустых путей.
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    customPaint.painter!.paint(canvas, const Size(1600, 900));
-    final picture = recorder.endRecording();
-    expect(picture, isNotNull);
-    picture.dispose();
+      // Записываем команды Canvas — painter должен отрисовать 5 непустых путей.
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      customPaint.painter!.paint(canvas, const Size(1600, 900));
+      final picture = recorder.endRecording();
+      expect(picture, isNotNull);
+      picture.dispose();
 
-    // Также проверяем распарсенные Path из parseWorkspaceThreadPath.
-    final parsed =
-        parseWorkspaceThreadPath('M 100.0 200.0 C 150.0 210.0, 250.0 210.0, 300.0 200.0');
-    expect(parsed, isNotNull);
-    expect(parsed!.getBounds().isEmpty, isFalse);
+      // Также проверяем распарсенные Path из parseWorkspaceThreadPath.
+      final parsed = parseWorkspaceThreadPath(
+        'M 100.0 200.0 C 150.0 210.0, 250.0 210.0, 300.0 200.0',
+      );
+      expect(parsed, isNotNull);
+      expect(parsed!.getBounds().isEmpty, isFalse);
 
-    // Вертикальный зазор между «ОСНОВНЫЕ ДАННЫЕ И КАТЕГОРИЯ» и «ЦИТАТЫ И ВЫПИСКИ» >= 16px.
-    final mainWindow = tester.widget<WorkspaceWindow>(
-      find.byKey(const ValueKey('main')),
-    );
-    final quotesWindow = tester.widget<WorkspaceWindow>(
-      find.byKey(const ValueKey('quotes')),
-    );
-    final mainBottom = mainWindow.rect.y + mainWindow.rect.h;
-    expect(quotesWindow.rect.y - mainBottom, greaterThanOrEqualTo(16.0));
-  });
+      // Вертикальный зазор между «ОСНОВНЫЕ ДАННЫЕ И КАТЕГОРИЯ» и «ЦИТАТЫ И ВЫПИСКИ» >= 16px.
+      final mainWindow = tester.widget<WorkspaceWindow>(
+        find.byKey(const ValueKey('main')),
+      );
+      final quotesWindow = tester.widget<WorkspaceWindow>(
+        find.byKey(const ValueKey('quotes')),
+      );
+      final mainBottom = mainWindow.rect.y + mainWindow.rect.h;
+      expect(quotesWindow.rect.y - mainBottom, greaterThanOrEqualTo(16.0));
+    },
+  );
 }

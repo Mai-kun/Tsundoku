@@ -74,9 +74,7 @@ class NavigationHistoryNotifier extends Notifier<NavigationHistoryState> {
   @override
   NavigationHistoryState build() {
     return const NavigationHistoryState(
-      history: <AppNavigationState>[
-        AppNavigationState(view: AppViews.home),
-      ],
+      history: <AppNavigationState>[AppNavigationState(view: AppViews.home)],
       currentIndex: 0,
     );
   }
@@ -123,7 +121,10 @@ class NavigationHistoryNotifier extends Notifier<NavigationHistoryState> {
   AppNavigationState removeFranchise(String franchiseId) {
     bool keep(AppNavigationState entry) =>
         entry.view != AppViews.franchise || entry.mediaId != franchiseId;
-    final previous = state.history.take(state.currentIndex).where(keep).toList();
+    final previous = state.history
+        .take(state.currentIndex)
+        .where(keep)
+        .toList();
     if (previous.isEmpty) {
       previous.add(const AppNavigationState(view: AppViews.home));
     }
@@ -170,5 +171,5 @@ class NavigationHistoryNotifier extends Notifier<NavigationHistoryState> {
 
 final navigationHistoryProvider =
     NotifierProvider<NavigationHistoryNotifier, NavigationHistoryState>(
-  NavigationHistoryNotifier.new,
-);
+      NavigationHistoryNotifier.new,
+    );

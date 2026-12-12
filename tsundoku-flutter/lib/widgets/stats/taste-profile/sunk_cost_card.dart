@@ -8,10 +8,7 @@ import 'package:tsundoku_flutter/shared/types/models.dart';
 class SunkCostCard extends ConsumerWidget {
   final SunkCost sunkCost;
 
-  const SunkCostCard({
-    super.key,
-    required this.sunkCost,
-  });
+  const SunkCostCard({super.key, required this.sunkCost});
 
   static Color _getCategoryColor(String type, TsundokuTheme theme) {
     switch (type) {
@@ -52,10 +49,9 @@ class SunkCostCard extends ConsumerWidget {
     final theme =
         Theme.of(context).extension<TsundokuTheme>() ?? TsundokuTheme.obsidian;
 
-    final breakdown = sunkCost.categoryBreakdown.entries
-        .where((e) => e.value > 0)
-        .toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
+    final breakdown =
+        sunkCost.categoryBreakdown.entries.where((e) => e.value > 0).toList()
+          ..sort((a, b) => b.value.compareTo(a.value));
 
     final hoursStr = sunkCost.lowScoreHours.round().toString();
     final percentStr = _formatPercentage(sunkCost.percentageOfTotal);

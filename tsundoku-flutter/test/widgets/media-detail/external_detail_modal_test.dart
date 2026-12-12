@@ -17,9 +17,10 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     seen.add(options);
     return handler(options);
   }
@@ -29,9 +30,13 @@ class StubAdapter implements HttpClientAdapter {
 }
 
 ResponseBody jsonBody(Object? json, [int status = 200]) =>
-    ResponseBody.fromString(jsonEncode(json), status, headers: {
-      Headers.contentTypeHeader: ['application/json'],
-    });
+    ResponseBody.fromString(
+      jsonEncode(json),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
 
 /// Тесты полного цикла `ExternalDetailModal.svelte`: loading → загрузка
 /// деталей (stub HTTP) → merge stripEmpty → рендер; ошибка → hit остаётся,
@@ -41,12 +46,12 @@ void main() {
   late ProviderContainer container;
 
   ExternalMedia hit(Map<String, Object?> extra) => ExternalMedia.fromJson({
-        'externalId': 'ext-1',
-        'externalSource': 'anilist',
-        'title': 'Frieren',
-        'type': 'anime',
-        ...extra,
-      });
+    'externalId': 'ext-1',
+    'externalSource': 'anilist',
+    'title': 'Frieren',
+    'type': 'anime',
+    ...extra,
+  });
 
   Future<void> pumpModal(
     WidgetTester tester, {
@@ -55,21 +60,23 @@ void main() {
   }) async {
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     dio.httpClientAdapter = adapter;
-    container = ProviderContainer(overrides: [
-      apiClientProvider.overrideWithValue(TsundokuApi(dio)),
-    ]);
+    container = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+    );
     addTearDown(container.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        home: ExternalDetailModal(
-          item: item ?? hit({}),
-          type: type,
-          onClose: () {},
-          actions: const Text('ACTIONS'),
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: ExternalDetailModal(
+            item: item ?? hit({}),
+            type: type,
+            onClose: () {},
+            actions: const Text('ACTIONS'),
+          ),
         ),
       ),
-    ));
+    );
     await tester.pump(); // postFrame → _loadDetails стартовал
   }
 
@@ -78,8 +85,9 @@ void main() {
     adapter = StubAdapter((options) => jsonBody(<String, Object?>{}));
   });
 
-  testWidgets('loading: спиннер + текст, actions скрыты до ответа',
-      (tester) async {
+  testWidgets('loading: спиннер + текст, actions скрыты до ответа', (
+    tester,
+  ) async {
     await pumpModal(tester);
 
     expect(find.text('Загрузка…'), findsOneWidget);
@@ -107,7 +115,11 @@ void main() {
           'genres': ['Fantasy', 'Adventure'],
           'ratings': [
             {'source': 'AniList', 'rating': 9.0, 'votes': 1250},
-            {'source': 'anilist', 'rating': 8.0, 'votes': 5}, // дедуп по lowercase
+            {
+              'source': 'anilist',
+              'rating': 8.0,
+              'votes': 5,
+            }, // дедуп по lowercase
             {'source': '  ', 'rating': 7.0}, // пустой источник — пропуск
           ],
           'episodes': [
@@ -133,15 +145,19 @@ void main() {
     expect(find.text('9.0'), findsOneWidget);
     expect(find.text('8.0'), findsNothing);
     // Эпизоды: заголовок со счётчиком + эпизод с фолбэком пустого тайтла.
-    expect(find.text('СПИСОК ЭПИЗОДОВ (2)'), findsOneWidget); // uppercase из Svelte
+    expect(
+      find.text('СПИСОК ЭПИЗОДОВ (2)'),
+      findsOneWidget,
+    ); // uppercase из Svelte
     expect(find.text('The Journey\'s End'), findsOneWidget);
     expect(find.text('Серия 2'), findsOneWidget); // detail.episodeTitle(2)
     // Actions появились после загрузки.
     expect(find.text('ACTIONS'), findsOneWidget);
   });
 
-  testWidgets('fallback: один score без массива рейтингов → бейдж источника',
-      (tester) async {
+  testWidgets('fallback: один score без массива рейтингов → бейдж источника', (
+    tester,
+  ) async {
     adapter = StubAdapter((options) {
       if (options.path == '/api/external/details') {
         return jsonBody({
@@ -156,22 +172,29 @@ void main() {
       return jsonBody(<String, Object?>{});
     });
 
-    await pumpModal(tester, item: hit({'title': 'Hollow Knight'}), type: 'game');
+    await pumpModal(
+      tester,
+      item: hit({'title': 'Hollow Knight'}),
+      type: 'game',
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('STEAM'), findsOneWidget);
     expect(find.text('8.7'), findsOneWidget);
   });
 
-  testWidgets('ошибка загрузки: hit остаётся, rose-текст, actions видны',
-      (tester) async {
+  testWidgets('ошибка загрузки: hit остаётся, rose-текст, actions видны', (
+    tester,
+  ) async {
     adapter = StubAdapter((options) {
       if (options.path == '/api/external/details') {
         return ResponseBody.fromString(
-            jsonEncode({'detail': 'provider down'}), 500,
-            headers: {
-              Headers.contentTypeHeader: ['application/json'],
-            });
+          jsonEncode({'detail': 'provider down'}),
+          500,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
+        );
       }
       return jsonBody(<String, Object?>{});
     });
@@ -230,46 +253,45 @@ void main() {
     expect(find.text('Перевести'), findsOneWidget);
   });
 
-  testWidgets('короткий синопсис: кнопки разворота нет (>280 символов — есть)',
-      (tester) async {
-    adapter = StubAdapter((options) {
-      if (options.path == '/api/external/details') {
-        return jsonBody({
-          'externalId': 'ext-1',
-          'externalSource': 'anilist',
-          'title': 'Frieren',
-          'type': 'anime',
-          'description': 'Короткое описание.',
-        });
-      }
-      return jsonBody(<String, Object?>{});
-    });
+  testWidgets(
+    'короткий синопсис: кнопки разворота нет (>280 символов — есть)',
+    (tester) async {
+      adapter = StubAdapter((options) {
+        if (options.path == '/api/external/details') {
+          return jsonBody({
+            'externalId': 'ext-1',
+            'externalSource': 'anilist',
+            'title': 'Frieren',
+            'type': 'anime',
+            'description': 'Короткое описание.',
+          });
+        }
+        return jsonBody(<String, Object?>{});
+      });
 
-    await pumpModal(tester);
-    await tester.pumpAndSettle();
+      await pumpModal(tester);
+      await tester.pumpAndSettle();
 
-    expect(find.textContaining('Читать далее'), findsNothing);
+      expect(find.textContaining('Читать далее'), findsNothing);
 
-    // Длинный синопсис → expandable (новый externalId: тот же hit-key
-    // переиспользовал бы State с кэшем первой загрузки).
-    adapter = StubAdapter((options) {
-      if (options.path == '/api/external/details') {
-        return jsonBody({
-          'externalId': 'ext-2',
-          'externalSource': 'anilist',
-          'title': 'Frieren',
-          'type': 'anime',
-          'description': 'Длинное описание синопсиса. ' * 30,
-        });
-      }
-      return jsonBody(<String, Object?>{});
-    });
-    await pumpModal(
-      tester,
-      item: hit({'externalId': 'ext-2'}),
-    );
-    await tester.pumpAndSettle();
+      // Длинный синопсис → expandable (новый externalId: тот же hit-key
+      // переиспользовал бы State с кэшем первой загрузки).
+      adapter = StubAdapter((options) {
+        if (options.path == '/api/external/details') {
+          return jsonBody({
+            'externalId': 'ext-2',
+            'externalSource': 'anilist',
+            'title': 'Frieren',
+            'type': 'anime',
+            'description': 'Длинное описание синопсиса. ' * 30,
+          });
+        }
+        return jsonBody(<String, Object?>{});
+      });
+      await pumpModal(tester, item: hit({'externalId': 'ext-2'}));
+      await tester.pumpAndSettle();
 
-    expect(find.textContaining('Читать далее'), findsOneWidget);
-  });
+      expect(find.textContaining('Читать далее'), findsOneWidget);
+    },
+  );
 }

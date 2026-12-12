@@ -23,7 +23,7 @@ String? _defaultSettingsPath() {
 
 class IoSettingsJsoncFileStore implements SettingsJsoncFileStore {
   IoSettingsJsoncFileStore({String? customPath})
-      : path = customPath ?? _defaultSettingsPath();
+    : path = customPath ?? _defaultSettingsPath();
 
   @override
   final String? path;

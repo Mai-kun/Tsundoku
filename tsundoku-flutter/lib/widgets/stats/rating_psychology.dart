@@ -102,7 +102,9 @@ class RatingPsychology extends ConsumerWidget {
             width: double.infinity,
             decoration: BoxDecoration(
               border: Border(
-                top: BorderSide(color: Colors.white.withAlpha(10)), // border-white/[0.04]
+                top: BorderSide(
+                  color: Colors.white.withAlpha(10),
+                ), // border-white/[0.04]
               ),
             ),
             padding: const EdgeInsets.only(top: 8), // pt-2
@@ -132,7 +134,9 @@ class RatingPsychology extends ConsumerWidget {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(6), // rounded-md
                           border: Border.all(
-                            color: const Color(0x26F59E0B), // border-amber-500/15
+                            color: const Color(
+                              0x26F59E0B,
+                            ), // border-amber-500/15
                           ),
                           color: const Color(0x0DF59E0B), // bg-amber-500/5
                         ),

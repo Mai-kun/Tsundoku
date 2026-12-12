@@ -66,9 +66,15 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
     return KeyEventResult.handled;
   }
 
-  static final RegExp _filenameExtRe = RegExp(r'\.[a-z0-9]+$', caseSensitive: false);
+  static final RegExp _filenameExtRe = RegExp(
+    r'\.[a-z0-9]+$',
+    caseSensitive: false,
+  );
 
-  Future<void> _upload({required String title, required Uint8List bytes}) async {
+  Future<void> _upload({
+    required String title,
+    required Uint8List bytes,
+  }) async {
     if (_uploading) return;
     setState(() => _uploading = true);
     final t = ref.read(tProvider);
@@ -178,9 +184,8 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
         id: 'view',
         label: t.detail.galleryViewFull,
         icon: 'browser',
-        action: () => ref
-            .read(lightboxProvider.notifier)
-            .openLightbox(entry.originalUrl),
+        action: () =>
+            ref.read(lightboxProvider.notifier).openLightbox(entry.originalUrl),
       ),
       if (ref.read(serverConnectionsProvider).isLocalServer)
         MenuItem(
@@ -298,8 +303,7 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
   }
 
   Future<void> _downloadImage(MediaGalleryItem entry) async {
-    final name = entry.title != null &&
-            _filenameExtRe.hasMatch(entry.title!)
+    final name = entry.title != null && _filenameExtRe.hasMatch(entry.title!)
         ? entry.title!
         : '${entry.title ?? 'screenshot'}.webp';
     final bytes = await ref
@@ -349,8 +353,8 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
         final columns = availableWidth >= 1024
             ? 4
             : availableWidth >= 640
-                ? 3
-                : 2;
+            ? 3
+            : 2;
         const gap = 12.0; // gap-3
         final cardWidth = (availableWidth - gap * (columns - 1)) / columns;
         final cardHeight = cardWidth * 9 / 16; // aspect-video
@@ -491,7 +495,8 @@ class _GalleryCardState extends State<_GalleryCard> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12), // rounded-xl
             border: Border.all(
-                color: Colors.white.withAlpha(15)), // border-white/[0.06]
+              color: Colors.white.withAlpha(15),
+            ), // border-white/[0.06]
             color: Colors.black.withAlpha(51), // bg-black/20
           ),
           clipBehavior: Clip.antiAlias,
@@ -501,9 +506,7 @@ class _GalleryCardState extends State<_GalleryCard> {
               TsundokuImage(
                 imageUrl: entry.thumbUrl,
                 fit: BoxFit.cover,
-                errorWidget: Container(
-                  color: Colors.black.withAlpha(51),
-                ),
+                errorWidget: Container(color: Colors.black.withAlpha(51)),
               ),
               Positioned(
                 top: 8, // top-2
@@ -556,7 +559,9 @@ class _UploadButtonState extends State<_UploadButton> {
         onTap: widget.uploading ? null : widget.onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(
-              horizontal: 10, vertical: 4), // px-2.5 py-1
+            horizontal: 10,
+            vertical: 4,
+          ), // px-2.5 py-1
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8), // rounded-lg
             border: Border.all(
@@ -574,21 +579,25 @@ class _UploadButtonState extends State<_UploadButton> {
                   width: 14,
                   height: 14,
                   child: CircularProgressIndicator(
-                      strokeWidth: 2, color: Color(0xFFCBD5E1)),
+                    strokeWidth: 2,
+                    color: Color(0xFFCBD5E1),
+                  ),
                 )
               else
-                const Icon(LucideIcons.upload,
-                    size: 14, color: Color(0xFFCBD5E1)), // text-slate-300
+                const Icon(
+                  LucideIcons.upload,
+                  size: 14,
+                  color: Color(0xFFCBD5E1),
+                ), // text-slate-300
               const SizedBox(width: 6), // gap-1.5
               Text(
-                widget.uploading
-                    ? widget.uploadingLabel
-                    : widget.uploadLabel,
+                widget.uploading ? widget.uploadingLabel : widget.uploadLabel,
                 style: TextStyle(
                   fontSize: 12, // text-xs
                   fontWeight: FontWeight.w500, // font-medium
                   color: _hovered
-                      ? Colors.white // hover:text-white
+                      ? Colors
+                            .white // hover:text-white
                       : const Color(0xFFCBD5E1), // text-slate-300
                 ),
               ),
@@ -635,7 +644,9 @@ class _DeleteOverlayButtonState extends State<_DeleteOverlayButton> {
         child: AnimatedOpacity(
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeOutCubic,
-          opacity: (widget.cardHovered || _hovered || busy) ? 1.0 : 0.0, // group-hover
+          opacity: (widget.cardHovered || _hovered || busy)
+              ? 1.0
+              : 0.0, // group-hover
           child: Container(
             padding: const EdgeInsets.all(6), // p-1.5
             decoration: BoxDecoration(
@@ -652,7 +663,9 @@ class _DeleteOverlayButtonState extends State<_DeleteOverlayButton> {
                     width: 14,
                     height: 14,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Color(0xFFE2E8F0)),
+                      strokeWidth: 2,
+                      color: Color(0xFFE2E8F0),
+                    ),
                   )
                 : Icon(
                     LucideIcons.trash2,

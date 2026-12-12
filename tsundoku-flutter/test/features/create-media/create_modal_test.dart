@@ -14,19 +14,23 @@ import 'package:tsundoku_flutter/shared/types/models.dart';
 class _StubAdapter implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     return ResponseBody.fromString(
-        jsonEncode(<String, Object?>{
-          'id': 'm1',
-          'type': 'game',
-          'title': 'Elden Ring',
-          'status': 0,
-          'createdAt': '2024-01-01T00:00:00Z',
-        }),
-        200,
-        headers: {Headers.contentTypeHeader: ['application/json']});
+      jsonEncode(<String, Object?>{
+        'id': 'm1',
+        'type': 'game',
+        'title': 'Elden Ring',
+        'status': 0,
+        'createdAt': '2024-01-01T00:00:00Z',
+      }),
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
   }
 
   @override
@@ -53,9 +57,7 @@ Widget _buildTestSubject({
 }) {
   final dio = Dio()..httpClientAdapter = _StubAdapter();
   return ProviderScope(
-    overrides: [
-      apiClientProvider.overrideWithValue(TsundokuApi(dio)),
-    ],
+    overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
     child: MaterialApp(
       theme: buildTsundokuTheme(),
       home: Scaffold(
@@ -102,10 +104,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     final item = _sampleItem();
-    await tester.pumpWidget(_buildTestSubject(
-      isOpen: true,
-      editingItem: item,
-    ));
+    await tester.pumpWidget(_buildTestSubject(isOpen: true, editingItem: item));
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }

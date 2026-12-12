@@ -28,7 +28,8 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
   final TextEditingController _urlController = TextEditingController();
   final TextEditingController _tokenController = TextEditingController();
 
-  final Map<String, ServerPingResult?> _statuses = <String, ServerPingResult?>{};
+  final Map<String, ServerPingResult?> _statuses =
+      <String, ServerPingResult?>{};
   String? _editingProfileId;
   String? _errorMessage;
   bool _isSubmitting = false;
@@ -71,11 +72,13 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
       }
     });
 
-    await Future.wait(profiles.map((profile) async {
-      final result = await ctrl.pingProfile(profile);
-      if (!mounted) return;
-      setState(() => _statuses[profile.id] = result);
-    }));
+    await Future.wait(
+      profiles.map((profile) async {
+        final result = await ctrl.pingProfile(profile);
+        if (!mounted) return;
+        setState(() => _statuses[profile.id] = result);
+      }),
+    );
   }
 
   Future<void> _handleConnectForm() async {
@@ -147,8 +150,9 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
       _errorMessage = null;
     });
 
-    final found =
-        await ref.read(serverConnectionsProvider.notifier).discoverLocalServer();
+    final found = await ref
+        .read(serverConnectionsProvider.notifier)
+        .discoverLocalServer();
 
     if (!mounted) return;
     setState(() => _isDiscovering = false);
@@ -242,7 +246,11 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                       if (widget.onCancel != null)
                         IconButton(
                           onPressed: widget.onCancel,
-                          icon: Icon(LucideIcons.x, size: 18, color: th.textMuted),
+                          icon: Icon(
+                            LucideIcons.x,
+                            size: 18,
+                            color: th.textMuted,
+                          ),
                         ),
                     ],
                   ),
@@ -290,11 +298,13 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                             if (i > 0) const SizedBox(height: 10),
                             _ProfileCard(
                               profile: profiles[i],
-                              isActive: profiles[i].id == connState.activeProfileId,
+                              isActive:
+                                  profiles[i].id == connState.activeProfileId,
                               pingResult: _statuses[profiles[i].id],
                               th: th,
                               disabled: _isSubmitting || _isDiscovering,
-                              onConnect: () => _handleSwitchProfile(profiles[i]),
+                              onConnect: () =>
+                                  _handleSwitchProfile(profiles[i]),
                               onEdit: () => _startEdit(profiles[i]),
                               onDelete: () => ref
                                   .read(serverConnectionsProvider.notifier)
@@ -563,10 +573,7 @@ class _ProfileCard extends ConsumerWidget {
           Container(
             width: 10,
             height: 10,
-            decoration: BoxDecoration(
-              color: dotColor,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -606,11 +613,7 @@ class _ProfileCard extends ConsumerWidget {
                     ),
                     if (profile.apiToken != null &&
                         profile.apiToken!.isNotEmpty)
-                      Icon(
-                        LucideIcons.keyRound,
-                        size: 12,
-                        color: th.textMuted,
-                      ),
+                      Icon(LucideIcons.keyRound, size: 12, color: th.textMuted),
                   ],
                 ),
                 const SizedBox(height: 3),

@@ -19,8 +19,7 @@ void main() {
     expect(ctrl.peek('m1'), 42);
   });
 
-  test('resolve: совпадение снимает override; расхождение ре-базируется',
-      () {
+  test('resolve: совпадение снимает override; расхождение ре-базируется', () {
     ctrl.apply('m1', 42);
     ctrl.resolve('m1', 42);
     expect(ctrl.peek('m1'), isNull, reason: 'сервер догнал — override снят');
@@ -29,8 +28,11 @@ void main() {
     // Пока запрос в полёте пользователь шагнул ещё раз:
     ctrl.apply('m1', 45);
     ctrl.resolve('m1', 42);
-    expect(ctrl.peek('m1'), 45,
-        reason: 'новер шаг сохранился (re-base на новый value)');
+    expect(
+      ctrl.peek('m1'),
+      45,
+      reason: 'новер шаг сохранился (re-base на новый value)',
+    );
   });
 
   test('clear: ошибка запроса убирает оптимистичное значение', () {
@@ -42,11 +44,22 @@ void main() {
   test('TTL 15s: протухшая запись отбрасывается на чтении', () {
     // DateTime.now в fakeAsync не сдвигается — TTL проверяем через applyAt
     // (запись 16s назад) — поведение 1-в-1 с Date.now() в TS.
-    ctrl.applyAt('m1', 3, DateTime.now().subtract(const Duration(milliseconds: 14900)));
+    ctrl.applyAt(
+      'm1',
+      3,
+      DateTime.now().subtract(const Duration(milliseconds: 14900)),
+    );
     expect(ctrl.peek('m1'), 3);
-    ctrl.applyAt('m1', 3, DateTime.now().subtract(const Duration(milliseconds: 15100)));
-    expect(ctrl.peek('m1'), isNull,
-        reason: 'keepalive flush не отчитается — stale override не живёт');
+    ctrl.applyAt(
+      'm1',
+      3,
+      DateTime.now().subtract(const Duration(milliseconds: 15100)),
+    );
+    expect(
+      ctrl.peek('m1'),
+      isNull,
+      reason: 'keepalive flush не отчитается — stale override не живёт',
+    );
   });
 
   test('reconcile: анти-откат входящих данных', () {
@@ -62,18 +75,25 @@ void main() {
 
   test('reconcileListProgress: item с живым override получает шаг', () {
     MediaItem media(String id, int currentPage) => MediaItem.fromJson({
-          'id': id, 'type': 'book', 'title': 'T', 'status': 1,
-          'createdAt': '2026-11-21T00:00:00Z',
-          'currentPage': currentPage, 'totalPages': 300,
-        });
+      'id': id,
+      'type': 'book',
+      'title': 'T',
+      'status': 1,
+      'createdAt': '2026-11-21T00:00:00Z',
+      'currentPage': currentPage,
+      'totalPages': 300,
+    });
 
     final incoming = [media('a', 10), media('b', 20), media('c', 30)];
     ctrl.apply('b', 25);
 
     final reconciled = ctrl.reconcileListProgress(incoming);
     expect(reconciled[0].currentPage, 10);
-    expect(reconciled[1].currentPage, 25,
-        reason: 'живой шаг сохранён на входящем объекте');
+    expect(
+      reconciled[1].currentPage,
+      25,
+      reason: 'живой шаг сохранён на входящем объекте',
+    );
     expect(reconciled[2].currentPage, 30);
     // Сервер догнал по b? Нет (25 != 20) — override жив:
     expect(ctrl.peek('b'), 25);
@@ -81,13 +101,21 @@ void main() {
 
   test('reconcileListProgress: сервер догнал — override снят', () {
     MediaItem media(String id, int currentPage) => MediaItem.fromJson({
-          'id': id, 'type': 'book', 'title': 'T', 'status': 1,
-          'createdAt': '2026-11-21T00:00:00Z', 'currentPage': currentPage,
-        });
+      'id': id,
+      'type': 'book',
+      'title': 'T',
+      'status': 1,
+      'createdAt': '2026-11-21T00:00:00Z',
+      'currentPage': currentPage,
+    });
     ctrl.apply('a', 10);
     final reconciled = ctrl.reconcileListProgress([media('a', 10)]);
     expect(reconciled.single.currentPage, 10);
-    expect(ctrl.peek('a'), isNull,
-        reason: 'override снят: сервер догнал, записи не переживают подтверждение');
+    expect(
+      ctrl.peek('a'),
+      isNull,
+      reason:
+          'override снят: сервер догнал, записи не переживают подтверждение',
+    );
   });
 }

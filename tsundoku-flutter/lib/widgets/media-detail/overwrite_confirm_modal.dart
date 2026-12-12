@@ -71,7 +71,8 @@ class OverwriteConfirmModal extends ConsumerWidget {
             padding: const EdgeInsets.all(20), // p-5
             decoration: const BoxDecoration(
               border: Border(
-                  top: BorderSide(color: Color(0x14FFFFFF))), // /[0.08]
+                top: BorderSide(color: Color(0x14FFFFFF)),
+              ), // /[0.08]
             ),
             child: Column(
               children: [
@@ -138,29 +139,32 @@ class _OverwriteButtonState extends State<_OverwriteButton> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
-      onTap: widget.busy ? null : widget.onTap,
-      child: Container(
-        width: double.infinity, // w-full
-        padding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 10), // px-4 py-2.5
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8), // rounded-lg
-          color: widget.busy
-              ? widget.background.withAlpha(153) // disabled:opacity-60
-              : _hovered
-                  ? th.accentHover // hover:bg-accent-hover
-                  : widget.background,
-        ),
-        child: Text(
-          widget.label,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 14, // text-sm
-            fontWeight: FontWeight.w500, // font-medium
-            color: widget.foreground,
+        onTap: widget.busy ? null : widget.onTap,
+        child: Container(
+          width: double.infinity, // w-full
+          padding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 10,
+          ), // px-4 py-2.5
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8), // rounded-lg
+            color: widget.busy
+                ? widget.background.withAlpha(153) // disabled:opacity-60
+                : _hovered
+                ? th
+                      .accentHover // hover:bg-accent-hover
+                : widget.background,
+          ),
+          child: Text(
+            widget.label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 14, // text-sm
+              fontWeight: FontWeight.w500, // font-medium
+              color: widget.foreground,
+            ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -193,31 +197,33 @@ class _OverwriteFullButtonState extends State<_OverwriteFullButton> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
-      onTap: widget.busy ? null : widget.onTap,
-      child: Container(
-        width: double.infinity,
-        padding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 10), // px-4 py-2.5
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8), // rounded-lg
-          border: Border.all(
-            color: _hovered
-                ? const Color(0x66F87171) // hover:border-rose-400/40
-                : Colors.white.withAlpha(26), // border-white/10
+        onTap: widget.busy ? null : widget.onTap,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 10,
+          ), // px-4 py-2.5
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8), // rounded-lg
+            border: Border.all(
+              color: _hovered
+                  ? const Color(0x66F87171) // hover:border-rose-400/40
+                  : Colors.white.withAlpha(26), // border-white/10
+            ),
+          ),
+          child: Text(
+            widget.label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 14, // text-sm
+              fontWeight: FontWeight.w500, // font-medium
+              color: _hovered
+                  ? const Color(0xFFFECDD3) // hover:text-rose-200
+                  : th.textMuted, // text-muted
+            ),
           ),
         ),
-        child: Text(
-          widget.label,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 14, // text-sm
-            fontWeight: FontWeight.w500, // font-medium
-            color: _hovered
-                ? const Color(0xFFFECDD3) // hover:text-rose-200
-                : th.textMuted, // text-muted
-          ),
-        ),
-      ),
       ),
     );
   }
@@ -252,8 +258,10 @@ class _OverwriteCancelButtonState extends State<_OverwriteCancelButton> {
         onTap: widget.busy ? null : widget.onTap,
         child: Container(
           width: double.infinity,
-          padding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 8), // px-4 py-2
+          padding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 8,
+          ), // px-4 py-2
           child: Center(
             child: Text(
               widget.label,
@@ -262,8 +270,9 @@ class _OverwriteCancelButtonState extends State<_OverwriteCancelButton> {
                 color: widget.busy
                     ? widget.th.textMuted.withAlpha(153) // disabled:opacity-60
                     : _hovered
-                        ? Colors.white // hover:text-white
-                        : widget.th.textMuted, // text-muted
+                    ? Colors
+                          .white // hover:text-white
+                    : widget.th.textMuted, // text-muted
               ),
             ),
           ),

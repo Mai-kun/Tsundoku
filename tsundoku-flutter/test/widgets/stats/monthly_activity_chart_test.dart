@@ -12,19 +12,21 @@ Future<void> pumpChart(WidgetTester tester, {double width = 800}) async {
     MonthlyCompletionItem(monthYear: '2026-03', count: 6),
     MonthlyCompletionItem(monthYear: '2026-04', count: 3),
   ];
-  await tester.pumpWidget(ProviderScope(
-    child: MaterialApp(
-      theme: buildTsundokuTheme(),
-      home: Material(
-        child: Center(
-          child: SizedBox(
-            width: width,
-            child: MonthlyActivityChart(completions: completions),
+  await tester.pumpWidget(
+    ProviderScope(
+      child: MaterialApp(
+        theme: buildTsundokuTheme(),
+        home: Material(
+          child: Center(
+            child: SizedBox(
+              width: width,
+              child: MonthlyActivityChart(completions: completions),
+            ),
           ),
         ),
       ),
     ),
-  ));
+  );
   await tester.pump(const Duration(milliseconds: 50));
 }
 
@@ -59,10 +61,18 @@ void main() {
         .widgetList<Tooltip>(find.byType(Tooltip))
         .map((tp) => tp.message ?? '')
         .toList();
-    expect(messages.any((m) => m.contains('янв. 2026') &&
-        m.contains(': 12 завершено')), isTrue);
-    expect(messages.any((m) => m.contains('мар. 2026') &&
-        m.contains(': 6 завершено')), isTrue);
+    expect(
+      messages.any(
+        (m) => m.contains('янв. 2026') && m.contains(': 12 завершено'),
+      ),
+      isTrue,
+    );
+    expect(
+      messages.any(
+        (m) => m.contains('мар. 2026') && m.contains(': 6 завершено'),
+      ),
+      isTrue,
+    );
     expect(messages.length, 3); // только ненулевые
   });
 
@@ -70,14 +80,16 @@ void main() {
     await pumpChart(tester, width: 200);
     expect(find.byType(SingleChildScrollView), findsOneWidget);
     expect(
-        tester
-            .widget<SingleChildScrollView>(find.byType(SingleChildScrollView))
-            .scrollDirection,
-        Axis.horizontal);
+      tester
+          .widget<SingleChildScrollView>(find.byType(SingleChildScrollView))
+          .scrollDirection,
+      Axis.horizontal,
+    );
   });
 
-  testWidgets('высоты колонок пропорциональны count (FractionallySizedBox)',
-      (tester) async {
+  testWidgets('высоты колонок пропорциональны count (FractionallySizedBox)', (
+    tester,
+  ) async {
     await pumpChart(tester);
     final boxes = tester
         .widgetList<FractionallySizedBox>(find.byType(FractionallySizedBox))

@@ -93,7 +93,9 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
       author: nz(source.author) ?? base.author,
       studio: nz(source.studio) ?? base.studio,
       isbn: nz(source.isbn) ?? base.isbn,
-      covers: (source.covers?.isNotEmpty ?? false) ? source.covers : base.covers,
+      covers: (source.covers?.isNotEmpty ?? false)
+          ? source.covers
+          : base.covers,
       totalCount: source.totalCount ?? base.totalCount,
       chapters: source.chapters ?? base.chapters,
       volumes: source.volumes ?? base.volumes,
@@ -102,11 +104,19 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
       platform: nz(source.platform) ?? base.platform,
       rating: source.rating ?? base.rating,
       ratingVotes: source.ratingVotes ?? base.ratingVotes,
-      ratings: (source.ratings?.isNotEmpty ?? false) ? source.ratings : base.ratings,
-      episodes: (source.episodes?.isNotEmpty ?? false) ? source.episodes : base.episodes,
-      genres: (source.genres?.isNotEmpty ?? false) ? source.genres : base.genres,
+      ratings: (source.ratings?.isNotEmpty ?? false)
+          ? source.ratings
+          : base.ratings,
+      episodes: (source.episodes?.isNotEmpty ?? false)
+          ? source.episodes
+          : base.episodes,
+      genres: (source.genres?.isNotEmpty ?? false)
+          ? source.genres
+          : base.genres,
       tags: (source.tags?.isNotEmpty ?? false) ? source.tags : base.tags,
-      synonyms: (source.synonyms?.isNotEmpty ?? false) ? source.synonyms : base.synonyms,
+      synonyms: (source.synonyms?.isNotEmpty ?? false)
+          ? source.synonyms
+          : base.synonyms,
       isDirectUrl: source.isDirectUrl ?? base.isDirectUrl,
     );
   }
@@ -213,11 +223,13 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
       final key = source.toLowerCase();
       if (seen.contains(key)) continue;
       seen.add(key);
-      list.add(RatingBadge(
-        source: source,
-        score: r.rating > 0 ? r.rating : null,
-        votes: r.votes,
-      ));
+      list.add(
+        RatingBadge(
+          source: source,
+          score: r.rating > 0 ? r.rating : null,
+          votes: r.votes,
+        ),
+      );
     }
 
     // A source with a score but no ratings list still gets a badge.
@@ -225,11 +237,13 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
         media.rating != null &&
         media.rating! > 0 &&
         media.externalSource != null) {
-      list.add(RatingBadge(
-        source: media.externalSource!,
-        score: media.rating,
-        votes: media.ratingVotes,
-      ));
+      list.add(
+        RatingBadge(
+          source: media.externalSource!,
+          score: media.rating,
+          votes: media.ratingVotes,
+        ),
+      );
     }
 
     return list;
@@ -264,9 +278,7 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
       return [
         chapters != null ? '$chapters' : null,
         volumes != null ? t.detail.volumesWithCount(count: volumes) : null,
-      ]
-          .where((v) => v != null && v.isNotEmpty)
-          .join(' · ');
+      ].where((v) => v != null && v.isNotEmpty).join(' · ');
     }
     if (type == 'game') {
       return media.totalCount != null ? '${media.totalCount}' : null;
@@ -309,7 +321,11 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
   }
 
   List<({String label, String value})> _specRows(
-      ExternalMedia media, String type, Translations t, Locale locale) {
+    ExternalMedia media,
+    String type,
+    Translations t,
+    Locale locale,
+  ) {
     final empty = t.detail.previewModal.noData;
     final rows = <({String label, String value})>[];
 
@@ -382,8 +398,11 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
     final isDesktop = MediaQuery.sizeOf(context).width >= _lgBreakpoint;
     final loadingFirst = _loading && _details == null;
 
-    final originalTitle =
-        joinOriginalTitle(media.title, media.originalTitle, media.romajiTitle);
+    final originalTitle = joinOriginalTitle(
+      media.title,
+      media.originalTitle,
+      media.romajiTitle,
+    );
     final synopsisText = media.description?.trim() ?? '';
 
     return TsundokuModal(
@@ -402,14 +421,19 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
               child: Stack(
                 children: [
                   Container(
-                    padding:
-                        const EdgeInsets.fromLTRB(24, 20, 24, 20), // px-6 pt-5 pb-5
+                    padding: const EdgeInsets.fromLTRB(
+                      24,
+                      20,
+                      24,
+                      20,
+                    ), // px-6 pt-5 pb-5
                     child: loadingFirst
                         ? Align(
                             alignment: Alignment.topCenter,
                             child: Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(vertical: 64), // py-16
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 64,
+                              ), // py-16
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -417,8 +441,9 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
                                     width: 16,
                                     height: 16,
                                     child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Color(0xFF94A3B8)), // text-muted
+                                      strokeWidth: 2,
+                                      color: Color(0xFF94A3B8),
+                                    ), // text-muted
                                   ),
                                   const SizedBox(width: 8), // gap-2
                                   Text(
@@ -435,33 +460,54 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
                         : TsundokuSmoothScrollView(
                             child: isDesktop
                                 ? Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       // Constrain the aside width because Row gives non-flex
                                       // children unbounded width.
                                       SizedBox(
                                         width: 256,
-                                        child: _buildAside(media, t, locale, th,
-                                            posterFullWidth: true),
+                                        child: _buildAside(
+                                          media,
+                                          t,
+                                          locale,
+                                          th,
+                                          posterFullWidth: true,
+                                        ),
                                       ),
                                       const SizedBox(width: 24), // lg:gap-6
                                       Expanded(
                                         child: _buildRightColumn(
-                                            media, t, locale, th,
-                                            originalTitle: originalTitle,
-                                            synopsisText: synopsisText),
+                                          media,
+                                          t,
+                                          locale,
+                                          th,
+                                          originalTitle: originalTitle,
+                                          synopsisText: synopsisText,
+                                        ),
                                       ),
                                     ],
                                   )
                                 : Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      _buildAside(media, t, locale, th,
-                                          posterFullWidth: false),
+                                      _buildAside(
+                                        media,
+                                        t,
+                                        locale,
+                                        th,
+                                        posterFullWidth: false,
+                                      ),
                                       const SizedBox(height: 24), // gap-6
-                                      _buildRightColumn(media, t, locale, th,
-                                          originalTitle: originalTitle,
-                                          synopsisText: synopsisText),
+                                      _buildRightColumn(
+                                        media,
+                                        t,
+                                        locale,
+                                        th,
+                                        originalTitle: originalTitle,
+                                        synopsisText: synopsisText,
+                                      ),
                                     ],
                                   ),
                           ),
@@ -486,7 +532,9 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 24, vertical: 16), // px-6 py-4
+                  horizontal: 24,
+                  vertical: 16,
+                ), // px-6 py-4
                 decoration: const BoxDecoration(
                   border: Border(
                     top: BorderSide(color: Color(0x12FFFFFF)), // white/[0.07]
@@ -504,16 +552,19 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
     );
   }
 
-  Widget _buildAside(ExternalMedia media, Translations t, Locale locale,
-      TsundokuTheme th,
-      {required bool posterFullWidth}) {
+  Widget _buildAside(
+    ExternalMedia media,
+    Translations t,
+    Locale locale,
+    TsundokuTheme th, {
+    required bool posterFullWidth,
+  }) {
     final poster = AspectRatio(
       aspectRatio: 2 / 3, // aspect-[2/3]
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12), // rounded-xl
-          border:
-              Border.all(color: Colors.white.withAlpha(15)), // white/[0.06]
+          border: Border.all(color: Colors.white.withAlpha(15)), // white/[0.06]
           color: th.bgSurface, // bg-[var(--color-panel-line)]
           boxShadow: const [
             // shadow-lg: 0 10px 15px -3px rgb(0 0 0/0.1), 0 4px 6px -4px rgb(0 0 0/0.1)
@@ -558,7 +609,8 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
           child: posterFullWidth
               ? poster
               : Center(
-                  child: SizedBox(width: 160, child: poster)), // w-40 mx-auto
+                  child: SizedBox(width: 160, child: poster),
+                ), // w-40 mx-auto
         ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -579,7 +631,8 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
                 color: th.bgSurface, // bg-panel-line
                 borderRadius: BorderRadius.circular(12), // rounded-xl
                 border: Border.all(
-                    color: Colors.white.withAlpha(15)), // white/[0.06]
+                  color: Colors.white.withAlpha(15),
+                ), // white/[0.06]
                 boxShadow: const [
                   // .panel: 0 4px 12px rgb(0 0 0 / 0.35)
                   BoxShadow(
@@ -601,9 +654,13 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
   }
 
   Widget _buildRightColumn(
-      ExternalMedia media, Translations t, Locale locale, TsundokuTheme th,
-      {required String? originalTitle,
-      required String synopsisText}) {
+    ExternalMedia media,
+    Translations t,
+    Locale locale,
+    TsundokuTheme th, {
+    required String? originalTitle,
+    required String synopsisText,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -644,7 +701,9 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  t.detail.previewModal.episodesList(count: media.episodes!.length).toUpperCase(),
+                  t.detail.previewModal
+                      .episodesList(count: media.episodes!.length)
+                      .toUpperCase(),
                   style: TextStyle(
                     fontSize: 12, // text-xs
                     fontWeight: FontWeight.w600, // font-semibold
@@ -654,8 +713,7 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
                 ),
                 const SizedBox(height: 8), // mt-2
                 ConstrainedBox(
-                  constraints:
-                      const BoxConstraints(maxHeight: 224), // max-h-56
+                  constraints: const BoxConstraints(maxHeight: 224), // max-h-56
                   child: Padding(
                     padding: const EdgeInsets.only(right: 4), // pr-1
                     child: TsundokuSmoothScrollView(
@@ -663,22 +721,29 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
                         children: [
                           for (final ep in media.episodes!)
                             Container(
-                              margin:
-                                  const EdgeInsets.only(bottom: 6), // space-y-1.5
+                              margin: const EdgeInsets.only(
+                                bottom: 6,
+                              ), // space-y-1.5
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 6), // px-2.5 py-1.5
+                                horizontal: 10,
+                                vertical: 6,
+                              ), // px-2.5 py-1.5
                               decoration: BoxDecoration(
-                                color: th.bgElevated
-                                    .withAlpha(128), // bg-elevated/50
+                                color: th.bgElevated.withAlpha(
+                                  128,
+                                ), // bg-elevated/50
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Row(
                                 children: [
                                   Text(
-                                    t.mediaDetailUi.episodeNumber(episode: ep.number),
+                                    t.mediaDetailUi.episodeNumber(
+                                      episode: ep.number,
+                                    ),
                                     style: TextStyle(
                                       fontSize: 12, // text-xs
-                                      fontWeight: FontWeight.w500, // font-medium
+                                      fontWeight:
+                                          FontWeight.w500, // font-medium
                                       color: th.textMuted, // text-muted
                                     ),
                                   ),
@@ -687,14 +752,15 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
                                     child: Text(
                                       ep.title.isNotEmpty
                                           ? ep.title
-                                          : t.detail.episodeTitle(episode: ep.number),
+                                          : t.detail.episodeTitle(
+                                              episode: ep.number,
+                                            ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       textAlign: TextAlign.right,
                                       style: TextStyle(
                                         fontSize: 12, // text-xs
-                                        color:
-                                            th.textPrimary, // text-ink
+                                        color: th.textPrimary, // text-ink
                                       ),
                                     ),
                                   ),
@@ -733,7 +799,9 @@ class _SpecRowsList extends StatelessWidget {
             decoration: i > 0
                 ? const BoxDecoration(
                     border: Border(
-                      top: BorderSide(color: Color(0x0DFFFFFF)), // divide-white/5
+                      top: BorderSide(
+                        color: Color(0x0DFFFFFF),
+                      ), // divide-white/5
                     ),
                   )
                 : null,

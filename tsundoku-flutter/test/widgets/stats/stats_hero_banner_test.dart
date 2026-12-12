@@ -7,46 +7,49 @@ import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/widgets/stats/stats_hero_banner.dart';
 
 AdvancedStats _stats() => AdvancedStats.fromJson(<String, dynamic>{
-      'totalTitles': 1234,
-      'completedTitles': 500,
-      'completionRatePercent': 40.5,
-      'totalHours': 2500.4,
-      'totalDays': 104.2,
-      'averageScore': 7.8,
-      'currentStreakDays': 12,
-      'totalPagesRead': 0,
-      'totalChaptersRead': 0,
-      'totalEpisodesWatched': 0,
-      'gameHours': 0.0,
-      'movieHours': 0.0,
-      'seriesHours': 0.0,
-      'animeHours': 0.0,
-      'bookHours': 0.0,
-      'mangaHours': 0.0,
-      'scoreDistribution': <String, dynamic>{},
-      'averageScoreByType': <String, dynamic>{},
-    });
+  'totalTitles': 1234,
+  'completedTitles': 500,
+  'completionRatePercent': 40.5,
+  'totalHours': 2500.4,
+  'totalDays': 104.2,
+  'averageScore': 7.8,
+  'currentStreakDays': 12,
+  'totalPagesRead': 0,
+  'totalChaptersRead': 0,
+  'totalEpisodesWatched': 0,
+  'gameHours': 0.0,
+  'movieHours': 0.0,
+  'seriesHours': 0.0,
+  'animeHours': 0.0,
+  'bookHours': 0.0,
+  'mangaHours': 0.0,
+  'scoreDistribution': <String, dynamic>{},
+  'averageScoreByType': <String, dynamic>{},
+});
 
 void main() {
   Future<void> pumpBanner(WidgetTester tester, {double width = 1000}) async {
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: Center(
-            child: SizedBox(
-              width: width,
-              child: StatsHeroBanner(stats: _stats()),
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: Center(
+              child: SizedBox(
+                width: width,
+                child: StatsHeroBanner(stats: _stats()),
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump(const Duration(milliseconds: 50));
   }
 
-  testWidgets('hero: тайтл с числами (ru-локаль, пробелы), подзаголовок',
-      (tester) async {
+  testWidgets('hero: тайтл с числами (ru-локаль, пробелы), подзаголовок', (
+    tester,
+  ) async {
     await pumpBanner(tester);
     expect(
       find.textContaining('Вы провели 2,500 ч. за 1,234 тайтлами.'),
@@ -101,19 +104,21 @@ void main() {
       'bookHours': 0.0,
       'mangaHours': 0.0,
     });
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: Center(
-            child: SizedBox(
-              width: 1000,
-              child: StatsHeroBanner(stats: stats),
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: Center(
+              child: SizedBox(
+                width: 1000,
+                child: StatsHeroBanner(stats: stats),
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.textContaining('— / 10'), findsOneWidget);
   });

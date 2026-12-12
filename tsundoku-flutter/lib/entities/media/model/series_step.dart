@@ -10,7 +10,10 @@ class SeriesEpisodeStep {
   final String seasonId;
   final int currentEpisode;
 
-  const SeriesEpisodeStep({required this.seasonId, required this.currentEpisode});
+  const SeriesEpisodeStep({
+    required this.seasonId,
+    required this.currentEpisode,
+  });
 
   @override
   bool operator ==(Object other) =>
@@ -64,8 +67,7 @@ List<SeriesEpisodeStep> seriesStepsToTotal(List<TvSeason> seasons, int value) {
 /// still has an episode left; backward leaves the last season that still has
 /// one, so the floor is a flat 0 for the series and not an artificial stop at
 /// every season boundary.
-SeriesEpisodeStep? nextSeriesEpisodeStep(
-    List<TvSeason> seasons, int delta) {
+SeriesEpisodeStep? nextSeriesEpisodeStep(List<TvSeason> seasons, int delta) {
   if (seasons.isEmpty || delta == 0) return null;
 
   final ordered = [...seasons]..sort((a, b) => a.seasonNumber - b.seasonNumber);
@@ -75,7 +77,9 @@ SeriesEpisodeStep? nextSeriesEpisodeStep(
       final current = ordered[i].currentEpisode;
       if (current > 0) {
         return SeriesEpisodeStep(
-            seasonId: ordered[i].id, currentEpisode: current - 1);
+          seasonId: ordered[i].id,
+          currentEpisode: current - 1,
+        );
       }
     }
     return null;
@@ -83,18 +87,19 @@ SeriesEpisodeStep? nextSeriesEpisodeStep(
 
   int total(TvSeason season) => season.totalEpisodes;
   final target = ordered.cast<TvSeason?>().firstWhere(
-        (s) => total(s!) > 0 && s.currentEpisode < total(s),
-        orElse: () => ordered.cast<TvSeason?>().firstWhere(
-              (s) => total(s!) <= 0,
-              orElse: () => null,
-            ),
-      );
+    (s) => total(s!) > 0 && s.currentEpisode < total(s),
+    orElse: () => ordered.cast<TvSeason?>().firstWhere(
+      (s) => total(s!) <= 0,
+      orElse: () => null,
+    ),
+  );
   if (target == null) return null;
 
   final current = target.currentEpisode;
   final next = total(target) > 0
       ? (current + delta > total(target) ? total(target) : current + delta)
       : current + delta;
-  return next == current ? null : SeriesEpisodeStep(
-      seasonId: target.id, currentEpisode: next);
+  return next == current
+      ? null
+      : SeriesEpisodeStep(seasonId: target.id, currentEpisode: next);
 }

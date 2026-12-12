@@ -85,12 +85,14 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
     try {
       MediaDetail? updated;
       for (final url in urls) {
-        updated = await ref.read(apiClientProvider).addCoverByUrl(
-            mediaId,
-            url,
-            source: null,
-            setAsActive: _setAsActive,
-          );
+        updated = await ref
+            .read(apiClientProvider)
+            .addCoverByUrl(
+              mediaId,
+              url,
+              source: null,
+              setAsActive: _setAsActive,
+            );
       }
       if (updated != null) {
         widget.onCoverUrlChange?.call(updated.coverUrl ?? widget.coverUrl);
@@ -180,8 +182,9 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
       _error = null;
     });
     try {
-      final updated =
-          await ref.read(apiClientProvider).selectCover(mediaId, cover.id);
+      final updated = await ref
+          .read(apiClientProvider)
+          .selectCover(mediaId, cover.id);
       widget.onCoverUrlChange?.call(updated.coverUrl ?? widget.coverUrl);
       widget.onCoversChange?.call(updated);
     } catch (err) {
@@ -205,8 +208,9 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
       _error = null;
     });
     try {
-      final updated =
-          await ref.read(apiClientProvider).deleteCover(mediaId, cover.id);
+      final updated = await ref
+          .read(apiClientProvider)
+          .deleteCover(mediaId, cover.id);
       widget.onCoversChange?.call(updated);
     } catch (err) {
       setState(() => _error = err);
@@ -333,7 +337,9 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
                   onTap: _busy || _urlDraftCount == 0 ? null : _addUrls,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 6), // px-3 py-1.5
+                      horizontal: 12,
+                      vertical: 6,
+                    ), // px-3 py-1.5
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(8),
                       color: _busy || _urlDraftCount == 0
@@ -357,7 +363,8 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
                         Text(
                           _urlDraftCount > 1
                               ? t.coversModal.addCoverWithCount(
-                                  count: _urlDraftCount)
+                                  count: _urlDraftCount,
+                                )
                               : t.coversModal.addCover,
                           style: const TextStyle(
                             fontSize: 12, // text-xs
@@ -383,10 +390,14 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
                 child: Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 16), // px-3 py-4
+                    horizontal: 12,
+                    vertical: 16,
+                  ), // px-3 py-4
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.white.withAlpha(26)), // border-white/10
+                    border: Border.all(
+                      color: Colors.white.withAlpha(26),
+                    ), // border-white/10
                   ),
                   child: Column(
                     children: [
@@ -420,32 +431,35 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
               ),
             if (widget.covers.isNotEmpty) ...[
               const SizedBox(height: 12),
-              LayoutBuilder(builder: (context, constraints) {
-                final columns =
-                    constraints.maxWidth >= 640 ? 4 : 3; // sm:grid-cols-4
-                final gap = 8.0; // gap-2
-                final tileWidth =
-                    (constraints.maxWidth - gap * (columns - 1)) / columns;
-                return Wrap(
-                  spacing: gap,
-                  runSpacing: gap,
-                  children: [
-                    for (final cover in widget.covers)
-                      _CoverTile(
-                        cover: cover,
-                        blurred: widget.coverBlurred,
-                        title: widget.title,
-                        active: _isActiveCover(cover),
-                        busy: _busy,
-                        actionId: _actionId,
-                        width: tileWidth,
-                        onSelect: () => _handleSelect(cover),
-                        onDelete: () => _handleDelete(cover),
-                        t: t,
-                      ),
-                  ],
-                );
-              }),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final columns = constraints.maxWidth >= 640
+                      ? 4
+                      : 3; // sm:grid-cols-4
+                  final gap = 8.0; // gap-2
+                  final tileWidth =
+                      (constraints.maxWidth - gap * (columns - 1)) / columns;
+                  return Wrap(
+                    spacing: gap,
+                    runSpacing: gap,
+                    children: [
+                      for (final cover in widget.covers)
+                        _CoverTile(
+                          cover: cover,
+                          blurred: widget.coverBlurred,
+                          title: widget.title,
+                          active: _isActiveCover(cover),
+                          busy: _busy,
+                          actionId: _actionId,
+                          width: tileWidth,
+                          onSelect: () => _handleSelect(cover),
+                          onDelete: () => _handleDelete(cover),
+                          t: t,
+                        ),
+                    ],
+                  );
+                },
+              ),
             ],
           ],
         ],
@@ -511,7 +525,9 @@ class _CoverTile extends StatelessWidget {
                   top: 4,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 4, vertical: 2), // px-1 py-0.5
+                      horizontal: 4,
+                      vertical: 2,
+                    ), // px-1 py-0.5
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(4),
                       color: const Color(0xF2059669), // bg-emerald-600/95
@@ -519,9 +535,11 @@ class _CoverTile extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(LucideIcons.check,
-                            size: 10,
-                            color: Colors.white), // strokeWidth 3 ≈ bold
+                        const Icon(
+                          LucideIcons.check,
+                          size: 10,
+                          color: Colors.white,
+                        ), // strokeWidth 3 ≈ bold
                         const SizedBox(width: 2), // gap-0.5
                         Text(
                           t.coversModal.activeBadge,
@@ -543,7 +561,9 @@ class _CoverTile extends StatelessWidget {
                     onTap: busy ? null : onSelect,
                     child: Container(
                       color: busy && actionId == cover.id
-                          ? Colors.black.withAlpha(102) // group-hover:bg-black/40
+                          ? Colors.black.withAlpha(
+                              102,
+                            ) // group-hover:bg-black/40
                           : Colors.transparent,
                       alignment: Alignment.center,
                       child: busy && actionId == cover.id
@@ -608,7 +628,9 @@ class _CoverDeleteButtonState extends State<_CoverDeleteButton> {
             height: 24,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(6), // rounded-md
-              border: Border.all(color: Colors.white.withAlpha(51)), // border-white/20
+              border: Border.all(
+                color: Colors.white.withAlpha(51),
+              ), // border-white/20
               color: Colors.black.withAlpha(179), // bg-black/70
             ),
             alignment: Alignment.center,

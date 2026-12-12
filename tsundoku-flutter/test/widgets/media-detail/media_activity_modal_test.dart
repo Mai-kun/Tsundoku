@@ -20,9 +20,10 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     seen.add(options);
     return handler(options);
   }
@@ -32,9 +33,13 @@ class StubAdapter implements HttpClientAdapter {
 }
 
 ResponseBody jsonBody(Object? json, [int status = 200]) =>
-    ResponseBody.fromString(jsonEncode(json), status, headers: {
-      Headers.contentTypeHeader: ['application/json'],
-    });
+    ResponseBody.fromString(
+      jsonEncode(json),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
 
 /// Тесты `MediaActivityModal.svelte`: лента событий (иконки/время/дата),
 /// дата-фильтр перезагрузка, optimistic delete с rollback.
@@ -44,25 +49,25 @@ void main() {
   });
 
   List<Map<String, Object?>> eventsJson() => [
-        {
-          'id': 'h1',
-          'mediaId': 'm1',
-          'type': 'StatusChanged',
-          'oldValue': '1',
-          'newValue': '2',
-          'createdAt': '2024-04-06T12:30:00Z',
-          'title': 'Frieren',
-        },
-        {
-          'id': 'h2',
-          'mediaId': 'm1',
-          'type': 'ProgressChanged',
-          'oldValue': null,
-          'newValue': '5',
-          'createdAt': '2024-04-07T18:00:00Z',
-          'title': 'Frieren',
-        },
-      ];
+    {
+      'id': 'h1',
+      'mediaId': 'm1',
+      'type': 'StatusChanged',
+      'oldValue': '1',
+      'newValue': '2',
+      'createdAt': '2024-04-06T12:30:00Z',
+      'title': 'Frieren',
+    },
+    {
+      'id': 'h2',
+      'mediaId': 'm1',
+      'type': 'ProgressChanged',
+      'oldValue': null,
+      'newValue': '5',
+      'createdAt': '2024-04-07T18:00:00Z',
+      'title': 'Frieren',
+    },
+  ];
 
   Future<ProviderContainer> pumpModal(
     WidgetTester tester, {
@@ -89,31 +94,34 @@ void main() {
       overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
     );
     addTearDown(container.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        home: Material(
-          child: Stack(
-            children: [
-              MediaActivityModal(
-                isOpen: isOpen,
-                mediaId: 'm1',
-                title: 'Frieren',
-                onClose: () {},
-              ),
-              const ConfirmModal(),
-            ],
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Material(
+            child: Stack(
+              children: [
+                MediaActivityModal(
+                  isOpen: isOpen,
+                  mediaId: 'm1',
+                  title: 'Frieren',
+                  onClose: () {},
+                ),
+                const ConfirmModal(),
+              ],
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pumpAndSettle();
     return container;
   }
 
-  testWidgets('лента: заголовок, события с временем/датой, delete-кнопки',
-      (tester) async {
+  testWidgets('лента: заголовок, события с временем/датой, delete-кнопки', (
+    tester,
+  ) async {
     await pumpModal(tester);
 
     expect(find.text('История активности'), findsOneWidget);
@@ -130,9 +138,7 @@ void main() {
   testWidgets('пусто: «Нет записей активности»', (tester) async {
     await pumpModal(
       tester,
-      handlers: {
-        '/api/history': (options) => jsonBody([]),
-      },
+      handlers: {'/api/history': (options) => jsonBody([])},
     );
     expect(find.textContaining('Нет записей активности'), findsOneWidget);
   });
@@ -148,13 +154,13 @@ void main() {
     expect(find.textContaining('Повторить'), findsOneWidget);
   });
 
-  testWidgets('optimistic delete: confirm → строка уходит + тост', (tester) async {
+  testWidgets('optimistic delete: confirm → строка уходит + тост', (
+    tester,
+  ) async {
     late ProviderContainer container;
     container = await pumpModal(
       tester,
-      handlers: {
-        '/api/history/h1': (options) => jsonBody(<String, Object?>{}),
-      },
+      handlers: {'/api/history/h1': (options) => jsonBody(<String, Object?>{})},
     );
 
     await tester.tap(find.byIcon(LucideIcons.trash2).first);
@@ -165,7 +171,11 @@ void main() {
 
     // h1 ушла, h2 осталась.
     expect(find.byIcon(LucideIcons.trash2), findsOneWidget);
-    expect(container.read(toastStoreProvider).any((t) =>
-        t.title == 'Запись удалена из истории'), isTrue);
+    expect(
+      container
+          .read(toastStoreProvider)
+          .any((t) => t.title == 'Запись удалена из истории'),
+      isTrue,
+    );
   });
 }

@@ -12,17 +12,19 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  MediaDetail media(String type, List<Map<String, Object?>> cast,
-      {bool? isAnime}) =>
-      MediaDetail.fromJson({
-        'id': 'm1',
-        'type': type,
-        'title': 'X',
-        'status': 1,
-        'createdAt': '2024-01-01T00:00:00Z',
-        'isAnime': isAnime,
-        'cast': cast,
-      });
+  MediaDetail media(
+    String type,
+    List<Map<String, Object?>> cast, {
+    bool? isAnime,
+  }) => MediaDetail.fromJson({
+    'id': 'm1',
+    'type': type,
+    'title': 'X',
+    'status': 1,
+    'createdAt': '2024-01-01T00:00:00Z',
+    'isAnime': isAnime,
+    'cast': cast,
+  });
 
   Future<void> pumpCast(
     WidgetTester tester, {
@@ -44,8 +46,9 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('аниме-сэйю: группировка по voiceActorName, заголовок сэйю',
-      (tester) async {
+  testWidgets('аниме-сэйю: группировка по voiceActorName, заголовок сэйю', (
+    tester,
+  ) async {
     await pumpCast(
       tester,
       media: media('tvshow', [
@@ -76,11 +79,18 @@ void main() {
       tester,
       media: media('manga', [
         {'name': 'Author A', 'character': 'Guts', 'characterRole': 'MAIN'},
-        {'name': 'Author B', 'character': 'Griffith', 'characterRole': 'SUPPORTING'},
+        {
+          'name': 'Author B',
+          'character': 'Griffith',
+          'characterRole': 'SUPPORTING',
+        },
       ]),
     );
 
-    expect(find.textContaining(RegExp('Персонажи', caseSensitive: false)), findsOneWidget);
+    expect(
+      find.textContaining(RegExp('Персонажи', caseSensitive: false)),
+      findsOneWidget,
+    );
     expect(find.text('Guts'), findsOneWidget);
     expect(find.text('Griffith'), findsOneWidget);
     expect(find.text('Главный'), findsOneWidget);
@@ -95,8 +105,9 @@ void main() {
     );
   });
 
-  testWidgets('легаси-плоский: «В главных ролях», actor + роль',
-      (tester) async {
+  testWidgets('легаси-плоский: «В главных ролях», actor + роль', (
+    tester,
+  ) async {
     await pumpCast(
       tester,
       media: media('movie', [
@@ -104,7 +115,10 @@ void main() {
       ]),
     );
 
-    expect(find.textContaining(RegExp('В главных ролях', caseSensitive: false)), findsOneWidget);
+    expect(
+      find.textContaining(RegExp('В главных ролях', caseSensitive: false)),
+      findsOneWidget,
+    );
     expect(find.text('Jane Doe'), findsOneWidget);
     expect(find.text('Detective'), findsOneWidget);
   });
@@ -114,8 +128,9 @@ void main() {
     expect(find.textContaining('В главных ролях'), findsNothing);
   });
 
-  testWidgets('сворачивание secondary: шеврон скрывает supporting',
-      (tester) async {
+  testWidgets('сворачивание secondary: шеврон скрывает supporting', (
+    tester,
+  ) async {
     await pumpCast(
       tester,
       media: media('manga', [
@@ -160,7 +175,8 @@ void main() {
 
         final ordered = [
           for (var index = 0; index < mainCount; index++) 'Main $index',
-          for (var index = 0; index < supportingCount; index++) 'Support $index',
+          for (var index = 0; index < supportingCount; index++)
+            'Support $index',
         ];
         for (final name in ordered) {
           expect(find.text(name), findsOneWidget);

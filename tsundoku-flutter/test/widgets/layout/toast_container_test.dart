@@ -13,21 +13,23 @@ void main() {
   late ProviderContainer container;
 
   Future<void> pumpToasts(WidgetTester tester) async {
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: const MaterialApp(
-        home: Stack(
-          children: [
-            Positioned.fill(
-              child: Align(
-                alignment: Alignment.bottomRight,
-                child: ToastContainer(),
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: Stack(
+            children: [
+              Positioned.fill(
+                child: Align(
+                  alignment: Alignment.bottomRight,
+                  child: ToastContainer(),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
-    ));
+    );
     await tester.pump();
   }
 
@@ -37,11 +39,15 @@ void main() {
   });
 
   testWidgets('тост рендерится: заголовок, тип-бейдж, X', (tester) async {
-    container.read(toastStoreProvider.notifier).show(const ToastOptions(
-          title: 'Ошибка сохранения',
-          description: 'Сервер недоступен',
-          type: ToastType.error,
-        ));
+    container
+        .read(toastStoreProvider.notifier)
+        .show(
+          const ToastOptions(
+            title: 'Ошибка сохранения',
+            description: 'Сервер недоступен',
+            type: ToastType.error,
+          ),
+        );
     await pumpToasts(tester);
 
     expect(find.text('Ошибка сохранения'), findsOneWidget);
@@ -51,10 +57,9 @@ void main() {
 
   testWidgets('X → onClose вызван, тост исчез', (tester) async {
     var closed = false;
-    container.read(toastStoreProvider.notifier).show(const ToastOptions(
-          title: 'Тайтл',
-          description: 'Описание',
-        ));
+    container
+        .read(toastStoreProvider.notifier)
+        .show(const ToastOptions(title: 'Тайтл', description: 'Описание'));
     await pumpToasts(tester);
     await tester.tap(find.byIcon(LucideIcons.x));
     await tester.pump();
@@ -66,23 +71,33 @@ void main() {
 
   testWidgets('onClose колбек вызывается при X', (tester) async {
     var closed = 0;
-    container.read(toastStoreProvider.notifier).show(ToastOptions(
-          title: 'Тайтл',
-          description: 'Описание',
-          onClose: () => closed += 1,
-        ));
+    container
+        .read(toastStoreProvider.notifier)
+        .show(
+          ToastOptions(
+            title: 'Тайтл',
+            description: 'Описание',
+            onClose: () => closed += 1,
+          ),
+        );
     await pumpToasts(tester);
     await tester.tap(find.byIcon(LucideIcons.x));
     await tester.pump();
     expect(closed, 1);
   });
 
-  testWidgets('countdown: авто-dismiss по истечении durationMs', (tester) async {
-    container.read(toastStoreProvider.notifier).show(const ToastOptions(
-          title: 'Быстрый тост',
-          description: '',
-          durationMs: 300,
-        ));
+  testWidgets('countdown: авто-dismiss по истечении durationMs', (
+    tester,
+  ) async {
+    container
+        .read(toastStoreProvider.notifier)
+        .show(
+          const ToastOptions(
+            title: 'Быстрый тост',
+            description: '',
+            durationMs: 300,
+          ),
+        );
     await pumpToasts(tester);
     expect(find.text('Быстрый тост'), findsOneWidget);
 
@@ -91,18 +106,25 @@ void main() {
     expect(find.text('Быстрый тост'), findsNothing);
   });
 
-  testWidgets('hover пауза: тост не исчезает, пока курсор на карточке',
-      (tester) async {
-    container.read(toastStoreProvider.notifier).show(const ToastOptions(
-          title: 'Долгий тост',
-          description: '',
-          durationMs: 400,
-        ));
+  testWidgets('hover пауза: тост не исчезает, пока курсор на карточке', (
+    tester,
+  ) async {
+    container
+        .read(toastStoreProvider.notifier)
+        .show(
+          const ToastOptions(
+            title: 'Долгий тост',
+            description: '',
+            durationMs: 400,
+          ),
+        );
     await pumpToasts(tester);
 
     final center = tester.getCenter(find.text('Долгий тост'));
-    final gesture =
-        await tester.createGesture(kind: PointerDeviceKind.mouse, pointer: 7);
+    final gesture = await tester.createGesture(
+      kind: PointerDeviceKind.mouse,
+      pointer: 7,
+    );
     await gesture.addPointer(location: center);
     addTearDown(gesture.removePointer);
     await gesture.moveTo(center);
@@ -114,12 +136,16 @@ void main() {
 
   testWidgets('undo-кнопка: runAction = dismiss + колбек', (tester) async {
     var undone = 0;
-    container.read(toastStoreProvider.notifier).show(ToastOptions(
-          title: 'Статус изменён',
-          description: '',
-          durationMs: 10000,
-          undo: () => undone += 1,
-        ));
+    container
+        .read(toastStoreProvider.notifier)
+        .show(
+          ToastOptions(
+            title: 'Статус изменён',
+            description: '',
+            durationMs: 10000,
+            undo: () => undone += 1,
+          ),
+        );
     await pumpToasts(tester);
     expect(find.byIcon(LucideIcons.rotateCw), findsOneWidget);
     await tester.tap(find.byIcon(LucideIcons.rotateCw));
@@ -128,17 +154,26 @@ void main() {
     expect(find.text('Статус изменён'), findsNothing);
   });
 
-  testWidgets('actions: keepStatus → Tag-иконка; клик → dismiss + onClick',
-      (tester) async {
+  testWidgets('actions: keepStatus → Tag-иконка; клик → dismiss + onClick', (
+    tester,
+  ) async {
     var kept = 0;
-    container.read(toastStoreProvider.notifier).show(ToastOptions(
-          title: 'Статус обновлён',
-          description: '',
-          durationMs: 10000,
-          actions: [
-            ToastAction(id: 'keepStatus', label: 'Оставить', onClick: () => kept += 1),
-          ],
-        ));
+    container
+        .read(toastStoreProvider.notifier)
+        .show(
+          ToastOptions(
+            title: 'Статус обновлён',
+            description: '',
+            durationMs: 10000,
+            actions: [
+              ToastAction(
+                id: 'keepStatus',
+                label: 'Оставить',
+                onClick: () => kept += 1,
+              ),
+            ],
+          ),
+        );
     await pumpToasts(tester);
     expect(find.byIcon(LucideIcons.tag), findsOneWidget);
     await tester.tap(find.byIcon(LucideIcons.tag));
@@ -149,13 +184,17 @@ void main() {
 
   testWidgets('showOk → OK-кнопка: dismiss без onClose', (tester) async {
     var closed = 0;
-    container.read(toastStoreProvider.notifier).show(ToastOptions(
-          title: 'Готово',
-          description: '',
-          durationMs: 10000,
-          showOk: true,
-          onClose: () => closed += 1,
-        ));
+    container
+        .read(toastStoreProvider.notifier)
+        .show(
+          ToastOptions(
+            title: 'Готово',
+            description: '',
+            durationMs: 10000,
+            showOk: true,
+            onClose: () => closed += 1,
+          ),
+        );
     await pumpToasts(tester);
     expect(find.byIcon(LucideIcons.check), findsOneWidget);
     await tester.tap(find.byIcon(LucideIcons.check));
@@ -283,15 +322,14 @@ void main() {
 
   testWidgets('несколько тостов — стек до 5 (MAX_TOASTS)', (tester) async {
     for (var i = 0; i < 7; i++) {
-      container.read(toastStoreProvider.notifier).show(ToastOptions(
-            title: 'Тост $i',
-            description: '',
-            durationMs: 60000,
-          ));
+      container
+          .read(toastStoreProvider.notifier)
+          .show(
+            ToastOptions(title: 'Тост $i', description: '', durationMs: 60000),
+          );
     }
     await pumpToasts(tester);
     // MAX_TOASTS 5 (логика стора, Фаза 1).
-    expect(
-        find.textContaining('Тост '), findsNWidgets(5));
+    expect(find.textContaining('Тост '), findsNWidgets(5));
   });
 }

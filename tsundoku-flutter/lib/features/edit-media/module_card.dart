@@ -34,51 +34,55 @@ class ModuleCard extends StatelessWidget {
 
     if (flat) {
       // Expand inside a bounded workspace window; size to content in a scroll view.
-      return LayoutBuilder(builder: (context, c) {
-        final bounded = c.maxHeight.isFinite;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-          if (showLabel)
-            Row(
-              children: [
-                IconTheme.merge(
-                  data: IconThemeData(
-                      size: 14, color: th.textMuted), // text-muted
-                  child: icon,
-                ),
-                const SizedBox(width: 6), // gap-1.5
-                Flexible(
-                  child: Text(
-                    title.toUpperCase(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 10, // text-[10px]
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.4, // tracking-[0.14em]
-                      color: th.textMuted,
+      return LayoutBuilder(
+        builder: (context, c) {
+          final bounded = c.maxHeight.isFinite;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (showLabel)
+                Row(
+                  children: [
+                    IconTheme.merge(
+                      data: IconThemeData(
+                        size: 14,
+                        color: th.textMuted,
+                      ), // text-muted
+                      child: icon,
                     ),
-                  ),
-                ),
-                if (count != null && count! > 0) ...[
-                  const SizedBox(width: 4),
-                  Text(
-                    '$count',
-                    style: TextStyle(
-                      fontSize: 10, // text-[10px]
-                      fontWeight: FontWeight.w600,
-                      color: th.textMuted.withAlpha(178), // text-muted/70
+                    const SizedBox(width: 6), // gap-1.5
+                    Flexible(
+                      child: Text(
+                        title.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10, // text-[10px]
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.4, // tracking-[0.14em]
+                          color: th.textMuted,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
-              ],
-            ),
-            if (showLabel) const SizedBox(height: 10), // gap-2.5
-            if (bounded) Expanded(child: child) else child,
-          ],
-        );
-      });
+                    if (count != null && count! > 0) ...[
+                      const SizedBox(width: 4),
+                      Text(
+                        '$count',
+                        style: TextStyle(
+                          fontSize: 10, // text-[10px]
+                          fontWeight: FontWeight.w600,
+                          color: th.textMuted.withAlpha(178), // text-muted/70
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              if (showLabel) const SizedBox(height: 10), // gap-2.5
+              if (bounded) Expanded(child: child) else child,
+            ],
+          );
+        },
+      );
     }
 
     return Container(
@@ -86,7 +90,8 @@ class ModuleCard extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12), // rounded-xl
         border: Border.all(
-            color: Colors.white.withAlpha(15)), // border-white/[0.06]
+          color: Colors.white.withAlpha(15),
+        ), // border-white/[0.06]
         color: const Color(0xFF12151C), // bg-[#12151c]
       ),
       child: Column(
@@ -105,7 +110,9 @@ class ModuleCard extends StatelessWidget {
                 alignment: Alignment.center,
                 child: IconTheme.merge(
                   data: IconThemeData(
-                      size: 15, color: th.accentSoft), // text-accent-soft
+                    size: 15,
+                    color: th.accentSoft,
+                  ), // text-accent-soft
                   child: icon,
                 ),
               ),
@@ -127,7 +134,9 @@ class ModuleCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 2), // px-2 py-0.5
+                    horizontal: 8,
+                    vertical: 2,
+                  ), // px-2 py-0.5
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(999),
                     color: Colors.white.withAlpha(15), // bg-white/[0.06]

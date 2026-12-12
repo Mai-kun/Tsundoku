@@ -17,9 +17,10 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     seen.add(options);
     return handler(options);
   }
@@ -28,8 +29,12 @@ class StubAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-JobProgress job(String id,
-    {String status = 'Running', double progress = 10, String? mediaId}) {
+JobProgress job(
+  String id, {
+  String status = 'Running',
+  double progress = 10,
+  String? mediaId,
+}) {
   return JobProgress.fromJson({
     'jobId': id,
     'mediaId': mediaId,
@@ -42,11 +47,14 @@ JobProgress job(String id,
   });
 }
 
-
 ResponseBody jsonBody(Object? json, [int status = 200]) =>
-    ResponseBody.fromString(jsonEncode(json), status, headers: {
-      Headers.contentTypeHeader: ['application/json'],
-    });
+    ResponseBody.fromString(
+      jsonEncode(json),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
 
 void main() {
   late StubAdapter adapter;
@@ -69,29 +77,43 @@ void main() {
       ..httpClientAdapter = adapter
       ..options.baseUrl = 'http://127.0.0.1:5150';
     api = TsundokuApi(dio);
-    container = ProviderContainer(overrides: [
-      apiClientProvider.overrideWithValue(api),
-    ]);
+    container = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(api)],
+    );
     addTearDown(container.dispose);
     client = container.read(jobsClientProvider.notifier);
     client.attachApi(api);
   });
 
   test('applyJson: добавление и замена событий (full state per event)', () {
-    client.applyJson(jsonEncode({
-      'jobId': 'j1', 'mediaId': 'm1', 'title': 'Sync j1',
-      'progressPercent': 10, 'currentStep': 'Working', 'status': 'Running',
-      'startedAt': '2026-11-21T00:00:00Z', 'errorMessage': null,
-    }));
+    client.applyJson(
+      jsonEncode({
+        'jobId': 'j1',
+        'mediaId': 'm1',
+        'title': 'Sync j1',
+        'progressPercent': 10,
+        'currentStep': 'Working',
+        'status': 'Running',
+        'startedAt': '2026-11-21T00:00:00Z',
+        'errorMessage': null,
+      }),
+    );
     expect(container.read(jobsClientProvider).jobs.length, 1);
     expect(container.read(activeJobsCountProvider), 1);
 
     // Полное состояние события заменяет запись:
-    client.applyJson(jsonEncode({
-      'jobId': 'j1', 'mediaId': 'm1', 'title': 'Sync j1',
-      'progressPercent': 55, 'currentStep': 'Filling', 'status': 'Running',
-      'startedAt': '2026-11-21T00:00:00Z', 'errorMessage': null,
-    }));
+    client.applyJson(
+      jsonEncode({
+        'jobId': 'j1',
+        'mediaId': 'm1',
+        'title': 'Sync j1',
+        'progressPercent': 55,
+        'currentStep': 'Filling',
+        'status': 'Running',
+        'startedAt': '2026-11-21T00:00:00Z',
+        'errorMessage': null,
+      }),
+    );
     final jobs = container.read(jobsClientProvider).jobs;
     expect(jobs.length, 1);
     expect(jobs.single.progressPercent, 55);
@@ -104,52 +126,94 @@ void main() {
   });
 
   test('jobFor: ищет по mediaId', () {
-    client.applyJson(jsonEncode({
-      'jobId': 'j1', 'mediaId': 'm-42', 'title': 'S', 'progressPercent': 1,
-      'currentStep': 'W', 'status': 'Running',
-      'startedAt': '2026-11-21T00:00:00Z', 'errorMessage': null,
-    }));
+    client.applyJson(
+      jsonEncode({
+        'jobId': 'j1',
+        'mediaId': 'm-42',
+        'title': 'S',
+        'progressPercent': 1,
+        'currentStep': 'W',
+        'status': 'Running',
+        'startedAt': '2026-11-21T00:00:00Z',
+        'errorMessage': null,
+      }),
+    );
     expect(client.jobFor('m-42')?.jobId, 'j1');
     expect(client.jobFor('m-other'), isNull);
   });
 
   test('settled: переход Running→Completed вызывает onJobSettled', () {
-    client.applyJson(jsonEncode({
-      'jobId': 'j1', 'mediaId': null, 'title': 'S', 'progressPercent': 10,
-      'currentStep': 'W', 'status': 'Running',
-      'startedAt': '2026-11-21T00:00:00Z', 'errorMessage': null,
-    }));
+    client.applyJson(
+      jsonEncode({
+        'jobId': 'j1',
+        'mediaId': null,
+        'title': 'S',
+        'progressPercent': 10,
+        'currentStep': 'W',
+        'status': 'Running',
+        'startedAt': '2026-11-21T00:00:00Z',
+        'errorMessage': null,
+      }),
+    );
 
     final settledJobs = <JobProgress>[];
     final unsubscribe = client.onJobSettled(settledJobs.add);
 
-    client.applyJson(jsonEncode({
-      'jobId': 'j1', 'mediaId': null, 'title': 'S', 'progressPercent': 100,
-      'currentStep': 'Готово', 'status': 'Completed',
-      'startedAt': '2026-11-21T00:00:00Z', 'errorMessage': null,
-    }));
+    client.applyJson(
+      jsonEncode({
+        'jobId': 'j1',
+        'mediaId': null,
+        'title': 'S',
+        'progressPercent': 100,
+        'currentStep': 'Готово',
+        'status': 'Completed',
+        'startedAt': '2026-11-21T00:00:00Z',
+        'errorMessage': null,
+      }),
+    );
     expect(settledJobs.length, 1);
     expect(settledJobs.single.status, JobStatus.completed);
 
     // Повторный terminal-ивент не дёргает листенер (wasTerminal = true).
-    client.applyJson(jsonEncode({
-      'jobId': 'j1', 'mediaId': null, 'title': 'S', 'progressPercent': 100,
-      'currentStep': 'Готово', 'status': 'Completed',
-      'startedAt': '2026-11-21T00:00:00Z', 'errorMessage': null,
-    }));
+    client.applyJson(
+      jsonEncode({
+        'jobId': 'j1',
+        'mediaId': null,
+        'title': 'S',
+        'progressPercent': 100,
+        'currentStep': 'Готово',
+        'status': 'Completed',
+        'startedAt': '2026-11-21T00:00:00Z',
+        'errorMessage': null,
+      }),
+    );
     expect(settledJobs.length, 1);
 
     unsubscribe();
-    client.applyJson(jsonEncode({
-      'jobId': 'j1', 'mediaId': null, 'title': 'S', 'progressPercent': 10,
-      'currentStep': 'W', 'status': 'Running',
-      'startedAt': '2026-11-21T00:00:00Z', 'errorMessage': null,
-    }));
-    client.applyJson(jsonEncode({
-      'jobId': 'j1', 'mediaId': null, 'title': 'S', 'progressPercent': 100,
-      'currentStep': 'Готово', 'status': 'Failed',
-      'startedAt': '2026-11-21T00:00:00Z', 'errorMessage': 'x',
-    }));
+    client.applyJson(
+      jsonEncode({
+        'jobId': 'j1',
+        'mediaId': null,
+        'title': 'S',
+        'progressPercent': 10,
+        'currentStep': 'W',
+        'status': 'Running',
+        'startedAt': '2026-11-21T00:00:00Z',
+        'errorMessage': null,
+      }),
+    );
+    client.applyJson(
+      jsonEncode({
+        'jobId': 'j1',
+        'mediaId': null,
+        'title': 'S',
+        'progressPercent': 100,
+        'currentStep': 'Готово',
+        'status': 'Failed',
+        'startedAt': '2026-11-21T00:00:00Z',
+        'errorMessage': 'x',
+      }),
+    );
     expect(settledJobs.length, 1, reason: 'после unsubscribe листенер снят');
   });
 
@@ -163,34 +227,62 @@ void main() {
 
     expect(container.read(jobsClientProvider).settledVersion, 0);
 
-    client.applyJson(jsonEncode({
-      'jobId': 'j1', 'mediaId': 'm1', 'title': 'S1', 'progressPercent': 10,
-      'currentStep': 'W', 'status': 'Running',
-      'startedAt': '2026-11-21T00:00:00Z', 'errorMessage': null,
-    }));
-    client.applyJson(jsonEncode({
-      'jobId': 'j2', 'mediaId': 'm2', 'title': 'S2', 'progressPercent': 20,
-      'currentStep': 'W', 'status': 'Running',
-      'startedAt': '2026-11-21T00:00:00Z', 'errorMessage': null,
-    }));
+    client.applyJson(
+      jsonEncode({
+        'jobId': 'j1',
+        'mediaId': 'm1',
+        'title': 'S1',
+        'progressPercent': 10,
+        'currentStep': 'W',
+        'status': 'Running',
+        'startedAt': '2026-11-21T00:00:00Z',
+        'errorMessage': null,
+      }),
+    );
+    client.applyJson(
+      jsonEncode({
+        'jobId': 'j2',
+        'mediaId': 'm2',
+        'title': 'S2',
+        'progressPercent': 20,
+        'currentStep': 'W',
+        'status': 'Running',
+        'startedAt': '2026-11-21T00:00:00Z',
+        'errorMessage': null,
+      }),
+    );
     expect(container.read(jobsClientProvider).settledVersion, 0);
 
     // Завершается первая (вторая ещё активна) -> settledVersion == 1, оба подписчика вызваны.
-    client.applyJson(jsonEncode({
-      'jobId': 'j1', 'mediaId': 'm1', 'title': 'S1', 'progressPercent': 100,
-      'currentStep': 'Готово', 'status': 'Completed',
-      'startedAt': '2026-11-21T00:00:00Z', 'errorMessage': null,
-    }));
+    client.applyJson(
+      jsonEncode({
+        'jobId': 'j1',
+        'mediaId': 'm1',
+        'title': 'S1',
+        'progressPercent': 100,
+        'currentStep': 'Готово',
+        'status': 'Completed',
+        'startedAt': '2026-11-21T00:00:00Z',
+        'errorMessage': null,
+      }),
+    );
     expect(container.read(jobsClientProvider).settledVersion, 1);
     expect(listenerA, ['j1']);
     expect(listenerB, ['j1']);
 
     // Завершается вторая (activeJobs пуст) -> settledVersion == 2.
-    client.applyJson(jsonEncode({
-      'jobId': 'j2', 'mediaId': 'm2', 'title': 'S2', 'progressPercent': 100,
-      'currentStep': 'Готово', 'status': 'Completed',
-      'startedAt': '2026-11-21T00:00:00Z', 'errorMessage': null,
-    }));
+    client.applyJson(
+      jsonEncode({
+        'jobId': 'j2',
+        'mediaId': 'm2',
+        'title': 'S2',
+        'progressPercent': 100,
+        'currentStep': 'Готово',
+        'status': 'Completed',
+        'startedAt': '2026-11-21T00:00:00Z',
+        'errorMessage': null,
+      }),
+    );
     expect(container.read(jobsClientProvider).settledVersion, 2);
     expect(listenerA, ['j1', 'j2']);
     expect(listenerB, ['j1', 'j2']);
@@ -198,11 +290,18 @@ void main() {
 
   test('eviction: terminal job удаляется через 4s (fakeAsync)', () {
     fakeAsync((async) {
-      client.applyJson(jsonEncode({
-        'jobId': 'j1', 'mediaId': null, 'title': 'S', 'progressPercent': 100,
-        'currentStep': 'Готово', 'status': 'Completed',
-        'startedAt': '2026-11-21T00:00:00Z', 'errorMessage': null,
-      }));
+      client.applyJson(
+        jsonEncode({
+          'jobId': 'j1',
+          'mediaId': null,
+          'title': 'S',
+          'progressPercent': 100,
+          'currentStep': 'Готово',
+          'status': 'Completed',
+          'startedAt': '2026-11-21T00:00:00Z',
+          'errorMessage': null,
+        }),
+      );
       expect(container.read(jobsClientProvider).jobs.length, 1);
       async.elapse(const Duration(milliseconds: 3900));
       expect(container.read(jobsClientProvider).jobs.length, 1);
@@ -213,11 +312,18 @@ void main() {
 
   test('safety: активный job без обновлений 70s → Failed (fakeAsync)', () {
     fakeAsync((async) {
-      client.applyJson(jsonEncode({
-        'jobId': 'j1', 'mediaId': null, 'title': 'S', 'progressPercent': 10,
-        'currentStep': 'W', 'status': 'Running',
-        'startedAt': '2026-11-21T00:00:00Z', 'errorMessage': null,
-      }));
+      client.applyJson(
+        jsonEncode({
+          'jobId': 'j1',
+          'mediaId': null,
+          'title': 'S',
+          'progressPercent': 10,
+          'currentStep': 'W',
+          'status': 'Running',
+          'startedAt': '2026-11-21T00:00:00Z',
+          'errorMessage': null,
+        }),
+      );
       async.elapse(const Duration(milliseconds: 69900));
       expect(
         container.read(jobsClientProvider).jobs.single.status,
@@ -233,16 +339,30 @@ void main() {
 
   test('safety таймер отменяется при terminal-событии (fakeAsync)', () {
     fakeAsync((async) {
-      client.applyJson(jsonEncode({
-        'jobId': 'j1', 'mediaId': null, 'title': 'S', 'progressPercent': 10,
-        'currentStep': 'W', 'status': 'Running',
-        'startedAt': '2026-11-21T00:00:00Z', 'errorMessage': null,
-      }));
-      client.applyJson(jsonEncode({
-        'jobId': 'j1', 'mediaId': null, 'title': 'S', 'progressPercent': 100,
-        'currentStep': 'Готово', 'status': 'Completed',
-        'startedAt': '2026-11-21T00:00:00Z', 'errorMessage': null,
-      }));
+      client.applyJson(
+        jsonEncode({
+          'jobId': 'j1',
+          'mediaId': null,
+          'title': 'S',
+          'progressPercent': 10,
+          'currentStep': 'W',
+          'status': 'Running',
+          'startedAt': '2026-11-21T00:00:00Z',
+          'errorMessage': null,
+        }),
+      );
+      client.applyJson(
+        jsonEncode({
+          'jobId': 'j1',
+          'mediaId': null,
+          'title': 'S',
+          'progressPercent': 100,
+          'currentStep': 'Готово',
+          'status': 'Completed',
+          'startedAt': '2026-11-21T00:00:00Z',
+          'errorMessage': null,
+        }),
+      );
       // Прошло больше 70s: safety-таймер снят (не было Failed-события),
       // eviction на 4s уже удалил job из очереди.
       async.elapse(const Duration(seconds: 71));
@@ -256,7 +376,8 @@ void main() {
         return jsonBody([
           {'id': 'pm1', 'title': 'A', 'type': 'manga', 'candidates': []},
           {'id': 'pm2', 'title': 'B', 'type': 'game', 'candidates': []},
-        ], 200);}
+        ], 200);
+      }
       return ResponseBody.fromBytes(<int>[], 200);
     });
     final dio = Dio()
@@ -275,7 +396,9 @@ void main() {
     }
     await client.refreshPendingMatches();
     // ignore: avoid_print
-    print('DIAG state=${container.read(jobsClientProvider).pendingMatches.length} seq-errors swallowed');
+    print(
+      'DIAG state=${container.read(jobsClientProvider).pendingMatches.length} seq-errors swallowed',
+    );
     expect(container.read(pendingMatchesCountProvider), 2);
 
     client.dropPendingMatch('pm1');
@@ -284,45 +407,63 @@ void main() {
     expect(pending.single.id, 'pm2');
   });
 
-  test('Clarification counts franchise suggestions alongside metadata matches', () async {
-    var pending = true;
-    adapter = StubAdapter((options) {
-      if (options.path == '/api/franchises/suggestions') {
-        return jsonBody({
-          'suggestions': [
-            if (pending)
-              {
-                'id': 'group-review',
-                'mediaType': 'book',
-                'memberItemIds': ['book-1', 'book-2'],
-                'memberTitles': ['Volume 1', 'Volume 2'],
-                'matchConfidence': 95,
-                'evidenceSummary': 'Matching series',
-              },
-          ],
-        });
-      }
-      if (options.path == '/api/franchises/suggestions/group-review/dismiss') {
-        pending = false;
-        return ResponseBody.fromBytes([], 204);
-      }
-      if (options.path == '/api/media/pending-matches') {
-        return jsonBody([{'id': 'metadata-review', 'title': 'A', 'type': 'manga', 'candidates': []}]);
-      }
-      return ResponseBody.fromBytes([], 404);
-    });
-    final dio = Dio()
-      ..httpClientAdapter = adapter
-      ..options.baseUrl = 'http://127.0.0.1:5150';
-    client.attachApi(TsundokuApi(dio));
+  test(
+    'Clarification counts franchise suggestions alongside metadata matches',
+    () async {
+      var pending = true;
+      adapter = StubAdapter((options) {
+        if (options.path == '/api/franchises/suggestions') {
+          return jsonBody({
+            'suggestions': [
+              if (pending)
+                {
+                  'id': 'group-review',
+                  'mediaType': 'book',
+                  'memberItemIds': ['book-1', 'book-2'],
+                  'memberTitles': ['Volume 1', 'Volume 2'],
+                  'matchConfidence': 95,
+                  'evidenceSummary': 'Matching series',
+                },
+            ],
+          });
+        }
+        if (options.path ==
+            '/api/franchises/suggestions/group-review/dismiss') {
+          pending = false;
+          return ResponseBody.fromBytes([], 204);
+        }
+        if (options.path == '/api/media/pending-matches') {
+          return jsonBody([
+            {
+              'id': 'metadata-review',
+              'title': 'A',
+              'type': 'manga',
+              'candidates': [],
+            },
+          ]);
+        }
+        return ResponseBody.fromBytes([], 404);
+      });
+      final dio = Dio()
+        ..httpClientAdapter = adapter
+        ..options.baseUrl = 'http://127.0.0.1:5150';
+      client.attachApi(TsundokuApi(dio));
 
-    await client.refreshPendingMatches();
-    expect(container.read(clarificationCountProvider), 2);
-    expect(container.read(jobsClientProvider).franchiseSuggestions.single.memberTitles, ['Volume 1', 'Volume 2']);
-    await client.resolveFranchiseSuggestion('group-review', accept: false);
-    expect(container.read(clarificationCountProvider), 1);
-    expect(container.read(pendingMatchesCountProvider), 1);
-  });
+      await client.refreshPendingMatches();
+      expect(container.read(clarificationCountProvider), 2);
+      expect(
+        container
+            .read(jobsClientProvider)
+            .franchiseSuggestions
+            .single
+            .memberTitles,
+        ['Volume 1', 'Volume 2'],
+      );
+      await client.resolveFranchiseSuggestion('group-review', accept: false);
+      expect(container.read(clarificationCountProvider), 1);
+      expect(container.read(pendingMatchesCountProvider), 1);
+    },
+  );
 
   test('refreshPendingMatches: stale-ответ не перезаписывает свежий', () async {
     var calls = 0;
@@ -332,7 +473,8 @@ void main() {
         final n = calls;
         return jsonBody([
           {'id': 'pm-$n', 'title': 'T$n', 'type': 'manga', 'candidates': []},
-        ], 200);}
+        ], 200);
+      }
       return ResponseBody.fromBytes(<int>[], 200);
     });
     final dio = Dio()
@@ -345,18 +487,65 @@ void main() {
     // (stale guard по sequence).
     final first = client.refreshPendingMatches();
     await client.refreshPendingMatches();
-    expect(container.read(jobsClientProvider).pendingMatches.single.id,
-        'pm-2');
+    expect(container.read(jobsClientProvider).pendingMatches.single.id, 'pm-2');
     await first;
-    expect(container.read(jobsClientProvider).pendingMatches.single.id,
-        'pm-2', reason: 'stale первый ответ (pm-1) не должен выиграть');
+    expect(
+      container.read(jobsClientProvider).pendingMatches.single.id,
+      'pm-2',
+      reason: 'stale первый ответ (pm-1) не должен выиграть',
+    );
   });
 
-  test('syncJobs: локальный активный job без серверного аналога → Completed',
-      () async {
+  test(
+    'syncJobs: локальный активный job без серверного аналога → Completed',
+    () async {
+      adapter = StubAdapter((options) {
+        if (options.path == '/api/jobs') {
+          return jsonBody(<Map<String, dynamic>>[], 200);
+        }
+        return ResponseBody.fromBytes(<int>[], 200);
+      });
+      final dio = Dio()
+        ..httpClientAdapter = adapter
+        ..options.baseUrl = 'http://127.0.0.1:5150';
+      api = TsundokuApi(dio);
+      client.attachApi(api);
+
+      client.applyJson(
+        jsonEncode({
+          'jobId': 'j1',
+          'mediaId': null,
+          'title': 'S',
+          'progressPercent': 40,
+          'currentStep': 'W',
+          'status': 'Running',
+          'startedAt': '2026-11-21T00:00:00Z',
+          'errorMessage': null,
+        }),
+      );
+      await client.syncJobs();
+      final settled = container.read(jobsClientProvider).jobs.single;
+      expect(settled.status, JobStatus.completed);
+      expect(settled.progressPercent, 100);
+      expect(settled.currentStep, 'Готово');
+    },
+  );
+
+  test('syncJobs: рассинхрон статуса/прогресса → серверная версия', () async {
     adapter = StubAdapter((options) {
       if (options.path == '/api/jobs') {
-        return jsonBody(<Map<String, dynamic>>[], 200);
+        return jsonBody([
+          {
+            'jobId': 'j1',
+            'mediaId': null,
+            'title': 'S',
+            'progressPercent': 90,
+            'currentStep': 'Final',
+            'status': 'Running',
+            'startedAt': '2026-11-21T00:00:00Z',
+            'errorMessage': null,
+          },
+        ], 200);
       }
       return ResponseBody.fromBytes(<int>[], 200);
     });
@@ -366,39 +555,18 @@ void main() {
     api = TsundokuApi(dio);
     client.attachApi(api);
 
-    client.applyJson(jsonEncode({
-      'jobId': 'j1', 'mediaId': null, 'title': 'S', 'progressPercent': 40,
-      'currentStep': 'W', 'status': 'Running',
-      'startedAt': '2026-11-21T00:00:00Z', 'errorMessage': null,
-    }));
-    await client.syncJobs();
-    final settled = container.read(jobsClientProvider).jobs.single;
-    expect(settled.status, JobStatus.completed);
-    expect(settled.progressPercent, 100);
-    expect(settled.currentStep, 'Готово');
-  });
-
-  test('syncJobs: рассинхрон статуса/прогресса → серверная версия', () async {
-    adapter = StubAdapter((options) {
-      if (options.path == '/api/jobs') {
-        return jsonBody([
-          {'jobId': 'j1', 'mediaId': null, 'title': 'S',
-           'progressPercent': 90, 'currentStep': 'Final', 'status': 'Running',
-           'startedAt': '2026-11-21T00:00:00Z', 'errorMessage': null},
-        ], 200);}
-      return ResponseBody.fromBytes(<int>[], 200);
-    });
-    final dio = Dio()
-      ..httpClientAdapter = adapter
-      ..options.baseUrl = 'http://127.0.0.1:5150';
-    api = TsundokuApi(dio);
-    client.attachApi(api);
-
-    client.applyJson(jsonEncode({
-      'jobId': 'j1', 'mediaId': null, 'title': 'S', 'progressPercent': 40,
-      'currentStep': 'W', 'status': 'Running',
-      'startedAt': '2026-11-21T00:00:00Z', 'errorMessage': null,
-    }));
+    client.applyJson(
+      jsonEncode({
+        'jobId': 'j1',
+        'mediaId': null,
+        'title': 'S',
+        'progressPercent': 40,
+        'currentStep': 'W',
+        'status': 'Running',
+        'startedAt': '2026-11-21T00:00:00Z',
+        'errorMessage': null,
+      }),
+    );
     await client.syncJobs();
     expect(container.read(jobsClientProvider).jobs.single.progressPercent, 90);
   });
@@ -422,23 +590,25 @@ void main() {
     expect(cancelCalls, 1, reason: 'ошибка проглатывается (console.error)');
   });
 
-  test('openModal/closeModal: стейт модалки + таб (решение #10: без history)',
-      () async {
-    client.openModal(JobsModalTab.review);
-    expect(container.read(jobsClientProvider).isModalOpen, isTrue);
-    expect(container.read(jobsClientProvider).modalTab, JobsModalTab.review);
-    client.closeModal();
-    expect(container.read(jobsClientProvider).isModalOpen, isFalse);
-  });
+  test(
+    'openModal/closeModal: стейт модалки + таб (решение #10: без history)',
+    () async {
+      client.openModal(JobsModalTab.review);
+      expect(container.read(jobsClientProvider).isModalOpen, isTrue);
+      expect(container.read(jobsClientProvider).modalTab, JobsModalTab.review);
+      client.closeModal();
+      expect(container.read(jobsClientProvider).isModalOpen, isFalse);
+    },
+  );
 
-  test('throttle: non-force refresh внутри 5s не ходит в сеть (fakeAsync)',
-      () {
+  test('throttle: non-force refresh внутри 5s не ходит в сеть (fakeAsync)', () {
     fakeAsync((async) {
       var pendingCalls = 0;
       adapter = StubAdapter((options) {
         if (options.path == '/api/media/pending-matches') {
           pendingCalls += 1;
-          return jsonBody(<Map<String, dynamic>>[], 200);}
+          return jsonBody(<Map<String, dynamic>>[], 200);
+        }
         return ResponseBody.fromBytes(<int>[], 200);
       });
       final dio = Dio()
@@ -455,19 +625,35 @@ void main() {
         async.elapse(const Duration(milliseconds: 1));
       }
       // ignore: avoid_print
-      print('DIAG THROTTLE pendingCalls=$pendingCalls seen=${adapter.seen.map((o) => o.method + o.path).toList()}');
-      client.applyJson(jsonEncode({
-        'jobId': 'j1', 'mediaId': null, 'title': 'S', 'progressPercent': 10,
-        'currentStep': 'W', 'status': 'Running',
-        'startedAt': '2026-11-21T00:00:00Z', 'errorMessage': null,
-      }));
+      print(
+        'DIAG THROTTLE pendingCalls=$pendingCalls seen=${adapter.seen.map((o) => o.method + o.path).toList()}',
+      );
+      client.applyJson(
+        jsonEncode({
+          'jobId': 'j1',
+          'mediaId': null,
+          'title': 'S',
+          'progressPercent': 10,
+          'currentStep': 'W',
+          'status': 'Running',
+          'startedAt': '2026-11-21T00:00:00Z',
+          'errorMessage': null,
+        }),
+      );
       // Первое событие → refresh throttle-нут (только что refreshing).
       // Второе событие — сразу же → throttled, в сеть не ходит.
-      client.applyJson(jsonEncode({
-        'jobId': 'j1', 'mediaId': null, 'title': 'S', 'progressPercent': 20,
-        'currentStep': 'W', 'status': 'Running',
-        'startedAt': '2026-11-21T00:00:00Z', 'errorMessage': null,
-      }));
+      client.applyJson(
+        jsonEncode({
+          'jobId': 'j1',
+          'mediaId': null,
+          'title': 'S',
+          'progressPercent': 20,
+          'currentStep': 'W',
+          'status': 'Running',
+          'startedAt': '2026-11-21T00:00:00Z',
+          'errorMessage': null,
+        }),
+      );
       async.flushMicrotasks();
       expect(pendingCalls, 1);
     });
@@ -489,7 +675,7 @@ void main() {
             'type': 'manga',
             'syncStatus': 'NeedsReview',
             'pendingMatches': <dynamic>[],
-          }
+          },
         ], 200);
       }
       return jsonBody(null, 200);
@@ -524,7 +710,7 @@ void main() {
             'status': 'Running',
             'startedAt': '2026-11-21T00:00:00Z',
             'errorMessage': null,
-          }
+          },
         ], 200);
       }
       return jsonBody(<Map<String, dynamic>>[], 200);

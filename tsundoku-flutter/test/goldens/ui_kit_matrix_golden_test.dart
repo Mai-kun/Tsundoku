@@ -58,9 +58,8 @@ void main() {
         locale: combination.locale,
         home: Builder(
           builder: (context) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler: TextScaler.linear(combination.textScale),
-            ),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(combination.textScale)),
             child: Scaffold(
               backgroundColor: tokens.bgCanvas,
               body: Padding(

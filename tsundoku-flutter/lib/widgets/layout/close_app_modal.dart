@@ -21,7 +21,7 @@ class CloseAppModal extends ConsumerStatefulWidget {
   final Future<void> Function() closeWindow;
   final Future<void> Function()? beforeExit;
   final void Function({required String title, required String description})
-      showToast;
+  showToast;
 
   /// True when opened explicitly via the Header power button `[⏻]`:
   /// hides "Remember my choice", shows a hint banner, and performs the
@@ -174,12 +174,15 @@ class _CloseAppModalState extends ConsumerState<CloseAppModal> {
                 if (widget.forcePrompt)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 10),
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0x146366F1), // indigo-500/8
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                          color: const Color(0x336366F1)), // indigo-500/20
+                        color: const Color(0x336366F1),
+                      ), // indigo-500/20
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -336,8 +339,8 @@ class _CloseChoiceCardState extends State<_CloseChoiceCard> {
               color: selected
                   ? widget.selectedBorder
                   : hovered
-                      ? widget.th.borderHover
-                      : Colors.white.withAlpha(26), // border-white/10
+                  ? widget.th.borderHover
+                  : Colors.white.withAlpha(26), // border-white/10
             ),
             boxShadow: selected
                 ? [BoxShadow(color: widget.ringColor, spreadRadius: 1)]
@@ -352,9 +355,7 @@ class _CloseChoiceCardState extends State<_CloseChoiceCard> {
                 height: 16,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: selected
-                      ? widget.radioColor
-                      : Colors.transparent,
+                  color: selected ? widget.radioColor : Colors.transparent,
                   border: Border.all(
                     color: selected
                         ? widget.radioColor
@@ -424,8 +425,10 @@ class _CancelButtonState extends State<_CancelButton> {
       child: GestureDetector(
         onTap: widget.onPressed,
         child: Container(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 8), // px-4 py-2
+          padding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 8,
+          ), // px-4 py-2
           decoration: BoxDecoration(
             color: _hovered ? widget.th.bgHover : Colors.transparent,
             borderRadius: BorderRadius.circular(8), // rounded-lg
@@ -485,7 +488,9 @@ class _ApplyButtonState extends State<_ApplyButton> {
           opacity: disabled ? 0.5 : 1, // disabled:opacity-50
           child: Container(
             padding: const EdgeInsets.symmetric(
-                horizontal: 16, vertical: 8), // px-4 py-2
+              horizontal: 16,
+              vertical: 8,
+            ), // px-4 py-2
             decoration: BoxDecoration(
               color: hovered ? th.accentHover : th.accent, // bg-accent(-hover)
               borderRadius: BorderRadius.circular(8), // rounded-lg

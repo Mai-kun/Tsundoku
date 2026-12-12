@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/shared/ui/context_menu_controller.dart';
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -22,16 +23,27 @@ void closeListPickerViaContainer(ProviderContainer container) {
 class _StubAdapter implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     // Списки пусты: ListPicker-оверлей открывается без контента.
     if (options.path.contains('/api/lists')) {
-      return ResponseBody.fromString(jsonEncode([]), 200,
-          headers: {Headers.contentTypeHeader: ['application/json']});
+      return ResponseBody.fromString(
+        jsonEncode([]),
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
     }
-    return ResponseBody.fromString(jsonEncode(<String, Object?>{}), 200,
-        headers: {Headers.contentTypeHeader: ['application/json']});
+    return ResponseBody.fromString(
+      jsonEncode(<String, Object?>{}),
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
   }
 
   @override
@@ -46,9 +58,9 @@ void main() {
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     dio.httpClientAdapter = _StubAdapter();
     final api = TsundokuApi(dio);
-    container = ProviderContainer(overrides: [
-      apiClientProvider.overrideWithValue(api),
-    ]);
+    container = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(api)],
+    );
     addTearDown(container.dispose);
   });
 
@@ -60,21 +72,28 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        home: AppShell(
-          sidebar: const SizedBox(key: Key('sidebar'), width: 200, height: 40),
-          header: const SizedBox(key: Key('header')),
-          child: const SizedBox(key: Key('content')),
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: AppShell(
+            sidebar: const SizedBox(
+              key: Key('sidebar'),
+              width: 200,
+              height: 40,
+            ),
+            header: const SizedBox(key: Key('header')),
+            child: const SizedBox(key: Key('content')),
+          ),
         ),
       ),
-    ));
+    );
     await tester.pump();
   }
 
-  testWidgets('десктоп: сайдбар 240px слева, header h-14, контент справа',
-      (tester) async {
+  testWidgets('десктоп: сайдбар 240px слева, header h-14, контент справа', (
+    tester,
+  ) async {
     await pumpShell(tester, size: const Size(1440, 900));
     final sidebar = tester.getRect(find.byKey(const Key('appshell-sidebar')));
     expect(sidebar.width, 240);
@@ -96,8 +115,9 @@ void main() {
     expect(header.height, 56);
   });
 
-  testWidgets('ListPicker открывается по activeListPickerMediaId',
-      (tester) async {
+  testWidgets('ListPicker открывается по activeListPickerMediaId', (
+    tester,
+  ) async {
     await pumpShell(tester);
     expect(find.byType(ListPicker), findsNothing);
 

@@ -27,7 +27,11 @@ class ModalGeometry {
     this.stretchColumn = false,
   });
 
-  static ModalGeometry of(ModalSize size, double viewportWidth, double viewportHeight) {
+  static ModalGeometry of(
+    ModalSize size,
+    double viewportWidth,
+    double viewportHeight,
+  ) {
     switch (size) {
       case ModalSize.jobs:
         return ModalGeometry(

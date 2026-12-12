@@ -24,8 +24,7 @@ const Map<String, String> _languageFlags = {
 /// Build a flag from the two regional indicator symbols for a country code.
 String _flagFromCode(String code) {
   if (code.length != 2) return '';
-  return String.fromCharCodes(
-      code.codeUnits.map((c) => 127397 + c));
+  return String.fromCharCodes(code.codeUnits.map((c) => 127397 + c));
 }
 
 class QuickFactsSection extends ConsumerWidget {
@@ -50,12 +49,16 @@ class QuickFactsSection extends ConsumerWidget {
         (media.isAnime ?? false)) {
       typeLabel = t.detail.formatAnime;
     } else {
-      typeLabel =
-          typeWire == 'movie' ? t.detail.formatMovie : t.detail.formatSeries;
+      typeLabel = typeWire == 'movie'
+          ? t.detail.formatMovie
+          : t.detail.formatSeries;
     }
 
     String? statusLabel;
-    final status = media.releaseStatus?.replaceAll('_', ' ').trim().toLowerCase();
+    final status = media.releaseStatus
+        ?.replaceAll('_', ' ')
+        .trim()
+        .toLowerCase();
     if (status != null && status.isNotEmpty) {
       if (status == 'releasing' ||
           status == 'returning series' ||
@@ -145,11 +148,14 @@ class QuickFactsSection extends ConsumerWidget {
             for (final chip in chips)
               Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 12, vertical: 6), // px-3 py-1.5
+                  horizontal: 12,
+                  vertical: 6,
+                ), // px-3 py-1.5
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(8), // rounded-lg
                   border: Border.all(
-                      color: Colors.white.withAlpha(13)), // border-white/5
+                    color: Colors.white.withAlpha(13),
+                  ), // border-white/5
                   color: th.bgSurface.withAlpha(153), // bg-surface/60
                 ),
                 child: Text(

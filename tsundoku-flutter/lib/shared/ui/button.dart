@@ -28,36 +28,47 @@ class ButtonGeometry {
   });
 
   static const ButtonGeometry xs = ButtonGeometry(
-      height: 24,
-      gap: 4,
-      radius: 6,
-      padding: EdgeInsets.symmetric(horizontal: 8),
-      fontSize: 11);
+    height: 24,
+    gap: 4,
+    radius: 6,
+    padding: EdgeInsets.symmetric(horizontal: 8),
+    fontSize: 11,
+  );
   static const ButtonGeometry sm = ButtonGeometry(
-      height: 32,
-      gap: 6,
-      radius: 6,
-      padding: EdgeInsets.symmetric(horizontal: 12),
-      fontSize: 12);
+    height: 32,
+    gap: 6,
+    radius: 6,
+    padding: EdgeInsets.symmetric(horizontal: 12),
+    fontSize: 12,
+  );
   static const ButtonGeometry md = ButtonGeometry(
-      height: 36,
-      gap: 8,
-      radius: 8,
-      padding: EdgeInsets.symmetric(horizontal: 14),
-      fontSize: 14);
+    height: 36,
+    gap: 8,
+    radius: 8,
+    padding: EdgeInsets.symmetric(horizontal: 14),
+    fontSize: 14,
+  );
   static const ButtonGeometry lg = ButtonGeometry(
-      height: 40,
-      gap: 8,
-      radius: 8,
-      padding: EdgeInsets.symmetric(horizontal: 16),
-      fontSize: 14);
+    height: 40,
+    gap: 8,
+    radius: 8,
+    padding: EdgeInsets.symmetric(horizontal: 16),
+    fontSize: 14,
+  );
   static const ButtonGeometry icon = ButtonGeometry(
-      height: 36, gap: 0, radius: 8, padding: EdgeInsets.zero, fontSize: 14);
+    height: 36,
+    gap: 0,
+    radius: 8,
+    padding: EdgeInsets.zero,
+    fontSize: 14,
+  );
 }
 
 /// Background and foreground for each variant. Hover is handled in build.
 ({Color background, Color text}) _variantColors(
-    ButtonVariant variant, TsundokuTheme th) {
+  ButtonVariant variant,
+  TsundokuTheme th,
+) {
   switch (variant) {
     case ButtonVariant.primary:
       return (background: th.accent, text: const Color(0xFFFFFFFF));
@@ -77,8 +88,10 @@ class TsundokuButton extends StatefulWidget {
   final ButtonVariant variant;
   final ButtonSize size;
   final bool loading;
+
   /// Collapse to a square (w = h of the chosen size) for icon-only buttons.
   final bool iconOnly;
+
   /// 0..1 hold-to-confirm fill (holdToDelete controller); null hides it.
   final double? holdProgress;
   final bool disabled;
@@ -139,25 +152,27 @@ class _TsundokuButtonState extends State<TsundokuButton> {
           }
         : background;
 
-    final Color effectiveText = activeHover && widget.variant == ButtonVariant.ghost
+    final Color effectiveText =
+        activeHover && widget.variant == ButtonVariant.ghost
         ? th.textPrimary
         : text;
 
     final BorderSide borderSide = switch (widget.variant) {
       ButtonVariant.secondary => BorderSide(
-          color: activeHover ? th.borderStrong : th.borderSubtle,
-        ),
+        color: activeHover ? th.borderStrong : th.borderSubtle,
+      ),
       ButtonVariant.outline => BorderSide(
-          color: activeHover ? th.accent.withValues(alpha: 0.6) : th.borderStrong,
-        ),
+        color: activeHover ? th.accent.withValues(alpha: 0.6) : th.borderStrong,
+      ),
       _ => BorderSide.none,
     };
 
     final Widget label = DefaultTextStyle.merge(
       style: TextStyle(
-          fontSize: geometry.fontSize,
-          fontWeight: FontWeight.w500,
-          color: effectiveText),
+        fontSize: geometry.fontSize,
+        fontWeight: FontWeight.w500,
+        color: effectiveText,
+      ),
       child: IconTheme.merge(
         data: IconThemeData(color: effectiveText),
         child: widget.child,
@@ -177,9 +192,12 @@ class _TsundokuButtonState extends State<TsundokuButton> {
                   width: 16,
                   height: 16,
                   child: CircularProgressIndicator(
-                      strokeWidth: 2, color: effectiveText), // LoaderCircle size-4
+                    strokeWidth: 2,
+                    color: effectiveText,
+                  ), // LoaderCircle size-4
                 ),
-                if (widget.size != ButtonSize.icon) SizedBox(width: geometry.gap),
+                if (widget.size != ButtonSize.icon)
+                  SizedBox(width: geometry.gap),
                 if (widget.size != ButtonSize.icon) label,
               ],
             )
@@ -197,8 +215,9 @@ class _TsundokuButtonState extends State<TsundokuButton> {
           side: borderSide,
         ),
         child: InkWell(
-          mouseCursor:
-              enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+          mouseCursor: enabled
+              ? SystemMouseCursors.click
+              : SystemMouseCursors.basic,
           canRequestFocus: false,
           onTap: enabled ? widget.onPressed : null,
           onTapDown: enabled ? (_) => _setPressed(true) : null,
@@ -231,7 +250,9 @@ class _TsundokuButtonState extends State<TsundokuButton> {
     );
 
     return AnimatedOpacity(
-      opacity: widget.disabled || widget.loading ? 0.5 : 1.0, // disabled:opacity-50
+      opacity: widget.disabled || widget.loading
+          ? 0.5
+          : 1.0, // disabled:opacity-50
       duration: const Duration(milliseconds: 140),
       curve: Curves.easeOutCubic,
       child: AnimatedScale(
@@ -251,8 +272,7 @@ class _TsundokuButtonState extends State<TsundokuButton> {
                       curve: Curves.easeOutCubic,
                       alignment: Alignment.centerLeft, // origin-left
                       widthFactor: widget.holdProgress!.clamp(0.0, 1.0),
-                      child: Container(
-                          color: th.danger.withValues(alpha: 0.3)),
+                      child: Container(color: th.danger.withValues(alpha: 0.3)),
                     ),
                   ),
                 ),

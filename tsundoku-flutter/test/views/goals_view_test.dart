@@ -60,11 +60,8 @@ class _StubGoalsViewApi extends TsundokuApi {
   final Future<void> Function(String id)? onDeleteGoal;
   final Future<GoalDto> Function(CreateGoalPayload payload)? onCreateGoal;
 
-  _StubGoalsViewApi({
-    this.onGetGoals,
-    this.onDeleteGoal,
-    this.onCreateGoal,
-  }) : super(Dio());
+  _StubGoalsViewApi({this.onGetGoals, this.onDeleteGoal, this.onCreateGoal})
+    : super(Dio());
 
   @override
   Future<List<GoalDto>> getGoals([int? year]) {
@@ -156,12 +153,15 @@ void main() {
 
     await pumpGoalsView(tester, api: api);
 
-    expect(find.text('На этот год целей пока нет — создайте первую!'),
-        findsOneWidget);
+    expect(
+      find.text('На этот год целей пока нет — создайте первую!'),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('успешный список целей: кольцо, процент, карточки целей',
-      (tester) async {
+  testWidgets('успешный список целей: кольцо, процент, карточки целей', (
+    tester,
+  ) async {
     final api = _StubGoalsViewApi();
 
     await pumpGoalsView(tester, api: api);
@@ -176,8 +176,9 @@ void main() {
     expect(find.text('Пройти 10 игр'), findsOneWidget);
   });
 
-  testWidgets('переключение года запрашивает цели за выбранный год',
-      (tester) async {
+  testWidgets('переключение года запрашивает цели за выбранный год', (
+    tester,
+  ) async {
     int? requestedYear;
     final api = _StubGoalsViewApi(
       onGetGoals: (year) async {
@@ -197,38 +198,41 @@ void main() {
     expect(requestedYear, nextYear);
   });
 
-  testWidgets('удаление цели вызывает подтверждение ConfirmModal и deleteGoal',
-      (tester) async {
-    String? deletedId;
-    final api = _StubGoalsViewApi(
-      onDeleteGoal: (id) async {
-        deletedId = id;
-      },
-    );
+  testWidgets(
+    'удаление цели вызывает подтверждение ConfirmModal и deleteGoal',
+    (tester) async {
+      String? deletedId;
+      final api = _StubGoalsViewApi(
+        onDeleteGoal: (id) async {
+          deletedId = id;
+        },
+      );
 
-    await pumpGoalsView(tester, api: api);
+      await pumpGoalsView(tester, api: api);
 
-    // Тапаем по кнопке удаления карточки
-    final deleteButtons = find.byTooltip('Удалить цель');
-    expect(deleteButtons, findsWidgets);
+      // Тапаем по кнопке удаления карточки
+      final deleteButtons = find.byTooltip('Удалить цель');
+      expect(deleteButtons, findsWidgets);
 
-    await tester.tap(deleteButtons.first);
-    await tester.pumpAndSettle();
+      await tester.tap(deleteButtons.first);
+      await tester.pumpAndSettle();
 
-    // ConfirmModal открыт
-    expect(find.textContaining('Удалить цель'), findsWidgets);
-    expect(find.text('Удалить'), findsOneWidget);
+      // ConfirmModal открыт
+      expect(find.textContaining('Удалить цель'), findsWidgets);
+      expect(find.text('Удалить'), findsOneWidget);
 
-    // Подтверждаем удаление
-    await tester.tap(find.text('Удалить'));
-    await tester.pumpAndSettle();
+      // Подтверждаем удаление
+      await tester.tap(find.text('Удалить'));
+      await tester.pumpAndSettle();
 
-    expect(deletedId, 'g1');
-    expect(find.text('Прочитать 15 книг'), findsNothing);
-  });
+      expect(deletedId, 'g1');
+      expect(find.text('Прочитать 15 книг'), findsNothing);
+    },
+  );
 
-  testWidgets('открытие CreateGoalModal и добавление новой цели',
-      (tester) async {
+  testWidgets('открытие CreateGoalModal и добавление новой цели', (
+    tester,
+  ) async {
     bool mediaChanged = false;
     CreateGoalPayload? createdPayload;
     final api = _StubGoalsViewApi(
@@ -260,21 +264,26 @@ void main() {
     expect(createdPayload, isNotNull);
   });
 
-  testWidgets('кольцо сводки считает суммарный прогресс шагов: 2/4+2/5+2/4+10/12 = 64%',
-      (tester) async {
-    final goals = [
-      _makeGoal(id: 'g1', title: 'Аниме', targetCount: 4, currentCount: 2),
-      _makeGoal(id: 'g2', title: 'Книги', targetCount: 5, currentCount: 2),
-      _makeGoal(id: 'g3', title: 'Игры', targetCount: 4, currentCount: 2),
-      _makeGoal(id: 'g4', title: 'Фильмы', targetCount: 12, currentCount: 10),
-    ];
-    final api = _StubGoalsViewApi(onGetGoals: (_) => Future.value(goals));
+  testWidgets(
+    'кольцо сводки считает суммарный прогресс шагов: 2/4+2/5+2/4+10/12 = 64%',
+    (tester) async {
+      final goals = [
+        _makeGoal(id: 'g1', title: 'Аниме', targetCount: 4, currentCount: 2),
+        _makeGoal(id: 'g2', title: 'Книги', targetCount: 5, currentCount: 2),
+        _makeGoal(id: 'g3', title: 'Игры', targetCount: 4, currentCount: 2),
+        _makeGoal(id: 'g4', title: 'Фильмы', targetCount: 12, currentCount: 10),
+      ];
+      final api = _StubGoalsViewApi(onGetGoals: (_) => Future.value(goals));
 
-    await pumpGoalsView(tester, api: api);
+      await pumpGoalsView(tester, api: api);
 
-    expect(find.text('64%'), findsOneWidget);
-    expect(find.text('Выполнено 0 из 4 целей'), findsOneWidget);
-    expect(find.text('Всего шагов: 16 из 25 (64%)'), findsOneWidget);
-    expect(find.text('Завершайте тайтлы — прогресс обновится сам'), findsNothing);
-  });
+      expect(find.text('64%'), findsOneWidget);
+      expect(find.text('Выполнено 0 из 4 целей'), findsOneWidget);
+      expect(find.text('Всего шагов: 16 из 25 (64%)'), findsOneWidget);
+      expect(
+        find.text('Завершайте тайтлы — прогресс обновится сам'),
+        findsNothing,
+      );
+    },
+  );
 }

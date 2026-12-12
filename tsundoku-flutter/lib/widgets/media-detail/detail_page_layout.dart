@@ -32,7 +32,8 @@ class DetailPageLayout extends StatelessWidget {
         padding.right,
         TsundokuPalette.scrollbarContentInset,
       );
-      if (sidebar == null || constraints.maxWidth - padding.left - rightInset < 1024) {
+      if (sidebar == null ||
+          constraints.maxWidth - padding.left - rightInset < 1024) {
         return TsundokuSmoothScrollView(
           controller: contentScrollController,
           padding: padding.copyWith(right: rightInset),
@@ -54,7 +55,10 @@ class DetailPageLayout extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(padding: EdgeInsets.only(right: rightInset), child: header),
+            Padding(
+              padding: EdgeInsets.only(right: rightInset),
+              child: header,
+            ),
             const SizedBox(height: 20),
             Expanded(
               child: Row(

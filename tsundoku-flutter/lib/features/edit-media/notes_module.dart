@@ -67,40 +67,44 @@ class _NotesModuleState extends ConsumerState<NotesModule> {
       count: null,
       icon: const Icon(LucideIcons.fileText, size: 15),
       // Fill bounded workspace windows and use a fixed minimum height in scroll views.
-      child: LayoutBuilder(builder: (context, c) {
-        final stretch = widget.flat && c.maxHeight.isFinite;
-        return Container(
-          height: stretch ? double.infinity : null,
-          constraints:
-              stretch ? null : const BoxConstraints(minHeight: 120),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8), // rounded-lg
-            border: Border.all(
-                color: Colors.white.withAlpha(26)), // border-white/10
-            color: th.bgSurface, // bg-field
-          ),
-          child: TextField(
-            controller: _controller,
-            onChanged: (value) => widget.onNotesChange?.call(value),
-            expands: stretch,
-            maxLines: stretch ? null : 5,
-            minLines: stretch ? null : 5,
-            keyboardType: TextInputType.multiline,
-            style: TextStyle(
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final stretch = widget.flat && c.maxHeight.isFinite;
+          return Container(
+            height: stretch ? double.infinity : null,
+            constraints: stretch ? null : const BoxConstraints(minHeight: 120),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8), // rounded-lg
+              border: Border.all(
+                color: Colors.white.withAlpha(26),
+              ), // border-white/10
+              color: th.bgSurface, // bg-field
+            ),
+            child: TextField(
+              controller: _controller,
+              onChanged: (value) => widget.onNotesChange?.call(value),
+              expands: stretch,
+              maxLines: stretch ? null : 5,
+              minLines: stretch ? null : 5,
+              keyboardType: TextInputType.multiline,
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w400,
-                color: th.textPrimary), // text-sm font-normal
-            decoration: InputDecoration(
-              contentPadding: const EdgeInsets.all(12), // p-3
-              border: InputBorder.none,
-              hintText: t.createModal.placeholders.notes,
-              hintStyle:
-                  TextStyle(color: th.textMuted), // placeholder:text-muted
-              isDense: true,
+                color: th.textPrimary,
+              ), // text-sm font-normal
+              decoration: InputDecoration(
+                contentPadding: const EdgeInsets.all(12), // p-3
+                border: InputBorder.none,
+                hintText: t.createModal.placeholders.notes,
+                hintStyle: TextStyle(
+                  color: th.textMuted,
+                ), // placeholder:text-muted
+                isDense: true,
+              ),
             ),
-          ),
-        );
-      }),
+          );
+        },
+      ),
     );
   }
 }

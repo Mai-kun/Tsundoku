@@ -25,6 +25,7 @@ class AppExit {
   Future<void> exitApp({
     required Future<void> Function() closeWindow,
     required void Function(StoppedScreenText text) showStoppedScreen,
+
     /// Show the stopped screen after 400 milliseconds only if the window did
     /// not close.
     bool Function()? isWindowClosed,
@@ -44,10 +45,12 @@ class AppExit {
       final closed = isWindowClosed?.call() ?? false;
       if (!closed) {
         final dict = translationsFor(locale);
-        showStoppedScreen(StoppedScreenText(
-          title: dict.closeAppModal.stoppedTitle,
-          description: dict.closeAppModal.stoppedDescription,
-        ));
+        showStoppedScreen(
+          StoppedScreenText(
+            title: dict.closeAppModal.stoppedTitle,
+            description: dict.closeAppModal.stoppedDescription,
+          ),
+        );
       }
     });
   }
@@ -55,7 +58,7 @@ class AppExit {
   void closeToTray({
     required Future<void> Function() closeWindow,
     required void Function({required String title, required String description})
-        showToast,
+    showToast,
     bool Function()? isWindowClosed,
     Locale locale = Locale.ru,
   }) {

@@ -9,10 +9,7 @@ import 'package:tsundoku_flutter/widgets/stats/taste-profile/genre_label.dart';
 class GenreParadoxCard extends ConsumerWidget {
   final List<GenreCompletionStat> paradox;
 
-  const GenreParadoxCard({
-    super.key,
-    required this.paradox,
-  });
+  const GenreParadoxCard({super.key, required this.paradox});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -20,8 +17,9 @@ class GenreParadoxCard extends ConsumerWidget {
     final locale = ref.watch(i18nProvider);
     final theme =
         Theme.of(context).extension<TsundokuTheme>() ?? TsundokuTheme.obsidian;
-    final filteredParadox =
-        paradox.where((s) => !isMediaTypeGenre(s.genre)).toList();
+    final filteredParadox = paradox
+        .where((s) => !isMediaTypeGenre(s.genre))
+        .toList();
 
     return Container(
       decoration: BoxDecoration(
@@ -148,10 +146,7 @@ class _GenreParadoxRow extends StatelessWidget {
   final GenreCompletionStat stat;
   final String label;
 
-  const _GenreParadoxRow({
-    required this.stat,
-    required this.label,
-  });
+  const _GenreParadoxRow({required this.stat, required this.label});
 
   static String _formatNum(num val) {
     return val % 1 == 0 ? val.toInt().toString() : val.toStringAsFixed(1);

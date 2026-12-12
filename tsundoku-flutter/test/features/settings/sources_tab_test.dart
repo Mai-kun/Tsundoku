@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,7 +31,13 @@ class _CapturingAdapter implements HttpClientAdapter {
     }
 
     if (path.contains('/api/settings/offline-databases/reindex')) {
-      return ResponseBody.fromString('', 200, headers: {Headers.contentTypeHeader: ['application/json']});
+      return ResponseBody.fromString(
+        '',
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
     }
 
     if (path.contains('/api/settings/offline-databases')) {
@@ -63,35 +70,41 @@ class _CapturingAdapter implements HttpClientAdapter {
           ],
         }),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
 
     if (path.contains('/api/settings/offline-mode')) {
       if (options.method == 'PUT') {
-        final body = options.data is Map ? options.data as Map : jsonDecode(options.data.toString()) as Map;
+        final body = options.data is Map
+            ? options.data as Map
+            : jsonDecode(options.data.toString()) as Map;
         return ResponseBody.fromString(
           jsonEncode({'offlineMode': body['offlineMode'] == true}),
           200,
-          headers: {Headers.contentTypeHeader: ['application/json']},
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
         );
       }
       return ResponseBody.fromString(
         jsonEncode({'offlineMode': false, 'hasDatabases': hasOfflineDatabases}),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
 
     if (path.contains('/api/settings/proxy/test')) {
       return ResponseBody.fromString(
-        jsonEncode({
-          'success': true,
-          'latencyMs': 85,
-          'message': 'OK',
-        }),
+        jsonEncode({'success': true, 'latencyMs': 85, 'message': 'OK'}),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
 
@@ -101,10 +114,15 @@ class _CapturingAdapter implements HttpClientAdapter {
         jsonEncode({
           'success': true,
           'isProxied': body['proxied'],
-          'proxiedSources': ['shikimori', if (body['proxied'] == true) 'anilist'],
+          'proxiedSources': [
+            'shikimori',
+            if (body['proxied'] == true) 'anilist',
+          ],
         }),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
 
@@ -120,7 +138,9 @@ class _CapturingAdapter implements HttpClientAdapter {
             'proxiedSources': data['proxiedSources'] ?? [],
           }),
           200,
-          headers: {Headers.contentTypeHeader: ['application/json']},
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
         );
       }
       return ResponseBody.fromString(
@@ -133,34 +153,40 @@ class _CapturingAdapter implements HttpClientAdapter {
           'proxiedSources': ['shikimori'],
         }),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
 
     if (path.contains('/api/settings/sources/') && path.contains('/test')) {
       return ResponseBody.fromString(
-        jsonEncode({
-          'success': true,
-          'latencyMs': 45,
-          'message': 'Connected',
-        }),
+        jsonEncode({'success': true, 'latencyMs': 45, 'message': 'Connected'}),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
 
     if (path.contains('/api/settings/sources/') && path.contains('/toggle')) {
       if (pendingSourceToggle case final response?) return response.future;
-      final body = options.data is Map ? options.data as Map : jsonDecode(options.data.toString()) as Map;
+      final body = options.data is Map
+          ? options.data as Map
+          : jsonDecode(options.data.toString()) as Map;
       return ResponseBody.fromString(
         jsonEncode({'success': true, 'isEnabled': body['enabled'] ?? true}),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
 
     if (path.contains('/api/settings/sources/') && path.contains('/key')) {
-      final body = options.data is Map ? options.data as Map : jsonDecode(options.data.toString()) as Map;
+      final body = options.data is Map
+          ? options.data as Map
+          : jsonDecode(options.data.toString()) as Map;
       final key = body['apiKey'] as String? ?? '';
       return ResponseBody.fromString(
         jsonEncode({
@@ -169,7 +195,9 @@ class _CapturingAdapter implements HttpClientAdapter {
           'maskedKey': key.isNotEmpty ? 'sk_live_****' : null,
         }),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
 
@@ -247,11 +275,19 @@ class _CapturingAdapter implements HttpClientAdapter {
           },
         ]),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
 
-    return ResponseBody.fromString('{}', 200, headers: {Headers.contentTypeHeader: ['application/json']});
+    return ResponseBody.fromString(
+      '{}',
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
   }
 
   @override
@@ -282,7 +318,8 @@ Widget _buildSubject({
   return ProviderScope(
     overrides: [
       apiClientProvider.overrideWithValue(TsundokuApi(dio)),
-      if (localServer) serverConnectionsProvider.overrideWith(_LocalConnection.new),
+      if (localServer)
+        serverConnectionsProvider.overrideWith(_LocalConnection.new),
     ],
     child: MaterialApp(
       theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
@@ -294,204 +331,306 @@ Widget _buildSubject({
 }
 
 void main() {
-  testWidgets('browser session detection leaves provider cards usable while pending', (tester) async {
-    final response = Completer<ResponseBody>();
-    final adapter = _CapturingAdapter()
-      ..includeBrowserSession = true
-      ..pending['POST /api/settings/sources/mangalib/detect-token'] = response;
-    await tester.binding.setSurfaceSize(const Size(1440, 2400));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(_buildSubject(
-      adapter: adapter,
-      section: SourcesTabSection.providers,
-      localServer: true,
-    ));
-    for (var i = 0; i < 3; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
+  testWidgets(
+    'browser session detection leaves provider cards usable while pending',
+    (tester) async {
+      final response = Completer<ResponseBody>();
+      final adapter = _CapturingAdapter()
+        ..includeBrowserSession = true
+        ..pending['POST /api/settings/sources/mangalib/detect-token'] =
+            response;
+      await tester.binding.setSurfaceSize(const Size(1440, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        _buildSubject(
+          adapter: adapter,
+          section: SourcesTabSection.providers,
+          localServer: true,
+        ),
+      );
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
 
-    expect(adapter.requests.map((request) => request.path),
-      contains('/api/settings/sources/mangalib/detect-token'));
-    expect(find.text('AniList'), findsOneWidget);
-    final anilist = find.byKey(const ValueKey('anilist'));
-    await tester.tap(find.descendant(of: anilist, matching: find.text('Проверить связь')));
-    await tester.pump();
-    response.complete(ResponseBody.fromString(
-      '{"success":false,"message":"No session"}', 404,
-      headers: {Headers.contentTypeHeader: ['application/json']},
-    ));
-    await tester.pumpAndSettle();
-    expect(find.text('Доступен (45 мс)'), findsOneWidget);
-  });
+      expect(
+        adapter.requests.map((request) => request.path),
+        contains('/api/settings/sources/mangalib/detect-token'),
+      );
+      expect(find.text('AniList'), findsOneWidget);
+      final anilist = find.byKey(const ValueKey('anilist'));
+      await tester.tap(
+        find.descendant(of: anilist, matching: find.text('Проверить связь')),
+      );
+      await tester.pump();
+      response.complete(
+        ResponseBody.fromString(
+          '{"success":false,"message":"No session"}',
+          404,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Доступен (45 мс)'), findsOneWidget);
+    },
+  );
 
-  testWidgets('connection results from a previous proxy draft are ignored', (tester) async {
+  testWidgets('connection results from a previous proxy draft are ignored', (
+    tester,
+  ) async {
     final response = Completer<ResponseBody>();
     final adapter = _CapturingAdapter()
       ..pending['POST /api/settings/proxy/test'] = response;
     await tester.binding.setSurfaceSize(const Size(1440, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(_buildSubject(adapter: adapter, section: SourcesTabSection.network));
+    await tester.pumpWidget(
+      _buildSubject(adapter: adapter, section: SourcesTabSection.network),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Проверить прокси'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(adapter.requests.map((request) => request.path), contains('/api/settings/proxy/test'));
-    await tester.enterText(find.byType(TextField).first, 'http://127.0.0.1:8081');
-    response.complete(ResponseBody.fromString(
-      '{"success":true,"latencyMs":85,"message":"Old draft"}', 200,
-      headers: {Headers.contentTypeHeader: ['application/json']},
-    ));
+    expect(
+      adapter.requests.map((request) => request.path),
+      contains('/api/settings/proxy/test'),
+    );
+    await tester.enterText(
+      find.byType(TextField).first,
+      'http://127.0.0.1:8081',
+    );
+    response.complete(
+      ResponseBody.fromString(
+        '{"success":true,"latencyMs":85,"message":"Old draft"}',
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.textContaining('Old draft'), findsNothing);
   });
 
-  testWidgets('network requests mode immediately and skips providers without databases', (tester) async {
-    final response = Completer<ResponseBody>();
-    final adapter = _CapturingAdapter()
-      ..hasOfflineDatabases = false
-      ..pending['GET /api/settings/offline-databases'] = response;
-    await tester.binding.setSurfaceSize(const Size(1440, 2400));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(_buildSubject(adapter: adapter, section: SourcesTabSection.network));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+  testWidgets(
+    'network requests mode immediately and skips providers without databases',
+    (tester) async {
+      final response = Completer<ResponseBody>();
+      final adapter = _CapturingAdapter()
+        ..hasOfflineDatabases = false
+        ..pending['GET /api/settings/offline-databases'] = response;
+      await tester.binding.setSurfaceSize(const Size(1440, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        _buildSubject(adapter: adapter, section: SourcesTabSection.network),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
-    final paths = adapter.requests.map((request) => request.path);
-    expect(paths, contains('/api/settings/offline-mode'));
-    response.complete(ResponseBody.fromString(
-      '{"databases":[],"totalIndexedTitles":0,"offlineDirectoryPath":"/data/offline","pendingDumps":[]}',
-      200,
-      headers: {Headers.contentTypeHeader: ['application/json']},
-    ));
-    await tester.pumpAndSettle();
-    expect(adapter.requests.any((request) => request.path.endsWith('/sources')), isFalse);
-  });
+      final paths = adapter.requests.map((request) => request.path);
+      expect(paths, contains('/api/settings/offline-mode'));
+      response.complete(
+        ResponseBody.fromString(
+          '{"databases":[],"totalIndexedTitles":0,"offlineDirectoryPath":"/data/offline","pendingDumps":[]}',
+          200,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        adapter.requests.any((request) => request.path.endsWith('/sources')),
+        isFalse,
+      );
+    },
+  );
 
-  testWidgets('providers skip offline work and show proxied state immediately with rollback', (tester) async {
-    final response = Completer<ResponseBody>();
-    final adapter = _CapturingAdapter()
-      ..pending['POST /api/settings/proxy/sources/anilist/toggle'] = response;
-    await tester.binding.setSurfaceSize(const Size(1440, 2400));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(_buildSubject(adapter: adapter, section: SourcesTabSection.providers));
-    await tester.pumpAndSettle();
-    expect(adapter.requests.any((request) => request.path.contains('/offline-')), isFalse);
+  testWidgets(
+    'providers skip offline work and show proxied state immediately with rollback',
+    (tester) async {
+      final response = Completer<ResponseBody>();
+      final adapter = _CapturingAdapter()
+        ..pending['POST /api/settings/proxy/sources/anilist/toggle'] = response;
+      await tester.binding.setSurfaceSize(const Size(1440, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        _buildSubject(adapter: adapter, section: SourcesTabSection.providers),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        adapter.requests.any((request) => request.path.contains('/offline-')),
+        isFalse,
+      );
 
-    final label = find.text('Через прокси');
-    final previousColor = tester.widget<Text>(label).style!.color;
-    await tester.tap(label);
-    await tester.pump();
-    expect(tester.widget<Text>(label).style!.color, isNot(previousColor));
-    response.complete(ResponseBody.fromString(
-      '{"detail":"denied"}', 500,
-      headers: {Headers.contentTypeHeader: ['application/json']},
-    ));
-    await tester.pumpAndSettle();
-    expect(tester.widget<Text>(label).style!.color, previousColor);
-  });
+      final label = find.text('Через прокси');
+      final previousColor = tester.widget<Text>(label).style!.color;
+      await tester.tap(label);
+      await tester.pump();
+      expect(tester.widget<Text>(label).style!.color, isNot(previousColor));
+      response.complete(
+        ResponseBody.fromString(
+          '{"detail":"denied"}',
+          500,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(label).style!.color, previousColor);
+    },
+  );
 
-  testWidgets('offline switch reads persisted enablement and saves without reloading lists', (tester) async {
-    final response = Completer<ResponseBody>();
-    final adapter = _CapturingAdapter()
-      ..pending['PUT /api/settings/sources/offline:manga.db/toggle'] = response;
-    await tester.binding.setSurfaceSize(const Size(1440, 2400));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(_buildSubject(adapter: adapter, section: SourcesTabSection.network));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'offline switch reads persisted enablement and saves without reloading lists',
+    (tester) async {
+      final response = Completer<ResponseBody>();
+      final adapter = _CapturingAdapter()
+        ..pending['PUT /api/settings/sources/offline:manga.db/toggle'] =
+            response;
+      await tester.binding.setSurfaceSize(const Size(1440, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        _buildSubject(adapter: adapter, section: SourcesTabSection.network),
+      );
+      await tester.pumpAndSettle();
 
-    final databaseSwitch = find.descendant(
-      of: find.ancestor(of: find.text('Manga Offline DB'), matching: find.byType(Row)).at(1),
-      matching: find.byWidgetPredicate(
-        (widget) => widget is Semantics && widget.properties.toggled != null,
-      ),
-    );
-    expect(tester.widget<Semantics>(databaseSwitch).properties.toggled, isFalse);
-    await tester.tap(databaseSwitch);
-    await tester.pump();
-    expect(tester.widget<Semantics>(databaseSwitch).properties.toggled, isTrue);
-    response.complete(ResponseBody.fromString(
-      '{"success":true,"isEnabled":true}', 200,
-      headers: {Headers.contentTypeHeader: ['application/json']},
-    ));
-    await tester.pumpAndSettle();
-    expect(tester.widget<Semantics>(databaseSwitch).properties.toggled, isTrue);
-    expect(adapter.requests.where((request) => request.path.endsWith('/offline-databases')), hasLength(1));
-    expect(adapter.requests.where((request) => request.path.endsWith('/sources')), hasLength(1));
-  });
+      final databaseSwitch = find.descendant(
+        of: find
+            .ancestor(
+              of: find.text('Manga Offline DB'),
+              matching: find.byType(Row),
+            )
+            .at(1),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Semantics && widget.properties.toggled != null,
+        ),
+      );
+      expect(
+        tester.widget<Semantics>(databaseSwitch).properties.toggled,
+        isFalse,
+      );
+      await tester.tap(databaseSwitch);
+      await tester.pump();
+      expect(
+        tester.widget<Semantics>(databaseSwitch).properties.toggled,
+        isTrue,
+      );
+      response.complete(
+        ResponseBody.fromString(
+          '{"success":true,"isEnabled":true}',
+          200,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Semantics>(databaseSwitch).properties.toggled,
+        isTrue,
+      );
+      expect(
+        adapter.requests.where(
+          (request) => request.path.endsWith('/offline-databases'),
+        ),
+        hasLength(1),
+      );
+      expect(
+        adapter.requests.where((request) => request.path.endsWith('/sources')),
+        hasLength(1),
+      );
+    },
+  );
 
-  testWidgets('SourcesTab renders Layer 0 offline databases, proxy block and sources', (tester) async {
-    final adapter = _CapturingAdapter();
-    await tester.binding.setSurfaceSize(const Size(1440, 2400));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+  testWidgets(
+    'SourcesTab renders Layer 0 offline databases, proxy block and sources',
+    (tester) async {
+      final adapter = _CapturingAdapter();
+      await tester.binding.setSurfaceSize(const Size(1440, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(_buildSubject(adapter: adapter));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(_buildSubject(adapter: adapter));
+      await tester.pumpAndSettle();
 
-    // Check Layer 0 block header
-    expect(find.text('Локальные офлайн-базы (Layer 0)'), findsOneWidget);
-    expect(find.text('12500 тайтлов'), findsOneWidget);
-    expect(find.text('Manga Offline DB'), findsOneWidget);
-    expect(find.text('Anime Offline DB'), findsOneWidget);
+      // Check Layer 0 block header
+      expect(find.text('Локальные офлайн-базы (Layer 0)'), findsOneWidget);
+      expect(find.text('12500 тайтлов'), findsOneWidget);
+      expect(find.text('Manga Offline DB'), findsOneWidget);
+      expect(find.text('Anime Offline DB'), findsOneWidget);
 
-    // Check Proxy block
-    expect(find.text('Сеть и прокси'), findsOneWidget);
-    expect(find.text('http://127.0.0.1:8080'), findsOneWidget);
+      // Check Proxy block
+      expect(find.text('Сеть и прокси'), findsOneWidget);
+      expect(find.text('http://127.0.0.1:8080'), findsOneWidget);
 
-    // Check Sources header
-    expect(find.text('Поддерживаемые источники'), findsOneWidget);
-    expect(find.text('Официальные API'), findsOneWidget);
-    expect(find.text('Веб-парсеры сайтов'), findsOneWidget);
+      // Check Sources header
+      expect(find.text('Поддерживаемые источники'), findsOneWidget);
+      expect(find.text('Официальные API'), findsOneWidget);
+      expect(find.text('Веб-парсеры сайтов'), findsOneWidget);
 
-    // The offline database section owns offline sources.
-    expect(find.text('AniList'), findsOneWidget);
-    expect(find.text('Offline Database'), findsNothing);
-    expect(find.text('MangaLib'), findsNothing);
+      // The offline database section owns offline sources.
+      expect(find.text('AniList'), findsOneWidget);
+      expect(find.text('Offline Database'), findsNothing);
+      expect(find.text('MangaLib'), findsNothing);
 
-    // Only the visible online source exposes connection controls.
-    expect(find.text('Через прокси'), findsOneWidget);
-    expect(find.text('Проверить связь'), findsOneWidget);
+      // Only the visible online source exposes connection controls.
+      expect(find.text('Через прокси'), findsOneWidget);
+      expect(find.text('Проверить связь'), findsOneWidget);
 
-    // The local provider category changes on the first frame.
-    await tester.tap(find.text('Веб-парсеры сайтов'));
-    await tester.pump();
+      // The local provider category changes on the first frame.
+      await tester.tap(find.text('Веб-парсеры сайтов'));
+      await tester.pump();
 
-    // Now MangaLib should be visible, AniList hidden
-    expect(find.text('MangaLib'), findsOneWidget);
-    expect(find.text('AniList'), findsNothing);
-    await tester.pumpAndSettle();
-  });
+      // Now MangaLib should be visible, AniList hidden
+      expect(find.text('MangaLib'), findsOneWidget);
+      expect(find.text('AniList'), findsNothing);
+      await tester.pumpAndSettle();
+    },
+  );
 
-  testWidgets('source switch changes immediately and rolls back on a failed save',
-      (tester) async {
-    final response = Completer<ResponseBody>();
-    final adapter = _CapturingAdapter()..pendingSourceToggle = response;
-    await tester.binding.setSurfaceSize(const Size(1440, 2400));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(_buildSubject(adapter: adapter));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'source switch changes immediately and rolls back on a failed save',
+    (tester) async {
+      final response = Completer<ResponseBody>();
+      final adapter = _CapturingAdapter()..pendingSourceToggle = response;
+      await tester.binding.setSurfaceSize(const Size(1440, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(_buildSubject(adapter: adapter));
+      await tester.pumpAndSettle();
 
-    final sourceSwitch = find.descendant(
-      of: find.byKey(const ValueKey('anilist')),
-      matching: find.byWidgetPredicate(
-        (widget) => widget is Semantics && widget.properties.toggled != null,
-      ),
-    );
-    expect(tester.widget<Semantics>(sourceSwitch).properties.toggled, isTrue);
-    await tester.tap(sourceSwitch);
-    await tester.pump();
-    expect(tester.widget<Semantics>(sourceSwitch).properties.toggled, isFalse);
+      final sourceSwitch = find.descendant(
+        of: find.byKey(const ValueKey('anilist')),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Semantics && widget.properties.toggled != null,
+        ),
+      );
+      expect(tester.widget<Semantics>(sourceSwitch).properties.toggled, isTrue);
+      await tester.tap(sourceSwitch);
+      await tester.pump();
+      expect(
+        tester.widget<Semantics>(sourceSwitch).properties.toggled,
+        isFalse,
+      );
 
-    response.complete(ResponseBody.fromString(
-      '{"message":"save failed"}',
-      500,
-      headers: {Headers.contentTypeHeader: ['application/json']},
-    ));
-    await tester.pumpAndSettle();
-    expect(tester.widget<Semantics>(sourceSwitch).properties.toggled, isTrue);
-  });
+      response.complete(
+        ResponseBody.fromString(
+          '{"message":"save failed"}',
+          500,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<Semantics>(sourceSwitch).properties.toggled, isTrue);
+    },
+  );
 
-  testWidgets('SourcesTab tests source connection and updates key', (tester) async {
+  testWidgets('SourcesTab tests source connection and updates key', (
+    tester,
+  ) async {
     final adapter = _CapturingAdapter();
     await tester.binding.setSurfaceSize(const Size(1440, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -506,7 +645,12 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify request to test connection
-    expect(adapter.requests.any((r) => r.path.contains('/api/settings/sources/anilist/test')), isTrue);
+    expect(
+      adapter.requests.any(
+        (r) => r.path.contains('/api/settings/sources/anilist/test'),
+      ),
+      isTrue,
+    );
     expect(find.text('Доступен (45 мс)'), findsOneWidget);
 
     // Enter a new API key in the field
@@ -520,11 +664,15 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify key save request
-    final keyReq = adapter.requests.firstWhere((r) => r.path.contains('/api/settings/sources/anilist/key'));
+    final keyReq = adapter.requests.firstWhere(
+      (r) => r.path.contains('/api/settings/sources/anilist/key'),
+    );
     expect(keyReq.data, containsPair('apiKey', 'new_secret_key'));
   });
 
-  testWidgets('SourcesTab saves proxy settings and triggers reindex', (tester) async {
+  testWidgets('SourcesTab saves proxy settings and triggers reindex', (
+    tester,
+  ) async {
     final adapter = _CapturingAdapter();
     await tester.binding.setSurfaceSize(const Size(1440, 1200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -538,19 +686,38 @@ void main() {
     await tester.tap(reindexBtn);
     await tester.pumpAndSettle();
 
-    expect(adapter.requests.any((r) => r.path.contains('/api/settings/offline-databases/reindex')), isTrue);
+    expect(
+      adapter.requests.any(
+        (r) => r.path.contains('/api/settings/offline-databases/reindex'),
+      ),
+      isTrue,
+    );
 
     // Tap Save proxy button
     final saveProxyBtn = find.text('Сохранить');
     expect(saveProxyBtn, findsOneWidget);
-    final saveButton = find.ancestor(of: saveProxyBtn, matching: find.byType(ElevatedButton));
+    final saveButton = find.ancestor(
+      of: saveProxyBtn,
+      matching: find.byType(ElevatedButton),
+    );
     expect(tester.widget<ElevatedButton>(saveButton).onPressed, isNull);
-    await tester.enterText(find.byType(TextField).first, 'http://127.0.0.1:8081');
+    await tester.enterText(
+      find.byType(TextField).first,
+      'http://127.0.0.1:8081',
+    );
     await tester.pump();
     await tester.tap(saveProxyBtn);
     await tester.pumpAndSettle();
 
-    expect(adapter.requests.any((r) => r.path.contains('/api/settings/proxy') && r.method == 'PUT'), isTrue);
-    expect(adapter.requests.where((r) => r.path.endsWith('/sources')), hasLength(1));
+    expect(
+      adapter.requests.any(
+        (r) => r.path.contains('/api/settings/proxy') && r.method == 'PUT',
+      ),
+      isTrue,
+    );
+    expect(
+      adapter.requests.where((r) => r.path.endsWith('/sources')),
+      hasLength(1),
+    );
   });
 }

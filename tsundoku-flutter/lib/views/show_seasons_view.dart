@@ -64,7 +64,9 @@ class _ShowSeasonsViewState extends ConsumerState<ShowSeasonsView> {
     });
 
     try {
-      final media = await ref.read(apiClientProvider).getMediaItem(widget.mediaId);
+      final media = await ref
+          .read(apiClientProvider)
+          .getMediaItem(widget.mediaId);
       if (!isTvShowDetail(media)) {
         throw StateError('Media item is not a TV show');
       }
@@ -142,8 +144,7 @@ class _BackButton extends ConsumerStatefulWidget {
   final TsundokuTheme th;
   final VoidCallback onBack;
 
-  const _BackButton(
-      {required this.t, required this.th, required this.onBack});
+  const _BackButton({required this.t, required this.th, required this.onBack});
 
   @override
   ConsumerState<_BackButton> createState() => _BackButtonState();
@@ -164,8 +165,11 @@ class _BackButtonState extends ConsumerState<_BackButton> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(LucideIcons.arrowLeft,
-                size: 16, color: th.textSecondary), // text-muted
+            Icon(
+              LucideIcons.arrowLeft,
+              size: 16,
+              color: th.textSecondary,
+            ), // text-muted
             const SizedBox(width: 8), // gap-2
             Text(
               widget.t.views.seasonsBack,
@@ -205,8 +209,9 @@ class _Skeleton extends StatelessWidget {
           Container(
             height: 128, // h-32
             decoration: BoxDecoration(
-              borderRadius:
-                  BorderRadius.circular(TsundokuPalette.radiusBox), // rounded-lg
+              borderRadius: BorderRadius.circular(
+                TsundokuPalette.radiusBox,
+              ), // rounded-lg
               color: th.bgCard,
             ),
           ),
@@ -223,8 +228,12 @@ class _ErrorBox extends ConsumerStatefulWidget {
   final Object error;
   final VoidCallback onRetry;
 
-  const _ErrorBox(
-      {required this.t, required this.th, required this.error, required this.onRetry});
+  const _ErrorBox({
+    required this.t,
+    required this.th,
+    required this.error,
+    required this.onRetry,
+  });
 
   @override
   ConsumerState<_ErrorBox> createState() => _ErrorBoxState();
@@ -240,8 +249,9 @@ class _ErrorBoxState extends ConsumerState<_ErrorBox> {
     return Container(
       constraints: const BoxConstraints(minHeight: 288), // min-h-72
       decoration: BoxDecoration(
-        borderRadius:
-            BorderRadius.circular(TsundokuPalette.radiusBox), // rounded-lg
+        borderRadius: BorderRadius.circular(
+          TsundokuPalette.radiusBox,
+        ), // rounded-lg
         color: const Color(0x0DFB7185), // bg-rose-400/5
       ),
       padding: const EdgeInsets.all(24), // p-6
@@ -264,7 +274,9 @@ class _ErrorBoxState extends ConsumerState<_ErrorBox> {
               behavior: HitTestBehavior.opaque,
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 8), // px-4 py-2
+                  horizontal: 16,
+                  vertical: 8,
+                ), // px-4 py-2
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(6), // rounded-md
                   color: _hovered ? th.accentHover : th.accent,
@@ -298,15 +310,19 @@ class _ShowHeaderCard extends ConsumerWidget {
   final TsundokuTheme th;
   final TvShowDetail show;
 
-  const _ShowHeaderCard(
-      {required this.t, required this.th, required this.show});
+  const _ShowHeaderCard({
+    required this.t,
+    required this.th,
+    required this.show,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Container(
       decoration: BoxDecoration(
-        borderRadius:
-            BorderRadius.circular(TsundokuPalette.radiusBox), // rounded-lg
+        borderRadius: BorderRadius.circular(
+          TsundokuPalette.radiusBox,
+        ), // rounded-lg
         color: th.bgSurface, // bg-surface
       ),
       clipBehavior: Clip.antiAlias,
@@ -416,8 +432,9 @@ class _SeasonsSection extends StatelessWidget {
         if (show.seasons.isEmpty)
           Container(
             decoration: BoxDecoration(
-              borderRadius:
-                  BorderRadius.circular(TsundokuPalette.radiusBox), // rounded-lg
+              borderRadius: BorderRadius.circular(
+                TsundokuPalette.radiusBox,
+              ), // rounded-lg
               color: th.bgSurface, // bg-surface
             ),
             padding: const EdgeInsets.all(32), // p-8
@@ -427,18 +444,17 @@ class _SeasonsSection extends StatelessWidget {
               style: TextStyle(fontSize: 14, color: th.textMuted), // text-sm
             ),
           )
-        else
-          ...[
-            for (var i = 0; i < show.seasons.length; i++) ...[
-              SeasonRow(
-                key: ValueKey(show.seasons[i].id),
-                season: show.seasons[i],
-                onProgress: onProgress,
-                onProgressCommitted: onMediaChanged,
-              ),
-              if (i < show.seasons.length - 1) const SizedBox(height: 12),
-            ],
+        else ...[
+          for (var i = 0; i < show.seasons.length; i++) ...[
+            SeasonRow(
+              key: ValueKey(show.seasons[i].id),
+              season: show.seasons[i],
+              onProgress: onProgress,
+              onProgressCommitted: onMediaChanged,
+            ),
+            if (i < show.seasons.length - 1) const SizedBox(height: 12),
           ],
+        ],
       ],
     );
   }

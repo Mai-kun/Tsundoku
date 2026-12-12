@@ -74,8 +74,9 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('часы: ProgressCard с +1/+5 (total 0 → без кольца)',
-      (tester) async {
+  testWidgets('часы: ProgressCard с +1/+5 (total 0 → без кольца)', (
+    tester,
+  ) async {
     final changes = <int>[];
     await pumpSection(
       tester,
@@ -96,7 +97,9 @@ void main() {
     expect(changes, [43]); // onStep → onCounterChange(value+delta)
   });
 
-  testWidgets('счётчик игры склоняет часы и группирует разряды', (tester) async {
+  testWidgets('счётчик игры склоняет часы и группирует разряды', (
+    tester,
+  ) async {
     for (final (hours, label) in [
       (21, '21 час'),
       (16, '16 часов'),
@@ -116,8 +119,9 @@ void main() {
     }
   });
 
-  testWidgets('достижения: счётчик, «Отметить все», тоггл карточки',
-      (tester) async {
+  testWidgets('достижения: счётчик, «Отметить все», тоггл карточки', (
+    tester,
+  ) async {
     final toggled = <String>[];
     var toggleAll = 0;
     await pumpSection(
@@ -145,8 +149,9 @@ void main() {
     expect(toggled, ['Explorer']);
   });
 
-  testWidgets('поиск: фильтр по названию и описанию, «Достижения не найдены»',
-      (tester) async {
+  testWidgets('поиск: фильтр по названию и описанию, «Достижения не найдены»', (
+    tester,
+  ) async {
     await pumpSection(
       tester,
       progressValue: 42,
@@ -187,8 +192,9 @@ void main() {
     expect(find.text('First Kill'), findsOneWidget);
   });
 
-  testWidgets('shows English achievement labels, tooltips and paging',
-      (tester) async {
+  testWidgets('shows English achievement labels, tooltips and paging', (
+    tester,
+  ) async {
     await pumpSection(
       tester,
       locale: i18n.Locale.en,
@@ -204,12 +210,16 @@ void main() {
 
     expect(find.text('1 hour'), findsOneWidget);
     expect(find.text('ACHIEVEMENTS · 61'), findsOneWidget);
-    expect(find.text('Search achievements by name and description...'),
-        findsOneWidget);
+    expect(
+      find.text('Search achievements by name and description...'),
+      findsOneWidget,
+    );
     expect(find.byTooltip('Mark all achievements'), findsOneWidget);
     expect(find.byTooltip('Locked (click to unlock)'), findsWidgets);
-    expect(find.text('Page 1 of 2 (showing 60 of 61 achievements)'),
-        findsOneWidget);
+    expect(
+      find.text('Page 1 of 2 (showing 60 of 61 achievements)'),
+      findsOneWidget,
+    );
     expect(find.text('Prev'), findsOneWidget);
     expect(find.text('Next'), findsOneWidget);
 
@@ -218,8 +228,9 @@ void main() {
     expect(find.text('No achievements found'), findsOneWidget);
   });
 
-  testWidgets('пустые достижения: приглашение обновить метаданные',
-      (tester) async {
+  testWidgets('пустые достижения: приглашение обновить метаданные', (
+    tester,
+  ) async {
     await pumpSection(
       tester,
       progressValue: 0,
@@ -234,8 +245,9 @@ void main() {
     expect(find.text('ДОСТИЖЕНИЯ · 0'), findsOneWidget);
   });
 
-  testWidgets('пагинация: 70 достижений → 2 страницы, чип страницы',
-      (tester) async {
+  testWidgets('пагинация: 70 достижений → 2 страницы, чип страницы', (
+    tester,
+  ) async {
     final list = [for (var i = 1; i <= 70; i++) ach('Ach $i')];
     await pumpSection(
       tester,

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/offline_mode.dart';
+
 import 'dart:convert';
 
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
@@ -34,33 +35,36 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     searched = 0;
     exited = 0;
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        home: Scaffold(
-          body: SizedBox(
-            height: 64,
-            child: Header(
-              title: 'Аниме',
-              onSearch: () => searched += 1,
-              onExitClick: () => exited += 1,
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              height: 64,
+              child: Header(
+                title: 'Аниме',
+                onSearch: () => searched += 1,
+                onExitClick: () => exited += 1,
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
   }
 
   setUp(() {
-    container = ProviderContainer(overrides: [
-      jobsClientProvider.overrideWith(_NoopJobs.new),
-    ]);
+    container = ProviderContainer(
+      overrides: [jobsClientProvider.overrideWith(_NoopJobs.new)],
+    );
     addTearDown(container.dispose);
   });
 
-  testWidgets('рендерит заголовок, поиск с Ctrl K, язык RU, Power',
-      (tester) async {
+  testWidgets('рендерит заголовок, поиск с Ctrl K, язык RU, Power', (
+    tester,
+  ) async {
     await pumpHeader(tester);
     expect(find.text('Аниме'), findsOneWidget);
     expect(find.text('Поиск тайтлов'), findsOneWidget);
@@ -83,22 +87,32 @@ void main() {
   });
 
   testWidgets('офлайн-режим → amber-бейдж «Офлайн»', (tester) async {
-    container.read(offlineModeProvider.notifier).refresh(
-        OfflineModeResponse.fromJson({'offlineMode': true, 'hasDatabases': false}));
+    container
+        .read(offlineModeProvider.notifier)
+        .refresh(
+          OfflineModeResponse.fromJson({
+            'offlineMode': true,
+            'hasDatabases': false,
+          }),
+        );
     await pumpHeader(tester);
     expect(find.text('Офлайн'), findsOneWidget);
     expect(find.byIcon(LucideIcons.cloudOff), findsOneWidget);
   });
 
   testWidgets('активные задачи → спиннер обновления', (tester) async {
-    container.read(jobsClientProvider.notifier).applyJson(jsonEncode({
-      'jobId': 'j1',
-      'title': 'T',
-      'progressPercent': 10,
-      'currentStep': 'step',
-      'status': 'Running',
-      'startedAt': '2024-01-01T00:00:00Z',
-    }));
+    container
+        .read(jobsClientProvider.notifier)
+        .applyJson(
+          jsonEncode({
+            'jobId': 'j1',
+            'title': 'T',
+            'progressPercent': 10,
+            'currentStep': 'step',
+            'status': 'Running',
+            'startedAt': '2024-01-01T00:00:00Z',
+          }),
+        );
     await pumpHeader(tester);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     // Таймеры задач гасим до teardown.
@@ -127,8 +141,10 @@ void main() {
     expect(find.byIcon(LucideIcons.search), findsOneWidget);
     // Тап по иконке → onSearch (hover не нужен: icon-only кнопка).
     final center = tester.getCenter(find.byIcon(LucideIcons.search));
-    final gesture =
-        await tester.createGesture(kind: PointerDeviceKind.mouse, pointer: 7);
+    final gesture = await tester.createGesture(
+      kind: PointerDeviceKind.mouse,
+      pointer: 7,
+    );
     await gesture.addPointer(location: center);
     addTearDown(gesture.removePointer);
     await gesture.moveTo(center);
@@ -137,21 +153,23 @@ void main() {
     expect(searched, 1);
   });
 
-  testWidgets('поиск в Header имеет высоту 36px без нижнего падинга в Tooltip',
-      (tester) async {
-    await pumpHeader(tester);
-    final searchButtonFinder = find.ancestor(
-      of: find.text('Поиск тайтлов'),
-      matching: find.byType(TsundokuButton),
-    );
-    final searchTooltipFinder = find.ancestor(
-      of: searchButtonFinder,
-      matching: find.byType(Tooltip),
-    );
-    final buttonRect = tester.getRect(searchButtonFinder);
-    final tooltipRect = tester.getRect(searchTooltipFinder);
-    expect(buttonRect.height, 36.0);
-    expect(tooltipRect.height, 36.0);
-    expect(tooltipRect.bottom, buttonRect.bottom);
-  });
+  testWidgets(
+    'поиск в Header имеет высоту 36px без нижнего падинга в Tooltip',
+    (tester) async {
+      await pumpHeader(tester);
+      final searchButtonFinder = find.ancestor(
+        of: find.text('Поиск тайтлов'),
+        matching: find.byType(TsundokuButton),
+      );
+      final searchTooltipFinder = find.ancestor(
+        of: searchButtonFinder,
+        matching: find.byType(Tooltip),
+      );
+      final buttonRect = tester.getRect(searchButtonFinder);
+      final tooltipRect = tester.getRect(searchTooltipFinder);
+      expect(buttonRect.height, 36.0);
+      expect(tooltipRect.height, 36.0);
+      expect(tooltipRect.bottom, buttonRect.bottom);
+    },
+  );
 }

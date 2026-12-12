@@ -20,25 +20,31 @@ void main() {
   // проверяется через filterByStatus/buildStatusGroups (int.tryParse).
   MediaItem item(String id, Object status) {
     return MediaItem.fromJson({
-      'id': id, 'type': 'game', 'title': id, 'status': status,
+      'id': id,
+      'type': 'game',
+      'title': id,
+      'status': status,
       'createdAt': '2026-11-21T00:00:00Z',
     });
   }
 
-  test('groups items by status and skips empty sections when filtering by all',
-      () {
-    final items = [item('a', 1), item('b', 1), item('c', 2)];
+  test(
+    'groups items by status and skips empty sections when filtering by all',
+    () {
+      final items = [item('a', 1), item('b', 1), item('c', 2)];
 
-    final groups = buildStatusGroups(items, 'all', sections);
+      final groups = buildStatusGroups(items, 'all', sections);
 
-    expect(groups.map((g) => g.status).toList(),
-        [MediaStatus.inProgress, MediaStatus.completed]);
-    expect(groups[0].items.map((e) => e.id).toList(), ['a', 'b']);
-    expect(groups[1].items.map((e) => e.id).toList(), ['c']);
-  });
+      expect(groups.map((g) => g.status).toList(), [
+        MediaStatus.inProgress,
+        MediaStatus.completed,
+      ]);
+      expect(groups[0].items.map((e) => e.id).toList(), ['a', 'b']);
+      expect(groups[1].items.map((e) => e.id).toList(), ['c']);
+    },
+  );
 
-  test('keeps only the selected section and compares statuses numerically',
-      () {
+  test('keeps only the selected section and compares statuses numerically', () {
     final items = [item('a', 2), item('b', 0)];
 
     final groups = buildStatusGroups(items, '2', sections);
@@ -92,8 +98,12 @@ void main() {
   test('вынесенная подкатегория: type=parent + subId, без isAnime', () {
     final promoted = [
       const PromotedSubcategory(
-        id: 'comics', label: 'Комиксы', icon: 'bookmark',
-        parentType: 'Book', matchKind: 'format', matchValue: 'comics',
+        id: 'comics',
+        label: 'Комиксы',
+        icon: 'bookmark',
+        parentType: 'Book',
+        matchKind: 'format',
+        matchValue: 'comics',
       ),
     ];
     final f = categoryFilters('comics', '', 'newest', promoted: promoted);
@@ -103,33 +113,51 @@ void main() {
   });
 
   test('baseCategories 1-в-1 с исходником', () {
-    expect(baseCategories,
-        ['tvshow', 'movie', 'anime', 'manga', 'game', 'book']);
+    expect(baseCategories, [
+      'tvshow',
+      'movie',
+      'anime',
+      'manga',
+      'game',
+      'book',
+    ]);
   });
 
-  test('group activity, decimal rating and total progress sort with titles', () {
-    final ordinary = item('regular', 1).copyWithFields(
-      hoursPlayed: 23, score: 9, lastActivityAt: '2026-03-01T00:00:00Z',
-    );
-    final group = MediaItem.fromJson({
-      'id': 'group',
-      'title': 'Long cycle',
-      'type': 'game',
-      'status': 1,
-      'createdAt': '2026-01-01T00:00:00Z',
-      'isGroup': true,
-      'sortActivityDate': '2026-04-01T00:00:00Z',
-      'score': 9,
-      'userRating': 8.7,
-      'sumCurrent': 30,
-    });
-    MediaItem first(SortCriterion criterion) => sortMediaItems([ordinary, group], [
-      SortRule(criterion: criterion, enabled: true, direction: SortOrder.desc),
-    ]).first;
-    expect(first(SortCriterion.activityDate), same(group));
-    expect(first(SortCriterion.userRating), same(ordinary));
-    expect(first(SortCriterion.progress), same(group));
-  });
+  test(
+    'group activity, decimal rating and total progress sort with titles',
+    () {
+      final ordinary = item('regular', 1).copyWithFields(
+        hoursPlayed: 23,
+        score: 9,
+        lastActivityAt: '2026-03-01T00:00:00Z',
+      );
+      final group = MediaItem.fromJson({
+        'id': 'group',
+        'title': 'Long cycle',
+        'type': 'game',
+        'status': 1,
+        'createdAt': '2026-01-01T00:00:00Z',
+        'isGroup': true,
+        'sortActivityDate': '2026-04-01T00:00:00Z',
+        'score': 9,
+        'userRating': 8.7,
+        'sumCurrent': 30,
+      });
+      MediaItem first(SortCriterion criterion) => sortMediaItems(
+        [ordinary, group],
+        [
+          SortRule(
+            criterion: criterion,
+            enabled: true,
+            direction: SortOrder.desc,
+          ),
+        ],
+      ).first;
+      expect(first(SortCriterion.activityDate), same(group));
+      expect(first(SortCriterion.userRating), same(ordinary));
+      expect(first(SortCriterion.progress), same(group));
+    },
+  );
 
   group('multi-level cascade sort (SortCriterion / sortMediaItems)', () {
     MediaItem media({
@@ -168,32 +196,82 @@ void main() {
       });
     }
 
-    test('defaultSortPriorities starts with completedAt desc then title asc', () {
-      expect(defaultSortPriorities[0].criterion, SortCriterion.completedAt);
-      expect(defaultSortPriorities[0].enabled, isTrue);
-      expect(defaultSortPriorities[0].direction, SortOrder.desc);
+    test(
+      'defaultSortPriorities starts with completedAt desc then title asc',
+      () {
+        expect(defaultSortPriorities[0].criterion, SortCriterion.completedAt);
+        expect(defaultSortPriorities[0].enabled, isTrue);
+        expect(defaultSortPriorities[0].direction, SortOrder.desc);
 
-      expect(defaultSortPriorities[1].criterion, SortCriterion.title);
-      expect(defaultSortPriorities[1].enabled, isTrue);
-      expect(defaultSortPriorities[1].direction, SortOrder.asc);
+        expect(defaultSortPriorities[1].criterion, SortCriterion.title);
+        expect(defaultSortPriorities[1].enabled, isTrue);
+        expect(defaultSortPriorities[1].direction, SortOrder.asc);
 
-      expect(defaultSortPriorities.skip(2).every((r) => !r.enabled), isTrue);
-    });
+        expect(defaultSortPriorities.skip(2).every((r) => !r.enabled), isTrue);
+      },
+    );
 
     test('completedAt uses completion or Steam last-played dates and leaves undated items to the next rule', () {
       final items = [
-        media(id: 'hl-z', title: 'Zeta HentaiLib', finishedAt: null, lastActivityAt: null),
-        media(id: 'al-old', title: 'Old Read', finishedAt: '2024-02-10T00:00:00Z'),
-        media(id: 'al-tie-b', title: 'Bravo Tie', finishedAt: '2025-05-01T00:00:00Z'),
-        media(id: 'al-tie-a', title: 'Alpha Tie', finishedAt: '2025-05-01T00:00:00'),
-        media(id: 'al-active', title: 'Reading Now', status: 1, lastActivityAt: '2025-06-01T00:00:00Z'),
-        media(id: 'hl-a', title: 'Alpha HentaiLib', finishedAt: null, lastActivityAt: null),
-        media(id: 'group', title: 'New Group', isGroup: true, sortActivityDate: '2026-07-01T00:00:00Z'),
-        media(id: 'dated-group', title: 'Dated Group', isGroup: true,
-            completionSortDate: '2024-12-01T00:00:00Z', sortActivityDate: '2026-07-01T00:00:00Z'),
-        media(id: 'steam', title: 'Steam game', type: 'game', steamLastPlayedAt: '2025-06-01T00:00:00Z'),
-        media(id: 'steam-finished', title: 'Finished Steam game', type: 'game',
-            steamLastPlayedAt: '2026-01-01T00:00:00Z', finishedAt: '2024-02-12T00:00:00Z'),
+        media(
+          id: 'hl-z',
+          title: 'Zeta HentaiLib',
+          finishedAt: null,
+          lastActivityAt: null,
+        ),
+        media(
+          id: 'al-old',
+          title: 'Old Read',
+          finishedAt: '2024-02-10T00:00:00Z',
+        ),
+        media(
+          id: 'al-tie-b',
+          title: 'Bravo Tie',
+          finishedAt: '2025-05-01T00:00:00Z',
+        ),
+        media(
+          id: 'al-tie-a',
+          title: 'Alpha Tie',
+          finishedAt: '2025-05-01T00:00:00',
+        ),
+        media(
+          id: 'al-active',
+          title: 'Reading Now',
+          status: 1,
+          lastActivityAt: '2025-06-01T00:00:00Z',
+        ),
+        media(
+          id: 'hl-a',
+          title: 'Alpha HentaiLib',
+          finishedAt: null,
+          lastActivityAt: null,
+        ),
+        media(
+          id: 'group',
+          title: 'New Group',
+          isGroup: true,
+          sortActivityDate: '2026-07-01T00:00:00Z',
+        ),
+        media(
+          id: 'dated-group',
+          title: 'Dated Group',
+          isGroup: true,
+          completionSortDate: '2024-12-01T00:00:00Z',
+          sortActivityDate: '2026-07-01T00:00:00Z',
+        ),
+        media(
+          id: 'steam',
+          title: 'Steam game',
+          type: 'game',
+          steamLastPlayedAt: '2025-06-01T00:00:00Z',
+        ),
+        media(
+          id: 'steam-finished',
+          title: 'Finished Steam game',
+          type: 'game',
+          steamLastPlayedAt: '2026-01-01T00:00:00Z',
+          finishedAt: '2024-02-12T00:00:00Z',
+        ),
       ];
 
       final descOrder = [
@@ -243,29 +321,72 @@ void main() {
       ];
 
       final byRatingAsc = sortMediaItems(items, const [
-        SortRule(criterion: SortCriterion.userRating, enabled: true, direction: SortOrder.asc),
-        SortRule(criterion: SortCriterion.releaseYear, enabled: true, direction: SortOrder.desc),
-        SortRule(criterion: SortCriterion.title, enabled: true, direction: SortOrder.asc),
+        SortRule(
+          criterion: SortCriterion.userRating,
+          enabled: true,
+          direction: SortOrder.asc,
+        ),
+        SortRule(
+          criterion: SortCriterion.releaseYear,
+          enabled: true,
+          direction: SortOrder.desc,
+        ),
+        SortRule(
+          criterion: SortCriterion.title,
+          enabled: true,
+          direction: SortOrder.asc,
+        ),
       ]);
       expect(byRatingAsc.map((e) => e.id).toList(), ['3', '2', '4', '5', '1']);
     });
 
     test('progress and createdAt cascade sorting works across media types', () {
       final items = [
-        media(id: 'a', title: 'Manga 50', type: 'manga', currentChapter: 50, createdAt: '2024-01-01T00:00:00Z'),
-        media(id: 'b', title: 'Anime 50', type: 'tvshow', totalEpisodesWatched: 50, createdAt: '2025-01-01T00:00:00Z'),
-        media(id: 'c', title: 'Manga 120', type: 'manga', currentChapter: 120, createdAt: '2023-01-01T00:00:00Z'),
+        media(
+          id: 'a',
+          title: 'Manga 50',
+          type: 'manga',
+          currentChapter: 50,
+          createdAt: '2024-01-01T00:00:00Z',
+        ),
+        media(
+          id: 'b',
+          title: 'Anime 50',
+          type: 'tvshow',
+          totalEpisodesWatched: 50,
+          createdAt: '2025-01-01T00:00:00Z',
+        ),
+        media(
+          id: 'c',
+          title: 'Manga 120',
+          type: 'manga',
+          currentChapter: 120,
+          createdAt: '2023-01-01T00:00:00Z',
+        ),
       ];
 
       final sorted = sortMediaItems(items, const [
-        SortRule(criterion: SortCriterion.progress, enabled: true, direction: SortOrder.desc),
-        SortRule(criterion: SortCriterion.createdAt, enabled: true, direction: SortOrder.desc),
+        SortRule(
+          criterion: SortCriterion.progress,
+          enabled: true,
+          direction: SortOrder.desc,
+        ),
+        SortRule(
+          criterion: SortCriterion.createdAt,
+          enabled: true,
+          direction: SortOrder.desc,
+        ),
       ]);
       expect(sorted.map((e) => e.id).toList(), ['c', 'b', 'a']);
     });
 
     test('categoryFilters uses primary active sort priority for API query', () {
-      final f = categoryFilters('manga', '', 'newest', sortPriorities: defaultSortPriorities);
+      final f = categoryFilters(
+        'manga',
+        '',
+        'newest',
+        sortPriorities: defaultSortPriorities,
+      );
       expect(f.type, MediaType.manga);
       expect(f.sortBy, SortBy.completedAt);
       expect(f.sortOrder, SortOrder.desc);

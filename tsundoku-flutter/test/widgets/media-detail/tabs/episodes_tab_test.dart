@@ -25,16 +25,16 @@ void main() {
       });
 
   List<EpisodeRow> rows(TvSeason season) => [
-        for (var i = 1; i <= season.totalEpisodes; i++)
-          EpisodeRow(
-            id: '${season.id}-e$i',
-            number: i,
-            title: 'Episode $i — Story $i',
-            airDate: i == 1 ? '2024-01-01' : '2024-02-01',
-            description: null,
-            watched: i <= season.currentEpisode,
-          ),
-      ];
+    for (var i = 1; i <= season.totalEpisodes; i++)
+      EpisodeRow(
+        id: '${season.id}-e$i',
+        number: i,
+        title: 'Episode $i — Story $i',
+        airDate: i == 1 ? '2024-01-01' : '2024-02-01',
+        description: null,
+        watched: i <= season.currentEpisode,
+      ),
+  ];
 
   Future<void> pumpTab(
     WidgetTester tester, {
@@ -50,42 +50,42 @@ void main() {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        home: Material(
-          child: SingleChildScrollView(
-            child: EpisodesTab(
-              seasons: seasons,
-              nextUp: nextUp,
-              seriesEpisodes: seriesEpisodes,
-              seriesProgressPercent: percent,
-              episodeBusy: null,
-              progressError: null,
-              sortOrder: sortOrder,
-              onToggleSort: () {},
-              onToggleSeasonCompleteOf: (_) async {},
-              onToggleEpisodeOf: (_, _) async {},
-              onSetSeasonProgressOf: (_, _) async {},
-              onWatchNextUp: (_) async {},
-              onSetSeriesCounter: (value) async {
-                await onSetSeriesCounter?.call(value);
-              },
-              onMarkAll: () async {},
-              onResetAll: () async {
-                await onResetAll?.call();
-              },
-              onOpenLists: () {},
-              formatDate: (v) => v ?? '',
-              episodesBySeason:
-                  episodesBySeason ??
-                  [
-                    for (final s in seasons) (season: s, episodes: rows(s)),
-                  ],
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Material(
+            child: SingleChildScrollView(
+              child: EpisodesTab(
+                seasons: seasons,
+                nextUp: nextUp,
+                seriesEpisodes: seriesEpisodes,
+                seriesProgressPercent: percent,
+                episodeBusy: null,
+                progressError: null,
+                sortOrder: sortOrder,
+                onToggleSort: () {},
+                onToggleSeasonCompleteOf: (_) async {},
+                onToggleEpisodeOf: (_, _) async {},
+                onSetSeasonProgressOf: (_, _) async {},
+                onWatchNextUp: (_) async {},
+                onSetSeriesCounter: (value) async {
+                  await onSetSeriesCounter?.call(value);
+                },
+                onMarkAll: () async {},
+                onResetAll: () async {
+                  await onResetAll?.call();
+                },
+                onOpenLists: () {},
+                formatDate: (v) => v ?? '',
+                episodesBySeason:
+                    episodesBySeason ??
+                    [for (final s in seasons) (season: s, episodes: rows(s))],
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pump();
   }
@@ -99,14 +99,17 @@ void main() {
     );
 
     expect(find.text('СЕЗОН 1'), findsOneWidget);
-    expect(find.textContaining('4  / 12'), findsOneWidget); // счётчик rich-текст
+    expect(
+      find.textContaining('4  / 12'),
+      findsOneWidget,
+    ); // счётчик rich-текст
     expect(find.text('33%'), findsOneWidget);
     // Сегменты: 12 (≤60) — в тесте проверяем по E-бейджам ниже.
-
   });
 
-  testWidgets('next-up: кнопка «Следующая серия S1E5» → onWatchNextUp',
-      (tester) async {
+  testWidgets('next-up: кнопка «Следующая серия S1E5» → onWatchNextUp', (
+    tester,
+  ) async {
     NextUp? watched;
     await pumpTab(
       tester,
@@ -129,8 +132,9 @@ void main() {
     expect(watched, isNull); // колбек — чистый прогон без исключений
   });
 
-  testWidgets('фильтры: «Просмотрены (4)» → только просмотренные ряды',
-      (tester) async {
+  testWidgets('фильтры: «Просмотрены (4)» → только просмотренные ряды', (
+    tester,
+  ) async {
     await pumpTab(
       tester,
       seasons: [season('s1', 1, 4, 12)],
@@ -147,8 +151,9 @@ void main() {
     expect(find.text('E4'), findsOneWidget);
   });
 
-  testWidgets('two-tap reset: первый тап — арм, второй — onResetAll',
-      (tester) async {
+  testWidgets('two-tap reset: первый тап — арм, второй — onResetAll', (
+    tester,
+  ) async {
     var resetCalled = 0;
     await pumpTab(
       tester,
@@ -168,8 +173,9 @@ void main() {
     expect(resetCalled, 1);
   });
 
-  testWidgets('клик сегмента: последний просмотренный → unwatch (−1)',
-      (tester) async {
+  testWidgets('клик сегмента: последний просмотренный → unwatch (−1)', (
+    tester,
+  ) async {
     final counters = <int>[];
     await pumpTab(
       tester,
@@ -188,8 +194,9 @@ void main() {
     expect(counters, [3]);
   });
 
-  testWidgets('сортировка desc: список начинается с последней серии',
-      (tester) async {
+  testWidgets('сортировка desc: список начинается с последней серии', (
+    tester,
+  ) async {
     await pumpTab(
       tester,
       seasons: [season('s1', 1, 4, 12)],

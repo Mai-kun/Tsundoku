@@ -16,10 +16,10 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async =>
-      handler(options);
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async => handler(options);
 
   @override
   void close({bool force = false}) {}
@@ -29,9 +29,13 @@ class StubAdapter implements HttpClientAdapter {
 /// ReadingSettings перекрывают → setters persist → voice-memory.
 
 ResponseBody jsonBody(Object? json, [int status = 200]) =>
-    ResponseBody.fromString(jsonEncode(json), status, headers: {
-      Headers.contentTypeHeader: ['application/json'],
-    });
+    ResponseBody.fromString(
+      jsonEncode(json),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
 
 void main() {
   late StubAdapter adapter;
@@ -51,9 +55,9 @@ void main() {
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     dio.httpClientAdapter = adapter;
     api = TsundokuApi(dio);
-    container = ProviderContainer(overrides: [
-      apiClientProvider.overrideWithValue(api),
-    ]);
+    container = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(api)],
+    );
     addTearDown(container.dispose);
     ctrl = container.read(uiSettingsProvider.notifier);
   });
@@ -73,49 +77,54 @@ void main() {
     expect(s.isLoaded, isFalse);
   });
 
-  test('loadPersisted: persisted-значения → стейт; load(): сервер перекрывает',
-      () async {
-    SharedPreferences.setMockInitialValues(<String, Object>{
-      'tsundoku_last_view': jsonEncode('history'),
-      'tsundoku_group_by_type': jsonEncode(true),
-      'tsundoku_reading_book_page_minutes': '3',
-      'tsundoku_reading_manga_chapter_minutes': '12',
-      'stats_scope': 'all',
-      'tsundoku_on_close_action': 'ask',
-      'tsundoku_theme': 'obsidian',
-    });
-    await ctrl.loadPersisted();
+  test(
+    'loadPersisted: persisted-значения → стейт; load(): сервер перекрывает',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'tsundoku_last_view': jsonEncode('history'),
+        'tsundoku_group_by_type': jsonEncode(true),
+        'tsundoku_reading_book_page_minutes': '3',
+        'tsundoku_reading_manga_chapter_minutes': '12',
+        'stats_scope': 'all',
+        'tsundoku_on_close_action': 'ask',
+        'tsundoku_theme': 'obsidian',
+      });
+      await ctrl.loadPersisted();
 
-    final s = container.read(uiSettingsProvider);
-    expect(s.lastView, 'history');
-    expect(s.groupByType, isTrue);
-    // Сервер (2/8) перекрыл persisted (3/12):
-    expect(s.bookPageMinutes, 2);
-    expect(s.mangaChapterMinutes, 8);
-    expect(s.statsScope, 'all');
-    expect(s.onCloseAction, OnCloseActionPref.ask);
-    expect(s.isLoaded, isTrue);
-  });
+      final s = container.read(uiSettingsProvider);
+      expect(s.lastView, 'history');
+      expect(s.groupByType, isTrue);
+      // Сервер (2/8) перекрыл persisted (3/12):
+      expect(s.bookPageMinutes, 2);
+      expect(s.mangaChapterMinutes, 8);
+      expect(s.statsScope, 'all');
+      expect(s.onCloseAction, OnCloseActionPref.ask);
+      expect(s.isLoaded, isTrue);
+    },
+  );
 
-  test('load(): чтение недоступно → persisted/дефолты сохраняются, isLoaded',
-      () async {
-    // Адаптер всегда 500.
-    adapter = StubAdapter(
-        (options) => ResponseBody.fromString(jsonEncode(null), 500));
-    final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
-    dio.httpClientAdapter = adapter;
-    api = TsundokuApi(dio);
-    container = ProviderContainer(overrides: [
-      apiClientProvider.overrideWithValue(api),
-    ]);
-    addTearDown(container.dispose);
-    ctrl = container.read(uiSettingsProvider.notifier);
+  test(
+    'load(): чтение недоступно → persisted/дефолты сохраняются, isLoaded',
+    () async {
+      // Адаптер всегда 500.
+      adapter = StubAdapter(
+        (options) => ResponseBody.fromString(jsonEncode(null), 500),
+      );
+      final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
+      dio.httpClientAdapter = adapter;
+      api = TsundokuApi(dio);
+      container = ProviderContainer(
+        overrides: [apiClientProvider.overrideWithValue(api)],
+      );
+      addTearDown(container.dispose);
+      ctrl = container.read(uiSettingsProvider.notifier);
 
-    await ctrl.loadPersisted();
-    final s = container.read(uiSettingsProvider);
-    expect(s.isLoaded, isTrue);
-    expect(s.bookPageMinutes, defaultBookPageMinutes);
-  });
+      await ctrl.loadPersisted();
+      final s = container.read(uiSettingsProvider);
+      expect(s.isLoaded, isTrue);
+      expect(s.bookPageMinutes, defaultBookPageMinutes);
+    },
+  );
 
   test('setLastView: detail/seasons не пишутся (deep-link)', () async {
     await ctrl.setLastView('stats');
@@ -145,9 +154,9 @@ void main() {
     expect(prefs.getString('tsundoku_app_icon'), jsonEncode('alt'));
 
     // Новый контроллер/контейнер — persisted возвращается:
-    final container2 = ProviderContainer(overrides: [
-      apiClientProvider.overrideWithValue(api),
-    ]);
+    final container2 = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(api)],
+    );
     addTearDown(container2.dispose);
     final ctrl2 = container2.read(uiSettingsProvider.notifier);
     await ctrl2.loadPersisted();
@@ -155,8 +164,10 @@ void main() {
     expect(container2.read(uiSettingsProvider).sortOption, 'title');
     expect(container2.read(uiSettingsProvider).statusFilter, '2');
     expect(container2.read(uiSettingsProvider).statsScope, 'all');
-    expect(container2.read(uiSettingsProvider).onCloseAction,
-        OnCloseActionPref.exit);
+    expect(
+      container2.read(uiSettingsProvider).onCloseAction,
+      OnCloseActionPref.exit,
+    );
     expect(container2.read(uiSettingsProvider).appIcon, 'alt');
   });
 
@@ -219,21 +230,27 @@ void main() {
 
     await ctrl.setCastSize('anime', PeopleCardSize.compact);
     expect(ctrl.getCastSize('anime'), PeopleCardSize.compact);
-    expect(ctrl.getCastSize('manga'), PeopleCardSize.large,
-        reason: 'пер-категория: смена anime не трогает manga');
+    expect(
+      ctrl.getCastSize('manga'),
+      PeopleCardSize.large,
+      reason: 'пер-категория: смена anime не трогает manga',
+    );
 
     await ctrl.setStaffSize('manga', PeopleCardSize.compact);
     expect(ctrl.getStaffSize('manga'), PeopleCardSize.compact);
-    expect(ctrl.getCastSize('anime'), PeopleCardSize.compact,
-        reason: 'cast и staff — независимые карты');
+    expect(
+      ctrl.getCastSize('anime'),
+      PeopleCardSize.compact,
+      reason: 'cast и staff — независимые карты',
+    );
 
     await ctrl.setCastSize('book', PeopleCardSize.large);
     await ctrl.setStaffSize('book', PeopleCardSize.large);
 
     // Повторное создание контроллера (рестарт приложения) восстанавливает из SharedPreferences:
-    final container2 = ProviderContainer(overrides: [
-      apiClientProvider.overrideWithValue(api),
-    ]);
+    final container2 = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(api)],
+    );
     addTearDown(container2.dispose);
     final ctrl2 = container2.read(uiSettingsProvider.notifier);
     await ctrl2.loadPersisted();
@@ -261,8 +278,10 @@ void main() {
     await ctrl.toggleVoiceFavorite(VoiceOptionScope.read, 'Light Novel');
     mem = ctrl.getVoiceOptions(VoiceOptionScope.read);
     expect(mem.favorites, ['Censored']);
-    expect(mem.custom, ['Light Novel', 'Censored'],
-        reason: 'кастомное значение остаётся в списке');
+    expect(mem.custom, [
+      'Light Novel',
+      'Censored',
+    ], reason: 'кастомное значение остаётся в списке');
 
     // watch/read — независимые скоупы:
     expect(ctrl.getVoiceOptions(VoiceOptionScope.watch).favorites, isEmpty);
@@ -288,18 +307,18 @@ void main() {
   test('voice memory persist: пересоздание возвращает память', () async {
     await ctrl.rememberVoiceOption(VoiceOptionScope.watch, 'Studio Ghibli');
 
-    final container2 = ProviderContainer(overrides: [
-      apiClientProvider.overrideWithValue(api),
-    ]);
+    final container2 = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(api)],
+    );
     addTearDown(container2.dispose);
     final ctrl2 = container2.read(uiSettingsProvider.notifier);
     await ctrl2.loadPersisted();
-    expect(ctrl2.getVoiceOptions(VoiceOptionScope.watch).favorites,
-        ['Studio Ghibli']);
+    expect(ctrl2.getVoiceOptions(VoiceOptionScope.watch).favorites, [
+      'Studio Ghibli',
+    ]);
   });
 
-  test('enum-wires 1-в-1 (PeopleCardSize/OnCloseAction/VoiceOptionScope)',
-      () {
+  test('enum-wires 1-в-1 (PeopleCardSize/OnCloseAction/VoiceOptionScope)', () {
     expect(PeopleCardSize.compact.wire, 'compact');
     expect(PeopleCardSize.large.wire, 'large');
     expect(OnCloseActionPref.tray.wire, 'tray');

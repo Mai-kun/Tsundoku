@@ -10,17 +10,17 @@ import 'golden_test_helper.dart';
 /// визуальный паритет с Svelte backstop desktop 1440×900).
 void main() {
   MediaItem book(String id, {int progress = 0}) => MediaItem.fromJson({
-        'id': id,
-        'type': 'book',
-        'title': 'Норагами $id',
-        'status': 1,
-        'score': 8,
-        'currentPage': progress,
-        'totalPages': 200,
-        'coverUrl': null,
-        'createdAt': '2024-01-01T00:00:00Z',
-        'syncStatus': 0,
-      });
+    'id': id,
+    'type': 'book',
+    'title': 'Норагами $id',
+    'status': 1,
+    'score': 8,
+    'currentPage': progress,
+    'totalPages': 200,
+    'coverUrl': null,
+    'createdAt': '2024-01-01T00:00:00Z',
+    'syncStatus': 0,
+  });
 
   // 12 карточек (плоский режим < FLAT_LIMIT 15): timeHint-чипы, бейджи
   // статуса/оценки, непрозрачная панель заголовка.

@@ -23,20 +23,22 @@ void main() {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        home: Material(
-          child: DetailTabs(
-            active: active,
-            mediaType: mediaType,
-            seasonProgress: seasonProgress,
-            relatedCount: relatedCount,
-            galleryCount: galleryCount,
-            onSelect: onSelect ?? (_) {},
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Material(
+            child: DetailTabs(
+              active: active,
+              mediaType: mediaType,
+              seasonProgress: seasonProgress,
+              relatedCount: relatedCount,
+              galleryCount: galleryCount,
+              onSelect: onSelect ?? (_) {},
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pump();
   }
@@ -74,8 +76,9 @@ void main() {
     expect(find.text('Рекомендации'), findsOneWidget);
   });
 
-  testWidgets('бейджи галереи и related — только при count > 0',
-      (tester) async {
+  testWidgets('бейджи галереи и related — только при count > 0', (
+    tester,
+  ) async {
     await pumpTabs(
       tester,
       active: SubTab.gallery,
@@ -104,25 +107,30 @@ void main() {
     expect(selected, SubTab.related);
   });
 
-  testWidgets('didUpdateWidget: смена active двигает контроллер',
-      (tester) async {
+  testWidgets('didUpdateWidget: смена active двигает контроллер', (
+    tester,
+  ) async {
     SubTab active = SubTab.overview;
     late StateSetter setter;
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        home: Material(
-          child: StatefulBuilder(builder: (context, setState) {
-            setter = setState;
-            return DetailTabs(
-              active: active,
-              mediaType: 'manga',
-              seasonProgress: null,
-              onSelect: (tab) => setter(() => active = tab),
-            );
-          }),
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Material(
+            child: StatefulBuilder(
+              builder: (context, setState) {
+                setter = setState;
+                return DetailTabs(
+                  active: active,
+                  mediaType: 'manga',
+                  seasonProgress: null,
+                  onSelect: (tab) => setter(() => active = tab),
+                );
+              },
+            ),
+          ),
         ),
       ),
-    ));
+    );
     await tester.pump();
 
     setter(() => active = SubTab.gallery);
@@ -134,13 +142,10 @@ void main() {
     expect(active, SubTab.overview);
   });
 
-  testWidgets('tabAlignment.start: первый таб «Обзор» без отступа слева',
-      (tester) async {
-    await pumpTabs(
-      tester,
-      active: SubTab.overview,
-      mediaType: 'tvshow',
-    );
+  testWidgets('tabAlignment.start: первый таб «Обзор» без отступа слева', (
+    tester,
+  ) async {
+    await pumpTabs(tester, active: SubTab.overview, mediaType: 'tvshow');
 
     final tabBarLeft = tester.getTopLeft(find.byType(TabBar)).dx;
     final overviewLeft = tester.getTopLeft(find.text('Обзор')).dx;

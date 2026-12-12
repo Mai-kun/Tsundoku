@@ -21,25 +21,28 @@ void main() {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        home: Material(
-          child: OverwriteConfirmModal(
-            isOpen: true,
-            busy: busy,
-            onFillMissing: onFillMissing,
-            onOverwrite: onOverwrite,
-            onClose: onClose,
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Material(
+            child: OverwriteConfirmModal(
+              isOpen: true,
+              busy: busy,
+              onFillMissing: onFillMissing,
+              onOverwrite: onOverwrite,
+              onClose: onClose,
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pump();
   }
 
-  testWidgets('текст: заголовок конфликта + подсказка + подписи кнопок',
-      (tester) async {
+  testWidgets('текст: заголовок конфликта + подсказка + подписи кнопок', (
+    tester,
+  ) async {
     await pumpModal(
       tester,
       busy: false,
@@ -54,8 +57,9 @@ void main() {
     expect(find.text('Отмена'), findsOneWidget);
   });
 
-  testWidgets('safe → onFillMissing; full → onOverwrite; отмена → onClose',
-      (tester) async {
+  testWidgets('safe → onFillMissing; full → onOverwrite; отмена → onClose', (
+    tester,
+  ) async {
     var filled = 0;
     var overwrote = 0;
     var closed = 0;
@@ -90,8 +94,10 @@ void main() {
       onClose: () => any += 1,
     );
 
-    await tester.tap(find.textContaining('Обновить только пустые'),
-        warnIfMissed: false);
+    await tester.tap(
+      find.textContaining('Обновить только пустые'),
+      warnIfMissed: false,
+    );
     await tester.tap(find.textContaining('Перезаписать'), warnIfMissed: false);
     await tester.tap(find.text('Отмена'), warnIfMissed: false);
     await tester.pump();

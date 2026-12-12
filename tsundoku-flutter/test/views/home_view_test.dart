@@ -25,9 +25,10 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     seen.add(options);
     return handler(options);
   }
@@ -37,9 +38,13 @@ class StubAdapter implements HttpClientAdapter {
 }
 
 ResponseBody jsonBody(Object? json, [int status = 200]) =>
-    ResponseBody.fromString(jsonEncode(json), status, headers: {
-      Headers.contentTypeHeader: ['application/json'],
-    });
+    ResponseBody.fromString(
+      jsonEncode(json),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
 
 /// Тесты `HomeView.svelte`: три секции по статусам, поиск-фильтр,
 /// handleStatusChange (переход между секциями), рандомайзер.
@@ -54,24 +59,26 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     openedId = '';
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Scaffold(
-          body: CustomScrollView(
-            slivers: [
-              HomeView(
-                selectedCategory: category,
-                refreshKey: 0,
-                onOpen: (item) => openedId = item.id,
-                onMediaChanged: () {},
-              ),
-            ],
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Scaffold(
+            body: CustomScrollView(
+              slivers: [
+                HomeView(
+                  selectedCategory: category,
+                  refreshKey: 0,
+                  onOpen: (item) => openedId = item.id,
+                  onMediaChanged: () {},
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pumpAndSettle(const Duration(milliseconds: 300));
   }
 
@@ -129,14 +136,15 @@ void main() {
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     dio.httpClientAdapter = adapter;
     final api = TsundokuApi(dio);
-    container = ProviderContainer(overrides: [
-      apiClientProvider.overrideWithValue(api),
-    ]);
+    container = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(api)],
+    );
     addTearDown(container.dispose);
   });
 
-  testWidgets('три секции: В процессе / В планах / Завершено с карточками',
-      (tester) async {
+  testWidgets('три секции: В процессе / В планах / Завершено с карточками', (
+    tester,
+  ) async {
     await pumpHome(tester);
     expect(find.text('В процессе'), findsOneWidget);
     expect(find.text('В планах'), findsOneWidget);
@@ -163,7 +171,9 @@ void main() {
     expect(find.textContaining('"манга"'), findsOneWidget);
   });
 
-  testWidgets('library search applies a category-only autocomplete command', (tester) async {
+  testWidgets('library search applies a category-only autocomplete command', (
+    tester,
+  ) async {
     await pumpHome(tester);
     final field = find.byType(TextField).first;
     final hint = find.byTooltip('Команды поиска');
@@ -177,8 +187,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.widget<TextField>(field).controller!.text, isEmpty);
-    expect(find.byKey(const ValueKey('search-category-filter')), findsOneWidget);
-    final search = adapter.seen.lastWhere((request) => request.path == '/api/media');
+    expect(
+      find.byKey(const ValueKey('search-category-filter')),
+      findsOneWidget,
+    );
+    final search = adapter.seen.lastWhere(
+      (request) => request.path == '/api/media',
+    );
     expect(search.queryParameters, containsPair('isAnime', true));
     expect(search.queryParameters, isNot(contains('search')));
 
@@ -210,8 +225,9 @@ void main() {
     expect(search.queryParameters, containsPair('search', 'Fate/stay /game'));
   });
 
-  testWidgets('🎲 рандомайзер: тост + onOpen выбранного тайтла',
-      (tester) async {
+  testWidgets('🎲 рандомайзер: тост + onOpen выбранного тайтла', (
+    tester,
+  ) async {
     await pumpHome(tester);
     await tester.tap(find.byTooltip('Случайный тайтл'));
     await tester.pumpAndSettle();
@@ -224,13 +240,16 @@ void main() {
     );
   });
 
-  testWidgets('hover-тап по статус-бейджу карточки → сменить на «Завершено»',
-      (tester) async {
+  testWidgets('hover-тап по статус-бейджу карточки → сменить на «Завершено»', (
+    tester,
+  ) async {
     await pumpHome(tester);
     // Наводим курсор на карточку в процессе → статус-бейдж → поповер.
     final center = tester.getCenter(find.text('Читаемая книга'));
-    final gesture =
-        await tester.createGesture(kind: PointerDeviceKind.mouse, pointer: 7);
+    final gesture = await tester.createGesture(
+      kind: PointerDeviceKind.mouse,
+      pointer: 7,
+    );
     await gesture.addPointer(location: center);
     addTearDown(gesture.removePointer);
     await gesture.moveTo(center);
@@ -246,22 +265,31 @@ void main() {
     final card = find.byWidgetPredicate(
       (widget) => widget is MediaCard && widget.props.item.id == 'p1',
     );
-    await tester.scrollUntilVisible(card, 500, scrollable: find.byType(Scrollable).first);
-    expect(tester.widget<MediaCard>(card).props.item.status, MediaStatus.completed);
+    await tester.scrollUntilVisible(
+      card,
+      500,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      tester.widget<MediaCard>(card).props.item.status,
+      MediaStatus.completed,
+    );
   });
 
-  testWidgets('поле поиска в тулбаре имеет высоту 36px наравне с кнопками',
-      (tester) async {
+  testWidgets('поле поиска в тулбаре имеет высоту 36px наравне с кнопками', (
+    tester,
+  ) async {
     await pumpHome(tester);
     final searchFieldFinder = find.byType(TsundokuTextField);
-    final searchContainerFinder = find.descendant(
-      of: searchFieldFinder,
-      matching: find.byType(Container),
-    ).first;
-    final randomButtonFinder = find.ancestor(
-      of: find.byIcon(LucideIcons.dices),
-      matching: find.byType(Container),
-    ).first;
+    final searchContainerFinder = find
+        .descendant(of: searchFieldFinder, matching: find.byType(Container))
+        .first;
+    final randomButtonFinder = find
+        .ancestor(
+          of: find.byIcon(LucideIcons.dices),
+          matching: find.byType(Container),
+        )
+        .first;
     final fieldRect = tester.getRect(searchFieldFinder);
     final searchRect = tester.getRect(searchContainerFinder);
     final buttonRect = tester.getRect(randomButtonFinder);
@@ -396,58 +424,65 @@ void main() {
       );
       addTearDown(container.dispose);
 
-    final jobs = container.read(jobsClientProvider.notifier);
-    jobs.attachApi(api);
-    jobs.applyJson(jsonEncode({
-      'jobId': 'job-sync-1',
-      'mediaId': 'sync-1',
-      'title': 'Новый тайтл',
-      'progressPercent': 30,
-      'currentStep': 'Обогащение',
-      'status': 'Running',
-      'startedAt': '2026-01-01T00:00:00Z',
-    }));
+      final jobs = container.read(jobsClientProvider.notifier);
+      jobs.attachApi(api);
+      jobs.applyJson(
+        jsonEncode({
+          'jobId': 'job-sync-1',
+          'mediaId': 'sync-1',
+          'title': 'Новый тайтл',
+          'progressPercent': 30,
+          'currentStep': 'Обогащение',
+          'status': 'Running',
+          'startedAt': '2026-01-01T00:00:00Z',
+        }),
+      );
 
-    homeCache.invalidate(homeKey);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        home: Scaffold(
-          body: CustomScrollView(
-            slivers: [
-              HomeView(
-                refreshKey: 0,
-                onOpen: (_) {},
-                onMediaChanged: () {},
+      homeCache.invalidate(homeKey);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: Scaffold(
+              body: CustomScrollView(
+                slivers: [
+                  HomeView(
+                    refreshKey: 0,
+                    onOpen: (_) {},
+                    onMediaChanged: () {},
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
-      ),
-    ));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('Новый тайтл'), findsOneWidget);
-    expect(find.text('Синхронизация'), findsOneWidget);
+      expect(find.text('Новый тайтл'), findsOneWidget);
+      expect(find.text('Синхронизация'), findsOneWidget);
 
-    // Задача на сервере завершилась -> SSE присылает Completed.
-    enriched = true;
-    jobs.applyJson(jsonEncode({
-      'jobId': 'job-sync-1',
-      'mediaId': 'sync-1',
-      'title': 'Новый тайтл',
-      'progressPercent': 100,
-      'currentStep': 'Готово',
-      'status': 'Completed',
-      'startedAt': '2026-01-01T00:00:00Z',
-    }));
+      // Задача на сервере завершилась -> SSE присылает Completed.
+      enriched = true;
+      jobs.applyJson(
+        jsonEncode({
+          'jobId': 'job-sync-1',
+          'mediaId': 'sync-1',
+          'title': 'Новый тайтл',
+          'progressPercent': 100,
+          'currentStep': 'Готово',
+          'status': 'Completed',
+          'startedAt': '2026-01-01T00:00:00Z',
+        }),
+      );
 
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-    await tester.pumpAndSettle(const Duration(seconds: 5));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle(const Duration(seconds: 5));
 
-    expect(find.text('Новый тайтл'), findsOneWidget);
-    expect(find.text('Синхронизация'), findsNothing);
-  });
+      expect(find.text('Новый тайтл'), findsOneWidget);
+      expect(find.text('Синхронизация'), findsNothing);
+    },
+  );
 }

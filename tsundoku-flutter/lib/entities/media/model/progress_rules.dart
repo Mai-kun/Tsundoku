@@ -22,7 +22,9 @@ int readCardProgress(MediaItem item) {
     case MediaType.game:
       return item.hoursPlayed ?? 0;
     case MediaType.book:
-      return _isNovel(item) ? (item.currentChapter ?? 0) : (item.currentPage ?? 0);
+      return _isNovel(item)
+          ? (item.currentChapter ?? 0)
+          : (item.currentPage ?? 0);
     case MediaType.manga:
       return item.currentChapter ?? 0;
     case MediaType.tvshow:

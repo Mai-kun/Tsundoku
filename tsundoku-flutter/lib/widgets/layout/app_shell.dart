@@ -49,7 +49,8 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> {
   bool _isCreateListOpen = false;
-  final GlobalKey<ListPickerState> _listPickerKey = GlobalKey<ListPickerState>();
+  final GlobalKey<ListPickerState> _listPickerKey =
+      GlobalKey<ListPickerState>();
   SmoothScrollController? _fallbackScrollController;
 
   ScrollController get _effectiveMainScrollController =>
@@ -81,7 +82,8 @@ class _AppShellState extends ConsumerState<AppShell> {
               color: th.bgSurface, // bg-surface
               border: Border(
                 bottom: BorderSide(
-                    color: Colors.white.withAlpha(18)), // white/[0.07]
+                  color: Colors.white.withAlpha(18),
+                ), // white/[0.07]
               ),
             ),
             child: widget.header,
@@ -89,7 +91,8 @@ class _AppShellState extends ConsumerState<AppShell> {
           // main#main-scroll: min-h-0 flex-1 overflow.
           Expanded(
             key: const Key('appshell-main'), // #main-scroll
-            child: widget.bodyOverride ??
+            child:
+                widget.bodyOverride ??
                 (widget.slivers != null
                     ? CustomScrollView(
                         controller: _effectiveMainScrollController,
@@ -149,7 +152,8 @@ class _AppShellState extends ConsumerState<AppShell> {
               color: th.bgSurface, // bg-surface
               border: Border(
                 right: BorderSide(
-                    color: Colors.white.withAlpha(18)), // border-r white/[0.07]
+                  color: Colors.white.withAlpha(18),
+                ), // border-r white/[0.07]
               ),
             ),
             child: widget.sidebar,

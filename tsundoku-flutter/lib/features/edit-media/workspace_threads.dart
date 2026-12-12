@@ -48,12 +48,13 @@ class AnchorPair {
 /// Identify a rectangle edge in order: left, top, right, bottom.
 typedef Face = int;
 
-const Map<int, ({double x, double y})> kFaceNormals = <int, ({double x, double y})>{
-  0: (x: -1, y: 0),
-  1: (x: 0, y: -1),
-  2: (x: 1, y: 0),
-  3: (x: 0, y: 1),
-};
+const Map<int, ({double x, double y})> kFaceNormals =
+    <int, ({double x, double y})>{
+      0: (x: -1, y: 0),
+      1: (x: 0, y: -1),
+      2: (x: 1, y: 0),
+      3: (x: 0, y: 1),
+    };
 
 ({double x, double y}) _centerOf(ThreadRect rect) =>
     (x: rect.x + rect.w / 2, y: rect.y + rect.h / 2);
@@ -116,14 +117,14 @@ class ThreadSpring {
   double _c2y;
 
   ThreadSpring(AnchorPair target, this.wavePhase)
-      : _ax = target.sx,
-        _ay = target.sy,
-        _bx = target.ex,
-        _by = target.ey,
-        _c1x = target.sx,
-        _c1y = target.sy,
-        _c2x = target.ex,
-        _c2y = target.ey {
+    : _ax = target.sx,
+      _ay = target.sy,
+      _bx = target.ex,
+      _by = target.ey,
+      _c1x = target.sx,
+      _c1y = target.sy,
+      _c2x = target.ex,
+      _c2y = target.ey {
     final c = controlTargets(target, 0);
     _c1x = c.$1;
     _c1y = c.$2;
@@ -134,7 +135,8 @@ class ThreadSpring {
   /// Use a slight sag and stagger each curve's phase so they move independently.
   (double, double, double, double) controlTargets(AnchorPair t, double timeMs) {
     final dist = math.sqrt(
-        (t.ex - t.sx) * (t.ex - t.sx) + (t.ey - t.sy) * (t.ey - t.sy));
+      (t.ex - t.sx) * (t.ex - t.sx) + (t.ey - t.sy) * (t.ey - t.sy),
+    );
     final protrusion = math.min(math.max(dist * 0.32, 28.0), 110.0);
     final sag = math.min(dist * 0.08, 26.0);
     final sway = math.sin(timeMs * 0.0018 + wavePhase) * 8;

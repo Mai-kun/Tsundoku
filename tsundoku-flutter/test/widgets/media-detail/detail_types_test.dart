@@ -7,7 +7,11 @@ import 'package:tsundoku_flutter/widgets/media-detail/detail_types.dart';
 void main() {
   test('ProgressInfo: все поля', () {
     const info = ProgressInfo(
-        current: 3, total: 12, editable: true, label: 'Глава 3 из 12');
+      current: 3,
+      total: 12,
+      editable: true,
+      label: 'Глава 3 из 12',
+    );
     expect(info.current, 3);
     expect(info.total, 12);
     expect(info.editable, isTrue);
@@ -19,23 +23,25 @@ void main() {
     expect(row.href, isNull);
     expect(row.badges, isNull);
     const row2 = SpecRow(
-        label: 'Жанры',
-        value: '',
-        badges: ['Экшен', 'Драма'],
-        importSource: 'shikimori',
-        href: 'https://example.com');
+      label: 'Жанры',
+      value: '',
+      badges: ['Экшен', 'Драма'],
+      importSource: 'shikimori',
+      href: 'https://example.com',
+    );
     expect(row2.badges, ['Экшен', 'Драма']);
     expect(row2.importSource, 'shikimori');
   });
 
   test('EpisodeRow', () {
     const row = EpisodeRow(
-        id: 'e1',
-        number: 7,
-        title: 'Эпизод 7',
-        airDate: '2024-05-01',
-        description: null,
-        watched: false);
+      id: 'e1',
+      number: 7,
+      title: 'Эпизод 7',
+      airDate: '2024-05-01',
+      description: null,
+      watched: false,
+    );
     expect(row.number, 7);
     expect(row.watched, isFalse);
     expect(row.airDate, '2024-05-01');
@@ -50,11 +56,12 @@ void main() {
 
   test('RecommendationItem', () {
     const r = RecommendationItem(
-        id: 'm9',
-        title: 'Frieren',
-        coverUrl: null,
-        rating: 9.2,
-        source: 'anilist');
+      id: 'm9',
+      title: 'Frieren',
+      coverUrl: null,
+      rating: 9.2,
+      source: 'anilist',
+    );
     expect(r.rating, 9.2);
     expect(r.coverUrl, isNull);
   });
@@ -75,7 +82,9 @@ void main() {
       relationType: 'adaptation',
       rawRelationType: 'adaptation',
       score: 9.1,
-      ratings: [RatingBadge(source: 'mal', score: 9.0, votes: 100, queried: true)],
+      ratings: [
+        RatingBadge(source: 'mal', score: 9.0, votes: 100, queried: true),
+      ],
       description: 'desc',
       trailerVideoId: 'abc',
       episodes: 64,
@@ -102,18 +111,18 @@ void main() {
   });
 
   test('RelationGroup + TimelineEntry', () {
-    const g = RelationGroup(
-        id: 'g1', title: 'Адаптации', items: []);
+    const g = RelationGroup(id: 'g1', title: 'Адаптации', items: []);
     expect(g.items, isEmpty);
     const t = TimelineEntry(
-        id: 't1',
-        title: 'FMA',
-        coverUrl: null,
-        year: 2003,
-        formatDisplay: 'Аниме-сериал',
-        relationType: 'adaptation',
-        isCurrent: false,
-        rawItem: RelatedEntry(id: 'r1', title: 'FMA', type: 'anime'));
+      id: 't1',
+      title: 'FMA',
+      coverUrl: null,
+      year: 2003,
+      formatDisplay: 'Аниме-сериал',
+      relationType: 'adaptation',
+      isCurrent: false,
+      rawItem: RelatedEntry(id: 'r1', title: 'FMA', type: 'anime'),
+    );
     expect(t.year, 2003);
     expect(t.rawItem!.id, 'r1');
   });
@@ -123,13 +132,11 @@ void main() {
       expect(SubTab.fromWire(v.wire), v);
     }
     expect(SubTab.fromWire('episodes'), SubTab.episodes);
-    expect(
-        () => SubTab.fromWire('nope'), throwsArgumentError);
+    expect(() => SubTab.fromWire('nope'), throwsArgumentError);
     for (final v in RelatedViewMode.values) {
       expect(RelatedViewMode.fromWire(v.wire), v);
     }
-    expect(
-        () => RelatedViewMode.fromWire('x'), throwsArgumentError);
+    expect(() => RelatedViewMode.fromWire('x'), throwsArgumentError);
   });
 
   test('RelatedEntry.localItem принимает MediaItem', () {
@@ -141,10 +148,18 @@ void main() {
       'createdAt': '2024-01-01T00:00:00Z',
     });
     const e = RelatedEntry(
-        id: 'r3', title: 'LOTR', type: 'book', localItem: null);
+      id: 'r3',
+      title: 'LOTR',
+      type: 'book',
+      localItem: null,
+    );
     expect(e.localItem, isNull);
     final e2 = RelatedEntry(
-        id: 'r4', title: 'LOTR', type: 'book', localItem: item);
+      id: 'r4',
+      title: 'LOTR',
+      type: 'book',
+      localItem: item,
+    );
     expect(e2.localItem!.id, 'm1');
   });
 }

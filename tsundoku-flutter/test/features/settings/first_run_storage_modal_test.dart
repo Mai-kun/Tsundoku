@@ -73,15 +73,10 @@ Widget _buildSubject({
   final api = TsundokuApi(dio);
 
   return ProviderScope(
-    overrides: [
-      apiClientProvider.overrideWithValue(api),
-    ],
+    overrides: [apiClientProvider.overrideWithValue(api)],
     child: MaterialApp(
       home: Scaffold(
-        body: FirstRunStorageModal(
-          isOpen: isOpen,
-          onSaved: onSaved,
-        ),
+        body: FirstRunStorageModal(isOpen: isOpen, onSaved: onSaved),
       ),
     ),
   );
@@ -111,8 +106,9 @@ void main() {
     expect(find.text('/app/data'), findsOneWidget);
   });
 
-  testWidgets('selecting custom shows path input and validates emptiness',
-      (tester) async {
+  testWidgets('selecting custom shows path input and validates emptiness', (
+    tester,
+  ) async {
     await tester.pumpWidget(_buildSubject(isOpen: true));
     await tester.pumpAndSettle();
 
@@ -123,27 +119,33 @@ void main() {
     final textField = find.byType(TextField);
     expect(textField, findsOneWidget);
 
-    final startButton = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+    final startButton = tester.widget<ElevatedButton>(
+      find.byType(ElevatedButton),
+    );
     expect(startButton.onPressed, isNull);
 
     await tester.enterText(textField, '/custom/path');
     await tester.pumpAndSettle();
 
-    final enabledButton =
-        tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+    final enabledButton = tester.widget<ElevatedButton>(
+      find.byType(ElevatedButton),
+    );
     expect(enabledButton.onPressed, isNotNull);
   });
 
-  testWidgets('selecting portable and saving posts correct payload',
-      (tester) async {
+  testWidgets('selecting portable and saving posts correct payload', (
+    tester,
+  ) async {
     final adapter = _FakeStorageAdapter();
     bool savedCalled = false;
 
-    await tester.pumpWidget(_buildSubject(
-      isOpen: true,
-      adapter: adapter,
-      onSaved: () => savedCalled = true,
-    ));
+    await tester.pumpWidget(
+      _buildSubject(
+        isOpen: true,
+        adapter: adapter,
+        onSaved: () => savedCalled = true,
+      ),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.textContaining('Рядом с программой'));
@@ -160,8 +162,9 @@ void main() {
     expect(savedCalled, isTrue);
   });
 
-  testWidgets('never shows restart spinner on open before Save is pressed',
-      (tester) async {
+  testWidgets('never shows restart spinner on open before Save is pressed', (
+    tester,
+  ) async {
     await tester.pumpWidget(_buildSubject(isOpen: true));
     await tester.pump();
     expect(find.text('Перезапуск сервера...'), findsNothing);

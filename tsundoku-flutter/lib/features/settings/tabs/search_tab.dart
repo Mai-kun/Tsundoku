@@ -49,8 +49,10 @@ class _SearchTabState extends ConsumerState<SearchTab> {
   bool _showPromotedForm = false;
   bool _promotedLoading = true;
   String? _promotedError;
-  final TextEditingController _promotedLabelController = TextEditingController();
-  final TextEditingController _promotedValueController = TextEditingController();
+  final TextEditingController _promotedLabelController =
+      TextEditingController();
+  final TextEditingController _promotedValueController =
+      TextEditingController();
   String _newPromotedIcon = 'bookmark';
   String _newPromotedParent = 'Book';
   String _newPromotedKind = 'format'; // 'format' | 'genre' | 'tag'
@@ -80,14 +82,23 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     'movie': ['tmdb', 'kinopoisk'],
     'tvshow': ['tmdb', 'kinopoisk'],
     'game': ['rawg'],
-    'book': ['sociallib', 'shikimori', 'anilist', 'kitsu', 'openlibrary', 'livelib'],
+    'book': [
+      'sociallib',
+      'shikimori',
+      'anilist',
+      'kitsu',
+      'openlibrary',
+      'livelib',
+    ],
   };
 
   @override
   void initState() {
     super.initState();
     if (widget.section != SearchTabSection.order) {
-      _promotedLoading = !ref.read(navigationCategoriesProvider.notifier).isLoaded;
+      _promotedLoading = !ref
+          .read(navigationCategoriesProvider.notifier)
+          .isLoaded;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _loadAll();
@@ -112,11 +123,15 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     ]);
   }
 
-  void _toast({required String title, required String description, ToastType type = ToastType.info}) {
+  void _toast({
+    required String title,
+    required String description,
+    ToastType type = ToastType.info,
+  }) {
     if (!mounted) return;
-    ref.read(toastStoreProvider.notifier).show(
-          ToastOptions(title: title, description: description, type: type),
-        );
+    ref
+        .read(toastStoreProvider.notifier)
+        .show(ToastOptions(title: title, description: description, type: type));
   }
 
   // ── Category Order ──────────────────────────────────────────────────────────
@@ -153,7 +168,9 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     });
 
     try {
-      final saved = await ref.read(apiClientProvider).saveCategoryOrder(nextList);
+      final saved = await ref
+          .read(apiClientProvider)
+          .saveCategoryOrder(nextList);
       if (mounted) {
         setState(() {
           _categoryOrder = saved;
@@ -179,7 +196,11 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     }
   }
 
-  Future<void> _moveCategory(int index, String direction, Translations t) async {
+  Future<void> _moveCategory(
+    int index,
+    String direction,
+    Translations t,
+  ) async {
     if (_orderSaving) return;
     final nextList = [..._categoryOrder];
     final targetIndex = direction == 'up' ? index - 1 : index + 1;
@@ -192,11 +213,18 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     await _saveCategoryOrder(nextList, t);
   }
 
-  Future<void> _reorderCategory(int oldIndex, int newIndex, Translations t) async {
+  Future<void> _reorderCategory(
+    int oldIndex,
+    int newIndex,
+    Translations t,
+  ) async {
     if (_orderSaving) return;
     final nextList = [..._categoryOrder];
-    if (oldIndex == newIndex || oldIndex < 0 || newIndex < 0 ||
-        oldIndex >= nextList.length || newIndex >= nextList.length) {
+    if (oldIndex == newIndex ||
+        oldIndex < 0 ||
+        newIndex < 0 ||
+        oldIndex >= nextList.length ||
+        newIndex >= nextList.length) {
       return;
     }
     final moved = nextList.removeAt(oldIndex);
@@ -223,14 +251,19 @@ class _SearchTabState extends ConsumerState<SearchTab> {
       await controller.loadNavigationCategories();
     } catch (e) {
       if (mounted) {
-        setState(() => _promotedError = errorMessage(e, ref.read(i18nProvider)));
+        setState(
+          () => _promotedError = errorMessage(e, ref.read(i18nProvider)),
+        );
       }
     } finally {
       if (mounted) setState(() => _promotedLoading = false);
     }
   }
 
-  Future<void> _handleAddPromotedPreset(PromotedSubcategory preset, Translations t) async {
+  Future<void> _handleAddPromotedPreset(
+    PromotedSubcategory preset,
+    Translations t,
+  ) async {
     final current = ref.read(navigationCategoriesProvider);
     if (current.any((entry) => entry.id == preset.id)) return;
     await _savePromotedCategories([...current, preset], t);
@@ -242,20 +275,31 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     if (label.isEmpty || value.isEmpty) return;
 
     final current = ref.read(navigationCategoriesProvider);
-    final ascii = label.toLowerCase()
+    final ascii = label
+        .toLowerCase()
         .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
         .replaceAll(RegExp(r'^-+|-+$'), '');
     final hash = label.runes.fold<int>(
-      0, (hash, rune) => (hash * 31 + rune).toUnsigned(32),
+      0,
+      (hash, rune) => (hash * 31 + rune).toUnsigned(32),
     );
     final base = ascii.length >= 2
-        ? ascii.substring(0, ascii.length.clamp(0, 40)).replaceFirst(RegExp(r'-+$'), '')
+        ? ascii
+              .substring(0, ascii.length.clamp(0, 40))
+              .replaceFirst(RegExp(r'-+$'), '')
         : 'cat-${hash.toRadixString(36)}';
-    final taken = { ...AppViews.builtin, 'anime', ...current.map((entry) => entry.id) };
+    final taken = {
+      ...AppViews.builtin,
+      'anime',
+      ...current.map((entry) => entry.id),
+    };
     var id = base;
     for (var suffix = 2; taken.contains(id); suffix++) {
       final ending = '-$suffix';
-      final prefix = base.substring(0, base.length.clamp(0, 40 - ending.length));
+      final prefix = base.substring(
+        0,
+        base.length.clamp(0, 40 - ending.length),
+      );
       id = '${prefix.replaceFirst(RegExp(r'-+$'), '')}$ending';
     }
     final newSub = PromotedSubcategory(
@@ -268,7 +312,8 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     );
 
     final saved = await _savePromotedCategories([...current, newSub], t);
-    if (saved && mounted &&
+    if (saved &&
+        mounted &&
         label == _promotedLabelController.text.trim() &&
         value == _promotedValueController.text.trim() &&
         newSub.icon == _newPromotedIcon &&
@@ -301,8 +346,12 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     }
     final api = ref.read(apiClientProvider);
     try {
-      await ref.read(navigationCategoriesProvider.notifier).saveNavigationCategories(next);
-      if (!mounted || !identical(ref.read(apiClientProvider), api)) return false;
+      await ref
+          .read(navigationCategoriesProvider.notifier)
+          .saveNavigationCategories(next);
+      if (!mounted || !identical(ref.read(apiClientProvider), api)) {
+        return false;
+      }
       _toast(
         title: deleting ? t.toast.descDeleted : t.settingsModal.search.saved,
         description: t.toast.descSaved,
@@ -310,7 +359,9 @@ class _SearchTabState extends ConsumerState<SearchTab> {
       );
       return true;
     } catch (e) {
-      if (!mounted || !identical(ref.read(apiClientProvider), api)) return false;
+      if (!mounted || !identical(ref.read(apiClientProvider), api)) {
+        return false;
+      }
       _toast(
         title: t.toast.actionFailed,
         description: errorMessage(e, t.locale),
@@ -333,13 +384,17 @@ class _SearchTabState extends ConsumerState<SearchTab> {
         setState(() {
           _sourcePriority = res.isNotEmpty ? res : _defaultPriority;
         });
-        if (_sourcePriority.values.any((providers) => providers.any(_isOfflineSource))) {
+        if (_sourcePriority.values.any(
+          (providers) => providers.any(_isOfflineSource),
+        )) {
           await _loadOfflineAvailability();
         }
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _priorityError = errorMessage(e, ref.read(i18nProvider)));
+        setState(
+          () => _priorityError = errorMessage(e, ref.read(i18nProvider)),
+        );
       }
     } finally {
       if (mounted) {
@@ -352,7 +407,9 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     try {
       final res = await ref.read(apiClientProvider).getSources();
       if (mounted) {
-        setState(() => _sources = {for (final source in res) source.id: source});
+        setState(
+          () => _sources = {for (final source in res) source.id: source},
+        );
       }
     } catch (_) {}
   }
@@ -380,11 +437,15 @@ class _SearchTabState extends ConsumerState<SearchTab> {
       id == 'offline' || id.startsWith('offline:');
 
   bool get _hasOfflineDatabases =>
-      _offlineAvailable || ref.read(offlineModeProvider).hasDatabases ||
-      _sources.values.any((source) => _isOfflineSource(source.id) && source.isConfigured);
+      _offlineAvailable ||
+      ref.read(offlineModeProvider).hasDatabases ||
+      _sources.values.any(
+        (source) => _isOfflineSource(source.id) && source.isConfigured,
+      );
 
-  List<String> _visibleProviders(List<String> providers) =>
-      _hasOfflineDatabases ? providers : providers.where((id) => !_isOfflineSource(id)).toList();
+  List<String> _visibleProviders(List<String> providers) => _hasOfflineDatabases
+      ? providers
+      : providers.where((id) => !_isOfflineSource(id)).toList();
 
   Future<void> _saveSourcePriority(
     String mediaType,
@@ -392,10 +453,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     Translations t,
   ) async {
     final previous = _sourcePriority;
-    final next = {
-      ...previous,
-      mediaType: nextProviders,
-    };
+    final next = {...previous, mediaType: nextProviders};
 
     setState(() {
       _sourcePriority = next;
@@ -424,7 +482,12 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     }
   }
 
-  Future<void> _moveSourcePriority(String mediaType, int index, String direction, Translations t) async {
+  Future<void> _moveSourcePriority(
+    String mediaType,
+    int index,
+    String direction,
+    Translations t,
+  ) async {
     if (_prioritySaving) return;
     final rawList = _sourcePriority[mediaType] ?? const <String>[];
     final currentList = [..._visibleProviders(rawList)];
@@ -435,7 +498,11 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     currentList[index] = currentList[targetIndex];
     currentList[targetIndex] = temp;
 
-    await _saveSourcePriority(mediaType, _restoreHiddenProviders(rawList, currentList), t);
+    await _saveSourcePriority(
+      mediaType,
+      _restoreHiddenProviders(rawList, currentList),
+      t,
+    );
   }
 
   Future<void> _reorderSourcePriority(
@@ -447,22 +514,38 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     if (_prioritySaving) return;
     final rawList = _sourcePriority[mediaType] ?? const <String>[];
     final currentList = [..._visibleProviders(rawList)];
-    if (oldIndex == newIndex || oldIndex < 0 || newIndex < 0 ||
-        oldIndex >= currentList.length || newIndex >= currentList.length) {
+    if (oldIndex == newIndex ||
+        oldIndex < 0 ||
+        newIndex < 0 ||
+        oldIndex >= currentList.length ||
+        newIndex >= currentList.length) {
       return;
     }
     final moved = currentList.removeAt(oldIndex);
     currentList.insert(newIndex, moved);
-    await _saveSourcePriority(mediaType, _restoreHiddenProviders(rawList, currentList), t);
+    await _saveSourcePriority(
+      mediaType,
+      _restoreHiddenProviders(rawList, currentList),
+      t,
+    );
   }
 
-  List<String> _restoreHiddenProviders(List<String> previous, List<String> visible) {
+  List<String> _restoreHiddenProviders(
+    List<String> previous,
+    List<String> visible,
+  ) {
     if (previous.length == visible.length) return visible;
     var index = 0;
-    return [for (final id in previous) _isOfflineSource(id) ? id : visible[index++]];
+    return [
+      for (final id in previous) _isOfflineSource(id) ? id : visible[index++],
+    ];
   }
 
-  Widget _dragProxyDecorator(Widget child, int index, Animation<double> animation) {
+  Widget _dragProxyDecorator(
+    Widget child,
+    int index,
+    Animation<double> animation,
+  ) {
     return Material(
       color: Colors.transparent,
       elevation: 6,
@@ -550,7 +633,10 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(message, style: const TextStyle(color: Color(0xFFFDA4AF), fontSize: 12)),
+        Text(
+          message,
+          style: const TextStyle(color: Color(0xFFFDA4AF), fontSize: 12),
+        ),
         TextButton(onPressed: retry, child: Text(t.common.retry)),
       ],
     );
@@ -562,7 +648,11 @@ class _SearchTabState extends ConsumerState<SearchTab> {
       children: [
         Text(
           t.settingsModal.search.orderTitle,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
         ),
         const SizedBox(height: 2),
         Text(
@@ -571,7 +661,12 @@ class _SearchTabState extends ConsumerState<SearchTab> {
         ),
         const SizedBox(height: 12),
         if (_orderLoading)
-          const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: CircularProgressIndicator(),
+            ),
+          )
         else if (_orderError case final error?)
           _buildLoadError(error, t, _loadOrder)
         else
@@ -581,7 +676,8 @@ class _SearchTabState extends ConsumerState<SearchTab> {
             buildDefaultDragHandles: false,
             proxyDecorator: _dragProxyDecorator,
             itemCount: _categoryOrder.length,
-            onReorderItem: (oldIndex, newIndex) => _reorderCategory(oldIndex, newIndex, t),
+            onReorderItem: (oldIndex, newIndex) =>
+                _reorderCategory(oldIndex, newIndex, t),
             itemBuilder: (context, index) {
               final cat = _categoryOrder[index];
               return Padding(
@@ -649,19 +745,32 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                       IconButton(
                         icon: const Icon(LucideIcons.chevronUp, size: 16),
                         padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                        color: index == 0 || _orderSaving ? theme.textMuted.withAlpha(60) : theme.textMuted,
-                        onPressed: index == 0 || _orderSaving ? null : () => _moveCategory(index, 'up', t),
+                        constraints: const BoxConstraints(
+                          minWidth: 28,
+                          minHeight: 28,
+                        ),
+                        color: index == 0 || _orderSaving
+                            ? theme.textMuted.withAlpha(60)
+                            : theme.textMuted,
+                        onPressed: index == 0 || _orderSaving
+                            ? null
+                            : () => _moveCategory(index, 'up', t),
                       ),
                       IconButton(
                         icon: const Icon(LucideIcons.chevronDown, size: 16),
                         padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                        color: index == _categoryOrder.length - 1 || _orderSaving
+                        constraints: const BoxConstraints(
+                          minWidth: 28,
+                          minHeight: 28,
+                        ),
+                        color:
+                            index == _categoryOrder.length - 1 || _orderSaving
                             ? theme.textMuted.withAlpha(60)
                             : theme.textMuted,
                         onPressed:
-                            index == _categoryOrder.length - 1 || _orderSaving ? null : () => _moveCategory(index, 'down', t),
+                            index == _categoryOrder.length - 1 || _orderSaving
+                            ? null
+                            : () => _moveCategory(index, 'down', t),
                       ),
                     ],
                   ),
@@ -674,7 +783,11 @@ class _SearchTabState extends ConsumerState<SearchTab> {
             padding: const EdgeInsets.only(top: 8),
             child: Text(
               t.settingsModal.search.saved,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Color(0xFF34D399)),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: Color(0xFF34D399),
+              ),
             ),
           ),
       ],
@@ -689,16 +802,24 @@ class _SearchTabState extends ConsumerState<SearchTab> {
   ) {
     final ready = !_promotedLoading && _promotedError == null;
     return Container(
-      padding: widget.embedded ? EdgeInsets.zero : const EdgeInsets.only(top: 20),
-      decoration: widget.embedded ? null : const BoxDecoration(
-        border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
-      ),
+      padding: widget.embedded
+          ? EdgeInsets.zero
+          : const EdgeInsets.only(top: 20),
+      decoration: widget.embedded
+          ? null
+          : const BoxDecoration(
+              border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             t.settingsModal.search.navCategories.title,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
+            ),
           ),
           const SizedBox(height: 2),
           Text(
@@ -712,45 +833,73 @@ class _SearchTabState extends ConsumerState<SearchTab> {
           else if (_promotedError case final error?)
             _buildLoadError(error, t, _loadPromotedCategories),
           // Quick Preset Buttons + Add Custom button
-          if (ready) Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              ...promotedPresets(t).map((preset) {
-                final added = promoted.any((category) => category.id == preset.id);
-                if (added) return const SizedBox.shrink();
-                return OutlinedButton.icon(
-                  onPressed: saving ? null : () => _handleAddPromotedPreset(preset, t),
+          if (ready)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                ...promotedPresets(t).map((preset) {
+                  final added = promoted.any(
+                    (category) => category.id == preset.id,
+                  );
+                  if (added) return const SizedBox.shrink();
+                  return OutlinedButton.icon(
+                    onPressed: saving
+                        ? null
+                        : () => _handleAddPromotedPreset(preset, t),
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: const Color(0x1A0284C7),
+                      side: const BorderSide(color: Color(0x4D0284C7)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                    ),
+                    icon: const Icon(
+                      LucideIcons.plus,
+                      size: 13,
+                      color: Color(0xFF38BDF8),
+                    ),
+                    label: Text(
+                      preset.label,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF38BDF8),
+                      ),
+                    ),
+                  );
+                }),
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      setState(() => _showPromotedForm = !_showPromotedForm),
                   style: OutlinedButton.styleFrom(
-                    backgroundColor: const Color(0x1A0284C7),
-                    side: const BorderSide(color: Color(0x4D0284C7)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    backgroundColor: const Color(0x05FFFFFF),
+                    side: const BorderSide(color: Color(0x1AFFFFFF)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                   ),
-                  icon: const Icon(LucideIcons.plus, size: 13, color: Color(0xFF38BDF8)),
+                  icon: Icon(
+                    _showPromotedForm ? LucideIcons.x : LucideIcons.plus,
+                    size: 13,
+                    color: theme.textMuted,
+                  ),
                   label: Text(
-                    preset.label,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF38BDF8)),
+                    t.settingsModal.search.navCategories.customOpen,
+                    style: TextStyle(fontSize: 12, color: theme.textMuted),
                   ),
-                );
-              }),
-              OutlinedButton.icon(
-                onPressed: () => setState(() => _showPromotedForm = !_showPromotedForm),
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: const Color(0x05FFFFFF),
-                  side: const BorderSide(color: Color(0x1AFFFFFF)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 ),
-                icon: Icon(_showPromotedForm ? LucideIcons.x : LucideIcons.plus, size: 13, color: theme.textMuted),
-                label: Text(
-                  t.settingsModal.search.navCategories.customOpen,
-                  style: TextStyle(fontSize: 12, color: theme.textMuted),
-                ),
-              ),
-            ],
-          ),
+              ],
+            ),
 
           // Custom Subcategory Form
           if (ready && _showPromotedForm) ...[
@@ -774,12 +923,20 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                           children: [
                             Text(
                               t.settingsModal.search.navCategories.titleLabel,
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: theme.textMuted),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: theme.textMuted,
+                              ),
                             ),
                             const SizedBox(height: 6),
                             TsundokuTextField(
                               controller: _promotedLabelController,
-                              placeholder: t.settingsModal.search.navCategories.titleLabelPlaceholder,
+                              placeholder: t
+                                  .settingsModal
+                                  .search
+                                  .navCategories
+                                  .titleLabelPlaceholder,
                             ),
                           ],
                         ),
@@ -791,7 +948,11 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                           children: [
                             Text(
                               t.settingsModal.search.navCategories.iconLabel,
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: theme.textMuted),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: theme.textMuted,
+                              ),
                             ),
                             const SizedBox(height: 6),
                             TsundokuSelect<String>(
@@ -799,8 +960,11 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                               width: double.infinity,
                               height: 36,
                               value: _newPromotedIcon,
-                              options: promotedIcons.keys.map((k) => PopoverOption(value: k, label: k)).toList(),
-                              onChange: (val) => setState(() => _newPromotedIcon = val),
+                              options: promotedIcons.keys
+                                  .map((k) => PopoverOption(value: k, label: k))
+                                  .toList(),
+                              onChange: (val) =>
+                                  setState(() => _newPromotedIcon = val),
                             ),
                           ],
                         ),
@@ -816,7 +980,11 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                           children: [
                             Text(
                               t.settingsModal.search.navCategories.parentLabel,
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: theme.textMuted),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: theme.textMuted,
+                              ),
                             ),
                             const SizedBox(height: 4),
                             TsundokuSelect<String>(
@@ -825,15 +993,32 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                               height: 36,
                               value: _newPromotedParent,
                               options: [
-                                PopoverOption(value: 'Book', label: t.types.book),
-                                PopoverOption(value: 'Manga', label: t.types.manga),
-                                PopoverOption(value: 'Game', label: t.types.game),
-                                PopoverOption(value: 'TvShow', label: t.types.tvshow),
-                                PopoverOption(value: 'Movie', label: t.types.movie),
+                                PopoverOption(
+                                  value: 'Book',
+                                  label: t.types.book,
+                                ),
+                                PopoverOption(
+                                  value: 'Manga',
+                                  label: t.types.manga,
+                                ),
+                                PopoverOption(
+                                  value: 'Game',
+                                  label: t.types.game,
+                                ),
+                                PopoverOption(
+                                  value: 'TvShow',
+                                  label: t.types.tvshow,
+                                ),
+                                PopoverOption(
+                                  value: 'Movie',
+                                  label: t.types.movie,
+                                ),
                               ],
                               onChange: (val) => setState(() {
                                 _newPromotedParent = val;
-                                if (val != 'Book' && val != 'Manga' && _newPromotedKind == 'format') {
+                                if (val != 'Book' &&
+                                    val != 'Manga' &&
+                                    _newPromotedKind == 'format') {
                                   _newPromotedKind = 'genre';
                                 }
                               }),
@@ -848,7 +1033,11 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                           children: [
                             Text(
                               t.settingsModal.search.navCategories.kindLabel,
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: theme.textMuted),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: theme.textMuted,
+                              ),
                             ),
                             const SizedBox(height: 4),
                             TsundokuSelect<String>(
@@ -857,12 +1046,35 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                               height: 36,
                               value: _newPromotedKind,
                               options: [
-                                if (_newPromotedParent == 'Book' || _newPromotedParent == 'Manga')
-                                  PopoverOption(value: 'format', label: t.settingsModal.search.navCategories.kindFormat),
-                                PopoverOption(value: 'genre', label: t.settingsModal.search.navCategories.kindGenre),
-                                PopoverOption(value: 'tag', label: t.settingsModal.search.navCategories.kindTag),
+                                if (_newPromotedParent == 'Book' ||
+                                    _newPromotedParent == 'Manga')
+                                  PopoverOption(
+                                    value: 'format',
+                                    label: t
+                                        .settingsModal
+                                        .search
+                                        .navCategories
+                                        .kindFormat,
+                                  ),
+                                PopoverOption(
+                                  value: 'genre',
+                                  label: t
+                                      .settingsModal
+                                      .search
+                                      .navCategories
+                                      .kindGenre,
+                                ),
+                                PopoverOption(
+                                  value: 'tag',
+                                  label: t
+                                      .settingsModal
+                                      .search
+                                      .navCategories
+                                      .kindTag,
+                                ),
                               ],
-                              onChange: (val) => setState(() => _newPromotedKind = val),
+                              onChange: (val) =>
+                                  setState(() => _newPromotedKind = val),
                             ),
                           ],
                         ),
@@ -872,34 +1084,56 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                   const SizedBox(height: 12),
                   Text(
                     t.settingsModal.search.navCategories.valueLabel,
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: theme.textMuted),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: theme.textMuted,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   TsundokuTextField(
                     controller: _promotedValueController,
-                    placeholder: t.settingsModal.search.navCategories.valuePlaceholder,
+                    placeholder:
+                        t.settingsModal.search.navCategories.valuePlaceholder,
                   ),
                   const SizedBox(height: 12),
                   Row(
                     children: [
                       ElevatedButton.icon(
-                        onPressed: saving ? null : () => _handleAddCustomPromoted(t),
+                        onPressed: saving
+                            ? null
+                            : () => _handleAddCustomPromoted(t),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: theme.accent,
                           foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
                         ),
                         icon: const Icon(LucideIcons.plus, size: 13),
                         label: Text(
                           t.settingsModal.search.navCategories.addBtn,
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
                       TextButton(
-                        onPressed: () => setState(() => _showPromotedForm = false),
-                        child: Text(t.settingsModal.search.navCategories.cancel, style: TextStyle(fontSize: 12, color: theme.textMuted)),
+                        onPressed: () =>
+                            setState(() => _showPromotedForm = false),
+                        child: Text(
+                          t.settingsModal.search.navCategories.cancel,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: theme.textMuted,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -925,7 +1159,10 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                 final sub = promoted[index];
                 final iconData = promotedIcon(sub.icon);
                 return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0x05FFFFFF),
                     borderRadius: BorderRadius.circular(10),
@@ -942,7 +1179,11 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                           border: Border.all(color: const Color(0x4D0284C7)),
                         ),
                         alignment: Alignment.center,
-                        child: Icon(iconData, size: 14, color: const Color(0xFF38BDF8)),
+                        child: Icon(
+                          iconData,
+                          size: 14,
+                          color: const Color(0xFF38BDF8),
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -953,23 +1194,35 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                           children: [
                             Text(
                               sub.label,
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
                             ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: const Color(0x0DFFFFFF),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
                                 _categoryLabel(promotedParentType(sub), t),
-                                style: TextStyle(fontSize: 10, color: theme.textMuted),
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: theme.textMuted,
+                                ),
                               ),
                             ),
                             TsundokuBadge(
                               tone: BadgeTone.info,
                               size: BadgeSize.xs,
-                              child: Text('${sub.matchKind}: ${sub.matchValue}'),
+                              child: Text(
+                                '${sub.matchKind}: ${sub.matchValue}',
+                              ),
                             ),
                           ],
                         ),
@@ -977,7 +1230,9 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                       IconButton(
                         icon: const Icon(LucideIcons.trash2, size: 15),
                         color: const Color(0xFFFB7185),
-                        onPressed: saving ? null : () => _handleRemovePromoted(sub.id, t),
+                        onPressed: saving
+                            ? null
+                            : () => _handleRemovePromoted(sub.id, t),
                       ),
                     ],
                   ),
@@ -1001,7 +1256,11 @@ class _SearchTabState extends ConsumerState<SearchTab> {
       children: [
         Text(
           t.settingsModal.search.sourcePriorityTitle,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
         ),
         const SizedBox(height: 2),
         Text(
@@ -1010,7 +1269,12 @@ class _SearchTabState extends ConsumerState<SearchTab> {
         ),
         const SizedBox(height: 16),
         if (_priorityLoading)
-          const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: CircularProgressIndicator(),
+            ),
+          )
         else if (_priorityError case final error?)
           _buildLoadError(error, t, _loadPriority)
         else if (isTwoColumns) ...[
@@ -1099,11 +1363,18 @@ class _SearchTabState extends ConsumerState<SearchTab> {
 
             return Padding(
               key: ValueKey('prio-$mediaType-$provId'),
-              padding: EdgeInsets.only(bottom: pIdx == providers.length - 1 ? 0 : 6),
+              padding: EdgeInsets.only(
+                bottom: pIdx == providers.length - 1 ? 0 : 6,
+              ),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
-                  color: disabled ? const Color(0x05FFFFFF) : const Color(0x0FFFFFFF),
+                  color: disabled
+                      ? const Color(0x05FFFFFF)
+                      : const Color(0x0FFFFFFF),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: const Color(0x14FFFFFF)),
                 ),
@@ -1158,16 +1429,23 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
-                                    color: disabled ? theme.textMuted : Colors.white,
+                                    color: disabled
+                                        ? theme.textMuted
+                                        : Colors.white,
                                   ),
                                 ),
                               ),
                               if (disabled) ...[
                                 const SizedBox(width: 6),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
                                   decoration: BoxDecoration(
-                                    color: const Color(0x2671717A), // zinc-500/15
+                                    color: const Color(
+                                      0x2671717A,
+                                    ), // zinc-500/15
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
@@ -1191,7 +1469,11 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                                 TsundokuBadge(
                                   tone: BadgeTone.neutral,
                                   size: BadgeSize.xs,
-                                  child: Text(t.settingsModal.search.fallback(order: pIdx + 1)),
+                                  child: Text(
+                                    t.settingsModal.search.fallback(
+                                      order: pIdx + 1,
+                                    ),
+                                  ),
                                 ),
                             ],
                           ),
@@ -1202,8 +1484,13 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                     IconButton(
                       icon: const Icon(LucideIcons.chevronUp, size: 14),
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                      color: pIdx == 0 || _prioritySaving ? theme.textMuted.withAlpha(60) : theme.textMuted,
+                      constraints: const BoxConstraints(
+                        minWidth: 24,
+                        minHeight: 24,
+                      ),
+                      color: pIdx == 0 || _prioritySaving
+                          ? theme.textMuted.withAlpha(60)
+                          : theme.textMuted,
                       onPressed: pIdx == 0 || _prioritySaving
                           ? null
                           : () => _moveSourcePriority(mediaType, pIdx, 'up', t),
@@ -1211,13 +1498,17 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                     IconButton(
                       icon: const Icon(LucideIcons.chevronDown, size: 14),
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                      constraints: const BoxConstraints(
+                        minWidth: 24,
+                        minHeight: 24,
+                      ),
                       color: pIdx == providers.length - 1 || _prioritySaving
                           ? theme.textMuted.withAlpha(60)
                           : theme.textMuted,
                       onPressed: pIdx == providers.length - 1 || _prioritySaving
                           ? null
-                          : () => _moveSourcePriority(mediaType, pIdx, 'down', t),
+                          : () =>
+                                _moveSourcePriority(mediaType, pIdx, 'down', t),
                     ),
                   ],
                 ),

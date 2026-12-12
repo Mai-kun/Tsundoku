@@ -13,17 +13,19 @@ void main() {
     MediaStatus status = MediaStatus.planned,
     void Function(MediaStatus)? onSelect,
   }) async {
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        home: Center(
-          child: MediaStatusBadge(
-            id: 'status-1',
-            status: status,
-            onSelect: onSelect ?? (_) {},
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Center(
+            child: MediaStatusBadge(
+              id: 'status-1',
+              status: status,
+              onSelect: onSelect ?? (_) {},
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
   }
 
@@ -44,8 +46,9 @@ void main() {
     expect(icon.size, 21);
   });
 
-  testWidgets('тап → поповер с 5 опциями в порядке statusOptions (ru)',
-      (tester) async {
+  testWidgets('тап → поповер с 5 опциями в порядке statusOptions (ru)', (
+    tester,
+  ) async {
     await pump(tester);
     await tester.tap(find.byIcon(LucideIcons.bookmark));
     await tester.pumpAndSettle();
@@ -57,8 +60,9 @@ void main() {
     expect(find.text('Брошено'), findsOneWidget);
   });
 
-  testWidgets('выбор «Завершено» → onSelect(MediaStatus.completed)',
-      (tester) async {
+  testWidgets('выбор «Завершено» → onSelect(MediaStatus.completed)', (
+    tester,
+  ) async {
     MediaStatus? selected;
     await pump(tester, onSelect: (s) => selected = s);
     await tester.tap(find.byIcon(LucideIcons.bookmark));
@@ -70,8 +74,9 @@ void main() {
     expect(selected, MediaStatus.completed);
   });
 
-  testWidgets('выбор «Отложено» → onSelect(MediaStatus.onHold)',
-      (tester) async {
+  testWidgets('выбор «Отложено» → onSelect(MediaStatus.onHold)', (
+    tester,
+  ) async {
     MediaStatus? selected;
     await pump(tester, onSelect: (s) => selected = s);
     await tester.tap(find.byIcon(LucideIcons.bookmark));

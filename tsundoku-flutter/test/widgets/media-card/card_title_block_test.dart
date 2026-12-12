@@ -7,16 +7,18 @@ import 'package:tsundoku_flutter/widgets/media-card/card_title_block.dart';
 /// clamp-1 подзаголовок.
 void main() {
   Future<void> pump(WidgetTester tester, String title, String subtitle) async {
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        home: Center(
-          child: SizedBox(
-            width: 200,
-            child: CardTitleBlock(title: title, subtitle: subtitle),
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Center(
+            child: SizedBox(
+              width: 200,
+              child: CardTitleBlock(title: title, subtitle: subtitle),
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
   }
 
@@ -66,7 +68,9 @@ void main() {
     );
 
     final subtitleBottom = tester.getBottomLeft(find.text('Author 0')).dy;
-    final titleBlockHeight = tester.getSize(find.byType(CardTitleBlock).first).height;
+    final titleBlockHeight = tester
+        .getSize(find.byType(CardTitleBlock).first)
+        .height;
     for (final (index, title) in titles.indexed) {
       final subtitle = find.text('Author $index');
       expect(
@@ -75,20 +79,24 @@ void main() {
       );
       expect(tester.getBottomLeft(subtitle).dy, subtitleBottom);
       expect(
-        tester.getTopLeft(subtitle).dy - tester.getBottomLeft(find.text(title)).dy,
+        tester.getTopLeft(subtitle).dy -
+            tester.getBottomLeft(find.text(title)).dy,
         closeTo(2, .001),
       );
     }
   });
 
-  testWidgets('Tooltip = titleTooltip: короткое название целиком', (tester) async {
+  testWidgets('Tooltip = titleTooltip: короткое название целиком', (
+    tester,
+  ) async {
     await pump(tester, 'Норагами', 'Adachitoka');
     final tooltip = tester.widget<Tooltip>(find.byType(Tooltip));
     expect(tooltip.message, 'Норагами');
   });
 
-  testWidgets('Tooltip обрезает название >100 символов (97 + "...")',
-      (tester) async {
+  testWidgets('Tooltip обрезает название >100 символов (97 + "...")', (
+    tester,
+  ) async {
     final long = 'а' * 120;
     await pump(tester, long, 'x');
     final tooltip = tester.widget<Tooltip>(find.byType(Tooltip));

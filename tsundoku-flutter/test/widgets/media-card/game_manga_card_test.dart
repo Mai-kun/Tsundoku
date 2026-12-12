@@ -17,48 +17,58 @@ void main() {
   });
 
   Future<void> pump(WidgetTester tester, Widget child) async {
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        home: Center(
-          child: SizedBox(width: 300, height: 450, child: child),
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Center(child: SizedBox(width: 300, height: 450, child: child)),
         ),
       ),
-    ));
+    );
     await tester.pump();
   }
 
-  testWidgets('GameCard: userPlatform приоритетен над platform',
-      (tester) async {
+  testWidgets('GameCard: userPlatform приоритетен над platform', (
+    tester,
+  ) async {
     await pump(
       tester,
-      GameCard(props: MediaCardProps(item: gameItem({
-        'userPlatform': ' Steam ',
-        'platform': 'PC',
-      }))),
+      GameCard(
+        props: MediaCardProps(
+          item: gameItem({'userPlatform': ' Steam ', 'platform': 'PC'}),
+        ),
+      ),
     );
     expect(find.text('Steam'), findsOneWidget);
     expect(find.text('PC'), findsNothing);
   });
 
   testWidgets('GameCard: platform-фолбэк и types.game', (tester) async {
-    await pump(tester, GameCard(props: MediaCardProps(item: gameItem({
-      'platform': ' Switch ',
-    }))));
+    await pump(
+      tester,
+      GameCard(props: MediaCardProps(item: gameItem({'platform': ' Switch '}))),
+    );
     expect(find.text('Switch'), findsOneWidget);
     await pump(tester, GameCard(props: MediaCardProps(item: gameItem({}))));
     expect(find.text('Игра'), findsOneWidget);
   });
 
   testWidgets('MangaCard: автор → формат → types.manga', (tester) async {
-    await pump(tester, MangaCard(props: MediaCardProps(item: mangaItem({
-      'author': 'Ода',
-      'mangaFormat': 'manhwa',
-    }))));
+    await pump(
+      tester,
+      MangaCard(
+        props: MediaCardProps(
+          item: mangaItem({'author': 'Ода', 'mangaFormat': 'manhwa'}),
+        ),
+      ),
+    );
     expect(find.text('Ода'), findsOneWidget);
-    await pump(tester, MangaCard(props: MediaCardProps(item: mangaItem({
-      'mangaFormat': 'manhwa',
-    }))));
+    await pump(
+      tester,
+      MangaCard(
+        props: MediaCardProps(item: mangaItem({'mangaFormat': 'manhwa'})),
+      ),
+    );
     expect(find.text('manhwa'), findsOneWidget);
     await pump(tester, MangaCard(props: MediaCardProps(item: mangaItem({}))));
     expect(find.text('Манга'), findsOneWidget);
@@ -67,22 +77,25 @@ void main() {
   testWidgets('MangaCard: главы с total, 0 → прочерк', (tester) async {
     await pump(
       tester,
-      MangaCard(props: MediaCardProps(item: mangaItem({
-        'currentChapter': 5,
-        'totalChapters': 100,
-      }))),
+      MangaCard(
+        props: MediaCardProps(
+          item: mangaItem({'currentChapter': 5, 'totalChapters': 100}),
+        ),
+      ),
     );
     // Hover-слой скрыт (opacity 0), но текст в дереве.
     expect(find.text('5 / 100 гл.'), findsOneWidget);
     // Замена item в реальной сетке — keyed-виджет (Svelte keyed each):
     // новый ключ → новый контроллер.
-    await pump(tester, MangaCard(
-      key: const Key('manga-2'),
-      props: MediaCardProps(item: mangaItem({
-        'currentChapter': 7,
-        'totalChapters': 0,
-      })),
-    ));
+    await pump(
+      tester,
+      MangaCard(
+        key: const Key('manga-2'),
+        props: MediaCardProps(
+          item: mangaItem({'currentChapter': 7, 'totalChapters': 0}),
+        ),
+      ),
+    );
     expect(find.text('7 / — гл.'), findsOneWidget);
   });
 }

@@ -161,13 +161,15 @@ class _FilterBarState extends ConsumerState<FilterBar> {
 
     final groupOptions = <PopoverOption<String>>[
       PopoverOption(
-          value: groupByStatus,
-          label: t.grouping.byStatus,
-          leading: groupIcon(groupByStatus)),
+        value: groupByStatus,
+        label: t.grouping.byStatus,
+        leading: groupIcon(groupByStatus),
+      ),
       PopoverOption(
-          value: groupByFranchise,
-          label: t.grouping.byFranchise,
-          leading: groupIcon(groupByFranchise)),
+        value: groupByFranchise,
+        label: t.grouping.byFranchise,
+        leading: groupIcon(groupByFranchise),
+      ),
       PopoverOption(
         value: groupByType,
         label: t.home.groupByType,
@@ -181,11 +183,11 @@ class _FilterBarState extends ConsumerState<FilterBar> {
     ];
 
     final statusOptions = <PopoverOption<StatusFilter>>[
-      for (final s in _statuses) PopoverOption(value: s, label: _labelForStatus(s, t)),
+      for (final s in _statuses)
+        PopoverOption(value: s, label: _labelForStatus(s, t)),
     ];
 
     final count = widget.counts[widget.status];
-
 
     final filters = Wrap(
       spacing: 8,
@@ -230,7 +232,10 @@ class _FilterBarState extends ConsumerState<FilterBar> {
     );
     final total = widget.totalCount == null
         ? const SizedBox.shrink()
-        : TsundokuTotalBadge(total: widget.totalCount!, shown: widget.shownCount);
+        : TsundokuTotalBadge(
+            total: widget.totalCount!,
+            shown: widget.shownCount,
+          );
     final searchAndSort = Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
@@ -293,6 +298,7 @@ class _FilterBarState extends ConsumerState<FilterBar> {
     );
   }
 }
+
 class _IconButtonTrigger extends StatelessWidget {
   final String tooltip;
   final IconData icon;
@@ -319,18 +325,20 @@ class _IconButtonTrigger extends StatelessWidget {
           color: !showTooltip ? TsundokuPalette.subtleSurface : th.bgElevated,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-              color: !showTooltip
-                  ? th.accent.withAlpha(102)
-                  : Colors.white.withAlpha(26)), // white/10
+            color: !showTooltip
+                ? th.accent.withAlpha(102)
+                : Colors.white.withAlpha(26),
+          ), // white/10
         ),
-        child: Icon(icon, size: 16, color: !showTooltip ? th.textPrimary : th.textMuted),
+        child: Icon(
+          icon,
+          size: 16,
+          color: !showTooltip ? th.textPrimary : th.textMuted,
+        ),
       ),
     );
     if (showTooltip && tooltip.isNotEmpty) {
-      return Tooltip(
-        message: tooltip,
-        child: body,
-      );
+      return Tooltip(message: tooltip, child: body);
     }
     return body;
   }
@@ -362,7 +370,8 @@ class _StatusTrigger extends StatelessWidget {
           color: open ? TsundokuPalette.subtleSurface : th.bgElevated,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-              color: open ? th.accent.withAlpha(102) : Colors.white.withAlpha(26)),
+            color: open ? th.accent.withAlpha(102) : Colors.white.withAlpha(26),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -402,10 +411,7 @@ class _StatusTrigger extends StatelessWidget {
       ),
     );
     if (showTooltip && label.isNotEmpty) {
-      return Tooltip(
-        message: label,
-        child: body,
-      );
+      return Tooltip(message: label, child: body);
     }
     return body;
   }

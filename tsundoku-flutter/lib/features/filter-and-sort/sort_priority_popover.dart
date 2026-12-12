@@ -137,8 +137,7 @@ class _SortPriorityPopoverState extends ConsumerState<SortPriorityPopover>
     );
   }
 
-  Widget _buildOverlay(
-      BuildContext context, Translations t, TsundokuTheme th) {
+  Widget _buildOverlay(BuildContext context, Translations t, TsundokuTheme th) {
     final triggerRect = _triggerRect();
     final slideAnim = Tween<Offset>(
       begin: const Offset(0, -0.03),
@@ -197,9 +196,7 @@ class _SortTriggerButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: th.bgElevated,
           borderRadius: BorderRadius.circular(TsundokuPalette.radiusField),
-          border: Border.all(
-            color: isOpen ? th.accent : th.borderStrong,
-          ),
+          border: Border.all(color: isOpen ? th.accent : th.borderStrong),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -589,8 +586,11 @@ class _SortPriorityRow extends StatelessWidget {
                   ),
                 ),
                 child: rule.enabled
-                    ? const Icon(LucideIcons.check,
-                        size: 12, color: Colors.white)
+                    ? const Icon(
+                        LucideIcons.check,
+                        size: 12,
+                        color: Colors.white,
+                      )
                     : null,
               ),
             ),
@@ -609,8 +609,9 @@ class _SortPriorityRow extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 13,
-                    fontWeight:
-                        rule.enabled ? FontWeight.w500 : FontWeight.w400,
+                    fontWeight: rule.enabled
+                        ? FontWeight.w500
+                        : FontWeight.w400,
                     color: rule.enabled ? th.textPrimary : th.textMuted,
                   ),
                 ),
@@ -625,8 +626,9 @@ class _SortPriorityRow extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
                 color: th.bgSurface,
-                borderRadius:
-                    BorderRadius.circular(TsundokuPalette.radiusSelector),
+                borderRadius: BorderRadius.circular(
+                  TsundokuPalette.radiusSelector,
+                ),
                 border: Border.all(color: th.borderSubtle),
               ),
               child: Row(
@@ -685,10 +687,14 @@ class _SortPopoverLayoutDelegate extends SingleChildLayoutDelegate {
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
-    final maxW = (constraints.maxWidth - 2 * _popoverEdge)
-        .clamp(0.0, constraints.maxWidth);
-    final maxH = (constraints.maxHeight - 2 * _popoverEdge)
-        .clamp(0.0, constraints.maxHeight);
+    final maxW = (constraints.maxWidth - 2 * _popoverEdge).clamp(
+      0.0,
+      constraints.maxWidth,
+    );
+    final maxH = (constraints.maxHeight - 2 * _popoverEdge).clamp(
+      0.0,
+      constraints.maxHeight,
+    );
     return BoxConstraints(maxWidth: maxW, maxHeight: maxH);
   }
 
@@ -700,10 +706,20 @@ class _SortPopoverLayoutDelegate extends SingleChildLayoutDelegate {
     if (triggerRect == null ||
         (triggerRect!.width == 0 && triggerRect!.height == 0)) {
       return Offset(
-        ((size.width - width) / 2)
-            .clamp(_popoverEdge, (size.width - width - _popoverEdge).clamp(_popoverEdge, double.infinity)),
-        (56.0 + _popoverGap)
-            .clamp(_popoverEdge, (size.height - height - _popoverEdge).clamp(_popoverEdge, double.infinity)),
+        ((size.width - width) / 2).clamp(
+          _popoverEdge,
+          (size.width - width - _popoverEdge).clamp(
+            _popoverEdge,
+            double.infinity,
+          ),
+        ),
+        (56.0 + _popoverGap).clamp(
+          _popoverEdge,
+          (size.height - height - _popoverEdge).clamp(
+            _popoverEdge,
+            double.infinity,
+          ),
+        ),
       );
     }
 
@@ -721,7 +737,10 @@ class _SortPopoverLayoutDelegate extends SingleChildLayoutDelegate {
     }
     top = top.clamp(
       _popoverEdge,
-      (size.height - height - _popoverEdge).clamp(_popoverEdge, double.infinity),
+      (size.height - height - _popoverEdge).clamp(
+        _popoverEdge,
+        double.infinity,
+      ),
     );
     return Offset(left, top);
   }

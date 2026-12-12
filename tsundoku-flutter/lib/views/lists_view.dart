@@ -59,11 +59,13 @@ class _SmartQueryData {
       final decoded = jsonDecode(jsonStr);
       if (decoded is! Map<String, dynamic>) return null;
       return _SmartQueryData(
-        categories: (decoded['categories'] as List<dynamic>?)
+        categories:
+            (decoded['categories'] as List<dynamic>?)
                 ?.map((e) => e.toString())
                 .toList() ??
             const [],
-        statuses: (decoded['statuses'] as List<dynamic>?)
+        statuses:
+            (decoded['statuses'] as List<dynamic>?)
                 ?.map((e) => (e as num).toInt())
                 .toList() ??
             const [],
@@ -93,13 +95,15 @@ class ListsView extends ConsumerStatefulWidget {
     CustomListSummary? editing,
     VoidCallback onClose,
     VoidCallback onSaved,
-  )? createListModalBuilder;
+  )?
+  createListModalBuilder;
   final Widget Function(
     BuildContext context,
     VoidCallback onClose,
     VoidCallback onImportCompleted,
     ValueChanged<String>? onNavigateToList,
-  )? importModalBuilder;
+  )?
+  importModalBuilder;
 
   const ListsView({
     super.key,
@@ -475,9 +479,7 @@ class ListsViewState extends ConsumerState<ListsView> {
     });
 
     try {
-      await ref
-          .read(apiClientProvider)
-          .removeMediaFromList(active.id, item.id);
+      await ref.read(apiClientProvider).removeMediaFromList(active.id, item.id);
       if (!mounted) return;
 
       showToast(
@@ -502,8 +504,9 @@ class ListsViewState extends ConsumerState<ListsView> {
 
       // Revert from server
       try {
-        final reloaded =
-            await ref.read(apiClientProvider).getListDetail(active.id);
+        final reloaded = await ref
+            .read(apiClientProvider)
+            .getListDetail(active.id);
         if (mounted) setState(() => _selected = reloaded);
       } catch (_) {}
     }
@@ -577,10 +580,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                   onPressed: closeList,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text('← '),
-                      Text(t.views.listBack),
-                    ],
+                    children: [const Text('← '), Text(t.views.listBack)],
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -594,11 +594,7 @@ class ListsViewState extends ConsumerState<ListsView> {
                         color: listColor,
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Icon(
-                        selectedIcon,
-                        size: 23,
-                        color: Colors.white,
-                      ),
+                      child: Icon(selectedIcon, size: 23, color: Colors.white),
                     ),
                     const SizedBox(width: 12),
                     Column(
@@ -665,7 +661,9 @@ class ListsViewState extends ConsumerState<ListsView> {
                   TsundokuButton(
                     variant: ButtonVariant.danger,
                     size: ButtonSize.lg,
-                    onPressed: summary != null ? () => removeList(summary) : null,
+                    onPressed: summary != null
+                        ? () => removeList(summary)
+                        : null,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -689,9 +687,7 @@ class ListsViewState extends ConsumerState<ListsView> {
             decoration: BoxDecoration(
               color: const Color(0xFFA78BFA).withAlpha(13),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: const Color(0xFFA78BFA).withAlpha(51),
-              ),
+              border: Border.all(color: const Color(0xFFA78BFA).withAlpha(51)),
             ),
             child: Wrap(
               alignment: WrapAlignment.spaceBetween,
@@ -726,7 +722,9 @@ class ListsViewState extends ConsumerState<ListsView> {
                     if (smartQuery.categories.isNotEmpty)
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFFA78BFA).withAlpha(38),
                           borderRadius: BorderRadius.circular(999),
@@ -742,17 +740,22 @@ class ListsViewState extends ConsumerState<ListsView> {
                     if (smartQuery.statuses.isNotEmpty)
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFFA78BFA).withAlpha(38),
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
                           smartQuery.statuses
-                              .map((s) => statusLabel(
+                              .map(
+                                (s) => statusLabel(
                                   MediaStatus.tryValue(s) ??
                                       MediaStatus.planned,
-                                  t))
+                                  t,
+                                ),
+                              )
                               .join(' · '),
                           style: const TextStyle(
                             fontSize: 11,
@@ -763,13 +766,17 @@ class ListsViewState extends ConsumerState<ListsView> {
                     if (smartQuery.maxEpisodes != null)
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFFA78BFA).withAlpha(38),
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          t.views.listMaxEpisodes(count: smartQuery.maxEpisodes!),
+                          t.views.listMaxEpisodes(
+                            count: smartQuery.maxEpisodes!,
+                          ),
                           style: const TextStyle(
                             fontSize: 11,
                             color: Color(0xFFDDD6FE),
@@ -779,13 +786,17 @@ class ListsViewState extends ConsumerState<ListsView> {
                     if (smartQuery.maxDurationMinutes != null)
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFFA78BFA).withAlpha(38),
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          t.views.listMaxDuration(count: smartQuery.maxDurationMinutes!),
+                          t.views.listMaxDuration(
+                            count: smartQuery.maxDurationMinutes!,
+                          ),
                           style: const TextStyle(
                             fontSize: 11,
                             color: Color(0xFFDDD6FE),
@@ -795,7 +806,9 @@ class ListsViewState extends ConsumerState<ListsView> {
                     if (smartQuery.maxPages != null)
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFFA78BFA).withAlpha(38),
                           borderRadius: BorderRadius.circular(999),
@@ -811,7 +824,9 @@ class ListsViewState extends ConsumerState<ListsView> {
                     if (smartQuery.minScore != null)
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFFA78BFA).withAlpha(38),
                           borderRadius: BorderRadius.circular(999),
@@ -830,8 +845,10 @@ class ListsViewState extends ConsumerState<ListsView> {
                   onTap: () => openCreate(summary),
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFFA78BFA).withAlpha(26),
                       borderRadius: BorderRadius.circular(8),
@@ -842,8 +859,11 @@ class ListsViewState extends ConsumerState<ListsView> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(LucideIcons.pencil,
-                            size: 12, color: Color(0xFFE9D5FF)),
+                        const Icon(
+                          LucideIcons.pencil,
+                          size: 12,
+                          color: Color(0xFFE9D5FF),
+                        ),
                         const SizedBox(width: 6),
                         Text(
                           t.views.smartEditRules,
@@ -899,11 +919,7 @@ class ListsViewState extends ConsumerState<ListsView> {
   }
 
   // ── Lists Gallery View ───────────────────────────────────────────────────
-  Widget _buildListsView(
-    Translations t,
-    Locale locale,
-    TsundokuTheme tokens,
-  ) {
+  Widget _buildListsView(Translations t, Locale locale, TsundokuTheme tokens) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -965,10 +981,10 @@ class ListsViewState extends ConsumerState<ListsView> {
         final crossAxisCount = constraints.maxWidth >= 1280
             ? 4
             : constraints.maxWidth >= 1024
-                ? 3
-                : constraints.maxWidth >= 640
-                    ? 2
-                    : 1;
+            ? 3
+            : constraints.maxWidth >= 640
+            ? 2
+            : 1;
 
         return GridView.builder(
           shrinkWrap: true,
@@ -1098,20 +1114,16 @@ class ListsViewState extends ConsumerState<ListsView> {
     );
   }
 
-  Widget _buildListsGrid(
-    Translations t,
-    Locale locale,
-    TsundokuTheme tokens,
-  ) {
+  Widget _buildListsGrid(Translations t, Locale locale, TsundokuTheme tokens) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final crossAxisCount = constraints.maxWidth >= 1280
             ? 4
             : constraints.maxWidth >= 1024
-                ? 3
-                : constraints.maxWidth >= 640
-                    ? 2
-                    : 1;
+            ? 3
+            : constraints.maxWidth >= 640
+            ? 2
+            : 1;
 
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -1127,7 +1139,11 @@ class ListsViewState extends ConsumerState<ListsView> {
                       if (i + c < _lists.length)
                         Expanded(
                           child: _buildListCard(
-                              _lists[i + c], t, locale, tokens),
+                            _lists[i + c],
+                            t,
+                            locale,
+                            tokens,
+                          ),
                         )
                       else
                         const Expanded(child: SizedBox.shrink()),
@@ -1165,7 +1181,9 @@ class ListsViewState extends ConsumerState<ListsView> {
               color: tokens.bgCard,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: isHovered ? TsundokuTheme.of(context).borderHover : Colors.white.withAlpha(18),
+                color: isHovered
+                    ? TsundokuTheme.of(context).borderHover
+                    : Colors.white.withAlpha(18),
               ),
             ),
             clipBehavior: Clip.antiAlias,
@@ -1199,7 +1217,10 @@ class ListsViewState extends ConsumerState<ListsView> {
                                   gradient: LinearGradient(
                                     begin: Alignment.topCenter,
                                     end: Alignment.bottomCenter,
-                                    colors: [Colors.transparent, Color(0xB3000000)],
+                                    colors: [
+                                      Colors.transparent,
+                                      Color(0xB3000000),
+                                    ],
                                   ),
                                 ),
                               ),
@@ -1211,12 +1232,15 @@ class ListsViewState extends ConsumerState<ListsView> {
                                 right: 8,
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 2),
+                                    horizontal: 10,
+                                    vertical: 2,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: const Color(0xCC1E1B4B),
                                     borderRadius: BorderRadius.circular(999),
                                     border: Border.all(
-                                      color: const Color(0xFFA78BFA).withAlpha(76),
+                                      color: const Color(0xFFA78BFA)
+                                          .withAlpha(76),
                                     ),
                                   ),
                                   child: Row(
@@ -1284,10 +1308,12 @@ class ListsViewState extends ConsumerState<ListsView> {
                                   if (smartQuery.categories.isNotEmpty)
                                     Container(
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 6, vertical: 2),
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
                                       decoration: BoxDecoration(
-                                        color:
-                                            const Color(0xFFA78BFA).withAlpha(26),
+                                        color: const Color(0xFFA78BFA)
+                                            .withAlpha(26),
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       child: Text(
@@ -1302,10 +1328,12 @@ class ListsViewState extends ConsumerState<ListsView> {
                                   if (smartQuery.minScore != null)
                                     Container(
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 6, vertical: 2),
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
                                       decoration: BoxDecoration(
-                                        color:
-                                            const Color(0xFFFBBF24).withAlpha(26),
+                                        color: const Color(0xFFFBBF24)
+                                            .withAlpha(26),
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       child: Text(
@@ -1320,13 +1348,17 @@ class ListsViewState extends ConsumerState<ListsView> {
                                   if (smartQuery.maxEpisodes != null)
                                     Container(
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 6, vertical: 2),
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
                                       decoration: BoxDecoration(
                                         color: Colors.white.withAlpha(26),
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       child: Text(
-                                        t.views.listMaxEpisodes(count: smartQuery.maxEpisodes!),
+                                        t.views.listMaxEpisodes(
+                                          count: smartQuery.maxEpisodes!,
+                                        ),
                                         style: TextStyle(
                                           fontSize: 10,
                                           fontWeight: FontWeight.w500,
@@ -1337,13 +1369,17 @@ class ListsViewState extends ConsumerState<ListsView> {
                                   if (smartQuery.maxDurationMinutes != null)
                                     Container(
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 6, vertical: 2),
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
                                       decoration: BoxDecoration(
                                         color: Colors.white.withAlpha(26),
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       child: Text(
-                                        t.views.listMaxDurationCompact(count: smartQuery.maxDurationMinutes!),
+                                        t.views.listMaxDurationCompact(
+                                          count: smartQuery.maxDurationMinutes!,
+                                        ),
                                         style: TextStyle(
                                           fontSize: 10,
                                           fontWeight: FontWeight.w500,
@@ -1394,16 +1430,20 @@ class ListsViewState extends ConsumerState<ListsView> {
                               tooltip: t.views.listEdit,
                               onPressed: () => openCreate(list),
                               padding: EdgeInsets.zero,
-                              constraints:
-                                  const BoxConstraints(minWidth: 28, minHeight: 28),
+                              constraints: const BoxConstraints(
+                                minWidth: 28,
+                                minHeight: 28,
+                              ),
                             ),
                             IconButton(
                               icon: const Icon(LucideIcons.trash2, size: 15),
                               tooltip: t.views.listDelete,
                               onPressed: () => removeList(list),
                               padding: EdgeInsets.zero,
-                              constraints:
-                                  const BoxConstraints(minWidth: 28, minHeight: 28),
+                              constraints: const BoxConstraints(
+                                minWidth: 28,
+                                minHeight: 28,
+                              ),
                             ),
                           ],
                         ),
@@ -1433,10 +1473,7 @@ class ListsViewState extends ConsumerState<ListsView> {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [
-              listColor.withAlpha(69),
-              Colors.transparent,
-            ],
+            colors: [listColor.withAlpha(69), Colors.transparent],
           ),
         ),
         child: Center(

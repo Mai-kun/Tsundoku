@@ -15,6 +15,7 @@ void tsundokuGoldenTest(
   String name,
   Widget widget, {
   Size size = const Size(1440, 900),
+
   /// Дополнительные кадры после монтирования (прогрев dio/таймеров вью,
   /// чтобы pending-таймеры не ломали invariant-проверку после теста).
   int postPumpFrames = 0,

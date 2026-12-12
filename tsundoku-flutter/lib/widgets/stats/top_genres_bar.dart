@@ -90,8 +90,9 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
 
     final currentGenres =
         _filteredGenresCache[_selectedType] ?? const <GenreItem>[];
-    final displayGenres =
-        currentGenres.length > 8 ? currentGenres.sublist(0, 8) : currentGenres;
+    final displayGenres = currentGenres.length > 8
+        ? currentGenres.sublist(0, 8)
+        : currentGenres;
 
     return Container(
       decoration: BoxDecoration(
@@ -130,8 +131,9 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
               );
 
               Widget buildSelector(bool isWide) {
-                final selectedIdx =
-                    _categories.indexOf(_selectedType).clamp(0, _categories.length - 1);
+                final selectedIdx = _categories
+                    .indexOf(_selectedType)
+                    .clamp(0, _categories.length - 1);
 
                 if (isWide) {
                   return Container(
@@ -162,7 +164,9 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
                             Row(
                               children: [
                                 for (final cat in _categories)
-                                  Expanded(child: _buildCategoryBtn(cat, theme, t)),
+                                  Expanded(
+                                    child: _buildCategoryBtn(cat, theme, t),
+                                  ),
                               ],
                             ),
                           ],
@@ -204,14 +208,26 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
                               Row(
                                 children: [
                                   for (var i = 0; i < 4; i++)
-                                    Expanded(child: _buildCategoryBtn(_categories[i], theme, t)),
+                                    Expanded(
+                                      child: _buildCategoryBtn(
+                                        _categories[i],
+                                        theme,
+                                        t,
+                                      ),
+                                    ),
                                 ],
                               ),
                               const SizedBox(height: 4), // gap-1
                               Row(
                                 children: [
                                   for (var i = 4; i < 7; i++)
-                                    Expanded(child: _buildCategoryBtn(_categories[i], theme, t)),
+                                    Expanded(
+                                      child: _buildCategoryBtn(
+                                        _categories[i],
+                                        theme,
+                                        t,
+                                      ),
+                                    ),
                                   const Expanded(child: SizedBox.shrink()),
                                 ],
                               ),
@@ -263,10 +279,8 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
               tween: Tween<double>(begin: 0.0, end: 1.0),
               duration: const Duration(milliseconds: 140),
               curve: Curves.easeOutCubic,
-              builder: (context, opacity, child) => Opacity(
-                opacity: opacity,
-                child: child,
-              ),
+              builder: (context, opacity, child) =>
+                  Opacity(opacity: opacity, child: child),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
@@ -286,25 +300,39 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
 
                                 return Row(
                                   children: [
-                                    for (var i = 0; i < displayGenres.length; i++)
+                                    for (
+                                      var i = 0;
+                                      i < displayGenres.length;
+                                      i++
+                                    )
                                       Builder(
                                         builder: (context) {
                                           final item = displayGenres[i];
-                                          final pct = item.percentage.clamp(0.0, 100.0);
+                                          final pct = item.percentage.clamp(
+                                            0.0,
+                                            100.0,
+                                          );
                                           final rawW = w * (pct / 100);
-                                          final segW =
-                                              rawW.clamp(0.0, (w - usedW).clamp(0.0, w));
+                                          final segW = rawW.clamp(
+                                            0.0,
+                                            (w - usedW).clamp(0.0, w),
+                                          );
                                           usedW += segW;
 
-                                          final color = palette[i % palette.length];
-                                          final label =
-                                              genreLabel(item.genre, t, locale);
+                                          final color =
+                                              palette[i % palette.length];
+                                          final label = genreLabel(
+                                            item.genre,
+                                            t,
+                                            locale,
+                                          );
 
                                           return SizedBox(
                                             width: segW,
                                             height: 12,
                                             child: Tooltip(
-                                              message: '$label: ${item.percentage.round()}%',
+                                              message:
+                                                  '$label: ${item.percentage.round()}%',
                                               child: ColoredBox(color: color),
                                             ),
                                           );
@@ -337,8 +365,8 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
                         final cols = width >= 768
                             ? 4
                             : width >= 640
-                                ? 3
-                                : 2;
+                            ? 3
+                            : 2;
 
                         Widget buildGenreCard(GenreItem item, int index) {
                           final color = palette[index % palette.length];
@@ -372,7 +400,9 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
                                 style: TextStyle(
                                   fontSize: 12, // text-xs
                                   color: theme.textSecondary, // text-slate-400
-                                  fontFeatures: const [FontFeature.tabularFigures()],
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
                                 ),
                               ),
                               const SizedBox(width: 4),
@@ -382,14 +412,19 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
                                   vertical: 2,
                                 ), // px-1 py-0.5
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withAlpha(13), // bg-white/5
-                                  borderRadius: BorderRadius.circular(4), // rounded
+                                  color: Colors.white.withAlpha(
+                                    13,
+                                  ), // bg-white/5
+                                  borderRadius: BorderRadius.circular(
+                                    4,
+                                  ), // rounded
                                 ),
                                 child: Text(
                                   '${item.percentage.round()}%',
                                   style: TextStyle(
                                     fontSize: 10, // text-[10px]
-                                    color: theme.textSecondary, // text-slate-400
+                                    color:
+                                        theme.textSecondary, // text-slate-400
                                   ),
                                 ),
                               ),
@@ -400,7 +435,11 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
                         return Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            for (var i = 0; i < displayGenres.length; i += cols) ...[
+                            for (
+                              var i = 0;
+                              i < displayGenres.length;
+                              i += cols
+                            ) ...[
                               if (i > 0) const SizedBox(height: 12), // gap-3
                               Row(
                                 children: [

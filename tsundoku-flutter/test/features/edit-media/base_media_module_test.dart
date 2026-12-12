@@ -8,34 +8,37 @@ import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 
 void main() {
-  testWidgets('рендер: тайтл-карточка, лейблы полей, плейсхолдер',
-      (tester) async {
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: SingleChildScrollView(
-            child: SizedBox(
-              width: 620,
-              child: BaseMediaModule(
-                type: MediaType.game,
-                title: '',
-                score: '',
-                status: MediaStatus.planned,
-                startedAt: '',
-                finishedAt: '',
-                onTypeChange: (_) {},
-                onTitleChange: (_) {},
-                onScoreChange: (_) {},
-                onStatusChange: (_) {},
-                onStartedAtChange: (_) {},
-                onFinishedAtChange: (_) {},
+  testWidgets('рендер: тайтл-карточка, лейблы полей, плейсхолдер', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: SingleChildScrollView(
+              child: SizedBox(
+                width: 620,
+                child: BaseMediaModule(
+                  type: MediaType.game,
+                  title: '',
+                  score: '',
+                  status: MediaStatus.planned,
+                  startedAt: '',
+                  finishedAt: '',
+                  onTypeChange: (_) {},
+                  onTitleChange: (_) {},
+                  onScoreChange: (_) {},
+                  onStatusChange: (_) {},
+                  onStartedAtChange: (_) {},
+                  onFinishedAtChange: (_) {},
+                ),
               ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.byType(ModuleCard), findsOneWidget);
     expect(find.byIcon(LucideIcons.layers), findsOneWidget);
@@ -54,32 +57,34 @@ void main() {
   });
 
   testWidgets('ввод тайтла отдаёт bindable', (tester) async {
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: SingleChildScrollView(
-            child: SizedBox(
-              width: 620,
-              child: BaseMediaModule(
-                type: MediaType.game,
-                title: 'The Witcher 3',
-                score: '',
-                status: MediaStatus.planned,
-                startedAt: '',
-                finishedAt: '',
-                onTypeChange: (_) {},
-                onTitleChange: (_) {},
-                onScoreChange: (_) {},
-                onStatusChange: (_) {},
-                onStartedAtChange: (_) {},
-                onFinishedAtChange: (_) {},
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: SingleChildScrollView(
+              child: SizedBox(
+                width: 620,
+                child: BaseMediaModule(
+                  type: MediaType.game,
+                  title: 'The Witcher 3',
+                  score: '',
+                  status: MediaStatus.planned,
+                  startedAt: '',
+                  finishedAt: '',
+                  onTypeChange: (_) {},
+                  onTitleChange: (_) {},
+                  onScoreChange: (_) {},
+                  onStatusChange: (_) {},
+                  onStartedAtChange: (_) {},
+                  onFinishedAtChange: (_) {},
+                ),
               ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump(const Duration(milliseconds: 50));
     final titleField = find.widgetWithText(TextField, 'The Witcher 3');
     expect(titleField, findsOneWidget);
@@ -89,32 +94,34 @@ void main() {
 
   testWidgets('смена типа через селект', (tester) async {
     MediaType? next;
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: SingleChildScrollView(
-            child: SizedBox(
-              width: 620,
-              child: BaseMediaModule(
-                type: MediaType.game,
-                title: 'x',
-                score: '',
-                status: MediaStatus.planned,
-                startedAt: '',
-                finishedAt: '',
-                onTypeChange: (v) => next = v,
-                onTitleChange: (_) {},
-                onScoreChange: (_) {},
-                onStatusChange: (_) {},
-                onStartedAtChange: (_) {},
-                onFinishedAtChange: (_) {},
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: SingleChildScrollView(
+              child: SizedBox(
+                width: 620,
+                child: BaseMediaModule(
+                  type: MediaType.game,
+                  title: 'x',
+                  score: '',
+                  status: MediaStatus.planned,
+                  startedAt: '',
+                  finishedAt: '',
+                  onTypeChange: (v) => next = v,
+                  onTitleChange: (_) {},
+                  onScoreChange: (_) {},
+                  onStatusChange: (_) {},
+                  onStartedAtChange: (_) {},
+                  onFinishedAtChange: (_) {},
+                ),
               ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump(const Duration(milliseconds: 50));
     // Открыть type-селект (триггер с текстом «Игра»).
     await tester.tap(find.text('Игра'));
@@ -127,32 +134,34 @@ void main() {
 
   testWidgets('смена статуса через селект', (tester) async {
     MediaStatus? next;
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: SingleChildScrollView(
-            child: SizedBox(
-              width: 620,
-              child: BaseMediaModule(
-                type: MediaType.game,
-                title: 'x',
-                score: '',
-                status: MediaStatus.planned,
-                startedAt: '',
-                finishedAt: '',
-                onTypeChange: (_) {},
-                onTitleChange: (_) {},
-                onScoreChange: (_) {},
-                onStatusChange: (v) => next = v,
-                onStartedAtChange: (_) {},
-                onFinishedAtChange: (_) {},
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: SingleChildScrollView(
+              child: SizedBox(
+                width: 620,
+                child: BaseMediaModule(
+                  type: MediaType.game,
+                  title: 'x',
+                  score: '',
+                  status: MediaStatus.planned,
+                  startedAt: '',
+                  finishedAt: '',
+                  onTypeChange: (_) {},
+                  onTitleChange: (_) {},
+                  onScoreChange: (_) {},
+                  onStatusChange: (v) => next = v,
+                  onStartedAtChange: (_) {},
+                  onFinishedAtChange: (_) {},
+                ),
               ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump(const Duration(milliseconds: 50));
     await tester.tap(find.text('В планах'));
     await tester.pump(const Duration(milliseconds: 250));
@@ -164,32 +173,34 @@ void main() {
   testWidgets('ввод оценки и дат отдаёт bindable', (tester) async {
     String? score;
     String? started;
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: SingleChildScrollView(
-            child: SizedBox(
-              width: 620,
-              child: BaseMediaModule(
-                type: MediaType.game,
-                title: 'x',
-                score: '9',
-                status: MediaStatus.planned,
-                startedAt: '',
-                finishedAt: '',
-                onTypeChange: (_) {},
-                onTitleChange: (_) {},
-                onScoreChange: (v) => score = v,
-                onStatusChange: (_) {},
-                onStartedAtChange: (v) => started = v,
-                onFinishedAtChange: (_) {},
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: SingleChildScrollView(
+              child: SizedBox(
+                width: 620,
+                child: BaseMediaModule(
+                  type: MediaType.game,
+                  title: 'x',
+                  score: '9',
+                  status: MediaStatus.planned,
+                  startedAt: '',
+                  finishedAt: '',
+                  onTypeChange: (_) {},
+                  onTitleChange: (_) {},
+                  onScoreChange: (v) => score = v,
+                  onStatusChange: (_) {},
+                  onStartedAtChange: (v) => started = v,
+                  onFinishedAtChange: (_) {},
+                ),
               ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump(const Duration(milliseconds: 50));
     // Оценка: число 9 уже в поле.
     final scoreField = find.widgetWithText(TextField, '9');
@@ -213,32 +224,35 @@ void main() {
     expect(started, isNotNull);
   });
 
-  testWidgets('выбранные даты отображаются в локализованном формате',
-      (tester) async {
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: SizedBox(
-            width: 620,
-            child: BaseMediaModule(
-              type: MediaType.game,
-              title: 'x',
-              score: '',
-              status: MediaStatus.completed,
-              startedAt: '2026-11-12',
-              finishedAt: '',
-              onTypeChange: (_) {},
-              onTitleChange: (_) {},
-              onScoreChange: (_) {},
-              onStatusChange: (_) {},
-              onStartedAtChange: (_) {},
-              onFinishedAtChange: (_) {},
+  testWidgets('выбранные даты отображаются в локализованном формате', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: SizedBox(
+              width: 620,
+              child: BaseMediaModule(
+                type: MediaType.game,
+                title: 'x',
+                score: '',
+                status: MediaStatus.completed,
+                startedAt: '2026-11-12',
+                finishedAt: '',
+                onTypeChange: (_) {},
+                onTitleChange: (_) {},
+                onScoreChange: (_) {},
+                onStatusChange: (_) {},
+                onStartedAtChange: (_) {},
+                onFinishedAtChange: (_) {},
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.text('2026-11-12'), findsNothing);

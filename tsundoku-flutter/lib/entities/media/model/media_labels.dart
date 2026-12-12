@@ -130,8 +130,7 @@ class SourceBadgeColors {
   int get hashCode => Object.hash(border, background, text);
 }
 
-Color _rgb(int r, int g, int b, [double a = 1.0]) =>
-    Color.fromRGBO(r, g, b, a);
+Color _rgb(int r, int g, int b, [double a = 1.0]) => Color.fromRGBO(r, g, b, a);
 
 /// Per-source badge colours. Lives here because three views show them: the
 /// library detail header, its sidebar rows and the search preview.

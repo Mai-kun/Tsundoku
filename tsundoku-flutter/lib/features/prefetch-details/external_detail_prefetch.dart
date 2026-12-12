@@ -11,10 +11,9 @@ import '../../shared/utils/prefetch_cache.dart';
 
 const Duration detailsTtl = Duration(minutes: 10);
 
-final externalDetailsCacheProvider =
-    Provider<PrefetchCache<ExternalMedia>>((ref) => createPrefetchCache<ExternalMedia>(
-          detailsTtl.inMilliseconds,
-        ));
+final externalDetailsCacheProvider = Provider<PrefetchCache<ExternalMedia>>(
+  (ref) => createPrefetchCache<ExternalMedia>(detailsTtl.inMilliseconds),
+);
 
 /// Include the provider in the cache key so separate source records never share a response.
 String detailsKey(String type, ExternalMedia item) =>
@@ -24,7 +23,11 @@ String detailsKey(String type, ExternalMedia item) =>
 /// Treat a null response as a failed load to avoid caching a temporary outage for 10 minutes.
 /// Callers can still display metadata from the original search result.
 Future<ExternalMedia> loadExternalDetailsCore(
-    PrefetchCache<ExternalMedia> cache, TsundokuApi api, String type, ExternalMedia item) {
+  PrefetchCache<ExternalMedia> cache,
+  TsundokuApi api,
+  String type,
+  ExternalMedia item,
+) {
   return cache.load(detailsKey(type, item), () async {
     final result = await api.getExternalDetails(
       type,
@@ -39,7 +42,11 @@ Future<ExternalMedia> loadExternalDetailsCore(
   });
 }
 
-Future<ExternalMedia> loadExternalDetails(Ref ref, String type, ExternalMedia item) {
+Future<ExternalMedia> loadExternalDetails(
+  Ref ref,
+  String type,
+  ExternalMedia item,
+) {
   return loadExternalDetailsCore(
     ref.read(externalDetailsCacheProvider),
     ref.read(apiClientProvider),

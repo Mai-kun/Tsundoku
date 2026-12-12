@@ -43,4 +43,5 @@ class DropReasonPromptController extends Notifier<DropPromptTarget?> {
 /// `export const dropPromptState = new DropReasonState();`
 final dropPromptStateProvider =
     NotifierProvider<DropReasonPromptController, DropPromptTarget?>(
-        DropReasonPromptController.new);
+      DropReasonPromptController.new,
+    );

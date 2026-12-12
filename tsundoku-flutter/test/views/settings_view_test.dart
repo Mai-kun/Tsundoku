@@ -431,7 +431,9 @@ void main() {
     );
   });
 
-  testWidgets('franchise counting is indexed in Settings search', (tester) async {
+  testWidgets('franchise counting is indexed in Settings search', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);

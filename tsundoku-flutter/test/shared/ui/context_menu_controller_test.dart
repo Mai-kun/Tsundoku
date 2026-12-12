@@ -17,7 +17,12 @@ void main() {
     final items = [
       const MenuItem(id: 'edit', label: 'Edit'),
       MenuItem.separator(),
-      const MenuItem(id: 'del', label: 'Delete', kind: 'danger', holdToDelete: true),
+      const MenuItem(
+        id: 'del',
+        label: 'Delete',
+        kind: 'danger',
+        holdToDelete: true,
+      ),
     ];
     ctrl.open(100, 200, items);
     final s = container.read(contextMenuStoreProvider);

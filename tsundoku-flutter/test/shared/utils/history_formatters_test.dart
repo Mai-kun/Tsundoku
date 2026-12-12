@@ -11,9 +11,13 @@ void main() {
 
   HistoryEvent event(String type, String? oldV, String? newV) =>
       HistoryEvent.fromJson({
-        'id': 'e1', 'mediaId': 'm1', 'type': type,
-        'oldValue': oldV, 'newValue': newV,
-        'createdAt': '2026-11-21T10:30:00Z', 'title': 'Dune',
+        'id': 'e1',
+        'mediaId': 'm1',
+        'type': type,
+        'oldValue': oldV,
+        'newValue': newV,
+        'createdAt': '2026-11-21T10:30:00Z',
+        'title': 'Dune',
       });
 
   group('formatStatusName (Planned/число → i18n)', () {
@@ -55,10 +59,14 @@ void main() {
 
   group('formatHistoryEventLabel (полный цикл по типам событий)', () {
     test('Added/Deleted', () {
-      expect(formatHistoryEventLabel(event('Added', null, null), ru),
-          ru.views.titleAdded);
-      expect(formatHistoryEventLabel(event('Deleted', null, null), en),
-          en.views.titleDeleted);
+      expect(
+        formatHistoryEventLabel(event('Added', null, null), ru),
+        ru.views.titleAdded,
+      );
+      expect(
+        formatHistoryEventLabel(event('Deleted', null, null), en),
+        en.views.titleDeleted,
+      );
     });
 
     test('StatusChanged: old → new', () {
@@ -81,7 +89,10 @@ void main() {
     test('ProgressChanged: pages-детект (стр/pp/page)', () {
       // «стр» в oldValue → readPrefix:
       expect(
-        formatHistoryEventLabel(event('ProgressChanged', 'стр. 10', 'стр. 20'), ru),
+        formatHistoryEventLabel(
+          event('ProgressChanged', 'стр. 10', 'стр. 20'),
+          ru,
+        ),
         ru.views.historyReadChange(from: 'стр. 10', to: 'стр. 20'),
       );
       // «pp» в newValue → readPrefix:
@@ -91,7 +102,10 @@ void main() {
       );
       // «page» → readPrefix:
       expect(
-        formatHistoryEventLabel(event('ProgressChanged', 'page 1', 'page 5'), en),
+        formatHistoryEventLabel(
+          event('ProgressChanged', 'page 1', 'page 5'),
+          en,
+        ),
         en.views.historyReadChange(from: 'page 1', to: 'page 5'),
       );
       // Без страниц → progressPrefix:
@@ -105,13 +119,18 @@ void main() {
         ru.views.historyProgressSingle(value: '5'),
       );
       // Только prefix при пустых значениях:
-      expect(formatHistoryEventLabel(event('ProgressChanged', null, null), ru),
-          ru.views.progressPrefix);
+      expect(
+        formatHistoryEventLabel(event('ProgressChanged', null, null), ru),
+        ru.views.progressPrefix,
+      );
     });
 
     test('AchievementUnlocked: префикс + значение (trim)', () {
       expect(
-        formatHistoryEventLabel(event('AchievementUnlocked', null, 'Protective'), ru),
+        formatHistoryEventLabel(
+          event('AchievementUnlocked', null, 'Protective'),
+          ru,
+        ),
         ru.views.historyAchievementUnlocked(title: 'Protective'),
       );
       expect(
@@ -124,7 +143,10 @@ void main() {
   group('historyEventIcons (lucide 1-в-1)', () {
     test('карта покрывает все типы событий', () {
       expect(historyEventIcons.length, HistoryEventType.values.length);
-      expect(historyEventIcons[HistoryEventType.added], historyEventIcons[HistoryEventType.added]);
+      expect(
+        historyEventIcons[HistoryEventType.added],
+        historyEventIcons[HistoryEventType.added],
+      );
       for (final type in HistoryEventType.values) {
         expect(historyEventIcons[type], isNotNull);
       }
@@ -141,7 +163,10 @@ void main() {
     test('дата: ru-локаль содержит месяц словами, en — месяц en', () {
       final ruDate = formatHistoryDate('2026-11-21T00:00:00Z', Locale.ru);
       expect(ruDate, contains('2026'));
-      expect(ruDate.toLowerCase(), anyOf(contains('нояб'), contains('november')));
+      expect(
+        ruDate.toLowerCase(),
+        anyOf(contains('нояб'), contains('november')),
+      );
       final enDate = formatHistoryDate('2026-11-21T00:00:00Z', Locale.en);
       expect(enDate, contains('2026'));
     });

@@ -19,9 +19,10 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     return handler(options);
   }
 
@@ -30,9 +31,13 @@ class StubAdapter implements HttpClientAdapter {
 }
 
 ResponseBody jsonBody(Object? json, [int status = 200]) =>
-    ResponseBody.fromString(jsonEncode(json), status, headers: {
-      Headers.contentTypeHeader: ['application/json'],
-    });
+    ResponseBody.fromString(
+      jsonEncode(json),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
 
 /// Тесты `QuotesSection.svelte`: добавление (optimistic + PUT quotesJson),
 /// удаление, ошибка → откат + тост, пустое состояние.
@@ -42,13 +47,13 @@ void main() {
   });
 
   MediaDetail media([String? quotesJson]) => MediaDetail.fromJson({
-        'id': 'm1',
-        'type': 'book',
-        'title': 'Book',
-        'status': 1,
-        'createdAt': '2024-01-01T00:00:00Z',
-        'quotesJson': quotesJson,
-      });
+    'id': 'm1',
+    'type': 'book',
+    'title': 'Book',
+    'status': 1,
+    'createdAt': '2024-01-01T00:00:00Z',
+    'quotesJson': quotesJson,
+  });
 
   Future<ProviderContainer> pumpSection(
     WidgetTester tester, {
@@ -77,33 +82,38 @@ void main() {
       overrides: [apiClientProvider.overrideWithValue(api)],
     );
     addTearDown(container.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        home: Material(
-          child: SingleChildScrollView(
-            child: QuotesSection(
-              media: media,
-              onQuotesJsonChanged: onQuotesJsonChanged,
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Material(
+            child: SingleChildScrollView(
+              child: QuotesSection(
+                media: media,
+                onQuotesJsonChanged: onQuotesJsonChanged,
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pump();
     return container;
   }
 
-  testWidgets('пусто: «Цитаты и выписки» и кнопка добавления в заголовке',
-      (tester) async {
+  testWidgets('пусто: «Цитаты и выписки» и кнопка добавления в заголовке', (
+    tester,
+  ) async {
     await pumpSection(tester, media: media());
 
     expect(find.text('Цитаты и выписки'), findsOneWidget);
     expect(find.byIcon(LucideIcons.quote), findsOneWidget);
     expect(find.byTooltip('Добавить цитату'), findsOneWidget);
-    expect(find.textContaining('У вас пока нет сохранённых цитат'),
-        findsOneWidget);
+    expect(
+      find.textContaining('У вас пока нет сохранённых цитат'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('полный цикл добавления: + → форма → сохранение → '
@@ -140,8 +150,9 @@ void main() {
     expect((decoded.first as Map<String, dynamic>)['pageOrContext'], 'стр. 84');
   });
 
-  testWidgets('удаление: hover-кнопка Trash2 → цитата уходит + PUT',
-      (tester) async {
+  testWidgets('удаление: hover-кнопка Trash2 → цитата уходит + PUT', (
+    tester,
+  ) async {
     final existing = jsonEncode([
       {'id': 'q1', 'text': 'Цитата раз', 'createdAt': '2024-01-01T00:00:00Z'},
       {'id': 'q2', 'text': 'Цитата два', 'createdAt': '2024-01-02T00:00:00Z'},
@@ -158,8 +169,7 @@ void main() {
     expect(find.textContaining('Цитата два'), findsOneWidget);
   });
 
-  testWidgets('ошибка updateMedia → откат списка + error-тост',
-      (tester) async {
+  testWidgets('ошибка updateMedia → откат списка + error-тост', (tester) async {
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     dio.httpClientAdapter = StubAdapter((options) {
       if (options.method == 'PATCH' || options.method == 'PUT') {
@@ -174,16 +184,16 @@ void main() {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        home: Material(
-          child: SingleChildScrollView(
-            child: QuotesSection(media: media()),
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Material(
+            child: SingleChildScrollView(child: QuotesSection(media: media())),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pump();
 
@@ -195,8 +205,10 @@ void main() {
     await tester.pumpAndSettle();
 
     // Откат: секция вернулась в пустое состояние (приглашение).
-    expect(find.textContaining('У вас пока нет сохранённых цитат'),
-        findsOneWidget);
+    expect(
+      find.textContaining('У вас пока нет сохранённых цитат'),
+      findsOneWidget,
+    );
     // Error-тост ушёл в стор.
     final toasts = container.read(toastStoreProvider);
     expect(toasts.any((t) => t.type == ToastType.error), isTrue);

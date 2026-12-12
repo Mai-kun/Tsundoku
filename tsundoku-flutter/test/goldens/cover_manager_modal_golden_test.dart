@@ -11,47 +11,50 @@ import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/index.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/cover_manager_modal.dart';
 
-
-
 class _StubAdapter implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
-    return ResponseBody.fromString(jsonEncode(<String, Object?>{
-      'id': 'm1',
-      'type': 'manga',
-      'title': 'Frieren',
-      'status': 2,
-      'createdAt': '2024-01-01T00:00:00Z',
-      'coverUrl': '/media-assets/m1/covers/c1/thumb.webp',
-      'covers': [
-        {
-          'id': 'c1',
-          'thumbUrl': '/media-assets/m1/covers/c1/thumb.webp',
-          'originalUrl': '/media-assets/m1/covers/c1/original.webp',
-          'source': 'AniList',
-          'addedAt': '2024-01-02T00:00:00Z',
-        },
-        {
-          'id': 'c2',
-          'thumbUrl': '/media-assets/m1/covers/c2/thumb.webp',
-          'originalUrl': '/media-assets/m1/covers/c2/original.webp',
-          'source': 'MangaDex',
-          'addedAt': '2024-01-03T00:00:00Z',
-        },
-        {
-          'id': 'c3',
-          'thumbUrl': '/media-assets/m1/covers/c3/thumb.webp',
-          'originalUrl': '/media-assets/m1/covers/c3/original.webp',
-          'source': 'MangaLib',
-          'addedAt': '2024-01-04T00:00:00Z',
-        },
-      ],
-    }), 200, headers: {
-      Headers.contentTypeHeader: ['application/json'],
-    });
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    return ResponseBody.fromString(
+      jsonEncode(<String, Object?>{
+        'id': 'm1',
+        'type': 'manga',
+        'title': 'Frieren',
+        'status': 2,
+        'createdAt': '2024-01-01T00:00:00Z',
+        'coverUrl': '/media-assets/m1/covers/c1/thumb.webp',
+        'covers': [
+          {
+            'id': 'c1',
+            'thumbUrl': '/media-assets/m1/covers/c1/thumb.webp',
+            'originalUrl': '/media-assets/m1/covers/c1/original.webp',
+            'source': 'AniList',
+            'addedAt': '2024-01-02T00:00:00Z',
+          },
+          {
+            'id': 'c2',
+            'thumbUrl': '/media-assets/m1/covers/c2/thumb.webp',
+            'originalUrl': '/media-assets/m1/covers/c2/original.webp',
+            'source': 'MangaDex',
+            'addedAt': '2024-01-03T00:00:00Z',
+          },
+          {
+            'id': 'c3',
+            'thumbUrl': '/media-assets/m1/covers/c3/thumb.webp',
+            'originalUrl': '/media-assets/m1/covers/c3/original.webp',
+            'source': 'MangaLib',
+            'addedAt': '2024-01-04T00:00:00Z',
+          },
+        ],
+      }),
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
   }
 
   @override
@@ -79,51 +82,53 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      // buildTsundokuTheme: Inter + obsidian — 1-в-1 с TsundokuApp.
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: CoverManagerModal(
-            isOpen: true,
-            media: MediaDetail.fromJson(<String, Object?>{
-              'id': 'm1',
-              'type': 'manga',
-              'title': 'Frieren',
-              'status': 2,
-              'createdAt': '2024-01-01T00:00:00Z',
-              'coverUrl': '/media-assets/m1/covers/c1/thumb.webp',
-              'covers': [
-                {
-                  'id': 'c1',
-                  'thumbUrl': '/media-assets/m1/covers/c1/thumb.webp',
-                  'originalUrl': '/media-assets/m1/covers/c1/original.webp',
-                  'source': 'AniList',
-                  'addedAt': '2024-01-02T00:00:00Z',
-                },
-                {
-                  'id': 'c2',
-                  'thumbUrl': '/media-assets/m1/covers/c2/thumb.webp',
-                  'originalUrl': '/media-assets/m1/covers/c2/original.webp',
-                  'source': 'MangaDex',
-                  'addedAt': '2024-01-03T00:00:00Z',
-                },
-                {
-                  'id': 'c3',
-                  'thumbUrl': '/media-assets/m1/covers/c3/thumb.webp',
-                  'originalUrl': '/media-assets/m1/covers/c3/original.webp',
-                  'source': 'MangaLib',
-                  'addedAt': '2024-01-04T00:00:00Z',
-                },
-              ],
-            }),
-            onClose: () {},
-            onUpdate: (_) {},
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        // buildTsundokuTheme: Inter + obsidian — 1-в-1 с TsundokuApp.
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: CoverManagerModal(
+              isOpen: true,
+              media: MediaDetail.fromJson(<String, Object?>{
+                'id': 'm1',
+                'type': 'manga',
+                'title': 'Frieren',
+                'status': 2,
+                'createdAt': '2024-01-01T00:00:00Z',
+                'coverUrl': '/media-assets/m1/covers/c1/thumb.webp',
+                'covers': [
+                  {
+                    'id': 'c1',
+                    'thumbUrl': '/media-assets/m1/covers/c1/thumb.webp',
+                    'originalUrl': '/media-assets/m1/covers/c1/original.webp',
+                    'source': 'AniList',
+                    'addedAt': '2024-01-02T00:00:00Z',
+                  },
+                  {
+                    'id': 'c2',
+                    'thumbUrl': '/media-assets/m1/covers/c2/thumb.webp',
+                    'originalUrl': '/media-assets/m1/covers/c2/original.webp',
+                    'source': 'MangaDex',
+                    'addedAt': '2024-01-03T00:00:00Z',
+                  },
+                  {
+                    'id': 'c3',
+                    'thumbUrl': '/media-assets/m1/covers/c3/thumb.webp',
+                    'originalUrl': '/media-assets/m1/covers/c3/original.webp',
+                    'source': 'MangaLib',
+                    'addedAt': '2024-01-04T00:00:00Z',
+                  },
+                ],
+              }),
+              onClose: () {},
+              onUpdate: (_) {},
+            ),
           ),
         ),
       ),
-    ));
+    );
     // Modal fades/scales in (180ms) — let the entry animation finish before the snapshot.
     await tester.pumpAndSettle();
 

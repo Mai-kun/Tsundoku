@@ -88,8 +88,9 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
 
   TextEditingController get _effectiveController =>
       widget.controller ??
-      (_internalController ??=
-          TextEditingController(text: widget.initialValue ?? ''));
+      (_internalController ??= TextEditingController(
+        text: widget.initialValue ?? '',
+      ));
 
   FocusNode get _effectiveFocusNode =>
       widget.focusNode ?? (_internalFocusNode ??= FocusNode());
@@ -174,7 +175,8 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
       borderColor = widget.borderColor ?? th.borderSubtle;
     }
 
-    final baseTextStyle = widget.style ??
+    final baseTextStyle =
+        widget.style ??
         TextStyle(
           fontFamily: 'Inter',
           fontSize: 13,
@@ -191,7 +193,8 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
       leadingDistribution: TextLeadingDistribution.even,
     );
 
-    final baseHintStyle = widget.hintStyle ??
+    final baseHintStyle =
+        widget.hintStyle ??
         TextStyle(
           fontFamily: effectiveFontFamily,
           fontSize: effectiveFontSize,
@@ -230,16 +233,17 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
       readOnly: widget.readOnly,
       mouseCursor: mouseCursor,
       obscureText: widget.obscureText,
-      keyboardType: widget.keyboardType ??
+      keyboardType:
+          widget.keyboardType ??
           (widget.multiline ? TextInputType.multiline : TextInputType.text),
       textInputAction: widget.textInputAction,
       inputFormatters: widget.inputFormatters,
       textAlign: widget.textAlign,
       minLines: widget.multiline
           ? (widget.minLines ??
-              (widget.maxLines != null && widget.maxLines! < 3
-                  ? widget.maxLines
-                  : 3))
+                (widget.maxLines != null && widget.maxLines! < 3
+                    ? widget.maxLines
+                    : 3))
           : 1,
       maxLines: widget.multiline ? widget.maxLines : 1,
       maxLength: widget.maxLength,
@@ -247,8 +251,9 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
       onSubmitted: widget.onSubmitted,
       style: textStyle,
       strutStyle: effectiveStrutStyle,
-      textAlignVertical:
-          widget.multiline ? TextAlignVertical.top : TextAlignVertical.center,
+      textAlignVertical: widget.multiline
+          ? TextAlignVertical.top
+          : TextAlignVertical.center,
       cursorColor: th.accent,
       cursorHeight: effectiveFontSize,
       // Keep InputDecorator out of TsundokuTextField so EditableText is the single
@@ -260,11 +265,12 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
     // shifting centered text slightly left unless compensated.
     final Widget alignedChild =
         !widget.multiline && widget.textAlign == TextAlign.center
-            ? Padding(padding: const EdgeInsets.only(left: 2), child: field)
-            : field;
+        ? Padding(padding: const EdgeInsets.only(left: 2), child: field)
+        : field;
 
-    final Alignment fieldAlignment =
-        widget.multiline ? Alignment.topLeft : singleLineAlignment;
+    final Alignment fieldAlignment = widget.multiline
+        ? Alignment.topLeft
+        : singleLineAlignment;
 
     final Widget alignedField = Stack(
       alignment: fieldAlignment,
@@ -285,10 +291,7 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
               ),
             ),
           ),
-        Align(
-          alignment: fieldAlignment,
-          child: alignedChild,
-        ),
+        Align(alignment: fieldAlignment, child: alignedChild),
       ],
     );
     final bool hasAffixes = widget.prefixIcon != null || widget.suffix != null;
@@ -310,13 +313,11 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
             ],
           )
         : (widget.multiline
-            ? alignedField
-            : Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(child: alignedField),
-                ],
-              ));
+              ? alignedField
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [Expanded(child: alignedField)],
+                ));
 
     return MouseRegion(
       cursor: mouseCursor,
@@ -341,13 +342,16 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
           width: widget.width,
           height: effectiveHeight,
           alignment: widget.multiline ? Alignment.topLeft : Alignment.center,
-          padding: widget.contentPadding ??
+          padding:
+              widget.contentPadding ??
               EdgeInsets.symmetric(
                 horizontal: 12,
                 vertical: widget.multiline ? 10 : 0,
               ),
           decoration: BoxDecoration(
-            color: widget.backgroundColor ?? const Color(0xFF0F1219), // #0f1219 / bg-field
+            color:
+                widget.backgroundColor ??
+                const Color(0xFF0F1219), // #0f1219 / bg-field
             borderRadius: BorderRadius.circular(widget.borderRadius),
             border: Border.all(color: borderColor),
           ),

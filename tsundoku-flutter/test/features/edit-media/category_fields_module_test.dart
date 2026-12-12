@@ -25,19 +25,24 @@ void main() {
       draft = draft.copyWith(totalPages: overrides['totalPages'] as String);
     }
     if (overrides['totalChapters'] is String) {
-      draft =
-          draft.copyWith(totalChapters: overrides['totalChapters'] as String);
+      draft = draft.copyWith(
+        totalChapters: overrides['totalChapters'] as String,
+      );
     }
     if (overrides['bookTotalVolumes'] is String) {
       draft = draft.copyWith(
-          bookTotalVolumes: overrides['bookTotalVolumes'] as String);
+        bookTotalVolumes: overrides['bookTotalVolumes'] as String,
+      );
     }
     if (overrides['currentVolume'] is String) {
-      draft = draft.copyWith(currentVolume: overrides['currentVolume'] as String);
+      draft = draft.copyWith(
+        currentVolume: overrides['currentVolume'] as String,
+      );
     }
     if (overrides['durationMinutes'] is String) {
-      draft =
-          draft.copyWith(durationMinutes: overrides['durationMinutes'] as String);
+      draft = draft.copyWith(
+        durationMinutes: overrides['durationMinutes'] as String,
+      );
     }
     if (overrides['studio'] is String) {
       draft = draft.copyWith(studio: overrides['studio'] as String);
@@ -49,8 +54,9 @@ void main() {
       draft = draft.copyWith(isAnime: overrides['isAnime'] as bool);
     }
     if (overrides['seasons'] is List<SeasonDraft>) {
-      draft =
-          draft.copyWith(seasons: overrides['seasons'] as List<SeasonDraft>);
+      draft = draft.copyWith(
+        seasons: overrides['seasons'] as List<SeasonDraft>,
+      );
     }
     return draft;
   }
@@ -62,29 +68,32 @@ void main() {
     required void Function(CategoryDraft) onCategoryChange,
     bool isEditing = false,
   }) async {
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: SingleChildScrollView(
-            child: SizedBox(
-              width: 620,
-              child: CategoryFieldsModule(
-                type: type,
-                category: category,
-                onCategoryChange: onCategoryChange,
-                isEditing: isEditing,
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: SingleChildScrollView(
+              child: SizedBox(
+                width: 620,
+                child: CategoryFieldsModule(
+                  type: type,
+                  category: category,
+                  onCategoryChange: onCategoryChange,
+                  isEditing: isEditing,
+                ),
               ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump(const Duration(milliseconds: 50));
   }
 
-  testWidgets('game-ветка: платформа и часы (делегация GameFormFields)',
-      (tester) async {
+  testWidgets('game-ветка: платформа и часы (делегация GameFormFields)', (
+    tester,
+  ) async {
     await pumpModule(
       tester,
       type: 'game',
@@ -114,8 +123,11 @@ void main() {
     await pumpModule(
       tester,
       type: 'manga',
-      category:
-          draftFrom({'author': 'a', 'totalChapters': '120', 'currentVolume': '7'}),
+      category: draftFrom({
+        'author': 'a',
+        'totalChapters': '120',
+        'currentVolume': '7',
+      }),
       onCategoryChange: (_) {},
     );
     expect(find.text('Главы'), findsOneWidget);
@@ -150,7 +162,10 @@ void main() {
         'studio': 'Madhouse',
         'seasons': [
           const SeasonDraft(
-              seasonNumber: '1', title: 'Первый', totalEpisodes: '12'),
+            seasonNumber: '1',
+            title: 'Первый',
+            totalEpisodes: '12',
+          ),
           const SeasonDraft(seasonNumber: '2', title: '', totalEpisodes: '24'),
         ],
       }),
@@ -162,16 +177,22 @@ void main() {
     expect(find.text('Эпизоды: 12'), findsOneWidget);
     expect(find.text('Сезон 2'), findsOneWidget);
     expect(find.text('Эпизоды: 24'), findsOneWidget);
-    expect(find.text('Сезоны редактируются на странице сериала'), findsOneWidget);
+    expect(
+      find.text('Сезоны редактируются на странице сериала'),
+      findsOneWidget,
+    );
     // Редактирование студии всё ещё доступно.
-    await tester.enterText(find.widgetWithText(TextField, 'Madhouse'),
-        'Madhouse 2');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Madhouse'),
+      'Madhouse 2',
+    );
     await tester.pump();
     expect(next?.studio, 'Madhouse 2');
   });
 
-  testWidgets('tvshow без isEditing: редактор сезонов (создание)',
-      (tester) async {
+  testWidgets('tvshow без isEditing: редактор сезонов (создание)', (
+    tester,
+  ) async {
     CategoryDraft? next;
     await pumpModule(
       tester,

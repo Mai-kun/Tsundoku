@@ -19,15 +19,16 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     var current = rect ?? const WorkspaceRect(x: 100, y: 100, w: 380, h: 320);
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: Stack(
-            children: [
-              StatefulBuilder(
-                builder: (context, setOuter) {
-                  return WorkspaceWindow(
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: Stack(
+              children: [
+                StatefulBuilder(
+                  builder: (context, setOuter) {
+                    return WorkspaceWindow(
                       id: 'main',
                       title: 'Основное',
                       icon: LucideIcons.fileText,
@@ -48,20 +49,22 @@ void main() {
                       },
                       viewportW: 1440,
                       viewportH: 900,
-                    child: const Text('Тело окна'),
-                  );
-                },
-              ),
-            ],
+                      child: const Text('Тело окна'),
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump(const Duration(milliseconds: 50));
   }
 
-  testWidgets('шапка: иконка, uppercase-тайтл, count-бейдж, chevron',
-      (tester) async {
+  testWidgets('шапка: иконка, uppercase-тайтл, count-бейдж, chevron', (
+    tester,
+  ) async {
     await pumpWindow(
       tester,
       onRectChange: (_) {},
@@ -104,8 +107,9 @@ void main() {
     expect(settled, isTrue);
   });
 
-  testWidgets('драг не клипится ниже TOP_BAR и правее SIDE_MARGIN',
-      (tester) async {
+  testWidgets('драг не клипится ниже TOP_BAR и правее SIDE_MARGIN', (
+    tester,
+  ) async {
     WorkspaceRect? last;
     await pumpWindow(
       tester,
@@ -114,7 +118,9 @@ void main() {
       onDragStateChange: (_) {},
       onSettled: () {},
     );
-    final gesture = await tester.startGesture(tester.getCenter(find.text('ОСНОВНОЕ')));
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('ОСНОВНОЕ')),
+    );
     await tester.pump();
     // Вверх и влево за границы.
     await gesture.moveBy(const Offset(-1000, -1000));
@@ -125,8 +131,9 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('grip ресайза увеличивает окно с clamp на вьюпорт',
-      (tester) async {
+  testWidgets('grip ресайза увеличивает окно с clamp на вьюпорт', (
+    tester,
+  ) async {
     WorkspaceRect? last;
     await pumpWindow(
       tester,
@@ -150,7 +157,9 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('collapse: тело скрыто (opacity), chevron развёрнут', (tester) async {
+  testWidgets('collapse: тело скрыто (opacity), chevron развёрнут', (
+    tester,
+  ) async {
     await pumpWindow(
       tester,
       collapsed: true,
@@ -158,10 +167,13 @@ void main() {
       onDragStateChange: (_) {},
       onSettled: () {},
     );
-    final opacity = tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity));
+    final opacity = tester.widget<AnimatedOpacity>(
+      find.byType(AnimatedOpacity),
+    );
     expect(opacity.opacity, 0);
     final rotation = tester.widget<AnimatedRotation>(
-        find.byType(AnimatedRotation));
+      find.byType(AnimatedRotation),
+    );
     expect(rotation.turns, 0.5);
     expect(find.text('Тело окна'), findsOneWidget); // смонтировано, но невидимо
   });
@@ -171,41 +183,45 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     var current = const WorkspaceRect(x: 100, y: 100, w: 380, h: 320);
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: Stack(
-            children: [
-              StatefulBuilder(builder: (context, setOuter) {
-                return WorkspaceWindow(
-                  id: 'notes',
-                  title: 'Заметки',
-                  icon: LucideIcons.fileText,
-                  count: 0,
-                  rect: current,
-                  z: 1,
-                  highlighted: false,
-                  collapsed: false,
-                  onCollapsedChange: (_) {},
-                  onFront: () {},
-                  onHoverChange: (_) {},
-                  onDragStateChange: (_) {},
-                  onSettled: () {},
-                  onRectChange: (r) {
-                    current = r;
-                    setOuter(() {});
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: Stack(
+              children: [
+                StatefulBuilder(
+                  builder: (context, setOuter) {
+                    return WorkspaceWindow(
+                      id: 'notes',
+                      title: 'Заметки',
+                      icon: LucideIcons.fileText,
+                      count: 0,
+                      rect: current,
+                      z: 1,
+                      highlighted: false,
+                      collapsed: false,
+                      onCollapsedChange: (_) {},
+                      onFront: () {},
+                      onHoverChange: (_) {},
+                      onDragStateChange: (_) {},
+                      onSettled: () {},
+                      onRectChange: (r) {
+                        current = r;
+                        setOuter(() {});
+                      },
+                      viewportW: 1440,
+                      viewportH: 900,
+                      child: const SizedBox.shrink(),
+                    );
                   },
-                  viewportW: 1440,
-                  viewportH: 900,
-                  child: const SizedBox.shrink(),
-                );
-              }),
-            ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.text('0'), findsNothing);
   });

@@ -26,40 +26,42 @@ void main() {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(ProviderScope(
-      // Модалка: без scrollview-предка — ModalBarrier требует bounded height.
-      child: MaterialApp(
-        home: Material(
-          child: RelatedPreviewModal(
-            item: item,
-            badges: badges,
-            loading: loading,
-            adding: adding,
-            status: status,
-            onStatusChange: onStatusChange ?? (_) {},
-            onAdd: onAdd ?? (_) {},
-            onClose: () {},
+    await tester.pumpWidget(
+      ProviderScope(
+        // Модалка: без scrollview-предка — ModalBarrier требует bounded height.
+        child: MaterialApp(
+          home: Material(
+            child: RelatedPreviewModal(
+              item: item,
+              badges: badges,
+              loading: loading,
+              adding: adding,
+              status: status,
+              onStatusChange: onStatusChange ?? (_) {},
+              onAdd: onAdd ?? (_) {},
+              onClose: () {},
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pump();
   }
 
   RelatedEntry entry() => const RelatedEntry(
-        id: '42',
-        title: 'Berserk',
-        originalTitle: 'ベルセルク',
-        type: 'manga',
-        format: 'MANGA',
-        year: 1997,
-        relationType: 'ADAPTATION',
-        score: 8.2,
-        description: 'Dark fantasy story.',
-        author: 'Kentaro Miura',
-        episodes: 25,
-      );
+    id: '42',
+    title: 'Berserk',
+    originalTitle: 'ベルセルク',
+    type: 'manga',
+    format: 'MANGA',
+    year: 1997,
+    relationType: 'ADAPTATION',
+    score: 8.2,
+    description: 'Dark fantasy story.',
+    author: 'Kentaro Miura',
+    episodes: 25,
+  );
 
   testWidgets('null-item → ничего не рендерится', (tester) async {
     await pumpModal(tester, item: null);
@@ -67,8 +69,9 @@ void main() {
     expect(find.textContaining('Berserk'), findsNothing); // контента нет
   });
 
-  testWidgets('факт-строки: год/автор (manga-like)/счётчик гл.',
-      (tester) async {
+  testWidgets('факт-строки: год/автор (manga-like)/счётчик гл.', (
+    tester,
+  ) async {
     await pumpModal(tester, item: entry());
 
     expect(find.text('Berserk'), findsOneWidget);
@@ -79,8 +82,9 @@ void main() {
     expect(find.text('ADAPTATION'), findsOneWidget); // raw relationType
   });
 
-  testWidgets('рейтинги: score-чип, отсутствие → «Рейтинг: Нет данных»',
-      (tester) async {
+  testWidgets('рейтинги: score-чип, отсутствие → «Рейтинг: Нет данных»', (
+    tester,
+  ) async {
     await pumpModal(
       tester,
       item: entry(),
@@ -106,8 +110,9 @@ void main() {
     expect(find.textContaining('Описание отсутствует'), findsOneWidget);
   });
 
-  testWidgets('добавление: тап «Добавить в библиотеку» → onAdd(status)',
-      (tester) async {
+  testWidgets('добавление: тап «Добавить в библиотеку» → onAdd(status)', (
+    tester,
+  ) async {
     MediaStatus? added;
     await pumpModal(
       tester,

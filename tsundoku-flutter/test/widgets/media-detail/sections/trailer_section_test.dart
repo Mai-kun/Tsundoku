@@ -17,29 +17,34 @@ void main() {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        home: Material(
-          child: TrailerSection(trailerVideoId: videoId, title: 'Тайтл'),
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Material(
+            child: TrailerSection(trailerVideoId: videoId, title: 'Тайтл'),
+          ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pump();
   }
 
-  testWidgets('без трейлера: заглушка «Трейлер не найден» + иконка Film',
-      (tester) async {
+  testWidgets('без трейлера: заглушка «Трейлер не найден» + иконка Film', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(ProviderScope(
-      child: const MaterialApp(
-        home: Material(
-          child: TrailerSection(trailerVideoId: null, title: 'Тайтл'),
+    await tester.pumpWidget(
+      ProviderScope(
+        child: const MaterialApp(
+          home: Material(
+            child: TrailerSection(trailerVideoId: null, title: 'Тайтл'),
+          ),
         ),
       ),
-    ));
+    );
     await tester.pump();
 
     expect(find.text('Трейлер не найден'), findsOneWidget);
@@ -53,18 +58,20 @@ void main() {
     expect(find.byIcon(LucideIcons.play), findsOneWidget);
     expect(find.text('Трейлер'), findsOneWidget);
     // Thumbnail YouTube (img.youtube.com) — Image.network присутствует.
-    final images =
-        tester.widgetList<Image>(find.byType(Image)).toList();
+    final images = tester.widgetList<Image>(find.byType(Image)).toList();
     expect(
-      images.any((img) =>
-          img.image is NetworkImage &&
-          (img.image as NetworkImage).url.contains('img.youtube.com')),
+      images.any(
+        (img) =>
+            img.image is NetworkImage &&
+            (img.image as NetworkImage).url.contains('img.youtube.com'),
+      ),
       isTrue,
     );
   });
 
-  testWidgets('tap Play → открывает встроенный плеер и кнопку ↗ без падений',
-      (tester) async {
+  testWidgets('tap Play → открывает встроенный плеер и кнопку ↗ без падений', (
+    tester,
+  ) async {
     await pumpWithTrailer(tester, 'dQw4w9WgXcQ');
     expect(find.byIcon(LucideIcons.arrowUpRight), findsOneWidget);
     await tester.tap(find.byIcon(LucideIcons.play));
@@ -75,31 +82,34 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('age-gate ошибка автоматически вызывает внешний fallback',
-      (tester) async {
+  testWidgets('age-gate ошибка автоматически вызывает внешний fallback', (
+    tester,
+  ) async {
     var opened = false;
 
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        home: Material(
-          child: AspectRatio(
-            aspectRatio: 16 / 9,
-            child: EmbeddedTrailerPlayer(
-              videoId: 'dQw4w9WgXcQ',
-              title: 'Тайтл',
-              onOpenExternal: () => opened = true,
-              streamResolver: (_) async {
-                throw Exception('Sign in to confirm your age');
-              },
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Material(
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
+              child: EmbeddedTrailerPlayer(
+                videoId: 'dQw4w9WgXcQ',
+                title: 'Тайтл',
+                onOpenExternal: () => opened = true,
+                streamResolver: (_) async {
+                  throw Exception('Sign in to confirm your age');
+                },
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
 
     expect(opened, isTrue);

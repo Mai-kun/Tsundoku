@@ -59,8 +59,7 @@ void main() {
     );
   });
 
-  testWidgets('список жанров: отображаются лейблы и проценты',
-      (tester) async {
+  testWidgets('список жанров: отображаются лейблы и проценты', (tester) async {
     const stats = [
       GenreCompletionStat(
         genre: 'action',
@@ -122,11 +121,7 @@ void main() {
       ),
     ];
 
-    await pumpGenreParadoxCard(
-      tester,
-      paradox: stats,
-      locale: Locale.en,
-    );
+    await pumpGenreParadoxCard(tester, paradox: stats, locale: Locale.en);
 
     expect(find.text('Genre paradox'), findsOneWidget);
     expect(find.text('Completion'), findsOneWidget);
@@ -134,7 +129,9 @@ void main() {
     expect(find.text('Action'), findsOneWidget);
   });
 
-  testWidgets('отфильтровывает типы медиа и переводит Board & Card', (tester) async {
+  testWidgets('отфильтровывает типы медиа и переводит Board & Card', (
+    tester,
+  ) async {
     const stats = [
       GenreCompletionStat(
         genre: 'Игра',

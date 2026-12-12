@@ -34,11 +34,7 @@ class FallbackRating {
   final double score;
   final int? votes;
 
-  const FallbackRating({
-    required this.source,
-    required this.score,
-    this.votes,
-  });
+  const FallbackRating({required this.source, required this.score, this.votes});
 }
 
 class RatingBadgeInput {
@@ -99,12 +95,14 @@ List<RatingBadge> buildRatingBadges(RatingBadgeInput input) {
     final key = src.toLowerCase();
     if (seen.contains(key)) continue;
     seen.add(key);
-    results.add(RatingBadge(
-      source: src,
-      score: r.rating != null && r.rating! > 0 ? r.rating : null,
-      votes: r.votes,
-      queried: r.queried,
-    ));
+    results.add(
+      RatingBadge(
+        source: src,
+        score: r.rating != null && r.rating! > 0 ? r.rating : null,
+        votes: r.votes,
+        queried: r.queried,
+      ),
+    );
   }
 
   if (results.isEmpty &&
@@ -115,18 +113,19 @@ List<RatingBadge> buildRatingBadges(RatingBadgeInput input) {
       return results;
     }
     seen.add(input.fallback!.source.toLowerCase());
-    results.add(RatingBadge(
-      source: input.fallback!.source,
-      score: input.fallback!.score,
-      votes: input.fallback!.votes,
-    ));
+    results.add(
+      RatingBadge(
+        source: input.fallback!.source,
+        score: input.fallback!.score,
+        votes: input.fallback!.votes,
+      ),
+    );
   }
 
   if (input.linkedSources != null) {
     bool isLinked(String src) =>
         input.linkedSources!.any((ls) => matchesSource(ls, src));
-    final linkedResults =
-        results.where((r) => isLinked(r.source)).toList();
+    final linkedResults = results.where((r) => isLinked(r.source)).toList();
     final seenLinked = <String>{
       for (final r in linkedResults) r.source.toLowerCase(),
     };
@@ -140,15 +139,19 @@ List<RatingBadge> buildRatingBadges(RatingBadgeInput input) {
       }
 
       final found = seenLinked.any(
-          (s) => s.contains(lsNorm) || lsNorm.contains(s));
+        (s) => s.contains(lsNorm) || lsNorm.contains(s),
+      );
       if (!found) {
         seenLinked.add(lsNorm);
-        final resolvedName = input.availableSources
-            .where((s) =>
-                matchesSource(s.id, lsClean) ||
-                matchesSource(s.name, lsClean))
-            .map((s) => s.name)
-            .firstOrNull ??
+        final resolvedName =
+            input.availableSources
+                .where(
+                  (s) =>
+                      matchesSource(s.id, lsClean) ||
+                      matchesSource(s.name, lsClean),
+                )
+                .map((s) => s.name)
+                .firstOrNull ??
             lsClean;
         linkedResults.add(RatingBadge(source: resolvedName, score: null));
       }
@@ -159,16 +162,14 @@ List<RatingBadge> buildRatingBadges(RatingBadgeInput input) {
 
   if (!input.includeMissing) return results;
 
-  final expected =
-      input.availableSources.isNotEmpty
-          ? input.availableSources
-              .where((s) =>
-                  s.isEnabled && s.mediaTypes.contains(input.category))
-              .map((s) => s.name)
-              .toList()
-          : (input.fallbackSources ??
-              kCategoryExpectedSources[input.category] ??
-              const <String>[]);
+  final expected = input.availableSources.isNotEmpty
+      ? input.availableSources
+            .where((s) => s.isEnabled && s.mediaTypes.contains(input.category))
+            .map((s) => s.name)
+            .toList()
+      : (input.fallbackSources ??
+            kCategoryExpectedSources[input.category] ??
+            const <String>[]);
 
   for (final exp in expected) {
     final expNorm = exp.toLowerCase();

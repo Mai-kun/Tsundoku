@@ -14,15 +14,14 @@ import 'package:tsundoku_flutter/widgets/media-grid/media_grid.dart';
 /// virtualGrid ⏭️), колонки по ширине окна, кнопка Remove-from-list.
 void main() {
   MediaItem item(String id) => MediaItem.fromJson({
-        'id': id,
-        'type': 'book',
-        'title': 'Тайтл $id',
-        'status': 1,
-        'createdAt': '2024-01-01T00:00:00Z',
-      });
+    'id': id,
+    'type': 'book',
+    'title': 'Тайтл $id',
+    'status': 1,
+    'createdAt': '2024-01-01T00:00:00Z',
+  });
 
-  List<MediaItem> items(int count) =>
-      List.generate(count, (i) => item('m$i'));
+  List<MediaItem> items(int count) => List.generate(count, (i) => item('m$i'));
 
   Future<void> pumpSlivers(
     WidgetTester tester,
@@ -33,11 +32,11 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        home: CustomScrollView(slivers: [grid]),
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(home: CustomScrollView(slivers: [grid])),
       ),
-    ));
+    );
     await tester.pump();
   }
 
@@ -78,8 +77,9 @@ void main() {
     expect(find.text('Ничего не найдено'), findsOneWidget);
   });
 
-  testWidgets('1440px окна → 5 колонок (columnsForWidth 1-в-1)',
-      (tester) async {
+  testWidgets('1440px окна → 5 колонок (columnsForWidth 1-в-1)', (
+    tester,
+  ) async {
     await pumpSlivers(
       tester,
       MediaGrid(items: items(10)),
@@ -92,8 +92,9 @@ void main() {
     expect(delegate.crossAxisCount, 5);
   });
 
-  testWidgets('1600px окна → 6 колонок; 1280 → 4; 700 → 3; 500 → 2',
-      (tester) async {
+  testWidgets('1600px окна → 6 колонок; 1280 → 4; 700 → 3; 500 → 2', (
+    tester,
+  ) async {
     expect(columnsForWidth(500), 2);
     expect(columnsForWidth(700), 3);
     expect(columnsForWidth(1280), 5); // не < 1280 → 5 (1-в-1 с TS)
@@ -104,8 +105,9 @@ void main() {
     expect(columnsForWidth(1536), 6); // граница 1536 → 6
   });
 
-  testWidgets('окно монтирования: 200 items — в дереве меньше, чем 200',
-      (tester) async {
+  testWidgets('окно монтирования: 200 items — в дереве меньше, чем 200', (
+    tester,
+  ) async {
     await pumpSlivers(
       tester,
       MediaGrid(items: items(200)),
@@ -115,8 +117,10 @@ void main() {
     // (поведение окна удаления virtualGrid ⏭️).
     // Карточка несёт текст «Тайтл mN»; при 5 колонках и 900px высоте
     // монтируются единицы строк — заметно меньше 200.
-    final titleTexts =
-        tester.widgetList<Text>(find.byType(Text)).toList().length;
+    final titleTexts = tester
+        .widgetList<Text>(find.byType(Text))
+        .toList()
+        .length;
     expect(titleTexts, lessThan(100));
     expect(titleTexts, greaterThan(0));
   });
@@ -129,8 +133,10 @@ void main() {
       size: const Size(1440, 900),
     );
     final center = tester.getCenter(find.byIcon(LucideIcons.x));
-    final gesture =
-        await tester.createGesture(kind: PointerDeviceKind.mouse, pointer: 7);
+    final gesture = await tester.createGesture(
+      kind: PointerDeviceKind.mouse,
+      pointer: 7,
+    );
     await gesture.addPointer(location: center);
     addTearDown(gesture.removePointer);
     await gesture.moveTo(center);
@@ -140,8 +146,9 @@ void main() {
     expect(removed, 1);
   });
 
-  testWidgets('500-item grid assigns ValueKey<String>(item.id) to cards',
-      (tester) async {
+  testWidgets('500-item grid assigns ValueKey<String>(item.id) to cards', (
+    tester,
+  ) async {
     await pumpSlivers(
       tester,
       MediaGrid(items: items(500)),
@@ -151,61 +158,67 @@ void main() {
   });
 
   testWidgets(
-      'scrolling 500-item grid under stationary mouse pointer does not trigger hover animations mid-scroll',
-      (tester) async {
-    tester.view.physicalSize = const Size(1600, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+    'scrolling 500-item grid under stationary mouse pointer does not trigger hover animations mid-scroll',
+    (tester) async {
+      tester.view.physicalSize = const Size(1600, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    final controller = createTsundokuScrollController();
-    addTearDown(controller.dispose);
+      final controller = createTsundokuScrollController();
+      addTearDown(controller.dispose);
 
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        home: CustomScrollView(
-          controller: controller,
-          slivers: [
-            MediaGrid(items: items(500)),
-          ],
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: CustomScrollView(
+              controller: controller,
+              slivers: [MediaGrid(items: items(500))],
+            ),
+          ),
         ),
-      ),
-    ));
-    await tester.pump();
-
-    // Place a stationary mouse pointer over a card row inside the grid.
-    final cardRect = tester.getRect(find.byType(BaseCard).first);
-    final pointer = TestPointer(9, PointerDeviceKind.mouse);
-    await tester.sendEventToBinding(pointer.hover(cardRect.center));
-    await tester.pump();
-
-    // Begin wheel scrolling without moving the cursor.
-    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 480)));
-    await tester.pump();
-
-    for (int i = 0; i < 8; i++) {
-      await tester.pump(const Duration(milliseconds: 16));
-      final activeAnimatedHover = tester
-          .widgetList<AnimatedOpacity>(find.ancestor(
-            of: find.byType(CardProgressControls),
-            matching: find.byType(AnimatedOpacity),
-          ))
-          .where((w) => w.opacity > 0.0)
-          .length;
-      final activeStaticHover = tester
-          .widgetList<Opacity>(find.ancestor(
-            of: find.byType(CardProgressControls),
-            matching: find.byType(Opacity),
-          ))
-          .where((w) => w.opacity > 0.0)
-          .length;
-      expect(
-        activeAnimatedHover + activeStaticHover,
-        0,
-        reason: 'Cards sliding under a stationary cursor must not activate hover overlays during scroll (frame $i)',
       );
-    }
+      await tester.pump();
 
-    await tester.pumpAndSettle();
-  });
+      // Place a stationary mouse pointer over a card row inside the grid.
+      final cardRect = tester.getRect(find.byType(BaseCard).first);
+      final pointer = TestPointer(9, PointerDeviceKind.mouse);
+      await tester.sendEventToBinding(pointer.hover(cardRect.center));
+      await tester.pump();
+
+      // Begin wheel scrolling without moving the cursor.
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, 480)));
+      await tester.pump();
+
+      for (int i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        final activeAnimatedHover = tester
+            .widgetList<AnimatedOpacity>(
+              find.ancestor(
+                of: find.byType(CardProgressControls),
+                matching: find.byType(AnimatedOpacity),
+              ),
+            )
+            .where((w) => w.opacity > 0.0)
+            .length;
+        final activeStaticHover = tester
+            .widgetList<Opacity>(
+              find.ancestor(
+                of: find.byType(CardProgressControls),
+                matching: find.byType(Opacity),
+              ),
+            )
+            .where((w) => w.opacity > 0.0)
+            .length;
+        expect(
+          activeAnimatedHover + activeStaticHover,
+          0,
+          reason:
+              'Cards sliding under a stationary cursor must not activate hover overlays during scroll (frame $i)',
+        );
+      }
+
+      await tester.pumpAndSettle();
+    },
+  );
 }

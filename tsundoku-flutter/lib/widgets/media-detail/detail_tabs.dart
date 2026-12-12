@@ -84,8 +84,7 @@ class _DetailTabsState extends ConsumerState<DetailTabs>
             indicatorSize: TabBarIndicatorSize.label,
             indicatorColor: th.accent, // bg-[var(--color-accent)]
             indicatorWeight: 2, // h-0.5
-            indicatorPadding:
-                const EdgeInsets.symmetric(horizontal: 0),
+            indicatorPadding: const EdgeInsets.symmetric(horizontal: 0),
             labelColor: Colors.white, // active → text-white
             unselectedLabelColor: th.textMuted, // text-muted
             labelStyle: const TextStyle(
@@ -98,8 +97,7 @@ class _DetailTabsState extends ConsumerState<DetailTabs>
               fontSize: 14,
               fontWeight: FontWeight.w600,
             ),
-            labelPadding: const EdgeInsets.symmetric(
-                horizontal: 12),
+            labelPadding: const EdgeInsets.symmetric(horizontal: 12),
             tabs: [
               for (final tab in _tabs)
                 Tab(
@@ -119,15 +117,18 @@ class _DetailTabsState extends ConsumerState<DetailTabs>
 
   Widget _tabContent(Translations t, TsundokuTheme th, SubTab tab) {
     final badge = switch (tab) {
-      SubTab.episodes when widget.seasonProgress != null =>
-        _badge(
-          '${widget.seasonProgress!.current}/${widget.seasonProgress!.total ?? '—'}',
-          color: th.accentSoft, // text-[var(--color-accent-soft)]
-        ),
-      SubTab.gallery when widget.galleryCount > 0 =>
-        _badge('${widget.galleryCount}', color: th.textMuted),
-      SubTab.related when widget.relatedCount > 0 =>
-        _badge('${widget.relatedCount}', color: th.textMuted),
+      SubTab.episodes when widget.seasonProgress != null => _badge(
+        '${widget.seasonProgress!.current}/${widget.seasonProgress!.total ?? '—'}',
+        color: th.accentSoft, // text-[var(--color-accent-soft)]
+      ),
+      SubTab.gallery when widget.galleryCount > 0 => _badge(
+        '${widget.galleryCount}',
+        color: th.textMuted,
+      ),
+      SubTab.related when widget.relatedCount > 0 => _badge(
+        '${widget.relatedCount}',
+        color: th.textMuted,
+      ),
       _ => null,
     };
 
@@ -153,8 +154,10 @@ class _DetailTabsState extends ConsumerState<DetailTabs>
 
   Widget _badge(String text, {required Color color}) {
     return Container(
-      padding:
-          const EdgeInsets.symmetric(horizontal: 8, vertical: 2), // px-2 py-0.5
+      padding: const EdgeInsets.symmetric(
+        horizontal: 8,
+        vertical: 2,
+      ), // px-2 py-0.5
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(999), // rounded-full
         color: Colors.white.withAlpha(26), // bg-white/10
@@ -190,7 +193,9 @@ class _HoverTabItemState extends State<_HoverTabItem> {
 
   @override
   Widget build(BuildContext context) {
-    final color = widget.active || _hovered ? Colors.white : widget.th.textMuted;
+    final color = widget.active || _hovered
+        ? Colors.white
+        : widget.th.textMuted;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),

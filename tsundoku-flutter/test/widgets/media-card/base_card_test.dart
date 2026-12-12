@@ -27,9 +27,10 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     seen.add(options);
     return handler(options);
   }
@@ -39,19 +40,23 @@ class StubAdapter implements HttpClientAdapter {
 }
 
 ResponseBody jsonBody(Object? json, [int status = 200]) =>
-    ResponseBody.fromString(jsonEncode(json), status, headers: {
-      Headers.contentTypeHeader: ['application/json'],
-    });
+    ResponseBody.fromString(
+      jsonEncode(json),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
 
 MediaItem bookItem({bool blurred = false}) => MediaItem.fromJson({
-      'id': 'm1',
-      'type': 'book',
-      'title': 'Норагами',
-      'status': 2,
-      'score': 8,
-      'isCoverBlurred': blurred,
-      'createdAt': '2024-01-01T00:00:00Z',
-    });
+  'id': 'm1',
+  'type': 'book',
+  'title': 'Норагами',
+  'status': 2,
+  'score': 8,
+  'isCoverBlurred': blurred,
+  'createdAt': '2024-01-01T00:00:00Z',
+});
 
 /// Widget-тесты `BaseCard.svelte`: тап/клавиатура → onOpen, hover-свап слоёв,
 /// префетч на hover, контекст-меню, удаление удержанием, deleteError-alert.
@@ -65,7 +70,11 @@ void main() {
   var deleteCount = 0;
   Object? deleteError;
 
-  Future<void> pumpCard(WidgetTester tester, {bool showMenu = false, bool blurred = false}) async {
+  Future<void> pumpCard(
+    WidgetTester tester, {
+    bool showMenu = false,
+    bool blurred = false,
+  }) async {
     final card = Center(
       child: SizedBox(
         width: 300,
@@ -89,13 +98,15 @@ void main() {
         ),
       ),
     );
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: showMenu ? Stack(children: [card, const ContextMenu()]) : card,
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: showMenu ? Stack(children: [card, const ContextMenu()]) : card,
+        ),
       ),
-    ));
+    );
     await tester.pump();
   }
 
@@ -106,7 +117,10 @@ void main() {
       if (options.path == '/api/media/m1/cover-blur') {
         if (legacyBlurEndpoint) return ResponseBody.fromString('', 404);
         final blurred = (options.data as Map)['isCoverBlurred'];
-        return jsonBody({'isCoverBlurred': blurred, 'coverBlurOverride': blurred});
+        return jsonBody({
+          'isCoverBlurred': blurred,
+          'coverBlurOverride': blurred,
+        });
       }
       if (options.method == 'PUT' && options.path == '/api/media/m1') {
         return jsonBody(bookItem().toJson());
@@ -116,9 +130,9 @@ void main() {
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     dio.httpClientAdapter = adapter;
     final api = TsundokuApi(dio);
-    container = ProviderContainer(overrides: [
-      apiClientProvider.overrideWithValue(api),
-    ]);
+    container = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(api)],
+    );
     addTearDown(container.dispose);
     openCount = 0;
     openedItem = null;
@@ -127,42 +141,56 @@ void main() {
     deleteError = null;
   });
 
-  testWidgets('paints the poster behind the footer and clips both as one layer', (tester) async {
-    await pumpCard(tester);
+  testWidgets(
+    'paints the poster behind the footer and clips both as one layer',
+    (tester) async {
+      await pumpCard(tester);
 
-    final poster = tester.getRect(find.byType(MediaPoster));
-    final footerContent = tester.getRect(find.byKey(const Key('passive')));
-    final card = tester.getRect(find.byType(BaseCard));
+      final poster = tester.getRect(find.byType(MediaPoster));
+      final footerContent = tester.getRect(find.byKey(const Key('passive')));
+      final card = tester.getRect(find.byType(BaseCard));
 
-    expect(poster.bottom, greaterThan(footerContent.top));
-    expect(card.bottom - poster.bottom, lessThanOrEqualTo(1));
-    final clip = find.ancestor(of: find.byType(MediaPoster), matching: find.byType(ClipRRect));
-    expect(tester.widget<ClipRRect>(clip.first).clipBehavior, Clip.antiAliasWithSaveLayer);
-  });
+      expect(poster.bottom, greaterThan(footerContent.top));
+      expect(card.bottom - poster.bottom, lessThanOrEqualTo(1));
+      final clip = find.ancestor(
+        of: find.byType(MediaPoster),
+        matching: find.byType(ClipRRect),
+      );
+      expect(
+        tester.widget<ClipRRect>(clip.first).clipBehavior,
+        Clip.antiAliasWithSaveLayer,
+      );
+    },
+  );
 
-  testWidgets('рендерит пассивный слой, timeHint-чип, бейджи статуса/оценки',
-      (tester) async {
+  testWidgets('рендерит пассивный слой, timeHint-чип, бейджи статуса/оценки', (
+    tester,
+  ) async {
     final item = bookItem();
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        home: Center(
-          child: SizedBox(
-            width: 300,
-            height: 450,
-            child: BaseCard(
-              props: MediaCardProps(
-                item: item,
-                timeHint: const CardTimeHint(
-                    label: 'осталось ~2 ч', canFinishNow: true),
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Center(
+            child: SizedBox(
+              width: 300,
+              height: 450,
+              child: BaseCard(
+                props: MediaCardProps(
+                  item: item,
+                  timeHint: const CardTimeHint(
+                    label: 'осталось ~2 ч',
+                    canFinishNow: true,
+                  ),
+                ),
+                hover: null,
+                children: const SizedBox(key: Key('passive')),
               ),
-              hover: null,
-              children: const SizedBox(key: Key('passive')),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
 
     expect(find.byKey(const Key('passive')), findsOneWidget);
@@ -179,12 +207,15 @@ void main() {
     expect(openedItem?.id, 'm1');
   });
 
-  testWidgets('hover: passive-слой гаснет, hover-слой появляется',
-      (tester) async {
+  testWidgets('hover: passive-слой гаснет, hover-слой появляется', (
+    tester,
+  ) async {
     await pumpCard(tester);
     final center = tester.getCenter(find.byType(BaseCard));
     final gesture = await tester.createGesture(
-        kind: PointerDeviceKind.mouse, pointer: 7);
+      kind: PointerDeviceKind.mouse,
+      pointer: 7,
+    );
     await gesture.addPointer(location: center);
     addTearDown(gesture.removePointer);
     await gesture.moveTo(center);
@@ -202,7 +233,9 @@ void main() {
     await pumpCard(tester);
     final center = tester.getCenter(find.byType(BaseCard));
     final gesture = await tester.createGesture(
-        kind: PointerDeviceKind.mouse, pointer: 7);
+      kind: PointerDeviceKind.mouse,
+      pointer: 7,
+    );
     await gesture.addPointer(location: center);
     addTearDown(gesture.removePointer);
     await gesture.moveTo(center);
@@ -249,32 +282,36 @@ void main() {
     },
   );
 
-  testWidgets('статус-пункт подменю → onStatusChange(item, completed)',
-      (tester) async {
+  testWidgets('статус-пункт подменю → onStatusChange(item, completed)', (
+    tester,
+  ) async {
     final item = bookItem().copyWithFields(status: MediaStatus.inProgress);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        home: Center(
-          child: BaseCard(
-            props: MediaCardProps(
-              item: item,
-              onStatusChange: (i, s) => statusCalls.add(s),
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Center(
+            child: BaseCard(
+              props: MediaCardProps(
+                item: item,
+                onStatusChange: (i, s) => statusCalls.add(s),
+              ),
+              hover: null,
+              children: const SizedBox(),
             ),
-            hover: null,
-            children: const SizedBox(),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.tap(find.byType(BaseCard), buttons: kSecondaryButton);
     await tester.pump();
 
     final state = container.read(contextMenuStoreProvider);
     final statusItem = state.items.firstWhere((i) => i.id == 'status');
-    final completed = statusItem.children!
-        .firstWhere((c) => c.id == 'status-completed');
+    final completed = statusItem.children!.firstWhere(
+      (c) => c.id == 'status-completed',
+    );
     completed.action!();
     await tester.pump();
     expect(statusCalls, [MediaStatus.completed]);
@@ -329,7 +366,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<MediaPoster>(poster).blurred, isFalse);
     final writes = adapter.seen.where(
-      (request) => request.method == 'PATCH' &&
+      (request) =>
+          request.method == 'PATCH' &&
           request.path == '/api/media/m1/cover-blur',
     );
     expect(writes.map((request) => request.data), [
@@ -368,8 +406,10 @@ void main() {
     expect(tester.widget<MediaPoster>(poster).blurred, isFalse);
     expect(control, findsNothing);
     expect(openCount, 0);
-    expect(adapter.seen.singleWhere((request) => request.method == 'PATCH').data,
-        {'isCoverBlurred': false});
+    expect(
+      adapter.seen.singleWhere((request) => request.method == 'PATCH').data,
+      {'isCoverBlurred': false},
+    );
     await mouse.removePointer();
   });
 
@@ -383,7 +423,10 @@ void main() {
     await tester.tap(find.text('Скрыть обложку (Блюр)'));
     await tester.pumpAndSettle();
 
-    expect(tester.widget<MediaPoster>(find.byType(MediaPoster)).blurred, isFalse);
+    expect(
+      tester.widget<MediaPoster>(find.byType(MediaPoster)).blurred,
+      isFalse,
+    );
     expect(
       container.read(toastStoreProvider).single.description,
       'Обновите подключённый сервер Tsundoku, чтобы включить размытие обложек.',
@@ -408,36 +451,43 @@ void main() {
     expect(deleteCount, 1);
   });
 
-  testWidgets('ошибка удаления через контекст-меню → alert-оверлей с errorMessage',
-      (tester) async {
-    deleteError = Exception('boom');
-    await pumpCard(tester);
+  testWidgets(
+    'ошибка удаления через контекст-меню → alert-оверлей с errorMessage',
+    (tester) async {
+      deleteError = Exception('boom');
+      await pumpCard(tester);
 
-    await tester.tap(find.byType(BaseCard), buttons: kSecondaryButton);
-    await tester.pump();
-    final state = container.read(contextMenuStoreProvider);
-    final deleteItem = state.items.firstWhere((i) => i.id == 'delete');
-    await Future<void>.sync(() => deleteItem.action!());
-    await tester.pumpAndSettle();
+      await tester.tap(find.byType(BaseCard), buttons: kSecondaryButton);
+      await tester.pump();
+      final state = container.read(contextMenuStoreProvider);
+      final deleteItem = state.items.firstWhere((i) => i.id == 'delete');
+      await Future<void>.sync(() => deleteItem.action!());
+      await tester.pumpAndSettle();
 
-    // Alert-оверлей: без текста Exception — errors.unexpected.
-    final texts = tester.widgetList<Text>(find.byType(Text)).toList();
-    expect(
-      texts.any((t) => t.data != null && t.data != 'Норагами' && t.data != '8'),
-      isTrue,
-      reason: 'alert содержит локализованное сообщение',
-    );
-  });
+      // Alert-оверлей: без текста Exception — errors.unexpected.
+      final texts = tester.widgetList<Text>(find.byType(Text)).toList();
+      expect(
+        texts.any(
+          (t) => t.data != null && t.data != 'Норагами' && t.data != '8',
+        ),
+        isTrue,
+        reason: 'alert содержит локализованное сообщение',
+      );
+    },
+  );
 
   testWidgets('Enter на фокусированной карточке → onOpen', (tester) async {
     await pumpCard(tester);
     // Мой Focus — единственный в поддереве BaseCard (traversal-группы — выше).
     // Focus.of ищет предка: контекст берём из виджета ПОД Focus.
-    final focusFinder = find.descendant(
-        of: find.byType(BaseCard), matching: find.byType(Focus)).first;
-    final innerContext = tester.element(find
-        .descendant(of: focusFinder, matching: find.byType(GestureDetector))
-        .first);
+    final focusFinder = find
+        .descendant(of: find.byType(BaseCard), matching: find.byType(Focus))
+        .first;
+    final innerContext = tester.element(
+      find
+          .descendant(of: focusFinder, matching: find.byType(GestureDetector))
+          .first,
+    );
     Focus.of(innerContext).requestFocus();
     await tester.pump();
 
@@ -447,31 +497,36 @@ void main() {
   });
 
   testWidgets(
-      'needsReview-бейдж в правом верхнем углу не перекрывает название/автора внизу',
-      (tester) async {
-    final item = bookItem().copyWithFields(syncStatus: SyncStatus.needsReview);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        home: Center(
-          child: SizedBox(
-            width: 240,
-            height: 360,
-            child: BaseCard(
-              props: MediaCardProps(item: item),
-              children: const Text('Врата Штейна'),
+    'needsReview-бейдж в правом верхнем углу не перекрывает название/автора внизу',
+    (tester) async {
+      final item = bookItem().copyWithFields(
+        syncStatus: SyncStatus.needsReview,
+      );
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: Center(
+              child: SizedBox(
+                width: 240,
+                height: 360,
+                child: BaseCard(
+                  props: MediaCardProps(item: item),
+                  children: const Text('Врата Штейна'),
+                ),
+              ),
             ),
           ),
         ),
-      ),
-    ));
-    await tester.pump();
+      );
+      await tester.pump();
 
-    final badgeRect = tester.getRect(find.text('Уточнить'));
-    final titleRect = tester.getRect(find.text('Врата Штейна'));
-    final cardRect = tester.getRect(find.byType(BaseCard));
-    expect(badgeRect.top, lessThan(cardRect.top + 40));
-    expect(badgeRect.right, greaterThan(cardRect.center.dx));
-    expect(badgeRect.bottom, lessThan(titleRect.top));
-  });
+      final badgeRect = tester.getRect(find.text('Уточнить'));
+      final titleRect = tester.getRect(find.text('Врата Штейна'));
+      final cardRect = tester.getRect(find.byType(BaseCard));
+      expect(badgeRect.top, lessThan(cardRect.top + 40));
+      expect(badgeRect.right, greaterThan(cardRect.center.dx));
+      expect(badgeRect.bottom, lessThan(titleRect.top));
+    },
+  );
 }

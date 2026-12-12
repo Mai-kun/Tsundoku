@@ -8,11 +8,7 @@ class DropReasonOption {
   final String? icon;
   final List<String>? mediaTypes; // Restricted media types, if any.
 
-  const DropReasonOption({
-    required this.key,
-    this.icon,
-    this.mediaTypes,
-  });
+  const DropReasonOption({required this.key, this.icon, this.mediaTypes});
 
   String label(Translations t) => getDropReasonLabel(key, t);
 }
@@ -37,8 +33,10 @@ const List<DropReasonOption> dropReasons = <DropReasonOption>[
   DropReasonOption(key: 'other'),
 ];
 
-List<DropReasonOption> getDropReasonsForMediaType(String? mediaType,
-    {bool? isAnime}) {
+List<DropReasonOption> getDropReasonsForMediaType(
+  String? mediaType, {
+  bool? isAnime,
+}) {
   if (mediaType == null) return [...dropReasons];
   final normalizedType = mediaType.toLowerCase();
 

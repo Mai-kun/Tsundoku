@@ -83,8 +83,10 @@ class ListPickerState extends ConsumerState<ListPicker> {
     final locale = ref.read(i18nProvider);
     final api = ref.read(apiClientProvider);
     try {
-      final results =
-          await Future.wait([api.getLists(), api.getListsForMedia(widget.mediaId)]);
+      final results = await Future.wait([
+        api.getLists(),
+        api.getListsForMedia(widget.mediaId),
+      ]);
       if (!mounted) return;
       setState(() {
         _lists = results[0] as List<CustomListSummary>;
@@ -127,7 +129,10 @@ class ListPickerState extends ConsumerState<ListPicker> {
               description: l.description,
               icon: l.icon,
               color: l.color,
-              itemsCount: (l.itemsCount + (wasIncluded ? -1 : 1)).clamp(0, 1 << 30),
+              itemsCount: (l.itemsCount + (wasIncluded ? -1 : 1)).clamp(
+                0,
+                1 << 30,
+              ),
               updatedAt: l.updatedAt,
               previewCovers: l.previewCovers,
               isSmart: l.isSmart,
@@ -254,10 +259,7 @@ class ListPickerState extends ConsumerState<ListPicker> {
                 child: Text(
                   t.views.listPickerEmpty,
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: th.textMuted,
-                  ),
+                  style: TextStyle(fontSize: 14, color: th.textMuted),
                 ),
               )
             else
@@ -265,7 +267,8 @@ class ListPickerState extends ConsumerState<ListPicker> {
                 child: Container(
                   margin: const EdgeInsets.only(top: 16), // mt-4
                   constraints: const BoxConstraints(
-                      maxHeight: 360), // max-h-[60vh] @ 900px
+                    maxHeight: 360,
+                  ), // max-h-[60vh] @ 900px
                   child: TsundokuSmoothScrollView(
                     child: Column(
                       children: [
@@ -325,8 +328,10 @@ class _TriggerButton extends StatelessWidget {
       child: GestureDetector(
         onTap: onPressed,
         child: Container(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 10), // px-3 py-2.5
+          padding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 10,
+          ), // px-3 py-2.5
           decoration: BoxDecoration(
             color: th.bgSurface.withAlpha(128), // bg-surface/50
             borderRadius: BorderRadius.circular(8), // rounded-lg
@@ -383,7 +388,9 @@ class _CreateListButtonState extends State<_CreateListButton> {
         onTap: widget.onPressed,
         child: Container(
           padding: const EdgeInsets.symmetric(
-              horizontal: 10, vertical: 6), // px-2.5 py-1.5
+            horizontal: 10,
+            vertical: 6,
+          ), // px-2.5 py-1.5
           decoration: BoxDecoration(
             color: _hovered ? Theme.of(context).hoverColor : Colors.transparent,
             borderRadius: BorderRadius.circular(8), // rounded-lg
@@ -439,8 +446,10 @@ class _ListRow extends StatelessWidget {
         child: Opacity(
           opacity: busy ? 0.6 : 1,
           child: Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 12), // px-3 py-3
+            padding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 12,
+            ), // px-3 py-3
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8), // rounded-lg
             ),
@@ -450,7 +459,9 @@ class _ListRow extends StatelessWidget {
                   width: 16, // h-4 w-4
                   height: 16,
                   decoration: BoxDecoration(
-                    color: included ? const Color(0xFF6366F1) : Colors.transparent,
+                    color: included
+                        ? const Color(0xFF6366F1)
+                        : Colors.transparent,
                     borderRadius: BorderRadius.circular(3),
                     border: Border.all(
                       color: included
@@ -459,8 +470,11 @@ class _ListRow extends StatelessWidget {
                     ),
                   ),
                   child: included
-                      ? const Icon(LucideIcons.check,
-                          size: 11, color: Colors.white)
+                      ? const Icon(
+                          LucideIcons.check,
+                          size: 11,
+                          color: Colors.white,
+                        )
                       : const SizedBox.shrink(),
                 ),
                 const SizedBox(width: 12), // gap-3
@@ -472,7 +486,11 @@ class _ListRow extends StatelessWidget {
                     color: _parseColor(list.color) ?? th.accent,
                     borderRadius: BorderRadius.circular(8), // rounded-lg
                   ),
-                  child: const Icon(LucideIcons.list, size: 15, color: Colors.white),
+                  child: const Icon(
+                    LucideIcons.list,
+                    size: 15,
+                    color: Colors.white,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

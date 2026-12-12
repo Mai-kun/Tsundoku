@@ -15,22 +15,24 @@ void main() {
     bool incrementDisabled = false,
     Object? error,
   }) async {
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        home: Center(
-          child: SizedBox(
-            width: 220,
-            child: CardProgressControls(
-              text: text,
-              onStep: onStep ?? (_) {},
-              decrementDisabled: decrementDisabled,
-              incrementDisabled: incrementDisabled,
-              error: error,
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Center(
+            child: SizedBox(
+              width: 220,
+              child: CardProgressControls(
+                text: text,
+                onStep: onStep ?? (_) {},
+                decrementDisabled: decrementDisabled,
+                incrementDisabled: incrementDisabled,
+                error: error,
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
   }
 
@@ -51,8 +53,12 @@ void main() {
 
   testWidgets('disabled-кнопки не вызывают onStep', (tester) async {
     final steps = <int>[];
-    await pump(tester,
-        onStep: steps.add, decrementDisabled: true, incrementDisabled: true);
+    await pump(
+      tester,
+      onStep: steps.add,
+      decrementDisabled: true,
+      incrementDisabled: true,
+    );
     await tester.tap(find.byIcon(LucideIcons.minus), warnIfMissed: false);
     await tester.tap(find.byIcon(LucideIcons.plus), warnIfMissed: false);
     expect(steps, isEmpty);
@@ -63,8 +69,9 @@ void main() {
     expect(find.byType(Text).evaluate().length, 1); // только лейбл прогресса
   });
 
-  testWidgets('ошибка → errorMessage под степпером (errors.unexpected)',
-      (tester) async {
+  testWidgets('ошибка → errorMessage под степпером (errors.unexpected)', (
+    tester,
+  ) async {
     await pump(tester, error: Exception('boom'));
     final texts = tester.widgetList<Text>(find.byType(Text)).toList();
     expect(texts.length, 2);

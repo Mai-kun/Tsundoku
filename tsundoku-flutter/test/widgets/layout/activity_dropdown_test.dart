@@ -9,7 +9,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
-import 'package:tsundoku_flutter/shared/types/index.dart' show PendingMatchItemDto;
+import 'package:tsundoku_flutter/shared/types/index.dart'
+    show PendingMatchItemDto;
 import 'package:tsundoku_flutter/widgets/layout/activity_dropdown.dart';
 
 class StubAdapter implements HttpClientAdapter {
@@ -19,9 +20,10 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     seen.add(options);
     return handler(options);
   }
@@ -31,9 +33,13 @@ class StubAdapter implements HttpClientAdapter {
 }
 
 ResponseBody jsonBody(Object? json, [int status = 200]) =>
-    ResponseBody.fromString(jsonEncode(json), status, headers: {
-      Headers.contentTypeHeader: ['application/json'],
-    });
+    ResponseBody.fromString(
+      jsonEncode(json),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
 
 /// Widget-тесты `ActivityDropdown.svelte`: бейджи active/pending, поповер
 /// (очередь с прогрессом и отменой, pending-review, лимиты API, open-window).
@@ -55,20 +61,22 @@ void main() {
   late StubAdapter adapter;
 
   Future<void> pumpDropdown(WidgetTester tester) async {
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        home: Scaffold(
-          body: Align(
-            alignment: Alignment.topRight,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 40, right: 40),
-              child: ActivityDropdown(),
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topRight,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 40, right: 40),
+                child: ActivityDropdown(),
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
   }
 
@@ -78,31 +86,41 @@ void main() {
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     dio.httpClientAdapter = adapter;
     final api = TsundokuApi(dio);
-    container = ProviderContainer(overrides: [
-      apiClientProvider.overrideWithValue(api),
-      jobsClientProvider.overrideWith(_NoopJobs.new),
-    ]);
+    container = ProviderContainer(
+      overrides: [
+        apiClientProvider.overrideWithValue(api),
+        jobsClientProvider.overrideWith(_NoopJobs.new),
+      ],
+    );
     container.read(jobsClientProvider.notifier).attachApi(api);
     addTearDown(container.dispose);
   });
 
-  void seedJob(WidgetTester tester,
-      {String status = 'Running', int percent = 45}) {
+  void seedJob(
+    WidgetTester tester, {
+    String status = 'Running',
+    int percent = 45,
+  }) {
     // Публичный SSE-вход контроллера: применяем raw payload задачи.
-    container.read(jobsClientProvider.notifier).applyJson(jsonEncode({
-      'jobId': 'j1',
-      'mediaId': null,
-      'title': 'Обновление метаданных',
-      'progressPercent': percent,
-      'currentStep': 'Загрузка',
-      'status': status,
-      'startedAt': '2024-01-01T00:00:00Z',
-      'errorMessage': null,
-    }));
+    container
+        .read(jobsClientProvider.notifier)
+        .applyJson(
+          jsonEncode({
+            'jobId': 'j1',
+            'mediaId': null,
+            'title': 'Обновление метаданных',
+            'progressPercent': percent,
+            'currentStep': 'Загрузка',
+            'status': status,
+            'startedAt': '2024-01-01T00:00:00Z',
+            'errorMessage': null,
+          }),
+        );
   }
 
-  testWidgets('бейдж active при активной задаче, нет бейджа без задач',
-      (tester) async {
+  testWidgets('бейдж active при активной задаче, нет бейджа без задач', (
+    tester,
+  ) async {
     await pumpDropdown(tester);
     // Без задач — бейджа нет.
     expect(find.text('1'), findsNothing);
@@ -161,19 +179,35 @@ void main() {
     // pendingCount ≥ 1 → кнопка с текстом pendingCount.
     expect(find.byIcon(LucideIcons.activity), findsOneWidget);
     final texts = tester.widgetList<Text>(find.byType(Text)).toList();
-    expect(texts.any((w) => w.data != null && w.data!.contains('1')), isTrue,
-        reason: 'pendingCount кнопка содержит число');
+    expect(
+      texts.any((w) => w.data != null && w.data!.contains('1')),
+      isTrue,
+      reason: 'pendingCount кнопка содержит число',
+    );
     await tester.pump(const Duration(seconds: 70));
   });
 
-  testWidgets('rate limits show unlimited, quota and a Steam cooldown',
-      (tester) async {
+  testWidgets('rate limits show unlimited, quota and a Steam cooldown', (
+    tester,
+  ) async {
     // Заготовленный ответ getRateLimits.
     adapter = StubAdapter((options) {
       if (options.path.contains('/api/system/rate-limits')) {
         return jsonBody([
-          {'provider': 'Shikimori', 'remaining': 0, 'limit': 0, 'resetSecondsRemaining': 0, 'updatedAt': ''},
-          {'provider': 'AniList', 'remaining': 25, 'limit': 90, 'resetSecondsRemaining': 42, 'updatedAt': ''},
+          {
+            'provider': 'Shikimori',
+            'remaining': 0,
+            'limit': 0,
+            'resetSecondsRemaining': 0,
+            'updatedAt': '',
+          },
+          {
+            'provider': 'AniList',
+            'remaining': 25,
+            'limit': 90,
+            'resetSecondsRemaining': 42,
+            'updatedAt': '',
+          },
           {
             'provider': 'Steam',
             'remaining': 0,
@@ -188,10 +222,12 @@ void main() {
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     dio.httpClientAdapter = adapter;
     final api2 = TsundokuApi(dio);
-    container = ProviderContainer(overrides: [
-      apiClientProvider.overrideWithValue(api2),
-      jobsClientProvider.overrideWith(_NoopJobs.new),
-    ]);
+    container = ProviderContainer(
+      overrides: [
+        apiClientProvider.overrideWithValue(api2),
+        jobsClientProvider.overrideWith(_NoopJobs.new),
+      ],
+    );
     container.read(jobsClientProvider.notifier).attachApi(api2);
     addTearDown(container.dispose);
 
@@ -212,8 +248,9 @@ void main() {
     expect(find.textContaining('42'), findsOneWidget);
   });
 
-  testWidgets('«Открыть окно процессов» → jobsClient.openModal(jobs)',
-      (tester) async {
+  testWidgets('«Открыть окно процессов» → jobsClient.openModal(jobs)', (
+    tester,
+  ) async {
     await pumpDropdown(tester);
     await tester.tap(find.byIcon(LucideIcons.activity));
     await tester.pump(const Duration(milliseconds: 300));

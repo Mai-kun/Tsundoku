@@ -5,28 +5,31 @@ import 'package:tsundoku_flutter/features/create-media/movie_form_fields.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 
 void main() {
-  testWidgets('MovieFormFields: длительность/студия + чекбокс аниме',
-      (tester) async {
+  testWidgets('MovieFormFields: длительность/студия + чекбокс аниме', (
+    tester,
+  ) async {
     String? duration;
     bool? anime;
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: SizedBox(
-            width: 620,
-            child: MovieFormFields(
-              durationMinutes: '90',
-              studio: '',
-              isAnime: false,
-              onDurationMinutesChange: (v) => duration = v,
-              onStudioChange: (_) {},
-              onIsAnimeChange: (v) => anime = v,
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: SizedBox(
+              width: 620,
+              child: MovieFormFields(
+                durationMinutes: '90',
+                studio: '',
+                isAnime: false,
+                onDurationMinutesChange: (v) => duration = v,
+                onStudioChange: (_) {},
+                onIsAnimeChange: (v) => anime = v,
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.text('Длительность (мин.)'), findsOneWidget);
     expect(find.text('Студия'), findsWidgets);

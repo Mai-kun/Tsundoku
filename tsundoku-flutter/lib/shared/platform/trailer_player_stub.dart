@@ -28,7 +28,11 @@ class EmbeddedTrailerPlayer extends ConsumerWidget {
           Center(
             child: OutlinedButton.icon(
               onPressed: onOpenExternal,
-              icon: const Icon(LucideIcons.externalLink, size: 15, color: Colors.white),
+              icon: const Icon(
+                LucideIcons.externalLink,
+                size: 15,
+                color: Colors.white,
+              ),
               label: Text(
                 ref.watch(tProvider).common.openTrailerInBrowser,
                 style: const TextStyle(color: Colors.white, fontSize: 13),

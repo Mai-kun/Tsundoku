@@ -15,9 +15,7 @@ Future<void> pumpSunkCostCard(
 }) async {
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [
-        tProvider.overrideWithValue(translationsFor(locale)),
-      ],
+      overrides: [tProvider.overrideWithValue(translationsFor(locale))],
       child: MaterialApp(
         theme: buildTsundokuTheme(),
         home: Material(
@@ -40,11 +38,7 @@ void main() {
       lowScoreHours: 42.0,
       percentageOfTotal: 12.5,
       titlesCount: 8,
-      categoryBreakdown: {
-        'game': 25.0,
-        'movie': 17.0,
-        'anime': 0.0,
-      },
+      categoryBreakdown: {'game': 25.0, 'movie': 17.0, 'anime': 0.0},
     );
 
     await pumpSunkCostCard(tester, sunkCost: sunkCost);
@@ -74,8 +68,9 @@ void main() {
     );
   });
 
-  testWidgets('пустой breakdown: прогресс-бар и легенда не отображаются',
-      (tester) async {
+  testWidgets('пустой breakdown: прогресс-бар и легенда не отображаются', (
+    tester,
+  ) async {
     const sunkCost = SunkCost(
       lowScoreHours: 0.0,
       percentageOfTotal: 0.0,
@@ -98,11 +93,7 @@ void main() {
       categoryBreakdown: {'book': 10.0},
     );
 
-    await pumpSunkCostCard(
-      tester,
-      sunkCost: sunkCost,
-      locale: Locale.en,
-    );
+    await pumpSunkCostCard(tester, sunkCost: sunkCost, locale: Locale.en);
 
     expect(find.text('Lost time syndrome'), findsOneWidget);
     expect(

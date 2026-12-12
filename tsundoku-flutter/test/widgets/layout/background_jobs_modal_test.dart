@@ -22,9 +22,10 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     seen.add(options);
     return handler(options);
   }
@@ -34,9 +35,13 @@ class StubAdapter implements HttpClientAdapter {
 }
 
 ResponseBody jsonBody(Object? json, [int status = 200]) =>
-    ResponseBody.fromString(jsonEncode(json), status, headers: {
-      Headers.contentTypeHeader: ['application/json'],
-    });
+    ResponseBody.fromString(
+      jsonEncode(json),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
 
 /// No-op jobs-контроллер: SSE-машина покрыта своими тестами.
 class _NoopJobs extends JobsClientController {
@@ -53,8 +58,8 @@ void main() {
   late ProviderContainer container;
   // Мутируемый handler: тесты переключают поведение посреди теста без
   // пересоздания dio/контейнера.
-  ResponseBody Function(RequestOptions options) handler =
-      (options) => jsonBody(<String, Object?>{});
+  ResponseBody Function(RequestOptions options) handler = (options) =>
+      jsonBody(<String, Object?>{});
 
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -66,10 +71,12 @@ void main() {
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     dio.httpClientAdapter = adapter;
     final api = TsundokuApi(dio);
-    container = ProviderContainer(overrides: [
-      apiClientProvider.overrideWithValue(api),
-      jobsClientProvider.overrideWith(_NoopJobs.new),
-    ]);
+    container = ProviderContainer(
+      overrides: [
+        apiClientProvider.overrideWithValue(api),
+        jobsClientProvider.overrideWith(_NoopJobs.new),
+      ],
+    );
     addTearDown(container.dispose);
     // jobs-контроллер берёт api через attachApi (как App в initState);
     // warm-up read: ленивый build() иначе затёр бы стейт, установленный
@@ -78,36 +85,41 @@ void main() {
   }
 
   Map<String, Object?> pendingJson(Map<String, Object?> extra) => {
-        'id': 'm1',
-        'title': 'Фрирен',
-        'romajiTitle': 'Frieren',
-        'originalTitle': null,
-        'type': 'manga',
-        'isAnime': false,
-        'releaseYear': 2020,
-        'author': 'Yamada Kanehito',
-        'currentProgress': 3,
-        'totalCount': 12,
-        'candidates': <Object?>[],
-        ...extra,
-      };
+    'id': 'm1',
+    'title': 'Фрирен',
+    'romajiTitle': 'Frieren',
+    'originalTitle': null,
+    'type': 'manga',
+    'isAnime': false,
+    'releaseYear': 2020,
+    'author': 'Yamada Kanehito',
+    'currentProgress': 3,
+    'totalCount': 12,
+    'candidates': <Object?>[],
+    ...extra,
+  };
 
-  Map<String, Object?> candidateJson(String source, String id,
-      {String title = 'Frieren'}) => {
-            'externalId': id,
-            'externalSource': source,
-            'title': title,
-            'type': 'manga',
-            'totalCount': 12,
-            'releaseYear': 2020,
-          };
+  Map<String, Object?> candidateJson(
+    String source,
+    String id, {
+    String title = 'Frieren',
+  }) => {
+    'externalId': id,
+    'externalSource': source,
+    'title': title,
+    'type': 'manga',
+    'totalCount': 12,
+    'releaseYear': 2020,
+  };
 
   void setPending(List<Map<String, Object?>> items) {
     final matches = <PendingMatchItemDto>[
       for (final e in items)
         PendingMatchItemDto.fromJson(e as Map<String, dynamic>),
     ];
-    container.read(jobsClientProvider.notifier).setPendingMatchesForTest(matches);
+    container
+        .read(jobsClientProvider.notifier)
+        .setPendingMatchesForTest(matches);
   }
 
   Future<void> pumpModal(
@@ -141,36 +153,42 @@ void main() {
     });
 
     test('scoreCandidate does not award points for a pasted URL alone', () {
-      final item =
-          PendingMatchItemDto.fromJson(pendingJson({}) as Map<String, dynamic>);
+      final item = PendingMatchItemDto.fromJson(
+        pendingJson({}) as Map<String, dynamic>,
+      );
       final exact = ExternalMedia.fromJson(
-          candidateJson('anilist', 'a1') as Map<String, dynamic>);
+        candidateJson('anilist', 'a1') as Map<String, dynamic>,
+      );
       // Точное совпадение (60) + год (20) + автор (15) + количество (10) = 105 → кламп 100.
       expect(scoreCandidate(item, exact), 100);
 
-      final direct = ExternalMedia.fromJson({
-        ...candidateJson('anilist', 'a1'),
-        'title': 'Совсем другое название',
-        'isDirectUrl': true,
-      } as Map<String, dynamic>);
+      final direct = ExternalMedia.fromJson(
+        {
+          ...candidateJson('anilist', 'a1'),
+          'title': 'Совсем другое название',
+          'isDirectUrl': true,
+        } as Map<String, dynamic>,
+      );
       expect(scoreCandidate(item, direct), 0);
 
-      final noMatch = ExternalMedia.fromJson({
-        ...candidateJson('anilist', 'a1'),
-        'title': 'ZZZ Unrelated',
-      } as Map<String, dynamic>);
+      final noMatch = ExternalMedia.fromJson(
+        {...candidateJson('anilist', 'a1'), 'title': 'ZZZ Unrelated'}
+            as Map<String, dynamic>,
+      );
       expect(scoreCandidate(item, noMatch), 0);
     });
 
     test('sortCandidates: приоритет источника, внутри — скоринг', () {
-      final item =
-          PendingMatchItemDto.fromJson(pendingJson({}) as Map<String, dynamic>);
+      final item = PendingMatchItemDto.fromJson(
+        pendingJson({}) as Map<String, dynamic>,
+      );
       final kitsu = ExternalMedia.fromJson(
-          candidateJson('kitsu', 'k1', title: 'Frieren') as Map<String, dynamic>);
+        candidateJson('kitsu', 'k1', title: 'Frieren') as Map<String, dynamic>,
+      );
       final anilist = ExternalMedia.fromJson(
-          candidateJson('anilist', 'a1', title: 'Фрирен') as Map<String, dynamic>);
-      final sorted =
-          sortCandidates([kitsu, anilist], item, const {});
+        candidateJson('anilist', 'a1', title: 'Фрирен') as Map<String, dynamic>,
+      );
+      final sorted = sortCandidates([kitsu, anilist], item, const {});
       expect(sorted.first.externalSource, 'anilist'); // приоритет выше
     });
 
@@ -216,24 +234,28 @@ void main() {
       expect(counts.total, 377);
       expect(stepCounts('Syncing'), isNull);
       // (377-12)*2.5/60 = 15.2 → ceil 16.
-      final job = JobProgress.fromJson({
-        'jobId': 'j1',
-        'title': 'Импорт списка',
-        'progressPercent': 3,
-        'currentStep': '[12/377] Title',
-        'status': 'Running',
-        'startedAt': '2024-01-01T00:00:00Z',
-      } as Map<String, dynamic>);
+      final job = JobProgress.fromJson(
+        {
+          'jobId': 'j1',
+          'title': 'Импорт списка',
+          'progressPercent': 3,
+          'currentStep': '[12/377] Title',
+          'status': 'Running',
+          'startedAt': '2024-01-01T00:00:00Z',
+        } as Map<String, dynamic>,
+      );
       expect(etaMinutes(job), 16);
       expect(isBatchImport(job), isTrue);
-      final queued = JobProgress.fromJson({
-        'jobId': 'j2',
-        'title': 'Sync',
-        'progressPercent': 0,
-        'currentStep': 'waiting',
-        'status': 'Queued',
-        'startedAt': '2024-01-01T00:00:00Z',
-      } as Map<String, dynamic>);
+      final queued = JobProgress.fromJson(
+        {
+          'jobId': 'j2',
+          'title': 'Sync',
+          'progressPercent': 0,
+          'currentStep': 'waiting',
+          'status': 'Queued',
+          'startedAt': '2024-01-01T00:00:00Z',
+        } as Map<String, dynamic>,
+      );
       expect(isBatchImport(queued), isFalse);
     });
   });
@@ -249,14 +271,18 @@ void main() {
 
     testWidgets('задача: название, %, cancel → DELETE job', (tester) async {
       setupApi();
-      container.read(jobsClientProvider.notifier).applyJson(jsonEncode({
-        'jobId': 'j1',
-        'title': 'Sync anime: Frieren',
-        'progressPercent': 45,
-        'currentStep': 'Fetching episodes',
-        'status': 'Running',
-        'startedAt': '2024-01-01T00:00:00Z',
-      }));
+      container
+          .read(jobsClientProvider.notifier)
+          .applyJson(
+            jsonEncode({
+              'jobId': 'j1',
+              'title': 'Sync anime: Frieren',
+              'progressPercent': 45,
+              'currentStep': 'Fetching episodes',
+              'status': 'Running',
+              'startedAt': '2024-01-01T00:00:00Z',
+            }),
+          );
       await pumpModal(tester);
       await tester.pumpAndSettle();
 
@@ -270,19 +296,25 @@ void main() {
       expect(adapter.seen.any((o) => o.path.contains('/api/jobs/j1')), isTrue);
     });
 
-    testWidgets('shows localized franchise counts and allows cancellation', (tester) async {
+    testWidgets('shows localized franchise counts and allows cancellation', (
+      tester,
+    ) async {
       setupApi();
-      container.read(jobsClientProvider.notifier).applyJson(jsonEncode({
-        'jobId': 'relations-job',
-        'title': 'Fetch franchise relations',
-        'kind': 'franchise-relations',
-        'completedItems': 4,
-        'totalItems': 12,
-        'progressPercent': 34,
-        'currentStep': '4 / 12',
-        'status': 'Running',
-        'startedAt': '2026-12-10T00:00:00Z',
-      }));
+      container
+          .read(jobsClientProvider.notifier)
+          .applyJson(
+            jsonEncode({
+              'jobId': 'relations-job',
+              'title': 'Fetch franchise relations',
+              'kind': 'franchise-relations',
+              'completedItems': 4,
+              'totalItems': 12,
+              'progressPercent': 34,
+              'currentStep': '4 / 12',
+              'status': 'Running',
+              'startedAt': '2026-12-10T00:00:00Z',
+            }),
+          );
       await pumpModal(tester);
       await tester.pumpAndSettle();
 
@@ -291,12 +323,19 @@ void main() {
       expect(find.text('34%'), findsOneWidget);
       await tester.tap(find.text('Отменить задачу'));
       await tester.pumpAndSettle();
-      expect(adapter.seen.any((request) =>
-        request.method == 'POST' && request.path == '/api/jobs/relations-job/cancel'), isTrue);
+      expect(
+        adapter.seen.any(
+          (request) =>
+              request.method == 'POST' &&
+              request.path == '/api/jobs/relations-job/cancel',
+        ),
+        isTrue,
+      );
     });
 
-    testWidgets('banner при pending>0: gotoReview переключает таб',
-        (tester) async {
+    testWidgets('banner при pending>0: gotoReview переключает таб', (
+      tester,
+    ) async {
       setupApi();
       setPending([pendingJson({})]);
       await pumpModal(tester);
@@ -307,77 +346,83 @@ void main() {
 
       await tester.tap(find.text('Перейти к выбору →'));
       await tester.pumpAndSettle();
-      expect(
-          container.read(jobsClientProvider).modalTab, JobsModalTab.review);
+      expect(container.read(jobsClientProvider).modalTab, JobsModalTab.review);
     });
   });
 
   group('widget: review master-detail', () {
-    testWidgets('extends an existing group with one title and dismisses a new group',
-        (tester) async {
-      final suggestions = [
-        {
-          'id': 'existing-suggestion',
-          'targetFranchiseId': 'group-1',
-          'memberTitles': ['Third volume'],
-          'matchConfidence': 100,
-          'evidenceSummary': 'Series record',
-        },
-        {
-          'id': 'new-suggestion',
-          'memberTitles': ['Volume A', 'Volume B'],
-          'matchConfidence': 95,
-          'evidenceSummary': 'Series record',
-        },
-      ];
-      handler = (options) {
-        switch (options.path) {
-          case '/api/media/pending-matches':
-            return jsonBody([]);
-          case '/api/franchises/suggestions':
-            return jsonBody({'suggestions': suggestions});
-          case '/api/franchises/group-1/details':
-            return jsonBody({
-              'summary': {'franchiseId': 'group-1', 'title': 'Saga'},
-              'progress': <String, Object?>{},
-            });
-          case '/api/franchises/suggestions/existing-suggestion/accept':
-            suggestions.removeWhere((item) => item['id'] == 'existing-suggestion');
-            return jsonBody(null, 204);
-          case '/api/franchises/suggestions/new-suggestion/dismiss':
-            suggestions.removeWhere((item) => item['id'] == 'new-suggestion');
-            return jsonBody(null, 204);
-          default:
-            return jsonBody(<String, Object?>{});
-        }
-      };
-      setupApi();
-      final jobs = container.read(jobsClientProvider.notifier);
-      await tester.runAsync(jobs.refreshPendingMatches);
-      jobs.setModalTab(JobsModalTab.review);
-      await pumpModal(tester);
-      await tester.pumpAndSettle();
+    testWidgets(
+      'extends an existing group with one title and dismisses a new group',
+      (tester) async {
+        final suggestions = [
+          {
+            'id': 'existing-suggestion',
+            'targetFranchiseId': 'group-1',
+            'memberTitles': ['Third volume'],
+            'matchConfidence': 100,
+            'evidenceSummary': 'Series record',
+          },
+          {
+            'id': 'new-suggestion',
+            'memberTitles': ['Volume A', 'Volume B'],
+            'matchConfidence': 95,
+            'evidenceSummary': 'Series record',
+          },
+        ];
+        handler = (options) {
+          switch (options.path) {
+            case '/api/media/pending-matches':
+              return jsonBody([]);
+            case '/api/franchises/suggestions':
+              return jsonBody({'suggestions': suggestions});
+            case '/api/franchises/group-1/details':
+              return jsonBody({
+                'summary': {'franchiseId': 'group-1', 'title': 'Saga'},
+                'progress': <String, Object?>{},
+              });
+            case '/api/franchises/suggestions/existing-suggestion/accept':
+              suggestions.removeWhere(
+                (item) => item['id'] == 'existing-suggestion',
+              );
+              return jsonBody(null, 204);
+            case '/api/franchises/suggestions/new-suggestion/dismiss':
+              suggestions.removeWhere((item) => item['id'] == 'new-suggestion');
+              return jsonBody(null, 204);
+            default:
+              return jsonBody(<String, Object?>{});
+          }
+        };
+        setupApi();
+        final jobs = container.read(jobsClientProvider.notifier);
+        await tester.runAsync(jobs.refreshPendingMatches);
+        jobs.setModalTab(JobsModalTab.review);
+        await pumpModal(tester);
+        await tester.pumpAndSettle();
 
-      expect(find.text('Добавить в «Saga»'), findsOneWidget);
-      expect(find.text('Third volume'), findsOneWidget);
-      expect(find.text('Предлагаемая группа'), findsOneWidget);
-      await tester.tap(find.descendant(
-        of: find.byKey(const ValueKey('existing-suggestion')),
-        matching: find.text('Объединить'),
-      ));
-      await tester.pumpAndSettle();
-      expect(find.text('Third volume'), findsNothing);
-      expect(container.read(franchiseRevisionProvider), 1);
+        expect(find.text('Добавить в «Saga»'), findsOneWidget);
+        expect(find.text('Third volume'), findsOneWidget);
+        expect(find.text('Предлагаемая группа'), findsOneWidget);
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(const ValueKey('existing-suggestion')),
+            matching: find.text('Объединить'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Third volume'), findsNothing);
+        expect(container.read(franchiseRevisionProvider), 1);
 
-      await tester.tap(find.text('Не объединять'));
-      await tester.pumpAndSettle();
-      expect(find.text('Volume A'), findsNothing);
-      expect(container.read(franchiseRevisionProvider), 1);
-      expect(container.read(clarificationCountProvider), 0);
-    });
+        await tester.tap(find.text('Не объединять'));
+        await tester.pumpAndSettle();
+        expect(find.text('Volume A'), findsNothing);
+        expect(container.read(franchiseRevisionProvider), 1);
+        expect(container.read(clarificationCountProvider), 0);
+      },
+    );
 
-    testWidgets('Steam review searches the base title and shows hours',
-        (tester) async {
+    testWidgets('Steam review searches the base title and shows hours', (
+      tester,
+    ) async {
       handler = (options) => options.path == '/api/external/search'
           ? jsonBody(<Object?>[])
           : jsonBody(<String, Object?>{});
@@ -391,7 +436,9 @@ void main() {
           'totalCount': null,
         }),
       ]);
-      container.read(jobsClientProvider.notifier).setModalTab(JobsModalTab.review);
+      container
+          .read(jobsClientProvider.notifier)
+          .setModalTab(JobsModalTab.review);
 
       await pumpModal(tester);
       await tester.pumpAndSettle();
@@ -545,7 +592,10 @@ void main() {
         return jsonBody(<String, Object?>{});
       };
       setupApi();
-      setPending([pendingJson({}), pendingJson({'id': 'm2', 'title': 'Вторая'})]);
+      setPending([
+        pendingJson({}),
+        pendingJson({'id': 'm2', 'title': 'Вторая'}),
+      ]);
       container
           .read(jobsClientProvider.notifier)
           .setModalTab(JobsModalTab.review);
@@ -556,9 +606,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-          adapter.seen
-              .any((o) => o.path.contains('/api/media/m1/resolve-match')),
-          isTrue);
+        adapter.seen.any((o) => o.path.contains('/api/media/m1/resolve-match')),
+        isTrue,
+      );
       // Строка ушла из ревью (dropPendingMatch), осталась вторая.
       expect(container.read(jobsClientProvider).pendingMatches.length, 1);
       // Тост подтверждения — через стор (ToastContainer в тесте не смонтирован).
@@ -566,10 +616,14 @@ void main() {
       expect(toasts.any((t) => t.title.isNotEmpty), isTrue);
     });
 
-    testWidgets('keepAll: POST dismiss-all-matches + тост с количеством',
-        (tester) async {
+    testWidgets('keepAll: POST dismiss-all-matches + тост с количеством', (
+      tester,
+    ) async {
       setupApi();
-      setPending([pendingJson({}), pendingJson({'id': 'm2', 'title': 'Вторая'})]);
+      setPending([
+        pendingJson({}),
+        pendingJson({'id': 'm2', 'title': 'Вторая'}),
+      ]);
       container
           .read(jobsClientProvider.notifier)
           .setModalTab(JobsModalTab.review);
@@ -580,8 +634,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-          adapter.seen.any((o) => o.path.contains('/dismiss-all-matches')),
-          isTrue);
+        adapter.seen.any((o) => o.path.contains('/dismiss-all-matches')),
+        isTrue,
+      );
       expect(container.read(jobsClientProvider).pendingMatches, isEmpty);
       final toasts = container.read(toastStoreProvider);
       expect(toasts.any((t) => t.title.contains('2')), isTrue); // keptToast(2)
@@ -639,8 +694,9 @@ void main() {
       },
     );
 
-    testWidgets('duplicate-вердикт: intro + merge → POST merge-duplicate',
-        (tester) async {
+    testWidgets('duplicate-вердикт: intro + merge → POST merge-duplicate', (
+      tester,
+    ) async {
       setupApi();
       setPending([
         pendingJson({
@@ -661,7 +717,10 @@ void main() {
       await pumpModal(tester);
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('существующая'), findsWidgets); // intro + comparison card
+      expect(
+        find.textContaining('существующая'),
+        findsWidgets,
+      ); // intro + comparison card
       expect(find.textContaining('68%'), findsWidgets);
       // Merge → POST /api/media/m9/merge-duplicate/m1.
       handler = (options) {
@@ -681,8 +740,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-          adapter.seen.any((o) => o.path.contains('/api/media/m9/merge-duplicate/m1')),
-          isTrue);
+        adapter.seen.any(
+          (o) => o.path.contains('/api/media/m9/merge-duplicate/m1'),
+        ),
+        isTrue,
+      );
       expect(container.read(jobsClientProvider).pendingMatches, isEmpty);
     });
 
@@ -692,13 +754,17 @@ void main() {
         if (options.path == '/api/external/search') {
           return jsonBody([candidateJson('anilist', 'a1')]);
         }
-        if (options.method == 'DELETE' && options.path.contains('/api/media/')) {
+        if (options.method == 'DELETE' &&
+            options.path.contains('/api/media/')) {
           return jsonBody(<String, Object?>{});
         }
         return jsonBody(<String, Object?>{});
       };
       setupApi();
-      setPending([pendingJson({}), pendingJson({'id': 'm2', 'title': 'Вторая'})]);
+      setPending([
+        pendingJson({}),
+        pendingJson({'id': 'm2', 'title': 'Вторая'}),
+      ]);
       container
           .read(jobsClientProvider.notifier)
           .setModalTab(JobsModalTab.review);
@@ -714,18 +780,18 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.delete);
       await tester.pumpAndSettle();
       expect(
-          adapter.seen.any((o) =>
-              o.method == 'DELETE' && o.path.contains('/api/media/m2')),
-          isTrue);
+        adapter.seen.any(
+          (o) => o.method == 'DELETE' && o.path.contains('/api/media/m2'),
+        ),
+        isTrue,
+      );
     });
 
     testWidgets('превью: Space на «Подробнее» открывает ExternalDetailModal, '
         'кнопка-действие резолвит кандидата', (tester) async {
       handler = (options) {
         if (options.path == '/api/external/search') {
-          return jsonBody([
-            candidateJson('anilist', 'a1'),
-          ]);
+          return jsonBody([candidateJson('anilist', 'a1')]);
         }
         if (options.path == '/api/external/details') {
           return jsonBody({
@@ -767,14 +833,18 @@ void main() {
       // Choose из actions превью → resolve + закрытие превью
       // (в карточке кандидата тоже есть «Выбрать» — ищем внутри превью).
       final previewChoose = find.descendant(
-          of: find.byType(ExternalDetailModal), matching: find.text('Выбрать'));
+        of: find.byType(ExternalDetailModal),
+        matching: find.text('Выбрать'),
+      );
       await tester.ensureVisible(previewChoose);
       await tester.tap(previewChoose);
       await tester.pumpAndSettle();
 
       expect(find.byType(ExternalDetailModal), findsNothing);
       expect(
-          adapter.seen.any((o) => o.path.contains('/resolve-match')), isTrue);
+        adapter.seen.any((o) => o.path.contains('/resolve-match')),
+        isTrue,
+      );
     });
   });
 }

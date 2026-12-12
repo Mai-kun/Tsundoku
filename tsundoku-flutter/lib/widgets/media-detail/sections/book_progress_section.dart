@@ -48,16 +48,14 @@ class BookProgressSection extends ConsumerWidget {
 
     final effectiveTotal = isNovel
         ? (totalChapters != null && totalChapters! > 0
-            ? totalChapters!
-            : (progress.total ?? 0))
+              ? totalChapters!
+              : (progress.total ?? 0))
         : (totalPages > 0 ? totalPages : (progress.total ?? 0));
 
     return ProgressCard(
       label: isNovel ? t.progress.unitsChapters : t.progress.unitsPages,
       unitShort: isNovel ? t.progress.unitShortCh : t.progress.unitShortPg,
-      unitNoun: isNovel
-          ? t.progress.unitNounChapter
-          : t.progress.unitNounPage,
+      unitNoun: isNovel ? t.progress.unitNounChapter : t.progress.unitNounPage,
       accent: ProgressAccent.amber,
       value: value,
       total: effectiveTotal,

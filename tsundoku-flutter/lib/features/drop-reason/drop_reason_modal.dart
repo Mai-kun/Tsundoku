@@ -19,12 +19,7 @@ class DropReasonModal extends ConsumerStatefulWidget {
   final bool? isOpen;
   final VoidCallback? onClose;
 
-  const DropReasonModal({
-    super.key,
-    this.target,
-    this.isOpen,
-    this.onClose,
-  });
+  const DropReasonModal({super.key, this.target, this.isOpen, this.onClose});
 
   @override
   ConsumerState<DropReasonModal> createState() => _DropReasonModalState();
@@ -169,7 +164,10 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
     if (!identical(target, _lastTarget)) _initFromTarget(target);
 
     final t = ref.watch(tProvider);
-    final options = getDropReasonsForMediaType(target.type, isAnime: target.isAnime);
+    final options = getDropReasonsForMediaType(
+      target.type,
+      isAnime: target.isAnime,
+    );
 
     return TsundokuModal(
       isOpen: true,
@@ -196,7 +194,9 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
                         decoration: BoxDecoration(
                           color: const Color(0x1AF43F5E), // rose-500/10
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0x33F43F5E)), // rose-500/20
+                          border: Border.all(
+                            color: const Color(0x33F43F5E),
+                          ), // rose-500/20
                         ),
                         child: const Center(
                           child: Icon(
@@ -249,7 +249,6 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
               ],
             ),
             const SizedBox(height: 20), // space-y-5
-
             // Chips container
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 224),
@@ -291,7 +290,9 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
                           option.label(t),
                           style: TextStyle(
                             fontSize: 12,
-                            fontWeight: active ? FontWeight.w500 : FontWeight.normal,
+                            fontWeight: active
+                                ? FontWeight.w500
+                                : FontWeight.normal,
                             color: active
                                 ? const Color(0xFFFDA4AF) // rose-300
                                 : const Color(0xFFCBD5E1), // slate-300
@@ -304,14 +305,16 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
               ),
             ),
             const SizedBox(height: 20), // space-y-5
-
             // Note input
             TsundokuTextField(
               controller: _notesController,
               maxLength: 200,
               style: const TextStyle(fontSize: 12, color: Colors.white),
               placeholder: t.dropReason.notesPlaceholder,
-              hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+              hintStyle: const TextStyle(
+                fontSize: 12,
+                color: Color(0xFF64748B),
+              ),
               contentPadding: const EdgeInsets.symmetric(horizontal: 14),
               backgroundColor: const Color(0x08FFFFFF),
               borderColor: const Color(0x14FFFFFF),
@@ -330,7 +333,6 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
               ),
             ],
             const SizedBox(height: 20), // space-y-5
-
             // Footer actions
             Container(
               padding: const EdgeInsets.only(top: 4), // pt-1
@@ -343,9 +345,12 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   // Left: Delete reason
-                  if (target.dropReason != null && target.dropReason!.isNotEmpty)
+                  if (target.dropReason != null &&
+                      target.dropReason!.isNotEmpty)
                     TextButton.icon(
-                      onPressed: _saving ? null : () => _handleDeleteReason(target),
+                      onPressed: _saving
+                          ? null
+                          : () => _handleDeleteReason(target),
                       icon: const Icon(
                         LucideIcons.trash2,
                         size: 13,
@@ -397,7 +402,9 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
                       ElevatedButton(
                         onPressed: _saving ? null : () => _handleSave(target),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xE6E11D48), // rose-600/90
+                          backgroundColor: const Color(
+                            0xE6E11D48,
+                          ), // rose-600/90
                           foregroundColor: Colors.white,
                           disabledBackgroundColor: const Color(0x80E11D48),
                           padding: const EdgeInsets.symmetric(

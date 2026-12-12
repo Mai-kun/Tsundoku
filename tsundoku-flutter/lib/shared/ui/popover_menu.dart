@@ -90,9 +90,11 @@ class TsundokuPopoverMenu<T> extends StatefulWidget {
   final List<PopoverOption<T>> options;
   final T selected;
   final void Function(T value) onSelect;
-  final Widget Function(BuildContext context, PopoverTriggerContext ctx) trigger;
+  final Widget Function(BuildContext context, PopoverTriggerContext ctx)
+  trigger;
   final PopoverPlacement placement;
   final bool matchTriggerWidth;
+
   /// Open on hover and close after [closeDelay] ms.
   final bool openOnHover;
   final int closeDelay;
@@ -265,7 +267,9 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
             : null;
 
         final menu = Material(
-          color: const Color(0xFF151922), // bg-[#151922] strictly matching Svelte --bg-overlay
+          color: const Color(
+            0xFF151922,
+          ), // bg-[#151922] strictly matching Svelte --bg-overlay
           elevation: 12,
           shadowColor: const Color(0x80000000),
           borderOnForeground: true,
@@ -276,8 +280,11 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
           child: Container(
             padding: const EdgeInsets.all(4), // p-1
             constraints: BoxConstraints(
-              minWidth: widget.matchTriggerWidth ? (triggerRect?.width ?? 110) : 110,
-              maxWidth: width ?? 240, // compact 110-240px instead of bloated width
+              minWidth: widget.matchTriggerWidth
+                  ? (triggerRect?.width ?? 110)
+                  : 110,
+              maxWidth:
+                  width ?? 240, // compact 110-240px instead of bloated width
             ),
             child: IntrinsicWidth(
               child: TsundokuSmoothScrollView(
@@ -293,23 +300,29 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
                         optionClass: widget.optionClass,
                         optionBuilder: widget.optionBuilder,
                       ),
-                  if (widget.footer != null)
-                    Container(
-                      margin: const EdgeInsets.only(top: 4),
-                      padding:
-                          const EdgeInsets.fromLTRB(6, 6, 6, 4), // pt-1.5 pb-1 px-1.5
-                      decoration: const BoxDecoration(
-                        border: Border(
-                            top: BorderSide(color: Color(0x14FFFFFF))),
-                      ),
-                      child: widget.footer!(
+                    if (widget.footer != null)
+                      Container(
+                        margin: const EdgeInsets.only(top: 4),
+                        padding: const EdgeInsets.fromLTRB(
+                          6,
+                          6,
+                          6,
+                          4,
+                        ), // pt-1.5 pb-1 px-1.5
+                        decoration: const BoxDecoration(
+                          border: Border(
+                            top: BorderSide(color: Color(0x14FFFFFF)),
+                          ),
+                        ),
+                        child: widget.footer!(
                           menuContext,
-                          PopoverFooterContext(close: _hide)),
-                    ),
-                ],
+                          PopoverFooterContext(close: _hide),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
-          ),
           ),
         );
 
@@ -320,7 +333,10 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
           PopoverPlacement.bottomStart => Alignment.topLeft,
         };
         final slideAnim = Tween<Offset>(
-          begin: Offset(0, widget.placement == PopoverPlacement.top ? 0.03 : -0.03),
+          begin: Offset(
+            0,
+            widget.placement == PopoverPlacement.top ? 0.03 : -0.03,
+          ),
           end: Offset.zero,
         ).animate(_fadeAnim);
 
@@ -334,40 +350,37 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
             child: TapRegion(
               groupId: widget.id,
               onTapOutside: (_) => _hide(),
-            child: CustomSingleChildLayout(
-              delegate: _PopoverLayoutDelegate(
-                triggerRect: triggerRect,
-                placement: widget.placement,
-                matchTriggerWidth: widget.matchTriggerWidth,
-              ),
-              child: FadeTransition(
-                opacity: _fadeAnim,
-                child: SlideTransition(
-                  position: slideAnim,
-                  child: ScaleTransition(
-                    scale: _scaleAnim,
-                    alignment: scaleAlignment,
-                    child: MouseRegion(
-                      onEnter: (_) {
-                        if (widget.openOnHover) _cancelPendingClose();
-                      },
-                      onExit: (_) {
-                        if (widget.openOnHover) _scheduleClose();
-                      },
-                      child: TsundokuScrollBarrier(child: menu),
+              child: CustomSingleChildLayout(
+                delegate: _PopoverLayoutDelegate(
+                  triggerRect: triggerRect,
+                  placement: widget.placement,
+                  matchTriggerWidth: widget.matchTriggerWidth,
+                ),
+                child: FadeTransition(
+                  opacity: _fadeAnim,
+                  child: SlideTransition(
+                    position: slideAnim,
+                    child: ScaleTransition(
+                      scale: _scaleAnim,
+                      alignment: scaleAlignment,
+                      child: MouseRegion(
+                        onEnter: (_) {
+                          if (widget.openOnHover) _cancelPendingClose();
+                        },
+                        onExit: (_) {
+                          if (widget.openOnHover) _scheduleClose();
+                        },
+                        child: TsundokuScrollBarrier(child: menu),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
           ),
-          ),
         );
       },
-      child: TapRegion(
-        groupId: widget.id,
-        child: trigger,
-      ),
+      child: TapRegion(groupId: widget.id, child: trigger),
     );
   }
 }
@@ -398,8 +411,10 @@ class _MenuOptionButton<T> extends StatelessWidget {
           borderRadius: BorderRadius.circular(4),
           hoverColor: th.bgHover,
           child: Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 6), // px-3 py-1.5
+            padding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 6,
+            ), // px-3 py-1.5
             child: optionBuilder!(
               context,
               PopoverOptionContext<T>(option: option, selected: selected),
@@ -415,7 +430,10 @@ class _MenuOptionButton<T> extends StatelessWidget {
         borderRadius: BorderRadius.circular(2), // rounded-sm = 2px
         hoverColor: th.bgHover,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), // px-3 py-2
+          padding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 8,
+          ), // px-3 py-2
           child: Row(
             children: [
               if (option.leading != null) ...[
@@ -439,8 +457,11 @@ class _MenuOptionButton<T> extends StatelessWidget {
                 ),
               ),
               if (selected)
-                Icon(Icons.check,
-                    size: 14, color: th.accentSoft), // Check size={14}
+                Icon(
+                  Icons.check,
+                  size: 14,
+                  color: th.accentSoft,
+                ), // Check size={14}
             ],
           ),
         ),
@@ -457,6 +478,7 @@ class TsundokuSelect<T> extends StatelessWidget {
   final void Function(T value) onChange;
   final String placeholder;
   final bool disabled;
+
   /// Trigger accessibility label. Defaults to the selected option's label.
   final String? label;
   final bool matchTriggerWidth;
@@ -480,58 +502,68 @@ class TsundokuSelect<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final selectedLabel =
-        options.where((o) => o.value == value).map((o) => o.label).firstOrNull ??
-            placeholder;
+        options
+            .where((o) => o.value == value)
+            .map((o) => o.label)
+            .firstOrNull ??
+        placeholder;
 
     return AbsorbPointer(
       absorbing: disabled, // Consume taps while the trigger is disabled.
       child: TsundokuPopoverMenu<T>(
-      id: id,
-      options: options,
-      selected: value,
-      onSelect: onChange,
-      label: label ?? selectedLabel,
-      placement: PopoverPlacement.bottomStart,
-      matchTriggerWidth: matchTriggerWidth,
-      // The outer gesture detector opens the menu. The visual button must not
-      // consume taps.
-      trigger: (context, ctx) => IgnorePointer(
-        // Keep the button outside the gesture arena. The absorbing wrapper
-        // handles disabled state.
-        child: TextButton(
-        onPressed: null,
-        style: TextButton.styleFrom(
-          foregroundColor: Colors.transparent,
-          backgroundColor: const Color(0xFF1C202B), // bg-[#1c202b]
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8), // rounded-lg = 8px
-            side: const BorderSide(
-                color: Color(0x1AFFFFFF)), // border-white/10
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 12), // px-3
-          fixedSize: width != null
-              ? Size(width!, height ?? 40)
-              : Size.fromHeight(height ?? 40),
-          minimumSize: width != null
-              ? Size(width!, height ?? 40)
-              : Size.fromHeight(height ?? 40),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                selectedLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 14, color: Color(0xFFF3F4F6)), // text-ink text-sm
+        id: id,
+        options: options,
+        selected: value,
+        onSelect: onChange,
+        label: label ?? selectedLabel,
+        placement: PopoverPlacement.bottomStart,
+        matchTriggerWidth: matchTriggerWidth,
+        // The outer gesture detector opens the menu. The visual button must not
+        // consume taps.
+        trigger: (context, ctx) => IgnorePointer(
+          // Keep the button outside the gesture arena. The absorbing wrapper
+          // handles disabled state.
+          child: TextButton(
+            onPressed: null,
+            style: TextButton.styleFrom(
+              foregroundColor: Colors.transparent,
+              backgroundColor: const Color(0xFF1C202B), // bg-[#1c202b]
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8), // rounded-lg = 8px
+                side: const BorderSide(
+                  color: Color(0x1AFFFFFF),
+                ), // border-white/10
               ),
+              padding: const EdgeInsets.symmetric(horizontal: 12), // px-3
+              fixedSize: width != null
+                  ? Size(width!, height ?? 40)
+                  : Size.fromHeight(height ?? 40),
+              minimumSize: width != null
+                  ? Size(width!, height ?? 40)
+                  : Size.fromHeight(height ?? 40),
             ),
-            const Icon(Icons.expand_more,
-                size: 14, color: Color(0xFF9CA3AF)), // ChevronDown text-muted
-          ],
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    selectedLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: Color(0xFFF3F4F6),
+                    ), // text-ink text-sm
+                  ),
+                ),
+                const Icon(
+                  Icons.expand_more,
+                  size: 14,
+                  color: Color(0xFF9CA3AF),
+                ), // ChevronDown text-muted
+              ],
+            ),
+          ),
         ),
-      ),
-      ),
       ),
     );
   }
@@ -553,10 +585,14 @@ class _PopoverLayoutDelegate extends SingleChildLayoutDelegate {
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
-    final maxW =
-        (constraints.maxWidth - 2 * _edge).clamp(0.0, constraints.maxWidth);
-    final maxH =
-        (constraints.maxHeight - 2 * _edge).clamp(0.0, constraints.maxHeight);
+    final maxW = (constraints.maxWidth - 2 * _edge).clamp(
+      0.0,
+      constraints.maxWidth,
+    );
+    final maxH = (constraints.maxHeight - 2 * _edge).clamp(
+      0.0,
+      constraints.maxHeight,
+    );
     if (matchTriggerWidth && triggerRect != null) {
       final w = triggerRect!.width.clamp(0.0, maxW);
       return BoxConstraints(minWidth: w, maxWidth: w, maxHeight: maxH);
@@ -572,9 +608,13 @@ class _PopoverLayoutDelegate extends SingleChildLayoutDelegate {
     if (triggerRect == null ||
         (triggerRect!.width == 0 && triggerRect!.height == 0)) {
       final fallbackLeft = ((size.width - width) / 2).clamp(
-          _edge, (size.width - width - _edge).clamp(_edge, double.infinity));
+        _edge,
+        (size.width - width - _edge).clamp(_edge, double.infinity),
+      );
       final fallbackTop = (56.0 + _gapBelowTrigger).clamp(
-          _edge, (size.height - height - _edge).clamp(_edge, double.infinity));
+        _edge,
+        (size.height - height - _edge).clamp(_edge, double.infinity),
+      );
       return Offset(fallbackLeft, fallbackTop);
     }
 
@@ -585,7 +625,9 @@ class _PopoverLayoutDelegate extends SingleChildLayoutDelegate {
       _ => rect.left,
     };
     left = left.clamp(
-        _edge, (size.width - width - _edge).clamp(_edge, double.infinity));
+      _edge,
+      (size.width - width - _edge).clamp(_edge, double.infinity),
+    );
 
     var top = rect.bottom + _gapBelowTrigger;
     if (placement == PopoverPlacement.top ||
@@ -596,7 +638,9 @@ class _PopoverLayoutDelegate extends SingleChildLayoutDelegate {
       top = size.height - height - _edge;
     }
     top = top.clamp(
-        _edge, (size.height - height - _edge).clamp(_edge, double.infinity));
+      _edge,
+      (size.height - height - _edge).clamp(_edge, double.infinity),
+    );
 
     return Offset(left, top);
   }

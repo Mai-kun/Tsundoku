@@ -46,8 +46,9 @@ class _AltTitlesModuleState extends ConsumerState<AltTitlesModule> {
         .where((value) => value.isNotEmpty)
         .toList();
     if (parts.isEmpty) return;
-    final existing =
-        widget.altTitles.map((value) => value.toLowerCase()).toSet();
+    final existing = widget.altTitles
+        .map((value) => value.toLowerCase())
+        .toSet();
     final fresh = parts
         .where((value) => !existing.contains(value.toLowerCase()))
         .toList();
@@ -122,7 +123,9 @@ class _AltTitlesModuleState extends ConsumerState<AltTitlesModule> {
                   controller: _quickController,
                   hint: t.createModal.altTitlesModule.quickAddPlaceholder,
                   onSubmitted: (_) => _commitQuickInput(),
-                  onChanged: (_) => setState(() {}), // Re-evaluate whether the add button is enabled.
+                  onChanged: (_) => setState(
+                    () {},
+                  ), // Re-evaluate whether the add button is enabled.
                 ),
               ),
               const SizedBox(width: 8), // gap-2
@@ -142,9 +145,11 @@ class _AltTitlesModuleState extends ConsumerState<AltTitlesModule> {
                           : th.accent, // bg-accent
                     ),
                     alignment: Alignment.center,
-                    child: const Icon(LucideIcons.plus,
-                        size: 16,
-                        color: Colors.white), // text-white
+                    child: const Icon(
+                      LucideIcons.plus,
+                      size: 16,
+                      color: Colors.white,
+                    ), // text-white
                   ),
                 ),
               ),
@@ -170,12 +175,14 @@ class _AltTitlesModuleState extends ConsumerState<AltTitlesModule> {
                     padding: const EdgeInsets.only(bottom: 6), // space-y-1.5
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6), // px-2.5 py-1.5
+                        horizontal: 10,
+                        vertical: 6,
+                      ), // px-2.5 py-1.5
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(8), // rounded-lg
                         border: Border.all(
-                            color: Colors.white
-                                .withAlpha(15)), // border-white/[0.06]
+                          color: Colors.white.withAlpha(15),
+                        ), // border-white/[0.06]
                         color: Colors.white.withAlpha(8), // bg-white/[0.03]
                       ),
                       child: Row(
@@ -187,15 +194,15 @@ class _AltTitlesModuleState extends ConsumerState<AltTitlesModule> {
                                 onSubmitted: (_) => _commitEditing(),
                                 onEscape: _cancelEditing,
                                 onBlur: _commitEditing,
-                                ariaLabel:
-                                    t.createModal.fields.altTitles,
+                                ariaLabel: t.createModal.fields.altTitles,
                               ),
                             ),
                             const SizedBox(width: 8),
                             _SmallIconButton(
                               icon: LucideIcons.x,
                               size: 13,
-                              semanticLabel: t.createModal.altTitlesModule.cancel,
+                              semanticLabel:
+                                  t.createModal.altTitlesModule.cancel,
                               onTap: _cancelEditing,
                             ),
                           ] else ...[
@@ -220,7 +227,8 @@ class _AltTitlesModuleState extends ConsumerState<AltTitlesModule> {
                             _SmallIconButton(
                               icon: LucideIcons.trash2,
                               size: 13,
-                              semanticLabel: t.createModal.altTitlesModule.remove,
+                              semanticLabel:
+                                  t.createModal.altTitlesModule.remove,
                               tooltip: t.createModal.altTitlesModule.remove,
                               danger: true,
                               onTap: () => _removeTitle(index),
@@ -348,7 +356,9 @@ class _SmallIconButtonState extends State<_SmallIconButton> {
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
     final iconColor = widget.danger
-        ? (_hovered ? const Color(0xFFFDA4AF) : th.textMuted) // hover:text-rose-300
+        ? (_hovered
+              ? const Color(0xFFFDA4AF)
+              : th.textMuted) // hover:text-rose-300
         : (_hovered ? th.textPrimary : th.textMuted); // hover:text-ink
 
     Widget btn = Semantics(
@@ -362,14 +372,11 @@ class _SmallIconButtonState extends State<_SmallIconButton> {
           child: Container(
             width: 24, // size-6
             height: 24,
-            decoration:
-                BoxDecoration(borderRadius: BorderRadius.circular(6)), // rounded-md
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(6),
+            ), // rounded-md
             alignment: Alignment.center,
-            child: Icon(
-              widget.icon,
-              size: widget.size,
-              color: iconColor,
-            ),
+            child: Icon(widget.icon, size: widget.size, color: iconColor),
           ),
         ),
       ),

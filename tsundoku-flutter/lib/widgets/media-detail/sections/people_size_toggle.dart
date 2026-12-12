@@ -119,19 +119,22 @@ class _ToggleChipState extends State<_ToggleChip> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(6), // rounded-md
                 color: widget.active
-                    ? widget.activeColor // bg-accent
+                    ? widget
+                          .activeColor // bg-accent
                     : _hovered
-                        ? widget.th.bgHover
-                        : Colors.transparent,
+                    ? widget.th.bgHover
+                    : Colors.transparent,
               ),
               child: Icon(
                 widget.icon,
                 size: 14,
                 color: widget.active
-                    ? Colors.white // text-white
+                    ? Colors
+                          .white // text-white
                     : _hovered
-                        ? Colors.white // hover:text-white
-                        : widget.th.textMuted, // text-muted
+                    ? Colors
+                          .white // hover:text-white
+                    : widget.th.textMuted, // text-muted
               ),
             ),
           ),

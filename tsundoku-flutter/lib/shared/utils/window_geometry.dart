@@ -33,12 +33,12 @@ class WindowGeometry {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'width': width,
-        'height': height,
-        'x': x,
-        'y': y,
-        'isMaximized': isMaximized,
-      };
+    'width': width,
+    'height': height,
+    'x': x,
+    'y': y,
+    'isMaximized': isMaximized,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -69,9 +69,12 @@ WindowGeometry clampWindowGeometry(
   List<Rect> displays = const <Rect>[],
   Size defaultSize = const Size(1440, 900),
 }) {
-  var width = geometry.width <= 0 ? defaultSize.width : geometry.width.toDouble();
-  var height =
-      geometry.height <= 0 ? defaultSize.height : geometry.height.toDouble();
+  var width = geometry.width <= 0
+      ? defaultSize.width
+      : geometry.width.toDouble();
+  var height = geometry.height <= 0
+      ? defaultSize.height
+      : geometry.height.toDouble();
 
   // Clamp to the display containing the saved position, or to the combined
   // desktop when the saved position matches none. Use a conservative 1920 ×

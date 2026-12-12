@@ -150,10 +150,9 @@ class _BaseMediaModuleState extends ConsumerState<BaseMediaModule> {
     final t = ref.watch(tProvider);
 
     final statusOptions = MediaStatus.values
-        .map((s) => PopoverOption<MediaStatus>(
-              value: s,
-              label: statusLabel(s, t),
-            ))
+        .map(
+          (s) => PopoverOption<MediaStatus>(value: s, label: statusLabel(s, t)),
+        )
         .toList();
 
     return ModuleCard(
@@ -176,14 +175,16 @@ class _BaseMediaModuleState extends ConsumerState<BaseMediaModule> {
                     TsundokuSelect<String>(
                       id: '${widget.idPrefix}-type',
                       options: kEditMediaTypes
-                          .map((w) => PopoverOption<String>(
-                                value: w,
-                                label: t['types.$w'] as String,
-                              ))
+                          .map(
+                            (w) => PopoverOption<String>(
+                              value: w,
+                              label: t['types.$w'] as String,
+                            ),
+                          )
                           .toList(),
                       value: widget.type.wire,
-                      onChange: (next) => widget.onTypeChange
-                          ?.call(MediaType.fromWire(next)),
+                      onChange: (next) =>
+                          widget.onTypeChange?.call(MediaType.fromWire(next)),
                     ),
                   ],
                 ),

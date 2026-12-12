@@ -43,23 +43,29 @@ class BookFormFields extends ConsumerWidget {
     final t = ref.watch(tProvider);
     final formatOptions = <PopoverOption<String>>[
       PopoverOption(
-          value: 'book',
-          label: t.createModal.fields.bookFormats.book),
+        value: 'book',
+        label: t.createModal.fields.bookFormats.book,
+      ),
       PopoverOption(
-          value: 'light_novel',
-          label: t.createModal.fields.bookFormats.light_novel),
+        value: 'light_novel',
+        label: t.createModal.fields.bookFormats.light_novel,
+      ),
       PopoverOption(
-          value: 'web_novel',
-          label: t.createModal.fields.bookFormats.web_novel),
+        value: 'web_novel',
+        label: t.createModal.fields.bookFormats.web_novel,
+      ),
       PopoverOption(
-          value: 'comics',
-          label: t.createModal.fields.bookFormats.comics),
+        value: 'comics',
+        label: t.createModal.fields.bookFormats.comics,
+      ),
       PopoverOption(
-          value: 'ebook',
-          label: t.createModal.fields.bookFormats.ebook),
+        value: 'ebook',
+        label: t.createModal.fields.bookFormats.ebook,
+      ),
       PopoverOption(
-          value: 'audiobook',
-          label: t.createModal.fields.bookFormats.audiobook),
+        value: 'audiobook',
+        label: t.createModal.fields.bookFormats.audiobook,
+      ),
     ];
 
     return Column(

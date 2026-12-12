@@ -37,7 +37,8 @@ class _GoalCardState extends ConsumerState<GoalCard> {
     final percent = widget.goal.targetCount > 0
         ? math.min(
             100,
-            ((widget.goal.currentCount / widget.goal.targetCount) * 100).round(),
+            ((widget.goal.currentCount / widget.goal.targetCount) * 100)
+                .round(),
           )
         : 0;
 
@@ -73,7 +74,9 @@ class _GoalCardState extends ConsumerState<GoalCard> {
                         decoration: BoxDecoration(
                           color: theme.bgElevated,
                           border: Border.all(
-                            color: Colors.white.withAlpha(20), // border-white/[0.08]
+                            color: Colors.white.withAlpha(
+                              20,
+                            ), // border-white/[0.08]
                           ),
                           borderRadius: BorderRadius.circular(8), // rounded-lg
                         ),
@@ -131,7 +134,9 @@ class _GoalCardState extends ConsumerState<GoalCard> {
                               fontSize: 14, // text-sm
                               fontWeight: FontWeight.bold, // font-bold
                               color: theme.textPrimary, // text-ink
-                              fontFeatures: const [FontFeature.tabularFigures()],
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
                           Text(
@@ -140,14 +145,18 @@ class _GoalCardState extends ConsumerState<GoalCard> {
                               fontSize: 12, // text-xs
                               fontWeight: FontWeight.w500, // font-medium
                               color: theme.textSecondary, // text-muted
-                              fontFeatures: const [FontFeature.tabularFigures()],
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 6), // mb-1.5
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(9999), // rounded-full
+                        borderRadius: BorderRadius.circular(
+                          9999,
+                        ), // rounded-full
                         child: Container(
                           height: 10, // h-2.5
                           width: double.infinity,
@@ -159,7 +168,9 @@ class _GoalCardState extends ConsumerState<GoalCard> {
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(9999),
                                 color: widget.goal.isCompleted
-                                    ? const Color(0xCC10B981) // bg-emerald-500/80
+                                    ? const Color(
+                                        0xCC10B981,
+                                      ) // bg-emerald-500/80
                                     : null,
                                 gradient: widget.goal.isCompleted
                                     ? null
@@ -184,9 +195,13 @@ class _GoalCardState extends ConsumerState<GoalCard> {
                           decoration: BoxDecoration(
                             color: const Color(0x2610B981), // bg-emerald-500/15
                             border: Border.all(
-                              color: const Color(0x6634D399), // border-emerald-400/40
+                              color: const Color(
+                                0x6634D399,
+                              ), // border-emerald-400/40
                             ),
-                            borderRadius: BorderRadius.circular(6), // rounded-md
+                            borderRadius: BorderRadius.circular(
+                              6,
+                            ), // rounded-md
                           ),
                           child: Text(
                             t.goals.completedBadge,
@@ -209,9 +224,11 @@ class _GoalCardState extends ConsumerState<GoalCard> {
                         scrollDirection: Axis.horizontal,
                         child: Row(
                           children: [
-                            for (int i = 0;
-                                i < widget.goal.completedItems.length;
-                                i++) ...[
+                            for (
+                              int i = 0;
+                              i < widget.goal.completedItems.length;
+                              i++
+                            ) ...[
                               if (i > 0) const SizedBox(width: 6), // gap-1.5
                               _MediaThumb(
                                 item: widget.goal.completedItems[i],
@@ -257,7 +274,9 @@ class _GoalCardState extends ConsumerState<GoalCard> {
                         decoration: BoxDecoration(
                           color: theme.bgElevated,
                           border: Border.all(
-                            color: Colors.white.withAlpha(26), // border-white/10
+                            color: Colors.white.withAlpha(
+                              26,
+                            ), // border-white/10
                           ),
                           borderRadius: BorderRadius.circular(6),
                         ),
@@ -295,7 +314,10 @@ class _GoalCardState extends ConsumerState<GoalCard> {
   }
 
   static IconData? _mapLucideIcon(String key) {
-    final normalized = key.trim().toLowerCase().replaceAll(RegExp(r'[-_\s]'), '');
+    final normalized = key.trim().toLowerCase().replaceAll(
+      RegExp(r'[-_\s]'),
+      '',
+    );
     return switch (normalized) {
       'book' || 'books' || 'bookopen' => LucideIcons.bookOpen,
       'game' || 'games' || 'gamepad' || 'gamepad2' => LucideIcons.gamepad2,
@@ -323,10 +345,7 @@ class _MediaThumb extends StatelessWidget {
   final MediaItem item;
   final VoidCallback onTap;
 
-  const _MediaThumb({
-    required this.item,
-    required this.onTap,
-  });
+  const _MediaThumb({required this.item, required this.onTap});
 
   @override
   Widget build(BuildContext context) {

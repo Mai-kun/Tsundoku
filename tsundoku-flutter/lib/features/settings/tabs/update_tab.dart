@@ -876,7 +876,10 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                                   Expanded(
                                     child: Text(
                                       progress == null
-                                          ? (t.settingsModal.update.preparingUpdate)
+                                          ? (t
+                                                .settingsModal
+                                                .update
+                                                .preparingUpdate)
                                           : _resolveStageLabel(
                                               t,
                                               progress.stage,

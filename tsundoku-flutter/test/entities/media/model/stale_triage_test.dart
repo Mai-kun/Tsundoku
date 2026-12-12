@@ -31,10 +31,12 @@ const msPerDay = 24 * 60 * 60 * 1000;
 /// Прямой перенос vitest-кейсов `staleTriage.test.ts`.
 void main() {
   test('getDaysInactive для дат и fallbacks', () {
-    final date30 =
-        DateTime.now().subtract(const Duration(milliseconds: 30 * msPerDay)).toIso8601String();
-    final date200 =
-        DateTime.now().subtract(const Duration(milliseconds: 200 * msPerDay)).toIso8601String();
+    final date30 = DateTime.now()
+        .subtract(const Duration(milliseconds: 30 * msPerDay))
+        .toIso8601String();
+    final date200 = DateTime.now()
+        .subtract(const Duration(milliseconds: 200 * msPerDay))
+        .toIso8601String();
 
     expect(getDaysInactive(lastActivityAt: date30), 30);
     expect(getDaysInactive(lastActivityAt: date200), 200);
@@ -46,10 +48,12 @@ void main() {
   });
 
   test('isStaleInProgress: InProgress с порогом', () {
-    final date50 =
-        DateTime.now().subtract(const Duration(milliseconds: 50 * msPerDay)).toIso8601String();
-    final date200 =
-        DateTime.now().subtract(const Duration(milliseconds: 200 * msPerDay)).toIso8601String();
+    final date50 = DateTime.now()
+        .subtract(const Duration(milliseconds: 50 * msPerDay))
+        .toIso8601String();
+    final date200 = DateTime.now()
+        .subtract(const Duration(milliseconds: 200 * msPerDay))
+        .toIso8601String();
 
     final staleInProgress = createItem(status: 1, lastActivityAt: date200);
     final freshInProgress = createItem(status: 1, lastActivityAt: date50);
@@ -59,22 +63,32 @@ void main() {
   });
 
   test('isStaleInProgress: false для не-InProgress статусов', () {
-    final date200 =
-        DateTime.now().subtract(const Duration(milliseconds: 200 * msPerDay)).toIso8601String();
+    final date200 = DateTime.now()
+        .subtract(const Duration(milliseconds: 200 * msPerDay))
+        .toIso8601String();
 
-    expect(isStaleInProgress(createItem(status: 0, lastActivityAt: date200)),
-        isFalse);
-    expect(isStaleInProgress(createItem(status: 2, lastActivityAt: date200)),
-        isFalse);
-    expect(isStaleInProgress(createItem(status: 3, lastActivityAt: date200)),
-        isFalse);
-    expect(isStaleInProgress(createItem(status: 4, lastActivityAt: date200)),
-        isFalse);
+    expect(
+      isStaleInProgress(createItem(status: 0, lastActivityAt: date200)),
+      isFalse,
+    );
+    expect(
+      isStaleInProgress(createItem(status: 2, lastActivityAt: date200)),
+      isFalse,
+    );
+    expect(
+      isStaleInProgress(createItem(status: 3, lastActivityAt: date200)),
+      isFalse,
+    );
+    expect(
+      isStaleInProgress(createItem(status: 4, lastActivityAt: date200)),
+      isFalse,
+    );
   });
 
   test('кастомные пороги (90/365)', () {
-    final date200 =
-        DateTime.now().subtract(const Duration(milliseconds: 200 * msPerDay)).toIso8601String();
+    final date200 = DateTime.now()
+        .subtract(const Duration(milliseconds: 200 * msPerDay))
+        .toIso8601String();
     final staleInProgress = createItem(status: 1, lastActivityAt: date200);
 
     expect(isStaleInProgress(staleInProgress, thresholdDays: 90), isTrue);

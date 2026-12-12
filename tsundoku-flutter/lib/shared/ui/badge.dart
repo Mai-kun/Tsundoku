@@ -3,9 +3,9 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+
 import '../theme/tsundoku_tokens.dart';
 import '../theme/tsundoku_theme.dart';
-
 
 /// `"neutral" | "accent" | "info" | "success" | "warning" | "danger"`.
 enum BadgeTone { neutral, accent, info, success, warning, danger }
@@ -15,7 +15,9 @@ enum BadgeSize { xs, sm }
 
 /// Resolves border, background, and text colors for each tone.
 ({Color border, Color background, Color text}) _toneColors(
-    BadgeTone tone, TsundokuTheme th) {
+  BadgeTone tone,
+  TsundokuTheme th,
+) {
   switch (tone) {
     case BadgeTone.neutral:
       return (
@@ -106,8 +108,9 @@ class TsundokuBadge extends StatelessWidget {
       padding: padding ?? _sizePadding(size),
       decoration: BoxDecoration(
         border: Border.all(color: colors.border),
-        borderRadius:
-            BorderRadius.circular(borderRadius ?? TsundokuPalette.radiusSelector),
+        borderRadius: BorderRadius.circular(
+          borderRadius ?? TsundokuPalette.radiusSelector,
+        ),
         color: filled ? colors.background : null,
       ),
       constraints: const BoxConstraints(minWidth: 0),

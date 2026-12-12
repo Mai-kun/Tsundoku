@@ -27,30 +27,32 @@ void main() {
     Key? badgesKey,
     Key? actionsKey,
   }) async {
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        home: SizedBox(
-          width: 200,
-          height: 300,
-          child: MediaPoster(
-            src: src,
-            alt: 'Тестовое название',
-            syncing: syncing,
-            needsReview: needsReview,
-            badges: badgesKey != null ? SizedBox(key: badgesKey) : null,
-            actions: actionsKey != null ? SizedBox(key: actionsKey) : null,
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: SizedBox(
+            width: 200,
+            height: 300,
+            child: MediaPoster(
+              src: src,
+              alt: 'Тестовое название',
+              syncing: syncing,
+              needsReview: needsReview,
+              badges: badgesKey != null ? SizedBox(key: badgesKey) : null,
+              actions: actionsKey != null ? SizedBox(key: actionsKey) : null,
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
   }
 
   setUp(() {
-    container = ProviderContainer(overrides: [
-      apiBaseUrlProvider.overrideWith(_RefusedBaseUrl.new),
-    ]);
+    container = ProviderContainer(
+      overrides: [apiBaseUrlProvider.overrideWith(_RefusedBaseUrl.new)],
+    );
     addTearDown(container.dispose);
   });
 
@@ -59,8 +61,9 @@ void main() {
     expect(find.byType(Placeholder404), findsOneWidget);
   });
 
-  testWidgets('внешний URL без прокси → Placeholder404 (1-в-1: only /)',
-      (tester) async {
+  testWidgets('внешний URL без прокси → Placeholder404 (1-в-1: only /)', (
+    tester,
+  ) async {
     await pump(tester, src: 'https://cdn.example/cover.jpg');
     expect(find.byType(Placeholder404), findsOneWidget);
   });
@@ -78,8 +81,9 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 
-  testWidgets('needsReview: тап → jobsClient.openModal(review)',
-      (tester) async {
+  testWidgets('needsReview: тап → jobsClient.openModal(review)', (
+    tester,
+  ) async {
     await pump(tester, needsReview: true);
     await tester.tap(find.text('Уточнить'));
     await tester.pump();
@@ -90,7 +94,11 @@ void main() {
   });
 
   testWidgets('слоты badges/actions рендерятся в постере', (tester) async {
-    await pump(tester, badgesKey: const Key('badges'), actionsKey: const Key('actions'));
+    await pump(
+      tester,
+      badgesKey: const Key('badges'),
+      actionsKey: const Key('actions'),
+    );
     expect(find.byKey(const Key('badges')), findsOneWidget);
     expect(find.byKey(const Key('actions')), findsOneWidget);
   });

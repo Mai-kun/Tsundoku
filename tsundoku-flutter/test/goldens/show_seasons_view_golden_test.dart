@@ -12,44 +12,46 @@ import 'package:tsundoku_flutter/views/show_seasons_view.dart';
 class StubAdapter implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     return ResponseBody.fromString(
-        jsonEncode(<String, Object?>{
-          'id': 'tv1',
-          'type': 'tvshow',
-          'title': 'Breaking Bad',
-          'status': 1,
-          'createdAt': '2024-01-01T00:00:00Z',
-          'totalEpisodesWatched': 15,
-          'totalEpisodesCount': 62,
-          'seasonsCount': 2,
-          'seasons': [
-            {
-              'id': 's1',
-              'seasonNumber': 1,
-              'title': 'Season 1',
-              'status': 1,
-              'currentEpisode': 7,
-              'totalEpisodes': 7,
-              'tvShowId': 'tv1',
-            },
-            {
-              'id': 's2',
-              'seasonNumber': 2,
-              'title': 'Season 2',
-              'status': 1,
-              'currentEpisode': 8,
-              'totalEpisodes': 13,
-              'tvShowId': 'tv1',
-            },
-          ],
-        }),
-        200,
-        headers: {
-          Headers.contentTypeHeader: ['application/json'],
-        });
+      jsonEncode(<String, Object?>{
+        'id': 'tv1',
+        'type': 'tvshow',
+        'title': 'Breaking Bad',
+        'status': 1,
+        'createdAt': '2024-01-01T00:00:00Z',
+        'totalEpisodesWatched': 15,
+        'totalEpisodesCount': 62,
+        'seasonsCount': 2,
+        'seasons': [
+          {
+            'id': 's1',
+            'seasonNumber': 1,
+            'title': 'Season 1',
+            'status': 1,
+            'currentEpisode': 7,
+            'totalEpisodes': 7,
+            'tvShowId': 'tv1',
+          },
+          {
+            'id': 's2',
+            'seasonNumber': 2,
+            'title': 'Season 2',
+            'status': 1,
+            'currentEpisode': 8,
+            'totalEpisodes': 13,
+            'tvShowId': 'tv1',
+          },
+        ],
+      }),
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
   }
 
   @override
@@ -71,20 +73,22 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: ShowSeasonsView(
-            mediaId: 'tv1',
-            refreshKey: 0,
-            onBack: () {},
-            onMediaChanged: () {},
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: ShowSeasonsView(
+              mediaId: 'tv1',
+              refreshKey: 0,
+              onBack: () {},
+              onMediaChanged: () {},
+            ),
           ),
         ),
       ),
-    ));
+    );
     for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }

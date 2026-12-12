@@ -10,73 +10,83 @@ import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/relink_source_modal.dart';
 
-
-
 class _StubAdapter implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     // sources → поиск: happy-path результатов.
     if (options.uri.path.contains('/api/settings/sources')) {
-      return ResponseBody.fromString(jsonEncode(<dynamic>[
-        <String, Object?>{
-          'id': 'anilist',
-          'name': 'AniList',
-          'description': '',
-          'mediaTypes': <String>[],
-          'requiresApiKey': false,
-          'optionalApiKey': false,
-          'isConfigured': true,
-          'hasKey': false,
-          'maskedKey': null,
-          'isEnabled': true,
-          'isScraper': false,
-          'isProxied': null,
+      return ResponseBody.fromString(
+        jsonEncode(<dynamic>[
+          <String, Object?>{
+            'id': 'anilist',
+            'name': 'AniList',
+            'description': '',
+            'mediaTypes': <String>[],
+            'requiresApiKey': false,
+            'optionalApiKey': false,
+            'isConfigured': true,
+            'hasKey': false,
+            'maskedKey': null,
+            'isEnabled': true,
+            'isScraper': false,
+            'isProxied': null,
+          },
+          <String, Object?>{
+            'id': 'mangadex',
+            'name': 'MangaDex',
+            'description': '',
+            'mediaTypes': <String>[],
+            'requiresApiKey': false,
+            'optionalApiKey': false,
+            'isConfigured': true,
+            'hasKey': false,
+            'maskedKey': null,
+            'isEnabled': true,
+            'isScraper': false,
+            'isProxied': null,
+          },
+        ]),
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
         },
-        <String, Object?>{
-          'id': 'mangadex',
-          'name': 'MangaDex',
-          'description': '',
-          'mediaTypes': <String>[],
-          'requiresApiKey': false,
-          'optionalApiKey': false,
-          'isConfigured': true,
-          'hasKey': false,
-          'maskedKey': null,
-          'isEnabled': true,
-          'isScraper': false,
-          'isProxied': null,
-        },
-      ]), 200, headers: {
-        Headers.contentTypeHeader: ['application/json'],
-      });
+      );
     }
     if (options.uri.path.contains('/api/external/search')) {
-      return ResponseBody.fromString(jsonEncode(<dynamic>[
-        <String, Object?>{
-          'externalId': 'ext-1',
-          'externalSource': 'mangadex',
-          'type': 'manga',
-          'title': 'Sousou no Frieren',
-          'releaseYear': 2020,
-        },
-        <String, Object?>{
-          'externalId': 'ext-2',
-          'externalSource': 'anilist',
-          'type': 'manga',
-          'title': 'Frieren: Beyond Journey\'s End',
-          'releaseYear': 2023,
-        },
-      ]), 200, headers: {
-        Headers.contentTypeHeader: ['application/json'],
-      });
-    }
-    return ResponseBody.fromString(jsonEncode(<String, Object?>{}), 200,
+      return ResponseBody.fromString(
+        jsonEncode(<dynamic>[
+          <String, Object?>{
+            'externalId': 'ext-1',
+            'externalSource': 'mangadex',
+            'type': 'manga',
+            'title': 'Sousou no Frieren',
+            'releaseYear': 2020,
+          },
+          <String, Object?>{
+            'externalId': 'ext-2',
+            'externalSource': 'anilist',
+            'type': 'manga',
+            'title': 'Frieren: Beyond Journey\'s End',
+            'releaseYear': 2023,
+          },
+        ]),
+        200,
         headers: {
-      Headers.contentTypeHeader: ['application/json'],
-    });
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
+    }
+    return ResponseBody.fromString(
+      jsonEncode(<String, Object?>{}),
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
   }
 
   @override
@@ -104,26 +114,27 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      // buildTsundokuTheme: Inter + obsidian — 1-в-1 с TsundokuApp.
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: RelinkSourceModal(
-            isOpen: true,
-            mediaId: 'm1',
-            title: 'Frieren',
-            originalTitle: 'Sousou no Frieren',
-            type: 'manga',
-            currentSource: 'MangaDex',
-            onClose: () {},
-            onRelinked: (_) {},
-
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        // buildTsundokuTheme: Inter + obsidian — 1-в-1 с TsundokuApp.
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: RelinkSourceModal(
+              isOpen: true,
+              mediaId: 'm1',
+              title: 'Frieren',
+              originalTitle: 'Sousou no Frieren',
+              type: 'manga',
+              currentSource: 'MangaDex',
+              onClose: () {},
+              onRelinked: (_) {},
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     // Прогрев: getSources → details завершаются в fake-async, pending-таймеры
     // dio рассасываются (аналог postPumpFrames из app_scaffold).

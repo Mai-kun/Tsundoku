@@ -65,7 +65,8 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
   }
 
   void _checkAndLoad() {
-    if (_year == _lastLoadedYear && widget.refreshKey == _lastLoadedRefreshKey) {
+    if (_year == _lastLoadedYear &&
+        widget.refreshKey == _lastLoadedRefreshKey) {
       return;
     }
     _lastLoadedYear = _year;
@@ -105,11 +106,10 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
       _goals.fold<int>(0, (sum, g) => sum + math.max(0, g.targetCount));
 
   int get _totalStepsCurrent => _goals.fold<int>(
-        0,
-        (sum, g) =>
-            sum +
-            (g.targetCount > 0 ? g.currentCount.clamp(0, g.targetCount) : 0),
-      );
+    0,
+    (sum, g) =>
+        sum + (g.targetCount > 0 ? g.currentCount.clamp(0, g.targetCount) : 0),
+  );
 
   int get _overallPercent => _totalStepsTarget > 0
       ? ((_totalStepsCurrent / _totalStepsTarget) * 100).round()
@@ -135,10 +135,7 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
       if (!mounted) return;
       showToast(
         ref,
-        ToastOptions(
-          title: t.goals.deleted,
-          description: t.toast.descDeleted,
-        ),
+        ToastOptions(title: t.goals.deleted, description: t.toast.descDeleted),
       );
     } catch (_) {
       if (!mounted) return;
@@ -230,7 +227,11 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
                 Text(
                   _goals.isEmpty
                       ? t.goals.overallProgress
-                      : t.goals.stepsSummary(current: _totalStepsCurrent, target: _totalStepsTarget, percent: percent),
+                      : t.goals.stepsSummary(
+                          current: _totalStepsCurrent,
+                          target: _totalStepsTarget,
+                          percent: percent,
+                        ),
                   style: TextStyle(
                     fontSize: 12,
                     color: tokens.textMuted,
@@ -268,10 +269,14 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
                     borderRadius: BorderRadius.circular(8),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 8),
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? tokens.accentBright.withAlpha(51) // bg-accent-bright/20
+                            ? tokens.accentBright.withAlpha(
+                                51,
+                              ) // bg-accent-bright/20
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(8),
                       ),
@@ -285,9 +290,7 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
                           color: isSelected
                               ? const Color(0xFFA5B4FC)
                               : tokens.textMuted,
-                          fontFeatures: const [
-                            FontFeature.tabularFigures()
-                          ],
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ),
@@ -302,12 +305,15 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF5446CF),
                 foregroundColor: Colors.white,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
-                  side:
-                      BorderSide(color: const Color(0xFF818CF8).withAlpha(102)),
+                  side: BorderSide(
+                    color: const Color(0xFF818CF8).withAlpha(102),
+                  ),
                 ),
               ),
               icon: const Icon(LucideIcons.trophy, size: 16),
@@ -335,19 +341,19 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
       ),
       child: Row(
         children: [
-          const Text('!',
-              style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFFFECDD3))),
+          const Text(
+            '!',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFFFECDD3),
+            ),
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               t.goals.loadFailed,
-              style: const TextStyle(
-                fontSize: 12,
-                color: Color(0xFFFECDD3),
-              ),
+              style: const TextStyle(fontSize: 12, color: Color(0xFFFECDD3)),
             ),
           ),
         ],
@@ -369,10 +375,7 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
       alignment: Alignment.center,
       child: Text(
         t.goals.empty,
-        style: TextStyle(
-          fontSize: 14,
-          color: tokens.textMuted,
-        ),
+        style: TextStyle(fontSize: 14, color: tokens.textMuted),
       ),
     );
   }
@@ -381,11 +384,14 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final crossAxisCount = width >= 1280 // xl:grid-cols-3
+        final crossAxisCount =
+            width >=
+                1280 // xl:grid-cols-3
             ? 3
-            : width >= 768 // md:grid-cols-2
-                ? 2
-                : 1;
+            : width >=
+                  768 // md:grid-cols-2
+            ? 2
+            : 1;
 
         return Column(
           mainAxisSize: MainAxisSize.min,

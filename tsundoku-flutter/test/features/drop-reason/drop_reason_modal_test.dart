@@ -17,15 +17,18 @@ class _CapturingAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     lastRequest = options;
     lastBody = options.data;
     return ResponseBody.fromString(
       jsonEncode(<String, dynamic>{'success': true}),
       200,
-      headers: {Headers.contentTypeHeader: ['application/json']},
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
     );
   }
 
@@ -54,11 +57,7 @@ Widget _buildSubject({
     child: MaterialApp(
       theme: buildTsundokuTheme(),
       home: Scaffold(
-        body: DropReasonModal(
-          target: target,
-          isOpen: isOpen,
-          onClose: onClose,
-        ),
+        body: DropReasonModal(target: target, isOpen: isOpen, onClose: onClose),
       ),
     ),
   );
@@ -72,8 +71,9 @@ void main() {
     expect(find.text('Почему вы решили бросить?'), findsNothing);
   });
 
-  testWidgets('renders modal header, chips and inputs when target is passed',
-      (tester) async {
+  testWidgets('renders modal header, chips and inputs when target is passed', (
+    tester,
+  ) async {
     final target = DropPromptTarget(
       id: 'm123',
       title: 'Steins;Gate',
@@ -114,8 +114,9 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('saves selected reason and notes via API and triggers onSaved',
-      (tester) async {
+  testWidgets('saves selected reason and notes via API and triggers onSaved', (
+    tester,
+  ) async {
     final adapter = _CapturingAdapter();
     String? savedReason;
     String? savedNotes;
@@ -131,12 +132,14 @@ void main() {
       },
     );
 
-    await tester.pumpWidget(_buildSubject(
-      target: target,
-      isOpen: true,
-      onClose: () => closed = true,
-      adapter: adapter,
-    ));
+    await tester.pumpWidget(
+      _buildSubject(
+        target: target,
+        isOpen: true,
+        onClose: () => closed = true,
+        adapter: adapter,
+      ),
+    );
     await tester.pumpAndSettle();
 
     // Select reason
@@ -162,48 +165,52 @@ void main() {
     expect(closed, isTrue);
   });
 
-  testWidgets('shows delete reason button when dropReason exists and calls API on delete',
-      (tester) async {
-    final adapter = _CapturingAdapter();
-    String? savedReason = 'existing';
-    String? savedNotes = 'existing notes';
-    var closed = false;
+  testWidgets(
+    'shows delete reason button when dropReason exists and calls API on delete',
+    (tester) async {
+      final adapter = _CapturingAdapter();
+      String? savedReason = 'existing';
+      String? savedNotes = 'existing notes';
+      var closed = false;
 
-    final target = DropPromptTarget(
-      id: 'm123',
-      title: 'Steins;Gate',
-      type: 'anime',
-      dropReason: 'boring',
-      dropNotes: 'Some notes',
-      onSaved: (r, n) {
-        savedReason = r;
-        savedNotes = n;
-      },
-    );
+      final target = DropPromptTarget(
+        id: 'm123',
+        title: 'Steins;Gate',
+        type: 'anime',
+        dropReason: 'boring',
+        dropNotes: 'Some notes',
+        onSaved: (r, n) {
+          savedReason = r;
+          savedNotes = n;
+        },
+      );
 
-    await tester.pumpWidget(_buildSubject(
-      target: target,
-      isOpen: true,
-      onClose: () => closed = true,
-      adapter: adapter,
-    ));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        _buildSubject(
+          target: target,
+          isOpen: true,
+          onClose: () => closed = true,
+          adapter: adapter,
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Удалить причину'), findsOneWidget);
+      expect(find.text('Удалить причину'), findsOneWidget);
 
-    await tester.tap(find.text('Удалить причину'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Удалить причину'));
+      await tester.pumpAndSettle();
 
-    expect(adapter.lastRequest?.path, contains('/api/media/m123/status'));
-    expect(adapter.lastBody, {
-      'status': 4,
-      'dropReason': '',
-      'dropNotes': '',
-    });
-    expect(savedReason, isNull);
-    expect(savedNotes, isNull);
-    expect(closed, isTrue);
-  });
+      expect(adapter.lastRequest?.path, contains('/api/media/m123/status'));
+      expect(adapter.lastBody, {
+        'status': 4,
+        'dropReason': '',
+        'dropNotes': '',
+      });
+      expect(savedReason, isNull);
+      expect(savedNotes, isNull);
+      expect(closed, isTrue);
+    },
+  );
 
   testWidgets('skip calls onClose callback', (tester) async {
     var closed = false;
@@ -213,11 +220,9 @@ void main() {
       type: 'anime',
     );
 
-    await tester.pumpWidget(_buildSubject(
-      target: target,
-      isOpen: true,
-      onClose: () => closed = true,
-    ));
+    await tester.pumpWidget(
+      _buildSubject(target: target, isOpen: true, onClose: () => closed = true),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Пропустить'));

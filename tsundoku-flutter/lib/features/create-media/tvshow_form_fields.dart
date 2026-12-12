@@ -128,7 +128,8 @@ class _TvShowFormFieldsState extends ConsumerState<TvShowFormFields> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12), // rounded-xl
             border: Border.all(
-                color: Colors.white.withAlpha(26)), // border-white/10
+              color: Colors.white.withAlpha(26),
+            ), // border-white/10
             color: th.bgSurface.withAlpha(128), // bg-field/50
           ),
           child: Column(
@@ -152,8 +153,11 @@ class _TvShowFormFieldsState extends ConsumerState<TvShowFormFields> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(LucideIcons.plus,
-                            size: 14, color: th.accentSoft), // text-accent-soft
+                        Icon(
+                          LucideIcons.plus,
+                          size: 14,
+                          color: th.accentSoft,
+                        ), // text-accent-soft
                         const SizedBox(width: 6), // gap-1.5
                         Text(
                           t.createModal.addSeason,
@@ -172,7 +176,8 @@ class _TvShowFormFieldsState extends ConsumerState<TvShowFormFields> {
               for (var index = 0; index < widget.seasons.length; index++) ...[
                 Padding(
                   padding: EdgeInsets.only(
-                      bottom: index == widget.seasons.length - 1 ? 0 : 8),
+                    bottom: index == widget.seasons.length - 1 ? 0 : 8,
+                  ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -300,10 +305,7 @@ class _SeasonDeleteButton extends StatefulWidget {
   final String semanticLabel;
   final VoidCallback onTap;
 
-  const _SeasonDeleteButton({
-    required this.semanticLabel,
-    required this.onTap,
-  });
+  const _SeasonDeleteButton({required this.semanticLabel, required this.onTap});
 
   @override
   State<_SeasonDeleteButton> createState() => _SeasonDeleteButtonState();
@@ -328,13 +330,17 @@ class _SeasonDeleteButtonState extends State<_SeasonDeleteButton> {
             height: 36,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8), // rounded-lg
-              color: _hovered ? const Color(0x1AFB7185) : Colors.transparent, // hover:bg-rose-400/10
+              color: _hovered
+                  ? const Color(0x1AFB7185)
+                  : Colors.transparent, // hover:bg-rose-400/10
             ),
             alignment: Alignment.center,
             child: Icon(
               LucideIcons.minus,
               size: 16,
-              color: _hovered ? const Color(0xFFFDA4AF) : th.textMuted, // hover:text-rose-300
+              color: _hovered
+                  ? const Color(0xFFFDA4AF)
+                  : th.textMuted, // hover:text-rose-300
             ),
           ),
         ),

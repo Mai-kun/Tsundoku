@@ -36,10 +36,10 @@ class RecommendationsTab extends ConsumerWidget {
         final columns = availableWidth >= 1024
             ? 5
             : availableWidth >= 768
-                ? 4
-                : availableWidth >= 640
-                    ? 3
-                    : 2;
+            ? 4
+            : availableWidth >= 640
+            ? 3
+            : 2;
         const gap = 12.0; // gap-3
         final cardWidth = (availableWidth - gap * (columns - 1)) / columns;
 
@@ -48,11 +48,7 @@ class RecommendationsTab extends ConsumerWidget {
           runSpacing: gap,
           children: [
             for (final rec in items)
-              _RecommendationCard(
-                rec: rec,
-                width: cardWidth,
-                th: th,
-              ),
+              _RecommendationCard(rec: rec, width: cardWidth, th: th),
           ],
         );
       },
@@ -105,21 +101,29 @@ class _RecommendationCardState extends State<_RecommendationCard> {
                 aspectRatio: 2 / 3, // aspect-[2/3]
                 child: rec.coverUrl != null && rec.coverUrl!.isNotEmpty
                     ? AnimatedScale(
-                        duration: const Duration(milliseconds: 300), // duration-300
+                        duration: const Duration(
+                          milliseconds: 300,
+                        ), // duration-300
                         curve: Curves.easeOutCubic,
                         scale: _hovered ? 1.05 : 1.0, // group-hover:scale-105
                         child: TsundokuImage(
                           imageUrl: rec.coverUrl,
                           fit: BoxFit.cover,
                           errorWidget: Center(
-                            child: Icon(LucideIcons.image,
-                                size: 24, color: th.textMuted),
+                            child: Icon(
+                              LucideIcons.image,
+                              size: 24,
+                              color: th.textMuted,
+                            ),
                           ),
                         ),
                       )
                     : Center(
-                        child: Icon(LucideIcons.image,
-                            size: 24, color: th.textMuted),
+                        child: Icon(
+                          LucideIcons.image,
+                          size: 24,
+                          color: th.textMuted,
+                        ),
                       ),
               ),
             ),
@@ -133,7 +137,8 @@ class _RecommendationCardState extends State<_RecommendationCard> {
                   fontSize: 12, // text-xs
                   fontWeight: FontWeight.w600, // font-semibold
                   color: _hovered
-                      ? th.accentSoft // group-hover:text-[var(--color-accent-soft)]
+                      ? th
+                            .accentSoft // group-hover:text-[var(--color-accent-soft)]
                       : Colors.white,
                 ),
               ),

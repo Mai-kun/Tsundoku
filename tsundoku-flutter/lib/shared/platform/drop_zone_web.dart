@@ -34,11 +34,7 @@ class PlatformDropZone extends StatelessWidget {
         for (final file in details.files) {
           try {
             final bytes = await file.readAsBytes();
-            items.add((
-              name: file.name,
-              bytes: bytes,
-              path: file.path,
-            ));
+            items.add((name: file.name, bytes: bytes, path: file.path));
           } catch (_) {}
         }
         if (items.isNotEmpty) {

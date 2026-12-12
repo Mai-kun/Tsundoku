@@ -28,7 +28,10 @@ void main() {
     final ctrl = container.read(viewportProvider.notifier);
     ctrl.update(1440);
     ctrl.update(1440);
-    expect(rebuilds, 1,
-        reason: 'одно изменение; повторный update тем же значением — нет');
+    expect(
+      rebuilds,
+      1,
+      reason: 'одно изменение; повторный update тем же значением — нет',
+    );
   });
 }

@@ -40,9 +40,7 @@ class _SyncRowsSkeletonState extends ConsumerState<SyncRowsSkeleton>
             children: [
               for (var row = 0; row < 3; row++)
                 FadeTransition(
-                  opacity: _pulse.drive(
-                    Tween(begin: 0.5, end: 1.0),
-                  ),
+                  opacity: _pulse.drive(Tween(begin: 0.5, end: 1.0)),
                   child: Opacity(
                     opacity: row == 1 ? 0.8 : 1.0, // row === 1 → opacity-80
                     child: Container(
@@ -51,7 +49,8 @@ class _SyncRowsSkeletonState extends ConsumerState<SyncRowsSkeleton>
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(8), // rounded-lg
                         border: Border.all(
-                            color: Colors.white.withAlpha(15)), // /[0.06]
+                          color: Colors.white.withAlpha(15),
+                        ), // /[0.06]
                         color: th.bgCard, // bg-card
                       ),
                       child: Row(
@@ -75,10 +74,12 @@ class _SyncRowsSkeletonState extends ConsumerState<SyncRowsSkeleton>
                                   child: Container(
                                     height: 12, // h-3
                                     decoration: BoxDecoration(
-                                      borderRadius:
-                                          BorderRadius.circular(4), // rounded
-                                      color:
-                                          Colors.white.withAlpha(20), // /[0.08]
+                                      borderRadius: BorderRadius.circular(
+                                        4,
+                                      ), // rounded
+                                      color: Colors.white.withAlpha(
+                                        20,
+                                      ), // /[0.08]
                                     ),
                                   ),
                                 ),
@@ -90,8 +91,9 @@ class _SyncRowsSkeletonState extends ConsumerState<SyncRowsSkeleton>
                                     height: 10, // h-2.5
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(4),
-                                      color:
-                                          Colors.white.withAlpha(13), // /[0.05]
+                                      color: Colors.white.withAlpha(
+                                        13,
+                                      ), // /[0.05]
                                     ),
                                   ),
                                 ),

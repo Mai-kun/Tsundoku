@@ -79,8 +79,8 @@ class TsundokuSmoothScrollController extends SmoothScrollController {
     super.onDetach,
     WheelMotion? motion,
     this.containOverscroll = true,
-  })  : _useAppMotion = motion == null,
-        super(motion: motion ?? kTsundokuWheelMotion);
+  }) : _useAppMotion = motion == null,
+       super(motion: motion ?? kTsundokuWheelMotion);
 
   @override
   WheelMotion get motion => _useAppMotion ? kTsundokuWheelMotion : super.motion;
@@ -185,10 +185,10 @@ class _ContainedSmoothScrollPosition extends ScrollPositionWithSingleContext {
   }
 
   static bool _isInstant(WheelMotion motion) => switch (motion) {
-        SpringWheelMotion(:final duration) => duration == Duration.zero,
-        CurveWheelMotion(:final duration) => duration == Duration.zero,
-        LerpWheelMotion(:final timeConstant) => timeConstant == Duration.zero,
-      };
+    SpringWheelMotion(:final duration) => duration == Duration.zero,
+    CurveWheelMotion(:final duration) => duration == Duration.zero,
+    LerpWheelMotion(:final timeConstant) => timeConstant == Duration.zero,
+  };
 }
 
 class _ContainedWheelMotionActivity extends ScrollActivity {
@@ -197,13 +197,13 @@ class _ContainedWheelMotionActivity extends ScrollActivity {
     required WheelMotion motion,
     required double target,
     required TickerProvider vsync,
-  })  : _motion = motion,
-        _follower = _ContainedFollower.of(
-          motion,
-          x: delegate.pixels,
-          v: 0.0,
-          target: target,
-        ) {
+  }) : _motion = motion,
+       _follower = _ContainedFollower.of(
+         motion,
+         x: delegate.pixels,
+         v: 0.0,
+         target: target,
+       ) {
     _ticker = vsync.createTicker(_tick)..start();
   }
 
@@ -280,15 +280,26 @@ sealed class _ContainedFollower {
     required double x,
     required double v,
     required double target,
-  }) =>
-      switch (motion) {
-        SpringWheelMotion() =>
-          _ContainedSpringFollower(motion, x: x, v: v, target: target),
-        CurveWheelMotion() =>
-          _ContainedCurveFollower(motion, x: x, v: v, target: target),
-        LerpWheelMotion() =>
-          _ContainedLerpFollower(motion, x: x, v: v, target: target),
-      };
+  }) => switch (motion) {
+    SpringWheelMotion() => _ContainedSpringFollower(
+      motion,
+      x: x,
+      v: v,
+      target: target,
+    ),
+    CurveWheelMotion() => _ContainedCurveFollower(
+      motion,
+      x: x,
+      v: v,
+      target: target,
+    ),
+    LerpWheelMotion() => _ContainedLerpFollower(
+      motion,
+      x: x,
+      v: v,
+      target: target,
+    ),
+  };
 
   static const tolerance = Tolerance(distance: 0.2, velocity: 4.0);
 
@@ -321,15 +332,15 @@ class _ContainedSpringFollower extends _ContainedFollower {
     required super.v,
     required super.target,
   }) : _simulation = SpringSimulation(
-          SpringDescription.withDurationAndBounce(
-            duration: motion.duration,
-            bounce: motion.bounce,
-          ),
-          x,
-          target,
-          v,
-          tolerance: _ContainedFollower.tolerance,
-        );
+         SpringDescription.withDurationAndBounce(
+           duration: motion.duration,
+           bounce: motion.bounce,
+         ),
+         x,
+         target,
+         v,
+         tolerance: _ContainedFollower.tolerance,
+       );
 
   final SpringSimulation _simulation;
   double _t = 0.0;
@@ -437,10 +448,7 @@ class TsundokuScrollBarrier extends StatelessWidget {
       behavior: behavior,
       onPointerSignal: (event) {
         if (event is PointerScrollEvent) {
-          GestureBinding.instance.pointerSignalResolver.register(
-            event,
-            (_) {},
-          );
+          GestureBinding.instance.pointerSignalResolver.register(event, (_) {});
         }
       },
       child: child,
@@ -525,9 +533,9 @@ class TsundokuSmoothScrollScope extends StatefulWidget {
 class _TsundokuSmoothScrollScopeState extends State<TsundokuSmoothScrollScope> {
   late final SmoothScrollController _controller =
       createTsundokuScrollController(
-    debugLabel: widget.debugLabel,
-    containOverscroll: widget.containOverscroll,
-  );
+        debugLabel: widget.debugLabel,
+        containOverscroll: widget.containOverscroll,
+      );
 
   @override
   void dispose() {

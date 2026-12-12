@@ -60,111 +60,117 @@ import '../widgets/media-detail/tabs/related_tab.dart';
 /// The LibSocial umbrella and all of its per-site spellings share one rating
 /// row.
 final RegExp _libFamilyRe = RegExp(
-    'sociallib|mangalib|animelib|ranobelib|slashlib|hentailib',
-    caseSensitive: false);
+  'sociallib|mangalib|animelib|ranobelib|slashlib|hentailib',
+  caseSensitive: false,
+);
 
-final _sourcesSwrProvider =
-    Provider<SwrCache<List<SourceInfo>>>((_) => SwrCache());
-final _relatedLibrarySwrProvider =
-    Provider<SwrCache<List<MediaItem>>>((_) => SwrCache());
+final _sourcesSwrProvider = Provider<SwrCache<List<SourceInfo>>>(
+  (_) => SwrCache(),
+);
+final _relatedLibrarySwrProvider = Provider<SwrCache<List<MediaItem>>>(
+  (_) => SwrCache(),
+);
 
 MediaDetail _mediaDetailFromItem(MediaItem item) => MediaDetail(
-      id: item.id,
-      type: item.type,
-      title: item.title,
-      status: item.status,
-      syncStatus: item.syncStatus,
-      score: item.score,
-      startedAt: item.startedAt,
-      finishedAt: item.finishedAt,
-      steamLastPlayedAt: item.steamLastPlayedAt,
-      lastActivityAt: item.lastActivityAt,
-      dropReason: item.dropReason,
-      dropNotes: item.dropNotes,
-      coverUrl: item.coverUrl,
-      isCoverBlurred: item.isCoverBlurred,
-      coverBlurOverride: item.coverBlurOverride,
-      coverMediaId: item.coverMediaId,
-      createdAt: item.createdAt,
-      updatedAt: item.updatedAt,
-      franchiseId: item.franchiseId,
-      franchiseName: item.franchiseName,
-      franchiseOrder: item.franchiseOrder,
-      externalId: item.externalId,
-      externalSource: item.externalSource,
-      importSource: item.importSource,
-      externalRating: item.externalRating,
-      externalRatingVotes: item.externalRatingVotes,
-      translationLanguage: item.translationLanguage,
-      releaseDate: item.releaseDate,
-      releaseYear: item.releaseYear,
-      watchedOn: item.watchedOn,
-      endDate: item.endDate,
-      releaseStatus: item.releaseStatus,
-      originalLanguage: item.originalLanguage,
-      countryOfOrigin: item.countryOfOrigin,
-      durationMinutes: item.durationMinutes,
-      genres: item.genres,
-      tags: item.tags,
-      userPlatform: item.userPlatform,
-      format: item.format,
-      nextAutoRefreshAt: item.nextAutoRefreshAt,
-      autoRefreshIntervalDays: item.autoRefreshIntervalDays,
-      autoRefreshOverrideDays: item.autoRefreshOverrideDays,
-      lastAutoRefreshedAt: item.lastAutoRefreshedAt,
-      platform: item.platform,
-      hoursPlayed: item.hoursPlayed,
-      author: item.author,
-      currentPage: item.currentPage,
-      totalPages: item.totalPages,
-      currentChapter: item.currentChapter,
-      totalChapters: item.totalChapters,
-      currentVolume: item.currentVolume,
-      totalVolumes: item.totalVolumes,
-      isbn: item.isbn,
-      studio: item.studio,
-      romajiTitle: item.romajiTitle,
-      mangaFormat: item.mangaFormat,
-      isAnime: item.isAnime,
-      network: item.network,
-      totalEpisodesCount: item.totalEpisodesCount,
-      totalEpisodesWatched: item.totalEpisodesWatched,
-      seasonsCount: item.seasonsCount,
-      episodeDurationMinutes: item.episodeDurationMinutes,
-      director: item.director,
-      covers: null,
-      attachments: null,
-      gallery: null,
-      notes: null,
-      linkedSourcesJson: null,
-      linkedSources: null,
-      detailedScoreJson: null,
-      quotesJson: null,
-      description: null,
-      trailerVideoId: null,
-      cast: null,
-      originalTitle: null,
-      altTitles: null,
-      staffJson: null,
-      staff: null,
-      creatorImageUrl: null,
-      externalRatingsJson: null,
-      translatedSynopsis: null,
-      unlockedAchievements: null,
-      relatedMediaJson: null,
-      relatedSource: null,
-      achievementsJson: null,
-      recommendationsJson: null,
-      recommendationsUpdatedAt: null,
-      pendingMatches: null,
-      recommendations: null,
-      isCustomEdited: null,
-      volumes: null,
-      seasons: null,
-    );
+  id: item.id,
+  type: item.type,
+  title: item.title,
+  status: item.status,
+  syncStatus: item.syncStatus,
+  score: item.score,
+  startedAt: item.startedAt,
+  finishedAt: item.finishedAt,
+  steamLastPlayedAt: item.steamLastPlayedAt,
+  lastActivityAt: item.lastActivityAt,
+  dropReason: item.dropReason,
+  dropNotes: item.dropNotes,
+  coverUrl: item.coverUrl,
+  isCoverBlurred: item.isCoverBlurred,
+  coverBlurOverride: item.coverBlurOverride,
+  coverMediaId: item.coverMediaId,
+  createdAt: item.createdAt,
+  updatedAt: item.updatedAt,
+  franchiseId: item.franchiseId,
+  franchiseName: item.franchiseName,
+  franchiseOrder: item.franchiseOrder,
+  externalId: item.externalId,
+  externalSource: item.externalSource,
+  importSource: item.importSource,
+  externalRating: item.externalRating,
+  externalRatingVotes: item.externalRatingVotes,
+  translationLanguage: item.translationLanguage,
+  releaseDate: item.releaseDate,
+  releaseYear: item.releaseYear,
+  watchedOn: item.watchedOn,
+  endDate: item.endDate,
+  releaseStatus: item.releaseStatus,
+  originalLanguage: item.originalLanguage,
+  countryOfOrigin: item.countryOfOrigin,
+  durationMinutes: item.durationMinutes,
+  genres: item.genres,
+  tags: item.tags,
+  userPlatform: item.userPlatform,
+  format: item.format,
+  nextAutoRefreshAt: item.nextAutoRefreshAt,
+  autoRefreshIntervalDays: item.autoRefreshIntervalDays,
+  autoRefreshOverrideDays: item.autoRefreshOverrideDays,
+  lastAutoRefreshedAt: item.lastAutoRefreshedAt,
+  platform: item.platform,
+  hoursPlayed: item.hoursPlayed,
+  author: item.author,
+  currentPage: item.currentPage,
+  totalPages: item.totalPages,
+  currentChapter: item.currentChapter,
+  totalChapters: item.totalChapters,
+  currentVolume: item.currentVolume,
+  totalVolumes: item.totalVolumes,
+  isbn: item.isbn,
+  studio: item.studio,
+  romajiTitle: item.romajiTitle,
+  mangaFormat: item.mangaFormat,
+  isAnime: item.isAnime,
+  network: item.network,
+  totalEpisodesCount: item.totalEpisodesCount,
+  totalEpisodesWatched: item.totalEpisodesWatched,
+  seasonsCount: item.seasonsCount,
+  episodeDurationMinutes: item.episodeDurationMinutes,
+  director: item.director,
+  covers: null,
+  attachments: null,
+  gallery: null,
+  notes: null,
+  linkedSourcesJson: null,
+  linkedSources: null,
+  detailedScoreJson: null,
+  quotesJson: null,
+  description: null,
+  trailerVideoId: null,
+  cast: null,
+  originalTitle: null,
+  altTitles: null,
+  staffJson: null,
+  staff: null,
+  creatorImageUrl: null,
+  externalRatingsJson: null,
+  translatedSynopsis: null,
+  unlockedAchievements: null,
+  relatedMediaJson: null,
+  relatedSource: null,
+  achievementsJson: null,
+  recommendationsJson: null,
+  recommendationsUpdatedAt: null,
+  pendingMatches: null,
+  recommendations: null,
+  isCustomEdited: null,
+  volumes: null,
+  seasons: null,
+);
 
 /// Refetch after a mutation so the cache reflects the updated server record.
-Future<MediaDetail> _refreshMediaDetail(ProviderContainer container, String id) {
+Future<MediaDetail> _refreshMediaDetail(
+  ProviderContainer container,
+  String id,
+) {
   container.read(mediaDetailCacheProvider).invalidate(id);
   return loadMediaDetailRef(container, id);
 }
@@ -173,8 +179,8 @@ Future<MediaDetail> _refreshMediaDetail(ProviderContainer container, String id) 
 /// the year alone.
 int? _yearOf(String? releaseDate) =>
     (releaseDate != null && releaseDate.length >= 4)
-        ? int.tryParse(releaseDate.substring(0, 4))
-        : null;
+    ? int.tryParse(releaseDate.substring(0, 4))
+    : null;
 
 // Stored Related-tab payload in the item's relatedMediaJson field.
 
@@ -191,7 +197,10 @@ MediaItem? _storedRelatedLocalItem(Object? raw) {
 /// shape (from backend MediaEnrichmentJob: RelationType/relationType + Media)
 /// or a RelatedEntry shape (from client persistRelated).
 RelatedEntry _normalizeStoredRelatedEntry(
-    Object? raw, int index, Translations t) {
+  Object? raw,
+  int index,
+  Translations t,
+) {
   if (raw is! Map<String, Object?>) {
     return RelatedEntry(
       id: 'rel-$index',
@@ -202,42 +211,51 @@ RelatedEntry _normalizeStoredRelatedEntry(
 
   final media = (raw['Media'] ?? raw['media']) as Map<String, Object?>?;
   if (media != null) {
-    final rawRelType = (raw['RelationType'] ?? raw['relationType'] ??
-            raw['rawRelationType'] ?? 'OTHER') as String;
+    final rawRelType =
+        (raw['RelationType'] ??
+                raw['relationType'] ??
+                raw['rawRelationType'] ??
+                'OTHER')
+            as String;
     final score = _num(_firstNum(media, const ['Rating', 'rating', 'score']));
-    final extSource =
-        _firstStr(media, const ['ExternalSource', 'externalSource']);
+    final extSource = _firstStr(media, const [
+      'ExternalSource',
+      'externalSource',
+    ]);
     final ratingsRaw = media['Ratings'] ?? media['ratings'];
     List<({String source, double rating})>? ratings;
     if (ratingsRaw is List) {
       ratings = ratingsRaw
           .whereType<Map<String, Object?>>()
-          .map((r) => (
-                source: (_firstStr(r, const ['Source', 'source']) ??
-                    extSource ??
-                    ''),
-                rating: _num(_firstNum(r, const ['Rating', 'rating'])) ?? 0.0,
-              ))
+          .map(
+            (r) => (
+              source:
+                  (_firstStr(r, const ['Source', 'source']) ?? extSource ?? ''),
+              rating: _num(_firstNum(r, const ['Rating', 'rating'])) ?? 0.0,
+            ),
+          )
           .toList();
     } else if (score != null && extSource != null) {
       ratings = [(source: extSource, rating: score)];
     }
 
     final releaseDate = _firstStr(media, const ['ReleaseDate', 'releaseDate']);
-    final releaseYear =
-        _intOrNull(_firstNum(media, const ['ReleaseYear', 'releaseYear']));
+    final releaseYear = _intOrNull(
+      _firstNum(media, const ['ReleaseYear', 'releaseYear']),
+    );
     final year = releaseYear ?? _yearOf(releaseDate);
 
-    final relId = _firstStr(media, const ['ExternalId', 'externalId', 'id']) ??
+    final relId =
+        _firstStr(media, const ['ExternalId', 'externalId', 'id']) ??
         (raw['id']?.toString()) ??
         'rel-$index';
 
     return RelatedEntry(
       id: relId,
-      title: _firstStr(media, const ['Title', 'title']) ??
+      title:
+          _firstStr(media, const ['Title', 'title']) ??
           t.detail.relatedMissingTitle,
-      originalTitle:
-          _firstStr(media, const ['OriginalTitle', 'originalTitle']),
+      originalTitle: _firstStr(media, const ['OriginalTitle', 'originalTitle']),
       romajiTitle: _firstStr(media, const ['RomajiTitle', 'romajiTitle']),
       coverUrl: _firstStr(media, const ['CoverUrl', 'coverUrl']),
       bannerUrl: _firstStr(media, const ['BannerUrl', 'bannerUrl']),
@@ -249,16 +267,23 @@ RelatedEntry _normalizeStoredRelatedEntry(
       releaseStatus: _firstStr(media, const ['ReleaseStatus', 'releaseStatus']),
       score: score,
       ratings: ratings
-          ?.map((r) =>
-              RatingBadge(source: r.source, score: r.rating))
+          ?.map((r) => RatingBadge(source: r.source, score: r.rating))
           .toList(),
       description: _firstStr(media, const ['Description', 'description']),
-      trailerVideoId:
-          _firstStr(media, const ['TrailerVideoId', 'trailerVideoId']),
-      duration:
-          _intOrNull(_firstNum(media, const ['RuntimeMinutes', 'runtimeMinutes', 'duration'])),
-      episodes:
-          _intOrNull(_firstNum(media, const ['TotalCount', 'totalCount', 'episodes'])),
+      trailerVideoId: _firstStr(media, const [
+        'TrailerVideoId',
+        'trailerVideoId',
+      ]),
+      duration: _intOrNull(
+        _firstNum(media, const [
+          'RuntimeMinutes',
+          'runtimeMinutes',
+          'duration',
+        ]),
+      ),
+      episodes: _intOrNull(
+        _firstNum(media, const ['TotalCount', 'totalCount', 'episodes']),
+      ),
       chapters: _intOrNull(_firstNum(media, const ['Chapters', 'chapters'])),
       volumes: _intOrNull(_firstNum(media, const ['Volumes', 'volumes'])),
       studio: _firstStr(media, const ['Studio', 'studio']),
@@ -268,27 +293,30 @@ RelatedEntry _normalizeStoredRelatedEntry(
         raw['localItem'] ?? media['localItem'],
       ),
       rawRelationType: rawRelType,
-      relationType: (raw['relationType'] is String &&
+      relationType:
+          (raw['relationType'] is String &&
               (raw['relationType'] as String) != rawRelType)
           ? raw['relationType'] as String
           : formatRelationType(rawRelType, t),
     );
   }
 
-  final rawRelType = ((raw['rawRelationType'] ??
-          raw['RelationType'] ??
-          raw['relationType']) as String?);
+  final rawRelType =
+      ((raw['rawRelationType'] ?? raw['RelationType'] ?? raw['relationType'])
+          as String?);
   final score = _num(_firstNum(raw, const ['score', 'rating', 'Rating']));
   final releaseDate = _firstStr(raw, const ['releaseDate', 'ReleaseDate']);
-  final year = _intOrNull(_firstNum(raw, const ['year', 'ReleaseYear'])) ??
+  final year =
+      _intOrNull(_firstNum(raw, const ['year', 'ReleaseYear'])) ??
       _yearOf(releaseDate);
-  final relId = (raw['id'] ?? raw['externalId'] ?? raw['ExternalId'])
-          ?.toString() ??
+  final relId =
+      (raw['id'] ?? raw['externalId'] ?? raw['ExternalId'])?.toString() ??
       'rel-$index';
 
   return RelatedEntry(
     id: relId,
-    title: _firstStr(raw, const ['title', 'Title']) ??
+    title:
+        _firstStr(raw, const ['title', 'Title']) ??
         t.detail.relatedMissingTitle,
     originalTitle: _firstStr(raw, const ['originalTitle', 'OriginalTitle']),
     romajiTitle: _firstStr(raw, const ['romajiTitle', 'RomajiTitle']),
@@ -303,19 +331,24 @@ RelatedEntry _normalizeStoredRelatedEntry(
     score: score,
     ratings: (raw['ratings'] ?? raw['Ratings']) is List
         ? ((raw['ratings'] ?? raw['Ratings']) as List)
-            .whereType<Map<String, Object?>>()
-            .map((r) => RatingBadge(
-                  source: r['source'] as String? ?? r['Source'] as String? ?? '',
+              .whereType<Map<String, Object?>>()
+              .map(
+                (r) => RatingBadge(
+                  source:
+                      r['source'] as String? ?? r['Source'] as String? ?? '',
                   score: _num(r['rating'] ?? r['Rating']),
-                ))
-            .toList()
+                ),
+              )
+              .toList()
         : null,
     description: _firstStr(raw, const ['description', 'Description']),
     trailerVideoId: _firstStr(raw, const ['trailerVideoId', 'TrailerVideoId']),
     duration: _intOrNull(
-        _firstNum(raw, const ['duration', 'runtimeMinutes', 'RuntimeMinutes'])),
-    episodes:
-        _intOrNull(_firstNum(raw, const ['episodes', 'totalCount', 'TotalCount'])),
+      _firstNum(raw, const ['duration', 'runtimeMinutes', 'RuntimeMinutes']),
+    ),
+    episodes: _intOrNull(
+      _firstNum(raw, const ['episodes', 'totalCount', 'TotalCount']),
+    ),
     chapters: _intOrNull(_firstNum(raw, const ['chapters', 'Chapters'])),
     volumes: _intOrNull(_firstNum(raw, const ['volumes', 'Volumes'])),
     studio: _firstStr(raw, const ['studio', 'Studio']),
@@ -323,46 +356,45 @@ RelatedEntry _normalizeStoredRelatedEntry(
     externalSource: _firstStr(raw, const ['externalSource', 'ExternalSource']),
     localItem: _storedRelatedLocalItem(raw['localItem']),
     rawRelationType: rawRelType,
-    relationType: (raw['relationType'] is String &&
+    relationType:
+        (raw['relationType'] is String &&
             (raw['relationType'] as String) != rawRelType)
         ? raw['relationType'] as String
-        : (rawRelType != null
-            ? formatRelationType(rawRelType, t)
-            : null),
+        : (rawRelType != null ? formatRelationType(rawRelType, t) : null),
   );
 }
 
 /// Serializes related entries for relatedMediaJson.
 Map<String, Object?> _relatedEntryToJson(RelatedEntry e) => <String, Object?>{
-      'relationType': e.rawRelationType ?? 'OTHER',
-      'media': <String, Object?>{
-        'externalId': e.id,
-        'title': e.title,
-        'originalTitle': e.originalTitle,
-        'romajiTitle': e.romajiTitle,
-        'coverUrl': e.coverUrl,
-        'bannerUrl': e.bannerUrl,
-        'type': e.type,
-        'format': e.format,
-        'releaseYear': e.year,
-        'rating': e.score,
-        'ratings': e.ratings
-            ?.map((r) => {'source': r.source, 'rating': r.score})
-            .toList(),
-        'description': e.description,
-        'trailerVideoId': e.trailerVideoId,
-        'runtimeMinutes': e.duration,
-        'totalCount': e.episodes,
-        'chapters': e.chapters,
-        'volumes': e.volumes,
-        'studio': e.studio,
-        'author': e.author,
-        'releaseDate': e.releaseDate,
-        'endDate': e.endDate,
-        'releaseStatus': e.releaseStatus,
-        'externalSource': e.externalSource,
-      },
-    };
+  'relationType': e.rawRelationType ?? 'OTHER',
+  'media': <String, Object?>{
+    'externalId': e.id,
+    'title': e.title,
+    'originalTitle': e.originalTitle,
+    'romajiTitle': e.romajiTitle,
+    'coverUrl': e.coverUrl,
+    'bannerUrl': e.bannerUrl,
+    'type': e.type,
+    'format': e.format,
+    'releaseYear': e.year,
+    'rating': e.score,
+    'ratings': e.ratings
+        ?.map((r) => {'source': r.source, 'rating': r.score})
+        .toList(),
+    'description': e.description,
+    'trailerVideoId': e.trailerVideoId,
+    'runtimeMinutes': e.duration,
+    'totalCount': e.episodes,
+    'chapters': e.chapters,
+    'volumes': e.volumes,
+    'studio': e.studio,
+    'author': e.author,
+    'releaseDate': e.releaseDate,
+    'endDate': e.endDate,
+    'releaseStatus': e.releaseStatus,
+    'externalSource': e.externalSource,
+  },
+};
 
 num? _firstNum(Map<String, Object?> m, List<String> keys) {
   for (final k in keys) {
@@ -407,10 +439,11 @@ List<RelatedEntry>? _readStoredRelated(MediaDetail? item, Translations t) {
 /// updates, so they are stored on the row on first fetch and replayed on every
 /// later open.
 Future<void> _persistGamePayloads(
-    ProviderContainer container,
-    MediaDetail item,
-    List<GameAchievementItem> achievements,
-    int total) async {
+  ProviderContainer container,
+  MediaDetail item,
+  List<GameAchievementItem> achievements,
+  int total,
+) async {
   if (item.syncStatus == SyncStatus.syncing) return;
   if (item.achievementsJson != null) return;
   if (achievements.isEmpty) return;
@@ -435,16 +468,19 @@ Future<void> _persistGamePayloads(
 String? _steamAchievementAppId(MediaDetail item) {
   final id = item.externalId;
   if (item.externalSource?.toLowerCase() == 'steam' &&
-      id != null && id.trim().isNotEmpty) {
+      id != null &&
+      id.trim().isNotEmpty) {
     return id;
   }
   return item.linkedSources
-      ?.where((source) => source.source.toLowerCase() == 'steam' &&
-          source.externalId.trim().isNotEmpty)
+      ?.where(
+        (source) =>
+            source.source.toLowerCase() == 'steam' &&
+            source.externalId.trim().isNotEmpty,
+      )
       .firstOrNull
       ?.externalId;
 }
-
 
 class MediaDetailView extends ConsumerStatefulWidget {
   final String mediaId;
@@ -529,7 +565,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   // ignore: unused_field
   bool _isEnriching = false;
 
-  List<ExternalRecommendation> _recommendations = const <ExternalRecommendation>[];
+  List<ExternalRecommendation> _recommendations =
+      const <ExternalRecommendation>[];
 
   bool _deleteBusy = false;
   Object? _deleteError;
@@ -583,7 +620,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   /// In-memory caches to prevent progress spinner / jog wheel from
   /// re-fetching.
   final PrefetchCache<({List<GameAchievementItem> achievements, int total})>
-      _achievementsCache = createPrefetchCache(5 * 60 * 1000);
+  _achievementsCache = createPrefetchCache(5 * 60 * 1000);
   final Set<String> _enrichedMediaIds = <String>{};
 
   bool _seriesCommitBusy = false;
@@ -592,8 +629,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
   late final ProgressDebouncer _progressDebounce = ProgressDebouncer(
     ProgressDebounceOptions(
-      send: (id, value) =>
-          ref.read(apiClientProvider).setProgress(id, value),
+      send: (id, value) => ref.read(apiClientProvider).setProgress(id, value),
       onCommitted: (id, value) {
         final container = _progressContainer!;
         if (!_pendingProgressState!.isActive) return;
@@ -663,12 +699,14 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         if (!_hasCachedMedia) {
-          unawaited(_load(
-            widget.mediaId,
-            ++_requestSequence,
-            true,
-            silent: _hasInitialItemFallback,
-          ));
+          unawaited(
+            _load(
+              widget.mediaId,
+              ++_requestSequence,
+              true,
+              silent: _hasInitialItemFallback,
+            ),
+          );
         } else {
           final cached = _media!;
           if (cached.type == MediaType.game && _gameAchievements.isEmpty) {
@@ -694,16 +732,18 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     } else {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        unawaited(ref
-            .read(apiClientProvider)
-            .getSources()
-            .then((res) {
-              sourcesCache.set('all', res);
-              if (res.isNotEmpty && mounted) {
-                setState(() => _availableSources = res);
-              }
-            })
-            .catchError((Object _) {}));
+        unawaited(
+          ref
+              .read(apiClientProvider)
+              .getSources()
+              .then((res) {
+                sourcesCache.set('all', res);
+                if (res.isNotEmpty && mounted) {
+                  setState(() => _availableSources = res);
+                }
+              })
+              .catchError((Object _) {}),
+        );
       });
     }
   }
@@ -734,7 +774,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     if (initial != null &&
         initial.id == widget.mediaId &&
         initial.title.isNotEmpty) {
-      final fallback = initial is MediaDetail ? initial : _mediaDetailFromItem(initial);
+      final fallback = initial is MediaDetail
+          ? initial
+          : _mediaDetailFromItem(initial);
       _media = fallback;
       _isLoading = false;
       _loadError = null;
@@ -752,8 +794,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       _didSyncInitialMedia = true;
       final item = _media!;
       final info = readProgress(item, _t);
-      _progressValue =
-          reconcileProgress(_container, item.id, info?.current ?? 0);
+      _progressValue = reconcileProgress(
+        _container,
+        item.id,
+        info?.current ?? 0,
+      );
       _committedProgress = info?.current ?? 0;
       _pendingSnapshot = null;
       if (_hasCachedMedia) {
@@ -780,18 +825,23 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         if (_media != null) {
           final item = _media!;
           final info = readProgress(item, _t);
-          _progressValue =
-              reconcileProgress(_container, item.id, info?.current ?? 0);
+          _progressValue = reconcileProgress(
+            _container,
+            item.id,
+            info?.current ?? 0,
+          );
           _committedProgress = info?.current ?? 0;
           _pendingSnapshot = null;
           _didSyncInitialMedia = true;
         }
-        unawaited(_load(
-          widget.mediaId,
-          ++_requestSequence,
-          true,
-          silent: _hasCachedMedia || _hasInitialItemFallback,
-        ));
+        unawaited(
+          _load(
+            widget.mediaId,
+            ++_requestSequence,
+            true,
+            silent: _hasCachedMedia || _hasInitialItemFallback,
+          ),
+        );
       } else {
         unawaited(_load(widget.mediaId, ++_requestSequence, false));
       }
@@ -833,8 +883,13 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
   // Media detail loading.
 
-  Future<void> _load(String id, int sequence, bool isNew,
-      {bool forceRefresh = false, bool silent = false}) async {
+  Future<void> _load(
+    String id,
+    int sequence,
+    bool isNew, {
+    bool forceRefresh = false,
+    bool silent = false,
+  }) async {
     if (isNew && !silent) {
       setState(() {
         _media = null;
@@ -917,8 +972,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
             _isSynopsisTranslated = true;
           }
           unawaited(_loadRelated(loaded, null));
-          unawaited(_triggerBackgroundEnrichment(loaded, sequence,
-              forceRefresh: true));
+          unawaited(
+            _triggerBackgroundEnrichment(loaded, sequence, forceRefresh: true),
+          );
         } else if (loaded.type == MediaType.game && !hasStoredAchievements) {
           final cached = _achievementsCache.peek(loaded.id);
           if (cached != null) {
@@ -982,7 +1038,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       final info = readProgress(item, _t);
       // Anti-rollback: a card step whose debounce/PUT is still in flight must
       // not be overwritten by the (stale) freshly loaded server value.
-      _progressValue = reconcileProgress(_container, item.id, info?.current ?? 0);
+      _progressValue = reconcileProgress(
+        _container,
+        item.id,
+        info?.current ?? 0,
+      );
       _committedProgress = info?.current ?? 0;
       _pendingSnapshot = null;
     });
@@ -1017,18 +1077,20 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       // Reuse an in-flight request for the same media ID.
       final result = await _achievementsCache.load(item.id, () async {
         final steamAppId = _steamAchievementAppId(item);
-        final res = await ref.read(apiClientProvider).getGameAchievements(
+        final res = await ref
+            .read(apiClientProvider)
+            .getGameAchievements(
               steamAppId: steamAppId,
-              rawgId:
-                  (item.externalSource?.toLowerCase() == 'rawg') ? item.externalId : null,
+              rawgId: (item.externalSource?.toLowerCase() == 'rawg')
+                  ? item.externalId
+                  : null,
               title: item.title,
-              externalSource: steamAppId == null ? item.externalSource : 'steam',
+              externalSource: steamAppId == null
+                  ? item.externalSource
+                  : 'steam',
               externalId: steamAppId ?? item.externalId,
             );
-        return (
-          achievements: res.achievements,
-          total: res.totalCount,
-        );
+        return (achievements: res.achievements, total: res.totalCount);
       });
       if (!isCurrent()) return;
       setState(() {
@@ -1062,8 +1124,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   // ------------------------------------------------------------------
 
   Future<void> _triggerBackgroundEnrichment(
-      MediaDetail current, int sequence,
-      {bool forceRefresh = false}) async {
+    MediaDetail current,
+    int sequence, {
+    bool forceRefresh = false,
+  }) async {
     if ((current.externalId == null || current.externalId!.isEmpty) &&
         current.title.isEmpty) {
       return;
@@ -1077,7 +1141,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
     try {
       if (mounted) setState(() => _isEnriching = true);
-      final enriched = await ref.read(apiClientProvider).enrichMedia(current.id);
+      final enriched = await ref
+          .read(apiClientProvider)
+          .enrichMedia(current.id);
       _enrichedMediaIds.add(current.id);
       if (sequence == _requestSequence && mounted) {
         setState(() {
@@ -1090,15 +1156,17 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     } finally {
       if (mounted) setState(() => _isEnriching = false);
     }
-    
   }
 
   // ------------------------------------------------------------------
   // Related tab.
   // ------------------------------------------------------------------
 
-  Future<void> _loadRelated(MediaItem item, String? source,
-      {bool forceRefresh = false}) async {
+  Future<void> _loadRelated(
+    MediaItem item,
+    String? source, {
+    bool forceRefresh = false,
+  }) async {
     final sequence = ++_relatedSequence;
     if (mounted) setState(() => _relatedLoading = source != null);
     _relatedError = null;
@@ -1113,9 +1181,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     }
 
     try {
-      final storedForCheck =
-          (source == null && item is MediaDetail) ? _readStoredRelated(item, _t) : null;
-      final needLibraryList = item.franchiseId != null ||
+      final storedForCheck = (source == null && item is MediaDetail)
+          ? _readStoredRelated(item, _t)
+          : null;
+      final needLibraryList =
+          item.franchiseId != null ||
           source != null ||
           (storedForCheck != null && storedForCheck.isNotEmpty);
       List<MediaItem> all = const <MediaItem>[];
@@ -1140,24 +1210,29 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
       // 1. Local siblings of the same franchise.
       if (item.franchiseId != null) {
-        final localMatches = all
-            .where((candidate) =>
-                candidate.franchiseId == item.franchiseId &&
-                candidate.id != item.id)
-            .toList()
-          ..sort((left, right) {
-            final d = orderOf(left) - orderOf(right);
-            return d != 0 ? d : left.title.compareTo(right.title);
-          });
+        final localMatches =
+            all
+                .where(
+                  (candidate) =>
+                      candidate.franchiseId == item.franchiseId &&
+                      candidate.id != item.id,
+                )
+                .toList()
+              ..sort((left, right) {
+                final d = orderOf(left) - orderOf(right);
+                return d != 0 ? d : left.title.compareTo(right.title);
+              });
 
         for (final lm in localMatches) {
-          results.add(RelatedEntry(
-            id: lm.id,
-            title: lm.title,
-            coverUrl: lm.coverUrl,
-            type: lm.type.wire,
-            localItem: lm,
-          ));
+          results.add(
+            RelatedEntry(
+              id: lm.id,
+              title: lm.title,
+              coverUrl: lm.coverUrl,
+              type: lm.type.wire,
+              localItem: lm,
+            ),
+          );
         }
       }
 
@@ -1165,7 +1240,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       // source.
       if (source == null) {
         if (sequence == _relatedSequence && mounted) {
-          final stored = item is MediaDetail ? _readStoredRelated(item, _t) : null;
+          final stored = item is MediaDetail
+              ? _readStoredRelated(item, _t)
+              : null;
           if (stored != null && stored.isNotEmpty) {
             final remappedStored = stored.map((entry) {
               MediaItem? local;
@@ -1203,11 +1280,13 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
             }).toList();
             final merged = [...results];
             for (final s in remappedStored) {
-              final dup = merged.any((m) =>
-                  m.id == s.id ||
-                  (m.localItem != null &&
-                      s.localItem != null &&
-                      m.localItem!.id == s.localItem!.id));
+              final dup = merged.any(
+                (m) =>
+                    m.id == s.id ||
+                    (m.localItem != null &&
+                        s.localItem != null &&
+                        m.localItem!.id == s.localItem!.id),
+              );
               if (!dup) merged.add(s);
             }
             setState(() => _related = merged);
@@ -1219,7 +1298,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       }
 
       if (source.toLowerCase().contains('rawg')) {
-        final gameRelated = await ref.read(apiClientProvider).getGameRelated(
+        final gameRelated = await ref
+            .read(apiClientProvider)
+            .getGameRelated(
               mediaId: item.id,
               title: item.title,
               externalSource: item.externalSource,
@@ -1228,27 +1309,34 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
             );
         for (final gr in gameRelated) {
           if (gr.title.toLowerCase() == item.title.toLowerCase()) continue;
-          final dup = results.any((r) =>
-              r.id == gr.id || r.title.toLowerCase() == gr.title.toLowerCase());
+          final dup = results.any(
+            (r) =>
+                r.id == gr.id ||
+                r.title.toLowerCase() == gr.title.toLowerCase(),
+          );
           if (dup) continue;
-          results.add(RelatedEntry(
-            id: gr.id,
-            title: gr.title,
-            coverUrl: gr.coverUrl,
-            type: 'game',
-            score: gr.score?.toDouble(),
-            releaseDate: gr.releaseDate,
-            year: _yearOf(gr.releaseDate),
-            ratings: (gr.score != null && gr.score != 0)
-                ? [RatingBadge(source: 'RAWG', score: gr.score!.toDouble())]
-                : null,
-            relationType: _t.types.game,
-            rawRelationType: 'GAME_SERIES',
-            externalSource: 'rawg',
-          ));
+          results.add(
+            RelatedEntry(
+              id: gr.id,
+              title: gr.title,
+              coverUrl: gr.coverUrl,
+              type: 'game',
+              score: gr.score?.toDouble(),
+              releaseDate: gr.releaseDate,
+              year: _yearOf(gr.releaseDate),
+              ratings: (gr.score != null && gr.score != 0)
+                  ? [RatingBadge(source: 'RAWG', score: gr.score!.toDouble())]
+                  : null,
+              relationType: _t.types.game,
+              rawRelationType: 'GAME_SERIES',
+              externalSource: 'rawg',
+            ),
+          );
         }
       } else if (isAnime(item) || item.type == MediaType.manga) {
-        final rows = await ref.read(apiClientProvider).getExternalRelations(
+        final rows = await ref
+            .read(apiClientProvider)
+            .getExternalRelations(
               type: isAnime(item) ? 'anime' : 'manga',
               mediaId: item.id,
               externalId: item.externalId,
@@ -1261,7 +1349,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
         for (final relation in rows) {
           final entry = _withRelationType(
-              toRelatedEntry(relation), formatRelationType(relation.relationType, _t));
+            toRelatedEntry(relation),
+            formatRelationType(relation.relationType, _t),
+          );
           if (entry.title.toLowerCase() == item.title.toLowerCase()) continue;
 
           MediaItem? matchedLocal;
@@ -1269,20 +1359,85 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
             matchedLocal = findMatchingLocal(entry, all);
           } catch (_) {}
 
-          final dup = results.any((r) =>
-              r.id == entry.id ||
-              r.title.toLowerCase() == entry.title.toLowerCase());
+          final dup = results.any(
+            (r) =>
+                r.id == entry.id ||
+                r.title.toLowerCase() == entry.title.toLowerCase(),
+          );
           if (!dup) {
-            results.add(RelatedEntry(
+            results.add(
+              RelatedEntry(
+                id: entry.id,
+                title: entry.title,
+                originalTitle: entry.originalTitle,
+                romajiTitle: entry.romajiTitle,
+                coverUrl: matchedLocal?.coverUrl ?? entry.coverUrl,
+                bannerUrl: entry.bannerUrl,
+                type: entry.type,
+                format: entry.format,
+                year: entry.year,
+                relationType: entry.relationType,
+                rawRelationType: entry.rawRelationType,
+                score: entry.score,
+                ratings: entry.ratings,
+                description: entry.description,
+                trailerVideoId: entry.trailerVideoId,
+                episodes: entry.episodes,
+                chapters: entry.chapters,
+                volumes: entry.volumes,
+                studio: entry.studio,
+                author: entry.author,
+                duration: entry.duration,
+                releaseDate: entry.releaseDate,
+                endDate: entry.endDate,
+                releaseStatus: entry.releaseStatus,
+                externalSource: entry.externalSource,
+                localItem: matchedLocal,
+              ),
+            );
+          }
+        }
+      } else {
+        // Films and series: TMDb's own recommendations + similar pool,
+        // proxied by the server.
+        final rows = await ref
+            .read(apiClientProvider)
+            .getExternalRelations(
+              type: item.type.wire,
+              mediaId: item.id,
+              externalId: item.externalId,
+              externalSource: item.externalSource,
+              title: item.title,
+              source: source,
+              kind: 'related',
+              forceRefresh: forceRefresh,
+            );
+        for (final relation in rows) {
+          final entry = _withRelationType(
+            toRelatedEntry(relation),
+            formatRelationType(relation.relationType, _t),
+          );
+          final dup = results.any(
+            (r) =>
+                r.id == entry.id ||
+                r.title.toLowerCase() == entry.title.toLowerCase(),
+          );
+          if (dup) continue;
+          MediaItem? matchedLocal;
+          try {
+            matchedLocal = findMatchingLocal(entry, all);
+          } catch (_) {}
+          results.add(
+            RelatedEntry(
               id: entry.id,
               title: entry.title,
               originalTitle: entry.originalTitle,
               romajiTitle: entry.romajiTitle,
               coverUrl: matchedLocal?.coverUrl ?? entry.coverUrl,
               bannerUrl: entry.bannerUrl,
-              type: entry.type,
+              type: item.type.wire,
               format: entry.format,
-              year: entry.year,
+              year: entry.year ?? _yearOf(entry.releaseDate),
               relationType: entry.relationType,
               rawRelationType: entry.rawRelationType,
               score: entry.score,
@@ -1300,73 +1455,24 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
               releaseStatus: entry.releaseStatus,
               externalSource: entry.externalSource,
               localItem: matchedLocal,
-            ));
-          }
-        }
-      } else {
-        // Films and series: TMDb's own recommendations + similar pool,
-        // proxied by the server.
-        final rows = await ref.read(apiClientProvider).getExternalRelations(
-              type: item.type.wire,
-              mediaId: item.id,
-              externalId: item.externalId,
-              externalSource: item.externalSource,
-              title: item.title,
-              source: source,
-              kind: 'related',
-              forceRefresh: forceRefresh,
-            );
-        for (final relation in rows) {
-          final entry = _withRelationType(
-              toRelatedEntry(relation), formatRelationType(relation.relationType, _t));
-          final dup = results.any((r) =>
-              r.id == entry.id ||
-              r.title.toLowerCase() == entry.title.toLowerCase());
-          if (dup) continue;
-          MediaItem? matchedLocal;
-          try {
-            matchedLocal = findMatchingLocal(entry, all);
-          } catch (_) {}
-          results.add(RelatedEntry(
-            id: entry.id,
-            title: entry.title,
-            originalTitle: entry.originalTitle,
-            romajiTitle: entry.romajiTitle,
-            coverUrl: matchedLocal?.coverUrl ?? entry.coverUrl,
-            bannerUrl: entry.bannerUrl,
-            type: item.type.wire,
-            format: entry.format,
-            year: entry.year ?? _yearOf(entry.releaseDate),
-            relationType: entry.relationType,
-            rawRelationType: entry.rawRelationType,
-            score: entry.score,
-            ratings: entry.ratings,
-            description: entry.description,
-            trailerVideoId: entry.trailerVideoId,
-            episodes: entry.episodes,
-            chapters: entry.chapters,
-            volumes: entry.volumes,
-            studio: entry.studio,
-            author: entry.author,
-            duration: entry.duration,
-            releaseDate: entry.releaseDate,
-            endDate: entry.endDate,
-            releaseStatus: entry.releaseStatus,
-            externalSource: entry.externalSource,
-            localItem: matchedLocal,
-          ));
+            ),
+          );
         }
       }
 
       if (sequence == _relatedSequence && mounted) {
-        final external = results.where((entry) => entry.localItem?.id != entry.id);
+        final external = results.where(
+          (entry) => entry.localItem?.id != entry.id,
+        );
         setState(() {
           _related = results;
           if (_media case final media? when media.id == item.id) {
             // The server stores its provider payload and check marker. This copy
             // only keeps the displayed result in sync until the next detail load.
             _media = media.copyWithFields(
-              relatedMediaJson: jsonEncode(external.map(_relatedEntryToJson).toList()),
+              relatedMediaJson: jsonEncode(
+                external.map(_relatedEntryToJson).toList(),
+              ),
               relatedSource: source,
             );
           }
@@ -1402,7 +1508,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     });
 
     try {
-      final details = await ref.read(apiClientProvider).getExternalDetails(
+      final details = await ref
+          .read(apiClientProvider)
+          .getExternalDetails(
             rel.type,
             rel.id,
             rel.title,
@@ -1415,7 +1523,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
             title: _previewRelatedItem!.title,
             originalTitle:
                 details.originalTitle ?? _previewRelatedItem!.originalTitle,
-            romajiTitle: details.romajiTitle ??
+            romajiTitle:
+                details.romajiTitle ??
                 details.originalTitle ??
                 _previewRelatedItem!.romajiTitle,
             coverUrl: details.coverUrl ?? _previewRelatedItem!.coverUrl,
@@ -1428,12 +1537,14 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
             score: details.rating ?? _previewRelatedItem!.score,
             ratings: details.ratings != null
                 ? details.ratings!
-                    .map((r) => RatingBadge(
+                      .map(
+                        (r) => RatingBadge(
                           source: r.source,
                           score: r.rating,
                           queried: true,
-                        ))
-                    .toList()
+                        ),
+                      )
+                      .toList()
                 : _previewRelatedItem!.ratings,
             description:
                 details.description ?? _previewRelatedItem!.description,
@@ -1444,7 +1555,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
             studio: details.studio ?? _previewRelatedItem!.studio,
             author: details.author ?? _previewRelatedItem!.author,
             duration: details.runtimeMinutes ?? _previewRelatedItem!.duration,
-            releaseDate: details.releaseDate ?? _previewRelatedItem!.releaseDate,
+            releaseDate:
+                details.releaseDate ?? _previewRelatedItem!.releaseDate,
             endDate: details.endDate ?? _previewRelatedItem!.endDate,
             releaseStatus:
                 details.releaseStatus ?? _previewRelatedItem!.releaseStatus,
@@ -1460,7 +1572,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     }
   }
 
-  Future<void> _addRelatedToLibrary(RelatedEntry rel, MediaStatus status) async {
+  Future<void> _addRelatedToLibrary(
+    RelatedEntry rel,
+    MediaStatus status,
+  ) async {
     if (mounted) setState(() => _previewAddingBusy = true);
     try {
       // Ensure we have full details (including Kitsu ratings and exact release
@@ -1468,7 +1583,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       RelatedEntry itemDetails = rel;
       List<ExternalEpisode>? fetchedEpisodes;
       try {
-        final fetched = await ref.read(apiClientProvider).getExternalDetails(
+        final fetched = await ref
+            .read(apiClientProvider)
+            .getExternalDetails(
               rel.type,
               rel.id,
               rel.title,
@@ -1492,12 +1609,14 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
             score: fetched.rating ?? rel.score,
             ratings: fetched.ratings != null
                 ? fetched.ratings!
-                    .map((r) => RatingBadge(
+                      .map(
+                        (r) => RatingBadge(
                           source: r.source,
                           score: r.rating,
                           queried: true,
-                        ))
-                    .toList()
+                        ),
+                      )
+                      .toList()
                 : rel.ratings,
             description: fetched.description ?? rel.description,
             trailerVideoId: rel.trailerVideoId,
@@ -1522,12 +1641,17 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       String? franchiseName = media?.franchiseName;
       String? franchiseId = media?.franchiseId;
       MediaDetail? updatedMedia;
-      if (media != null && franchiseId == null && (franchiseName == null || franchiseName.isEmpty)) {
+      if (media != null &&
+          franchiseId == null &&
+          (franchiseName == null || franchiseName.isEmpty)) {
         franchiseName = media.title;
         try {
           final patched = await ref
               .read(apiClientProvider)
-              .updateMedia(media.id, UpdateMediaPayload(franchiseName: media.title));
+              .updateMedia(
+                media.id,
+                UpdateMediaPayload(franchiseName: media.title),
+              );
           updatedMedia = patched;
         } catch (_) {}
       }
@@ -1536,17 +1660,20 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       final isMovie = format == 'MOVIE';
       final isManga =
           itemDetails.type == 'manga' ||
-              format == 'MANGA' ||
-              format == 'NOVEL' ||
-              format == 'ONE_SHOT';
+          format == 'MANGA' ||
+          format == 'NOVEL' ||
+          format == 'ONE_SHOT';
 
-      final ratingsJson = (itemDetails.ratings != null &&
-              itemDetails.ratings!.isNotEmpty)
-          ? jsonEncode(itemDetails.ratings!
-              .map((r) => {'source': r.source, 'rating': r.score})
-              .toList())
+      final ratingsJson =
+          (itemDetails.ratings != null && itemDetails.ratings!.isNotEmpty)
+          ? jsonEncode(
+              itemDetails.ratings!
+                  .map((r) => {'source': r.source, 'rating': r.score})
+                  .toList(),
+            )
           : null;
-      final releaseDate = itemDetails.releaseDate ??
+      final releaseDate =
+          itemDetails.releaseDate ??
           (itemDetails.year != null ? '${itemDetails.year}-01-01' : null);
       final endDate = itemDetails.endDate;
 
@@ -1580,13 +1707,16 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
       final MediaDetail created;
       if (isMovie) {
-        created = await ref.read(apiClientProvider).createMedia(
+        created = await ref
+            .read(apiClientProvider)
+            .createMedia(
               CreateMoviePayload(
                 durationMinutes: itemDetails.duration,
                 director: null,
                 isAnime: true,
                 studio: itemDetails.studio,
-                romajiTitle: itemDetails.romajiTitle ?? itemDetails.originalTitle,
+                romajiTitle:
+                    itemDetails.romajiTitle ?? itemDetails.originalTitle,
                 title: base.title,
                 status: base.status,
                 altTitles: base.altTitles,
@@ -1614,10 +1744,13 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
               ),
             );
       } else if (isManga) {
-        created = await ref.read(apiClientProvider).createMedia(
+        created = await ref
+            .read(apiClientProvider)
+            .createMedia(
               CreateMangaPayload(
                 author: itemDetails.author,
-                romajiTitle: itemDetails.romajiTitle ?? itemDetails.originalTitle,
+                romajiTitle:
+                    itemDetails.romajiTitle ?? itemDetails.originalTitle,
                 totalVolumes: itemDetails.volumes,
                 totalChapters: itemDetails.chapters,
                 currentVolume: null,
@@ -1649,11 +1782,14 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
               ),
             );
       } else {
-        created = await ref.read(apiClientProvider).createMedia(
+        created = await ref
+            .read(apiClientProvider)
+            .createMedia(
               CreateTvShowPayload(
                 isAnime: true,
                 studio: itemDetails.studio,
-                romajiTitle: itemDetails.romajiTitle ?? itemDetails.originalTitle,
+                romajiTitle:
+                    itemDetails.romajiTitle ?? itemDetails.originalTitle,
                 network: null,
                 durationMinutes: itemDetails.duration,
                 episodeDurationMinutes: itemDetails.duration,
@@ -1662,7 +1798,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
                     seasonNumber: 1,
                     title: _t.progress.seasonN(n: 1),
                     coverUrl: null,
-                    totalEpisodes: itemDetails.episodes ??
+                    totalEpisodes:
+                        itemDetails.episodes ??
                         (fetchedEpisodes?.isNotEmpty == true
                             ? fetchedEpisodes!.length
                             : 12),
@@ -1670,11 +1807,15 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
                     score: null,
                     notes: null,
                     airDate: releaseDate,
-                    episodesData: (fetchedEpisodes != null &&
-                            fetchedEpisodes.isNotEmpty)
+                    episodesData:
+                        (fetchedEpisodes != null && fetchedEpisodes.isNotEmpty)
                         ? jsonEncode([
                             for (final e in fetchedEpisodes)
-                              {'number': e.number, 'title': e.title, 'airDate': e.airDate},
+                              {
+                                'number': e.number,
+                                'title': e.title,
+                                'airDate': e.airDate,
+                              },
                           ])
                         : null,
                   ),
@@ -1906,20 +2047,22 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       if (s.id == step.seasonId) {
         season = s;
         previousEpisode = s.currentEpisode;
-        updatedSeasons.add(TvSeason(
-          id: s.id,
-          seasonNumber: s.seasonNumber,
-          title: s.title,
-          coverUrl: s.coverUrl,
-          currentEpisode: step.currentEpisode,
-          totalEpisodes: s.totalEpisodes,
-          status: s.status,
-          score: s.score,
-          notes: s.notes,
-          airDate: s.airDate,
-          episodesData: s.episodesData,
-          tvShowId: s.tvShowId,
-        ));
+        updatedSeasons.add(
+          TvSeason(
+            id: s.id,
+            seasonNumber: s.seasonNumber,
+            title: s.title,
+            coverUrl: s.coverUrl,
+            currentEpisode: step.currentEpisode,
+            totalEpisodes: s.totalEpisodes,
+            status: s.status,
+            score: s.score,
+            notes: s.notes,
+            airDate: s.airDate,
+            episodesData: s.episodesData,
+            tvShowId: s.tvShowId,
+          ),
+        );
       } else {
         updatedSeasons.add(s);
       }
@@ -1936,7 +2079,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         target.status != MediaStatus.inProgress) {
       final previousStatus = target.status;
       final flipped = target.copyWithFields(
-          status: MediaStatus.inProgress, seasons: updatedSeasons);
+        status: MediaStatus.inProgress,
+        seasons: updatedSeasons,
+      );
       setState(() => _statusValue = MediaStatus.inProgress);
       notifyAutoInProgress(
         flipped,
@@ -1945,7 +2090,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         t: _t,
         handlers: StatusPromotionHandlers(
           undo: () => _revertSeriesPromotion(
-              flipped, previousStatus, season, previousEpisode),
+            flipped,
+            previousStatus,
+            season,
+            previousEpisode,
+          ),
           keepStatus: () {
             if (mounted) {
               setState(() {
@@ -1968,27 +2117,28 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       if (!mounted) return;
       setState(() {
         _media = target.copyWithFields(
-            status: _statusValue,
-            seasons: [
-              for (final s in updatedSeasons)
-                if (s.id == step.seasonId && season != null)
-                  TvSeason(
-                    id: s.id,
-                    seasonNumber: s.seasonNumber,
-                    title: s.title,
-                    coverUrl: s.coverUrl,
-                    currentEpisode: previousEpisode,
-                    totalEpisodes: s.totalEpisodes,
-                    status: s.status,
-                    score: s.score,
-                    notes: s.notes,
-                    airDate: s.airDate,
-                    episodesData: s.episodesData,
-                    tvShowId: s.tvShowId,
-                  )
-                else
-                  s,
-            ]);
+          status: _statusValue,
+          seasons: [
+            for (final s in updatedSeasons)
+              if (s.id == step.seasonId && season != null)
+                TvSeason(
+                  id: s.id,
+                  seasonNumber: s.seasonNumber,
+                  title: s.title,
+                  coverUrl: s.coverUrl,
+                  currentEpisode: previousEpisode,
+                  totalEpisodes: s.totalEpisodes,
+                  status: s.status,
+                  score: s.score,
+                  notes: s.notes,
+                  airDate: s.airDate,
+                  episodesData: s.episodesData,
+                  tvShowId: s.tvShowId,
+                )
+              else
+                s,
+          ],
+        );
       });
       writeCardProgress(target, previousTotal);
       clearOptimisticProgress(_container, target.id);
@@ -2029,7 +2179,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     clearOptimisticProgress(_container, target.id);
     unawaited(() async {
       try {
-        final zero = _absoluteSeasonTarget(target.seasons ?? const <TvSeason>[], 0);
+        final zero = _absoluteSeasonTarget(
+          target.seasons ?? const <TvSeason>[],
+          0,
+        );
         if (zero != null) {
           await ref
               .read(apiClientProvider)
@@ -2038,10 +2191,12 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         if (mounted) widget.onUpdate();
       } catch (_) {}
     }());
-    unawaited(ref
-        .read(apiClientProvider)
-        .updateStatus(target.id, previousStatus)
-        .catchError((Object _) {}));
+    unawaited(
+      ref
+          .read(apiClientProvider)
+          .updateStatus(target.id, previousStatus)
+          .catchError((Object _) {}),
+    );
   }
 
   void _stepOverview(int delta) {
@@ -2054,8 +2209,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
   /// Absolute per-season write used by the episodes tab.
   Future<void> _setSeasonProgressOf(String seasonId, int number) async {
-    final target =
-        _seasonViews.where((view) => view.season.id == seasonId).toList();
+    final target = _seasonViews
+        .where((view) => view.season.id == seasonId)
+        .toList();
     if (target.isEmpty) return;
     await _setEpisodeProgress(target.first.season, number);
   }
@@ -2066,7 +2222,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     if (target == null) return;
     final pending = <({TvSeason season, int previous})>[];
     for (final season in _seasons) {
-      if (season.totalEpisodes > 0 && season.currentEpisode < season.totalEpisodes) {
+      if (season.totalEpisodes > 0 &&
+          season.currentEpisode < season.totalEpisodes) {
         pending.add((season: season, previous: season.currentEpisode));
       }
     }
@@ -2089,7 +2246,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       });
     }
     _container.read(mediaDetailCacheProvider).set(target.id, optimisticMedia);
-    applyOptimisticProgress(_container, target.id, _seriesEpisodesOf(optimisticSeasons).total);
+    applyOptimisticProgress(
+      _container,
+      target.id,
+      _seriesEpisodesOf(optimisticSeasons).total,
+    );
     try {
       final api = ref.read(apiClientProvider);
       if (pendingCount == 1) {
@@ -2189,8 +2350,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     final target = _media;
     if (target == null || !_isSeriesOverview) return;
     final max = _seriesEpisodes.total;
-    final desired =
-        max > 0 ? val.clamp(0, max) : (val < 0 ? 0 : val);
+    final desired = max > 0 ? val.clamp(0, max) : (val < 0 ? 0 : val);
     if (_seriesBaseline == null) {
       if (desired == _seriesEpisodes.current) return;
       _seriesBaseline = _seriesEpisodes.current;
@@ -2207,15 +2367,22 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       }
       final fill = remaining < total ? remaining : total;
       remaining -= fill;
-      optimisticSeasons.add(fill != season.currentEpisode
-          ? _seasonWithEpisode(season, fill)
-          : season);
+      optimisticSeasons.add(
+        fill != season.currentEpisode
+            ? _seasonWithEpisode(season, fill)
+            : season,
+      );
     }
     if (mounted) {
-      setState(() => _media = target.copyWithFields(seasons: optimisticSeasons));
+      setState(
+        () => _media = target.copyWithFields(seasons: optimisticSeasons),
+      );
     }
     applyOptimisticProgress(
-        _container, target.id, desired - (remaining > 0 ? remaining : 0));
+      _container,
+      target.id,
+      desired - (remaining > 0 ? remaining : 0),
+    );
 
     _seriesPendingValue = desired;
     if (_seriesCommitBusy) return;
@@ -2268,17 +2435,16 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
   /// Season write that puts the series at exactly `value` watched episodes.
   ({String seasonId, int currentEpisode})? _absoluteSeasonTarget(
-      List<TvSeason> list, int value) {
+    List<TvSeason> list,
+    int value,
+  ) {
     if (list.isEmpty) return null;
     var cumulative = 0;
     for (final season in list) {
       final total = season.totalEpisodes;
       if (total <= 0 || value <= cumulative + total) {
         final ep = value - cumulative;
-        return (
-          seasonId: season.id,
-          currentEpisode: ep > 0 ? ep : 0,
-        );
+        return (seasonId: season.id, currentEpisode: ep > 0 ? ep : 0);
       }
       cumulative += total;
     }
@@ -2325,8 +2491,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     if (_related.isNotEmpty || _relatedLoading || _relatedError != null) return;
     _autoRelatedAttemptedId = media.id;
     final currentMedia = media;
-    final list =
-        await availableRelationSources(ref.read(apiClientProvider), currentMedia);
+    final list = await availableRelationSources(
+      ref.read(apiClientProvider),
+      currentMedia,
+    );
     if (!mounted) return;
     if (_activeSubTab != SubTab.related ||
         _media == null ||
@@ -2370,19 +2538,19 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   }
 
   TvSeason _seasonWithEpisode(TvSeason s, int episode) => TvSeason(
-        id: s.id,
-        seasonNumber: s.seasonNumber,
-        title: s.title,
-        coverUrl: s.coverUrl,
-        currentEpisode: episode,
-        totalEpisodes: s.totalEpisodes,
-        status: s.status,
-        score: s.score,
-        notes: s.notes,
-        airDate: s.airDate,
-        episodesData: s.episodesData,
-        tvShowId: s.tvShowId,
-      );
+    id: s.id,
+    seasonNumber: s.seasonNumber,
+    title: s.title,
+    coverUrl: s.coverUrl,
+    currentEpisode: episode,
+    totalEpisodes: s.totalEpisodes,
+    status: s.status,
+    score: s.score,
+    notes: s.notes,
+    airDate: s.airDate,
+    episodesData: s.episodesData,
+    tvShowId: s.tvShowId,
+  );
 
   // Status, rating, watched date and platform updates.
 
@@ -2396,18 +2564,25 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     final previousPendingSnapshot = _pendingSnapshot;
     final leavesCompleted =
         previous == MediaStatus.completed && value != MediaStatus.completed;
-    final progressBeforeReset = leavesCompleted ? readCardProgress(target) : null;
+    final progressBeforeReset = leavesCompleted
+        ? readCardProgress(target)
+        : null;
 
     var nextMedia = target.copyWithFields(status: value);
     if (value != MediaStatus.dropped) {
-      nextMedia = _clearFields(nextMedia, const ['dropReason', 'dropNotes'], const {});
+      nextMedia = _clearFields(nextMedia, const [
+        'dropReason',
+        'dropNotes',
+      ], const {});
     }
     if (leavesCompleted) {
       nextMedia = writeCardProgress(nextMedia, 0) as MediaDetail;
       if (nextMedia.seasons != null && nextMedia.seasons!.isNotEmpty) {
-        nextMedia = nextMedia.copyWithFields(seasons: [
-          for (final s in nextMedia.seasons!) _seasonWithEpisode(s, 0),
-        ]);
+        nextMedia = nextMedia.copyWithFields(
+          seasons: [
+            for (final s in nextMedia.seasons!) _seasonWithEpisode(s, 0),
+          ],
+        );
       }
       updateCachedDetailProgressRef(_container, target.id, 0);
     }
@@ -2436,27 +2611,39 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         ),
       );
       if (value == MediaStatus.dropped) {
-        ref.read(dropPromptStateProvider.notifier).open(DropPromptTarget(
-              id: nextMedia.id,
-              title: nextMedia.title,
-              type: nextMedia.type.wire,
-              isAnime: nextMedia.isAnime,
-              dropReason: nextMedia.dropReason,
-              dropNotes: nextMedia.dropNotes,
-              onSaved: (reason, notes) {
-                final updated = _media!.copyWithFields(
-                    dropReason: reason, dropNotes: notes);
-                _container.read(mediaDetailCacheProvider).set(updated.id, updated);
-                setState(() => _media = updated);
-                widget.onUpdate();
-              },
-            ));
+        ref
+            .read(dropPromptStateProvider.notifier)
+            .open(
+              DropPromptTarget(
+                id: nextMedia.id,
+                title: nextMedia.title,
+                type: nextMedia.type.wire,
+                isAnime: nextMedia.isAnime,
+                dropReason: nextMedia.dropReason,
+                dropNotes: nextMedia.dropNotes,
+                onSaved: (reason, notes) {
+                  final updated = _media!.copyWithFields(
+                    dropReason: reason,
+                    dropNotes: notes,
+                  );
+                  _container
+                      .read(mediaDetailCacheProvider)
+                      .set(updated.id, updated);
+                  setState(() => _media = updated);
+                  widget.onUpdate();
+                },
+              ),
+            );
       }
       widget.onUpdate();
     } catch (error) {
       _container.read(mediaDetailCacheProvider).set(target.id, target);
       if (progressBeforeReset != null) {
-        updateCachedDetailProgressRef(_container, target.id, progressBeforeReset);
+        updateCachedDetailProgressRef(
+          _container,
+          target.id,
+          progressBeforeReset,
+        );
       }
       if (mounted) {
         setState(() {
@@ -2502,7 +2689,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     });
 
     try {
-      await ref.read(apiClientProvider).updateMedia(
+      await ref
+          .read(apiClientProvider)
+          .updateMedia(
             target.id,
             UpdateMediaPayload(score: next, clearScore: next == null),
           );
@@ -2538,7 +2727,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   }
 
   /// Round-trip through JSON to clear nullable fields.
-  MediaDetail _clearFields(MediaDetail m, List<String> keys, Map<String, Object?> set) {
+  MediaDetail _clearFields(
+    MediaDetail m,
+    List<String> keys,
+    Map<String, Object?> set,
+  ) {
     final json = m.toJson();
     for (final k in keys) {
       json[k] = null;
@@ -2557,7 +2750,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       if (_container.read(apiClientProvider) != api) return null;
       return api.updateMedia(mediaId, payload);
     });
-    _recordWrite = next.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    _recordWrite = next.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
     return next;
   }
 
@@ -2566,8 +2762,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     if (target == null || _ratingBusy) return;
 
     final previousScore = _scoreValue;
-    final optimistic =
-        _clearFields(target, const ['score', 'detailedScoreJson'], const {});
+    final optimistic = _clearFields(target, const [
+      'score',
+      'detailedScoreJson',
+    ], const {});
     _container.read(mediaDetailCacheProvider).set(target.id, optimistic);
 
     setState(() {
@@ -2578,7 +2776,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     });
 
     try {
-      await ref.read(apiClientProvider).updateMedia(
+      await ref
+          .read(apiClientProvider)
+          .updateMedia(
             target.id,
             UpdateMediaPayload(
               score: null,
@@ -2623,11 +2823,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
     final previousScore = _scoreValue;
     final optimistic = detailedJson == null
-        ? _clearFields(
-            target,
-            const ['detailedScoreJson'],
-            newScore != null ? <String, Object?>{'score': newScore} : const {},
-          )
+        ? _clearFields(target, const [
+            'detailedScoreJson',
+          ], newScore != null ? <String, Object?>{'score': newScore} : const {})
         : target.copyWithFields(
             detailedScoreJson: detailedJson,
             score: newScore ?? target.score,
@@ -2655,8 +2853,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
           title: (newScore != null && newScore != 0)
               ? '$newScore ★'
               : _t.detail.notesSaved,
-          description:
-              (newScore != null && newScore != 0) ? _t.toast.descUpdated : _t.toast.descSaved,
+          description: (newScore != null && newScore != 0)
+              ? _t.toast.descUpdated
+              : _t.toast.descSaved,
         ),
       );
       widget.onUpdate();
@@ -2684,7 +2883,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
   void _retry() {
     // Retry against the server rather than reusing the failed cache entry.
-    unawaited(_load(widget.mediaId, ++_requestSequence, true, forceRefresh: true));
+    unawaited(
+      _load(widget.mediaId, ++_requestSequence, true, forceRefresh: true),
+    );
   }
 
   void _startEdit() {
@@ -2712,11 +2913,13 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
     // Navigate back immediately so deletion feels instant; notify on error if it fails.
     widget.onBack();
-    toasts.show(ToastOptions(
-      title: deletedTitle,
-      description: deletedDesc,
-      type: ToastType.warning,
-    ));
+    toasts.show(
+      ToastOptions(
+        title: deletedTitle,
+        description: deletedDesc,
+        type: ToastType.warning,
+      ),
+    );
 
     try {
       await widget.onDelete(target.id);
@@ -2727,11 +2930,13 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
           _deleteBusy = false;
         });
       }
-      toasts.show(ToastOptions(
-        title: failedTitle,
-        description: errorMessage(error, locale),
-        type: ToastType.error,
-      ));
+      toasts.show(
+        ToastOptions(
+          title: failedTitle,
+          description: errorMessage(error, locale),
+          type: ToastType.error,
+        ),
+      );
     }
   }
 
@@ -2764,7 +2969,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         setState(() {
           _statusValue = MediaStatus.inProgress;
           _media = owner.copyWithFields(
-              status: MediaStatus.inProgress, seasons: updatedSeasons);
+            status: MediaStatus.inProgress,
+            seasons: updatedSeasons,
+          );
         });
       }
       applyOptimisticProgress(_container, owner.id, seriesTotalAfter);
@@ -2778,10 +2985,12 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       if (!mounted) return;
       setState(() {
         _episodeBusy = '';
-        _media = owner?.copyWithFields(seasons: [
-          for (final s in updatedSeasons)
-            if (s.id == target.id) _seasonWithEpisode(s, current) else s,
-        ]);
+        _media = owner?.copyWithFields(
+          seasons: [
+            for (final s in updatedSeasons)
+              if (s.id == target.id) _seasonWithEpisode(s, current) else s,
+          ],
+        );
       });
       if (owner != null) clearOptimisticProgress(_container, owner.id);
       widget.onUpdate();
@@ -2800,15 +3009,18 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   }
 
   Future<void> _toggleEpisodeOf(String seasonId, int number) async {
-    final views = _seasonViews.where((view) => view.season.id == seasonId).toList();
+    final views = _seasonViews
+        .where((view) => view.season.id == seasonId)
+        .toList();
     if (views.isEmpty) return;
     await _setEpisodeProgress(views.first.season, number);
   }
 
   /// The banner's main action: marks the series-wide next episode as watched.
   Future<void> _watchNextUp(NextUp target) async {
-    final views =
-        _seasonViews.where((view) => view.season.id == target.seasonId).toList();
+    final views = _seasonViews
+        .where((view) => view.season.id == target.seasonId)
+        .toList();
     if (views.isEmpty) return;
     await _setEpisodeProgress(views.first.season, target.episodeNumber);
   }
@@ -2816,8 +3028,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   /// The season-header toggle is two-way: an unfinished season jumps to 100%
   /// (status Completed), a finished one rolls back to 0.
   Future<void> _toggleSeasonCompleteOf(String seasonId) async {
-    final views =
-        _seasonViews.where((view) => view.season.id == seasonId).toList();
+    final views = _seasonViews
+        .where((view) => view.season.id == seasonId)
+        .toList();
     if (views.isEmpty) return;
     final target = views.first.season;
     final total = target.totalEpisodes;
@@ -2842,7 +3055,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     }
     if (owner != null) {
       applyOptimisticProgress(
-          _container, owner.id, seriesTotalBefore + (nextVal - previous));
+        _container,
+        owner.id,
+        seriesTotalBefore + (nextVal - previous),
+      );
     }
 
     try {
@@ -2864,10 +3080,12 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       if (!mounted) return;
       setState(() {
         _episodeBusy = '';
-        _media = owner?.copyWithFields(seasons: [
-          for (final s in updatedSeasons)
-            if (s.id == target.id) _seasonWithEpisode(s, previous) else s,
-        ]);
+        _media = owner?.copyWithFields(
+          seasons: [
+            for (final s in updatedSeasons)
+              if (s.id == target.id) _seasonWithEpisode(s, previous) else s,
+          ],
+        );
       });
       if (owner != null) clearOptimisticProgress(_container, owner.id);
       widget.onUpdate();
@@ -2898,8 +3116,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       _refreshError = null;
     });
     try {
-      final updated =
-          await ref.read(apiClientProvider).refreshMetadata(target.id, fillMissing: fillMissing);
+      final updated = await ref
+          .read(apiClientProvider)
+          .refreshMetadata(target.id, fillMissing: fillMissing);
       ref.read(jobsClientProvider.notifier).startActivePolling();
       setState(() {
         _media = updated;
@@ -3006,14 +3225,19 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     final value = _watchedOnInput.trim();
     final cache = _container.read(mediaDetailCacheProvider);
     final optimistic = _clearFields(
-        target, ['watchedOn'], {'watchedOn': value.isEmpty ? null : value});
+      target,
+      ['watchedOn'],
+      {'watchedOn': value.isEmpty ? null : value},
+    );
     cache.set(target.id, optimistic);
     setState(() {
       _media = optimistic;
       _watchedOnDirty = false;
     });
     try {
-      await ref.read(apiClientProvider).updateMedia(
+      await ref
+          .read(apiClientProvider)
+          .updateMedia(
             target.id,
             UpdateMediaPayload(
               watchedOn: value.isEmpty ? null : value,
@@ -3056,8 +3280,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     final target = _media;
     if (target == null) return;
     final cache = _container.read(mediaDetailCacheProvider);
-    final optimistic = _clearFields(target, ['userPlatform'],
-        {'userPlatform': val.isEmpty ? null : val});
+    final optimistic = _clearFields(
+      target,
+      ['userPlatform'],
+      {'userPlatform': val.isEmpty ? null : val},
+    );
     cache.set(target.id, optimistic);
     setState(() {
       _media = optimistic;
@@ -3065,7 +3292,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     try {
       // A null UserPlatform means "not supplied" to the server, so clearing
       // needs the explicit flag.
-      await ref.read(apiClientProvider).updateMedia(
+      await ref
+          .read(apiClientProvider)
+          .updateMedia(
             target.id,
             UpdateMediaPayload(
               userPlatform: val.isEmpty ? null : val,
@@ -3299,7 +3528,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     try {
       await ref
           .read(apiClientProvider)
-          .updateMedia(media.id, UpdateMediaPayload(unlockedAchievements: jsonStr));
+          .updateMedia(
+            media.id,
+            UpdateMediaPayload(unlockedAchievements: jsonStr),
+          );
     } catch (err) {
       final cached = cache.peek(media.id);
       if (cached != null && cached.unlockedAchievements == jsonStr) {
@@ -3431,8 +3663,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   }
 
   /// Series-wide counters.
-  ({int current, int total}) get _seriesEpisodes =>
-      _seriesEpisodesOf(_seasons);
+  ({int current, int total}) get _seriesEpisodes => _seriesEpisodesOf(_seasons);
 
   ({int current, int total}) _seriesEpisodesOf(List<TvSeason> seasons) {
     var current = 0;
@@ -3446,9 +3677,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
   double get _seriesProgressPercent {
     final eps = _seriesEpisodes;
-    return eps.total > 0
-        ? (eps.current / eps.total).clamp(0, 1) * 100
-        : 0.0;
+    return eps.total > 0 ? (eps.current / eps.total).clamp(0, 1) * 100 : 0.0;
   }
 
   /// A show's overview card uses the season totals already on screen.
@@ -3498,8 +3727,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   bool get _allAchievementsUnlocked {
     if (_gameAchievements.isEmpty) return false;
     final names = _unlockedAchievementNames;
-    return _gameAchievements
-        .every((ach) => names.containsKey(ach.name.toLowerCase().trim()));
+    return _gameAchievements.every(
+      (ach) => names.containsKey(ach.name.toLowerCase().trim()),
+    );
   }
 
   /// The source reported more achievements than we received (page cap).
@@ -3522,23 +3752,25 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
             final score = r['score'] is num
                 ? (r['score'] as num).toDouble()
                 : r['Score'] is num
-                    ? (r['Score'] as num).toDouble()
-                    : r['rating'] is num
-                        ? (r['rating'] as num).toDouble()
-                        : r['Rating'] is num
-                            ? (r['Rating'] as num).toDouble()
-                            : null;
-            ratings.add(RawRating(
-              source: ((r['source'] ?? r['Source']) as String? ?? '').trim(),
-              rating: score,
-              votes: r['votes'] is num
-                  ? (r['votes'] as num).toInt()
-                  : r['Votes'] is num
-                      ? (r['Votes'] as num).toInt()
-                      : null,
-              // Present in the stored JSON means the source answered.
-              queried: true,
-            ));
+                ? (r['Score'] as num).toDouble()
+                : r['rating'] is num
+                ? (r['rating'] as num).toDouble()
+                : r['Rating'] is num
+                ? (r['Rating'] as num).toDouble()
+                : null;
+            ratings.add(
+              RawRating(
+                source: ((r['source'] ?? r['Source']) as String? ?? '').trim(),
+                rating: score,
+                votes: r['votes'] is num
+                    ? (r['votes'] as num).toInt()
+                    : r['Votes'] is num
+                    ? (r['Votes'] as num).toInt()
+                    : null,
+                // Present in the stored JSON means the source answered.
+                queried: true,
+              ),
+            );
           }
         }
       } catch (_) {}
@@ -3564,10 +3796,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       final candidateIsUmbrella = key == 'sociallib';
       final better =
           (existingIsUmbrella && !candidateIsUmbrella) ||
-                  ((existing.rating == null || existing.rating == 0) &&
-                      r.rating != null && r.rating != 0)
-              ? r
-              : existing;
+              ((existing.rating == null || existing.rating == 0) &&
+                  r.rating != null &&
+                  r.rating != 0)
+          ? r
+          : existing;
       byFamily[family] = better;
     }
     ratings = byFamily.values.toList();
@@ -3588,8 +3821,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         if (parsed is List) {
           for (final s in parsed) {
             if (s is Map<String, Object?>) {
-              final name =
-                  (s['source'] ?? s['Source'])?.toString();
+              final name = (s['source'] ?? s['Source'])?.toString();
               if (name != null && name.isNotEmpty) linkedSourceNames.add(name);
             }
           }
@@ -3597,20 +3829,22 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       } catch (_) {}
     }
 
-    return buildRatingBadges(RatingBadgeInput(
-      ratings: ratings,
-      fallback: (media.externalRating ?? 0) > 0
-          ? FallbackRating(
-              source: dataSource(media),
-              score: media.externalRating!,
-              votes: media.externalRatingVotes,
-            )
-          : null,
-      category: cat,
-      availableSources: _availableSources,
-      fallbackSources: kCategoryExpectedSources[cat] ?? const <String>[],
-      linkedSources: linkedSourceNames,
-    ));
+    return buildRatingBadges(
+      RatingBadgeInput(
+        ratings: ratings,
+        fallback: (media.externalRating ?? 0) > 0
+            ? FallbackRating(
+                source: dataSource(media),
+                score: media.externalRating!,
+                votes: media.externalRatingVotes,
+              )
+            : null,
+        category: cat,
+        availableSources: _availableSources,
+        fallbackSources: kCategoryExpectedSources[cat] ?? const <String>[],
+        linkedSources: linkedSourceNames,
+      ),
+    );
   }
 
   List<RatingBadge> get _previewRelatedBadges {
@@ -3618,18 +3852,18 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     if (item == null) return const <RatingBadge>[];
 
     final ratings = (item.ratings ?? const <RatingBadge>[])
-        .map((r) => RawRating(
-              source: r.source,
-              rating: r.score,
-              queried: r.queried,
-            ))
+        .map(
+          (r) =>
+              RawRating(source: r.source, rating: r.score, queried: r.queried),
+        )
         .toList();
 
     // A single top-level score still deserves a badge when the source reported
     // no list.
     final fallback = (item.score ?? 0) != 0 && item.score != null
         ? FallbackRating(
-            source: item.externalSource ??
+            source:
+                item.externalSource ??
                 (item.type == 'manga' || item.type == 'anime'
                     ? 'AniList'
                     : 'TMDB'),
@@ -3637,14 +3871,16 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
           )
         : null;
 
-    return buildRatingBadges(RatingBadgeInput(
-      ratings: ratings,
-      fallback: fallback,
-      category: item.type,
-      availableSources: _availableSources,
-      fallbackSources:
-          kCategoryExpectedSources[item.type] ?? const ['AniList'],
-    ));
+    return buildRatingBadges(
+      RatingBadgeInput(
+        ratings: ratings,
+        fallback: fallback,
+        category: item.type,
+        availableSources: _availableSources,
+        fallbackSources:
+            kCategoryExpectedSources[item.type] ?? const ['AniList'],
+      ),
+    );
   }
 
   List<RelationGroup> get _relatedGroups {
@@ -3665,8 +3901,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         spinoffs.add(item);
       } else if (raw == 'ADAPTATION' ||
           item.type == 'manga' ||
-          ['MANGA', 'NOVEL', 'ONE_SHOT']
-              .contains((item.format ?? '').toUpperCase())) {
+          [
+            'MANGA',
+            'NOVEL',
+            'ONE_SHOT',
+          ].contains((item.format ?? '').toUpperCase())) {
         adaptations.add(item);
       } else {
         others.add(item);
@@ -3675,22 +3914,36 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
     final groups = <RelationGroup>[];
     if (main.isNotEmpty) {
-      groups.add(RelationGroup(
-          id: 'main', title: _t.detail.groupMain, items: main));
+      groups.add(
+        RelationGroup(id: 'main', title: _t.detail.groupMain, items: main),
+      );
     }
     if (spinoffs.isNotEmpty) {
-      groups.add(RelationGroup(
-          id: 'spinoffs', title: _t.detail.groupSpinoffs, items: spinoffs));
+      groups.add(
+        RelationGroup(
+          id: 'spinoffs',
+          title: _t.detail.groupSpinoffs,
+          items: spinoffs,
+        ),
+      );
     }
     if (adaptations.isNotEmpty) {
-      groups.add(RelationGroup(
+      groups.add(
+        RelationGroup(
           id: 'adaptations',
           title: _t.detail.groupAdaptations,
-          items: adaptations));
+          items: adaptations,
+        ),
+      );
     }
     if (others.isNotEmpty) {
-      groups.add(RelationGroup(
-          id: 'others', title: _t.detail.groupOthers, items: others));
+      groups.add(
+        RelationGroup(
+          id: 'others',
+          title: _t.detail.groupOthers,
+          items: others,
+        ),
+      );
     }
 
     return groups;
@@ -3713,17 +3966,19 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
     final items = <TimelineEntry>[
       current,
-      ..._related.map((r) => TimelineEntry(
-            id: r.id,
-            title: r.title,
-            coverUrl: r.coverUrl,
-            year: r.year,
-            formatDisplay: formatMediaDisplayType(r.type, r.format, _t),
-            relationType: r.relationType ?? _t.detail.relations.other,
-            isCurrent: false,
-            localItem: r.localItem,
-            rawItem: r,
-          )),
+      ..._related.map(
+        (r) => TimelineEntry(
+          id: r.id,
+          title: r.title,
+          coverUrl: r.coverUrl,
+          year: r.year,
+          formatDisplay: formatMediaDisplayType(r.type, r.format, _t),
+          relationType: r.relationType ?? _t.detail.relations.other,
+          isCurrent: false,
+          localItem: r.localItem,
+          rawItem: r,
+        ),
+      ),
     ];
 
     // Entries with a known year sort by it; the rest keep their order at the
@@ -3769,19 +4024,24 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         final settledChanged =
             previous != null && next.settledVersion != previous.settledVersion;
         final progressChanged =
-            previous != null && next.progressVersion != previous.progressVersion;
+            previous != null &&
+            next.progressVersion != previous.progressVersion;
         if ((settledChanged || progressChanged) &&
             _media?.syncStatus == SyncStatus.syncing) {
           ref.read(mediaDetailCacheProvider).invalidate(mediaId);
           PaintingBinding.instance.imageCache.clear();
-          unawaited(_refreshMediaDetail(_container, mediaId).then((loaded) {
-            if (loaded.id != mediaId || !mounted) return;
-            setState(() {
-              _media = loaded;
-              _syncFrom(loaded);
-            });
-            widget.onUpdate();
-          }).catchError((Object _) {}));
+          unawaited(
+            _refreshMediaDetail(_container, mediaId)
+                .then((loaded) {
+                  if (loaded.id != mediaId || !mounted) return;
+                  setState(() {
+                    _media = loaded;
+                    _syncFrom(loaded);
+                  });
+                  widget.onUpdate();
+                })
+                .catchError((Object _) {}),
+          );
         }
         return;
       }
@@ -3799,13 +4059,15 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
             type: ToastType.error,
           ),
         );
-        unawaited(_refreshMediaDetail(_container, mediaId).then((loaded) {
-          if (loaded.id != mediaId || !mounted) return;
-          setState(() {
-            _media = loaded;
-            _syncFrom(loaded);
-          });
-        }));
+        unawaited(
+          _refreshMediaDetail(_container, mediaId).then((loaded) {
+            if (loaded.id != mediaId || !mounted) return;
+            setState(() {
+              _media = loaded;
+              _syncFrom(loaded);
+            });
+          }),
+        );
         return;
       }
       if (job.status != JobStatus.completed) return;
@@ -3813,21 +4075,25 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
       _settledJobId = job.jobId;
       PaintingBinding.instance.imageCache.clear();
-      unawaited(_refreshMediaDetail(_container, mediaId).then((loaded) async {
-        if (loaded.id != mediaId || !mounted) return;
-        setState(() {
-          _media = loaded;
-          _syncFrom(loaded);
-        });
-        ref.read(mediaDetailCacheProvider).invalidate(loaded.id);
-        _achievementsCache.invalidate(loaded.id);
-        _enrichedMediaIds.remove(loaded.id);
-        if (loaded.type == MediaType.game) {
-          unawaited(_loadGameAchievements(loaded, force: true));
-        }
-        unawaited(_loadRelated(loaded, null));
-        widget.onUpdate();
-      }).catchError((Object _) {}));
+      unawaited(
+        _refreshMediaDetail(_container, mediaId)
+            .then((loaded) async {
+              if (loaded.id != mediaId || !mounted) return;
+              setState(() {
+                _media = loaded;
+                _syncFrom(loaded);
+              });
+              ref.read(mediaDetailCacheProvider).invalidate(loaded.id);
+              _achievementsCache.invalidate(loaded.id);
+              _enrichedMediaIds.remove(loaded.id);
+              if (loaded.type == MediaType.game) {
+                unawaited(_loadGameAchievements(loaded, force: true));
+              }
+              unawaited(_loadRelated(loaded, null));
+              widget.onUpdate();
+            })
+            .catchError((Object _) {}),
+      );
     });
 
     final (sidebar, content) = switch (media) {
@@ -3876,9 +4142,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
                         child: TextButton.icon(
                           onPressed: () => openFranchise(franchiseId),
                           icon: const Icon(LucideIcons.layers, size: 14),
-                          label: Text(t.franchiseNavigation.partOfGroup(
-                            title: franchiseTitle,
-                          )),
+                          label: Text(
+                            t.franchiseNavigation.partOfGroup(
+                              title: franchiseTitle,
+                            ),
+                          ),
                         ),
                       ),
               ],
@@ -4046,9 +4314,11 @@ class _BackRowState extends ConsumerState<_BackRow> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(LucideIcons.arrowLeft,
-                size: 16,
-                color: _hovered ? Colors.white : widget.th.textSecondary),
+            Icon(
+              LucideIcons.arrowLeft,
+              size: 16,
+              color: _hovered ? Colors.white : widget.th.textSecondary,
+            ),
             const SizedBox(width: 6), // gap-1.5
             Text(
               widget.t.detail.backToLibrary.toUpperCase(),
@@ -4125,8 +4395,9 @@ class _ErrorBoxViewState extends ConsumerState<_ErrorBoxView> {
     return Container(
       constraints: const BoxConstraints(minHeight: 288), // min-h-72
       decoration: BoxDecoration(
-        borderRadius:
-            BorderRadius.circular(TsundokuPalette.radiusBox), // rounded-xl
+        borderRadius: BorderRadius.circular(
+          TsundokuPalette.radiusBox,
+        ), // rounded-xl
         color: Colors.white.withAlpha(13),
       ),
       padding: const EdgeInsets.all(24), // p-6
@@ -4137,7 +4408,10 @@ class _ErrorBoxViewState extends ConsumerState<_ErrorBoxView> {
           Text(
             widget.message,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, color: const Color(0xFFFECDD3)), // rose-200
+            style: TextStyle(
+              fontSize: 14,
+              color: const Color(0xFFFECDD3),
+            ), // rose-200
           ),
           if (widget.canRetry) ...[
             const SizedBox(height: 12), // gap-3
@@ -4149,7 +4423,9 @@ class _ErrorBoxViewState extends ConsumerState<_ErrorBoxView> {
                 behavior: HitTestBehavior.opaque,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 8), // px-4 py-2
+                    horizontal: 16,
+                    vertical: 8,
+                  ), // px-4 py-2
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(6), // rounded-md
                     color: _hovered ? widget.th.accentHover : widget.th.accent,
@@ -4157,8 +4433,11 @@ class _ErrorBoxViewState extends ConsumerState<_ErrorBoxView> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(LucideIcons.refreshCw,
-                          size: 15, color: Colors.white),
+                      Icon(
+                        LucideIcons.refreshCw,
+                        size: 15,
+                        color: Colors.white,
+                      ),
                       const SizedBox(width: 8), // gap-2
                       Text(
                         widget.t.common.retry,
@@ -4220,7 +4499,10 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
             ratings: [
               for (final r in st._externalRatings)
                 detail_header.RatingBadge(
-                    source: r.source, score: r.score, votes: r.votes),
+                  source: r.source,
+                  score: r.score,
+                  votes: r.votes,
+                ),
             ],
             synopsisText: st._synopsisText,
             synopsisTranslated: st._isSynopsisTranslated,
@@ -4230,9 +4512,10 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
           ),
           characteristics: DetailCharacteristicsPanel(
             key: ValueKey(media.id),
-            rows: specRows(media, t)
-                .where((row) => row?.label != t.detail.romajiTitle)
-                .toList(),
+            rows: specRows(
+              media,
+              t,
+            ).where((row) => row?.label != t.detail.romajiTitle).toList(),
             genres: media.genres ?? const [],
           ),
         ),
@@ -4240,13 +4523,12 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
         DetailTabs(
           active: st._activeSubTab,
           mediaType: media.type.wire,
-          seasonProgress:
-              st._seriesEpisodes.total > 0
-                  ? (
-                      current: st._seriesEpisodes.current,
-                      total: st._seriesEpisodes.total,
-                    )
-                  : null,
+          seasonProgress: st._seriesEpisodes.total > 0
+              ? (
+                  current: st._seriesEpisodes.current,
+                  total: st._seriesEpisodes.total,
+                )
+              : null,
           relatedCount: st._related.length,
           galleryCount: media.gallery?.length ?? 0,
           onSelect: st._selectSubTab,
@@ -4259,10 +4541,7 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
           switchInCurve: Curves.easeOutCubic, // cubicOut
           layoutBuilder: (currentChild, previousChildren) => Stack(
             alignment: Alignment.topLeft,
-            children: [
-              ...previousChildren,
-              ?currentChild,
-            ],
+            children: [...previousChildren, ?currentChild],
           ),
           transitionBuilder: (child, animation) {
             // Incoming: translateX(28 * direction) + opacity. Outgoing:
@@ -4275,7 +4554,9 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
                   animation: animation,
                   builder: (context, _) => Transform.translate(
                     offset: Offset(
-                        28 * st._tabDirection * (1 - animation.value), 0),
+                      28 * st._tabDirection * (1 - animation.value),
+                      0,
+                    ),
                     child: child,
                   ),
                 ),
@@ -4302,7 +4583,10 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
   }
 
   Widget _buildTabPanel(
-      _MediaDetailViewState st, Translations t, MediaDetail media) {
+    _MediaDetailViewState st,
+    Translations t,
+    MediaDetail media,
+  ) {
     switch (st._activeSubTab) {
       case SubTab.overview:
         final detailCache = ref.read(mediaDetailCacheProvider);
@@ -4338,7 +4622,8 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
           achievements: st._gameAchievements,
           achievementsTotal: st._gameAchievementsTotal,
           achievementsLoading: st._gameAchievementsLoading,
-          achievementsBusy: st._achievementsBusy ||
+          achievementsBusy:
+              st._achievementsBusy ||
               st._achievementsSyncing ||
               st._refreshBusy ||
               st._isEnriching,
@@ -4353,7 +4638,10 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
               media.id,
               UpdateMediaPayload(notes: text),
             );
-            if (saved == null || container.read(apiClientProvider) != originalApi) return false;
+            if (saved == null ||
+                container.read(apiClientProvider) != originalApi) {
+              return false;
+            }
             final current = st.mounted && st._media?.id == media.id
                 ? st._media!
                 : detailCache.peek(media.id) ?? media;
@@ -4391,14 +4679,15 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
               widget.state.widget.onSearch(creatorName);
               return;
             }
-            final type =
-                (record.isAnime ?? false) ? 'anime' : record.type.wire;
-            widget.state.widget.onSearch(SearchModalContext(
-              query: creatorName,
-              type: type,
-              source: record.externalSource,
-              byCreator: true,
-            ));
+            final type = (record.isAnime ?? false) ? 'anime' : record.type.wire;
+            widget.state.widget.onSearch(
+              SearchModalContext(
+                query: creatorName,
+                type: type,
+                source: record.externalSource,
+                byCreator: true,
+              ),
+            );
           },
           onToggleAchievement: st._toggleAchievement,
           onToggleAllAchievements: st._toggleAllAchievements,
@@ -4424,9 +4713,13 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
           timeline: st._timelineEntries,
           onRetry: () {
             if (st._media != null && st._lastRelatedSource != null) {
-              unawaited(st._loadRelated(
-                  st._media!, st._lastRelatedSource!,
-                  forceRefresh: true));
+              unawaited(
+                st._loadRelated(
+                  st._media!,
+                  st._lastRelatedSource!,
+                  forceRefresh: true,
+                ),
+              );
             }
           },
           onSelectViewMode: (mode) =>
@@ -4435,8 +4728,9 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
           onLoadFrom: (source, {force = false}) {
             st.setState(() => st._lastRelatedSource = source);
             if (st._media != null) {
-              unawaited(st._loadRelated(st._media!, source,
-                  forceRefresh: force));
+              unawaited(
+                st._loadRelated(st._media!, source, forceRefresh: force),
+              );
             }
           },
         );
@@ -4469,7 +4763,9 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
           progressError: st._progressError,
           sortOrder: st._episodeSortOrder,
           onToggleSort: () => st.setState(() {
-            st._episodeSortOrder = st._episodeSortOrder == 'asc' ? 'desc' : 'asc';
+            st._episodeSortOrder = st._episodeSortOrder == 'asc'
+                ? 'desc'
+                : 'asc';
           }),
           onToggleSeasonCompleteOf: st._toggleSeasonCompleteOf,
           onToggleEpisodeOf: st._toggleEpisodeOf,

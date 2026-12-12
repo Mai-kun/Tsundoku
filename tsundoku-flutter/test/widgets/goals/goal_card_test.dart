@@ -17,9 +17,7 @@ Future<void> pumpGoalCard(
 }) async {
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [
-        tProvider.overrideWithValue(translationsFor(locale)),
-      ],
+      overrides: [tProvider.overrideWithValue(translationsFor(locale))],
       child: MaterialApp(
         theme: buildTsundokuTheme(),
         home: Material(
@@ -133,11 +131,7 @@ void main() {
       completedItems: [],
     );
 
-    await pumpGoalCard(
-      tester,
-      goal: goal,
-      onDelete: (g) => deletedGoal = g,
-    );
+    await pumpGoalCard(tester, goal: goal, onDelete: (g) => deletedGoal = g);
 
     final deleteFinder = find.byKey(const Key('goal-delete-btn'));
     expect(deleteFinder, findsOneWidget);
@@ -161,16 +155,9 @@ void main() {
       completedItems: [],
     );
 
-    await pumpGoalCard(
-      tester,
-      goal: goal,
-      locale: Locale.en,
-    );
+    await pumpGoalCard(tester, goal: goal, locale: Locale.en);
 
     expect(find.text('Completed'), findsOneWidget);
-    expect(
-      find.text('No titles count toward this goal yet'),
-      findsOneWidget,
-    );
+    expect(find.text('No titles count toward this goal yet'), findsOneWidget);
   });
 }

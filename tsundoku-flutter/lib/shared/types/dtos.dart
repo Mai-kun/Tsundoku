@@ -467,23 +467,55 @@ class SmartListQuery {
     Object? sortOrder = _unchanged,
     Object? limit = _unchanged,
   }) => SmartListQuery(
-    categories: identical(categories, _unchanged) ? this.categories : categories as List<String>?,
-    statuses: identical(statuses, _unchanged) ? this.statuses : statuses as List<int>?,
-    minScore: identical(minScore, _unchanged) ? this.minScore : minScore as int?,
-    maxScore: identical(maxScore, _unchanged) ? this.maxScore : maxScore as int?,
-    onlyUnrated: identical(onlyUnrated, _unchanged) ? this.onlyUnrated : onlyUnrated as bool?,
-    minExternalRating: identical(minExternalRating, _unchanged) ? this.minExternalRating : (minExternalRating as num?)?.toDouble(),
-    genres: identical(genres, _unchanged) ? this.genres : genres as List<String>?,
-    releaseYearFrom: identical(releaseYearFrom, _unchanged) ? this.releaseYearFrom : releaseYearFrom as int?,
-    releaseYearTo: identical(releaseYearTo, _unchanged) ? this.releaseYearTo : releaseYearTo as int?,
-    maxDurationMinutes: identical(maxDurationMinutes, _unchanged) ? this.maxDurationMinutes : maxDurationMinutes as int?,
-    maxEpisodes: identical(maxEpisodes, _unchanged) ? this.maxEpisodes : maxEpisodes as int?,
-    maxPages: identical(maxPages, _unchanged) ? this.maxPages : maxPages as int?,
-    maxChapters: identical(maxChapters, _unchanged) ? this.maxChapters : maxChapters as int?,
-    creatorContains: identical(creatorContains, _unchanged) ? this.creatorContains : creatorContains as String?,
-    releaseStatus: identical(releaseStatus, _unchanged) ? this.releaseStatus : releaseStatus as String?,
+    categories: identical(categories, _unchanged)
+        ? this.categories
+        : categories as List<String>?,
+    statuses: identical(statuses, _unchanged)
+        ? this.statuses
+        : statuses as List<int>?,
+    minScore: identical(minScore, _unchanged)
+        ? this.minScore
+        : minScore as int?,
+    maxScore: identical(maxScore, _unchanged)
+        ? this.maxScore
+        : maxScore as int?,
+    onlyUnrated: identical(onlyUnrated, _unchanged)
+        ? this.onlyUnrated
+        : onlyUnrated as bool?,
+    minExternalRating: identical(minExternalRating, _unchanged)
+        ? this.minExternalRating
+        : (minExternalRating as num?)?.toDouble(),
+    genres: identical(genres, _unchanged)
+        ? this.genres
+        : genres as List<String>?,
+    releaseYearFrom: identical(releaseYearFrom, _unchanged)
+        ? this.releaseYearFrom
+        : releaseYearFrom as int?,
+    releaseYearTo: identical(releaseYearTo, _unchanged)
+        ? this.releaseYearTo
+        : releaseYearTo as int?,
+    maxDurationMinutes: identical(maxDurationMinutes, _unchanged)
+        ? this.maxDurationMinutes
+        : maxDurationMinutes as int?,
+    maxEpisodes: identical(maxEpisodes, _unchanged)
+        ? this.maxEpisodes
+        : maxEpisodes as int?,
+    maxPages: identical(maxPages, _unchanged)
+        ? this.maxPages
+        : maxPages as int?,
+    maxChapters: identical(maxChapters, _unchanged)
+        ? this.maxChapters
+        : maxChapters as int?,
+    creatorContains: identical(creatorContains, _unchanged)
+        ? this.creatorContains
+        : creatorContains as String?,
+    releaseStatus: identical(releaseStatus, _unchanged)
+        ? this.releaseStatus
+        : releaseStatus as String?,
     sortBy: identical(sortBy, _unchanged) ? this.sortBy : sortBy as String?,
-    sortOrder: identical(sortOrder, _unchanged) ? this.sortOrder : sortOrder as String?,
+    sortOrder: identical(sortOrder, _unchanged)
+        ? this.sortOrder
+        : sortOrder as String?,
     limit: identical(limit, _unchanged) ? this.limit : limit as int?,
   );
 
@@ -2394,7 +2426,9 @@ class CalendarDayDto {
     date: json['date'] as String,
     items: (json['items'] as List<Object?>? ?? const [])
         .cast<Map<String, dynamic>>()
-        .where((e) => CalendarEventKind.tryFromWire(e['kind'] as String) != null)
+        .where(
+          (e) => CalendarEventKind.tryFromWire(e['kind'] as String) != null,
+        )
         .map(CalendarItemDto.fromJson)
         .toList(),
   );

@@ -43,5 +43,6 @@ class AppVersionController extends Notifier<String> {
   }
 }
 
-final appVersionProvider =
-    NotifierProvider<AppVersionController, String>(AppVersionController.new);
+final appVersionProvider = NotifierProvider<AppVersionController, String>(
+  AppVersionController.new,
+);

@@ -36,7 +36,8 @@ class Header extends ConsumerWidget {
     final th = TsundokuTheme.of(context);
     final locale = ref.watch(i18nProvider);
     final isOffline = ref.watch(offlineModeProvider).isOffline;
-    final isUpdating = ref.watch(networkActivityLoadingProvider) ||
+    final isUpdating =
+        ref.watch(networkActivityLoadingProvider) ||
         ref.watch(jobsClientProvider).jobs.where(isActiveJob).isNotEmpty;
 
     final localeOptions = <PopoverOption<Locale>>[
@@ -45,7 +46,9 @@ class Header extends ConsumerWidget {
     ];
 
     final vpWidth = MediaQuery.sizeOf(context).width;
-    final padH = vpWidth >= 1024 ? 32.0 : (vpWidth >= 640 ? 24.0 : 16.0); // px-4 sm:px-6 lg:px-8
+    final padH = vpWidth >= 1024
+        ? 32.0
+        : (vpWidth >= 640 ? 24.0 : 16.0); // px-4 sm:px-6 lg:px-8
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: padH),
@@ -54,102 +57,103 @@ class Header extends ConsumerWidget {
         child: Stack(
           alignment: Alignment.center,
           children: [
-          Row(
-            children: [
-              SizedBox(
-                width: 224, // w-56
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis, // truncate
-                  style: TextStyle(
-                    fontSize: 16, // text-base
-                    fontWeight: FontWeight.w600, // font-semibold
-                    letterSpacing: -0.4, // tracking-tight @ 16px
-                    color: th.textPrimary, // text-ink
+            Row(
+              children: [
+                SizedBox(
+                  width: 224, // w-56
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis, // truncate
+                    style: TextStyle(
+                      fontSize: 16, // text-base
+                      fontWeight: FontWeight.w600, // font-semibold
+                      letterSpacing: -0.4, // tracking-tight @ 16px
+                      color: th.textPrimary, // text-ink
+                    ),
                   ),
                 ),
-              ),
-              const Spacer(),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 180),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    child: isUpdating
-                        ? Tooltip(
-                            key: const ValueKey('updating'),
-                            message: t.header.updatingData,
-                            child: const SizedBox(
-                              width: 36, // size-9
-                              height: 36,
-                              child: Center(
-                                child: SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Color(0xFF818CF8),
+                const Spacer(),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 180),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      child: isUpdating
+                          ? Tooltip(
+                              key: const ValueKey('updating'),
+                              message: t.header.updatingData,
+                              child: const SizedBox(
+                                width: 36, // size-9
+                                height: 36,
+                                child: Center(
+                                  child: SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Color(0xFF818CF8),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          )
-                        : const SizedBox.shrink(key: ValueKey('idle')),
-                  ),
-                  const SizedBox(width: 10), // gap-2.5
-                  TsundokuPopoverMenu<Locale>(
-                    id: 'language-select',
-                    options: localeOptions,
-                    selected: locale,
-                    onSelect: (next) {
-                      unawaited(
-                          ref.read(i18nProvider.notifier).setLocale(next));
-                    },
-                    label: t.header.language,
-                    placement: PopoverPlacement.bottomEnd,
-                    trigger: (context, ctx) => _LanguageTrigger(
-                      code: locale.wire.toUpperCase(),
-                      isOpen: ctx.isOpen,
-                      th: th,
+                            )
+                          : const SizedBox.shrink(key: ValueKey('idle')),
                     ),
-                  ),
-                  if (onExitClick != null) ...[
                     const SizedBox(width: 10), // gap-2.5
-                    Tooltip(
-                      message: t.header.exit,
-                      child: TsundokuButton(
-                        variant: ButtonVariant.secondary,
-                        size: ButtonSize.icon,
-                        iconOnly: true,
-                        onPressed: onExitClick,
-                        child: Icon(
-                          LucideIcons.power, // Power size={16}
-                          size: 16,
-                          color: th.textMuted,
-                        ),
+                    TsundokuPopoverMenu<Locale>(
+                      id: 'language-select',
+                      options: localeOptions,
+                      selected: locale,
+                      onSelect: (next) {
+                        unawaited(
+                          ref.read(i18nProvider.notifier).setLocale(next),
+                        );
+                      },
+                      label: t.header.language,
+                      placement: PopoverPlacement.bottomEnd,
+                      trigger: (context, ctx) => _LanguageTrigger(
+                        code: locale.wire.toUpperCase(),
+                        isOpen: ctx.isOpen,
+                        th: th,
                       ),
                     ),
+                    if (onExitClick != null) ...[
+                      const SizedBox(width: 10), // gap-2.5
+                      Tooltip(
+                        message: t.header.exit,
+                        child: TsundokuButton(
+                          variant: ButtonVariant.secondary,
+                          size: ButtonSize.icon,
+                          iconOnly: true,
+                          onPressed: onExitClick,
+                          child: Icon(
+                            LucideIcons.power, // Power size={16}
+                            size: 16,
+                            color: th.textMuted,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
-                ],
-              ),
-            ],
-          ),
+                ),
+              ],
+            ),
 
-          _CenteredSearch(
-            t: t,
-            th: th,
-            isOffline: isOffline,
-            onSearch: onSearch,
-            showSearchShortcut: showSearchShortcut,
-          ),
-        ],
+            _CenteredSearch(
+              t: t,
+              th: th,
+              isOffline: isOffline,
+              onSearch: onSearch,
+              showSearchShortcut: showSearchShortcut,
+            ),
+          ],
+        ),
       ),
-    ),
-  );
-}
+    );
+  }
 }
 
 class _CenteredSearch extends ConsumerWidget {
@@ -169,8 +173,9 @@ class _CenteredSearch extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final searchTooltip =
-        showSearchShortcut ? t.header.searchTooltip : t.header.searchButton;
+    final searchTooltip = showSearchShortcut
+        ? t.header.searchTooltip
+        : t.header.searchButton;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -181,12 +186,15 @@ class _CenteredSearch extends ConsumerWidget {
               message: t.header.offlineBadgeTooltip,
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 10, vertical: 4), // px-2.5 py-1
+                  horizontal: 10,
+                  vertical: 4,
+                ), // px-2.5 py-1
                 decoration: BoxDecoration(
                   color: const Color(0x26F59E0B), // bg-amber-500/15
                   borderRadius: BorderRadius.circular(8), // rounded-lg
                   border: Border.all(
-                      color: const Color(0x4DF59E0B)), // border-amber-500/30
+                    color: const Color(0x4DF59E0B),
+                  ), // border-amber-500/30
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -263,25 +271,29 @@ class _CenteredSearch extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      if (showSearchShortcut) Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2), // px-1.5 py-0.5
-                        decoration: BoxDecoration(
-                          color: th.bgCanvas, // bg-canvas
-                          borderRadius: BorderRadius.circular(4), // rounded
-                          border: Border.all(
-                              color: Colors.white.withAlpha(20)), // white/[0.08]
-                        ),
-                        child: Text(
-                          t.common.searchShortcut,
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 10, // text-[10px]
-                            fontWeight: FontWeight.w500, // font-medium
-                            color: th.textMuted, // text-muted
+                      if (showSearchShortcut)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ), // px-1.5 py-0.5
+                          decoration: BoxDecoration(
+                            color: th.bgCanvas, // bg-canvas
+                            borderRadius: BorderRadius.circular(4), // rounded
+                            border: Border.all(
+                              color: Colors.white.withAlpha(20),
+                            ), // white/[0.08]
+                          ),
+                          child: Text(
+                            t.common.searchShortcut,
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 10, // text-[10px]
+                              fontWeight: FontWeight.w500, // font-medium
+                              color: th.textMuted, // text-muted
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -332,8 +344,8 @@ class _LanguageTriggerState extends State<_LanguageTrigger> {
           color: _hovered
               ? th.bgHover
               : widget.isOpen
-                  ? TsundokuPalette.subtleSurface
-                  : Colors.transparent,
+              ? TsundokuPalette.subtleSurface
+              : Colors.transparent,
         ),
         child: Row(
           children: [
@@ -360,7 +372,9 @@ class _LanguageTriggerState extends State<_LanguageTrigger> {
               child: Icon(
                 LucideIcons.chevronDown, // ChevronDown size={14}
                 size: 14,
-                color: _hovered || widget.isOpen ? th.textPrimary : th.textMuted,
+                color: _hovered || widget.isOpen
+                    ? th.textPrimary
+                    : th.textMuted,
               ),
             ),
             const SizedBox(width: 10),

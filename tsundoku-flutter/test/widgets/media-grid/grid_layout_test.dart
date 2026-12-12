@@ -23,8 +23,7 @@ void main() {
     expect(container.read(gridLayoutVersionProvider), 2);
   });
 
-  test('watch-подписчики уведомляются при bump (аналог эффект-трекинга)',
-      () {
+  test('watch-подписчики уведомляются при bump (аналог эффект-трекинга)', () {
     final versions = <int>[];
     final sub = container.listen(
       gridLayoutVersionProvider,

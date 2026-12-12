@@ -7,7 +7,8 @@ import 'dart:math' as math;
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-typedef WorkspaceWindowId = String; // 'main' | 'alt' | 'notes' | 'quotes' | 'images'
+typedef WorkspaceWindowId =
+    String; // 'main' | 'alt' | 'notes' | 'quotes' | 'images'
 
 class WorkspaceRect {
   final double x;
@@ -25,11 +26,11 @@ class WorkspaceRect {
   Map<String, Object?> toJson() => {'x': x, 'y': y, 'w': w, 'h': h};
 
   static WorkspaceRect fromJson(Map<String, dynamic> json) => WorkspaceRect(
-        x: (json['x'] as num).toDouble(),
-        y: (json['y'] as num).toDouble(),
-        w: (json['w'] as num).toDouble(),
-        h: (json['h'] as num).toDouble(),
-      );
+    x: (json['x'] as num).toDouble(),
+    y: (json['y'] as num).toDouble(),
+    w: (json['w'] as num).toDouble(),
+    h: (json['h'] as num).toDouble(),
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -85,12 +86,12 @@ const WorkspaceSize kCoverSize = WorkspaceSize(w: 220, h: 330);
 
 const Map<WorkspaceWindowId, WorkspaceSize> kMinWindowSizes =
     <WorkspaceWindowId, WorkspaceSize>{
-  'main': WorkspaceSize(w: 380, h: 320),
-  'alt': WorkspaceSize(w: 280, h: 180),
-  'notes': WorkspaceSize(w: 280, h: 180),
-  'quotes': WorkspaceSize(w: 300, h: 200),
-  'images': WorkspaceSize(w: 300, h: 240),
-};
+      'main': WorkspaceSize(w: 380, h: 320),
+      'alt': WorkspaceSize(w: 280, h: 180),
+      'notes': WorkspaceSize(w: 280, h: 180),
+      'quotes': WorkspaceSize(w: 300, h: 200),
+      'images': WorkspaceSize(w: 300, h: 240),
+    };
 
 WorkspaceSize minWindowSize(WorkspaceWindowId id) => kMinWindowSizes[id]!;
 
@@ -126,19 +127,15 @@ WorkspaceRect clampWindowRect(
   );
 }
 
-OffsetPoint clampPoint(
-  OffsetPoint point,
-  double viewportW,
-  double viewportH,
-) {
+OffsetPoint clampPoint(OffsetPoint point, double viewportW, double viewportH) {
   const w = 220.0; // Keep this in sync with kCoverSize.width; const evaluation cannot read the field.
   const h = 330.0; // kCoverSize.h
   return OffsetPoint(
-    point.x.clamp(
-            kSideMargin, math.max(viewportW - kSideMargin - w, kSideMargin))
+    point.x
+        .clamp(kSideMargin, math.max(viewportW - kSideMargin - w, kSideMargin))
         .toDouble(),
-    point.y.clamp(
-            kTopBar, math.max(viewportH - kBottomMargin - h, kTopBar))
+    point.y
+        .clamp(kTopBar, math.max(viewportH - kBottomMargin - h, kTopBar))
         .toDouble(),
   );
 }
@@ -151,26 +148,42 @@ WorkspaceLayout defaultLayout(double viewportW, double viewportH) {
 
   const horizontalGap = 16.0;
   const verticalGap = 20.0;
-  final centerW = (viewportW * 0.25).clamp(minWindowSize('alt').w, 440.0).toDouble();
+  final centerW = (viewportW * 0.25)
+      .clamp(minWindowSize('alt').w, 440.0)
+      .toDouble();
   final sideW = viewportW - 2 * (kSideMargin + horizontalGap) - centerW;
   final leftW = math.max(minWindowSize('main').w, sideW / 2);
   final rightW = math.max(minWindowSize('images').w, sideW - leftW);
   final centerLeft = kSideMargin + leftW + horizontalGap;
   final rightX = centerLeft + centerW + horizontalGap;
 
-  final mainH = (bandH * 0.58).clamp(
-    minWindowSize('main').h,
-    math.max(minWindowSize('main').h, bandH - verticalGap - minWindowSize('quotes').h),
-  ).toDouble();
+  final mainH = (bandH * 0.58)
+      .clamp(
+        minWindowSize('main').h,
+        math.max(
+          minWindowSize('main').h,
+          bandH - verticalGap - minWindowSize('quotes').h,
+        ),
+      )
+      .toDouble();
   final quotesH = bandH - mainH - verticalGap;
-  final notesH = math.max(minWindowSize('notes').h, (bandH * 0.38).floorToDouble());
+  final notesH = math.max(
+    minWindowSize('notes').h,
+    (bandH * 0.38).floorToDouble(),
+  );
   final imagesH = bandH - notesH - verticalGap;
 
-  final altH = math.max(minWindowSize('alt').h, math.min(260.0, bandH - kCoverSize.h - verticalGap));
+  final altH = math.max(
+    minWindowSize('alt').h,
+    math.min(260.0, bandH - kCoverSize.h - verticalGap),
+  );
 
   return WorkspaceLayout(
     cover: clampPoint(
-      OffsetPoint(centerLeft + (centerW - kCoverSize.w) / 2, bandTop + altH + verticalGap),
+      OffsetPoint(
+        centerLeft + (centerW - kCoverSize.w) / 2,
+        bandTop + altH + verticalGap,
+      ),
       viewportW,
       viewportH,
     ),
@@ -182,7 +195,12 @@ WorkspaceLayout defaultLayout(double viewportW, double viewportH) {
         viewportH,
       ),
       'quotes': clampWindowRect(
-        WorkspaceRect(x: kSideMargin, y: bandTop + mainH + verticalGap, w: leftW, h: quotesH),
+        WorkspaceRect(
+          x: kSideMargin,
+          y: bandTop + mainH + verticalGap,
+          w: leftW,
+          h: quotesH,
+        ),
         'quotes',
         viewportW,
         viewportH,
@@ -200,7 +218,12 @@ WorkspaceLayout defaultLayout(double viewportW, double viewportH) {
         viewportH,
       ),
       'images': clampWindowRect(
-        WorkspaceRect(x: rightX, y: bandTop + notesH + verticalGap, w: rightW, h: imagesH),
+        WorkspaceRect(
+          x: rightX,
+          y: bandTop + notesH + verticalGap,
+          w: rightW,
+          h: imagesH,
+        ),
         'images',
         viewportW,
         viewportH,
@@ -220,10 +243,14 @@ Future<WorkspaceLayout> loadLayout(double viewportW, double viewportH) async {
     final parsed = jsonDecode(raw);
     if (parsed is! Map<String, dynamic>) return layout;
     final cover = parsed['cover'];
-    if (cover is Map<String, dynamic> && cover['x'] is num && cover['y'] is num) {
+    if (cover is Map<String, dynamic> &&
+        cover['x'] is num &&
+        cover['y'] is num) {
       layout.cover = clampPoint(
         OffsetPoint(
-            (cover['x'] as num).toDouble(), (cover['y'] as num).toDouble()),
+          (cover['x'] as num).toDouble(),
+          (cover['y'] as num).toDouble(),
+        ),
         viewportW,
         viewportH,
       );
@@ -234,10 +261,18 @@ Future<WorkspaceLayout> loadLayout(double viewportW, double viewportH) async {
         final rect = windows[id];
         if (rect is! Map<String, dynamic>) continue;
         final merged = WorkspaceRect(
-          x: rect['x'] is num ? (rect['x'] as num).toDouble() : layout.windows[id]!.x,
-          y: rect['y'] is num ? (rect['y'] as num).toDouble() : layout.windows[id]!.y,
-          w: rect['w'] is num ? (rect['w'] as num).toDouble() : layout.windows[id]!.w,
-          h: rect['h'] is num ? (rect['h'] as num).toDouble() : layout.windows[id]!.h,
+          x: rect['x'] is num
+              ? (rect['x'] as num).toDouble()
+              : layout.windows[id]!.x,
+          y: rect['y'] is num
+              ? (rect['y'] as num).toDouble()
+              : layout.windows[id]!.y,
+          w: rect['w'] is num
+              ? (rect['w'] as num).toDouble()
+              : layout.windows[id]!.w,
+          h: rect['h'] is num
+              ? (rect['h'] as num).toDouble()
+              : layout.windows[id]!.h,
         );
         layout.windows[id] = clampWindowRect(merged, id, viewportW, viewportH);
       }

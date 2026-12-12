@@ -78,8 +78,10 @@ class _ContextMenuState extends ConsumerState<ContextMenu>
     parent: _animController,
     curve: Curves.easeOutCubic,
   );
-  late final Animation<double> _scaleAnim =
-      Tween<double>(begin: 0.95, end: 1.0).animate(_fadeAnim);
+  late final Animation<double> _scaleAnim = Tween<double>(
+    begin: 0.95,
+    end: 1.0,
+  ).animate(_fadeAnim);
   late final Animation<Offset> _slideAnim = Tween<Offset>(
     begin: const Offset(0, -0.025),
     end: Offset.zero,
@@ -457,7 +459,9 @@ class _MenuPanel extends StatelessWidget {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    for (final item in items.where((item) => item.kind == 'choice'))
+                    for (final item in items.where(
+                      (item) => item.kind == 'choice',
+                    ))
                       _buildChoice(context, item),
                   ],
                 ),
@@ -494,10 +498,12 @@ class _MenuPanel extends StatelessWidget {
             fontFeatures: [FontFeature.tabularFigures()],
           ),
         ),
-        onPressed: item.disabled ? null : () {
-          item.action?.call();
-          onClose();
-        },
+        onPressed: item.disabled
+            ? null
+            : () {
+                item.action?.call();
+                onClose();
+              },
         child: Text(item.label ?? ''),
       ),
     );
@@ -670,8 +676,8 @@ class _HoldToDeleteMenuItem extends StatelessWidget {
     final label = isHeld && holding
         ? deletingLabel
         : showHint
-            ? hintLabel
-            : item.label ?? '';
+        ? hintLabel
+        : item.label ?? '';
     return Opacity(
       opacity: item.disabled ? 0.4 : 1.0,
       child: ClipRRect(
@@ -702,23 +708,28 @@ class _HoldToDeleteMenuItem extends StatelessWidget {
                 child: Material(
                   color: Colors.transparent,
                   child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(vertical: 7, horizontal: 10),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 7,
+                      horizontal: 10,
+                    ),
                     child: Row(
                       children: [
                         if (icon != null)
                           Padding(
                             padding: const EdgeInsets.only(right: 10),
-                            child: Icon(icon,
-                                size: 15,
-                                color: isDanger ? _dangerText : _iconColor),
+                            child: Icon(
+                              icon,
+                              size: 15,
+                              color: isDanger ? _dangerText : _iconColor,
+                            ),
                           ),
                         Expanded(
                           child: _EllipsisTooltipText(
                             label: label,
                             style: TextStyle(
-                                fontSize: 13,
-                                color: isDanger ? _dangerText : _itemText),
+                              fontSize: 13,
+                              color: isDanger ? _dangerText : _itemText,
+                            ),
                           ),
                         ),
                       ],
@@ -739,10 +750,7 @@ class _EllipsisTooltipText extends StatelessWidget {
   final String label;
   final TextStyle style;
 
-  const _EllipsisTooltipText({
-    required this.label,
-    required this.style,
-  });
+  const _EllipsisTooltipText({required this.label, required this.style});
 
   @override
   Widget build(BuildContext context) {

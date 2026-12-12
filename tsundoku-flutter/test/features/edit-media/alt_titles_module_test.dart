@@ -13,37 +13,45 @@ void main() {
     ValueChanged<List<String>> onChange,
   ) async {
     var current = titles;
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Material(
-          child: SizedBox(
-            width: 500,
-            child: StatefulBuilder(builder: (context, setOuter) {
-              return AltTitlesModule(
-                altTitles: current,
-                onChange: (next) {
-                  current = next;
-                  onChange(next);
-                  setOuter(() {});
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: SizedBox(
+              width: 500,
+              child: StatefulBuilder(
+                builder: (context, setOuter) {
+                  return AltTitlesModule(
+                    altTitles: current,
+                    onChange: (next) {
+                      current = next;
+                      onChange(next);
+                      setOuter(() {});
+                    },
+                  );
                 },
-              );
-            }),
+              ),
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump(const Duration(milliseconds: 50));
   }
 
-  testWidgets('пустой список: empty-строка, ввод сплитом «/» и «,»',
-      (tester) async {
+  testWidgets('пустой список: empty-строка, ввод сплитом «/» и «,»', (
+    tester,
+  ) async {
     List<List<String>>? commits;
     await pumpModule(tester, const [], (next) {
       commits ??= [];
       commits!.add(next);
     });
-    expect(find.text('ПОКА НЕТ АЛЬТЕРНАТИВНЫХ НАЗВАНИЙ'), findsNothing); // uppercase — это лейбл
+    expect(
+      find.text('ПОКА НЕТ АЛЬТЕРНАТИВНЫХ НАЗВАНИЙ'),
+      findsNothing,
+    ); // uppercase — это лейбл
     expect(find.text('Пока нет альтернативных названий'), findsOneWidget);
     expect(find.byType(ModuleCard), findsOneWidget);
     expect(find.byIcon(LucideIcons.tag), findsOneWidget);
@@ -60,8 +68,9 @@ void main() {
     expect(commits!.last[2], '葬送のフリーレン');
   });
 
-  testWidgets('кнопка добавления добавляет список; дубликат — no-op',
-      (tester) async {
+  testWidgets('кнопка добавления добавляет список; дубликат — no-op', (
+    tester,
+  ) async {
     List<List<String>>? commits;
     await pumpModule(tester, const ['Frieren'], (next) {
       commits ??= [];

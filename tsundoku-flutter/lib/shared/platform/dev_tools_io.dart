@@ -69,9 +69,7 @@ MarionetteConfiguration buildTsundokuMarionetteConfiguration() {
 void ensureAppBindingInitialized() {
   if (kDebugMode &&
       (Platform.isLinux || Platform.isWindows || Platform.isMacOS)) {
-    MarionetteBinding.ensureInitialized(
-      buildTsundokuMarionetteConfiguration(),
-    );
+    MarionetteBinding.ensureInitialized(buildTsundokuMarionetteConfiguration());
   } else {
     WidgetsFlutterBinding.ensureInitialized();
   }
@@ -98,9 +96,7 @@ TransitionBuilder? buildDebugAgentationOverlay({bool mcpEnabled = true}) {
         data: legacy_material.ThemeData.dark(),
         child: legacy_material.Material(
           type: legacy_material.MaterialType.transparency,
-          child: Builder(
-            builder: (ctx) => agentationBuilder(ctx, child),
-          ),
+          child: Builder(builder: (ctx) => agentationBuilder(ctx, child)),
         ),
       ),
     );

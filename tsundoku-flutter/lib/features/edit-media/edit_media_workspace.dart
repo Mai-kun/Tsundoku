@@ -50,8 +50,7 @@ class EditMediaWorkspace extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<EditMediaWorkspace> createState() =>
-      _EditMediaWorkspaceState();
+  ConsumerState<EditMediaWorkspace> createState() => _EditMediaWorkspaceState();
 }
 
 class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
@@ -241,8 +240,10 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     for (final thread in _kThreads) {
       final spring = _springs[thread.key];
       if (spring == null) continue;
-      final target =
-          nearestFaceAnchors(_nodeRect(thread.from), _nodeRect(thread.to));
+      final target = nearestFaceAnchors(
+        _nodeRect(thread.from),
+        _nodeRect(thread.to),
+      );
       _threadsNotifier.setPath(thread.key, spring.step(target, now, 1.0));
     }
   }
@@ -256,7 +257,10 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     final now = DateTime.now().millisecondsSinceEpoch.toDouble();
     for (var index = 0; index < _kThreads.length; index++) {
       final thread = _kThreads[index];
-      final target = nearestFaceAnchors(_nodeRect(thread.from), _nodeRect(thread.to));
+      final target = nearestFaceAnchors(
+        _nodeRect(thread.from),
+        _nodeRect(thread.to),
+      );
       final spring = ThreadSpring(target, (index * 1.3 * 100).round());
       _springs[thread.key] = spring;
       _threadsNotifier.setPath(thread.key, spring.step(target, now, 1.0));
@@ -266,12 +270,12 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
 
   static const List<({String key, String from, String to})> _kThreads =
       <({String key, String from, String to})>[
-    (key: 'cover-main', from: 'cover', to: 'main'),
-    (key: 'cover-notes', from: 'cover', to: 'notes'),
-    (key: 'cover-quotes', from: 'cover', to: 'quotes'),
-    (key: 'cover-images', from: 'cover', to: 'images'),
-    (key: 'main-alt', from: 'main', to: 'alt'),
-  ];
+        (key: 'cover-main', from: 'cover', to: 'main'),
+        (key: 'cover-notes', from: 'cover', to: 'notes'),
+        (key: 'cover-quotes', from: 'cover', to: 'quotes'),
+        (key: 'cover-images', from: 'cover', to: 'images'),
+        (key: 'main-alt', from: 'main', to: 'alt'),
+      ];
 
   ThreadRect _nodeRect(String id) {
     if (id == 'cover') {
@@ -294,11 +298,12 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       final thread = _kThreads[index];
       final spring = _springs[thread.key];
       if (spring == null) continue;
-      final target =
-          nearestFaceAnchors(_nodeRect(thread.from), _nodeRect(thread.to));
+      final target = nearestFaceAnchors(
+        _nodeRect(thread.from),
+        _nodeRect(thread.to),
+      );
       // Use a stiff spring while dragging a window so its cable follows the pointer.
-      final active =
-          _draggingId == thread.from || _draggingId == thread.to;
+      final active = _draggingId == thread.from || _draggingId == thread.to;
       final path = spring.step(target, now, active ? 0.35 : 0.14);
       _threadsNotifier.setPath(thread.key, path);
     }
@@ -389,8 +394,18 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       _coverUrl = item.coverUrl ?? '';
       _notes = item is MediaDetail ? (item.notes ?? '') : '';
       _score = item.score?.toString() ?? '';
-      _startedAt = item.startedAt?.substring(0, math.min(16, item.startedAt?.length ?? 0)) ?? '';
-      _finishedAt = item.finishedAt?.substring(0, math.min(16, item.finishedAt?.length ?? 0)) ?? '';
+      _startedAt =
+          item.startedAt?.substring(
+            0,
+            math.min(16, item.startedAt?.length ?? 0),
+          ) ??
+          '';
+      _finishedAt =
+          item.finishedAt?.substring(
+            0,
+            math.min(16, item.finishedAt?.length ?? 0),
+          ) ??
+          '';
       _status = item.status;
 
       // Reset category draft fields when applying a new item so previous types cannot leak values.
@@ -416,7 +431,9 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       } else if (item.type == MediaType.book) {
         _category = _category.copyWith(
           author: item.author ?? '',
-          bookFormat: (item.format?.isNotEmpty ?? false) ? item.format! : 'book',
+          bookFormat: (item.format?.isNotEmpty ?? false)
+              ? item.format!
+              : 'book',
           totalPages: item.totalPages?.toString() ?? '',
           totalChapters: item.totalChapters?.toString() ?? '',
           bookTotalVolumes: item.totalVolumes?.toString() ?? '',
@@ -439,15 +456,18 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           isAnime: item.isAnime ?? false,
           studio: item.studio ?? '',
           network: item.network ?? '',
-          seasons: (item is MediaDetail
-                  ? (item.seasons ?? const <TvSeason>[])
-                  : const <TvSeason>[])
-              .map((season) => SeasonDraft(
-                    seasonNumber: season.seasonNumber.toString(),
-                    title: season.title,
-                    totalEpisodes: season.totalEpisodes.toString(),
-                  ))
-              .toList(),
+          seasons:
+              (item is MediaDetail
+                      ? (item.seasons ?? const <TvSeason>[])
+                      : const <TvSeason>[])
+                  .map(
+                    (season) => SeasonDraft(
+                      seasonNumber: season.seasonNumber.toString(),
+                      title: season.title,
+                      totalEpisodes: season.totalEpisodes.toString(),
+                    ),
+                  )
+                  .toList(),
         );
       }
     });
@@ -493,27 +513,31 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       if (season.title.trim().isEmpty && season.totalEpisodes.trim().isEmpty) {
         continue;
       }
-      seasons.add(CreateSeasonPayload(
-        seasonNumber: _numberOrNull(season.seasonNumber) ?? index + 1,
-        title: season.title.trim().isNotEmpty
-            ? season.title.trim()
-            : t.createModal.seasonNumber(number: index + 1),
-        coverUrl: null,
-        totalEpisodes: math.max(_numberOrNull(season.totalEpisodes) ?? 0, 0),
-        status: MediaStatus.planned,
-        score: null,
-        notes: null,
-        airDate: null,
-        episodesData: null,
-      ));
+      seasons.add(
+        CreateSeasonPayload(
+          seasonNumber: _numberOrNull(season.seasonNumber) ?? index + 1,
+          title: season.title.trim().isNotEmpty
+              ? season.title.trim()
+              : t.createModal.seasonNumber(number: index + 1),
+          coverUrl: null,
+          totalEpisodes: math.max(_numberOrNull(season.totalEpisodes) ?? 0, 0),
+          status: MediaStatus.planned,
+          score: null,
+          notes: null,
+          airDate: null,
+          episodesData: null,
+        ),
+      );
       index += 1;
     }
     return seasons;
   }
 
   CreateMediaBase _buildPayload() {
-    final altTitleList =
-        _altTitles.map((value) => value.trim()).where((v) => v.isNotEmpty).toList();
+    final altTitleList = _altTitles
+        .map((value) => value.trim())
+        .where((v) => v.isNotEmpty)
+        .toList();
     final common = (
       title: _title.trim(),
       altTitles: altTitleList,
@@ -553,7 +577,8 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
         );
       case 'book':
         final isNovel =
-            _category.bookFormat == 'light_novel' || _category.bookFormat == 'web_novel';
+            _category.bookFormat == 'light_novel' ||
+            _category.bookFormat == 'web_novel';
         return CreateBookPayload(
           author: _category.author.trim(),
           studio: null,
@@ -561,9 +586,13 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           totalPages: isNovel ? null : _numberOrNull(_category.totalPages),
           format: _category.bookFormat.isEmpty ? 'book' : _category.bookFormat,
           currentChapter: null,
-          totalChapters: isNovel ? _numberOrNull(_category.totalChapters) : null,
+          totalChapters: isNovel
+              ? _numberOrNull(_category.totalChapters)
+              : null,
           currentVolume: null,
-          totalVolumes: isNovel ? _numberOrNull(_category.bookTotalVolumes) : null,
+          totalVolumes: isNovel
+              ? _numberOrNull(_category.bookTotalVolumes)
+              : null,
           title: common.title,
           status: MediaStatus.planned,
           altTitles: common.altTitles,
@@ -725,8 +754,9 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     }
 
     if (!isValidCoverUrl(_coverUrl)) {
-      setState(() =>
-          _validationError = t.createModal.validation.coverUrlInvalid);
+      setState(
+        () => _validationError = t.createModal.validation.coverUrlInvalid,
+      );
       return;
     }
 
@@ -735,7 +765,8 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     try {
       final editing = widget.editingItem;
       final isNovel =
-          _category.bookFormat == 'light_novel' || _category.bookFormat == 'web_novel';
+          _category.bookFormat == 'light_novel' ||
+          _category.bookFormat == 'web_novel';
       final MediaItem saved;
       if (editing != null) {
         saved = await ref
@@ -845,7 +876,9 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   int? _windowCount(String id) {
     if (id == 'alt') return _altTitles.length;
     if (id == 'quotes') return _quotes.length;
-    if (id == 'images') return widget.editingItem != null ? _covers.length : null;
+    if (id == 'images') {
+      return widget.editingItem != null ? _covers.length : null;
+    }
     return null;
   }
 
@@ -898,11 +931,14 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           children: [
             Container(
               padding: const EdgeInsets.symmetric(
-                  horizontal: 16, vertical: 8), // px-4 py-2
+                horizontal: 16,
+                vertical: 8,
+              ), // px-4 py-2
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(999), // rounded-full
                 border: Border.all(
-                    color: Colors.white.withAlpha(20)), // white/[0.08]
+                  color: Colors.white.withAlpha(20),
+                ), // white/[0.08]
                 color: const Color(0xF212151C), // bg-[#12151c]/95
                 boxShadow: const [
                   BoxShadow(
@@ -934,12 +970,17 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                       onTap: _resetLayout,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 6), // px-2.5 py-1.5
+                          horizontal: 10,
+                          vertical: 6,
+                        ), // px-2.5 py-1.5
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(LucideIcons.rotateCcw,
-                                size: 13, color: th.textMuted),
+                            Icon(
+                              LucideIcons.rotateCcw,
+                              size: 13,
+                              color: th.textMuted,
+                            ),
                             const SizedBox(width: 6), // gap-1.5
                             Text(
                               t.editWorkspace.resetLayout,
@@ -965,7 +1006,9 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                     onTap: _submitting ? null : widget.onClose,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
                       child: Text(
                         t.createModal.actions.cancel,
                         style: TextStyle(
@@ -982,7 +1025,9 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                     onTap: _submitting ? null : _submit,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 6), // px-4 py-1.5
+                        horizontal: 16,
+                        vertical: 6,
+                      ), // px-4 py-1.5
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(999),
                         color: _submitting
@@ -993,8 +1038,8 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                         _submitting
                             ? t.createModal.actions.saving
                             : widget.editingItem != null
-                                ? t.createModal.actions.submitSave
-                                : t.createModal.actions.submitAdd,
+                            ? t.createModal.actions.submitSave
+                            : t.createModal.actions.submitAdd,
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -1012,11 +1057,12 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                         width: 28,
                         height: 28,
                         alignment: Alignment.center,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
+                        decoration: const BoxDecoration(shape: BoxShape.circle),
+                        child: Icon(
+                          LucideIcons.x,
+                          size: 15,
+                          color: th.textMuted,
                         ),
-                        child: Icon(LucideIcons.x,
-                            size: 15, color: th.textMuted),
                       ),
                     ),
                   ],
@@ -1031,11 +1077,14 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                     if (_validationError.isNotEmpty)
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6), // px-3 py-1.5
+                          horizontal: 12,
+                          vertical: 6,
+                        ), // px-3 py-1.5
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                              color: const Color(0x4DF87171)), // rose-400/30
+                            color: const Color(0x4DF87171),
+                          ), // rose-400/30
                           color: const Color(0x1AF87171), // bg-rose-400/10
                         ),
                         child: Text(
@@ -1051,16 +1100,16 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                         onTap: () => setState(() => _submitError = null),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 6),
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                                color: const Color(0x4DF87171)),
+                            border: Border.all(color: const Color(0x4DF87171)),
                             color: const Color(0x1AF87171),
                           ),
                           child: Text(
-                            errorMessage(
-                                _submitError!, ref.read(i18nProvider)),
+                            errorMessage(_submitError!, ref.read(i18nProvider)),
                             style: const TextStyle(
                               fontSize: 12,
                               color: Color(0xFFFECDD3),
@@ -1077,8 +1126,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     );
   }
 
-  List<Widget> _buildDesktop(
-      Translations t, TsundokuTheme th, Size size) {
+  List<Widget> _buildDesktop(Translations t, TsundokuTheme th, Size size) {
     // Use keyed children so raising a window in the stack preserves its state.
     final windowIds = List<String>.from(kWorkspaceWindowIds)
       ..sort((a, b) => (_zMap[a] ?? 2).compareTo(_zMap[b] ?? 2));
@@ -1122,7 +1170,8 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12), // rounded-xl
                 border: Border.all(
-                    color: Colors.white.withAlpha(26)), // white/[0.1]
+                  color: Colors.white.withAlpha(26),
+                ), // white/[0.1]
                 color: const Color(0xFF12151C),
                 boxShadow: const [
                   BoxShadow(
@@ -1135,8 +1184,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: _coverUrl.isEmpty
-                    ? MediaCoverPlaceholder(
-                        label: t.activity.coverMissing)
+                    ? MediaCoverPlaceholder(label: t.activity.coverMissing)
                     : TsundokuImage(
                         imageUrl: fullSizeCoverUrl(_coverUrl),
                         blurred: widget.editingItem?.isCoverBlurred ?? false,
@@ -1159,8 +1207,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           z: _zMap[winId] ?? 2,
           highlighted: _hoveredId == winId || _draggingId == winId,
           collapsed: _collapsedMap[winId] ?? false,
-          onCollapsedChange: (v) =>
-              setState(() => _collapsedMap[winId] = v),
+          onCollapsedChange: (v) => setState(() => _collapsedMap[winId] = v),
           onFront: () => _bringToFront(winId),
           onHoverChange: (hovered) =>
               setState(() => _hoveredId = hovered ? winId : null),
@@ -1169,8 +1216,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
             setState(() => _draggingId = dragging ? winId : null);
           },
           onSettled: _persist,
-          onRectChange: (rect) => setState(
-              () => _layout.windows[winId] = rect),
+          onRectChange: (rect) => setState(() => _layout.windows[winId] = rect),
           viewportW: size.width,
           viewportH: size.height,
           child: _buildWindowBody(t, winId, flat: true, showLabel: false),
@@ -1180,15 +1226,14 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
 
   List<Widget> _buildMobile(Translations t, TsundokuTheme th) {
     Widget section(Widget child) => Container(
-          padding: const EdgeInsets.all(16), // p-4
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12), // rounded-xl
-            border: Border.all(
-                color: Colors.white.withAlpha(15)), // white/[0.06]
-            color: const Color(0xF212151C), // bg-[#12151c]/95
-          ),
-          child: child,
-        );
+      padding: const EdgeInsets.all(16), // p-4
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12), // rounded-xl
+        border: Border.all(color: Colors.white.withAlpha(15)), // white/[0.06]
+        color: const Color(0xF212151C), // bg-[#12151c]/95
+      ),
+      child: child,
+    );
 
     return [
       Positioned.fill(
@@ -1203,17 +1248,18 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                        color: Colors.white.withAlpha(26)), // white/[0.1]
+                      color: Colors.white.withAlpha(26),
+                    ), // white/[0.1]
                     color: const Color(0xFF12151C),
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(12),
                     child: _coverUrl.isEmpty
-                        ? MediaCoverPlaceholder(
-                            label: t.activity.coverMissing)
+                        ? MediaCoverPlaceholder(label: t.activity.coverMissing)
                         : TsundokuImage(
                             imageUrl: fullSizeCoverUrl(_coverUrl),
-                            blurred: widget.editingItem?.isCoverBlurred ?? false,
+                            blurred:
+                                widget.editingItem?.isCoverBlurred ?? false,
                             fit: BoxFit.cover,
                             errorWidget: Container(color: th.bgSurface),
                           ),
@@ -1259,30 +1305,36 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                       ),
                     ),
                     const SizedBox(height: 16), // gap-4
-                    section(AltTitlesModule(
-                      altTitles: _altTitles,
-                      onChange: (next) => setState(() => _altTitles = next),
-                    )),
+                    section(
+                      AltTitlesModule(
+                        altTitles: _altTitles,
+                        onChange: (next) => setState(() => _altTitles = next),
+                      ),
+                    ),
                     const SizedBox(height: 16),
-                    section(NotesModule(
-                      notes: _notes,
-                      onNotesChange: (v) => setState(() => _notes = v),
-                    )),
+                    section(
+                      NotesModule(
+                        notes: _notes,
+                        onNotesChange: (v) => setState(() => _notes = v),
+                      ),
+                    ),
                     const SizedBox(height: 16),
                     section(
                       QuotesModule(quotes: _quotes, onChange: _setQuotes),
                     ),
                     const SizedBox(height: 16),
-                    section(ImagesModule(
-                      mediaId: widget.editingItem?.id,
-                      coverUrl: _coverUrl,
-                      coverBlurred: widget.editingItem?.isCoverBlurred ?? false,
-                      onCoverUrlChange: (v) =>
-                          setState(() => _coverUrl = v),
-                      title: _title,
-                      covers: _covers,
-                      onCoversChange: _handleCoversChange,
-                    )),
+                    section(
+                      ImagesModule(
+                        mediaId: widget.editingItem?.id,
+                        coverUrl: _coverUrl,
+                        coverBlurred:
+                            widget.editingItem?.isCoverBlurred ?? false,
+                        onCoverUrlChange: (v) => setState(() => _coverUrl = v),
+                        title: _title,
+                        covers: _covers,
+                        onCoversChange: _handleCoversChange,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -1430,7 +1482,14 @@ Path? parseWorkspaceThreadPath(String d) {
   if (numbers.length != 8) return null;
   return Path()
     ..moveTo(numbers[0], numbers[1])
-    ..cubicTo(numbers[2], numbers[3], numbers[4], numbers[5], numbers[6], numbers[7]);
+    ..cubicTo(
+      numbers[2],
+      numbers[3],
+      numbers[4],
+      numbers[5],
+      numbers[6],
+      numbers[7],
+    );
 }
 
 /// Return null if quote data cannot be decoded.

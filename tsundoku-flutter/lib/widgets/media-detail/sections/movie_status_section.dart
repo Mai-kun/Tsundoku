@@ -28,8 +28,9 @@ class MovieStatusSection extends ConsumerWidget {
     final th = TsundokuTheme.of(context);
     final movieStatus = t.mediaDetailUi.movieStatus;
 
-    final duration =
-        media.type == MediaType.movie ? (media.durationMinutes ?? 0) : 0;
+    final duration = media.type == MediaType.movie
+        ? (media.durationMinutes ?? 0)
+        : 0;
     final hours = duration ~/ 60;
     final mins = duration % 60;
     final durationShort = duration > 0
@@ -64,8 +65,11 @@ class MovieStatusSection extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(LucideIcons.clapperboard,
-                  size: 16, color: th.accentSoft), // text-accent-soft
+              Icon(
+                LucideIcons.clapperboard,
+                size: 16,
+                color: th.accentSoft,
+              ), // text-accent-soft
               const SizedBox(width: 8), // gap-2
               Expanded(
                 child: Text(
@@ -134,8 +138,11 @@ class MovieStatusSection extends ConsumerWidget {
                       selectedRing: th.accentBright,
                       selectedFg: Colors.white,
                       checkIcon: isPlanned
-                          ? const Icon(LucideIcons.check,
-                              size: 13, color: Colors.white)
+                          ? const Icon(
+                              LucideIcons.check,
+                              size: 13,
+                              color: Colors.white,
+                            )
                           : null,
                       disabled: onChangeStatus == null,
                       onTap: () => onChangeStatus?.call(MediaStatus.planned),
@@ -143,14 +150,15 @@ class MovieStatusSection extends ConsumerWidget {
                     _StatusPill(
                       label: t.status.completed,
                       selected: isCompleted,
-                      selectedBg:
-                          const Color(0xE6059669), // bg-emerald-600/90
-                      selectedRing:
-                          const Color(0xFF10B981), // ring-emerald-500
+                      selectedBg: const Color(0xE6059669), // bg-emerald-600/90
+                      selectedRing: const Color(0xFF10B981), // ring-emerald-500
                       selectedFg: Colors.white,
                       checkIcon: isCompleted
-                          ? const Icon(LucideIcons.check,
-                              size: 13, color: Colors.white)
+                          ? const Icon(
+                              LucideIcons.check,
+                              size: 13,
+                              color: Colors.white,
+                            )
                           : null,
                       disabled: onChangeStatus == null,
                       onTap: () => onChangeStatus?.call(MediaStatus.completed),
@@ -158,13 +166,15 @@ class MovieStatusSection extends ConsumerWidget {
                     if (!isPlanned && !isCompleted)
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4), // px-2.5 py-1
+                          horizontal: 10,
+                          vertical: 4,
+                        ), // px-2.5 py-1
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                              color: const Color(0x4DFBBF24)), // amber-400/30
-                          color:
-                              const Color(0x1AFBBF24), // bg-amber-400/10
+                            color: const Color(0x4DFBBF24),
+                          ), // amber-400/30
+                          color: const Color(0x1AFBBF24), // bg-amber-400/10
                         ),
                         child: Text(
                           statusLabel,
@@ -185,7 +195,9 @@ class MovieStatusSection extends ConsumerWidget {
               padding: const EdgeInsets.only(top: 16), // space-y-4
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 12, vertical: 8), // px-3 py-2
+                  horizontal: 12,
+                  vertical: 8,
+                ), // px-3 py-2
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: Colors.white.withAlpha(15)),
@@ -193,8 +205,11 @@ class MovieStatusSection extends ConsumerWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(LucideIcons.eye,
-                        size: 14, color: th.accentSoft), // text-accent-soft
+                    Icon(
+                      LucideIcons.eye,
+                      size: 14,
+                      color: th.accentSoft,
+                    ), // text-accent-soft
                     const SizedBox(width: 8), // gap-2
                     Text(
                       movieStatus.watchedOn,
@@ -248,22 +263,25 @@ class _EditButtonState extends State<_EditButton> {
         child: GestureDetector(
           onTap: widget.onTap,
           child: Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 8, vertical: 4), // px-2 py-1
+            padding: const EdgeInsets.symmetric(
+              horizontal: 8,
+              vertical: 4,
+            ), // px-2 py-1
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(6), // rounded-md
-              color: _hovered
-                  ? th.bgHover
-                  : Colors.transparent,
+              color: _hovered ? th.bgHover : Colors.transparent,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(LucideIcons.pencil,
-                    size: 12,
-                    color: _hovered
-                        ? Colors.white // hover:text-white
-                        : th.textMuted),
+                Icon(
+                  LucideIcons.pencil,
+                  size: 12,
+                  color: _hovered
+                      ? Colors
+                            .white // hover:text-white
+                      : th.textMuted,
+                ),
                 const SizedBox(width: 4), // gap-1
                 Text(
                   widget.label,
@@ -317,15 +335,17 @@ class _StatusPillState extends State<_StatusPill> {
       child: GestureDetector(
         onTap: widget.disabled ? null : widget.onTap,
         child: Container(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 6), // px-3 py-1.5
+          padding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 6,
+          ), // px-3 py-1.5
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8), // rounded-lg
             color: widget.selected
                 ? widget.selectedBg
                 : _hovered
-                    ? Theme.of(context).hoverColor
-                    : Colors.white.withAlpha(8), // bg-white/[0.03]
+                ? Theme.of(context).hoverColor
+                : Colors.white.withAlpha(8), // bg-white/[0.03]
             border: widget.selected
                 ? Border.all(color: widget.selectedRing, width: 1) // ring-1
                 : Border.all(color: Colors.white.withAlpha(26)), // white/10
@@ -355,8 +375,9 @@ class _StatusPillState extends State<_StatusPill> {
                   color: widget.selected
                       ? widget.selectedFg
                       : _hovered
-                          ? Colors.white // hover:text-white
-                          : const Color(0xFFCBD5E1), // text-slate-300
+                      ? Colors
+                            .white // hover:text-white
+                      : const Color(0xFFCBD5E1), // text-slate-300
                 ),
               ),
             ],

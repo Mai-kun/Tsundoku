@@ -78,19 +78,33 @@ enum _SettingsSection {
   final List<SettingsTab> tabs;
 
   (String, String) copy(Translations t) => switch (this) {
-    general => (t.settingsModal.sections.general.title, t.settingsModal.sections.general.description),
-    sources => (t.settingsModal.sections.sources.title, t.settingsModal.sections.sources.description),
-    data => (t.settingsModal.sections.data.title, t.settingsModal.sections.data.description),
-    access => (t.settingsModal.sections.access.title, t.settingsModal.sections.access.description),
-    app => (t.settingsModal.sections.app.title, t.settingsModal.sections.app.description),
+    general => (
+      t.settingsModal.sections.general.title,
+      t.settingsModal.sections.general.description,
+    ),
+    sources => (
+      t.settingsModal.sections.sources.title,
+      t.settingsModal.sections.sources.description,
+    ),
+    data => (
+      t.settingsModal.sections.data.title,
+      t.settingsModal.sections.data.description,
+    ),
+    access => (
+      t.settingsModal.sections.access.title,
+      t.settingsModal.sections.access.description,
+    ),
+    app => (
+      t.settingsModal.sections.app.title,
+      t.settingsModal.sections.app.description,
+    ),
   };
 }
 
 String settingsTabLabel(SettingsTab tab, Translations t) => switch (tab) {
   SettingsTab.sources => t.settingsModal.sections.providers,
   SettingsTab.search => t.settingsModal.tabs.search,
-  SettingsTab.network =>
-    t.settingsModal.sections.networkAndOfflineDatabases,
+  SettingsTab.network => t.settingsModal.sections.networkAndOfflineDatabases,
   SettingsTab.storage => t.settingsModal.tabs.storage,
   SettingsTab.importTab => t.settingsModal.tabs.import,
   SettingsTab.backup => t.settingsModal.sections.backupsAndExport,
@@ -100,7 +114,6 @@ String settingsTabLabel(SettingsTab tab, Translations t) => switch (tab) {
   SettingsTab.desktop => t.settingsModal.closeBehavior.title,
   SettingsTab.apiTokens => t.settingsModal.apiTokens.title,
 };
-
 
 String settingsSearchResultLabel(SettingsTab tab, Translations t) =>
     '${settingsTabLabel(tab, t)} · ${tab._section.copy(t).$1}';
@@ -112,27 +125,18 @@ class SettingsSearchIndex {
   List<SettingsTab> _searchMatches = const [];
 
   String _searchTerms(SettingsTab tab, Translations t) => switch (tab) {
-    SettingsTab.appearance =>
-      t.settingsModal.sections.appearanceSearchTerms,
-    SettingsTab.sources =>
-      t.settingsModal.sections.sourcesSearchTerms,
+    SettingsTab.appearance => t.settingsModal.sections.appearanceSearchTerms,
+    SettingsTab.sources => t.settingsModal.sections.sourcesSearchTerms,
     SettingsTab.search =>
       '${t.settingsModal.sections.searchSearchTerms} ${t.searchAliases.autoExternalSearch}',
-    SettingsTab.network =>
-      t.settingsModal.sections.networkSearchTerms,
-    SettingsTab.storage =>
-      t.settingsModal.sections.storageSearchTerms,
+    SettingsTab.network => t.settingsModal.sections.networkSearchTerms,
+    SettingsTab.storage => t.settingsModal.sections.storageSearchTerms,
     SettingsTab.importTab => 'AniList MangaLib MyAnimeList Shikimori Letterboxd Goodreads Steam Anixart',
-    SettingsTab.backup =>
-      t.settingsModal.sections.backupSearchTerms,
-    SettingsTab.apiTokens =>
-      t.settingsModal.sections.apiTokensSearchTerms,
-    SettingsTab.desktop =>
-      t.settingsModal.sections.desktopSearchTerms,
-    SettingsTab.update =>
-      t.settingsModal.sections.updateSearchTerms,
-    SettingsTab.reading =>
-      t.settingsModal.sections.readingSearchTerms,
+    SettingsTab.backup => t.settingsModal.sections.backupSearchTerms,
+    SettingsTab.apiTokens => t.settingsModal.sections.apiTokensSearchTerms,
+    SettingsTab.desktop => t.settingsModal.sections.desktopSearchTerms,
+    SettingsTab.update => t.settingsModal.sections.updateSearchTerms,
+    SettingsTab.reading => t.settingsModal.sections.readingSearchTerms,
   };
 
   static final _searchSeparators = RegExp(legacy.settingsSearchSeparators);
@@ -449,57 +453,60 @@ class SettingsViewState extends ConsumerState<SettingsView>
     );
   }
 
-  Widget _buildHeaderSearch(Translations t, TsundokuTheme theme) => Autocomplete<SettingsTab>(
-    textEditingController: _searchController,
-    focusNode: _searchFocus,
-    optionsMaxHeight: 180,
-    optionsBuilder: (value) => _settingsSearch.match(value.text),
-    displayStringForOption: (tab) =>
-        settingsSearchResultLabel(tab, t),
-    onSelected: _openSearchResult,
-    fieldViewBuilder: (context, controller, focus, submit) =>
-        ValueListenableBuilder<TextEditingValue>(
-          valueListenable: controller,
-          builder: (context, value, _) => TextField(
-            key: const ValueKey('settings-header-search'),
-            controller: controller,
-            focusNode: focus,
-            onTapOutside: (_) => focus.unfocus(),
-            style: TextStyle(color: theme.textPrimary, fontSize: 13),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: t.settingsModal.sections.searchHint,
-              prefixIcon:
-                  value.text.trim().isNotEmpty &&
-                      _settingsSearch.match(value.text).isEmpty
-                  ? Tooltip(
-                      message: t.settingsModal.sections.noSettingsFound,
-                      child: const Icon(LucideIcons.searchX, size: 16),
-                    )
-                  : const Icon(LucideIcons.search, size: 16),
-              prefixIconConstraints: const BoxConstraints(minWidth: 34),
-              suffixIconConstraints: const BoxConstraints.tightFor(width: 36, height: 36),
-              suffixIcon: value.text.isNotEmpty
-                  ? IconButton(
-                      onPressed: controller.clear,
-                      tooltip: t.settingsModal.sections.clearSearch,
-                      icon: const Icon(LucideIcons.x, size: 15),
-                    )
-                  : null,
-              filled: true,
-              fillColor: theme.bgSurface,
-              contentPadding: const EdgeInsets.symmetric(
-                vertical: 10,
-                horizontal: 12,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
+  Widget _buildHeaderSearch(Translations t, TsundokuTheme theme) =>
+      Autocomplete<SettingsTab>(
+        textEditingController: _searchController,
+        focusNode: _searchFocus,
+        optionsMaxHeight: 180,
+        optionsBuilder: (value) => _settingsSearch.match(value.text),
+        displayStringForOption: (tab) => settingsSearchResultLabel(tab, t),
+        onSelected: _openSearchResult,
+        fieldViewBuilder: (context, controller, focus, submit) =>
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller,
+              builder: (context, value, _) => TextField(
+                key: const ValueKey('settings-header-search'),
+                controller: controller,
+                focusNode: focus,
+                onTapOutside: (_) => focus.unfocus(),
+                style: TextStyle(color: theme.textPrimary, fontSize: 13),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: t.settingsModal.sections.searchHint,
+                  prefixIcon:
+                      value.text.trim().isNotEmpty &&
+                          _settingsSearch.match(value.text).isEmpty
+                      ? Tooltip(
+                          message: t.settingsModal.sections.noSettingsFound,
+                          child: const Icon(LucideIcons.searchX, size: 16),
+                        )
+                      : const Icon(LucideIcons.search, size: 16),
+                  prefixIconConstraints: const BoxConstraints(minWidth: 34),
+                  suffixIconConstraints: const BoxConstraints.tightFor(
+                    width: 36,
+                    height: 36,
+                  ),
+                  suffixIcon: value.text.isNotEmpty
+                      ? IconButton(
+                          onPressed: controller.clear,
+                          tooltip: t.settingsModal.sections.clearSearch,
+                          icon: const Icon(LucideIcons.x, size: 15),
+                        )
+                      : null,
+                  filled: true,
+                  fillColor: theme.bgSurface,
+                  contentPadding: const EdgeInsets.symmetric(
+                    vertical: 10,
+                    horizontal: 12,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                onSubmitted: (_) => submit(),
               ),
             ),
-            onSubmitted: (_) => submit(),
-          ),
-        ),
-  );
+      );
 
   Widget _sectionButton(
     _SettingsSection section,
@@ -551,8 +558,10 @@ class SettingsViewState extends ConsumerState<SettingsView>
               Padding(
                 padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
                 child: Text(switch (section) {
-                  _SettingsSection.general => t.settingsModal.sections.applicationGroup,
-                  _SettingsSection.sources => t.settingsModal.sections.contentGroup,
+                  _SettingsSection.general =>
+                    t.settingsModal.sections.applicationGroup,
+                  _SettingsSection.sources =>
+                    t.settingsModal.sections.contentGroup,
                   _ => t.settingsModal.sections.systemGroup,
                 }, style: TextStyle(color: theme.textMuted, fontSize: 12)),
               ),
@@ -810,12 +819,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
                                   excluding: page != _activeTab.page,
                                   child: _panes.putIfAbsent(
                                     page,
-                                    () => _contentPane(
-                                      page,
-                                      t,
-                                      narrow,
-                                      theme,
-                                    ),
+                                    () => _contentPane(page, t, narrow, theme),
                                   ),
                                 ),
                               ),

@@ -16,8 +16,7 @@ import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/api/server_connections.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
-import 'package:tsundoku_flutter/views/home_view.dart'
-    show homeCache, homeKey;
+import 'package:tsundoku_flutter/views/home_view.dart' show homeCache, homeKey;
 import 'package:tsundoku_flutter/views/server_connect_view.dart';
 
 class _RecordingAdapter implements HttpClientAdapter {
@@ -36,13 +35,17 @@ class _RecordingAdapter implements HttpClientAdapter {
       return ResponseBody.fromString(
         '',
         200,
-        headers: {Headers.contentTypeHeader: ['text/event-stream']},
+        headers: {
+          Headers.contentTypeHeader: ['text/event-stream'],
+        },
       );
     }
     return ResponseBody.fromString(
       jsonEncode(const <dynamic>[]),
       200,
-      headers: {Headers.contentTypeHeader: ['application/json']},
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
     );
   }
 
@@ -72,38 +75,36 @@ class _FakeConnectionsStorage implements ServerConnectionsStorage {
 }
 
 MediaItem _sampleItem(String id) => MediaItem.fromJson(<String, dynamic>{
-      'id': id,
-      'type': 'book',
-      'title': 'Sample $id',
-      'status': 1,
-      'createdAt': '2026-11-01T00:00:00Z',
-    });
+  'id': id,
+  'type': 'book',
+  'title': 'Sample $id',
+  'status': 1,
+  'createdAt': '2026-11-01T00:00:00Z',
+});
 
 MediaDetail _sampleDetail(String id) => MediaDetail.fromJson(<String, dynamic>{
-      'id': id,
-      'type': 'book',
-      'title': 'Detail $id',
-      'status': 1,
-      'createdAt': '2026-11-01T00:00:00Z',
-    });
+  'id': id,
+  'type': 'book',
+  'title': 'Detail $id',
+  'status': 1,
+  'createdAt': '2026-11-01T00:00:00Z',
+});
 
 void main() {
   setUp(() {
     FlutterSecureStorage.setMockInitialValues(<String, String>{});
     SharedPreferences.setMockInitialValues(<String, Object>{});
     homeCache.clear();
-
-
   });
 
   group('DefaultServerConnectionsStorage (connections.json + SharedPreferences fallback)', () {
-    test('saves and loads multiple ServerProfile entries from connections.json file',
-        () async {
+    test('saves and loads multiple ServerProfile entries from connections.json file', () async {
       final tempDir = await Directory.systemTemp.createTemp('tsundoku_conn_');
       addTearDown(() async {
         if (await tempDir.exists()) await tempDir.delete(recursive: true);
       });
-      final filePath = '${tempDir.path}${Platform.pathSeparator}connections.json';
+      final filePath =
+          '${tempDir.path}${Platform.pathSeparator}connections.json';
       final storage = DefaultServerConnectionsStorage(customFilePath: filePath);
 
       const data = ServerConnectionsData(
@@ -138,14 +139,21 @@ void main() {
       expect(loaded.profiles[1].name, 'Домашний NAS');
       expect(loaded.profiles[1].url, 'http://192.168.1.50:5002');
       expect(loaded.profiles[1].apiToken, 'tsk_live_secret');
-      expect(await File(filePath).readAsString(), isNot(contains('tsk_live_secret')));
-      expect(prefs.getString(kConnectionsPrefsKey), isNot(contains('tsk_live_secret')));
-      expect((await const FlutterSecureStorage().readAll()).values,
-          contains('tsk_live_secret'));
+      expect(
+        await File(filePath).readAsString(),
+        isNot(contains('tsk_live_secret')),
+      );
+      expect(
+        prefs.getString(kConnectionsPrefsKey),
+        isNot(contains('tsk_live_secret')),
+      );
+      expect(
+        (await const FlutterSecureStorage().readAll()).values,
+        contains('tsk_live_secret'),
+      );
     });
 
-    test('falls back to SharedPreferences when connections.json path is unreadable',
-        () async {
+    test('falls back to SharedPreferences when connections.json path is unreadable', () async {
       final storage = const DefaultServerConnectionsStorage(
         customFilePath: '/nonexistent_dir_read_only/sub/connections.json',
       );
@@ -168,245 +176,281 @@ void main() {
     });
   });
 
-  group('ServerConnectionsController startup, switching, caches and auth token', () {
-    test('CLI --url saves/updates local profile and skips connect screen',
+  group(
+    'ServerConnectionsController startup, switching, caches and auth token',
+    () {
+      test(
+        'CLI --url saves/updates local profile and skips connect screen',
         () async {
-      final storage = _FakeConnectionsStorage();
-      final container = ProviderContainer(
-        overrides: [
-          serverConnectionsProvider.overrideWith(
-            () => ServerConnectionsController(
-              storage: storage,
-              pinger: (_, {apiToken}) async =>
-                  const ServerPingResult(ServerPingStatus.offline),
-            ),
+          final storage = _FakeConnectionsStorage();
+          final container = ProviderContainer(
+            overrides: [
+              serverConnectionsProvider.overrideWith(
+                () => ServerConnectionsController(
+                  storage: storage,
+                  pinger: (_, {apiToken}) async =>
+                      const ServerPingResult(ServerPingStatus.offline),
+                ),
+              ),
+            ],
+          );
+          addTearDown(container.dispose);
+
+          await container
+              .read(serverConnectionsProvider.notifier)
+              .resolveStartup(cliUrl: 'http://127.0.0.1:5123/');
+
+          final state = container.read(serverConnectionsProvider);
+          expect(state.isInitialized, isTrue);
+          expect(state.needsServerSelection, isFalse);
+          expect(state.activeProfile?.url, 'http://127.0.0.1:5123');
+          expect(state.activeProfile?.isLocalAuto, isTrue);
+          expect(container.read(apiBaseUrlProvider), 'http://127.0.0.1:5123');
+          expect(storage.stored?.profiles.single.name, 'Локальный сервер');
+        },
+      );
+
+      test(
+        'auto-discovers local server on first run when no profiles exist',
+        () async {
+          final storage = _FakeConnectionsStorage(
+            discovered: const [
+              'http://127.0.0.1:5055',
+              'http://127.0.0.1:5000',
+            ],
+          );
+          final container = ProviderContainer(
+            overrides: [
+              serverConnectionsProvider.overrideWith(
+                () => ServerConnectionsController(
+                  storage: storage,
+                  pinger: (url, {apiToken}) async =>
+                      url == 'http://127.0.0.1:5055'
+                      ? const ServerPingResult(ServerPingStatus.online)
+                      : const ServerPingResult(ServerPingStatus.offline),
+                ),
+              ),
+            ],
+          );
+          addTearDown(container.dispose);
+
+          await container
+              .read(serverConnectionsProvider.notifier)
+              .resolveStartup();
+
+          final state = container.read(serverConnectionsProvider);
+          expect(state.needsServerSelection, isFalse);
+          expect(state.activeProfile?.url, 'http://127.0.0.1:5055');
+          expect(container.read(apiBaseUrlProvider), 'http://127.0.0.1:5055');
+        },
+      );
+
+      test(
+        'shows ServerConnectView when no saved or local server responds',
+        () async {
+          final storage = _FakeConnectionsStorage();
+          final container = ProviderContainer(
+            overrides: [
+              serverConnectionsProvider.overrideWith(
+                () => ServerConnectionsController(
+                  storage: storage,
+                  pinger: (_, {apiToken}) async =>
+                      const ServerPingResult(ServerPingStatus.offline),
+                ),
+              ),
+            ],
+          );
+          addTearDown(container.dispose);
+
+          await container
+              .read(serverConnectionsProvider.notifier)
+              .resolveStartup();
+
+          final state = container.read(serverConnectionsProvider);
+          expect(state.isInitialized, isTrue);
+          expect(state.needsServerSelection, isTrue);
+        },
+      );
+
+      test('switchToProfile updates URL/token, clears all in-memory caches and bumps epoch', () async {
+        final storage = _FakeConnectionsStorage(
+          stored: const ServerConnectionsData(
+            activeProfileId: 'srv1',
+            profiles: [
+              ServerProfile(
+                id: 'srv1',
+                name: 'Локальный сервер',
+                url: 'http://127.0.0.1:5000',
+                isLocalAuto: true,
+              ),
+              ServerProfile(
+                id: 'srv2',
+                name: 'Домашний NAS',
+                url: 'https://192.168.1.50:5002',
+                apiToken: 'tsk_live_abc',
+              ),
+            ],
           ),
-        ],
-      );
-      addTearDown(container.dispose);
-
-      await container
-          .read(serverConnectionsProvider.notifier)
-          .resolveStartup(cliUrl: 'http://127.0.0.1:5123/');
-
-      final state = container.read(serverConnectionsProvider);
-      expect(state.isInitialized, isTrue);
-      expect(state.needsServerSelection, isFalse);
-      expect(state.activeProfile?.url, 'http://127.0.0.1:5123');
-      expect(state.activeProfile?.isLocalAuto, isTrue);
-      expect(container.read(apiBaseUrlProvider), 'http://127.0.0.1:5123');
-      expect(storage.stored?.profiles.single.name, 'Локальный сервер');
-    });
-
-    test('auto-discovers local server on first run when no profiles exist',
-        () async {
-      final storage = _FakeConnectionsStorage(
-        discovered: const ['http://127.0.0.1:5055', 'http://127.0.0.1:5000'],
-      );
-      final container = ProviderContainer(
-        overrides: [
-          serverConnectionsProvider.overrideWith(
-            () => ServerConnectionsController(
-              storage: storage,
-              pinger: (url, {apiToken}) async => url == 'http://127.0.0.1:5055'
-                  ? const ServerPingResult(ServerPingStatus.online)
-                  : const ServerPingResult(ServerPingStatus.offline),
-            ),
-          ),
-        ],
-      );
-      addTearDown(container.dispose);
-
-      await container.read(serverConnectionsProvider.notifier).resolveStartup();
-
-      final state = container.read(serverConnectionsProvider);
-      expect(state.needsServerSelection, isFalse);
-      expect(state.activeProfile?.url, 'http://127.0.0.1:5055');
-      expect(container.read(apiBaseUrlProvider), 'http://127.0.0.1:5055');
-    });
-
-    test('shows ServerConnectView when no saved or local server responds',
-        () async {
-      final storage = _FakeConnectionsStorage();
-      final container = ProviderContainer(
-        overrides: [
-          serverConnectionsProvider.overrideWith(
-            () => ServerConnectionsController(
-              storage: storage,
-              pinger: (_, {apiToken}) async =>
-                  const ServerPingResult(ServerPingStatus.offline),
-            ),
-          ),
-        ],
-      );
-      addTearDown(container.dispose);
-
-      await container.read(serverConnectionsProvider.notifier).resolveStartup();
-
-      final state = container.read(serverConnectionsProvider);
-      expect(state.isInitialized, isTrue);
-      expect(state.needsServerSelection, isTrue);
-    });
-
-    test('switchToProfile updates URL/token, clears all in-memory caches and bumps epoch',
-        () async {
-      final storage = _FakeConnectionsStorage(
-        stored: const ServerConnectionsData(
-          activeProfileId: 'srv1',
-          profiles: [
-            ServerProfile(
-              id: 'srv1',
-              name: 'Локальный сервер',
-              url: 'http://127.0.0.1:5000',
-              isLocalAuto: true,
-            ),
-            ServerProfile(
-              id: 'srv2',
-              name: 'Домашний NAS',
-              url: 'https://192.168.1.50:5002',
-              apiToken: 'tsk_live_abc',
-            ),
-          ],
-        ),
-      );
-      final container = ProviderContainer(
-        overrides: [
-          serverConnectionsProvider.overrideWith(
-            () => ServerConnectionsController(
-              storage: storage,
-              pinger: (_, {apiToken}) async =>
-                  const ServerPingResult(ServerPingStatus.online),
-            ),
-          ),
-        ],
-      );
-      addTearDown(container.dispose);
-
-      await container.read(serverConnectionsProvider.notifier).resolveStartup();
-
-      // Seed in-memory caches before switching
-      homeCache.set(homeKey, [_sampleItem('1')]);
-      container
-          .read(mediaDetailCacheProvider)
-          .set('1', _sampleDetail('1'));
-      final prevEpoch = container.read(serverSessionEpochProvider);
-
-      await container
-          .read(serverConnectionsProvider.notifier)
-          .switchToProfile('srv2');
-
-      expect(container.read(serverConnectionsProvider).activeProfileId, 'srv2');
-      expect(container.read(apiBaseUrlProvider), 'https://192.168.1.50:5002');
-      expect(container.read(apiTokenProvider), 'tsk_live_abc');
-      expect(homeCache.peek(homeKey), isNull);
-      expect(container.read(mediaDetailCacheProvider).peek('1'), isNull);
-      expect(container.read(serverSessionEpochProvider), prevEpoch + 1);
-      await container.read(serverConnectionsProvider.notifier).deleteProfile('srv2');
-      expect(container.read(serverConnectionsProvider).activeProfileId, 'srv1');
-      expect(container.read(apiBaseUrlProvider), kDefaultLocalServerUrl);
-      expect(container.read(apiTokenProvider), isNull);
-    });
-
-    test('apiToken propagates to TsundokuApi Dio requests and JobsClient SSE stream',
-        () async {
-      final adapter = _RecordingAdapter();
-      final dio = Dio(BaseOptions(
-        baseUrl: 'https://192.168.1.50:5000',
-        headers: TsundokuApi.authHeadersForToken('tsk_live_xyz'),
-      ))
-        ..httpClientAdapter = adapter;
-      final api = TsundokuApi(dio, apiToken: 'tsk_live_xyz');
-
-      await api.getSources();
-      expect(adapter.requests.single.headers['Authorization'], 'Bearer tsk_live_xyz');
-      expect(adapter.requests.single.headers['X-Api-Key'], 'tsk_live_xyz');
-
-      final container = ProviderContainer(
-        overrides: [
-          apiClientProvider.overrideWithValue(api),
-        ],
-      );
-      addTearDown(container.dispose);
-
-      final jobsCtrl = container.read(jobsClientProvider.notifier)
-        ..attachApi(api);
-      jobsCtrl.connect();
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-      jobsCtrl.disconnect();
-
-      final sseReq =
-          adapter.requests.firstWhere((r) => r.path == '/api/jobs/stream');
-      expect(sseReq.headers['Authorization'], 'Bearer tsk_live_xyz');
-      expect(sseReq.headers['X-Api-Key'], 'tsk_live_xyz');
-    });
-
-    testWidgets('TsundokuImage passes Authorization and X-Api-Key headers from apiTokenProvider',
-        (tester) async {
-      await tester.pumpWidget(
-        ProviderScope(
+        );
+        final container = ProviderContainer(
           overrides: [
-            apiBaseUrlProvider.overrideWith(
-              () => ApiBaseUrlController('https://192.168.1.50:5000'),
-            ),
-            apiTokenProvider.overrideWith(
-              () => ApiTokenController('tsk_live_img'),
+            serverConnectionsProvider.overrideWith(
+              () => ServerConnectionsController(
+                storage: storage,
+                pinger: (_, {apiToken}) async =>
+                    const ServerPingResult(ServerPingStatus.online),
+              ),
             ),
           ],
-          child: const MaterialApp(
-            home: TsundokuImage(src: '/media-assets/1/cover/thumb.webp'),
-          ),
-        ),
-      );
+        );
+        addTearDown(container.dispose);
 
-      final image = tester.widget<Image>(find.byType(Image));
-      final provider = image.image;
-      final net = (provider is ResizeImage ? provider.imageProvider : provider)
-          as NetworkImage;
-      expect(net.url, 'https://192.168.1.50:5000/media-assets/1/cover/thumb.webp');
-      expect(net.headers?['Authorization'], 'Bearer tsk_live_img');
-      expect(net.headers?['X-Api-Key'], 'tsk_live_img');
-    });
-  });
+        await container
+            .read(serverConnectionsProvider.notifier)
+            .resolveStartup();
+
+        // Seed in-memory caches before switching
+        homeCache.set(homeKey, [_sampleItem('1')]);
+        container.read(mediaDetailCacheProvider).set('1', _sampleDetail('1'));
+        final prevEpoch = container.read(serverSessionEpochProvider);
+
+        await container
+            .read(serverConnectionsProvider.notifier)
+            .switchToProfile('srv2');
+
+        expect(
+          container.read(serverConnectionsProvider).activeProfileId,
+          'srv2',
+        );
+        expect(container.read(apiBaseUrlProvider), 'https://192.168.1.50:5002');
+        expect(container.read(apiTokenProvider), 'tsk_live_abc');
+        expect(homeCache.peek(homeKey), isNull);
+        expect(container.read(mediaDetailCacheProvider).peek('1'), isNull);
+        expect(container.read(serverSessionEpochProvider), prevEpoch + 1);
+        await container
+            .read(serverConnectionsProvider.notifier)
+            .deleteProfile('srv2');
+        expect(
+          container.read(serverConnectionsProvider).activeProfileId,
+          'srv1',
+        );
+        expect(container.read(apiBaseUrlProvider), kDefaultLocalServerUrl);
+        expect(container.read(apiTokenProvider), isNull);
+      });
+
+      test('apiToken propagates to TsundokuApi Dio requests and JobsClient SSE stream', () async {
+        final adapter = _RecordingAdapter();
+        final dio = Dio(
+          BaseOptions(
+            baseUrl: 'https://192.168.1.50:5000',
+            headers: TsundokuApi.authHeadersForToken('tsk_live_xyz'),
+          ),
+        )..httpClientAdapter = adapter;
+        final api = TsundokuApi(dio, apiToken: 'tsk_live_xyz');
+
+        await api.getSources();
+        expect(
+          adapter.requests.single.headers['Authorization'],
+          'Bearer tsk_live_xyz',
+        );
+        expect(adapter.requests.single.headers['X-Api-Key'], 'tsk_live_xyz');
+
+        final container = ProviderContainer(
+          overrides: [apiClientProvider.overrideWithValue(api)],
+        );
+        addTearDown(container.dispose);
+
+        final jobsCtrl = container.read(jobsClientProvider.notifier)
+          ..attachApi(api);
+        jobsCtrl.connect();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        jobsCtrl.disconnect();
+
+        final sseReq = adapter.requests.firstWhere(
+          (r) => r.path == '/api/jobs/stream',
+        );
+        expect(sseReq.headers['Authorization'], 'Bearer tsk_live_xyz');
+        expect(sseReq.headers['X-Api-Key'], 'tsk_live_xyz');
+      });
+
+      testWidgets(
+        'TsundokuImage passes Authorization and X-Api-Key headers from apiTokenProvider',
+        (tester) async {
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                apiBaseUrlProvider.overrideWith(
+                  () => ApiBaseUrlController('https://192.168.1.50:5000'),
+                ),
+                apiTokenProvider.overrideWith(
+                  () => ApiTokenController('tsk_live_img'),
+                ),
+              ],
+              child: const MaterialApp(
+                home: TsundokuImage(src: '/media-assets/1/cover/thumb.webp'),
+              ),
+            ),
+          );
+
+          final image = tester.widget<Image>(find.byType(Image));
+          final provider = image.image;
+          final net =
+              (provider is ResizeImage ? provider.imageProvider : provider)
+                  as NetworkImage;
+          expect(
+            net.url,
+            'https://192.168.1.50:5000/media-assets/1/cover/thumb.webp',
+          );
+          expect(net.headers?['Authorization'], 'Bearer tsk_live_img');
+          expect(net.headers?['X-Api-Key'], 'tsk_live_img');
+        },
+      );
+    },
+  );
 
   group('TsundokuRoot & ServerConnectView widget flow', () {
-    testWidgets('renders ServerConnectView inside the debug overlay when offline',
-        (tester) async {
-      tester.view.physicalSize = const Size(1280, 900);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+    testWidgets(
+      'renders ServerConnectView inside the debug overlay when offline',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
-      final storage = _FakeConnectionsStorage();
-      final ctrl = ServerConnectionsController(
-        storage: storage,
-        pinger: (_, {apiToken}) async =>
-            const ServerPingResult(ServerPingStatus.offline, 'Сервер недоступен'),
-      );
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            serverConnectionsProvider.overrideWith(() => ctrl),
-          ],
-          child: TsundokuRoot(
-            debugOverlayBuilder: buildDebugAgentationOverlay(mcpEnabled: false),
+        final storage = _FakeConnectionsStorage();
+        final ctrl = ServerConnectionsController(
+          storage: storage,
+          pinger: (_, {apiToken}) async => const ServerPingResult(
+            ServerPingStatus.offline,
+            'Сервер недоступен',
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
 
-      expect(find.byType(ServerConnectView), findsOneWidget);
-      expect(
-        find.ancestor(
-          of: find.byType(ServerConnectView),
-          matching: find.byType(FlutterAgentation),
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Подключение к серверу Tsundoku'), findsOneWidget);
-      expect(find.text('Подключиться и сохранить'), findsOneWidget);
-      expect(find.text('Искать локальный сервер'), findsOneWidget);
-    });
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [serverConnectionsProvider.overrideWith(() => ctrl)],
+            child: TsundokuRoot(
+              debugOverlayBuilder: buildDebugAgentationOverlay(
+                mcpEnabled: false,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ServerConnectView), findsOneWidget);
+        expect(
+          find.ancestor(
+            of: find.byType(ServerConnectView),
+            matching: find.byType(FlutterAgentation),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Подключение к серверу Tsundoku'), findsOneWidget);
+        expect(find.text('Подключиться и сохранить'), findsOneWidget);
+        expect(find.text('Искать локальный сервер'), findsOneWidget);
+      },
+    );
   });
 
   group('defaultServerPinger', () {
@@ -419,19 +463,24 @@ void main() {
       );
       expect(result.isUnauthorized, isTrue);
       expect(adapter.requests, isEmpty);
-      expect(normalizeServerUrl('nas.example:5000'), 'https://nas.example:5000');
+      expect(
+        normalizeServerUrl('nas.example:5000'),
+        'https://nas.example:5000',
+      );
     });
 
-    test('checks /api/settings/sources first without hitting /api/system/sources',
-        () async {
-      final adapter = _RecordingAdapter();
-      final res = await defaultServerPinger(
-        'http://127.0.0.1:5000',
-        adapter: adapter,
-      );
-      expect(res.isOnline, isTrue);
-      expect(adapter.requests.length, 1);
-      expect(adapter.requests.single.path, '/api/settings/sources');
-    });
+    test(
+      'checks /api/settings/sources first without hitting /api/system/sources',
+      () async {
+        final adapter = _RecordingAdapter();
+        final res = await defaultServerPinger(
+          'http://127.0.0.1:5000',
+          adapter: adapter,
+        );
+        expect(res.isOnline, isTrue);
+        expect(adapter.requests.length, 1);
+        expect(adapter.requests.single.path, '/api/settings/sources');
+      },
+    );
   });
 }

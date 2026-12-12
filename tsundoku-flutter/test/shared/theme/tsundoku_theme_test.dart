@@ -16,11 +16,17 @@ import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 class _StubAdapter implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
-    return ResponseBody.fromString(jsonEncode(<dynamic>[]), 200,
-        headers: {Headers.contentTypeHeader: ['application/json']});
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    return ResponseBody.fromString(
+      jsonEncode(<dynamic>[]),
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
   }
 
   @override
@@ -49,13 +55,17 @@ void main() {
   group('buildTsundokuTheme — сборка ThemeData', () {
     final data = buildTsundokuTheme();
 
-    testWidgets('fontFamily Inter + фон canvas + расширение в дереве',
-        (tester) async {
-      await tester.pumpWidget(TsundokuApp(providerOverrides: <dynamic>[
-        apiClientProvider.overrideWithValue(
-            TsundokuApi(_themeStubDio())),
-        jobsClientProvider.overrideWith(_NoopJobs.new),
-      ]));
+    testWidgets('fontFamily Inter + фон canvas + расширение в дереве', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        TsundokuApp(
+          providerOverrides: <dynamic>[
+            apiClientProvider.overrideWithValue(TsundokuApi(_themeStubDio())),
+            jobsClientProvider.overrideWith(_NoopJobs.new),
+          ],
+        ),
+      );
       // 20s > 15s safety-таймера networkActivity (dio-запросы HomeView).
       for (var i = 0; i < 400; i++) {
         await tester.pump(const Duration(milliseconds: 50));
@@ -67,13 +77,12 @@ void main() {
 
       expect(theme.textTheme.bodyMedium?.fontFamily, 'Inter');
       // `:root { color: var(--color-ink); }` — onSurface = textPrimary.
-      expect(theme.textTheme.bodyMedium?.color,
-          TsundokuTheme.obsidian.textPrimary);
-      expect(theme.scaffoldBackgroundColor, TsundokuTheme.obsidian.bgCanvas);
       expect(
-        Theme.of(ctx).extension<TsundokuTheme>(),
-        TsundokuTheme.obsidian,
+        theme.textTheme.bodyMedium?.color,
+        TsundokuTheme.obsidian.textPrimary,
       );
+      expect(theme.scaffoldBackgroundColor, TsundokuTheme.obsidian.bgCanvas);
+      expect(Theme.of(ctx).extension<TsundokuTheme>(), TsundokuTheme.obsidian);
       expect(TsundokuTheme.of(ctx), TsundokuTheme.obsidian);
     });
 
@@ -87,7 +96,10 @@ void main() {
     });
 
     test('dialog/modal — opaque overlay над постерами', () {
-      expect(data.dialogTheme.backgroundColor, TsundokuTheme.obsidian.bgOverlay);
+      expect(
+        data.dialogTheme.backgroundColor,
+        TsundokuTheme.obsidian.bgOverlay,
+      );
       expect(data.popupMenuTheme.color, TsundokuTheme.obsidian.bgOverlay);
     });
 
@@ -121,7 +133,10 @@ void main() {
         WidgetStateProperty.resolveAs<BorderSide?>(hoverSide, hovered)?.color,
         TsundokuTheme.obsidian.accentSoft,
       );
-      expect(WidgetStateProperty.resolveAs<BorderSide?>(hoverSide, focused), isNull);
+      expect(
+        WidgetStateProperty.resolveAs<BorderSide?>(hoverSide, focused),
+        isNull,
+      );
     });
 
     test('checkbox border survives an animated app theme change', () {
@@ -147,13 +162,21 @@ void main() {
         TsundokuPalette.scrollbarWidth,
       );
       expect(data.scrollbarTheme.trackVisibility?.resolve({}), isFalse);
-      expect(data.scrollbarTheme.trackVisibility?.resolve({WidgetState.hovered}), isTrue);
-      expect(data.scrollbarTheme.trackVisibility?.resolve({WidgetState.dragged}), isTrue);
+      expect(
+        data.scrollbarTheme.trackVisibility?.resolve({WidgetState.hovered}),
+        isTrue,
+      );
+      expect(
+        data.scrollbarTheme.trackVisibility?.resolve({WidgetState.dragged}),
+        isTrue,
+      );
     });
 
     test('input-поля на --color-field (bg-surface)', () {
-      expect(data.inputDecorationTheme.fillColor,
-          TsundokuTheme.obsidian.bgSurface);
+      expect(
+        data.inputDecorationTheme.fillColor,
+        TsundokuTheme.obsidian.bgSurface,
+      );
     });
 
     test('TsundokuPalette: литералы @theme static 1-в-1', () {
@@ -173,16 +196,22 @@ void main() {
       // ease-tap: cubic-bezier(0.2, 0, 0, 1).
       expect(TsundokuPalette.easeTap, const Cubic(0.2, 0, 0, 1));
       expect(TsundokuPalette.curveEnter, const Cubic(0.16, 1, 0.3, 1));
-      expect(TsundokuPalette.durationViewFade, const Duration(milliseconds: 150));
-      expect(TsundokuPalette.durationPopover, const Duration(milliseconds: 140));
+      expect(
+        TsundokuPalette.durationViewFade,
+        const Duration(milliseconds: 150),
+      );
+      expect(
+        TsundokuPalette.durationPopover,
+        const Duration(milliseconds: 140),
+      );
     });
 
     test('buildTsundokuTheme с кастомными токенами подменяет палитру', () {
       final custom = buildTsundokuTheme(
         tokens: TsundokuTheme.obsidian.copyWith().lerp(
-              TsundokuTheme.obsidian,
-              0,
-            ) as TsundokuTheme,
+          TsundokuTheme.obsidian,
+          0,
+        ) as TsundokuTheme,
       );
       expect(custom.scaffoldBackgroundColor, TsundokuTheme.obsidian.bgCanvas);
     });

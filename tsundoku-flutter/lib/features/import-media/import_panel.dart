@@ -1153,8 +1153,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               const gap = 12.0;
               const preferredCardWidth = 184.0;
               final width = constraints.maxWidth;
-              final fittingColumns = ((width + gap) / (preferredCardWidth + gap))
-                  .floor();
+              final fittingColumns =
+                  ((width + gap) / (preferredCardWidth + gap)).floor();
               final columns = fittingColumns >= metrics.length
                   ? metrics.length
                   : fittingColumns >= 2
@@ -1370,10 +1370,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           '→ ${t.importModal.similarToPercent(title: item.matchedLibraryTitle!, percent: item.matchPercentage ?? 50)}';
     }
 
-    final statusLabel = TargetStatus.fromStatusValue(item.status).labelFor(
-      PreviewMediaKind.fromItemType(item.type),
-      t,
-    );
+    final statusLabel = TargetStatus.fromStatusValue(item.status)
+        .labelFor(PreviewMediaKind.fromItemType(item.type), t);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -2708,7 +2706,9 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      t.detail.filesSizeKb(size: (_file!.bytes.length / 1024).toStringAsFixed(1)),
+                      t.detail.filesSizeKb(
+                        size: (_file!.bytes.length / 1024).toStringAsFixed(1),
+                      ),
                       style: TextStyle(fontSize: 12, color: theme.textMuted),
                     ),
                     const SizedBox(height: 12),

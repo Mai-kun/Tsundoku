@@ -47,7 +47,8 @@ CardStatusState createCardStatus(CardStatusOptions options) {
     final prevItem = item;
     final prevStatus = item.status;
     final leavesCompleted =
-        prevStatus == MediaStatus.completed && newStatus != MediaStatus.completed;
+        prevStatus == MediaStatus.completed &&
+        newStatus != MediaStatus.completed;
     final progressBeforeReset = leavesCompleted ? readCardProgress(item) : null;
     var current = item.copyWithFields(status: newStatus);
     if (newStatus != MediaStatus.dropped) {
@@ -64,18 +65,25 @@ CardStatusState createCardStatus(CardStatusOptions options) {
       await ref.read(apiClientProvider).updateStatus(item.id, newStatus);
       options.getOnProgressCommitted()();
       if (newStatus == MediaStatus.dropped) {
-        ref.read(dropPromptStateProvider.notifier).open(DropPromptTarget(
-              id: current.id,
-              title: current.title,
-              type: current.type.wire,
-              isAnime: current.isAnime,
-              dropReason: current.dropReason,
-              dropNotes: current.dropNotes,
-              onSaved: (reason, notes) {
-                final saved = current.copyWithFields(dropReason: reason, dropNotes: notes);
-                options.getOnStatusChange?.call()?.call(saved, newStatus);
-              },
-            ));
+        ref
+            .read(dropPromptStateProvider.notifier)
+            .open(
+              DropPromptTarget(
+                id: current.id,
+                title: current.title,
+                type: current.type.wire,
+                isAnime: current.isAnime,
+                dropReason: current.dropReason,
+                dropNotes: current.dropNotes,
+                onSaved: (reason, notes) {
+                  final saved = current.copyWithFields(
+                    dropReason: reason,
+                    dropNotes: notes,
+                  );
+                  options.getOnStatusChange?.call()?.call(saved, newStatus);
+                },
+              ),
+            );
       }
     } catch (error) {
       // Restore status, progress, and drop information from the original item.

@@ -7,11 +7,9 @@ import 'package:tsundoku_flutter/shared/i18n/index.dart';
 /// Прямой перенос vitest-кейсов `detailedScore.test.ts` + ключевые ветки.
 void main() {
   test('parseDetailedScore: валидный JSON с известными ключами', () {
-    final map = parseDetailedScore(jsonEncode({
-      'story': 9,
-      'visuals': 7,
-      'gameplay': 8.4,
-    }));
+    final map = parseDetailedScore(
+      jsonEncode({'story': 9, 'visuals': 7, 'gameplay': 8.4}),
+    );
     expect(map, {'story': 9, 'visuals': 7, 'gameplay': 8});
     // 8.4 округляется до 8 (1-в-1 Math.round):
     expect(map['gameplay'], 8);
@@ -46,15 +44,35 @@ void main() {
   });
 
   test('getCriteriaAxes: game/book/manga/экранные 1-в-1', () {
-    expect(getCriteriaAxes('game').map((a) => a.key).toList(),
-        ['gameplay', 'story', 'visuals', 'sound', 'enjoyment']);
-    expect(getCriteriaAxes('book').map((a) => a.key).toList(),
-        ['story', 'characters', 'writing', 'pacing', 'enjoyment']);
-    expect(getCriteriaAxes('manga').map((a) => a.key).toList(),
-        ['story', 'visuals', 'characters', 'pacing', 'enjoyment']);
+    expect(getCriteriaAxes('game').map((a) => a.key).toList(), [
+      'gameplay',
+      'story',
+      'visuals',
+      'sound',
+      'enjoyment',
+    ]);
+    expect(getCriteriaAxes('book').map((a) => a.key).toList(), [
+      'story',
+      'characters',
+      'writing',
+      'pacing',
+      'enjoyment',
+    ]);
+    expect(getCriteriaAxes('manga').map((a) => a.key).toList(), [
+      'story',
+      'visuals',
+      'characters',
+      'pacing',
+      'enjoyment',
+    ]);
     // movie/tvshow/anime → SCREEN_AXES:
-    expect(getCriteriaAxes('movie').map((a) => a.key).toList(),
-        ['story', 'visuals', 'characters', 'sound', 'pacing']);
+    expect(getCriteriaAxes('movie').map((a) => a.key).toList(), [
+      'story',
+      'visuals',
+      'characters',
+      'sound',
+      'pacing',
+    ]);
     expect(getCriteriaAxes('tvshow'), getCriteriaAxes('movie'));
     expect(getCriteriaAxes('anime'), getCriteriaAxes('movie'));
     expect(getCriteriaAxes(''), getCriteriaAxes('movie'));
@@ -72,7 +90,11 @@ void main() {
     expect(avg.exact, 8.0);
     expect(avg.rounded, 8);
 
-    final avg2 = computeDetailedAverage({'story': 8, 'visuals': 9, 'pacing': 9})!;
+    final avg2 = computeDetailedAverage({
+      'story': 8,
+      'visuals': 9,
+      'pacing': 9,
+    })!;
     expect(avg2.count, 3);
     expect(avg2.exact, 8.7);
     expect(avg2.rounded, 9);

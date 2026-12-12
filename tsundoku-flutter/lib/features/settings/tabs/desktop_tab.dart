@@ -618,7 +618,8 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                           ? null
                           : _showServerDialog,
                       icon: const Icon(LucideIcons.plus, size: 14),
-                      label: Text(t.serverConnect.addServer,
+                      label: Text(
+                        t.serverConnect.addServer,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -961,7 +962,8 @@ class _ActiveBadge extends ConsumerWidget {
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: const Color(0x6634D399)),
       ),
-      child: Text(t.serverConnect.activeConnection,
+      child: Text(
+        t.serverConnect.activeConnection,
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w600,
@@ -1077,7 +1079,8 @@ class _ServerProfileRow extends ConsumerWidget {
                 ),
               ),
               onPressed: onSwitch,
-              child: Text(t.serverConnect.switchServer,
+              child: Text(
+                t.serverConnect.switchServer,
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
               ),
             ),

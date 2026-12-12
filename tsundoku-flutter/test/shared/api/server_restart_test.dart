@@ -100,7 +100,11 @@ void main() {
       upWindow: const Duration(milliseconds: 50),
     );
     expect(transitions, [true, false]);
-    expect(adapter.calls >= 2, isTrue, reason: 'несколько probes упали, все ok');
+    expect(
+      adapter.calls >= 2,
+      isTrue,
+      reason: 'несколько probes упали, все ok',
+    );
   });
 
   test(
@@ -143,13 +147,15 @@ void main() {
 // two-phase тестами; helper для читаемости.
 Future<bool> _probeDirect(TsundokuApi api, Duration timeout) async {
   try {
-    final response = await api.dio.fetch<dynamic>(RequestOptions(
-      path: '/api/settings/storage?t=0',
-      method: 'GET',
-      sendTimeout: timeout,
-      receiveTimeout: timeout,
-      validateStatus: (_) => true,
-    ));
+    final response = await api.dio.fetch<dynamic>(
+      RequestOptions(
+        path: '/api/settings/storage?t=0',
+        method: 'GET',
+        sendTimeout: timeout,
+        receiveTimeout: timeout,
+        validateStatus: (_) => true,
+      ),
+    );
     final code = response.statusCode ?? 0;
     return code >= 200 && code < 300;
   } catch (_) {

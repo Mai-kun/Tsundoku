@@ -31,10 +31,7 @@ Future<void> pumpTopGenresBar(
           child: Center(
             child: SizedBox(
               width: width,
-              child: TopGenresBar(
-                genres: genres,
-                genresByType: genresByType,
-              ),
+              child: TopGenresBar(genres: genres, genresByType: genresByType),
             ),
           ),
         ),
@@ -60,8 +57,9 @@ void main() {
     expect(find.text('Книги'), findsOneWidget);
   });
 
-  testWidgets('дефолт "all": рендер списка жанров и прогресс-бара',
-      (tester) async {
+  testWidgets('дефолт "all": рендер списка жанров и прогресс-бара', (
+    tester,
+  ) async {
     final genres = [
       const GenreCount(genre: 'action', count: 50, percentage: 50.0),
       const GenreCount(genre: 'comedy', count: 30, percentage: 30.0),
@@ -92,8 +90,9 @@ void main() {
     expect(tooltips.any((m) => m.contains('Драма: 20%')), isTrue);
   });
 
-  testWidgets('переключение категории обновляет отображаемые жанры',
-      (tester) async {
+  testWidgets('переключение категории обновляет отображаемые жанры', (
+    tester,
+  ) async {
     final allGenres = [
       const GenreCount(genre: 'action', count: 50, percentage: 50.0),
     ];
@@ -138,7 +137,9 @@ void main() {
     expect(find.text('genre9'), findsNothing);
   });
 
-  testWidgets('отфильтровывает типы медиа и переводит Board & Card', (tester) async {
+  testWidgets('отфильтровывает типы медиа и переводит Board & Card', (
+    tester,
+  ) async {
     final genres = [
       const GenreCount(genre: 'Anime', count: 30, percentage: 30.0),
       const GenreCount(genre: 'Книга', count: 20, percentage: 20.0),

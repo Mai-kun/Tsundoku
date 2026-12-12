@@ -36,8 +36,10 @@ class WebPlatformService implements PlatformService {
 
   @override
   Future<void> copyImagePng(Uint8List pngBytes) async {
-    final blob =
-        web.Blob([pngBytes.toJS].toJS, web.BlobPropertyBag(type: 'image/png'));
+    final blob = web.Blob(
+      [pngBytes.toJS].toJS,
+      web.BlobPropertyBag(type: 'image/png'),
+    );
     final items = JSObject();
     items['image/png'] = blob;
     await web.window.navigator.clipboard
@@ -85,7 +87,10 @@ class WebPlatformService implements PlatformService {
       }
       try {
         final buffer = await file.arrayBuffer().toDart;
-        completer.complete((name: file.name, bytes: buffer.toDart.asUint8List()));
+        completer.complete((
+          name: file.name,
+          bytes: buffer.toDart.asUint8List(),
+        ));
       } catch (_) {
         completer.complete(null);
       }

@@ -20,9 +20,10 @@ class StubAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     seen.add(options);
     return handler(options);
   }
@@ -32,9 +33,13 @@ class StubAdapter implements HttpClientAdapter {
 }
 
 ResponseBody jsonBody(Object? json, [int status = 200]) =>
-    ResponseBody.fromString(jsonEncode(json), status, headers: {
-      Headers.contentTypeHeader: ['application/json'],
-    });
+    ResponseBody.fromString(
+      jsonEncode(json),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
 
 /// Widget-тесты `BookCard.svelte`: подзаголовок (автор/формат/тип), полный
 /// цикл шага прогресса — hover → «+» → оптимистичный текст → PUT после
@@ -44,36 +49,40 @@ void main() {
   late StubAdapter adapter;
 
   Future<void> pumpBook(WidgetTester tester, MediaItem item) async {
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        home: Center(
-          child: SizedBox(
-            width: 300,
-            height: 450,
-            child: BookCard(props: MediaCardProps(
-              item: item,
-              // Колбеки родителя (grid) — без них степпер no-op (1-в-1).
-              onProgress: (id, value) =>
-                  container.read(apiClientProvider).setProgress(id, value),
-              onProgressCommitted: () {},
-              onStatusChange: (item, status) {},
-            )),
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Center(
+            child: SizedBox(
+              width: 300,
+              height: 450,
+              child: BookCard(
+                props: MediaCardProps(
+                  item: item,
+                  // Колбеки родителя (grid) — без них степпер no-op (1-в-1).
+                  onProgress: (id, value) =>
+                      container.read(apiClientProvider).setProgress(id, value),
+                  onProgressCommitted: () {},
+                  onStatusChange: (item, status) {},
+                ),
+              ),
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
   }
 
   MediaItem item(Map<String, Object?> extra) => MediaItem.fromJson({
-        'id': 'm1',
-        'type': 'book',
-        'title': 'Норагами',
-        'status': 2,
-        'createdAt': '2024-01-01T00:00:00Z',
-        ...extra,
-      });
+    'id': 'm1',
+    'type': 'book',
+    'title': 'Норагами',
+    'status': 2,
+    'createdAt': '2024-01-01T00:00:00Z',
+    ...extra,
+  });
 
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -81,9 +90,9 @@ void main() {
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
     dio.httpClientAdapter = adapter;
     final api = TsundokuApi(dio);
-    container = ProviderContainer(overrides: [
-      apiClientProvider.overrideWithValue(api),
-    ]);
+    container = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(api)],
+    );
     addTearDown(container.dispose);
   });
 
@@ -92,26 +101,28 @@ void main() {
     expect(find.text('Adachitoka'), findsOneWidget);
   });
 
-  testWidgets('ранобэ без автора → «Ранобэ»; обычная книга → «Книга»',
-      (tester) async {
-    await pumpBook(
-        tester, item({'format': 'light_novel', 'currentPage': 1}));
+  testWidgets('ранобэ без автора → «Ранобэ»; обычная книга → «Книга»', (
+    tester,
+  ) async {
+    await pumpBook(tester, item({'format': 'light_novel', 'currentPage': 1}));
     expect(find.text('Ранобэ'), findsOneWidget);
     await pumpBook(tester, item({}));
     expect(find.text('Книга'), findsOneWidget);
   });
 
-  testWidgets('hover → «+» → оптимистичный шаг «4 / 12 гл.» → PUT после 3s',
-      (tester) async {
-    await pumpBook(tester, item({
-      'format': 'light_novel',
-      'currentChapter': 3,
-      'totalChapters': 12,
-    }));
+  testWidgets('hover → «+» → оптимистичный шаг «4 / 12 гл.» → PUT после 3s', (
+    tester,
+  ) async {
+    await pumpBook(
+      tester,
+      item({'format': 'light_novel', 'currentChapter': 3, 'totalChapters': 12}),
+    );
 
     final center = tester.getCenter(find.byType(BookCard));
     final gesture = await tester.createGesture(
-        kind: PointerDeviceKind.mouse, pointer: 7);
+      kind: PointerDeviceKind.mouse,
+      pointer: 7,
+    );
     await gesture.addPointer(location: center);
     addTearDown(gesture.removePointer);
     await gesture.moveTo(center);
@@ -141,7 +152,9 @@ void main() {
     await pumpBook(tester, item({'currentPage': 100, 'totalPages': 300}));
     final center = tester.getCenter(find.byType(BookCard));
     final gesture = await tester.createGesture(
-        kind: PointerDeviceKind.mouse, pointer: 7);
+      kind: PointerDeviceKind.mouse,
+      pointer: 7,
+    );
     await gesture.addPointer(location: center);
     addTearDown(gesture.removePointer);
     await gesture.moveTo(center);

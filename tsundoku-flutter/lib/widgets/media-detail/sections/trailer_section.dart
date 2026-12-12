@@ -40,8 +40,11 @@ class _TrailerSectionState extends ConsumerState<TrailerSection> {
   }
 
   void _openExternal(String videoId) {
-    unawaited(platformService.openExternalUrl(
-        'https://www.youtube-nocookie.com/embed/${Uri.encodeComponent(videoId)}?autoplay=1'));
+    unawaited(
+      platformService.openExternalUrl(
+        'https://www.youtube-nocookie.com/embed/${Uri.encodeComponent(videoId)}?autoplay=1',
+      ),
+    );
   }
 
   @override
@@ -63,7 +66,11 @@ class _TrailerSectionState extends ConsumerState<TrailerSection> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(LucideIcons.film, size: 26, color: th.textMuted.withAlpha(153)),
+            Icon(
+              LucideIcons.film,
+              size: 26,
+              color: th.textMuted.withAlpha(153),
+            ),
             const SizedBox(height: 8), // mb-2
             Text(
               t.detail.trailerNotFound,
@@ -120,9 +127,13 @@ class _TrailerSectionState extends ConsumerState<TrailerSection> {
                             width: 56, // size-14
                             height: 56,
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(16), // rounded-2xl
+                              borderRadius: BorderRadius.circular(
+                                16,
+                              ), // rounded-2xl
                               color: _hovered
-                                  ? const Color(0xE6EF4444) // hover:bg-red-500/90
+                                  ? const Color(
+                                      0xE6EF4444,
+                                    ) // hover:bg-red-500/90
                                   : const Color(0xE6DC2626), // bg-red-600/90
                               boxShadow: const [
                                 BoxShadow(
@@ -133,8 +144,11 @@ class _TrailerSectionState extends ConsumerState<TrailerSection> {
                                 ),
                               ],
                             ),
-                            child: const Icon(LucideIcons.play,
-                                size: 25, color: Colors.white),
+                            child: const Icon(
+                              LucideIcons.play,
+                              size: 25,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ),
@@ -144,7 +158,8 @@ class _TrailerSectionState extends ConsumerState<TrailerSection> {
                     top: 10,
                     right: 10,
                     child: LinkContextArea(
-                      url: 'https://www.youtube-nocookie.com/embed/${Uri.encodeComponent(videoId)}?autoplay=1',
+                      url:
+                          'https://www.youtube-nocookie.com/embed/${Uri.encodeComponent(videoId)}?autoplay=1',
                       child: Tooltip(
                         message: t.detail.trailerOpenBrowser,
                         child: Material(
@@ -158,7 +173,9 @@ class _TrailerSectionState extends ConsumerState<TrailerSection> {
                               height: 30,
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: Colors.white.withAlpha(38)),
+                                border: Border.all(
+                                  color: Colors.white.withAlpha(38),
+                                ),
                               ),
                               child: const Icon(
                                 LucideIcons.arrowUpRight,

@@ -137,7 +137,10 @@ void main() {
   ) async {
     await pumpView(tester, null);
     final homeGrid = tester.widget<MediaGrid>(find.byType(MediaGrid));
-    expect(homeGrid.sections!.single.items, hasLength(6 * columnsForWidth(1440)));
+    expect(
+      homeGrid.sections!.single.items,
+      hasLength(6 * columnsForWidth(1440)),
+    );
     await pumpView(tester, 'game');
     expect(find.text('Game 0'), findsOneWidget);
     // Нативная слайвер-виртуализация: хвост прокручивается в окно.
@@ -387,8 +390,10 @@ void main() {
       // Change sort direction via popover and switch category -> configuration persists
       await tester.tapAt(tester.getCenter(find.text('Дата завершения · +1')));
       await tester.pumpAndSettle();
-      expect(find.byIcon(LucideIcons.gripVertical),
-          findsNWidgets(defaultSortPriorities.length));
+      expect(
+        find.byIcon(LucideIcons.gripVertical),
+        findsNWidgets(defaultSortPriorities.length),
+      );
       await tester.tap(find.text('По убыванию').first);
       await tester.pumpAndSettle();
 
@@ -398,7 +403,9 @@ void main() {
     },
   );
 
-  testWidgets('status drag changes section order in Home and category views', (tester) async {
+  testWidgets('status drag changes section order in Home and category views', (
+    tester,
+  ) async {
     library = [
       mangaItems().first,
       mangaItems().last.copyWithFields(status: MediaStatus.completed),
@@ -420,13 +427,18 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
     await drag.up();
     await tester.pumpAndSettle();
-    expect(container.read(uiSettingsProvider).statusGroupOrder.first, MediaStatus.completed);
+    expect(
+      container.read(uiSettingsProvider).statusGroupOrder.first,
+      MediaStatus.completed,
+    );
     await tester.tapAt(tester.getCenter(trigger));
     await tester.pumpAndSettle();
     for (final category in [null, 'manga']) {
       await pumpView(tester, category);
-      expect(tester.getTopLeft(find.text('Завершено')).dy,
-          lessThan(tester.getTopLeft(find.text('В планах')).dy));
+      expect(
+        tester.getTopLeft(find.text('Завершено')).dy,
+        lessThan(tester.getTopLeft(find.text('В планах')).dy),
+      );
     }
   });
 }

@@ -92,7 +92,8 @@ bool isPlaceholderImageUrl(String? url) {
   if (trimmed.isEmpty) return true;
 
   final qIdx = trimmed.indexOfAny(<String>['?', '#']);
-  final pathOnly = (qIdx >= 0 ? trimmed.substring(0, qIdx) : trimmed).toLowerCase();
+  final pathOnly = (qIdx >= 0 ? trimmed.substring(0, qIdx) : trimmed)
+      .toLowerCase();
 
   return pathOnly.endsWith('/default.jpg') ||
       pathOnly.endsWith('/default.png') ||
@@ -132,7 +133,10 @@ String resolveTsundokuImageUrl(
 
   // External HTTP/HTTPS URL: route through backend image proxy
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    final proxiedPath = proxiedExternalCoverUrl(trimmed, forceRefresh: forceRefresh);
+    final proxiedPath = proxiedExternalCoverUrl(
+      trimmed,
+      forceRefresh: forceRefresh,
+    );
     if (cleanBase.isEmpty) {
       return proxiedPath;
     }
@@ -228,11 +232,7 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
       height: widget.height,
       color: const Color(0xFF151821),
       child: const Center(
-        child: Icon(
-          LucideIcons.image,
-          size: 24,
-          color: Color(0xFF64748B),
-        ),
+        child: Icon(LucideIcons.image, size: 24, color: Color(0xFF64748B)),
       ),
     );
   }
@@ -270,7 +270,8 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
 
   void _handleImageError(String resolvedUrl, String requestUrl, int? cw) {
     _hasError = true;
-    final canRetry = isRetryableTsundokuImageUrl(resolvedUrl) &&
+    final canRetry =
+        isRetryableTsundokuImageUrl(resolvedUrl) &&
         _retryAttempt < kTsundokuImageRetryDelays.length;
     if (!canRetry) {
       widget.onRetryExhausted?.call();
@@ -281,8 +282,16 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
     _retryTimer = Timer(delay, () {
       _retryTimer = null;
       if (!mounted) return;
-      evictTsundokuImageCache(resolvedUrl, cacheWidth: cw, headers: _lastHeaders);
-      evictTsundokuImageCache(requestUrl, cacheWidth: cw, headers: _lastHeaders);
+      evictTsundokuImageCache(
+        resolvedUrl,
+        cacheWidth: cw,
+        headers: _lastHeaders,
+      );
+      evictTsundokuImageCache(
+        requestUrl,
+        cacheWidth: cw,
+        headers: _lastHeaders,
+      );
       setState(() {
         _retryAttempt += 1;
         _hasError = false;
@@ -321,20 +330,24 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
       forceRefresh: widget.forceRefresh,
     );
 
-    ref.listen<int>(
-      jobsClientProvider.select((s) => s.settledVersion),
-      (previous, next) {
-        if (previous != null &&
-            previous != next &&
-            (_hasError || _retryAttempt > 0 || widget.syncing)) {
-          _triggerReload();
-        }
-      },
-    );
+    ref.listen<int>(jobsClientProvider.select((s) => s.settledVersion), (
+      previous,
+      next,
+    ) {
+      if (previous != null &&
+          previous != next &&
+          (_hasError || _retryAttempt > 0 || widget.syncing)) {
+        _triggerReload();
+      }
+    });
 
     if (resolvedUrl.isEmpty) {
       if (widget.errorBuilder != null) {
-        return widget.errorBuilder!(context, Exception('Empty image URL'), null);
+        return widget.errorBuilder!(
+          context,
+          Exception('Empty image URL'),
+          null,
+        );
       }
       return _defaultFallback(context);
     }
@@ -375,7 +388,10 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
       loadingBuilder: (ctx, child, loadingProgress) {
         if (loadingProgress == null) return child;
         if (widget.placeholder != null) return widget.placeholder!;
-        return _TsundokuImageSkeleton(width: widget.width, height: widget.height);
+        return _TsundokuImageSkeleton(
+          width: widget.width,
+          height: widget.height,
+        );
       },
       errorBuilder: (ctx, err, st) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -421,7 +437,12 @@ class _TsundokuImageSkeleton extends StatelessWidget {
         return Container(
           width: width,
           height: height,
-          color: Color.fromARGB(255, 21 + (alpha ~/ 3), 24 + (alpha ~/ 3), 33 + alpha),
+          color: Color.fromARGB(
+            255,
+            21 + (alpha ~/ 3),
+            24 + (alpha ~/ 3),
+            33 + alpha,
+          ),
         );
       },
     );

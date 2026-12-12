@@ -50,7 +50,8 @@ class _RelationLoadButtonState extends ConsumerState<RelationLoadButton> {
   void didUpdateWidget(covariant RelationLoadButton oldWidget) {
     super.didUpdateWidget(oldWidget);
     final key = '${widget.media.type.wire}:${widget.media.isAnime ?? false}';
-    final oldKey = '${oldWidget.media.type.wire}:${oldWidget.media.isAnime ?? false}';
+    final oldKey =
+        '${oldWidget.media.type.wire}:${oldWidget.media.isAnime ?? false}';
     if (key != oldKey) _resolved = false;
     if (!_resolved) _resolveSources();
   }
@@ -59,12 +60,15 @@ class _RelationLoadButtonState extends ConsumerState<RelationLoadButton> {
     if (_resolved) return;
     _resolved = true;
     try {
-      final list =
-          await availableRelationSources(ref.read(apiClientProvider), widget.media);
+      final list = await availableRelationSources(
+        ref.read(apiClientProvider),
+        widget.media,
+      );
       if (!mounted) return;
       setState(() {
         _sources = list;
-        _selected = list
+        _selected =
+            list
                 .where((source) => _matches(source, widget.currentSource))
                 .map((source) => source.id)
                 .firstOrNull ??
@@ -183,15 +187,17 @@ class _RelationLoadButtonState extends ConsumerState<RelationLoadButton> {
           ),
         ),
         GestureDetector(
-          onTap:
-              (widget.loading || _selected.isEmpty) ? null : () => widget.onLoad(_selected, force: true),
+          onTap: (widget.loading || _selected.isEmpty)
+              ? null
+              : () => widget.onLoad(_selected, force: true),
           child: Container(
             height: 32, // h-8
             padding: const EdgeInsets.symmetric(horizontal: 12), // px-3
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(6), // rounded-md
               border: Border.all(
-                  color: th.accent.withAlpha(102)), // border-accent/40
+                color: th.accent.withAlpha(102),
+              ), // border-accent/40
               color: th.accent.withAlpha(26), // bg-accent/10
             ),
             child: Row(
@@ -202,15 +208,15 @@ class _RelationLoadButtonState extends ConsumerState<RelationLoadButton> {
                     width: 13,
                     height: 13,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Color(0xFFA5B4FC)),
+                      strokeWidth: 2,
+                      color: Color(0xFFA5B4FC),
+                    ),
                   ),
                   const SizedBox(width: 8), // gap-2
                 ],
                 Flexible(
                   child: Text(
-                    widget.loading
-                        ? t.common.loading
-                        : label,
+                    widget.loading ? t.common.loading : label,
                     style: TextStyle(
                       fontSize: 12, // text-xs
                       fontWeight: FontWeight.w600, // font-semibold

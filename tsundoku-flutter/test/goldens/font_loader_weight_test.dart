@@ -24,8 +24,9 @@ Future<Uint8List?> _renderText(WidgetTester tester, int weight) async {
             style: TextStyle(
               fontFamily: 'Inter',
               fontSize: 40,
-              fontWeight:
-                  FontWeight.values.singleWhere((w) => w.value == weight),
+              fontWeight: FontWeight.values.singleWhere(
+                (w) => w.value == weight,
+              ),
             ),
           ),
         ),
@@ -36,8 +37,9 @@ Future<Uint8List?> _renderText(WidgetTester tester, int weight) async {
       key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
   final image = await tester.runAsync(() => boundary.toImage(pixelRatio: 1));
   if (image == null) return null;
-  final bytes = await tester
-      .runAsync(() => image.toByteData(format: ImageByteFormat.png));
+  final bytes = await tester.runAsync(
+    () => image.toByteData(format: ImageByteFormat.png),
+  );
   return bytes?.buffer.asUint8List();
 }
 
@@ -64,13 +66,15 @@ void main() {
     expect(
       listEquals(bold, black),
       isFalse,
-      reason: 'w700 и w900 совпали — весовая маппинг Inter неполный '
+      reason:
+          'w700 и w900 совпали — весовая маппинг Inter неполный '
           '(ожидаются Inter-Bold.ttf и Inter-Black.ttf).',
     );
   });
 
-  testWidgets('Icon fonts (Lucide & MaterialIcons) render distinct glyphs',
-      (tester) async {
+  testWidgets('Icon fonts (Lucide & MaterialIcons) render distinct glyphs', (
+    tester,
+  ) async {
     Future<Uint8List?> renderIcon(IconData icon) async {
       final key = GlobalKey();
       await tester.pumpWidget(
@@ -83,10 +87,13 @@ void main() {
       );
       final boundary =
           key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-      final image = await tester.runAsync(() => boundary.toImage(pixelRatio: 1));
+      final image = await tester.runAsync(
+        () => boundary.toImage(pixelRatio: 1),
+      );
       if (image == null) return null;
-      final bytes = await tester
-          .runAsync(() => image.toByteData(format: ImageByteFormat.png));
+      final bytes = await tester.runAsync(
+        () => image.toByteData(format: ImageByteFormat.png),
+      );
       return bytes?.buffer.asUint8List();
     }
 
@@ -102,7 +109,8 @@ void main() {
     expect(
       listEquals(lucideFilm, lucideBook),
       isFalse,
-      reason: 'Lucide-иконки отрендерились одинаково — шрифт Lucide не загружен.',
+      reason:
+          'Lucide-иконки отрендерились одинаково — шрифт Lucide не загружен.',
     );
     expect(
       listEquals(matCheck, matClose),

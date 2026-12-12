@@ -28,7 +28,12 @@ const Color _kRose300 = Color(0xFFFDA4AF);
 /// Anime is its own search bucket; anything the aggregator does not know
 /// becomes "all".
 const Set<String> _kSearchable = <String>{
-  'anime', 'manga', 'movie', 'tvshow', 'game', 'book',
+  'anime',
+  'manga',
+  'movie',
+  'tvshow',
+  'game',
+  'book',
 };
 
 class RelinkSourceModal extends ConsumerStatefulWidget {
@@ -82,7 +87,6 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
   bool _prefilled = false;
   final FocusNode _inputFocus = FocusNode();
   final TextEditingController _searchController = TextEditingController();
-
 
   String get _scope {
     final type = widget.type.toLowerCase();
@@ -220,7 +224,12 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
       try {
         final rows = await ref
             .read(apiClientProvider)
-            .searchExternal(_scope, current, cancelToken: local, source: target);
+            .searchExternal(
+              _scope,
+              current,
+              cancelToken: local,
+              source: target,
+            );
         if (mine != _sequence || !mounted) return;
         setState(() => _results = rows);
       } catch (error) {
@@ -252,7 +261,9 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
       _linkError = null;
     });
     try {
-      final payload = await ref.read(apiClientProvider).relinkMedia(
+      final payload = await ref
+          .read(apiClientProvider)
+          .relinkMedia(
             widget.mediaId,
             externalId: result.externalId,
             source: result.externalSource ?? '',
@@ -301,15 +312,20 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
             if (_linkError != null)
               Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 20, vertical: 12), // px-5 py-3
+                  horizontal: 20,
+                  vertical: 12,
+                ), // px-5 py-3
                 decoration: const BoxDecoration(
                   border: Border(
-                      top: BorderSide(color: Color(0x14FFFFFF))), // /[0.08]
+                    top: BorderSide(color: Color(0x14FFFFFF)),
+                  ), // /[0.08]
                 ),
                 child: Text(
                   errorMessage(_linkError!, ref.read(i18nProvider)),
                   style: const TextStyle(
-                      fontSize: 12, color: _kRose300), // text-xs text-rose-300
+                    fontSize: 12,
+                    color: _kRose300,
+                  ), // text-xs text-rose-300
                 ),
               ),
           ],
@@ -324,8 +340,7 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       decoration: const BoxDecoration(
-        border: Border(
-            bottom: BorderSide(color: Color(0x14FFFFFF))), // /[0.08]
+        border: Border(bottom: BorderSide(color: Color(0x14FFFFFF))), // /[0.08]
       ),
       child: Row(
         children: [
@@ -348,7 +363,9 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis, // truncate
                   style: TextStyle(
-                      fontSize: 12, color: th.textMuted), // text-muted
+                    fontSize: 12,
+                    color: th.textMuted,
+                  ), // text-muted
                 ),
               ],
             ),
@@ -364,8 +381,7 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
                   borderRadius: BorderRadius.circular(6), // rounded-md
                   color: Colors.transparent,
                 ),
-                child: Icon(LucideIcons.x,
-                    size: 16, color: th.textMuted),
+                child: Icon(LucideIcons.x, size: 16, color: th.textMuted),
               ),
             ),
           ),
@@ -377,12 +393,14 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
   // ---- Search + provider ----
 
   Widget _buildSearchSection(
-      TsundokuTheme th, Translations t, List<SourceInfo> providerOptions) {
+    TsundokuTheme th,
+    Translations t,
+    List<SourceInfo> providerOptions,
+  ) {
     return Container(
       padding: const EdgeInsets.all(16), // p-4
       decoration: const BoxDecoration(
-        border: Border(
-            bottom: BorderSide(color: Color(0x14FFFFFF))), // /[0.08]
+        border: Border(bottom: BorderSide(color: Color(0x14FFFFFF))), // /[0.08]
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -393,14 +411,19 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
             height: 40,
             backgroundColor: _kInputBg,
             borderColor: Colors.white.withAlpha(21),
-            prefixIcon: Icon(LucideIcons.search,
-                size: 15, color: th.textMuted), // text-muted
+            prefixIcon: Icon(
+              LucideIcons.search,
+              size: 15,
+              color: th.textMuted,
+            ), // text-muted
             suffix: _searching
                 ? const SizedBox(
                     width: 15,
                     height: 15,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2, color: _kAccentSoft),
+                      strokeWidth: 2,
+                      color: _kAccentSoft,
+                    ),
                   )
                 : null,
             onChanged: (value) {
@@ -409,7 +432,9 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
             },
             onSubmitted: (_) => _scheduleSearch(),
             style: const TextStyle(
-                fontSize: 14, color: Colors.white), // text-sm
+              fontSize: 14,
+              color: Colors.white,
+            ), // text-sm
             placeholder: t.mediaDetailUi.relink.titlePlaceholder,
             hintStyle: TextStyle(fontSize: 14, color: th.textMuted),
           ),
@@ -459,13 +484,17 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
                 TextSpan(
                   text: t.mediaDetailUi.relink.currentSource,
                   style: TextStyle(
-                      fontSize: 12, color: th.textMuted), // text-muted
+                    fontSize: 12,
+                    color: th.textMuted,
+                  ), // text-muted
                   children: [
                     const TextSpan(text: ': '),
                     TextSpan(
                       text: widget.currentSource,
                       style: const TextStyle(
-                          fontSize: 12, color: _kSlate300), // text-slate-300
+                        fontSize: 12,
+                        color: _kSlate300,
+                      ), // text-slate-300
                     ),
                   ],
                 ),
@@ -485,7 +514,9 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
         child: Text(
           errorMessage(_searchError!, ref.read(i18nProvider)),
           style: const TextStyle(
-              fontSize: 14, color: _kRose200), // text-sm text-rose-200
+            fontSize: 14,
+            color: _kRose200,
+          ), // text-sm text-rose-200
         ),
       );
     }
@@ -497,7 +528,9 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
             t.mediaDetailUi.relink.tooShort,
             textAlign: TextAlign.center,
             style: TextStyle(
-                fontSize: 14, color: th.textMuted), // text-muted text-sm
+              fontSize: 14,
+              color: th.textMuted,
+            ), // text-muted text-sm
           ),
         ),
       );
@@ -510,7 +543,9 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
             t.mediaDetailUi.relink.empty,
             textAlign: TextAlign.center,
             style: TextStyle(
-                fontSize: 14, color: th.textMuted), // text-muted text-sm
+              fontSize: 14,
+              color: th.textMuted,
+            ), // text-muted text-sm
           ),
         ),
       );
@@ -554,7 +589,8 @@ class _ResultRow extends StatelessWidget {
     final th = TsundokuTheme.of(context);
     final isLinking = linkingId == result.externalId;
     final busy = linkingId.isNotEmpty;
-    final badge = result.externalSource != null && result.externalSource!.isNotEmpty
+    final badge =
+        result.externalSource != null && result.externalSource!.isNotEmpty
         ? sourceBadgeClasses(result.externalSource!)
         : null;
 
@@ -563,7 +599,8 @@ class _ResultRow extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8), // rounded-lg
         border: Border.all(
-            color: Colors.white.withAlpha(15)), // border-white/[0.06]
+          color: Colors.white.withAlpha(15),
+        ), // border-white/[0.06]
         color: th.bgSurface, // --color-panel-line = var(--bg-surface)
       ),
       child: Row(
@@ -584,8 +621,11 @@ class _ResultRow extends StatelessWidget {
                     errorWidget: const SizedBox.expand(),
                   )
                 : Center(
-                    child: Icon(LucideIcons.image,
-                        size: 16, color: th.textMuted),
+                    child: Icon(
+                      LucideIcons.image,
+                      size: 16,
+                      color: th.textMuted,
+                    ),
                   ),
           ),
           const SizedBox(width: 12), // gap-3
@@ -613,10 +653,11 @@ class _ResultRow extends StatelessWidget {
                       if (badge != null)
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2), // px-1.5 py-0.5
+                            horizontal: 6,
+                            vertical: 2,
+                          ), // px-1.5 py-0.5
                           decoration: BoxDecoration(
-                            borderRadius:
-                                BorderRadius.circular(4), // rounded
+                            borderRadius: BorderRadius.circular(4), // rounded
                             border: Border.all(color: badge.border),
                             color: badge.background,
                           ),
@@ -633,7 +674,9 @@ class _ResultRow extends StatelessWidget {
                         Text(
                           '${result.releaseYear}',
                           style: TextStyle(
-                              fontSize: 11, color: th.textMuted), // text-[11px]
+                            fontSize: 11,
+                            color: th.textMuted,
+                          ), // text-[11px]
                         ),
                     ],
                   ),
@@ -648,11 +691,14 @@ class _ResultRow extends StatelessWidget {
               opacity: busy ? 0.5 : 1, // disabled:opacity-50
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 12, vertical: 6), // px-3 py-1.5
+                  horizontal: 12,
+                  vertical: 6,
+                ), // px-3 py-1.5
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(6), // rounded-md
                   border: Border.all(
-                      color: th.accent.withAlpha(102)), // accent/40
+                    color: th.accent.withAlpha(102),
+                  ), // accent/40
                   color: th.accent.withAlpha(26), // accent/10
                 ),
                 child: isLinking
@@ -660,7 +706,9 @@ class _ResultRow extends StatelessWidget {
                         width: 13,
                         height: 13,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: _kAccentSoft),
+                          strokeWidth: 2,
+                          color: _kAccentSoft,
+                        ),
                       )
                     : Text(
                         linkLabel,

@@ -40,4 +40,5 @@ class LightboxController extends Notifier<ImageLightboxState> {
 
 final lightboxProvider =
     NotifierProvider<LightboxController, ImageLightboxState>(
-        LightboxController.new);
+      LightboxController.new,
+    );

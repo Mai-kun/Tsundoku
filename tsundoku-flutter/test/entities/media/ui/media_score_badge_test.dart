@@ -7,11 +7,13 @@ import 'package:tsundoku_flutter/entities/media/ui/media_score_badge.dart';
 /// числа (ru), Tooltip с сырым score.
 void main() {
   Future<void> pump(WidgetTester tester, double? score) async {
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        home: Center(child: MediaScoreBadge(score: score)),
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Center(child: MediaScoreBadge(score: score)),
+        ),
       ),
-    ));
+    );
     await tester.pump();
   }
 
@@ -25,8 +27,9 @@ void main() {
     expect(find.byType(Tooltip), findsNothing);
   });
 
-  testWidgets('score 8 → Intl-формат ru без дробной части («8»)',
-      (tester) async {
+  testWidgets('score 8 → Intl-формат ru без дробной части («8»)', (
+    tester,
+  ) async {
     await pump(tester, 8);
     expect(find.text('8'), findsOneWidget);
   });
@@ -36,8 +39,9 @@ void main() {
     expect(find.text('8,5'), findsOneWidget);
   });
 
-  testWidgets('Tooltip на MediaScoreBadge отключён (нет hint при наведении)',
-      (tester) async {
+  testWidgets('Tooltip на MediaScoreBadge отключён (нет hint при наведении)', (
+    tester,
+  ) async {
     await pump(tester, 8);
     expect(find.byType(Tooltip), findsNothing);
   });

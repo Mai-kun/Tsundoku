@@ -31,7 +31,9 @@ class OptimisticProgressState {
 
   final Map<String, OptimisticEntry> entries;
 
-  const OptimisticProgressState({this.entries = const <String, OptimisticEntry>{}});
+  const OptimisticProgressState({
+    this.entries = const <String, OptimisticEntry>{},
+  });
 
   OptimisticProgressState copyWith({Map<String, OptimisticEntry>? entries}) =>
       OptimisticProgressState(entries: entries ?? this.entries);
@@ -81,7 +83,8 @@ class OptimisticProgressController extends Notifier<OptimisticProgressState> {
   int? peek(String id) {
     final entry = state.entries[id];
     if (entry == null) return null;
-    if (DateTime.now().difference(entry.at) > OptimisticProgressState.entryTtl) {
+    if (DateTime.now().difference(entry.at) >
+        OptimisticProgressState.entryTtl) {
       clear(id);
       return null;
     }
@@ -126,15 +129,22 @@ class OptimisticProgressController extends Notifier<OptimisticProgressState> {
   }
 }
 
-final optimisticProgressProvider = NotifierProvider<OptimisticProgressController,
-    OptimisticProgressState>(OptimisticProgressController.new);
+final optimisticProgressProvider =
+    NotifierProvider<OptimisticProgressController, OptimisticProgressState>(
+      OptimisticProgressController.new,
+    );
 
-void applyOptimisticProgress(ProviderContainer container, String id, int value) =>
-    container.read(optimisticProgressProvider.notifier).apply(id, value);
+void applyOptimisticProgress(
+  ProviderContainer container,
+  String id,
+  int value,
+) => container.read(optimisticProgressProvider.notifier).apply(id, value);
 
 void resolveOptimisticProgress(
-        ProviderContainer container, String id, int confirmed) =>
-    container.read(optimisticProgressProvider.notifier).resolve(id, confirmed);
+  ProviderContainer container,
+  String id,
+  int confirmed,
+) => container.read(optimisticProgressProvider.notifier).resolve(id, confirmed);
 
 void clearOptimisticProgress(ProviderContainer container, String id) =>
     container.read(optimisticProgressProvider.notifier).clear(id);
@@ -145,5 +155,7 @@ int? peekOptimisticProgress(ProviderContainer ref, String id) =>
 int reconcileProgress(ProviderContainer ref, String id, int incoming) =>
     ref.read(optimisticProgressProvider.notifier).reconcile(id, incoming);
 
-List<MediaItem> reconcileListProgress(ProviderContainer ref, List<MediaItem> items) =>
-    ref.read(optimisticProgressProvider.notifier).reconcileListProgress(items);
+List<MediaItem> reconcileListProgress(
+  ProviderContainer ref,
+  List<MediaItem> items,
+) => ref.read(optimisticProgressProvider.notifier).reconcileListProgress(items);

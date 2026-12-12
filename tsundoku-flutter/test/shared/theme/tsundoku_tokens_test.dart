@@ -198,11 +198,17 @@ void main() {
           (a.b - b.b).abs() * 255 <= 1;
       final mid = a.lerp(other, 0.5);
       // #0d0f14 ↔ #000000: половина = (6.5, 7.5, 10).
-      expect(channelClose(mid.bgCanvas, rgb(7, 8, 10)), isTrue,
-          reason: 'bgCanvas lerp(0.5) ≈ rgb(6.5, 7.5, 10)');
+      expect(
+        channelClose(mid.bgCanvas, rgb(7, 8, 10)),
+        isTrue,
+        reason: 'bgCanvas lerp(0.5) ≈ rgb(6.5, 7.5, 10)',
+      );
       // #f3f4f6 ↔ #ffffff: половина = (249.0, 249.5, 250.5).
-      expect(channelClose(mid.textPrimary, rgb(249, 250, 251)), isTrue,
-          reason: 'textPrimary lerp(0.5) ≈ rgb(249, 249.5, 250.5)');
+      expect(
+        channelClose(mid.textPrimary, rgb(249, 250, 251)),
+        isTrue,
+        reason: 'textPrimary lerp(0.5) ≈ rgb(249, 249.5, 250.5)',
+      );
     });
 
     test('== и hashCode: одна тема равна самой себе', () {
@@ -236,13 +242,21 @@ void main() {
           (a.b - b.b).abs() * 255 <= 1;
       expect(channelClose(mid.accent, rgb(72, 103, 80)), isTrue);
       expect(mid.accentDim, isNull); // null ↔ null остаётся null.
-      expect(TsundokuTheme.obsidian.importTmdb == TsundokuTheme.obsidian.importTmdb, isTrue);
+      expect(
+        TsundokuTheme.obsidian.importTmdb == TsundokuTheme.obsidian.importTmdb,
+        isTrue,
+      );
     });
 
     test('BadgeSourceTheme lerp сохраняет nullable borderSubtle/text', () {
-      final mid = TsundokuTheme.obsidian.badgeShikimori
-          .lerpWith(TsundokuTheme.obsidian.badgeShikimori, 0.5);
-      expect(mid.borderSubtle, TsundokuTheme.obsidian.badgeShikimori.borderSubtle);
+      final mid = TsundokuTheme.obsidian.badgeShikimori.lerpWith(
+        TsundokuTheme.obsidian.badgeShikimori,
+        0.5,
+      );
+      expect(
+        mid.borderSubtle,
+        TsundokuTheme.obsidian.badgeShikimori.borderSubtle,
+      );
       expect(mid.text, TsundokuTheme.obsidian.badgeShikimori.text);
     });
   });

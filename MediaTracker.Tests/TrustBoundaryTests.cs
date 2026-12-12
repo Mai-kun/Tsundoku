@@ -17,6 +17,19 @@ namespace MediaTracker.Tests;
 public sealed class TrustBoundaryTests
 {
     [Fact]
+    public void KeyLoadFailurePreservesTheExistingKeyFile()
+    {
+        using var directory = new TestDirectory();
+        using var paths = new AppPaths(directory.Path, isDevSandbox: false);
+        var file = Path.Combine(paths.DataDirectory, ".secret.key");
+        var original = "damaged key"u8.ToArray();
+        File.WriteAllBytes(file, original);
+        var create = () => new EncryptionService(paths);
+        create.Should().Throw<InvalidDataException>();
+        File.ReadAllBytes(file).Should().Equal(original);
+    }
+
+    [Fact]
     public void StorageResolutionKeepsExistingFilesInsideTheChosenRoot()
     {
         using var directory = new TestDirectory();

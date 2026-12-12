@@ -20,41 +20,58 @@ public sealed class EncryptionService : IEncryptionService
         Directory.CreateDirectory(appPaths.DataDirectory);
         var keyFilePath = Path.Combine(appPaths.DataDirectory, ".secret.key");
 
-        if (File.Exists(keyFilePath))
+        if (Path.Exists(keyFilePath))
         {
-            try
-            {
-                var bytes = File.ReadAllBytes(keyFilePath);
-                if (bytes.Length == 32)
-                {
-                    _key = bytes;
-                    return;
-                }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // Fallback to regenerating key if existing key is unreadable
-            }
+            _key = ReadKey(keyFilePath);
+            return;
         }
 
-        _key = new byte[32];
-        RandomNumberGenerator.Fill(_key);
+        var temporary = keyFilePath + "." + Guid.NewGuid().ToString("N") + ".new";
+        var generated = RandomNumberGenerator.GetBytes(32);
         try
         {
-            File.WriteAllBytes(keyFilePath, _key);
-            if (OperatingSystem.IsWindows())
-            {
-                File.SetAttributes(keyFilePath, FileAttributes.Hidden);
-            }
+            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
             if (!OperatingSystem.IsWindows())
             {
-                File.SetUnixFileMode(keyFilePath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
             }
+            using (var stream = new FileStream(temporary, options))
+            {
+                stream.Write(generated);
+                stream.Flush(flushToDisk: true);
+            }
+            try
+            {
+                File.Move(temporary, keyFilePath);
+            }
+            catch (IOException) when (File.Exists(keyFilePath))
+            {
+                // Another initializer won publication. Use its persisted key.
+            }
+            _key = ReadKey(keyFilePath);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        finally
         {
-            // If filesystem write fails, key remains in memory for the process lifetime
+            CryptographicOperations.ZeroMemory(generated);
+            File.Delete(temporary);
         }
+    }
+
+    private static byte[] ReadKey(string path)
+    {
+        BackupArchive.EnsureRegular(path);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+        using var stream = File.OpenRead(path);
+        if (stream.Length != 32)
+        {
+            throw new InvalidDataException("The encryption key file is invalid. The existing key has been preserved.");
+        }
+        var key = new byte[32];
+        stream.ReadExactly(key);
+        return key;
     }
 
     public string Encrypt(string plainText)

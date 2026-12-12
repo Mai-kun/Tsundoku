@@ -269,6 +269,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
       'no_asset_linux' => reasons.noAssetLinux,
       'no_asset_linux_appimage' => reasons.noAssetLinuxAppImage,
       'unsupported_os' => reasons.unsupportedOs,
+      'signature_unavailable' => reasons.signatureUnavailable,
       _ => reasons.fallback,
     };
   }

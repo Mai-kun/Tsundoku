@@ -38,6 +38,18 @@ using Microsoft.OpenApi;
 // so setting them here is a no-op — the AppRun/AppImage wrapper exports them for the same reason).
 MemoryOptimizer.ConfigureGlibcAllocators();
 
+try
+{
+    if (await PackageUpdateTransaction.RunInternalCommandAsync(args) is { } updateExit)
+        return updateExit;
+}
+catch (Exception error)
+{
+    ConsoleOutput.Attach();
+    Console.Error.WriteLine($"Package update: {error.Message}");
+    return 2;
+}
+
 var options = CommandLineOptions.Parse(args);
 
 if (options.ShowHelp)
@@ -76,6 +88,21 @@ if (exportMode)
     ConsoleOutput.Attach();
     options.UseDataDirectory(Path.Combine(Path.GetTempPath(), "tsundoku-openapi-export"));
 }
+
+PackageTrial? packageStartup = null;
+try
+{
+    if (!exportMode && (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) &&
+        string.IsNullOrEmpty(Environment.GetEnvironmentVariable("APPIMAGE")))
+        packageStartup = new PackageUpdateTransaction(AppPaths.GetAppDirectory()).EnterStartup();
+}
+catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+{
+    ConsoleOutput.Attach();
+    Console.Error.WriteLine($"Package update recovery: {error.Message}");
+    return 2;
+}
+using var packageTrial = packageStartup;
 
 if (!exportMode)
 {
@@ -149,18 +176,6 @@ if (enableDesktopShell)
 // Idle sleep: request heartbeats + a periodic trim once the shell goes quiet.
 builder.Services.AddSingleton<IdleState>();
 builder.Services.AddHostedService<IdleDetectionService>();
-
-// Clean up old binaries
-string[] oldBinaries = { "Tsundoku.old", "Tsundoku.exe.old" };
-foreach (var oldBinary in oldBinaries)
-{
-    try
-    {
-        var path = Path.Combine(AppContext.BaseDirectory, oldBinary);
-        if (File.Exists(path)) File.Delete(path);
-    }
-    catch { /* Ignore */ }
-}
 
 if (exportMode)
 {
@@ -658,6 +673,19 @@ try
         {
             // --port 0: the bound port is only known now, so this run launches sequentially.
             BrowserLauncher.OpenUrl(links.UiUrl);
+        }
+
+        if (packageTrial is not null)
+        {
+            // A packaged desktop launch must pass the window handoff as well as the API bind.
+            if (enableDesktopShell && !options.StartMinimized &&
+                BrowserLauncher.FindFlutterUiBinary() is not null)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1), app.Lifetime.ApplicationStopping);
+                if (BrowserLauncher.GetWindowPidForHandoff() == 0)
+                    throw new IOException("The updated desktop application did not start.");
+            }
+            await packageTrial.ConfirmStartedAsync();
         }
 
         await app.WaitForShutdownAsync();

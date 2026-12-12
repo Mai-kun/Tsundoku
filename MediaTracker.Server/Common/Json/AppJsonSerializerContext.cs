@@ -384,6 +384,7 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(HttpValidationProblemDetails))]
 [JsonSerializable(typeof(ValidationProblemDetails))]
 [JsonSerializable(typeof(BackupManifest))]
+[JsonSerializable(typeof(MediaTracker.Server.Features.System.Updates.PackageUpdatePlan))]
 internal sealed partial class AppJsonSerializerContext : JsonSerializerContext
 {
     // SQLite searches the JSON text for literal title and synonym characters.

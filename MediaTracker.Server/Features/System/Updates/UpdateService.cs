@@ -1,9 +1,11 @@
 using System.Diagnostics;
+using System.Buffers;
 using System.Formats.Tar;
 using System.Globalization;
 using System.IO.Compression;
 using System.Net;
 using System.Text;
+using System.Security.Cryptography;
 using MediaTracker.Server.Common.Cli;
 using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Common.Utilities;
@@ -126,6 +128,7 @@ public sealed class UpdateService(
     IServiceScopeFactory? scopeFactory = null) : IUpdateService
 {
     private const int DownloadBufferSize = 128 * 1024;
+    private const long MaxUpdateBytes = 2L * 1024 * 1024 * 1024;
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
     private readonly UpdateProgressTracker _progress = progressTracker ?? new UpdateProgressTracker();
 
@@ -180,8 +183,18 @@ public sealed class UpdateService(
             isAppImage: isAppImage,
             hasMatchingAsset: asset is not null,
             isTargetWritable: !CommandLineOptions.IsRunningInContainer && IsDirectoryWritable(targetDir));
+        var signature = asset is null || release.draft || release.prerelease ||
+            Environment.GetEnvironmentVariable("TSUNDOKU_ENABLE_SIGNED_SELF_UPDATE") != "1"
+            ? null
+            : ReleaseSignature.Create(repo, release.tag_name, asset, release.assets ?? [],
+                ReleaseSignature.ReadTrustedKey(Environment.GetEnvironmentVariable("TSUNDOKU_UPDATE_PUBLIC_KEY"),
+                    Environment.GetEnvironmentVariable("TSUNDOKU_UPDATE_PUBLIC_KEY_FILE")));
+        if (unavailableReason is null && signature is null)
+        {
+            unavailableReason = "signature_unavailable";
+        }
 
-        var canSelfUpdate = unavailableReason is null;
+        var canSelfUpdate = isUpdateAvailable && unavailableReason is null;
         var recentReleases = await FetchRecentReleasesAsync(client, apiBase, repo, checkCt);
 
         return new UpdateCheckResultDto(
@@ -196,7 +209,8 @@ public sealed class UpdateService(
             asset?.browser_download_url,
             asset?.size,
             unavailableReason,
-            recentReleases);
+            recentReleases)
+        { Signature = signature };
     }
 
     private static async Task<IReadOnlyList<ReleaseEntryDto>?> FetchRecentReleasesAsync(
@@ -313,7 +327,7 @@ public sealed class UpdateService(
     public async Task StartUpdateAsync(CancellationToken ct)
     {
         var check = await CheckForUpdatesAsync(ct);
-        if (!check.CanSelfUpdate || string.IsNullOrWhiteSpace(check.DownloadUrl))
+        if (!check.IsUpdateAvailable || !check.CanSelfUpdate || check.Signature is null || string.IsNullOrWhiteSpace(check.DownloadUrl))
         {
             throw new InvalidOperationException(
                 check.SelfUpdateUnavailableReason ?? "No compatible update asset found for the current OS.");
@@ -343,7 +357,7 @@ public sealed class UpdateService(
     public async Task ApplyUpdateAsync(CancellationToken ct)
     {
         var check = await CheckForUpdatesAsync(ct);
-        if (!check.CanSelfUpdate || string.IsNullOrWhiteSpace(check.DownloadUrl))
+        if (!check.IsUpdateAvailable || !check.CanSelfUpdate || check.Signature is null || string.IsNullOrWhiteSpace(check.DownloadUrl))
         {
             throw new InvalidOperationException(
                 check.SelfUpdateUnavailableReason ?? "No compatible update asset found for the current OS.");
@@ -372,12 +386,8 @@ public sealed class UpdateService(
 
     private async Task ExecuteValidatedUpdateAsync(UpdateCheckResultDto check, CancellationToken ct)
     {
-        // 1. Pre-update SQLite backup before touching any binaries.
-        await CreatePreUpdateBackupAsync(ct);
-
-        // 2. Download asset to isolated temp directory and verify integrity.
-        var workDir = Path.Combine(Path.GetTempPath(), $"tsundoku-update-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(workDir);
+        var signature = check.Signature ?? throw new InvalidOperationException("No trusted release signature is configured.");
+        var workDir = Directory.CreateTempSubdirectory("tsundoku-update-").FullName;
 
         var downloadUri = new Uri(check.DownloadUrl!, UriKind.Absolute);
         var remoteName = Path.GetFileName(downloadUri.LocalPath);
@@ -399,6 +409,17 @@ public sealed class UpdateService(
                 downloadPath,
                 check.AssetSizeBytes,
                 ct);
+            var signatureFile = Path.Combine(workDir, "release.sig");
+            await DownloadAssetAsync(signature.SignatureUri.AbsoluteUri, signatureFile, null, ct, maxBytes: 4096);
+            await using (var verifiedAsset = File.OpenRead(downloadPath))
+            {
+                var hash = await SHA256.HashDataAsync(verifiedAsset, ct);
+                if (!signature.Verify(hash, await File.ReadAllBytesAsync(signatureFile, ct)))
+                {
+                    throw new InvalidDataException("Release signature verification failed.");
+                }
+            }
+            await CreatePreUpdateBackupAsync(ct);
 
             if (isAppImageUpdate)
             {
@@ -415,61 +436,23 @@ public sealed class UpdateService(
                 isWindows: OperatingSystem.IsWindows());
 
             var appDir = AppPaths.GetAppDirectory();
-
             if (OperatingSystem.IsWindows())
             {
                 var uiPid = BrowserLauncher.GetWindowPidForHandoff();
                 EnsureNoOtherUiIsUsingBundle(appDir, uiPid);
-                var restartArgs = AppRestartService.StripInternalHandoffArgs(Environment.GetCommandLineArgs().Skip(1));
-                var scriptPath = Path.Combine(workDir, "apply-update.cmd");
-                var scriptContent = BuildWindowsUpdateScript(
-                    Environment.ProcessId,
-                    appDir,
-                    payloadRoot,
-                    workDir,
-                    restartArgs,
-                    uiPid);
-                await File.WriteAllTextAsync(scriptPath, scriptContent, Utf8NoBom, ct);
-
-                _progress.SetRestarting(bytesReceived, totalBytes);
-
-                var psi = new ProcessStartInfo("cmd.exe")
-                {
-                    CreateNoWindow = true,
-                    UseShellExecute = false,
-                    WorkingDirectory = Path.GetTempPath(),
-                };
-                psi.ArgumentList.Add("/c");
-                psi.ArgumentList.Add(scriptPath);
-                Process.Start(psi);
-
-                logger.LogInformation(
-                    "[Update] Staged Windows release {Version} in {StagingDir}, closing UI and handing off to updater script",
-                    check.LatestVersion,
-                    payloadRoot);
-
-                _ = Task.Run(() =>
-                {
-                    Thread.Sleep(300);
-                    BrowserLauncher.CloseBrowser();
-                    hostLifetime.StopApplication();
-                }, CancellationToken.None);
-                return;
             }
-
-            // Linux portable / directory install: apply staged payload with protected paths intact,
-            // close the UI process so it reloads the updated bundle, then execv into the new binary.
-            BrowserLauncher.CloseBrowser();
-            UpdatePayloadApplier.Apply(payloadRoot, appDir, isWindows: false);
+            var transaction = new PackageUpdateTransaction(appDir);
+            var restartArgs = AppRestartService.StripInternalHandoffArgs(Environment.GetCommandLineArgs().Skip(1));
+            var plan = transaction.Prepare(payloadRoot, appPaths.DataDirectory, restartArgs.ToArray(), ct);
             TryDeleteDirectory(workDir);
-
+            transaction.StartWorker(plan.Id);
             _progress.SetRestarting(bytesReceived, totalBytes);
-            logger.LogInformation("[Update] Applied Linux release {Version}, restarting", check.LatestVersion);
+            logger.LogInformation("[Update] Staged release {Version} for verified package handoff", check.LatestVersion);
 
-            _ = Task.Run(() =>
+            _ = Task.Run(async () =>
             {
-                Thread.Sleep(300);
-                AppRestartService.ScheduleRestart();
+                await Task.Delay(300);
+                BrowserLauncher.CloseBrowser();
                 hostLifetime.StopApplication();
             }, CancellationToken.None);
         }
@@ -697,7 +680,7 @@ public sealed class UpdateService(
         string downloadUrl,
         string destinationPath,
         long? expectedTotalBytes,
-        CancellationToken ct)
+        CancellationToken ct, long maxBytes = MaxUpdateBytes)
     {
         var client = httpClientFactory.CreateClient("GitHubDownloader");
         if (client.DefaultRequestHeaders.UserAgent.Count == 0)
@@ -711,18 +694,20 @@ public sealed class UpdateService(
         response.EnsureSuccessStatusCode();
 
         var totalBytes = response.Content.Headers.ContentLength ?? expectedTotalBytes;
+        if (totalBytes > maxBytes) throw new InvalidDataException("Update download exceeds the size limit.");
         long bytesReceived = 0;
         _progress.ReportDownloading(0, totalBytes);
 
         await using (var networkStream = await response.Content.ReadAsStreamAsync(ct))
-        await using (var fs = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, DownloadBufferSize, useAsync: true))
+        await using (var fs = new FileStream(destinationPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, DownloadBufferSize, useAsync: true))
         {
             var buffer = new byte[DownloadBufferSize];
             int read;
             while ((read = await networkStream.ReadAsync(buffer, ct)) > 0)
             {
-                await fs.WriteAsync(buffer.AsMemory(0, read), ct);
                 bytesReceived += read;
+                if (bytesReceived > maxBytes) throw new InvalidDataException("Update download exceeds the size limit.");
+                await fs.WriteAsync(buffer.AsMemory(0, read), ct);
                 _progress.ReportDownloading(bytesReceived, totalBytes);
             }
         }
@@ -888,6 +873,7 @@ internal static class UpdatePayloadApplier
         "data",
         "data-dev",
         "databases",
+        PackageUpdateTransaction.JournalName,
     ];
 
     private static readonly string[] ProtectedFileNames =
@@ -922,19 +908,11 @@ internal static class UpdatePayloadApplier
         {
             using var fs = File.OpenRead(archivePath);
             using var gz = new GZipStream(fs, CompressionMode.Decompress);
-            TarFile.ExtractToDirectory(gz, stagingDir, overwriteFiles: true);
+            ExtractTar(gz, stagingDir);
         }
         else
         {
-            using (var archive = ZipFile.OpenRead(archivePath))
-            {
-                if (archive.Entries.Count == 0)
-                {
-                    throw new InvalidDataException("Update ZIP archive contains no entries.");
-                }
-            }
-
-            ZipFile.ExtractToDirectory(archivePath, stagingDir, overwriteFiles: true);
+            ExtractZip(archivePath, stagingDir);
         }
 
         var payloadRoot = ResolvePayloadRoot(stagingDir, isWindows);
@@ -946,6 +924,91 @@ internal static class UpdatePayloadApplier
 
         SanitizeStagingDirectory(payloadRoot);
         return payloadRoot;
+    }
+
+    private static void ExtractZip(string archivePath, string destination)
+    {
+        using var source = File.OpenRead(archivePath);
+        ZipDirectoryBudget.Validate(source, 20_000);
+        using var archive = new ZipArchive(source);
+        if (archive.Entries.Count is 0 or > 20_000)
+        {
+            throw new InvalidDataException("Invalid update entry count.");
+        }
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        long total = 0;
+        foreach (var entry in archive.Entries)
+        {
+            var directory = entry.FullName.EndsWith('/');
+            var unixType = (entry.ExternalAttributes >> 16) & 0xF000;
+            if ((entry.ExternalAttributes & (int)FileAttributes.ReparsePoint) != 0 ||
+                (unixType != 0 && unixType != (directory ? 0x4000 : 0x8000)))
+            {
+                throw new InvalidDataException("Update archive contains an unsupported file type.");
+            }
+            using var input = entry.Open();
+            ExtractEntry(destination, entry.FullName, directory, entry.Length, input, seen, ref total);
+        }
+    }
+
+    private static void ExtractTar(Stream archive, string destination)
+    {
+        using var tar = new TarReader(archive, leaveOpen: true);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        long total = 0;
+        for (var entry = tar.GetNextEntry(); entry is not null; entry = tar.GetNextEntry())
+        {
+            var directory = entry.EntryType == TarEntryType.Directory;
+            if (!directory && entry.EntryType is not (TarEntryType.RegularFile or TarEntryType.V7RegularFile))
+            {
+                throw new InvalidDataException("Update archive contains an unsupported file type.");
+            }
+            if (directory && entry.Name is "." or "./") continue;
+            var name = entry.Name.StartsWith("./", StringComparison.Ordinal) ? entry.Name[2..] : entry.Name;
+            ExtractEntry(destination, name, directory, entry.Length, entry.DataStream, seen, ref total);
+        }
+    }
+
+    private static void ExtractEntry(string destination, string name, bool directory, long length,
+        Stream? source, HashSet<string> seen, ref long total)
+    {
+        const long maxExpanded = 8L * 1024 * 1024 * 1024;
+        var relative = BackupArchive.ValidateName(directory ? name.TrimEnd('/') : name);
+        if (seen.Count == 20_000 || !seen.Add(relative) || length < 0 ||
+            length > maxExpanded - total || (directory && length != 0))
+        {
+            throw new InvalidDataException("Update archive has duplicate entries or exceeds its extraction limits.");
+        }
+        var target = Path.Combine(destination, relative);
+        if (directory)
+        {
+            Directory.CreateDirectory(target);
+            return;
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        if (source is null && length != 0) throw new InvalidDataException("Update entry has no payload.");
+        if (source is not null)
+        {
+            var buffer = ArrayPool<byte>.Shared.Rent(65536);
+            try
+            {
+                var copied = 0L;
+                int read;
+                while ((read = source.Read(buffer)) != 0)
+                {
+                    copied += read;
+                    if (copied > length) throw new InvalidDataException("Update entry length does not match.");
+                    output.Write(buffer, 0, read);
+                }
+                if (copied != length) throw new InvalidDataException("Update entry is truncated.");
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+            }
+        }
+        total += length;
     }
 
     internal static string ResolvePayloadRoot(string stagingDir, bool isWindows)
@@ -996,7 +1059,7 @@ internal static class UpdatePayloadApplier
         Directory.CreateDirectory(tempDir);
         try
         {
-            ZipFile.ExtractToDirectory(zipPath, tempDir, overwriteFiles: true);
+            ExtractZip(zipPath, tempDir);
             var payloadRoot = ResolvePayloadRoot(tempDir, isWindows);
             Apply(payloadRoot, baseDir, isWindows);
         }
@@ -1100,6 +1163,9 @@ internal static class UpdatePayloadApplier
         string.Equals(normalizedPath, "ui/tsundoku_flutter", StringComparison.OrdinalIgnoreCase)
         || string.Equals(normalizedPath, "install-linux.sh", StringComparison.OrdinalIgnoreCase)
         || string.Equals(normalizedPath, "uninstall-linux.sh", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsLinuxExecutable(string normalizedPath) =>
+        normalizedPath == "Tsundoku" || IsLinuxExecutableRelativePath(normalizedPath);
 
     private static void SetLinuxExecutableIfNeeded(string filePath, bool isWindows)
     {

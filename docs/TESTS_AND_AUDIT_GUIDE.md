@@ -117,3 +117,42 @@ From `tsundoku-flutter`, use the four-variable keystore configuration in the [si
 For CargoKit builds from source, provision Rustup and the corresponding Android Rust target in the build environment. The verified Windows runner used stable rustc 1.100.1 and `x86_64-linux-android` with the project’s Android NDK. Record the Rust toolchain together with the JDK, Gradle and SDK versions.
 
 On the Windows rollout runner, Kotlin reported that incremental cache entries were already registered for `desktop_drop` and `device_info_plus`. If reproduced, preserve the stack trace and retry in the disposable Gradle user home with `kotlin.incremental=false` in its `gradle.properties`. This compiles Kotlin from source each time. The separate `file_picker` 11.0.3 issue under AGP 9 with legacy Kotlin mode is handled in the Android root Gradle configuration while the dependency remains pinned. [Kotlin compilation and caches](https://kotlinlang.org/docs/gradle-compilation-and-caches.html), [file_picker upstream issue](https://github.com/vicajilau/flutter_file_picker/issues/2200)
+
+### Portable package recovery
+
+Publish the backend for the host runtime and run the native journal probe from a disposable profile.
+The probe makes a fresh copy of the binary and isolated SQLite data for each case. Use the Windows
+binary and `python` on Windows. The probe creates journal fixtures directly, so detached signature
+and transfer checks are run separately through the managed updater regression suite.
+
+```bash
+dotnet publish MediaTracker.Server -c Release -r linux-x64 -o reports/native-linux -p:TrimmerSingleWarn=false
+python3 scripts/verify_package_update.py reports/native-linux/Tsundoku reports/package-recovery --release-tag "v$(cat VERSION)"
+dotnet test MediaTracker.Tests -c Release --filter 'FullyQualifiedName~PackageUpdateTransactionTests|FullyQualifiedName~UpdateServiceTests'
+python3 scripts/verify_native_storage.py reports/native-linux/Tsundoku reports/storage-regression
+python3 scripts/verify_native_backup.py reports/native-linux/Tsundoku reports/backup-regression
+```
+
+Ordinary startup retries an interrupted portable update. If the package executable cannot start,
+close the supervisor and any candidate started by it first. From the portable install, run the
+retained binary with `--tsundoku-package-recover`. Its path is
+`.tsundoku-package-update/pending/previous/Tsundoku` on Linux and
+`.tsundoku-package-update/worker.exe` on Windows. Start the regular launcher after recovery
+returns zero. Retain the package journal on failure and use its error output to diagnose the
+blocked file. Leave the separate library restore journal and the configured storage paths in place.
+
+For AppImage recovery, use the canonical path of the installed image. The retained native worker
+lives beside the image in a sidecar directory keyed by the SHA-256 of the filename. The worker
+accepts the original image path even when that file is missing.
+
+```bash
+image="$(realpath -m -- /absolute/install/Tsundoku.AppImage)"
+key="$(printf '%s' "${image##*/}" | sha256sum | cut -d ' ' -f1)"
+"${image%/*}/.tsundoku-appimage-update-$key/worker" --tsundoku-package-recover "$image"
+```
+
+Start the normal image after recovery returns zero. Keep any `pending` directory and the
+`last-failure.txt` diagnostic if recovery fails. Never move or delete the only retained image
+to clear an error. For the first Phase 3.3 install on an older AppImage installation, use a
+trusted manual installation before opting into signed self-update. The earlier updater uses
+its own replacement mechanism for that initial transition.

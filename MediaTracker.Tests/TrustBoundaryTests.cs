@@ -143,6 +143,20 @@ public sealed class TrustBoundaryTests
     }
 
     [Fact]
+    public void UpdateArchiveRejectsDuplicateMembers()
+    {
+        using var directory = new TestDirectory();
+        var file = Path.Combine(directory.Path, "test.zip");
+        using (var zip = ZipFile.Open(file, ZipArchiveMode.Create))
+        {
+            zip.CreateEntry("Tsundoku.exe");
+            zip.CreateEntry("tsundoku.EXE");
+        }
+        var extract = () => UpdatePayloadApplier.ExtractAndSanitizeArchive(file, Path.Combine(directory.Path, "stage"), true);
+        extract.Should().Throw<InvalidDataException>();
+    }
+
+    [Fact]
     public void KeyLoadFailurePreservesTheExistingKeyFile()
     {
         using var directory = new TestDirectory();

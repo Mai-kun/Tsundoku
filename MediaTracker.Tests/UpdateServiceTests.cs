@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using MediaTracker.Server.Common.Utilities;
 using MediaTracker.Server.Features.System.Updates;
@@ -26,6 +27,14 @@ public sealed class UpdateServiceTests
     private sealed class StubHttpClientFactory(HttpMessageHandler handler) : IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
+    }
+
+    private sealed class InterruptedDownload(byte[] firstBytes) : MemoryStream(firstBytes)
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            Position == Length
+                ? ValueTask.FromException<int>(new IOException("Fixture connection interrupted."))
+                : base.ReadAsync(buffer, cancellationToken);
     }
 
     private sealed class StubHostLifetime : IHostApplicationLifetime
@@ -70,8 +79,10 @@ public sealed class UpdateServiceTests
         Assert.Null(UpdateService.SelectAsset(altAssets, false, true, true));
     }
 
-    [Fact]
-    public async Task CheckForUpdatesAsync_ReturnsCanSelfUpdateTrue_WhenPlatformAssetExists()
+    [Theory]
+    [InlineData("v99.1.0", true)]
+    [InlineData("v0.0.0", false)]
+    public async Task CheckForUpdatesAsync_ContainsReleaseButBlocksAnUnsignedUpdateOrDowngrade(string tag, bool updateAvailable)
     {
         var testDataDir = Path.Combine(Path.GetTempPath(), $"update_svc_test_{Guid.NewGuid():N}");
         Directory.CreateDirectory(testDataDir);
@@ -96,7 +107,7 @@ public sealed class UpdateServiceTests
                 """;
             using var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(json, Encoding.UTF8, "application/json"),
+                Content = new StringContent(json.Replace("v99.1.0", tag, StringComparison.Ordinal), Encoding.UTF8, "application/json"),
             });
             var appPaths = new AppPaths(testDataDir, isDevelopment: true);
             using var dbContext = new AppDbContext($"Data Source={appPaths.DatabaseFilePath}");
@@ -109,19 +120,19 @@ public sealed class UpdateServiceTests
 
             var result = await service.CheckForUpdatesAsync(CancellationToken.None);
 
-            Assert.True(result.IsUpdateAvailable);
-            Assert.Equal("v99.1.0", result.LatestVersion);
+            Assert.Equal(updateAvailable, result.IsUpdateAvailable);
+            Assert.Equal(tag, result.LatestVersion);
             if (OperatingSystem.IsWindows())
             {
-                Assert.True(result.CanSelfUpdate);
+                Assert.False(result.CanSelfUpdate);
                 Assert.Equal("https://example.com/Tsundoku-Windows-x64.zip", result.DownloadUrl);
-                Assert.Null(result.SelfUpdateUnavailableReason);
+                Assert.Equal("signature_unavailable", result.SelfUpdateUnavailableReason);
             }
             else if (OperatingSystem.IsLinux())
             {
-                Assert.True(result.CanSelfUpdate);
+                Assert.False(result.CanSelfUpdate);
                 Assert.Equal("https://example.com/Tsundoku-Linux-x64.zip", result.DownloadUrl);
-                Assert.Null(result.SelfUpdateUnavailableReason);
+                Assert.Equal("signature_unavailable", result.SelfUpdateUnavailableReason);
             }
         }
         finally
@@ -423,17 +434,21 @@ public sealed class UpdateServiceTests
             ["--port", "5050", "--no-browser", "--adopt-browser-pid", "4321"]);
         Assert.Equal(["--port", "5050"], filtered);
 
+        var workDir = Path.Combine(Path.GetTempPath(), "Tsundoku Update Fixture");
+        var appDir = Path.Combine(workDir, "app");
+        var stagingDir = Path.Combine(workDir, "staging");
         var script = UpdateService.BuildWindowsUpdateScript(
             serverPid: 9876,
-            appDir: @"C:\Apps\Tsundoku\",
-            stagingDir: @"C:\Temp\update\staging\",
-            workDir: @"C:\Temp\update\",
+            appDir: appDir + Path.DirectorySeparatorChar,
+            stagingDir: stagingDir + Path.DirectorySeparatorChar,
+            workDir: workDir + Path.DirectorySeparatorChar,
             restartArgs: filtered,
             uiPid: 4321);
 
         Assert.Contains("chcp 65001 >nul", script, StringComparison.Ordinal);
         Assert.Contains("set \"SERVER_PID=9876\"", script, StringComparison.Ordinal);
-        Assert.Contains("set \"APP_DIR=C:\\Apps\\Tsundoku\"", script, StringComparison.Ordinal);
+        Assert.Contains($"set \"APP_DIR={appDir}\"", script, StringComparison.Ordinal);
+        Assert.Contains($"set \"STAGING_DIR={stagingDir}\"", script, StringComparison.Ordinal);
         Assert.Contains("tsundoku_flutter.exe", script, StringComparison.Ordinal);
         Assert.Contains("set \"UI_PID=4321\"", script, StringComparison.Ordinal);
         Assert.Contains("taskkill /F /PID %UI_PID%", script, StringComparison.Ordinal);
@@ -482,6 +497,101 @@ public sealed class UpdateServiceTests
 
         // Retry is allowed once previous attempt failed
         Assert.True(tracker.TryBegin(2000));
+    }
+
+    [Theory]
+    [InlineData("modified archive")]
+    [InlineData("invalid signature")]
+    [InlineData("interrupted download")]
+    public async Task ApplyUpdateAsync_FailedVerificationOrTransferCleansStaging(string scenario)
+    {
+        const string repository = "mai-kun/tsundoku";
+        const string tag = "v99.1.0";
+        var asset = OperatingSystem.IsWindows() ? "Tsundoku-Windows-x64.zip" : "Tsundoku-Linux-x64.zip";
+        var assetUrl = $"https://github.com/{repository}/releases/download/{tag}/{asset}";
+        var installed = Directory.CreateTempSubdirectory("update-data-test-");
+        var staging = installed.CreateSubdirectory("temp").FullName;
+        var settings = Path.Combine(installed.FullName, "settings.jsonc");
+        using var key = RSA.Create(3072);
+        var original = "original fixture bytes"u8.ToArray();
+        var expectedHash = SHA256.HashData(original);
+        var signature = key.SignData(ReleaseSignature.SignedMessage(repository, tag, asset, expectedHash),
+            HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        if (scenario == "invalid signature") signature[^1] ^= 0x01;
+        var variables = new Dictionary<string, string?>
+        {
+            ["TSUNDOKU_ENABLE_SIGNED_SELF_UPDATE"] = "1",
+            ["TSUNDOKU_UPDATE_PUBLIC_KEY"] = key.ExportSubjectPublicKeyInfoPem(),
+            ["TSUNDOKU_UPDATE_PUBLIC_KEY_FILE"] = null,
+            ["TSUNDOKU_GITHUB_REPO"] = repository,
+            ["TSUNDOKU_GITHUB_API_BASE"] = "https://api.github.com",
+            ["DOTNET_RUNNING_IN_CONTAINER"] = null,
+            ["APPIMAGE"] = null,
+            ["TMP"] = staging,
+            ["TEMP"] = staging,
+            ["TMPDIR"] = staging,
+        };
+        var previousVariables = variables.Keys.ToDictionary(name => name, Environment.GetEnvironmentVariable);
+        try
+        {
+            foreach (var (name, value) in variables) Environment.SetEnvironmentVariable(name, value);
+            Assert.Equal(staging, Path.TrimEndingDirectorySeparator(Path.GetTempPath()));
+            await File.WriteAllTextAsync(settings, "{\"fixture\":true}");
+            var release = $$"""
+                {
+                  "tag_name":"{{tag}}",
+                  "assets":[
+                    {"name":"{{asset}}","browser_download_url":"{{assetUrl}}"},
+                    {"name":"{{asset}}.sig","browser_download_url":"{{assetUrl}}.sig"}
+                  ]
+                }
+                """;
+            var requestedUrls = new List<string>();
+            using var handler = new StubHttpMessageHandler(request =>
+            {
+                var url = request.RequestUri!.AbsoluteUri;
+                requestedUrls.Add(url);
+                HttpContent content = url switch
+                {
+                    var value when value == assetUrl && scenario == "interrupted download" =>
+                        new StreamContent(new InterruptedDownload("partial fixture"u8.ToArray())),
+                    var value when value == assetUrl && scenario == "modified archive" =>
+                        new ByteArrayContent("modified fixture bytes"u8.ToArray()),
+                    var value when value == assetUrl => new ByteArrayContent(original),
+                    var value when value == assetUrl + ".sig" => new ByteArrayContent(signature),
+                    _ => new StringContent(release, Encoding.UTF8, "application/json"),
+                };
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+            });
+            using var paths = new AppPaths(installed.FullName, isDevelopment: true);
+            using var dbContext = new AppDbContext($"Data Source={paths.DatabaseFilePath}");
+            var service = new UpdateService(new StubHttpClientFactory(handler), paths, dbContext,
+                new StubHostLifetime(), NullLogger<UpdateService>.Instance);
+
+            if (scenario == "interrupted download")
+            {
+                var failure = await Assert.ThrowsAsync<IOException>(() => service.ApplyUpdateAsync(CancellationToken.None));
+                Assert.Equal("Fixture connection interrupted.", failure.Message);
+                Assert.Equal(assetUrl, requestedUrls[^1]);
+                Assert.DoesNotContain(assetUrl + ".sig", requestedUrls);
+            }
+            else
+            {
+                var failure = await Assert.ThrowsAsync<InvalidDataException>(() => service.ApplyUpdateAsync(CancellationToken.None));
+                Assert.Equal("Release signature verification failed.", failure.Message);
+                Assert.Equal(new[] { assetUrl, assetUrl + ".sig" }, requestedUrls.TakeLast(2));
+            }
+            Assert.Equal($"https://api.github.com/repos/{repository}/releases/latest", requestedUrls[0]);
+            Assert.Equal("failed", service.GetInstallProgress().Stage);
+            Assert.Equal("{\"fixture\":true}", await File.ReadAllTextAsync(settings));
+            Assert.False(File.Exists(paths.DatabaseFilePath));
+            Assert.Empty(Directory.EnumerateFileSystemEntries(staging));
+        }
+        finally
+        {
+            foreach (var (name, value) in previousVariables) Environment.SetEnvironmentVariable(name, value);
+            installed.Delete(recursive: true);
+        }
     }
 
     [Fact]

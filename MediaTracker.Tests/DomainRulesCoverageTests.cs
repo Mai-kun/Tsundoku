@@ -13,7 +13,6 @@ using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.Storage;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
@@ -734,14 +733,6 @@ public class DomainRulesCoverageTests
 
     // ---- GlobalExceptionHandler ----
 
-    private sealed class FakeEnvironment(string name) : IHostEnvironment
-    {
-        public string EnvironmentName { get; set; } = name;
-        public string ApplicationName { get; set; } = "test";
-        public string ContentRootPath { get; set; } = "/";
-        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
-    }
-
     private static (int StatusCode, string? ContentType, ProblemDetails Problem) RunHandler(
         GlobalExceptionHandler handler, Exception exception)
     {
@@ -762,9 +753,7 @@ public class DomainRulesCoverageTests
     [Fact]
     public async Task Handler_SourceUnavailable_ShouldWrite502Problem()
     {
-        var handler = new GlobalExceptionHandler(
-            NullLogger<GlobalExceptionHandler>.Instance,
-            new FakeEnvironment("Development"));
+        var handler = new GlobalExceptionHandler(NullLogger<GlobalExceptionHandler>.Instance);
         var inner = new HttpRequestException("socket closed");
         var exception = new SourceUnavailableException("tmdb", "upstream down", inner);
 
@@ -774,16 +763,14 @@ public class DomainRulesCoverageTests
         contentType.Should().Be("application/problem+json");
         problem.Title.Should().Be("External metadata source is unavailable.");
         problem.Status.Should().Be(502);
-        problem.Instance.Should().Be("/api/test");
-        problem.Detail.Should().NotBeNullOrWhiteSpace(); // Development hides nothing
+        problem.Instance.Should().BeNull();
+        problem.Detail.Should().BeNull();
     }
 
     [Fact]
     public async Task Handler_UnhandledException_Production_ShouldHideDetail()
     {
-        var handler = new GlobalExceptionHandler(
-            NullLogger<GlobalExceptionHandler>.Instance,
-            new FakeEnvironment("Production"));
+        var handler = new GlobalExceptionHandler(NullLogger<GlobalExceptionHandler>.Instance);
 
         var (status, contentType, problem) = RunHandler(handler, new InvalidOperationException("boom"));
 

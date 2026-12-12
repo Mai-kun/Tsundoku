@@ -30,6 +30,13 @@ public sealed class TrustBoundaryTests
     }
 
     [Fact]
+    public void PublicDiagnosticsKeepOnlyTheOrigin()
+    {
+        var uri = new Uri("https://fixture-user:fixture-password@example.test/private?token=fixture-token#details");
+        ExternalHttpLoggingHandler.BuildSafeUrl(uri).Should().Be("https://example.test");
+    }
+
+    [Fact]
     public void StorageResolutionKeepsExistingFilesInsideTheChosenRoot()
     {
         using var directory = new TestDirectory();
@@ -43,6 +50,27 @@ public sealed class TrustBoundaryTests
         StoragePathGuard.ResolveExisting(root, "../outside.webp").Should().BeNull();
         StoragePathGuard.ResolveExisting(root, outside).Should().BeNull();
         StoragePathGuard.IsRasterImage("active.html").Should().BeFalse();
+    }
+
+    [Fact]
+    public void ClientDiagnosticsDoNotPersistUntrustedText()
+    {
+        var logger = new RecordingLogger<ClientLogHandler>();
+        var handler = new ClientLogHandler(logger);
+        handler.Handle(new ClientLogRequest("fixture-message", "fixture-stack", "https://example.test/fixture-url"));
+        handler.Handle(new ClientLogRequest("platform_error"));
+
+        logger.Messages.Should().Equal("[Frontend Error] unspecified", "[Frontend Error] platform");
+    }
+
+    private sealed class RecordingLogger<T> : ILogger<T>
+    {
+        internal List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter) => Messages.Add(formatter(state, exception));
     }
 
     private sealed class TestDirectory : IDisposable

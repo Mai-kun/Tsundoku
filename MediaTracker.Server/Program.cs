@@ -703,10 +703,10 @@ static void ConfigureLogging(string logsDirectory)
         .MinimumLevel.Information()
         .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
         .MinimumLevel.Override("System", LogEventLevel.Warning)
-        .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
         .Enrich.FromLogContext()
         .WriteTo.Console(outputTemplate: outputTemplate)
-        .WriteTo.File(path: currentSessionLogFile, outputTemplate: outputTemplate, shared: true)
+        .WriteTo.File(path: currentSessionLogFile, outputTemplate: outputTemplate, shared: true,
+            fileSizeLimitBytes: 10 * 1024 * 1024, rollOnFileSizeLimit: true, retainedFileCountLimit: 5)
         .CreateLogger();
 }
 

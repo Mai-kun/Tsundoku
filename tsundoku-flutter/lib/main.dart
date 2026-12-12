@@ -79,8 +79,8 @@ Future<void> main(List<String> args) async {
   final initialVersion = await resolveInitialAppVersion();
   final initialLocale =
       prefs.getString(app_i18n.storageKey) == app_i18n.Locale.en.wire
-          ? app_i18n.Locale.en
-          : app_i18n.Locale.ru;
+      ? app_i18n.Locale.en
+      : app_i18n.Locale.ru;
   await app_i18n.LocaleSettings.setLocale(initialLocale.appLocale);
 
   // Restore window geometry from the local settings mirror. initWindow clamps
@@ -89,33 +89,34 @@ Future<void> main(List<String> args) async {
 
   FlutterError.onError = (details) {
     if (kDebugMode) FlutterError.presentError(details);
-    _sendClientLog(
-      details.exceptionAsString(),
-      details.stack?.toString(),
-    );
+    _sendClientLog('framework_error');
   };
-  PlatformDispatcher.instance.onError = (error, stack) {
-    _sendClientLog(error.toString(), stack.toString());
-    return false;
+  PlatformDispatcher.instance.onError = (_, _) {
+    _sendClientLog('platform_error');
+    return !kDebugMode;
   };
 
   await platformService.initWindow(initialGeometry: bootGeometry);
 
-  runApp(ProviderScope(
-    overrides: [
-      apiBaseUrlProvider.overrideWith(() => ApiBaseUrlController(initialUrl)),
-      appVersionProvider
-          .overrideWith(() => AppVersionController(initialVersion)),
-      uiSettingsProvider.overrideWith(() => UiSettingsController(prefs)),
-      app_i18n.i18nProvider
-          .overrideWith(() => app_i18n.I18nController(initialLocale)),
-    ],
-    child: TsundokuRoot(
-      cliUrl: cliUrl,
-      initialBaseUrl: initialUrl,
-      debugOverlayBuilder: buildDebugAgentationOverlay(),
+  runApp(
+    ProviderScope(
+      overrides: [
+        apiBaseUrlProvider.overrideWith(() => ApiBaseUrlController(initialUrl)),
+        appVersionProvider.overrideWith(
+          () => AppVersionController(initialVersion),
+        ),
+        uiSettingsProvider.overrideWith(() => UiSettingsController(prefs)),
+        app_i18n.i18nProvider.overrideWith(
+          () => app_i18n.I18nController(initialLocale),
+        ),
+      ],
+      child: TsundokuRoot(
+        cliUrl: cliUrl,
+        initialBaseUrl: initialUrl,
+        debugOverlayBuilder: buildDebugAgentationOverlay(),
+      ),
     ),
-  ));
+  );
 }
 
 /// Reads the local window settings, falling back to a centered 1440 × 900 window.
@@ -135,10 +136,10 @@ Future<WindowGeometry?> readBootWindowGeometry() async {
   }
 }
 
-void _sendClientLog(String message, String? stack) {
+void _sendClientLog(String category) {
   final api = AppClientLogHook.api;
   if (api == null) return;
-  unawaited(api.sendClientLog(message, stack));
+  unawaited(api.sendClientLog(category));
 }
 
 /// The app attaches its live API client to send client logs.
@@ -224,9 +225,7 @@ class _ApiBootstrapState extends ConsumerState<_ApiBootstrap> {
         builder: widget.debugOverlayBuilder,
         home: const Scaffold(
           backgroundColor: Color(0xFF0D0F14),
-          body: Center(
-            child: CircularProgressIndicator(),
-          ),
+          body: Center(child: CircularProgressIndicator()),
         ),
       );
     }
@@ -241,8 +240,6 @@ class _ApiBootstrapState extends ConsumerState<_ApiBootstrap> {
       );
     }
 
-    return TsundokuApp(
-      debugOverlayBuilder: widget.debugOverlayBuilder,
-    );
+    return TsundokuApp(debugOverlayBuilder: widget.debugOverlayBuilder);
   }
 }

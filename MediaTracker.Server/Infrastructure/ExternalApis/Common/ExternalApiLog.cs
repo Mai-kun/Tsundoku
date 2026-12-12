@@ -4,18 +4,15 @@ using System.Net;
 namespace MediaTracker.Server.Infrastructure.ExternalApis.Common;
 
 /// <summary>
-/// The three lines every external call writes. The formats live here instead of being restated per
-/// provider, so a session log stays greppable: every [ExternalApi] entry opens with the query, and
-/// closes with either an item count and a duration or the status and URL that failed.
+/// Provider diagnostics without search terms, credentials or raw exception messages.
 /// </summary>
 internal static class ExternalApiLog
 {
     public static void Querying(ILogger? logger, string provider, string mediaType, string query) =>
         logger?.LogInformation(
-            "[ExternalApi] Querying {Provider} ({MediaType}) for '{Query}'...",
+            "[ExternalApi] Querying {Provider} ({MediaType})",
             provider,
-            mediaType,
-            query);
+            mediaType);
 
     public static void Returned(ILogger? logger, string provider, int count, long elapsedMs) =>
         logger?.LogInformation(
@@ -26,16 +23,13 @@ internal static class ExternalApiLog
 
     public static void Failed(ILogger? logger, string provider, HttpStatusCode? status, string url) =>
         logger?.LogWarning(
-            "[ExternalApi] {Provider} failed with status {StatusCode} for URL {Url}",
+            "[ExternalApi] {Provider} failed with status {StatusCode}",
             provider,
-            status is null ? "none" : ((int)status).ToString(CultureInfo.InvariantCulture),
-            url);
+            status is null ? "none" : ((int)status).ToString(CultureInfo.InvariantCulture));
 
     public static void Failed(ILogger? logger, string provider, Exception error, string url) =>
         logger?.LogWarning(
-            error,
-            "[ExternalApi] {Provider} failed for URL {Url}: {Message}",
+            "[ExternalApi] {Provider} failed ({ErrorType})",
             provider,
-            url,
-            error.Message);
+            error.GetType().Name);
 }

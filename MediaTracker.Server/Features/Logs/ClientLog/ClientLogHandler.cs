@@ -8,13 +8,13 @@ public sealed class ClientLogHandler(ILogger<ClientLogHandler> logger) : IClient
 {
     public Result Handle(ClientLogRequest request)
     {
-        var stack = string.IsNullOrWhiteSpace(request.Stack) ? string.Empty : $"\n{request.Stack}";
-
-        logger.LogError(
-            "[Frontend Error] {Message} at {Url}{Stack}",
-            request.Message,
-            request.Url ?? "unknown",
-            stack);
+        var category = request.Message switch
+        {
+            "framework_error" => "framework",
+            "platform_error" => "platform",
+            _ => "unspecified",
+        };
+        logger.LogError("[Frontend Error] {Category}", category);
 
         return Result.Success();
     }

@@ -70,7 +70,7 @@ public sealed class ImageStorageService(
 
             if (IsOversized(response))
             {
-                logger.LogWarning("Cover image at {ExternalUrl} exceeds size limit of {MaxBytes} bytes", externalUrl, MaxCoverSizeBytes);
+                logger.LogWarning("Cover image exceeds size limit of {MaxBytes} bytes", MaxCoverSizeBytes);
                 return null;
             }
 
@@ -114,12 +114,8 @@ public sealed class ImageStorageService(
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or OversizedCoverException)
         {
             sw.Stop();
-            logger.LogWarning(
-                ex,
-                "[Storage] Failed to download cover for {MediaId} from {ExternalUrl} after {ElapsedMs}ms, discarding",
-                itemId,
-                externalUrl,
-                sw.ElapsedMilliseconds);
+            logger.LogWarning("[Storage] Cover download failed for {MediaId} after {ElapsedMs}ms ({Failure})",
+                itemId, sw.ElapsedMilliseconds, ex.GetType().Name);
             return null;
         }
     }
@@ -231,7 +227,7 @@ public sealed class ImageStorageService(
 
             if (IsOversized(response))
             {
-                logger.LogWarning("Cover image at {ExternalUrl} exceeds size limit of {MaxBytes} bytes", externalUrl, MaxCoverSizeBytes);
+                logger.LogWarning("Cover image exceeds size limit of {MaxBytes} bytes", MaxCoverSizeBytes);
                 return null;
             }
 
@@ -245,12 +241,8 @@ public sealed class ImageStorageService(
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or OversizedCoverException)
         {
             sw.Stop();
-            logger.LogWarning(
-                ex,
-                "[Storage] Failed to download cover variant for {MediaId} from {ExternalUrl} after {ElapsedMs}ms, keeping current covers",
-                itemId,
-                externalUrl,
-                sw.ElapsedMilliseconds);
+            logger.LogWarning("[Storage] Cover variant download failed for {MediaId} after {ElapsedMs}ms ({Failure})",
+                itemId, sw.ElapsedMilliseconds, ex.GetType().Name);
             return null;
         }
     }

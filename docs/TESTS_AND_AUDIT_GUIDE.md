@@ -60,3 +60,24 @@ rollback journal has a separate lifecycle.
 - Restart the server using its normal desktop or service controls. Startup installs the staged library before opening SQLite or starting jobs. Check the startup log for `Backup restore committed`. The logged directory holds the previous library under `previous/`.
 - A restart after an interrupted install rolls the previous library back before SQLite opens. The startup log records the rollback. If storage corruption, permissions or a filesystem failure prevent rollback, startup fails. Keep the whole `.restore-tracker.db` directory and the live data tree for recovery. Retry with the same data directory when the storage problem is fixed. Keep the previous database and its SQLite sidecars together when investigating a retained version.
 - The previous generations and any crash-abandoned staging directories are kept for inspection. Factor their size into available storage. A same-device retained version aids rollback. Keep a separate offline ZIP to recover from physical disk loss. Encrypted provider credentials depend on the original installation's key file, which remains outside the ZIP.
+
+## Verify the Linux artifact
+
+Use a Linux x64 runner or a disposable WSL2 distro, with the checkout and tool caches on a Linux filesystem. Install .NET 10, Flutter 3.50.1, Task, Python 3, GNU Make and the build dependencies listed in the [release workflow](../.github/workflows/release.yml). Add `xvfb`, `xauth`, and `xdotool` when checking the desktop without a physical display. The audit's bounded package subprocesses use the Linux `setsid` command from `util-linux`.
+
+The desktop client also requires an active D-Bus session with an unlocked Secret Service such as GNOME Keyring. On a minimal virtual desktop, use `dbus-run-session` with a disposable keyring and verify it with `secret-tool` before starting Flutter. Xvfb provides the display and does not provide the keyring. [Linux secure storage requirements](https://pub.dev/documentation/flutter_secure_storage_linux/latest/)
+
+In the disposable checkout, run `task audit -- --full` for the whole baseline. For targeted artifact validation after restoring dependencies, run the following commands.
+
+```bash
+bash ./build.sh --target linux
+portable="$PWD/dist/Tsundoku-Portable"
+test -x "$portable/Tsundoku" && test -x "$portable/ui/tsundoku_flutter"
+test -s "$portable/ui/lib/libapp.so" && test -s "$portable/openapi.json"
+ldd "$portable/Tsundoku"
+ldd "$portable/ui/tsundoku_flutter"
+dart run scripts/smoke_test_artifact.dart "$portable/Tsundoku"
+python3 scripts/verify_native_storage.py "$portable/Tsundoku" reports/linux-native-storage.log
+```
+
+For the desktop check, start `Tsundoku --headless --host 127.0.0.1 --port <unused-port> --data-dir <new-fixture>` and launch `xvfb-run -a "$portable/ui/tsundoku_flutter" --url http://127.0.0.1:<unused-port>`. Record a visible window, successful requests from that client in the server log, SQLite `PRAGMA integrity_check`, and HTTP 204 plus zero process exit from `/api/system/shutdown`. Preserve `ldd` output and check for `not found`. Exercise `install-linux.sh`, `uninstall-linux.sh`, and `update-tsundoku.sh` only in the disposable account. The update script reads the account's default Tsundoku storage for its backup, so seed that location explicitly with synthetic data if verifying the backup behavior. A disposable runner without an active `tsundoku.service` exercises the update branch that leaves the service stopped.

@@ -174,7 +174,10 @@ else
   # Нативные библиотеки (.so кодеков и sqlite) не должны мусорить в корне портативной папки:
   # складываем их в lib/. Бинарник ищет их там через RUNPATH $ORIGIN/lib.
   mkdir -p "$STAGE_DIR/lib"
-  mv "$STAGE_DIR"/*.so* "$STAGE_DIR/lib/" 2>/dev/null || true
+  for library in "$STAGE_DIR"/*.so*; do
+    [ -e "$library" ] || continue
+    mv -- "$library" "$STAGE_DIR/lib/"
+  done
 fi
 
 # Keep portable databases and settings when replacing the shipped files.
@@ -229,8 +232,11 @@ cp dist/Tsundoku-Portable/icon.png "$APPDIR/bin/icon.png"
 cp dist/Tsundoku-Portable/openapi.json "$APPDIR/"
 chmod +x "$APPDIR/bin/Tsundoku"
 
-cp dist/Tsundoku-Portable/lib/*.so* "$APPDIR/bin/" 2>/dev/null || true
-chmod +x "$APPDIR/bin/"*.so* 2>/dev/null || true
+for library in "$PORTABLE_DIR"/lib/*.so*; do
+  [ -e "$library" ] || continue
+  cp -- "$library" "$APPDIR/bin/"
+  chmod +x "$APPDIR/bin/${library##*/}"
+done
 
 mkdir -p "$APPDIR/ui"
 cp -r dist/Tsundoku-Portable/ui/* "$APPDIR/ui/"
@@ -298,21 +304,18 @@ if command -v appstreamcli >/dev/null 2>&1; then
   appstreamcli validate "$APPDIR/usr/share/metainfo/io.github.Maikun.Tsundoku.appdata.xml"
 fi
 
-if command -v appimagetool >/dev/null 2>&1; then
-  ARCH=x86_64 appimagetool --no-appstream "$APPDIR" "$APPIMAGE_OUT"
-else
-  TOOL_DIR="$HOME/.cache/tsundoku-build"
-  TOOL="$TOOL_DIR/appimagetool"
-  if [ ! -x "$TOOL" ]; then
-    echo "    appimagetool не найден — скачиваю в $TOOL_DIR..."
-    mkdir -p "$TOOL_DIR"
-    curl -fsSL -o "$TOOL.download" \
-      "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
-    chmod +x "$TOOL.download"
-    mv "$TOOL.download" "$TOOL"
-  fi
-  ARCH=x86_64 "$TOOL" --appimage-extract-and-run --no-appstream "$APPDIR" "$APPIMAGE_OUT"
-fi
+TOOL="$STAGE_DIR/appimagetool"
+APPIMAGE_RUNTIME="$STAGE_DIR/runtime-x86_64"
+curl -fsSL --retry 2 --connect-timeout 10 --max-time 120 -o "$TOOL" \
+  "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage"
+curl -fsSL --retry 2 --connect-timeout 10 --max-time 120 -o "$APPIMAGE_RUNTIME" \
+  "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64"
+printf '%s  %s\n' \
+  ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0 "$TOOL" \
+  2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d "$APPIMAGE_RUNTIME" \
+  | sha256sum --check
+chmod +x "$TOOL"
+ARCH=x86_64 "$TOOL" --appimage-extract-and-run --runtime-file "$APPIMAGE_RUNTIME" --no-appstream "$APPDIR" "$APPIMAGE_OUT"
 chmod +x "$APPIMAGE_OUT"
 stray="$(find dist -mindepth 1 -maxdepth 1 ! -name 'Tsundoku.AppImage' ! -name 'Tsundoku-Portable' ! -name "${STAGE_DIR##*/}")"
 if [ -n "$stray" ]; then

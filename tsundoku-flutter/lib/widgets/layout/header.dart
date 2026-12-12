@@ -30,6 +30,9 @@ class Header extends ConsumerWidget {
     this.showSearchShortcut = true,
   });
 
+  static Widget _activityFade(Widget child, Animation<double> animation) =>
+      FadeTransition(opacity: animation, child: child);
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
@@ -81,6 +84,9 @@ class Header extends ConsumerWidget {
                       duration: const Duration(milliseconds: 180),
                       switchInCurve: Curves.easeOutCubic,
                       switchOutCurve: Curves.easeInCubic,
+                      // Outgoing entries can repeat a state during rapid updates.
+                      // Leave transition keys to AnimatedSwitcher so each fade is unique.
+                      transitionBuilder: _activityFade,
                       child: isUpdating
                           ? Tooltip(
                               key: const ValueKey('updating'),

@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/network_activity.dart';
 import 'package:tsundoku_flutter/shared/api/offline_mode.dart';
 
 import 'dart:convert';
@@ -118,6 +119,23 @@ void main() {
     // Таймеры задач гасим до teardown.
     container.read(jobsClientProvider.notifier).disconnect();
     await tester.pump(const Duration(seconds: 70));
+  });
+
+  testWidgets('rapid network activity changes finish with the indicator idle', (
+    tester,
+  ) async {
+    await pumpHeader(tester);
+    final activity = container.read(networkActivityProvider.notifier);
+    for (var i = 0; i < 3; i++) {
+      activity.begin();
+      await tester.pump(const Duration(milliseconds: 16));
+      activity.end();
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
   testWidgets('селектор языка: выбор EN → локаль меняется', (tester) async {

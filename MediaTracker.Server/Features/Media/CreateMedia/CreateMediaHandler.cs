@@ -91,16 +91,20 @@ public sealed class CreateMediaHandler(
 
         item.LastActivityAt = DateTime.UtcNow;
 
-        await db.InsertMediaItemAsync(item, ct);
-        await db.InsertMediaEventAsync(MediaEventRecorder.Added(item), ct);
-
-        // Persist placeholder seasons created by the seeder.
-        if (item is TvShow show)
+        await using (var transaction = await db.BeginWriteTransactionAsync(ct))
         {
-            foreach (var season in show.Seasons)
+            await db.InsertMediaItemAsync(item, ct, transaction);
+            await db.InsertMediaEventAsync(MediaEventRecorder.Added(item), ct, transaction);
+
+            if (item is TvShow show)
             {
-                await db.InsertTvSeasonAsync(season, ct);
+                foreach (var season in show.Seasons)
+                {
+                    await db.InsertTvSeasonAsync(season, ct, transaction);
+                }
             }
+
+            await transaction.CommitAsync(ct);
         }
 
         AdvancedStatsCalculator.InvalidateCache(cache);

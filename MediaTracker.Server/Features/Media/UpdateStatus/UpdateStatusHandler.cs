@@ -2,10 +2,8 @@ using FluentValidation;
 using MediaTracker.Server.Common.Http;
 using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Domain.Entities;
-using MediaTracker.Server.Features.Media.GetMediaDetail;
 using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Features.Media.GetMediaStats;
-using MediaTracker.Server.Features.Media.UpdateStatus;
 using MediaTracker.Server.Infrastructure.Persistence;
 using Microsoft.Extensions.Caching.Memory;
 
@@ -38,7 +36,8 @@ public sealed class UpdateStatusHandler(
             return Result.Failure(validationError);
         }
 
-        var item = await db.LoadMediaItemAsync(command.Id, ct);
+        await using var transaction = await db.BeginWriteTransactionAsync(ct);
+        var item = await db.LoadMediaItemAsync(command.Id, ct, transaction);
 
         if (item is null)
         {
@@ -47,8 +46,7 @@ public sealed class UpdateStatusHandler(
 
         var previousStatus = item.Status;
 
-        // The entity owns the transition: it sets the timestamps, rewrites the type-specific counters
-        // and completes or resets the show's seasons.
+        // The entity sets timestamps and resets progress when leaving Completed.
         item.ChangeStatus(command.Status);
 
         if (command.Status == MediaStatus.Dropped)
@@ -71,19 +69,28 @@ public sealed class UpdateStatusHandler(
 
         item.MarkUpdated();
 
-        var events = new List<MediaEvent>();
-        if (item.Status != previousStatus)
+        var statusChanged = item.Status != previousStatus;
+        if (statusChanged)
         {
             item.LastActivityAt = DateTime.UtcNow;
-            events.Add(MediaEventRecorder.StatusChanged(item, previousStatus, item.Status));
         }
 
-        await db.UpdateMediaItemAsync(item, ct);
+        await db.UpdateMediaItemAsync(item, ct, transaction: transaction);
 
-        foreach (var evt in events)
+        if (statusChanged && previousStatus == MediaStatus.Completed && item is TvShow show)
         {
-            await db.InsertMediaEventAsync(evt, ct);
+            foreach (var season in show.Seasons)
+            {
+                await db.InsertTvSeasonAsync(season, ct, transaction);
+            }
         }
+
+        if (statusChanged)
+        {
+            await db.InsertMediaEventAsync(MediaEventRecorder.StatusChanged(item, previousStatus, item.Status), ct, transaction);
+        }
+
+        await transaction.CommitAsync(ct);
 
         AdvancedStatsCalculator.InvalidateCache(cache);
         TasteProfileCalculator.InvalidateCache(cache);

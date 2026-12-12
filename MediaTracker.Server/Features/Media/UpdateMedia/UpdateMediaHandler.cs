@@ -38,7 +38,8 @@ public sealed class UpdateMediaHandler(
             return Result<MediaDetailDto>.Failure(validationError);
         }
 
-        var item = await db.LoadMediaItemAsync(command.Id, ct);
+        await using var transaction = await db.BeginWriteTransactionAsync(ct);
+        var item = await db.LoadMediaItemAsync(command.Id, ct, transaction);
 
         if (item is null)
         {
@@ -66,12 +67,12 @@ public sealed class UpdateMediaHandler(
 
         item.MarkUpdated();
 
-        await db.UpdateMediaItemAsync(item, ct, writeRelationCache: updatesRelations);
+        await db.UpdateMediaItemAsync(item, ct, writeRelationCache: updatesRelations, transaction: transaction);
 
         // Insert events recorded during the update.
         foreach (var evt in events)
         {
-            await db.InsertMediaEventAsync(evt, ct);
+            await db.InsertMediaEventAsync(evt, ct, transaction);
         }
 
         // Persist season/volume changes.
@@ -79,16 +80,18 @@ public sealed class UpdateMediaHandler(
         {
             foreach (var season in show.Seasons)
             {
-                await db.InsertTvSeasonAsync(season, ct);
+                await db.InsertTvSeasonAsync(season, ct, transaction);
             }
         }
         if (item is Manga manga)
         {
             foreach (var volume in manga.Volumes)
             {
-                await db.InsertMangaVolumeAsync(volume, ct);
+                await db.InsertMangaVolumeAsync(volume, ct, transaction);
             }
         }
+
+        await transaction.CommitAsync(ct);
 
         AdvancedStatsCalculator.InvalidateCache(cache);
         TasteProfileCalculator.InvalidateCache(cache);

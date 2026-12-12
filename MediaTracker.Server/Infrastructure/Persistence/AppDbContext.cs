@@ -346,14 +346,15 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     // ------------------------------------------------------------------
 
     /// <summary>Loads a single media item row plus its franchise, seasons and volumes.</summary>
-    public async Task<MediaItem?> LoadMediaItemAsync(Guid id, CancellationToken ct = default)
+    public async Task<MediaItem?> LoadMediaItemAsync(
+        Guid id, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
+        if (transaction is null) await EnsureSchemaAsync(ct);
         var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
 
         var idStr = id.ToString().ToUpperInvariant();
         using var cmd = conn.CreateCommand();
+        cmd.Transaction = transaction;
         cmd.CommandText = "SELECT * FROM MediaItems WHERE Id = @id;";
         cmd.Parameters.Add(new SqliteParameter("@id", idStr));
         using var reader = await cmd.ExecuteReaderAsync(ct);
@@ -368,6 +369,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         if (row.FranchiseId != null)
         {
             using var fcmd = conn.CreateCommand();
+            fcmd.Transaction = transaction;
             fcmd.CommandText = "SELECT * FROM Franchises WHERE Id = @id AND IsUserConfirmed = 1;";
             fcmd.Parameters.Add(new SqliteParameter("@id", row.FranchiseId!));
             using var freader = await fcmd.ExecuteReaderAsync(ct);
@@ -380,13 +382,13 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         List<TvSeason>? seasons = null;
         if (row.MediaType == SqliteSchemaInitializer.MediaTypes.TvShow)
         {
-            seasons = await LoadTvSeasons(conn, idStr, ct);
+            seasons = await LoadTvSeasons(conn, idStr, ct, transaction);
         }
 
         List<MangaVolume>? volumes = null;
         if (row.MediaType == SqliteSchemaInitializer.MediaTypes.Manga)
         {
-            volumes = await LoadMangaVolumes(conn, idStr, ct);
+            volumes = await LoadMangaVolumes(conn, idStr, ct, transaction);
         }
 
         return ToLibraryEntity(row, franchise, seasons, volumes);
@@ -649,9 +651,11 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         return value;
     }
 
-    internal static async Task<List<TvSeason>> LoadTvSeasons(DbConnection conn, string tvShowId, CancellationToken ct)
+    internal static async Task<List<TvSeason>> LoadTvSeasons(
+        DbConnection conn, string tvShowId, CancellationToken ct, DbTransaction? transaction = null)
     {
         using var cmd = conn.CreateCommand();
+        cmd.Transaction = transaction;
         cmd.CommandText = "SELECT * FROM TvSeasons WHERE TvShowId = @id ORDER BY SeasonNumber;";
         cmd.Parameters.Add(new SqliteParameter("@id", tvShowId));
         using var reader = await cmd.ExecuteReaderAsync(ct);
@@ -690,9 +694,11 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         return list;
     }
 
-    internal static async Task<List<MangaVolume>> LoadMangaVolumes(DbConnection conn, string mangaId, CancellationToken ct)
+    internal static async Task<List<MangaVolume>> LoadMangaVolumes(
+        DbConnection conn, string mangaId, CancellationToken ct, DbTransaction? transaction = null)
     {
         using var cmd = conn.CreateCommand();
+        cmd.Transaction = transaction;
         cmd.CommandText = "SELECT * FROM MangaVolumes WHERE MangaId = @id ORDER BY VolumeNumber;";
         cmd.Parameters.Add(new SqliteParameter("@id", mangaId));
         using var reader = await cmd.ExecuteReaderAsync(ct);
@@ -1215,11 +1221,11 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     }
 
     /// <summary>Inserts a media item row (entity must already have Id set).</summary>
-    public async Task InsertMediaItemAsync(MediaItem item, CancellationToken ct = default)
+    public async Task InsertMediaItemAsync(
+        MediaItem item, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
+        if (transaction is null) await EnsureSchemaAsync(ct);
         var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
 
         var row = MediaItemRow.FromEntity(item);
         var result = await conn.ExecuteAsync(
@@ -1264,15 +1270,15 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 @Platform, @HoursPlayed, @SteamLastPlayedAt, @Studio
             );
             """,
-            row);
+            row, transaction);
     }
 
     /// <summary>Updates a media item while preserving concurrent relation checks unless the cache was explicitly edited.</summary>
-    public async Task<int> UpdateMediaItemAsync(MediaItem item, CancellationToken ct = default, bool writeRelationCache = false)
+    public async Task<int> UpdateMediaItemAsync(
+        MediaItem item, CancellationToken ct = default, bool writeRelationCache = false, SqliteTransaction? transaction = null)
     {
+        if (transaction is null) await EnsureSchemaAsync(ct);
         var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
 
         var row = MediaItemRow.FromEntity(item);
         row.WriteRelationCache = writeRelationCache;
@@ -1336,7 +1342,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 AltTitles = @AltTitles, Book_Format = @Book_Format, Book_SeriesTitle = @Book_SeriesTitle, Isbn = @Isbn
             WHERE Id = @Id;
             """,
-            row);
+            row, transaction);
         return result;
     }
 
@@ -1389,11 +1395,11 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     }
 
     /// <summary>Inserts or updates a TV season.</summary>
-    public async Task InsertTvSeasonAsync(TvSeason season, CancellationToken ct = default)
+    public async Task InsertTvSeasonAsync(
+        TvSeason season, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
+        if (transaction is null) await EnsureSchemaAsync(ct);
         var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
 
         await conn.ExecuteAsync(
             """
@@ -1422,15 +1428,15 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 season.AirDate,
                 season.EpisodesData,
                 TvShowId = season.TvShowId.ToString().ToUpperInvariant(),
-            });
+            }, transaction);
     }
 
     /// <summary>Inserts or updates a manga volume.</summary>
-    public async Task InsertMangaVolumeAsync(MangaVolume volume, CancellationToken ct = default)
+    public async Task InsertMangaVolumeAsync(
+        MangaVolume volume, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
+        if (transaction is null) await EnsureSchemaAsync(ct);
         var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
 
         await conn.ExecuteAsync(
             """
@@ -1460,17 +1466,17 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 volume.Notes,
                 volume.ReleaseDate,
                 MangaId = volume.MangaId.ToString().ToUpperInvariant(),
-            });
+            }, transaction);
     }
 
     /// <summary>Inserts a media event.</summary>
-    public async Task InsertMediaEventAsync(MediaEvent evt, CancellationToken ct = default)
+    public async Task InsertMediaEventAsync(
+        MediaEvent evt, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
+        if (transaction is null) await EnsureSchemaAsync(ct);
         var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
 
-        await InsertMediaEventCoreAsync(conn, evt, null);
+        await InsertMediaEventCoreAsync(conn, evt, transaction);
     }
 
     private static Task InsertMediaEventCoreAsync(SqliteConnection conn, MediaEvent evt, SqliteTransaction? tx) =>
@@ -2331,6 +2337,14 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     // ------------------------------------------------------------------
     // Schema
     // ------------------------------------------------------------------
+
+    internal async Task<SqliteTransaction> BeginWriteTransactionAsync(CancellationToken ct)
+    {
+        await EnsureSchemaAsync(ct);
+        ct.ThrowIfCancellationRequested();
+        // Take the write lock before reading any state the mutation is based on.
+        return Connection.BeginTransaction(deferred: false);
+    }
 
     internal async Task EnsureSchemaAsync(CancellationToken ct = default)
     {

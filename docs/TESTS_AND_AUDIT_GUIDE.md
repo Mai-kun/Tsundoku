@@ -2,6 +2,22 @@
 
 The checked-in [engineering baseline and closure](AUDIT_REPORT.md) records an actual audit. Generated per-run evidence is written to `reports/`, outside version control.
 
+## Verify media transactions and series progress
+
+From a disposable checkout, run the focused SQLite tests and then publish the host's
+Release NativeAOT artifact. Supply the `Tsundoku.exe` binary on Windows and `Tsundoku`
+on Linux. The HTTP probe copies the artifact and creates its own isolated library.
+
+```text
+dotnet test MediaTracker.Tests/MediaTracker.Tests.csproj --filter "FullyQualifiedName~MediaWriteTransactionTests"
+dotnet publish MediaTracker.Server/MediaTracker.Server.csproj -c Release -r <rid> -o reports/native-<rid>
+python -B scripts/verify_native_media_transactions.py reports/native-<rid>/<executable> reports/native-media-transactions
+```
+
+The probe injects failures with SQLite triggers, checks parent rows, season rows and
+history, and restarts the server to inspect the resulting database through the API.
+It also verifies the request order for first-episode promotion, Keep Status, and Undo.
+
 ## Verify the published NativeAOT statistics path
 
 Run on each target OS in a disposable checkout. Set the RID and executable filename for the host. A Debug `dotnet test` run checks aggregation logic on CoreCLR. The separate probe starts the published executable over HTTP and can catch code generation failures specific to NativeAOT.

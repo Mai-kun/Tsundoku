@@ -1,7 +1,25 @@
+import java.io.File
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+val signingVariables = listOf(
+    "TSUNDOKU_ANDROID_KEYSTORE",
+    "TSUNDOKU_ANDROID_STORE_PASSWORD",
+    "TSUNDOKU_ANDROID_KEY_ALIAS",
+    "TSUNDOKU_ANDROID_KEY_PASSWORD",
+)
+val releaseCredentials = signingVariables.map { providers.environmentVariable(it).orNull }
+val hasReleaseCredentials = releaseCredentials.all { !it.isNullOrBlank() }
+val fixtureSigning = providers.environmentVariable("TSUNDOKU_ANDROID_FIXTURE_SIGNING").orNull == "1"
+check(releaseCredentials.all { it == null } || hasReleaseCredentials) {
+    "Set all four Tsundoku Android signing variables together."
+}
+check(!fixtureSigning || !hasReleaseCredentials) {
+    "Choose keystore signing or debug signing for an emulator fixture."
 }
 
 android {
@@ -29,11 +47,22 @@ android {
         versionName = flutter.versionName
     }
 
+    val releaseSigning = if (hasReleaseCredentials) {
+        signingConfigs.create("tsundokuRelease") {
+            val keystore = File(requireNotNull(releaseCredentials[0]))
+            check(keystore.isAbsolute && keystore.isFile) {
+                "TSUNDOKU_ANDROID_KEYSTORE must name an absolute keystore file."
+            }
+            storeFile = keystore
+            storePassword = releaseCredentials[1]
+            keyAlias = releaseCredentials[2]
+            keyPassword = releaseCredentials[3]
+        }
+    } else null
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = releaseSigning ?: if (fixtureSigning) signingConfigs.getByName("debug") else null
         }
     }
 }

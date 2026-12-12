@@ -50,3 +50,44 @@ The Linux source update script rebuilds a local checkout. Its trust anchor is th
    Confirm the command returned zero and the protected environment lists the secret by name. [GitHub environment secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets?tool=cli)
 5. First publish a controlled release for a disposable installation with a separately provisioned trust anchor. Compare the repository, exact tag, selected asset name and archive SHA-256 with the signature input. Test rejection of a modified artifact, invalid signature, name or tag mismatch and downgrade before rehearsal of the installation handoff. Keep the production flag unset until process interruption, failed startup, automatic rollback and preservation of the database, media, settings and connections are all verified on the distributed Windows and Linux packages. The current handoff lacks a startup acknowledgement and verified binary rollback. [Rollout gate evidence](docs/PRODUCTION_READINESS.md#phase-31-rollout-gates)
 6. During rotation, pause apply and publish the replacement public key and new fingerprint through the same independent channel. Have operators verify and switch their local anchors, then rehearse with the replacement signer. In a compromise, first disable apply, remove the CI secret and revoke trust in the installed public key through the independent channel. Review the affected release window and recover affected installs from independently trusted artifacts. Provision a replacement with a new fingerprint after investigating the affected workflow and runner.
+## Android release signing
+
+The Android release task uses the keystore and alias supplied through `TSUNDOKU_ANDROID_KEYSTORE`,
+`TSUNDOKU_ANDROID_STORE_PASSWORD`, `TSUNDOKU_ANDROID_KEY_ALIAS` and `TSUNDOKU_ANDROID_KEY_PASSWORD`.
+All four values are required together. An unset signing configuration produces an unsigned build.
+`TSUNDOKU_ANDROID_FIXTURE_SIGNING=1` explicitly selects the Android debug key for local emulator
+work. Keep that setting out of release jobs.
+
+1. Establish the distribution channel before creating the key. With Google Play App Signing,
+   provision an upload key and independently record the Play app-signing certificate. For a
+   sideloaded APK, the release signing key also identifies future compatible updates.
+2. On a maintainer-controlled machine, create the keystore outside the checkout with
+   `keytool -genkeypair -storetype PKCS12 -keyalg RSA -keysize 3072 -validity 10000 -alias tsundoku-release -keystore <absolute-path>`.
+   Enter the password interactively. For this PKCS12 procedure, use that password for both
+   password variables. Keep the keystore and password in separate protected custody and maintain
+   an encrypted, access-controlled offline backup. Rehearse retrieval using fixture material.
+3. Use a dedicated GitHub environment such as `android-release-signing` with release-tag
+   restrictions and maintainer review. Keep production credentials out of pull-request jobs,
+   repository files and logs. A signing job should run on an ephemeral runner with
+   `contents: read`, stage the keystore in the runner's temporary directory under restrictive
+   permissions, and pass the password and alias through step-scoped secrets. Keep the signing job
+   out of shared Gradle build caches. Store the keystore outside the artifact paths and remove it
+   on success or failure. Give a separate approved publication job permission to publish the
+   verified artifact.
+4. Export the public certificate with `keytool -exportcert`, compute its DER SHA-256 and publish
+   the expected fingerprint through a maintainer-controlled channel independent of the APK
+   download. Build with `flutter build apk --release` for direct distribution or
+   `flutter build appbundle --release` for Play. Verify an APK independently with
+   `apksigner verify --verbose --print-certs <apk>`, compare the certificate SHA-256 with the
+   expected signer for the channel, and record the APK SHA-256. Test installation over the
+   preceding release before publication.
+5. On key loss or compromise, halt publication and remove affected CI secrets. Request an upload
+   key reset through Play for a lost Play upload key and follow Play's signing-key upgrade process
+   for app-signing incidents. For direct APK distribution, test an Android-supported signing
+   lineage against the minimum supported Android version before distributing a rotated APK.
+   If continuity cannot be established, publish an explicit migration notice and preserve access
+   to existing data before any reinstall. Update the independent fingerprint after rotation.
+
+Production Android credentials and a production-signed upgrade have yet to be verified. See
+the [Android signing guide](https://developer.android.com/studio/publish/app-signing) and
+[APK verification tool](https://developer.android.com/tools/apksigner).

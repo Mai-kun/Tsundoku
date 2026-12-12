@@ -100,3 +100,20 @@ Use `dart run scripts/stress_test.dart --count=25000 --server=<isolated NativeAO
 On Linux, build and test desktop and AppImage separately from the native server. Use a disposable user and an isolated Secret Service session. Distinguish an Xvfb or virtual Wayland run from physical GPU and desktop-shell testing. Check FUSE startup separately from `APPIMAGE_EXTRACT_AND_RUN=1`, and exercise installer operations only on synthetic data. A passing package smoke checks the API and bundle structure. Desktop startup needs its own observation.
 
 For Android, use an emulator and a physical test device when available. Run `flutter doctor -v`, `flutter devices`, and `flutter emulators` first. Use a test certificate trusted explicitly by the device, a second fixture profile, short-lived test tokens, a foreign cover URL and an Android document provider. Confirm revoked tokens fail on new requests. The Flutter widget tests cover part of the shared client logic and cannot verify Android trust store, secure storage or document-provider behavior.
+
+### Android runner
+
+Use an isolated SDK root, Android user home and emulator, with the JDK version expected by the pinned Gradle toolchain. Install Android API 36, matching build tools, the NDK declared by the Flutter SDK, platform tools, and an API 36 x86_64 system image on an x64 runner. Allow Gradle to install the additional SDK platform versions declared by plugins after reviewing and accepting the corresponding SDK licenses in that runner. Use the Android SDK CLI’s documented package syntax for its version. The current CLI uses slash-separated SDK paths. Older SDK managers and `avdmanager create avd` use semicolon-separated identifiers. [Android SDK tooling](https://developer.android.com/tools)
+
+```text
+sdkmanager --install platforms/android-36 build-tools/36.0.0 ndk/28.2.13676358 platform-tools emulator system-images/android-36/google_apis/x86_64
+avdmanager create avd --name tsundoku_rollout --package "system-images;android-36;google_apis;x86_64"
+emulator -accel-check
+emulator -avd tsundoku_rollout -no-snapshot -no-audio
+```
+
+From `tsundoku-flutter`, use the four-variable keystore configuration in the [signing procedure](../SECURITY.md#android-release-signing) with a disposable key. Run `flutter build apk --release --target-platform android-x64`, verify the APK with `apksigner verify --verbose --print-certs`, compare the output to the independently exported certificate fingerprint, then install it on the explicitly selected disposable emulator with `adb -s <serial> install build/app/outputs/flutter-apk/app-release.apk`. For debug-certificate fixtures, explicitly set `TSUNDOKU_ANDROID_FIXTURE_SIGNING=1`. A build without signing variables or the fixture opt-in produces an unsigned APK. For a physical ARM64 device, build for `android-arm64` and repeat the [remote deployment checklist](REMOTE_DEPLOYMENT.md#android-rollout-rehearsal).
+
+For CargoKit builds from source, provision Rustup and the corresponding Android Rust target in the build environment. The verified Windows runner used stable rustc 1.100.1 and `x86_64-linux-android` with the project’s Android NDK. Record the Rust toolchain together with the JDK, Gradle and SDK versions.
+
+On the Windows rollout runner, Kotlin reported that incremental cache entries were already registered for `desktop_drop` and `device_info_plus`. If reproduced, preserve the stack trace and retry in the disposable Gradle user home with `kotlin.incremental=false` in its `gradle.properties`. This compiles Kotlin from source each time. The separate `file_picker` 11.0.3 issue under AGP 9 with legacy Kotlin mode is handled in the Android root Gradle configuration while the dependency remains pinned. [Kotlin compilation and caches](https://kotlinlang.org/docs/gradle-compilation-and-caches.html), [file_picker upstream issue](https://github.com/vicajilau/flutter_file_picker/issues/2200)

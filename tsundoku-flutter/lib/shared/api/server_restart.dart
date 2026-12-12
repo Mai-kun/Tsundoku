@@ -11,6 +11,7 @@ export 'package:meta/meta.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'api.dart';
+import 'server_session.dart';
 
 /// True while the backend is restarting after a storage-mode switch or an
 /// update apply. The window survives the restart by design, so background
@@ -18,10 +19,22 @@ import 'api.dart';
 /// expected and must not surface as error toasts.
 class ServerRestartController extends Notifier<bool> {
   @override
-  bool build() => false;
+  bool build() {
+    ref.watch(serverSessionEpochProvider);
+    return false;
+  }
 
   /// Sets the current server restart status.
   void setRestarting(bool value) => state = value;
+
+  void Function(bool) get reporter {
+    final epoch = ref.read(serverSessionEpochProvider);
+    return (restarting) {
+      if (ref.mounted && epoch == ref.read(serverSessionEpochProvider)) {
+        setRestarting(restarting);
+      }
+    };
+  }
 
   /// Allows tests to set the restart status directly.
   @visibleForTesting

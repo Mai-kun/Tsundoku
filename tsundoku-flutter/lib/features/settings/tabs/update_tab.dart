@@ -148,7 +148,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
       _applyError = null;
     });
     final api = _api;
-    final restart = ref.read(serverRestartProvider.notifier);
+    final reportRestart = ref.read(serverRestartProvider.notifier).reporter;
     final t = ref.read(tProvider);
 
     bool isCurrentSession() => mounted && identical(api, _api);
@@ -187,7 +187,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
           await waitForBackendRestart(
             api,
             true,
-            onRestartingChange: restart.setRestarting,
+            onRestartingChange: reportRestart,
           );
           break;
         }

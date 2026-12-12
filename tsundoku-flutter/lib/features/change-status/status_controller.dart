@@ -13,10 +13,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../entities/media/model/progress_rules.dart';
 import '../../shared/api/api.dart';
+import '../../shared/api/server_session.dart';
 import '../../shared/types/enums.dart';
 import '../../shared/types/models.dart';
 import '../drop-reason/drop_reason_prompt.dart';
 import '../prefetch-details/media_detail_prefetch.dart';
+import '../update-progress/optimistic_progress.dart';
 
 typedef OnStatusChanged = void Function(MediaItem item, MediaStatus newStatus);
 
@@ -41,8 +43,15 @@ class CardStatusState {
 }
 
 CardStatusState createCardStatus(CardStatusOptions options) {
+  final ref = options.ref;
+  final optimistic = ref.read(optimisticProgressProvider.notifier);
+  final serverRevision = ref.read(serverDataRevisionProvider);
+  bool isCurrent() =>
+      optimistic.isActive &&
+      serverRevision == ref.read(serverDataRevisionProvider);
+
   Future<void> changeStatus(MediaStatus newStatus) async {
-    final ref = options.ref;
+    if (!isCurrent()) return;
     final item = options.getItem();
     final prevItem = item;
     final prevStatus = item.status;
@@ -63,6 +72,7 @@ CardStatusState createCardStatus(CardStatusOptions options) {
     options.getOnStatusChange?.call()?.call(current, newStatus);
     try {
       await ref.read(apiClientProvider).updateStatus(item.id, newStatus);
+      if (!isCurrent()) return;
       options.getOnProgressCommitted()();
       if (newStatus == MediaStatus.dropped) {
         ref
@@ -76,6 +86,7 @@ CardStatusState createCardStatus(CardStatusOptions options) {
                 dropReason: current.dropReason,
                 dropNotes: current.dropNotes,
                 onSaved: (reason, notes) {
+                  if (!isCurrent()) return;
                   final saved = current.copyWithFields(
                     dropReason: reason,
                     dropNotes: notes,
@@ -86,6 +97,7 @@ CardStatusState createCardStatus(CardStatusOptions options) {
             );
       }
     } catch (error) {
+      if (!isCurrent()) return;
       // Restore status, progress, and drop information from the original item.
       var restored = prevItem;
       if (progressBeforeReset != null) {

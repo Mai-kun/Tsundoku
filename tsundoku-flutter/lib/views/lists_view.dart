@@ -11,7 +11,7 @@ import '../entities/media/model/cover_url.dart';
 import '../entities/media/model/media_labels.dart';
 import '../features/lists/create_list_modal.dart';
 import '../shared/api/api.dart';
-import '../shared/api/server_connections.dart';
+import '../shared/api/server_session.dart';
 import '../shared/i18n/index.dart';
 import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/types/dtos.dart';
@@ -25,16 +25,9 @@ import '../shared/ui/tsundoku_image.dart';
 import '../shared/utils/swr_cache.dart';
 import '../widgets/media-grid/media_grid.dart';
 
-final _listsSummarySwrProvider = Provider<SwrCache<List<CustomListSummary>>>((
-  ref,
-) {
-  ref.watch(serverSessionEpochProvider);
-  return SwrCache();
-});
-final _listDetailSwrProvider = Provider<SwrCache<CustomListDetail>>((ref) {
-  ref.watch(serverSessionEpochProvider);
-  return SwrCache();
-});
+final _listsSummarySwrProvider =
+    serverSwrCacheProvider<List<CustomListSummary>>();
+final _listDetailSwrProvider = serverSwrCacheProvider<CustomListDetail>();
 
 class _SmartQueryData {
   final List<String> categories;
@@ -124,7 +117,8 @@ class ListsView extends ConsumerStatefulWidget {
   ConsumerState<ListsView> createState() => ListsViewState();
 }
 
-class ListsViewState extends ConsumerState<ListsView> {
+class ListsViewState extends ConsumerState<ListsView>
+    with ServerDataState<ListsView> {
   List<CustomListSummary> _lists = const [];
   CustomListDetail? _selected;
   bool _loading = true;
@@ -238,7 +232,7 @@ class ListsViewState extends ConsumerState<ListsView> {
 
     try {
       final lists = await ref.read(apiClientProvider).getLists();
-      if (!mounted || version != _loadVersion) return;
+      if (!isCurrentServerData || version != _loadVersion) return;
       listsCache.set('all', lists);
 
       CustomListDetail? selected = _selected;
@@ -248,21 +242,21 @@ class ListsViewState extends ConsumerState<ListsView> {
           selected = await ref
               .read(apiClientProvider)
               .getListDetail(requestedId);
-          if (!mounted || version != _loadVersion) return;
+          if (!isCurrentServerData || version != _loadVersion) return;
           ref.read(_listDetailSwrProvider).set(requestedId, selected);
         } catch (_) {
           selected = null;
         }
       }
 
-      if (!mounted || version != _loadVersion) return;
+      if (!isCurrentServerData || version != _loadVersion) return;
       setState(() {
         _lists = lists;
         _selected = selected;
         _loading = false;
       });
     } catch (caught) {
-      if (!mounted || version != _loadVersion) return;
+      if (!isCurrentServerData || version != _loadVersion) return;
       setState(() {
         _error = errorMessage(caught, locale);
         _loading = false;
@@ -285,7 +279,7 @@ class ListsViewState extends ConsumerState<ListsView> {
 
     try {
       final detail = await ref.read(apiClientProvider).getListDetail(id);
-      if (!mounted || version != _loadVersion) return;
+      if (!isCurrentServerData || version != _loadVersion) return;
       ref.read(_listDetailSwrProvider).set(id, detail);
       setState(() {
         _selected = detail;
@@ -293,7 +287,7 @@ class ListsViewState extends ConsumerState<ListsView> {
       });
       if (notify) widget.onListSelected?.call(detail.id);
     } catch (caught) {
-      if (!mounted || version != _loadVersion) return;
+      if (!isCurrentServerData || version != _loadVersion) return;
       setState(() {
         _error = errorMessage(caught, locale);
         _loading = false;
@@ -401,7 +395,7 @@ class ListsViewState extends ConsumerState<ListsView> {
 
     try {
       await ref.read(apiClientProvider).deleteList(list.id);
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
 
       showToast(
         ref,
@@ -413,7 +407,7 @@ class ListsViewState extends ConsumerState<ListsView> {
 
       await _loadLists();
     } catch (caught) {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       setState(() {
         _lists = prevLists;
         _selected = prevSelected;
@@ -480,7 +474,7 @@ class ListsViewState extends ConsumerState<ListsView> {
 
     try {
       await ref.read(apiClientProvider).removeMediaFromList(active.id, item.id);
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
 
       showToast(
         ref,
@@ -492,7 +486,7 @@ class ListsViewState extends ConsumerState<ListsView> {
 
       await _loadLists();
     } catch (caught) {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       showToast(
         ref,
         ToastOptions(
@@ -507,14 +501,14 @@ class ListsViewState extends ConsumerState<ListsView> {
         final reloaded = await ref
             .read(apiClientProvider)
             .getListDetail(active.id);
-        if (mounted) setState(() => _selected = reloaded);
+        if (isCurrentServerData) setState(() => _selected = reloaded);
       } catch (_) {}
     }
   }
 
   Future<void> showImportedList(String id) async {
     await _loadLists();
-    if (!mounted) return;
+    if (!isCurrentServerData) return;
     await _openListById(id, notify: true);
   }
 

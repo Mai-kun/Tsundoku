@@ -2,6 +2,24 @@
 
 The checked-in [engineering baseline and closure](AUDIT_REPORT.md) records an actual audit. Generated per-run evidence is written to `reports/`, outside version control.
 
+## Verify server-profile isolation
+
+The profile controller publishes the profile ID, canonical API base and effective credential
+together. A change to any of them starts a new session. Returning to an earlier profile starts
+another session. A label edit and an unchanged connection check keep the active session.
+Explicit library reloads also clear data through a separate revision. Server-backed providers
+and view continuations check that revision before publishing results. The navigator belongs
+to the session. Device-local preferences belong to the outer provider scope.
+
+Run the focused tests from `tsundoku-flutter`.
+
+```text
+flutter test --no-enable-impeller test/shared/api/server_connections_test.dart test/views/server_session_views_test.dart
+```
+
+The fixture uses barriers for delayed requests and synthetic tokens. It exercises statistics,
+history, Calendar, media detail and same-session invalidation without a live provider.
+
 ## Verify media transactions and series progress
 
 From a disposable checkout, run the focused SQLite tests and then publish the host's

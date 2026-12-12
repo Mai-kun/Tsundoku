@@ -9,6 +9,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/api/api.dart';
 import '../../../shared/api/server_connections.dart';
+import '../../../shared/api/server_session.dart'
+    show serverSessionNavigatorKeyProvider;
 import '../../../shared/i18n/index.dart';
 import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
@@ -247,12 +249,21 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
     if (!_isCurrent(connection)) return;
     final api = ref.read(apiClientProvider);
     final activeProfile = ref.read(serverConnectionsProvider).activeProfile;
+    final profiles = ref.read(serverConnectionsProvider.notifier);
+    final container = ProviderScope.containerOf(context);
+    final initialEpoch = container.read(serverSessionEpochProvider);
+    final hasSessionNavigator =
+        container.read(serverSessionNavigatorKeyProvider).currentContext !=
+        null;
     final currentToken = activeProfile?.apiToken ?? ref.read(apiTokenProvider);
     final needsConfirmation =
         mode == 'always' &&
         activeProfile != null &&
         (currentToken == null || currentToken.trim().isEmpty);
     CreateApiTokenResponse? created;
+    int? boundEpoch;
+    bool isBoundSession() =>
+        boundEpoch != null && profiles.isCurrentEpoch(boundEpoch);
 
     setState(() {
       _pendingPolicy = mode;
@@ -277,31 +288,48 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
           if (!_isCurrent(connection)) return;
           _applyCreatedToken(created);
           _bindingToken = created.rawToken;
-          await ref
-              .read(serverConnectionsProvider.notifier)
-              .setActiveProfileApiToken(created.rawToken);
-          if (!_isCurrent(connection)) return;
+          await profiles.setActiveProfileApiToken(
+            created.rawToken,
+            expectedEpoch: initialEpoch,
+          );
+          if (!profiles.isCurrentEpoch(initialEpoch + 1) ||
+              container.read(apiTokenProvider) != created.rawToken ||
+              container.read(serverConnectionsProvider).activeProfile?.id !=
+                  activeProfile.id) {
+            return;
+          }
+          boundEpoch = initialEpoch + 1;
         }
       }
       // Binding replaces the client with one that presents the new token.
-      final saved = await (created == null ? api : ref.read(apiClientProvider))
-          .saveAuthPolicy(mode);
-      if (!_isCurrent(connection)) return;
-      setState(() => _authRequirementMode = saved);
-      _toast(
-        title: created == null
-            ? t.settingsModal.apiTokens.policySavedToast
-            : t.settingsModal.apiTokens.selfLockoutBoundToast,
-        description: t.toast.descSaved,
-        type: ToastType.success,
-      );
+      final saved =
+          await (created == null ? api : container.read(apiClientProvider))
+              .saveAuthPolicy(mode);
+      final stillMounted = _isCurrent(connection);
+      if (!stillMounted && !isBoundSession()) return;
+      if (stillMounted) setState(() => _authRequirementMode = saved);
+      container
+          .read(toastStoreProvider.notifier)
+          .show(
+            ToastOptions(
+              title: created == null
+                  ? t.settingsModal.apiTokens.policySavedToast
+                  : t.settingsModal.apiTokens.selfLockoutBoundToast,
+              description: t.toast.descSaved,
+              type: ToastType.success,
+            ),
+          );
     } catch (e) {
-      if (_isCurrent(connection)) {
-        _toast(
-          title: t.toast.actionFailed,
-          description: errorMessage(e, t.locale),
-          type: ToastType.error,
-        );
+      if (_isCurrent(connection) || isBoundSession()) {
+        container
+            .read(toastStoreProvider.notifier)
+            .show(
+              ToastOptions(
+                title: t.toast.actionFailed,
+                description: errorMessage(e, t.locale),
+                type: ToastType.error,
+              ),
+            );
       }
     } finally {
       if (_isCurrent(connection)) {
@@ -310,9 +338,27 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
           _confirmingPolicy = false;
           _bindingToken = null;
         });
-        // The secret is only returned by creation, even when a later step fails.
-        if (created != null) {
-          unawaited(_loadTokens());
+        if (created != null) unawaited(_loadTokens());
+      }
+      // Binding replaces the Navigator. Reveal the one-time token in the new
+      // session even when the policy request finishes after the old tab closes.
+      if (created != null) {
+        if (isBoundSession() && hasSessionNavigator) {
+          final key = container.read(serverSessionNavigatorKeyProvider);
+          if (key.currentContext == null) {
+            await WidgetsBinding.instance.endOfFrame;
+          }
+          final navigatorContext = key.currentContext;
+          if (isBoundSession() &&
+              navigatorContext != null &&
+              navigatorContext.mounted) {
+            await _showTokenRevealDialog(
+              created,
+              t,
+              dialogContext: navigatorContext,
+            );
+          }
+        } else if (_isCurrent(connection)) {
           await _showTokenRevealDialog(created, t);
         }
       }
@@ -484,13 +530,15 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
 
   Future<void> _showTokenRevealDialog(
     CreateApiTokenResponse token,
-    Translations t,
-  ) async {
+    Translations t, {
+    BuildContext? dialogContext,
+  }) async {
     bool hasCopied = false;
-    final theme = TsundokuTheme.of(context);
+    final targetContext = dialogContext ?? context;
+    final theme = TsundokuTheme.of(targetContext);
 
     await showDialog<void>(
-      context: context,
+      context: targetContext,
       barrierColor: const Color(0xCC090B10),
       builder: (dialogCtx) => StatefulBuilder(
         builder: (context, setDialogState) {

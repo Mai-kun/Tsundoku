@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/api.dart';
+import '../api/server_session.dart';
 import '../types/models.dart';
 
 typedef OmniLibraryMatch = ({MediaItem item, String? alternateTitle});
@@ -21,6 +22,9 @@ class OmniLibrary extends Notifier<OmniLibraryState> {
 
   @override
   OmniLibraryState build() {
+    ref.watch(serverDataRevisionProvider);
+    _revision++;
+    _cardRequest = null;
     ref.onDispose(() => _timer?.cancel());
     return (snapshot: null, isCurrent: false);
   }
@@ -47,17 +51,20 @@ class OmniLibrary extends Notifier<OmniLibraryState> {
 
   Future<List<MediaItem>> _loadCards(int revision) async {
     final api = ref.read(apiClientProvider);
+    final serverRevision = ref.read(serverDataRevisionProvider);
+    bool isCurrentServer() =>
+        ref.mounted && serverRevision == ref.read(serverDataRevisionProvider);
     final List<MediaItem> cards;
     try {
       cards = await api.getAllLibraryCards(includeSearchFields: true);
     } catch (_) {
-      if (ref.mounted) {
+      if (isCurrentServer()) {
         if (revision != _revision) return loadCards();
         _cardRequest = null;
       }
       rethrow;
     }
-    if (!ref.mounted) return cards;
+    if (!isCurrentServer()) return cards;
     if (revision != _revision) return loadCards();
     final groups = cards.where((item) => item.isGroup).toList();
     state = (
@@ -67,7 +74,9 @@ class OmniLibrary extends Notifier<OmniLibraryState> {
       ),
       isCurrent: groups.isEmpty,
     );
-    if (groups.isNotEmpty) unawaited(_loadMembers(api, groups, revision));
+    if (groups.isNotEmpty) {
+      unawaited(_loadMembers(api, groups, revision, serverRevision));
+    }
     return cards;
   }
 
@@ -75,10 +84,13 @@ class OmniLibrary extends Notifier<OmniLibraryState> {
     TsundokuApi api,
     List<MediaItem> groups,
     int revision,
+    int serverRevision,
   ) async {
     try {
       final items = await api.getAllMediaMembers(includeSearchFields: true);
-      if (ref.mounted && revision == _revision) {
+      if (ref.mounted &&
+          revision == _revision &&
+          serverRevision == ref.read(serverDataRevisionProvider)) {
         state = (
           snapshot: OmniLibraryIndex(items, groups: groups),
           isCurrent: true,

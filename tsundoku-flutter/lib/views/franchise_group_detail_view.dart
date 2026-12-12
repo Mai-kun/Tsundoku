@@ -16,6 +16,7 @@ import '../entities/media/model/series_step.dart';
 import '../features/franchises/franchise_dialogs.dart';
 import '../features/prefetch-details/media_detail_prefetch.dart';
 import '../shared/api/api.dart';
+import '../shared/api/server_session.dart';
 import '../shared/api/franchises.dart';
 import '../shared/api/server_connections.dart';
 import '../shared/i18n/index.dart';
@@ -79,7 +80,8 @@ class FranchiseGroupDetailView extends ConsumerStatefulWidget {
 }
 
 class _FranchiseGroupDetailViewState
-    extends ConsumerState<FranchiseGroupDetailView> {
+    extends ConsumerState<FranchiseGroupDetailView>
+    with ServerDataState<FranchiseGroupDetailView> {
   FranchiseDetails? _group;
   Object? _loadError;
   int _loadVersion = 0;
@@ -99,7 +101,9 @@ class _FranchiseGroupDetailViewState
       _GroupTab.overview;
 
   bool _isCurrent(String id, TsundokuApi client) =>
-      mounted && id == widget.franchiseId && identical(client, _api);
+      isCurrentServerData &&
+      id == widget.franchiseId &&
+      identical(client, _api);
 
   @override
   void initState() {
@@ -154,7 +158,7 @@ class _FranchiseGroupDetailViewState
         id,
         cancelToken: cancellation,
       );
-      if (!mounted || version != _loadVersion) return;
+      if (!isCurrentServerData || version != _loadVersion) return;
       setState(() {
         if (group.customCoverUrl != null &&
             group.customCoverUrl != _group?.customCoverUrl) {
@@ -186,7 +190,7 @@ class _FranchiseGroupDetailViewState
         }
       });
     } catch (error) {
-      if (!mounted || version != _loadVersion) return;
+      if (!isCurrentServerData || version != _loadVersion) return;
       setState(() => _loadError = error);
     }
   }
@@ -217,7 +221,7 @@ class _FranchiseGroupDetailViewState
       await action(client, id);
       if (!_isCurrent(id, client)) return;
       if (libraryChanged) widget.onLibraryChanged();
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       if (onDone == null) {
         await _load();
       } else {
@@ -248,7 +252,7 @@ class _FranchiseGroupDetailViewState
     );
     if (!changed || !_isCurrent(id, client)) return;
     widget.onLibraryChanged();
-    if (mounted) await _load();
+    if (isCurrentServerData) await _load();
   }
 
   Future<void> _ungroup() async {
@@ -301,7 +305,7 @@ class _FranchiseGroupDetailViewState
       case MediaType.game:
         await api.setProgress(item.id, next);
     }
-    if (mounted && identical(api, _api)) {
+    if (isCurrentServerData && identical(api, _api)) {
       ref.read(mediaDetailCacheProvider).invalidate(item.id);
     }
   });
@@ -331,7 +335,7 @@ class _FranchiseGroupDetailViewState
     var saved = false;
     await _write(memberId, (api, _) async {
       await api.updateMedia(memberId, UpdateMediaPayload(notes: text));
-      if (mounted && identical(api, _api)) {
+      if (isCurrentServerData && identical(api, _api)) {
         ref.read(mediaDetailCacheProvider).invalidate(memberId);
         saved = true;
       }
@@ -380,7 +384,7 @@ class _FranchiseGroupDetailViewState
         memberId,
         UpdateMediaPayload(quotesJson: jsonEncode(quotes)),
       );
-      if (mounted && identical(api, _api)) {
+      if (isCurrentServerData && identical(api, _api)) {
         ref.read(mediaDetailCacheProvider).invalidate(memberId);
         saved = true;
       }
@@ -427,7 +431,7 @@ class _FranchiseGroupDetailViewState
         await api.openMediaFile(entry.mediaId, entry.file.id);
       }
     } catch (error) {
-      if (mounted && identical(api, _api)) _reportError(error);
+      if (isCurrentServerData && identical(api, _api)) _reportError(error);
     }
   }
 

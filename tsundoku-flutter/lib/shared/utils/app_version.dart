@@ -3,6 +3,8 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../api/server_session.dart';
+
 /// Compile-time application version injected via `--dart-define=TSUNDOKU_VERSION=X.Y.Z`
 /// (kept in sync with `pubspec.yaml` and root `VERSION`).
 const String kBuiltAppVersion = String.fromEnvironment('TSUNDOKU_VERSION');
@@ -34,7 +36,10 @@ class AppVersionController extends Notifier<String> {
   AppVersionController([this._initialVersion = kBuiltAppVersion]);
 
   @override
-  String build() => _normalizeVersion(_initialVersion) ?? _unknownVersion;
+  String build() {
+    ref.watch(serverSessionEpochProvider);
+    return _normalizeVersion(_initialVersion) ?? _unknownVersion;
+  }
 
   void setConfirmedVersion(String version) {
     final normalized = _normalizeVersion(version);

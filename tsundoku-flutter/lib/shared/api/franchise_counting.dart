@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'api.dart';
+import 'server_session.dart';
 
 enum FranchiseCountingMode {
   groupAsOne('GroupAsOne'),
@@ -41,7 +42,11 @@ class FranchiseRevision extends Notifier<int> {
   void changed() => state++;
 }
 
-typedef FranchiseCountingState = ({FranchiseCountingMode mode, bool saving});
+typedef FranchiseCountingState = ({
+  FranchiseCountingMode mode,
+  bool saving,
+  int revision,
+});
 
 final franchiseCountingProvider =
     AsyncNotifierProvider<FranchiseCountingController, FranchiseCountingState>(
@@ -53,7 +58,12 @@ class FranchiseCountingController
   @override
   Future<FranchiseCountingState> build() async {
     final api = ref.watch(apiClientProvider);
-    return (mode: await api.getFranchiseCountingMode(), saving: false);
+    final revision = ref.watch(serverDataRevisionProvider);
+    return (
+      mode: await api.getFranchiseCountingMode(),
+      saving: false,
+      revision: revision,
+    );
   }
 
   Future<void> save(FranchiseCountingMode mode) async {
@@ -67,14 +77,20 @@ class FranchiseCountingController
     }
 
     final api = ref.read(apiClientProvider);
-    state = AsyncData((mode: previous.mode, saving: true));
+    final revision = ref.read(serverDataRevisionProvider);
+    if (revision != previous.revision) return;
+    bool isCurrent() =>
+        ref.mounted &&
+        identical(api, ref.read(apiClientProvider)) &&
+        revision == ref.read(serverDataRevisionProvider);
+    state = AsyncData((mode: previous.mode, saving: true, revision: revision));
     try {
       final saved = await api.saveFranchiseCountingMode(mode);
-      if (!ref.mounted || !identical(api, ref.read(apiClientProvider))) return;
-      state = AsyncData((mode: saved, saving: false));
+      if (!isCurrent()) return;
+      state = AsyncData((mode: saved, saving: false, revision: revision));
       ref.read(franchiseRevisionProvider.notifier).changed();
     } catch (_) {
-      if (ref.mounted && identical(api, ref.read(apiClientProvider))) {
+      if (isCurrent()) {
         state = AsyncData(previous);
       }
       rethrow;

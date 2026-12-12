@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../shared/api/server_session.dart';
 import '../shared/types/enums.dart';
 import '../shared/types/models.dart';
 
@@ -73,6 +74,7 @@ class NavigationHistoryNotifier extends Notifier<NavigationHistoryState> {
 
   @override
   NavigationHistoryState build() {
+    ref.watch(serverDataRevisionProvider);
     return const NavigationHistoryState(
       history: <AppNavigationState>[AppNavigationState(view: AppViews.home)],
       currentIndex: 0,

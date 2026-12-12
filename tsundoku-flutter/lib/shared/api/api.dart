@@ -14,6 +14,7 @@ import '../types/dtos.dart';
 import '../types/enums.dart';
 import '../types/models.dart';
 import 'network_activity.dart';
+import 'server_session.dart';
 
 const String mediaEndpoint = '/api/media';
 const String externalEndpoint = '/api/external';
@@ -2312,7 +2313,9 @@ class ApiBaseUrlController extends Notifier<String> {
   ApiBaseUrlController([this._initialUrl = '']);
 
   @override
-  String build() => _initialUrl;
+  String build() =>
+      ref.watch(serverSessionProvider.select((s) => s.connection?.url)) ??
+      _initialUrl;
 
   void set(String url) => state = url;
 }
@@ -2327,7 +2330,12 @@ class ApiTokenController extends Notifier<String?> {
   ApiTokenController([this._initialToken]);
 
   @override
-  String? build() => _initialToken;
+  String? build() {
+    final connection = ref.watch(
+      serverSessionProvider.select((s) => s.connection),
+    );
+    return connection == null ? _initialToken : connection.token;
+  }
 
   void set(String? token) {
     final trimmed = token?.trim();
@@ -2340,9 +2348,14 @@ final apiTokenProvider = NotifierProvider<ApiTokenController, String?>(
 );
 
 final apiClientProvider = Provider<TsundokuApi>((ref) {
+  final connection = ref.watch(
+    serverSessionProvider.select((s) => s.connection),
+  );
   final api = TsundokuApi.create(
-    baseUrl: ref.watch(apiBaseUrlProvider),
-    apiToken: ref.watch(apiTokenProvider),
+    baseUrl: connection?.url ?? ref.watch(apiBaseUrlProvider),
+    apiToken: connection == null
+        ? ref.watch(apiTokenProvider)
+        : connection.token,
   );
   final activity = ref.read(networkActivityProvider.notifier);
   var disposed = false;

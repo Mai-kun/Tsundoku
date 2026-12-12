@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
@@ -26,10 +27,8 @@ import 'package:tsundoku_flutter/widgets/stats/tracker_badges.dart';
 
 enum _StatsTab { summary, taste }
 
-final _statsSwrProvider = Provider<SwrCache<AdvancedStats>>((_) => SwrCache());
-final _tasteProfileSwrProvider = Provider<SwrCache<TasteProfile>>(
-  (_) => SwrCache(),
-);
+final _statsSwrProvider = serverSwrCacheProvider<AdvancedStats>();
+final _tasteProfileSwrProvider = serverSwrCacheProvider<TasteProfile>();
 
 /// Displays the library summary and taste profile.
 class StatsView extends ConsumerStatefulWidget {
@@ -48,7 +47,8 @@ class StatsView extends ConsumerStatefulWidget {
   ConsumerState<StatsView> createState() => _StatsViewState();
 }
 
-class _StatsViewState extends ConsumerState<StatsView> {
+class _StatsViewState extends ConsumerState<StatsView>
+    with ServerDataState<StatsView> {
   _StatsTab _activeTab = _StatsTab.summary;
   bool _tasteMounted = false;
   final Map<String, AdvancedStats> _statsByScope = {};
@@ -120,7 +120,9 @@ class _StatsViewState extends ConsumerState<StatsView> {
             .getAdvancedStats(scope: scope)
             .then(
               (v) {
-                if (sequence != _requestSequence || !mounted) return;
+                if (sequence != _requestSequence || !isCurrentServerData) {
+                  return;
+                }
                 _statsByScope[scope] = v;
                 _loadedStatsKeys.add(freshKey);
                 statsCache.set(scope, v);
@@ -131,7 +133,9 @@ class _StatsViewState extends ConsumerState<StatsView> {
                 });
               },
               onError: (Object e) {
-                if (sequence != _requestSequence || !mounted) return;
+                if (sequence != _requestSequence || !isCurrentServerData) {
+                  return;
+                }
                 setState(() {
                   if (_stats == null) _loadError = e;
                   _loadingStats = false;
@@ -147,7 +151,9 @@ class _StatsViewState extends ConsumerState<StatsView> {
             .getTasteProfile(scope: scope)
             .then(
               (v) {
-                if (sequence != _requestSequence || !mounted) return;
+                if (sequence != _requestSequence || !isCurrentServerData) {
+                  return;
+                }
                 _profileByScope[scope] = v;
                 _loadedProfileKeys.add(freshKey);
                 profileCache.set(scope, v);
@@ -158,7 +164,9 @@ class _StatsViewState extends ConsumerState<StatsView> {
                 });
               },
               onError: (Object e) {
-                if (sequence != _requestSequence || !mounted) return;
+                if (sequence != _requestSequence || !isCurrentServerData) {
+                  return;
+                }
                 setState(() {
                   if (_profile == null) _profileError = e;
                   _loadingProfile = false;

@@ -25,6 +25,7 @@ import '../shared/api/navigation_categories.dart';
 import '../shared/i18n/index.dart';
 import '../shared/api/offline_mode.dart';
 import '../shared/api/server_connections.dart';
+import '../shared/api/server_session.dart';
 import '../shared/platform/platform.dart';
 import '../shared/platform/app_icon.dart';
 import '../shared/platform/windows_update_close.dart';
@@ -91,42 +92,50 @@ class TsundokuApp extends StatelessWidget {
     return ProviderScope(
       overrides: (providerOverrides ?? const <dynamic>[]).cast(),
       child: TranslationProvider(
-        child: MaterialApp(
-          title: 'Tsundoku',
-          debugShowCheckedModeBanner: false,
-          theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
-          builder: (context, child) {
-            final selectionStyle = DefaultSelectionStyle.of(context);
-            Widget built = Overlay.wrap(
-              child: Material(
-                color: Colors.transparent,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    child ?? const SizedBox.shrink(),
-                    const ImageLightbox(),
-                    const ToastContainer(),
-                    const ContextMenu(),
-                  ],
-                ),
-              ),
-            );
-            if (kDebugMode && debugOverlayBuilder != null) {
-              built = debugOverlayBuilder!(context, built);
-            }
-            return DefaultSelectionStyle(
-              cursorColor: selectionStyle.cursorColor,
-              selectionColor: selectionStyle.selectionColor,
-              mouseCursor: MouseCursor.defer,
-              child: built,
+        child: Consumer(
+          builder: (_, ref, _) {
+            final epoch = ref.watch(serverSessionEpochProvider);
+            final revision = ref.watch(serverDataRevisionProvider);
+            ref.listen(serverSessionEpochProvider, (_, _) {
+              final cache = PaintingBinding.instance.imageCache;
+              cache.clear();
+              cache.clearLiveImages();
+            });
+            return MaterialApp(
+              key: ValueKey(epoch),
+              navigatorKey: ref.watch(serverSessionNavigatorKeyProvider),
+              title: 'Tsundoku',
+              debugShowCheckedModeBanner: false,
+              theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+              builder: (context, child) {
+                final selectionStyle = DefaultSelectionStyle.of(context);
+                Widget built = Overlay.wrap(
+                  child: Material(
+                    color: Colors.transparent,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        child ?? const SizedBox.shrink(),
+                        const ImageLightbox(),
+                        const ToastContainer(),
+                        const ContextMenu(),
+                      ],
+                    ),
+                  ),
+                );
+                if (kDebugMode && debugOverlayBuilder != null) {
+                  built = debugOverlayBuilder!(context, built);
+                }
+                return DefaultSelectionStyle(
+                  cursorColor: selectionStyle.cursorColor,
+                  selectionColor: selectionStyle.selectionColor,
+                  mouseCursor: MouseCursor.defer,
+                  child: built,
+                );
+              },
+              home: _AppRouter(key: ValueKey(revision)),
             );
           },
-          home: Consumer(
-            builder: (context, ref, _) {
-              final epoch = ref.watch(serverSessionEpochProvider);
-              return _AppRouter(key: ValueKey('app-router-$epoch'));
-            },
-          ),
         ),
       ),
     );
@@ -140,7 +149,8 @@ class _AppRouter extends ConsumerStatefulWidget {
   ConsumerState<_AppRouter> createState() => _AppRouterState();
 }
 
-class _AppRouterState extends ConsumerState<_AppRouter> {
+class _AppRouterState extends ConsumerState<_AppRouter>
+    with ServerDataState<_AppRouter> {
   AppView _activeView = AppViews.home;
   AppView _renderedView = AppViews.home;
   Category? _activeCategory;
@@ -203,7 +213,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     }
     // Initialize the offline provider after the first frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       ref.read(offlineModeProvider.notifier).init();
       _warmSearch();
     });
@@ -221,7 +231,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     );
     // Load promoted categories before restoring a route that depends on one.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       unawaited(_restoreStartupView());
       if (params['edit'] == 'true' || params['edit'] == '1') {
         unawaited(_openStartupEditor(params['mediaId']));
@@ -229,7 +239,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       unawaited(setAppIcon(ref.read(uiSettingsProvider).appIcon));
       final jobs = ref.read(jobsClientProvider.notifier);
       final removeListener = jobs.onJobSettled((job) {
-        if (!mounted) return;
+        if (!isCurrentServerData) return;
         final cache = ref.read(mediaDetailCacheProvider);
         final mediaId = job.mediaId;
         if (mediaId == null) {
@@ -248,7 +258,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
           .read(apiClientProvider)
           .getStorageSettings()
           .then((settings) {
-            if (!mounted) return;
+            if (!isCurrentServerData) return;
             setState(
               () => _firstRunSetupRequired =
                   !kDebugMode &&
@@ -267,7 +277,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
           .read(navigationCategoriesProvider.notifier)
           .loadNavigationCategories(),
     ]);
-    if (!mounted) return;
+    if (!isCurrentServerData) return;
     unawaited(_applySavedWindowGeometry());
     if (_userNavigated) return;
 
@@ -312,7 +322,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
 
     try {
       final item = await ref.read(apiClientProvider).getMediaItem(mediaId);
-      if (mounted && !_userNavigated) openCreate(item);
+      if (isCurrentServerData && !_userNavigated) openCreate(item);
     } on Exception {
       // The requested media may no longer be present on this server.
     }
@@ -321,7 +331,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   @override
   void dispose() {
     _removeJobSettledListener?.call();
-    _contextMenuController.setAppMenuItemsBuilder(null);
+    _contextMenuController.clearAppMenuItemsBuilder(_buildAppContextMenuItems);
     HardwareKeyboard.instance.removeHandler(_handleGlobalKeyEvent);
     _removeWindowCloseListener?.call();
     _removeWindowCloseListener = null;
@@ -361,7 +371,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
     _geometrySaveTimer?.cancel();
     _geometrySaveTimer = Timer(const Duration(milliseconds: 400), () async {
       final geometry = await platformService.getWindowGeometry();
-      if (!mounted || geometry == null) return;
+      if (!isCurrentServerData || geometry == null) return;
       await ref.read(uiSettingsProvider.notifier).setWindowGeometry(geometry);
     });
   }
@@ -513,12 +523,13 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   }
 
   void mediaChanged() {
-    if (!mounted) return;
+    if (!isCurrentServerData) return;
     setState(() => _mediaRevision += 1);
     ref.read(omniLibraryProvider.notifier).refresh();
   }
 
   void _warmSearch({bool serverChanged = false}) {
+    if (!isCurrentServerData) return;
     final library = ref.read(omniLibraryProvider.notifier);
     if (serverChanged) {
       library.refresh(clear: true, immediate: true);
@@ -545,7 +556,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
 
   /// Close the topmost dialog first, then move backward through route history.
   bool goBack({bool closeModals = true}) {
-    if (!mounted) return false;
+    if (!isCurrentServerData) return false;
     if (closeModals) {
       if (ref.read(contextMenuStoreProvider).isOpen) {
         _contextMenuController.close();
@@ -615,7 +626,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
 
   /// Move forward through route history.
   bool goForward() {
-    if (!mounted || _hasBlockingModalOpen()) return false;
+    if (!isCurrentServerData || _hasBlockingModalOpen()) return false;
     final history = ref.read(navigationHistoryProvider.notifier);
     for (
       var next = history.goForward();
@@ -725,9 +736,9 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   Future<void> handleExitClick({bool forcePrompt = false}) async {
     if (!_hasLocalServer) {
       await flushPendingProgressWrites();
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       if (kIsWeb) {
-        ref.read(serverConnectionsProvider.notifier).openServerSelector();
+        await ref.read(serverConnectionsProvider.notifier).openServerSelector();
         return;
       }
       await _appExit.exitApp(
@@ -753,7 +764,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       return;
     }
     await flushPendingProgressWrites();
-    if (!mounted) return;
+    if (!isCurrentServerData) return;
     if (action == OnCloseActionPref.exit) {
       await _appExit.exitApp(
         closeWindow: () => platformService.closeWindow(),
@@ -788,7 +799,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
   }
 
   bool _handleGlobalKeyEvent(KeyEvent event) {
-    if (!mounted || event is! KeyDownEvent) return false;
+    if (!isCurrentServerData || event is! KeyDownEvent) return false;
 
     final isControlOrMeta =
         HardwareKeyboard.instance.isControlPressed ||
@@ -851,7 +862,7 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
           action: () {
             navigate(AppViews.home);
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) homeSearchSignal.value = selected;
+              if (isCurrentServerData) homeSearchSignal.value = selected;
             });
           },
         ),
@@ -1202,12 +1213,13 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       mediaChanged();
     });
     ref.listen(mediaPresentationRevisionProvider, (_, _) {
-      homeCache.clear();
+      if (!isCurrentServerData) return;
+      ref.read(homeCacheProvider).clear();
       ref.read(mediaDetailCacheProvider).clear();
       mediaChanged();
     });
     ref.listen(navigationCategoriesProvider, (_, next) {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       _cachedViewKeys.removeWhere((view) => !_isValidView(view));
       if (!_isValidView(_activeView)) {
         navigate(AppViews.home);

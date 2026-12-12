@@ -9,6 +9,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../api/server_session.dart';
+
 const String _memoryKey = 'tsundoku_confirm_memory';
 const Duration _hour = Duration(hours: 1);
 
@@ -138,8 +140,12 @@ class ConfirmDialogController extends Notifier<ConfirmDialogState> {
   /// Resolves immediately from memory when the action is remembered, otherwise
   /// opens the modal.
   Future<bool> request(ConfirmRequest options) async {
+    final revision = ref.read(serverDataRevisionProvider);
+    bool isCurrent() =>
+        ref.mounted && revision == ref.read(serverDataRevisionProvider);
     if (options.allowRemember) {
       final memory = await _readMemory();
+      if (!isCurrent()) return false;
       final entry = memory[options.key];
       if (entry != null) {
         final expired =
@@ -150,6 +156,7 @@ class ConfirmDialogController extends Notifier<ConfirmDialogState> {
         }
         memory.remove(options.key);
         await _writeMemory(memory);
+        if (!isCurrent()) return false;
         state = ConfirmDialogState(memoryVersion: state.memoryVersion + 1);
       }
     }
@@ -166,12 +173,17 @@ class ConfirmDialogController extends Notifier<ConfirmDialogState> {
   /// User picked a button inside the modal: persist the memory choice, then
   /// settle.
   Future<void> settle(bool confirmed, ConfirmRemember remember) async {
+    final revision = ref.read(serverDataRevisionProvider);
     final pending = state.current;
     state = ConfirmDialogState(memoryVersion: state.memoryVersion);
     if (pending == null) return;
 
     if (pending.request.allowRemember && remember != ConfirmRemember.none) {
       final memory = await _readMemory();
+      if (!ref.mounted || revision != ref.read(serverDataRevisionProvider)) {
+        pending.resolve(false);
+        return;
+      }
       final decision = confirmed
           ? ConfirmDecision.confirmed
           : ConfirmDecision.cancelled;
@@ -183,6 +195,10 @@ class ConfirmDialogController extends Notifier<ConfirmDialogState> {
               expiresAt: DateTime.now().add(_hour).millisecondsSinceEpoch,
             );
       await _writeMemory(memory);
+      if (!ref.mounted || revision != ref.read(serverDataRevisionProvider)) {
+        pending.resolve(false);
+        return;
+      }
       state = ConfirmDialogState(memoryVersion: state.memoryVersion + 1);
     }
     pending.resolve(confirmed);

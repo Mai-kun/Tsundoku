@@ -14,6 +14,7 @@ import '../features/filter-and-sort/filter_bar.dart';
 import '../features/prefetch-details/media_detail_prefetch.dart';
 import '../features/update-progress/optimistic_progress.dart';
 import '../shared/api/api.dart';
+import '../shared/api/server_session.dart';
 import '../shared/api/franchise_counting.dart';
 import '../shared/api/jobs_client.dart';
 import '../shared/api/navigation_categories.dart';
@@ -35,7 +36,7 @@ import '../widgets/media-grid/media_grid.dart';
 import 'category_model.dart';
 
 const String homeKey = 'home';
-final homeCache = SwrCache<List<MediaItem>>();
+final homeCacheProvider = serverSwrCacheProvider<List<MediaItem>>();
 final homeRandomPickSignal = ValueNotifier<int>(0);
 final homeSearchSignal = ValueNotifier<String?>(null);
 
@@ -76,11 +77,13 @@ class HomeView extends ConsumerStatefulWidget {
   ConsumerState<HomeView> createState() => _HomeViewState();
 }
 
-class _HomeViewState extends ConsumerState<HomeView> {
+class _HomeViewState extends ConsumerState<HomeView>
+    with ServerDataState<HomeView> {
   static const _compactRows = 6;
 
-  late List<MediaItem> _items = homeCache.peek(homeKey) ?? const [];
-  late bool _loading = homeCache.peek(homeKey) == null;
+  late final _homeCache = ref.read(homeCacheProvider);
+  late List<MediaItem> _items = _homeCache.peek(homeKey) ?? const [];
+  late bool _loading = _homeCache.peek(homeKey) == null;
   Object? _loadError;
   Set<String>? _searchIds;
   String _search = '';
@@ -174,7 +177,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
       do {
         _refreshQueued = false;
         await _loadLibrary();
-      } while (mounted && widget.active && _refreshQueued);
+      } while (isCurrentServerData && widget.active && _refreshQueued);
     } finally {
       _refreshing = false;
     }
@@ -182,12 +185,12 @@ class _HomeViewState extends ConsumerState<HomeView> {
 
   Future<void> _loadLibrary() async {
     if (_hasSearch) unawaited(_loadSearch());
-    bool current() => mounted && widget.active;
+    bool current() => isCurrentServerData && widget.active;
     try {
       final items =
           await (widget.loadLibraryCards?.call() ??
               _loadPages(current: current));
-      if (!mounted || !widget.active) return;
+      if (!mounted || !isCurrentServerData || !widget.active) return;
       final reconciled = reconcileListProgress(
         ProviderScope.containerOf(context, listen: false),
         items,
@@ -196,7 +199,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
         _items = reconciled;
         _loading = false;
         _loadError = null;
-        homeCache.set(homeKey, reconciled);
+        _homeCache.set(homeKey, reconciled);
       });
       unawaited(_loadGroupScope());
     } catch (error) {
@@ -223,7 +226,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
     }
 
     bool current() =>
-        mounted && widget.active && sequence == _groupScopeSequence;
+        isCurrentServerData && widget.active && sequence == _groupScopeSequence;
     try {
       final scoped = await _loadPages(
         filters: categoryFilters(selected, '', 'newest', promoted: promoted),
@@ -286,7 +289,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final sequence = ++_searchSequence;
     final query = _search.trim();
     if (!_hasSearch) return;
-    bool current() => mounted && widget.active && sequence == _searchSequence;
+    bool current() =>
+        isCurrentServerData && widget.active && sequence == _searchSequence;
     try {
       final results = await _loadPages(
         search: query,
@@ -316,7 +320,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
     if (_stuckRevision == revision || _stuckReloadTimer != null) return;
     _stuckReloadTimer = Timer(const Duration(seconds: 2), () {
       _stuckReloadTimer = null;
-      if (!mounted ||
+      if (!isCurrentServerData ||
           !widget.active ||
           ref.read(jobsClientProvider).jobs.any(isActiveJob)) {
         return;
@@ -841,13 +845,13 @@ class _HomeViewState extends ConsumerState<HomeView> {
   );
 
   void _replaceItem(String id, MediaItem? updated) {
-    if (!mounted) return;
+    if (!isCurrentServerData) return;
     setState(() {
       _items = [
         for (final item in _items)
           if (item.id != id) item else ?updated,
       ];
-      homeCache.set(homeKey, _items);
+      _homeCache.set(homeKey, _items);
     });
   }
 
@@ -868,11 +872,11 @@ class _HomeViewState extends ConsumerState<HomeView> {
       await ref.read(apiClientProvider).deleteMedia(item.id);
       widget.onMediaChanged();
     } catch (_) {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       if (!_items.any((current) => current.id == item.id)) {
         setState(() {
           _items = [..._items, item];
-          homeCache.set(homeKey, _items);
+          _homeCache.set(homeKey, _items);
         });
       }
       showToast(

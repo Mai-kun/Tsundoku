@@ -104,7 +104,6 @@ void main() {
   }
 
   setUp(() {
-    homeCache.clear();
     library = [...gameItems(), ...mangaItems()];
     SharedPreferences.setMockInitialValues(<String, Object>{});
     adapter = StubAdapter((options) {

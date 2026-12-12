@@ -14,6 +14,8 @@ import '../../../shared/api/franchise_counting.dart';
 import '../../../shared/api/jobs_client.dart';
 import '../../../shared/api/server_restart.dart';
 import '../../../shared/api/server_connections.dart';
+import '../../../shared/api/server_session.dart'
+    show serverDataRevisionProvider;
 import '../../../shared/i18n/index.dart';
 import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
@@ -194,7 +196,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
     if (!_canSaveStorage) return;
     setState(() => _isSavingStorage = true);
     final api = _api;
-    final restart = ref.read(serverRestartProvider.notifier);
+    final reportRestart = ref.read(serverRestartProvider.notifier).reporter;
 
     try {
       final restartScheduled = await api.saveStorageSettings(
@@ -210,7 +212,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
         await waitForBackendRestart(
           api,
           true,
-          onRestartingChange: restart.setRestarting,
+          onRestartingChange: reportRestart,
         );
         if (!mounted || !identical(api, _api)) return;
         ref.read(serverConnectionsProvider.notifier).clearAllInMemoryCaches();
@@ -965,7 +967,8 @@ class _StorageTabState extends ConsumerState<StorageTab> {
 
   Widget _buildFranchiseCounting(Translations t, TsundokuTheme theme) {
     final state = ref.watch(franchiseCountingProvider);
-    final selection = state.value;
+    final revision = ref.watch(serverDataRevisionProvider);
+    final selection = state.value?.revision == revision ? state.value : null;
     final labels = t.settingsModal.storage;
 
     ChoiceChip option(FranchiseCountingMode mode, String label) => ChoiceChip(

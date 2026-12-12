@@ -16,7 +16,8 @@ import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/api/server_connections.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
-import 'package:tsundoku_flutter/views/home_view.dart' show homeCache, homeKey;
+import 'package:tsundoku_flutter/views/home_view.dart'
+    show homeCacheProvider, homeKey;
 import 'package:tsundoku_flutter/views/server_connect_view.dart';
 
 class _RecordingAdapter implements HttpClientAdapter {
@@ -94,7 +95,6 @@ void main() {
   setUp(() {
     FlutterSecureStorage.setMockInitialValues(<String, String>{});
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    homeCache.clear();
   });
 
   group('DefaultServerConnectionsStorage (connections.json + SharedPreferences fallback)', () {
@@ -310,7 +310,7 @@ void main() {
             .resolveStartup();
 
         // Seed in-memory caches before switching
-        homeCache.set(homeKey, [_sampleItem('1')]);
+        container.read(homeCacheProvider).set(homeKey, [_sampleItem('1')]);
         container.read(mediaDetailCacheProvider).set('1', _sampleDetail('1'));
         final prevEpoch = container.read(serverSessionEpochProvider);
 
@@ -324,7 +324,7 @@ void main() {
         );
         expect(container.read(apiBaseUrlProvider), 'https://192.168.1.50:5002');
         expect(container.read(apiTokenProvider), 'tsk_live_abc');
-        expect(homeCache.peek(homeKey), isNull);
+        expect(container.read(homeCacheProvider).peek(homeKey), isNull);
         expect(container.read(mediaDetailCacheProvider).peek('1'), isNull);
         expect(container.read(serverSessionEpochProvider), prevEpoch + 1);
         await container
@@ -337,6 +337,215 @@ void main() {
         expect(container.read(apiBaseUrlProvider), kDefaultLocalServerUrl);
         expect(container.read(apiTokenProvider), isNull);
       });
+
+      test(
+        'only changes to the effective identity advance the epoch',
+        () async {
+          const url = 'https://fixture.invalid';
+          final storage = _FakeConnectionsStorage(
+            stored: const ServerConnectionsData(
+              activeProfileId: 'a',
+              profiles: [
+                ServerProfile(
+                  id: 'a',
+                  name: 'A',
+                  url: url,
+                  apiToken: 'fixture-a',
+                ),
+                ServerProfile(
+                  id: 'b',
+                  name: 'B',
+                  url: url,
+                  apiToken: 'fixture-a',
+                ),
+              ],
+            ),
+          );
+          var pingStatus = ServerPingStatus.online;
+          final container = ProviderContainer.test(
+            overrides: [
+              serverConnectionsProvider.overrideWith(
+                () => ServerConnectionsController(
+                  storage: storage,
+                  pinger: (_, {apiToken}) async => ServerPingResult(pingStatus),
+                ),
+              ),
+            ],
+          );
+          final connections = container.read(
+            serverConnectionsProvider.notifier,
+          );
+          await connections.resolveStartup();
+          final epoch = container.read(serverSessionEpochProvider);
+          final initialClient = container.read(apiClientProvider);
+          final initialCache = container.read(mediaDetailCacheProvider);
+          initialCache.set('same', _sampleDetail('same'));
+
+          await connections.connectAndSaveProfile(
+            url: 'https://FIXTURE.invalid:443/',
+            name: 'Renamed',
+            editingProfileId: 'a',
+            apiToken: ' fixture-a ',
+          );
+          await connections.switchToProfile('a');
+          pingStatus = ServerPingStatus.offline;
+          await connections.resolveStartup();
+          expect(
+            container.read(serverConnectionsProvider).needsServerSelection,
+            isFalse,
+          );
+          expect(container.read(serverSessionEpochProvider), epoch);
+          expect(container.read(apiClientProvider), same(initialClient));
+          expect(
+            container.read(mediaDetailCacheProvider).peek('same'),
+            isNotNull,
+          );
+
+          await connections.switchToProfile('b');
+          expect(container.read(serverSessionEpochProvider), epoch + 1);
+          expect(container.read(apiClientProvider), isNot(same(initialClient)));
+          expect(container.read(mediaDetailCacheProvider).peek('same'), isNull);
+
+          await connections.setActiveProfileApiToken('fixture-b');
+          expect(container.read(serverSessionEpochProvider), epoch + 2);
+          expect(
+            container.read(apiClientProvider).authHeaders['Authorization'],
+            'Bearer fixture-b',
+          );
+          await connections.setActiveProfileApiToken(null);
+          expect(container.read(serverSessionEpochProvider), epoch + 3);
+          expect(container.read(apiClientProvider).authHeaders, isEmpty);
+
+          await connections.deleteProfile('b');
+          expect(container.read(serverSessionEpochProvider), epoch + 4);
+          await connections.deleteProfile('a');
+          expect(container.read(serverSessionEpochProvider), epoch + 5);
+          expect(container.read(apiTokenProvider), isNull);
+          expect(
+            container.read(serverConnectionsProvider).needsServerSelection,
+            isTrue,
+          );
+        },
+      );
+
+      test('publishes the new epoch and credentials together', () async {
+        final container = ProviderContainer.test(
+          overrides: [
+            serverConnectionsProvider.overrideWith(
+              () => ServerConnectionsController(
+                storage: _FakeConnectionsStorage(),
+                pinger: (_, {apiToken}) async =>
+                    const ServerPingResult(ServerPingStatus.online),
+              ),
+            ),
+          ],
+        );
+        final connections = container.read(serverConnectionsProvider.notifier);
+        await connections.connectAndSaveProfile(
+          url: 'https://fixture-a.invalid',
+          apiToken: 'fixture-a',
+        );
+        final observed = <(String, String?, int)>[];
+        container.listen(apiClientProvider, (_, api) {
+          observed.add((
+            api.dio.options.baseUrl,
+            api.apiToken,
+            container.read(serverSessionEpochProvider),
+          ));
+        });
+        await connections.connectAndSaveProfile(
+          url: 'https://fixture-b.invalid',
+          apiToken: 'fixture-b',
+        );
+        await container.pump();
+        expect(observed, [('https://fixture-b.invalid', 'fixture-b', 2)]);
+      });
+
+      test(
+        'canonical API base paths participate in the profile identity',
+        () async {
+          final container = ProviderContainer.test(
+            overrides: [
+              serverConnectionsProvider.overrideWith(
+                () => ServerConnectionsController(
+                  storage: _FakeConnectionsStorage(),
+                  pinger: (_, {apiToken}) async =>
+                      const ServerPingResult(ServerPingStatus.online),
+                ),
+              ),
+            ],
+          );
+          final connections = container.read(
+            serverConnectionsProvider.notifier,
+          );
+          await connections.connectAndSaveProfile(
+            url: 'https://fixture.invalid/one',
+          );
+          final id = container.read(serverConnectionsProvider).activeProfileId;
+          final epoch = container.read(serverSessionEpochProvider);
+          await connections.connectAndSaveProfile(
+            url: 'https://FIXTURE.invalid:443/one/',
+            editingProfileId: id,
+          );
+          expect(container.read(serverSessionEpochProvider), epoch);
+          await connections.connectAndSaveProfile(
+            url: 'https://fixture.invalid/two',
+            editingProfileId: id,
+          );
+          expect(container.read(serverSessionEpochProvider), epoch + 1);
+          expect(
+            container.read(apiClientProvider).absoluteUrl('/api/media'),
+            'https://fixture.invalid/two/api/media',
+          );
+        },
+      );
+
+      test(
+        'a failed web reprobe keeps the session until explicit detach',
+        () async {
+          const origin = 'https://fixture.invalid';
+          var pingStatus = ServerPingStatus.online;
+          final container = ProviderContainer.test(
+            overrides: [
+              serverConnectionsProvider.overrideWith(
+                () => ServerConnectionsController(
+                  storage: _FakeConnectionsStorage(),
+                  pinger: (_, {apiToken}) async => ServerPingResult(pingStatus),
+                ),
+              ),
+            ],
+          );
+          final connections = container.read(
+            serverConnectionsProvider.notifier,
+          );
+          await connections.resolveStartup(webOrigin: origin);
+          final epoch = container.read(serverSessionEpochProvider);
+          final client = container.read(apiClientProvider);
+
+          pingStatus = ServerPingStatus.unauthorized;
+          await connections.resolveStartup(webOrigin: origin);
+          expect(container.read(serverSessionEpochProvider), epoch);
+          expect(container.read(apiClientProvider), same(client));
+          expect(
+            container.read(serverConnectionsProvider).needsServerSelection,
+            isFalse,
+          );
+
+          await connections.openServerSelector();
+          expect(container.read(serverSessionEpochProvider), epoch + 1);
+          expect(
+            container.read(serverConnectionsProvider).needsServerSelection,
+            isTrue,
+          );
+          await connections.closeServerSelector();
+          expect(container.read(serverSessionEpochProvider), epoch + 2);
+          expect(container.read(apiBaseUrlProvider), origin);
+          expect(
+            container.read(serverConnectionsProvider).needsServerSelection,
+            isFalse,
+          );
+        },
+      );
 
       test('apiToken propagates to TsundokuApi Dio requests and JobsClient SSE stream', () async {
         final adapter = _RecordingAdapter();

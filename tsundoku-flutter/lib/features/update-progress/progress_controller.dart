@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../entities/media/model/progress_rules.dart';
 import '../../shared/api/api.dart';
+import '../../shared/api/server_session.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/types/enums.dart';
 import '../../shared/types/models.dart';
@@ -61,6 +62,8 @@ class CardProgressState {
   bool _disposed = false;
   MediaItem? _trackedItem;
   late final ProgressDebouncer _debounce;
+  late final OptimisticProgressController _optimistic;
+  late final int _serverRevision;
   final List<void Function()> _changeListeners = <void Function()>[];
   final CardProgressOptions options;
 
@@ -78,7 +81,8 @@ class CardProgressState {
   CardProgressState(this.options)
     : _currentProgress = 0,
       _committedProgress = 0 {
-    final optimistic = options.ref.read(optimisticProgressProvider.notifier);
+    _optimistic = options.ref.read(optimisticProgressProvider.notifier);
+    _serverRevision = options.ref.read(serverDataRevisionProvider);
     _currentProgress = readCardProgress(options.getItem());
     _committedProgress = _currentProgress;
     _debounce = ProgressDebouncer(
@@ -91,7 +95,7 @@ class CardProgressState {
           }
         },
         onCommitted: (id, value) {
-          if (!optimistic.isActive) return;
+          if (!_isCurrent) return;
           _committedProgress = value;
           options.ref
               .read(optimisticProgressProvider.notifier)
@@ -103,7 +107,7 @@ class CardProgressState {
           if (!_disposed) _notifyChanged();
         },
         onError: (id, failure) {
-          if (!optimistic.isActive || _debounce.hasPending) return;
+          if (!_isCurrent || _debounce.hasPending) return;
           _currentProgress = _committedProgress;
           _committedProgress = _currentProgress;
           _hasOptimisticProgress = false;
@@ -115,6 +119,10 @@ class CardProgressState {
       ),
     );
   }
+
+  bool get _isCurrent =>
+      _optimistic.isActive &&
+      _serverRevision == options.ref.read(serverDataRevisionProvider);
 
   /// An in-flight optimistic step is newer than the
   /// replaced item's progress field (e.g. the status flip swaps the object
@@ -145,6 +153,7 @@ class CardProgressState {
   /// previous status are persisted — exactly what the server stores after an
   /// F5.
   void _revertPromotion(MediaItem target, MediaStatus previousStatus) {
+    if (!_isCurrent) return;
     final writing = _debounce.cancel();
     options.ref.read(optimisticProgressProvider.notifier).clear(target.id);
     _currentProgress = 0;
@@ -173,6 +182,7 @@ class CardProgressState {
     MediaStatus previousStatus,
     int value,
   ) {
+    if (!_isCurrent) return;
     final writing = _debounce.cancel();
     value = _currentProgress;
     _committedProgress = value;
@@ -184,11 +194,12 @@ class CardProgressState {
     final api = options.ref.read(apiClientProvider);
     writing
         .then((_) => api.setProgress(target.id, value))
-        .then((_) {
+        .then((_) async {
+          if (!_isCurrent) return;
           options.ref
               .read(optimisticProgressProvider.notifier)
               .resolve(target.id, value);
-          return api.updateStatus(target.id, previousStatus);
+          await api.updateStatus(target.id, previousStatus);
         })
         .catchError((Object failure) {});
     if (!_disposed) {
@@ -198,6 +209,7 @@ class CardProgressState {
   }
 
   void step(int delta) {
+    if (!_isCurrent) return;
     final item = _trackedItem ?? options.getItem();
     final sender = options.getOnProgress();
     if (sender == null || !supportsProgressStepper(item)) return;
@@ -224,8 +236,7 @@ class CardProgressState {
       final flipped = transitionToInProgress(
         steppedItem,
         options.getOnStatusChange?.call(),
-        updateStatus: (id, status) =>
-            options.ref.read(apiClientProvider).updateStatus(id, status),
+        updateStatus: api.updateStatus,
       );
       notifyAutoInProgress(
         flipped,
@@ -253,8 +264,10 @@ class CardProgressState {
     _debounce.schedule(
       item.id,
       next,
-      send: (id, value) =>
-          _disposed ? api.setProgress(id, value) : sender(id, value),
+      send: (id, value) async {
+        if (!_isCurrent) return;
+        await (_disposed ? api.setProgress(id, value) : sender(id, value));
+      },
     );
     _notifyChanged();
   }

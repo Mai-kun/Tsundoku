@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../entities/media/model/chronicle_timeline.dart';
 import '../shared/api/api.dart';
+import '../shared/api/server_session.dart';
 import '../shared/i18n/index.dart';
 import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/types/enums.dart';
@@ -20,12 +21,8 @@ import '../shared/ui/tsundoku_image.dart';
 import '../shared/utils/history_formatters.dart';
 import '../shared/utils/swr_cache.dart';
 
-final _historyChronicleSwrProvider = Provider<SwrCache<List<MediaItem>>>(
-  (_) => SwrCache(),
-);
-final _historyEventsSwrProvider = Provider<SwrCache<List<HistoryEvent>>>(
-  (_) => SwrCache(),
-);
+final _historyChronicleSwrProvider = serverSwrCacheProvider<List<MediaItem>>();
+final _historyEventsSwrProvider = serverSwrCacheProvider<List<HistoryEvent>>();
 
 class HistoryView extends ConsumerStatefulWidget {
   final int refreshKey;
@@ -37,7 +34,8 @@ class HistoryView extends ConsumerStatefulWidget {
   ConsumerState<HistoryView> createState() => _HistoryViewState();
 }
 
-class _HistoryViewState extends ConsumerState<HistoryView> {
+class _HistoryViewState extends ConsumerState<HistoryView>
+    with ServerDataState<HistoryView> {
   // ── Tab state ──────────────────────────────────────────────────────────
   String _activeTab = 'chronicle'; // 'chronicle' | 'activity'
 
@@ -104,7 +102,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
 
     try {
       final data = await ref.read(apiClientProvider).getMedia();
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       if (sequence == _itemsSequence) {
         chronicleCache.set('all', data);
         setState(() {
@@ -113,7 +111,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
         });
       }
     } catch (err) {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       if (sequence == _itemsSequence) {
         setState(() {
           _loadItemsError = err;
@@ -150,7 +148,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
           .getHistoryEvents(
             date: _selectedDate.isNotEmpty ? _selectedDate : null,
           );
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       eventsCache.set(cacheKey, nextEvents);
       _loadedEventsKeys.add(freshKey);
       if (sequence == _eventsSequence) {
@@ -160,7 +158,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
         });
       }
     } catch (error) {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       if (sequence == _eventsSequence) {
         setState(() {
           _loadEventsError = error;
@@ -216,7 +214,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
         ),
       );
     } catch (err) {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       setState(() => _events = prevEvents);
       showToast(
         ref,
@@ -227,7 +225,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _deletingId = null);
+      if (isCurrentServerData) setState(() => _deletingId = null);
     }
   }
 
@@ -260,7 +258,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
         ),
       );
     } catch (err) {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       setState(() => _events = prevEvents);
       showToast(
         ref,
@@ -271,7 +269,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _clearing = false);
+      if (isCurrentServerData) setState(() => _clearing = false);
     }
   }
 

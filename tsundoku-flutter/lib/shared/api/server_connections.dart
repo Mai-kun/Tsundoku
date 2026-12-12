@@ -11,11 +11,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../features/prefetch-details/external_detail_prefetch.dart';
-import '../../features/prefetch-details/media_detail_prefetch.dart';
+import '../../features/drop-reason/drop_reason_prompt.dart';
 import '../../features/update-progress/optimistic_progress.dart';
-import '../../views/home_view.dart' show homeCache;
 import '../i18n/index.dart';
+import '../ui/confirm_dialog.dart';
+import '../ui/context_menu_controller.dart';
+import '../ui/lightbox.dart';
 import '../ui/toast.dart';
 import '../utils/progress_debounce.dart';
 import '../utils/ui_settings.dart';
@@ -23,6 +24,9 @@ import 'api.dart';
 import 'jobs_client.dart';
 import 'navigation_categories.dart';
 import 'server_connections_storage.dart';
+import 'server_session.dart';
+
+export 'server_session.dart' show serverSessionEpochProvider;
 
 const String kDefaultLocalServerUrl = 'http://127.0.0.1:5000';
 const String kConnectionsPrefsKey = 'tsundoku_server_connections';
@@ -389,18 +393,6 @@ class DefaultServerConnectionsStorage implements ServerConnectionsStorage {
   }
 }
 
-class ServerSessionEpochController extends Notifier<int> {
-  @override
-  int build() => 0;
-
-  void bump() => state += 1;
-}
-
-final serverSessionEpochProvider =
-    NotifierProvider<ServerSessionEpochController, int>(
-      ServerSessionEpochController.new,
-    );
-
 @immutable
 class ServerConnectionsState {
   final List<ServerProfile> profiles;
@@ -453,6 +445,7 @@ class ServerConnectionsState {
 class ServerConnectionsController extends Notifier<ServerConnectionsState> {
   final ServerConnectionsStorage? _storageOverride;
   final ServerPinger? _pingerOverride;
+  Future<void> _profileOperations = Future<void>.value();
   static int _idCounter = 0;
 
   ServerConnectionsController({
@@ -469,8 +462,17 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
   @override
   ServerConnectionsState build() => const ServerConnectionsState();
 
+  bool isCurrentEpoch(int epoch) =>
+      ref.mounted && epoch == ref.read(serverSessionEpochProvider);
+
   String _nextId() =>
       'srv_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}_${_idCounter++}';
+
+  Future<T> _editProfiles<T>(Future<T> Function() operation) {
+    final next = _profileOperations.then((_) => operation());
+    _profileOperations = next.then<void>((_) {}, onError: (Object _) {});
+    return next;
+  }
 
   Future<void> _persist(
     List<ServerProfile> profiles,
@@ -484,27 +486,80 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
     );
   }
 
-  void _applyConnectionProviders(ServerProfile profile) {
-    ref.read(apiBaseUrlProvider.notifier).set(profile.url);
-    ref
-        .read(apiTokenProvider.notifier)
-        .set(serverUrlAllowsToken(profile.url) ? profile.apiToken : null);
+  ServerConnection _connectionFor(ServerProfile? profile) {
+    final normalized = normalizeServerUrl(
+      profile?.url ?? kDefaultLocalServerUrl,
+    );
+    final url = Uri.tryParse(normalized)?.toString() ?? normalized;
+    final token = profile?.apiToken?.trim();
+    return (
+      profileId: profile?.id,
+      url: url,
+      token: token != null && token.isNotEmpty && serverUrlAllowsToken(url)
+          ? token
+          : null,
+    );
   }
 
-  void clearAllInMemoryCaches() {
-    homeCache.clear();
-    ref.read(mediaDetailCacheProvider).clear();
-    ref.read(externalDetailsCacheProvider).clear();
+  String _origin(String url) {
+    final uri = Uri.tryParse(url);
+    return uri != null &&
+            uri.hasAuthority &&
+            (uri.scheme == 'http' || uri.scheme == 'https')
+        ? uri.origin
+        : url;
+  }
+
+  bool _isConnectionChange(ServerConnection next) {
+    final previous = ref.read(serverSessionProvider).connection;
+    if (previous == null) return next.profileId != null;
+    return previous.profileId != next.profileId ||
+        previous.url != next.url ||
+        previous.token != next.token;
+  }
+
+  void _activate(ServerProfile? profile) {
+    final connection = _connectionFor(profile);
+    if (!_isConnectionChange(connection)) return;
+    if (ref.read(serverSessionProvider).connection != null) {
+      _resetServerState();
+    }
+    ref.read(serverSessionProvider.notifier).activate(connection);
+  }
+
+  void _resetServerState() {
     ref.invalidate(optimisticProgressProvider);
     ref.invalidate(toastStoreProvider);
+    ref.invalidate(dropPromptStateProvider);
+    ref.invalidate(lightboxProvider);
+    ref.invalidate(activeListPickerMediaIdProvider);
+    ref.read(confirmDialogProvider.notifier).cancel();
+    ref.read(contextMenuStoreProvider.notifier).close();
     ref.read(apiClientProvider).invalidateSourcesCache();
     ref.read(jobsClientProvider.notifier).reset();
     ref.read(navigationCategoriesProvider.notifier).reset();
     ref.read(uiSettingsProvider.notifier).resetUnified();
-    ref.read(serverSessionEpochProvider.notifier).bump();
   }
 
-  Future<void> resolveStartup({String? cliUrl, String? webOrigin}) async {
+  void clearAllInMemoryCaches() {
+    _resetServerState();
+    ref.read(serverSessionProvider.notifier).invalidateData();
+  }
+
+  bool _keepActiveConnection(String? error) {
+    if (ref.read(serverSessionProvider).connection?.profileId == null) {
+      return false;
+    }
+    state = state.copyWith(lastConnectionError: error);
+    return true;
+  }
+
+  Future<void> resolveStartup({String? cliUrl, String? webOrigin}) =>
+      _editProfiles(
+        () => _resolveStartup(cliUrl: cliUrl, webOrigin: webOrigin),
+      );
+
+  Future<void> _resolveStartup({String? cliUrl, String? webOrigin}) async {
     final stored = await _storage.load();
     final existingProfiles = List<ServerProfile>.from(
       stored?.profiles ?? const <ServerProfile>[],
@@ -528,6 +583,9 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
               ? prev.name
               : ref.read(tProvider).serverConnect.localServer,
           url: normalized,
+          apiToken: _origin(prev.url) == _origin(normalized)
+              ? prev.apiToken
+              : null,
           isLocalAuto: isLocal,
         );
         existingProfiles[localIdx] = localProfile;
@@ -545,7 +603,7 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
 
       activeId = localProfile.id;
       await _persist(existingProfiles, activeId);
-      _applyConnectionProviders(localProfile);
+      _activate(localProfile);
       state = ServerConnectionsState(
         profiles: existingProfiles,
         activeProfileId: activeId,
@@ -571,7 +629,7 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
 
       final ping = await _pinger(active.url, apiToken: active.apiToken);
       if (ping.isOnline) {
-        _applyConnectionProviders(active);
+        _activate(active);
         state = ServerConnectionsState(
           profiles: existingProfiles,
           activeProfileId: activeId,
@@ -582,6 +640,7 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
         return;
       }
 
+      if (_keepActiveConnection(ping.errorMessage)) return;
       state = ServerConnectionsState(
         profiles: existingProfiles,
         activeProfileId: activeId,
@@ -601,7 +660,9 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
         url: normalized,
       );
       if (ping.isOnline) {
-        _applyConnectionProviders(profile);
+        _activate(profile);
+      } else if (_keepActiveConnection(ping.errorMessage)) {
+        return;
       }
       if (ping.isOnline || ping.isUnauthorized) {
         state = ServerConnectionsState(
@@ -628,7 +689,7 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
         );
         final profiles = <ServerProfile>[localProfile];
         await _persist(profiles, localProfile.id);
-        _applyConnectionProviders(localProfile);
+        _activate(localProfile);
         state = ServerConnectionsState(
           profiles: profiles,
           activeProfileId: localProfile.id,
@@ -641,6 +702,7 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
     }
 
     // 4. Show the server picker if discovery fails.
+    if (_keepActiveConnection(null)) return;
     state = const ServerConnectionsState(
       profiles: <ServerProfile>[],
       activeProfileId: null,
@@ -656,6 +718,22 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
     String? apiToken,
     String? editingProfileId,
     bool skipPing = false,
+  }) => _editProfiles(
+    () => _connectAndSaveProfile(
+      url: url,
+      name: name,
+      apiToken: apiToken,
+      editingProfileId: editingProfileId,
+      skipPing: skipPing,
+    ),
+  );
+
+  Future<ServerPingResult> _connectAndSaveProfile({
+    required String url,
+    String? name,
+    String? apiToken,
+    String? editingProfileId,
+    required bool skipPing,
   }) async {
     final normalized = normalizeServerUrl(url);
     if (!isValidServerUrl(normalized)) {
@@ -721,17 +799,11 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
       }
     }
 
-    final changedServer =
-        state.activeProfileId != saved.id ||
-        state.activeProfile?.url != saved.url ||
-        state.activeProfile?.apiToken != saved.apiToken;
-
-    if (changedServer) await flushPendingProgressWrites();
-    await _persist(list, saved.id);
-    _applyConnectionProviders(saved);
-    if (changedServer && state.isInitialized && !state.needsServerSelection) {
-      clearAllInMemoryCaches();
+    if (_isConnectionChange(_connectionFor(saved))) {
+      await flushPendingProgressWrites();
     }
+    await _persist(list, saved.id);
+    _activate(saved);
 
     state = state.copyWith(
       profiles: list,
@@ -743,7 +815,10 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
     return ping;
   }
 
-  Future<void> switchToProfile(String profileId) async {
+  Future<void> switchToProfile(String profileId) =>
+      _editProfiles(() => _switchToProfile(profileId));
+
+  Future<void> _switchToProfile(String profileId) async {
     ServerProfile? target;
     for (final p in state.profiles) {
       if (p.id == profileId) {
@@ -753,10 +828,11 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
     }
     if (target == null) return;
 
-    await flushPendingProgressWrites();
+    if (_isConnectionChange(_connectionFor(target))) {
+      await flushPendingProgressWrites();
+    }
     await _persist(state.profiles, target.id);
-    _applyConnectionProviders(target);
-    clearAllInMemoryCaches();
+    _activate(target);
     state = state.copyWith(
       activeProfileId: target.id,
       isInitialized: true,
@@ -765,7 +841,18 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
     );
   }
 
-  Future<void> setActiveProfileApiToken(String? apiToken) async {
+  Future<void> setActiveProfileApiToken(
+    String? apiToken, {
+    int? expectedEpoch,
+  }) => _editProfiles(() async {
+    if (expectedEpoch != null &&
+        expectedEpoch != ref.read(serverSessionEpochProvider)) {
+      return;
+    }
+    await _setActiveProfileApiToken(apiToken);
+  });
+
+  Future<void> _setActiveProfileApiToken(String? apiToken) async {
     final active = state.activeProfile;
     if (active == null) return;
     final cleanToken = (apiToken == null || apiToken.trim().isEmpty)
@@ -779,49 +866,71 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
     final nextProfiles = state.profiles
         .map((p) => p.id == active.id ? updated : p)
         .toList();
+    final isConnected =
+        ref.read(serverSessionProvider).connection?.profileId == active.id;
+    if (isConnected) await flushPendingProgressWrites();
     await _persist(nextProfiles, state.activeProfileId);
-    ref.read(apiTokenProvider.notifier).set(cleanToken);
+    if (isConnected) _activate(updated);
     state = state.copyWith(profiles: nextProfiles);
   }
 
-  Future<void> deleteProfile(String profileId) async {
+  Future<void> deleteProfile(String profileId) =>
+      _editProfiles(() => _deleteProfile(profileId));
+
+  Future<void> _deleteProfile(String profileId) async {
     final nextProfiles = state.profiles
         .where((p) => p.id != profileId)
         .toList();
+    if (nextProfiles.length == state.profiles.length) return;
     String? nextActive = state.activeProfileId;
     final deletedActive = state.activeProfile?.id == profileId;
+    final deletedConnection =
+        ref.read(serverSessionProvider).connection?.profileId == profileId;
     if (deletedActive) {
-      await flushPendingProgressWrites();
       nextActive = nextProfiles.isNotEmpty ? nextProfiles.first.id : null;
     }
+    if (deletedConnection) await flushPendingProgressWrites();
     await _persist(nextProfiles, nextActive);
-    if (deletedActive) {
-      if (nextProfiles.isNotEmpty) {
-        _applyConnectionProviders(nextProfiles.first);
-      } else {
-        ref.read(apiBaseUrlProvider.notifier).set(kDefaultLocalServerUrl);
-        ref.read(apiTokenProvider.notifier).set(null);
-      }
-      clearAllInMemoryCaches();
+    if (deletedConnection) {
+      _activate(nextProfiles.firstOrNull);
     }
     state = state.copyWith(
       profiles: nextProfiles,
       activeProfileId: nextActive,
-      needsServerSelection: deletedActive ? nextActive == null : null,
+      needsServerSelection: deletedConnection ? nextActive == null : null,
       lastConnectionError: deletedActive ? null : state.lastConnectionError,
     );
   }
 
-  Future<ServerProfile?> discoverLocalServer() async {
+  Future<ServerProfile?> discoverLocalServer() =>
+      _editProfiles(_discoverLocalServer);
+
+  Future<ServerProfile?> _discoverLocalServer() async {
     final candidates = await _storage.discoverLocalUrls();
     for (final candidate in candidates) {
-      final ping = await _pinger(candidate);
+      final list = List<ServerProfile>.from(state.profiles);
+      // Re-probe the existing local profile even when two saved profiles share the origin.
+      final localIdx = list.indexWhere((p) => p.isLocalAuto);
+      final sameOrigin =
+          localIdx >= 0 && _origin(list[localIdx].url) == _origin(candidate)
+          ? localIdx
+          : list.indexWhere((p) => _origin(p.url) == _origin(candidate));
+      final idx = sameOrigin >= 0 ? sameOrigin : localIdx;
+      final token = sameOrigin < 0
+          ? null
+          : _connectionFor(list[sameOrigin]).token;
+      final ping = await _pinger(candidate, apiToken: token);
       if (ping.isOnline) {
-        final list = List<ServerProfile>.from(state.profiles);
-        final idx = list.indexWhere((p) => p.isLocalAuto || p.url == candidate);
         final ServerProfile localProfile;
         if (idx >= 0) {
-          localProfile = list[idx].copyWith(url: candidate, isLocalAuto: true);
+          final previous = list[idx];
+          localProfile = previous.copyWith(
+            url: candidate,
+            apiToken: _origin(previous.url) == _origin(candidate)
+                ? previous.apiToken
+                : null,
+            isLocalAuto: true,
+          );
           list[idx] = localProfile;
         } else {
           localProfile = ServerProfile(
@@ -833,12 +942,11 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
           list.insert(0, localProfile);
         }
 
-        await flushPendingProgressWrites();
-        await _persist(list, localProfile.id);
-        _applyConnectionProviders(localProfile);
-        if (state.isInitialized && !state.needsServerSelection) {
-          clearAllInMemoryCaches();
+        if (_isConnectionChange(_connectionFor(localProfile))) {
+          await flushPendingProgressWrites();
         }
+        await _persist(list, localProfile.id);
+        _activate(localProfile);
         state = state.copyWith(
           profiles: list,
           activeProfileId: localProfile.id,
@@ -855,15 +963,19 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
   Future<ServerPingResult> pingProfile(ServerProfile profile) =>
       _pinger(profile.url, apiToken: profile.apiToken);
 
-  void openServerSelector() {
+  Future<void> openServerSelector() => _editProfiles(() async {
+    await flushPendingProgressWrites();
+    _activate(null);
     state = state.copyWith(needsServerSelection: true);
-  }
+  });
 
-  void closeServerSelector() {
-    if (state.activeProfile != null) {
+  Future<void> closeServerSelector() => _editProfiles(() async {
+    final profile = state.activeProfile;
+    if (profile != null) {
+      _activate(profile);
       state = state.copyWith(needsServerSelection: false);
     }
-  }
+  });
 }
 
 final serverConnectionsProvider =

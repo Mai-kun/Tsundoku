@@ -5,6 +5,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'api.dart';
+import 'server_session.dart';
 
 /// Immutable offline mode snapshot.
 class OfflineModeState {
@@ -41,12 +42,20 @@ class OfflineModeState {
 
 class OfflineModeController extends Notifier<OfflineModeState> {
   @override
-  OfflineModeState build() => const OfflineModeState();
+  OfflineModeState build() {
+    ref.watch(serverDataRevisionProvider);
+    return const OfflineModeState();
+  }
+
+  bool _isCurrent(int revision) =>
+      ref.mounted && revision == ref.read(serverDataRevisionProvider);
 
   Future<void> init() async {
+    final revision = ref.read(serverDataRevisionProvider);
     state = state.copyWith(loading: true);
     try {
       final res = await ref.read(apiClientProvider).getOfflineMode();
+      if (!_isCurrent(revision)) return;
       state = OfflineModeState(
         isOffline: res.offlineMode,
         hasDatabases: res.hasDatabases,
@@ -54,20 +63,21 @@ class OfflineModeController extends Notifier<OfflineModeState> {
       );
     } catch (_) {
       // Ignore background init failure.
-      state = state.copyWith(loading: false);
+      if (_isCurrent(revision)) state = state.copyWith(loading: false);
     }
   }
 
   Future<void> toggle(bool enable) async {
+    final revision = ref.read(serverDataRevisionProvider);
     final prev = state.isOffline;
     state = state.copyWith(isOffline: enable);
     try {
       final serverValue = await ref
           .read(apiClientProvider)
           .setOfflineMode(enable);
-      state = state.copyWith(isOffline: serverValue);
+      if (_isCurrent(revision)) state = state.copyWith(isOffline: serverValue);
     } catch (e) {
-      state = state.copyWith(isOffline: prev);
+      if (_isCurrent(revision)) state = state.copyWith(isOffline: prev);
       rethrow;
     }
   }

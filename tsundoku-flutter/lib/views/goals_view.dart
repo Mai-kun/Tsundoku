@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/goals/create_goal_modal.dart';
 import '../shared/api/api.dart';
+import '../shared/api/server_session.dart';
 import '../shared/i18n/index.dart';
 import '../shared/ui/modal.dart';
 import '../shared/theme/tsundoku_tokens.dart';
@@ -33,7 +34,8 @@ class GoalsView extends ConsumerStatefulWidget {
   ConsumerState<GoalsView> createState() => _GoalsViewState();
 }
 
-class _GoalsViewState extends ConsumerState<GoalsView> {
+class _GoalsViewState extends ConsumerState<GoalsView>
+    with ServerDataState<GoalsView> {
   late final int _currentYear;
   late final List<int> _years;
 
@@ -82,7 +84,7 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
 
     try {
       final loaded = await ref.read(apiClientProvider).getGoals(targetYear);
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       if (sequence == _requestSequence) {
         setState(() {
           _goals = loaded;
@@ -90,7 +92,7 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
         });
       }
     } catch (error) {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       if (sequence == _requestSequence) {
         setState(() {
           _loadError = error;
@@ -126,19 +128,19 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
         danger: true,
       ),
     );
-    if (!confirmed) return;
+    if (!confirmed || !isCurrentServerData) return;
 
     final prevGoals = _goals;
     setState(() => _goals = _goals.where((g) => g.id != goal.id).toList());
     try {
       await ref.read(apiClientProvider).deleteGoal(goal.id);
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       showToast(
         ref,
         ToastOptions(title: t.goals.deleted, description: t.toast.descDeleted),
       );
     } catch (_) {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       setState(() => _goals = prevGoals);
       showToast(
         ref,
@@ -152,6 +154,7 @@ class _GoalsViewState extends ConsumerState<GoalsView> {
   }
 
   void _onGoalCreated(GoalDto goal) {
+    if (!isCurrentServerData) return;
     widget.onMediaChanged();
     _loadGoals(++_requestSequence, _year);
   }

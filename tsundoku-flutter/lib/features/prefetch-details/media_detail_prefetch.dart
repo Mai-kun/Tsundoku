@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../entities/media/model/progress_rules.dart';
 import '../../shared/api/api.dart';
+import '../../shared/api/server_session.dart';
 import '../../shared/types/models.dart';
 import '../../shared/utils/prefetch_cache.dart';
 
@@ -19,9 +20,10 @@ const Duration detailTtl = Duration(minutes: 5);
 const Duration hoverIntent = Duration(milliseconds: 150);
 
 /// `export const mediaDetailCache = createPrefetchCache<MediaDetail>(...)`.
-final mediaDetailCacheProvider = Provider<PrefetchCache<MediaDetail>>(
-  (ref) => createPrefetchCache<MediaDetail>(detailTtl.inMilliseconds),
-);
+final mediaDetailCacheProvider = Provider<PrefetchCache<MediaDetail>>((ref) {
+  ref.watch(serverDataRevisionProvider);
+  return createPrefetchCache<MediaDetail>(detailTtl.inMilliseconds);
+});
 
 /// Framework-independent loader entry point used by tests.
 Future<MediaDetail> loadMediaDetail(
@@ -103,7 +105,7 @@ class HoverPrefetchScheduler {
 }
 
 final hoverPrefetchSchedulerProvider = Provider<HoverPrefetchScheduler>((ref) {
-  final scheduler = HoverPrefetchScheduler(ref.read(mediaDetailCacheProvider));
+  final scheduler = HoverPrefetchScheduler(ref.watch(mediaDetailCacheProvider));
   ref.onDispose(scheduler.dispose);
   return scheduler;
 });

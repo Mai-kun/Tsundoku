@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import '../prefetch-details/external_detail_prefetch.dart';
 import '../../entities/media/model/media_labels.dart' show formatNumber;
 import '../../shared/api/api.dart';
+import '../../shared/api/server_session.dart';
 import '../../shared/api/jobs_client.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/search/omni_library.dart';
@@ -196,7 +197,8 @@ class SearchModal extends ConsumerStatefulWidget {
   ConsumerState<SearchModal> createState() => SearchModalState();
 }
 
-class SearchModalState extends ConsumerState<SearchModal> {
+class SearchModalState extends ConsumerState<SearchModal>
+    with ServerDataState<SearchModal> {
   late final TextEditingController _queryController;
   final FocusNode _searchFocusNode = FocusNode();
   late String _query;
@@ -319,7 +321,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
 
   void _initModal() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.isOpen) {
+      if (isCurrentServerData && widget.isOpen) {
         _searchFocusNode.requestFocus();
       }
     });
@@ -340,13 +342,15 @@ class SearchModalState extends ConsumerState<SearchModal> {
       api
           .getSources()
           .then((sources) {
-            if (mounted) setState(() => _availableSources = sources);
+            if (isCurrentServerData) {
+              setState(() => _availableSources = sources);
+            }
           })
           .catchError((Object _) {}),
       api
           .getCategoryOrder()
           .then((order) {
-            if (mounted && order.isNotEmpty) {
+            if (isCurrentServerData && order.isNotEmpty) {
               setState(() => _categoryOrder = order);
             }
           })
@@ -792,7 +796,9 @@ class SearchModalState extends ConsumerState<SearchModal> {
       final aliases = ref.read(searchAliasesProvider);
       if (parseOmniSearchCommand(draft.token, aliases).prefix != null) {
         _commandTimer = Timer(Duration(milliseconds: widget.debounceMs), () {
-          if (!mounted || !widget.isOpen || _queryController.value != value) {
+          if (!isCurrentServerData ||
+              !widget.isOpen ||
+              _queryController.value != value) {
             return;
           }
           _applyCommand(parseOmniSearchCommand(value.text, aliases));
@@ -904,7 +910,9 @@ class SearchModalState extends ConsumerState<SearchModal> {
     _debounceTimer = null;
     if (!_shouldSearchAutomatically()) return;
     _debounceTimer = Timer(Duration(milliseconds: widget.debounceMs), () {
-      if (mounted && _shouldSearchAutomatically()) _searchExternal();
+      if (isCurrentServerData && _shouldSearchAutomatically()) {
+        _searchExternal();
+      }
     });
   }
 
@@ -952,7 +960,11 @@ class SearchModalState extends ConsumerState<SearchModal> {
       return;
     }
     await _prepareExternal();
-    if (!mounted || token.isCancelled || sequence != _requestSequence) return;
+    if (!isCurrentServerData ||
+        token.isCancelled ||
+        sequence != _requestSequence) {
+      return;
+    }
     await _loadResults(
       type: _activeType,
       term: term,
@@ -991,7 +1003,11 @@ class SearchModalState extends ConsumerState<SearchModal> {
         cancelToken: token,
       );
 
-      if (sequence != _requestSequence || token.isCancelled || !mounted) return;
+      if (sequence != _requestSequence ||
+          token.isCancelled ||
+          !isCurrentServerData) {
+        return;
+      }
 
       if (details != null) {
         final item = details.copyWith(
@@ -1021,7 +1037,11 @@ class SearchModalState extends ConsumerState<SearchModal> {
         });
       }
     } catch (e) {
-      if (token.isCancelled || sequence != _requestSequence || !mounted) return;
+      if (token.isCancelled ||
+          sequence != _requestSequence ||
+          !isCurrentServerData) {
+        return;
+      }
       setState(() {
         _results = [];
         _resultsByCategory = {};
@@ -1059,7 +1079,9 @@ class SearchModalState extends ConsumerState<SearchModal> {
           forceRefresh: forceRefresh,
         );
 
-        if (sequence == _requestSequence && !token.isCancelled && mounted) {
+        if (sequence == _requestSequence &&
+            !token.isCancelled &&
+            isCurrentServerData) {
           setState(() {
             _results = found;
             _resultsByCategory = {type: found};
@@ -1069,7 +1091,9 @@ class SearchModalState extends ConsumerState<SearchModal> {
           _hydrateMangaResults(api, found, sequence, token);
         }
       } catch (e) {
-        if (token.isCancelled || sequence != _requestSequence || !mounted) {
+        if (token.isCancelled ||
+            sequence != _requestSequence ||
+            !isCurrentServerData) {
           return;
         }
         setState(() {
@@ -1113,7 +1137,9 @@ class SearchModalState extends ConsumerState<SearchModal> {
           found = [];
         }
 
-        if (sequence != _requestSequence || token.isCancelled || !mounted) {
+        if (sequence != _requestSequence ||
+            token.isCancelled ||
+            !isCurrentServerData) {
           return;
         }
 
@@ -1179,7 +1205,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
           source: item.externalSource,
           cancelToken: token,
         );
-        if (!mounted ||
+        if (!isCurrentServerData ||
             sequence != _requestSequence ||
             token.isCancelled ||
             details == null) {
@@ -1226,7 +1252,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
     _hoverPrefetchKey = key;
 
     _hoverTimer = Timer(const Duration(milliseconds: 250), () async {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       final cancelToken = CancelToken();
       _hoverCancelToken = cancelToken;
       try {
@@ -1293,9 +1319,9 @@ class SearchModalState extends ConsumerState<SearchModal> {
 
       try {
         await api.deleteMedia(existingId);
-        if (mounted) widget.onMediaRemoved?.call(existingId);
+        if (isCurrentServerData) widget.onMediaRemoved?.call(existingId);
       } catch (e) {
-        if (mounted) {
+        if (isCurrentServerData) {
           setState(() {
             _addedOverrides[key] = existingId;
             _addError = e;
@@ -1334,17 +1360,17 @@ class SearchModalState extends ConsumerState<SearchModal> {
         } catch (_) {}
       }
 
+      if (!isCurrentServerData) return;
       final payload = _buildPayload(targetResult, t);
       final created = await api.createMedia(payload);
 
-      if (mounted) {
-        setState(() => _addedOverrides[key] = created.id);
-      }
+      if (!isCurrentServerData) return;
+      setState(() => _addedOverrides[key] = created.id);
 
       widget.onMediaAdded(created);
       ref.read(jobsClientProvider.notifier).refreshPendingMatches();
     } catch (e) {
-      if (mounted) {
+      if (isCurrentServerData) {
         setState(() => _addError = e);
         final locale = ref.read(i18nProvider);
         showToast(
@@ -1357,7 +1383,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
         );
       }
     } finally {
-      if (mounted) {
+      if (isCurrentServerData) {
         setState(() => _addingKey = '');
       }
     }
@@ -2032,7 +2058,7 @@ class SearchModalState extends ConsumerState<SearchModal> {
             if (_hoveredPreview != id) setState(() => _hoveredPreview = id);
           },
           onExit: (_) {
-            if (mounted && _hoveredPreview == id) {
+            if (isCurrentServerData && _hoveredPreview == id) {
               setState(() => _hoveredPreview = null);
             }
           },

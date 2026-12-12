@@ -6,6 +6,10 @@
 /// library screen).
 library;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../api/server_session.dart';
+
 /// `interface SwrCache<T>` — peek/set/invalidate.
 class SwrCache<T> {
   final Map<String, T> _entries = <String, T>{};
@@ -28,3 +32,9 @@ class SwrCache<T> {
 
 /// Creates a stale-while-revalidate cache.
 SwrCache<T> createSwrCache<T>() => SwrCache<T>();
+
+/// Keeps the snapshot through ordinary navigation and replaces it on a reset.
+Provider<SwrCache<T>> serverSwrCacheProvider<T>() => Provider((ref) {
+  ref.watch(serverDataRevisionProvider);
+  return SwrCache<T>();
+});

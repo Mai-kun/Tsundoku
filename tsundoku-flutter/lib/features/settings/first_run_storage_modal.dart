@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/api/api.dart';
 import '../../shared/api/server_restart.dart';
 import '../../shared/api/server_connections.dart';
+import '../../shared/api/server_session.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/types/models.dart';
 import '../../shared/ui/modal.dart';
@@ -26,7 +27,8 @@ class FirstRunStorageModal extends ConsumerStatefulWidget {
       _FirstRunStorageModalState();
 }
 
-class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal> {
+class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal>
+    with ServerDataState<FirstRunStorageModal> {
   bool _loading = true;
   bool _saving = false;
   StorageMode _mode = StorageMode.defaultMode;
@@ -62,7 +64,7 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal> {
     try {
       final api = ref.read(apiClientProvider);
       final res = await api.getStorageSettings();
-      if (mounted) {
+      if (isCurrentServerData) {
         setState(() {
           _settings = res;
           _mode = res.mode;
@@ -74,7 +76,7 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal> {
     } catch (_) {
       // Ignored: first-run can proceed with defaults
     } finally {
-      if (mounted) {
+      if (isCurrentServerData) {
         setState(() => _loading = false);
       }
     }
@@ -88,6 +90,7 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal> {
     setState(() => _saving = true);
     try {
       final api = ref.read(apiClientProvider);
+      final reportRestart = ref.read(serverRestartProvider.notifier).reporter;
       final restartScheduled = await api.saveStorageSettings(
         StorageRequest(
           mode: _mode,
@@ -96,15 +99,14 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal> {
         ),
       );
 
+      if (!isCurrentServerData) return;
       await waitForBackendRestart(
         api,
         restartScheduled,
-        onRestartingChange: (val) {
-          ref.read(serverRestartProvider.notifier).setRestarting(val);
-        },
+        onRestartingChange: reportRestart,
       );
 
-      if (mounted) {
+      if (isCurrentServerData) {
         setState(() => _saving = false);
         widget.onSaved?.call();
         if (restartScheduled) {
@@ -112,7 +114,7 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal> {
         }
       }
     } catch (_) {
-      if (mounted) {
+      if (isCurrentServerData) {
         setState(() => _saving = false);
       }
     }

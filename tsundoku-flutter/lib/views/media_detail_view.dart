@@ -17,6 +17,7 @@ import '../features/prefetch-details/media_detail_prefetch.dart';
 import '../features/update-progress/optimistic_progress.dart';
 import '../features/update-progress/status_promotion_toast.dart';
 import '../shared/api/api.dart';
+import '../shared/api/server_session.dart';
 import '../shared/api/jobs_client.dart';
 import '../shared/i18n/index.dart';
 import '../shared/types/dtos.dart';
@@ -64,12 +65,8 @@ final RegExp _libFamilyRe = RegExp(
   caseSensitive: false,
 );
 
-final _sourcesSwrProvider = Provider<SwrCache<List<SourceInfo>>>(
-  (_) => SwrCache(),
-);
-final _relatedLibrarySwrProvider = Provider<SwrCache<List<MediaItem>>>(
-  (_) => SwrCache(),
-);
+final _sourcesSwrProvider = serverSwrCacheProvider<List<SourceInfo>>();
+final _relatedLibrarySwrProvider = serverSwrCacheProvider<List<MediaItem>>();
 
 MediaDetail _mediaDetailFromItem(MediaItem item) => MediaDetail(
   id: item.id,
@@ -520,7 +517,8 @@ class MediaDetailView extends ConsumerStatefulWidget {
   ConsumerState<MediaDetailView> createState() => _MediaDetailViewState();
 }
 
-class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
+class _MediaDetailViewState extends ConsumerState<MediaDetailView>
+    with ServerDataState<MediaDetailView> {
   static const List<SubTab> _tabOrder = <SubTab>[
     SubTab.overview,
     SubTab.episodes,
@@ -637,7 +635,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         if (!_progressDebounce.hasPending && _promotedProgressMediaId == id) {
           _promotedProgressMediaId = null;
         }
-        if (!mounted || id != _media?.id) {
+        if (!isCurrentServerData || id != _media?.id) {
           _onProgressSaved?.call();
           return;
         }
@@ -652,7 +650,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         final container = _progressContainer!;
         if (!_pendingProgressState!.isActive) return;
         clearOptimisticProgress(container, id);
-        if (!mounted || id != _media?.id) {
+        if (!isCurrentServerData || id != _media?.id) {
           container.read(mediaDetailCacheProvider).invalidate(id);
           return;
         }
@@ -697,7 +695,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     _trackedMediaId = widget.mediaId;
     _primeFromCacheOrInitial();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
+      if (isCurrentServerData) {
         if (!_hasCachedMedia) {
           unawaited(
             _load(
@@ -731,14 +729,15 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       _availableSources = cachedSources;
     } else {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
+        if (!isCurrentServerData) return;
         unawaited(
           ref
               .read(apiClientProvider)
               .getSources()
               .then((res) {
+                if (!isCurrentServerData) return;
                 sourcesCache.set('all', res);
-                if (res.isNotEmpty && mounted) {
+                if (res.isNotEmpty) {
                   setState(() => _availableSources = res);
                 }
               })
@@ -869,7 +868,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
   void _closeRatingPopover() {
     _ratingCloseTimer?.cancel();
     _ratingCloseTimer = Timer(const Duration(milliseconds: 180), () {
-      if (mounted) setState(() => _userRatingPopoverOpen = false);
+      if (isCurrentServerData) setState(() => _userRatingPopoverOpen = false);
     });
   }
 
@@ -930,10 +929,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       var loaded = (isNew && !forceRefresh)
           ? await loadMediaDetailRef(_container, id)
           : await _refreshMediaDetail(_container, id);
+      if (!isCurrentServerData) return;
       if (isNew && !forceRefresh && loaded.syncStatus == SyncStatus.syncing) {
         loaded = await _refreshMediaDetail(_container, id);
       }
-      if (sequence != _requestSequence || !mounted) return;
+      if (sequence != _requestSequence || !isCurrentServerData) return;
       setState(() {
         _media = loaded;
         _syncFrom(loaded);
@@ -984,14 +984,14 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         }
       });
     } catch (error) {
-      if (sequence == _requestSequence && mounted) {
+      if (sequence == _requestSequence && isCurrentServerData) {
         setState(() {
           _loadError = error;
           if (isNew) _media = null;
         });
       }
     } finally {
-      if (sequence == _requestSequence && mounted) {
+      if (sequence == _requestSequence && isCurrentServerData) {
         setState(() => _isLoading = false);
       }
     }
@@ -1071,7 +1071,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       return;
     }
     final request = ++_gameAchievementsRequest;
-    bool isCurrent() => mounted && _gameAchievementsRequest == request;
+    bool isCurrent() =>
+        isCurrentServerData && _gameAchievementsRequest == request;
     setState(() => _gameAchievementsLoading = true);
     try {
       // Reuse an in-flight request for the same media ID.
@@ -1140,12 +1141,12 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     }
 
     try {
-      if (mounted) setState(() => _isEnriching = true);
+      if (isCurrentServerData) setState(() => _isEnriching = true);
       final enriched = await ref
           .read(apiClientProvider)
           .enrichMedia(current.id);
       _enrichedMediaIds.add(current.id);
-      if (sequence == _requestSequence && mounted) {
+      if (sequence == _requestSequence && isCurrentServerData) {
         setState(() {
           _media = enriched;
           _syncFrom(enriched);
@@ -1154,7 +1155,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     } catch (_) {
       _enrichedMediaIds.add(current.id);
     } finally {
-      if (mounted) setState(() => _isEnriching = false);
+      if (isCurrentServerData) setState(() => _isEnriching = false);
     }
   }
 
@@ -1168,14 +1169,14 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     bool forceRefresh = false,
   }) async {
     final sequence = ++_relatedSequence;
-    if (mounted) setState(() => _relatedLoading = source != null);
+    if (isCurrentServerData) setState(() => _relatedLoading = source != null);
     _relatedError = null;
 
     // A stored list is the previous successful load, so it is shown before
     // anything leaves the building.
     if (source == null && !forceRefresh && item is MediaDetail) {
       final stored = _readStoredRelated(item, _t);
-      if (stored != null && mounted) {
+      if (stored != null && isCurrentServerData) {
         setState(() => _related = stored);
       }
     }
@@ -1198,13 +1199,14 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         } else {
           try {
             all = await ref.read(apiClientProvider).getAllMediaMembers();
+            if (!isCurrentServerData) return;
             libCache.set(cacheKey, all);
           } catch (_) {
             // Library list is best-effort; external relations still load.
           }
         }
       }
-      if (sequence != _relatedSequence || !mounted) return;
+      if (sequence != _relatedSequence || !isCurrentServerData) return;
 
       final results = <RelatedEntry>[];
 
@@ -1239,7 +1241,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       // 2. Everything below leaves the building only after the user names a
       // source.
       if (source == null) {
-        if (sequence == _relatedSequence && mounted) {
+        if (sequence == _relatedSequence && isCurrentServerData) {
           final stored = item is MediaDetail
               ? _readStoredRelated(item, _t)
               : null;
@@ -1460,7 +1462,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         }
       }
 
-      if (sequence == _relatedSequence && mounted) {
+      if (sequence == _relatedSequence && isCurrentServerData) {
         final external = results.where(
           (entry) => entry.localItem?.id != entry.id,
         );
@@ -1479,13 +1481,13 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         });
       }
     } catch (error) {
-      if (sequence == _relatedSequence && mounted) {
+      if (sequence == _relatedSequence && isCurrentServerData) {
         // The stored copy is left alone: a provider being down is not a reason
         // to throw away what a previous successful load put there.
         setState(() => _relatedError = error);
       }
     } finally {
-      if (sequence == _relatedSequence && mounted) {
+      if (sequence == _relatedSequence && isCurrentServerData) {
         setState(() => _relatedLoading = false);
       }
       // Trigger the auto-load again after an empty result.
@@ -1516,7 +1518,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
             rel.title,
             source: rel.externalSource ?? 'AniList',
           );
-      if (details != null && mounted && _previewRelatedItem?.id == rel.id) {
+      if (details != null &&
+          isCurrentServerData &&
+          _previewRelatedItem?.id == rel.id) {
         setState(() {
           _previewRelatedItem = RelatedEntry(
             id: _previewRelatedItem!.id,
@@ -1568,7 +1572,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     } catch (_) {
       // Preview stays as-is; the modal shows the raw card.
     } finally {
-      if (mounted) setState(() => _previewRelatedLoading = false);
+      if (isCurrentServerData) setState(() => _previewRelatedLoading = false);
     }
   }
 
@@ -1576,21 +1580,21 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     RelatedEntry rel,
     MediaStatus status,
   ) async {
-    if (mounted) setState(() => _previewAddingBusy = true);
+    if (!isCurrentServerData) return;
+    setState(() => _previewAddingBusy = true);
+    final api = ref.read(apiClientProvider);
     try {
       // Ensure we have full details (including Kitsu ratings and exact release
       // date).
       RelatedEntry itemDetails = rel;
       List<ExternalEpisode>? fetchedEpisodes;
       try {
-        final fetched = await ref
-            .read(apiClientProvider)
-            .getExternalDetails(
-              rel.type,
-              rel.id,
-              rel.title,
-              source: rel.externalSource ?? 'AniList',
-            );
+        final fetched = await api.getExternalDetails(
+          rel.type,
+          rel.id,
+          rel.title,
+          source: rel.externalSource ?? 'AniList',
+        );
         if (fetched != null) {
           fetchedEpisodes = fetched.episodes;
           itemDetails = RelatedEntry(
@@ -1646,12 +1650,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
           (franchiseName == null || franchiseName.isEmpty)) {
         franchiseName = media.title;
         try {
-          final patched = await ref
-              .read(apiClientProvider)
-              .updateMedia(
-                media.id,
-                UpdateMediaPayload(franchiseName: media.title),
-              );
+          final patched = await api.updateMedia(
+            media.id,
+            UpdateMediaPayload(franchiseName: media.title),
+          );
           updatedMedia = patched;
         } catch (_) {}
       }
@@ -1707,148 +1709,140 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
       final MediaDetail created;
       if (isMovie) {
-        created = await ref
-            .read(apiClientProvider)
-            .createMedia(
-              CreateMoviePayload(
-                durationMinutes: itemDetails.duration,
-                director: null,
-                isAnime: true,
-                studio: itemDetails.studio,
-                romajiTitle:
-                    itemDetails.romajiTitle ?? itemDetails.originalTitle,
-                title: base.title,
-                status: base.status,
-                altTitles: base.altTitles,
-                score: base.score,
-                coverUrl: base.coverUrl,
-                notes: base.notes,
-                description: base.description,
-                trailerVideoId: base.trailerVideoId,
-                franchiseId: base.franchiseId,
-                franchiseName: base.franchiseName,
-                franchiseOrder: base.franchiseOrder,
-                externalId: base.externalId,
-                externalSource: base.externalSource,
-                importSource: base.importSource,
-                externalRating: base.externalRating,
-                externalRatingVotes: base.externalRatingVotes,
-                externalRatingsJson: base.externalRatingsJson,
-                releaseDate: base.releaseDate,
-                endDate: base.endDate,
-                releaseStatus: base.releaseStatus,
-                genres: base.genres,
-                tags: base.tags,
-                unlockedAchievements: base.unlockedAchievements,
-                userPlatform: base.userPlatform,
-              ),
-            );
+        created = await api.createMedia(
+          CreateMoviePayload(
+            durationMinutes: itemDetails.duration,
+            director: null,
+            isAnime: true,
+            studio: itemDetails.studio,
+            romajiTitle: itemDetails.romajiTitle ?? itemDetails.originalTitle,
+            title: base.title,
+            status: base.status,
+            altTitles: base.altTitles,
+            score: base.score,
+            coverUrl: base.coverUrl,
+            notes: base.notes,
+            description: base.description,
+            trailerVideoId: base.trailerVideoId,
+            franchiseId: base.franchiseId,
+            franchiseName: base.franchiseName,
+            franchiseOrder: base.franchiseOrder,
+            externalId: base.externalId,
+            externalSource: base.externalSource,
+            importSource: base.importSource,
+            externalRating: base.externalRating,
+            externalRatingVotes: base.externalRatingVotes,
+            externalRatingsJson: base.externalRatingsJson,
+            releaseDate: base.releaseDate,
+            endDate: base.endDate,
+            releaseStatus: base.releaseStatus,
+            genres: base.genres,
+            tags: base.tags,
+            unlockedAchievements: base.unlockedAchievements,
+            userPlatform: base.userPlatform,
+          ),
+        );
       } else if (isManga) {
-        created = await ref
-            .read(apiClientProvider)
-            .createMedia(
-              CreateMangaPayload(
-                author: itemDetails.author,
-                romajiTitle:
-                    itemDetails.romajiTitle ?? itemDetails.originalTitle,
-                totalVolumes: itemDetails.volumes,
-                totalChapters: itemDetails.chapters,
-                currentVolume: null,
-                volumes: null,
-                title: base.title,
-                status: base.status,
-                altTitles: base.altTitles,
-                score: base.score,
-                coverUrl: base.coverUrl,
-                notes: base.notes,
-                description: base.description,
-                trailerVideoId: base.trailerVideoId,
-                franchiseId: base.franchiseId,
-                franchiseName: base.franchiseName,
-                franchiseOrder: base.franchiseOrder,
-                externalId: base.externalId,
-                externalSource: base.externalSource,
-                importSource: base.importSource,
-                externalRating: base.externalRating,
-                externalRatingVotes: base.externalRatingVotes,
-                externalRatingsJson: base.externalRatingsJson,
-                releaseDate: base.releaseDate,
-                endDate: base.endDate,
-                releaseStatus: base.releaseStatus,
-                genres: base.genres,
-                tags: base.tags,
-                unlockedAchievements: base.unlockedAchievements,
-                userPlatform: base.userPlatform,
-              ),
-            );
+        created = await api.createMedia(
+          CreateMangaPayload(
+            author: itemDetails.author,
+            romajiTitle: itemDetails.romajiTitle ?? itemDetails.originalTitle,
+            totalVolumes: itemDetails.volumes,
+            totalChapters: itemDetails.chapters,
+            currentVolume: null,
+            volumes: null,
+            title: base.title,
+            status: base.status,
+            altTitles: base.altTitles,
+            score: base.score,
+            coverUrl: base.coverUrl,
+            notes: base.notes,
+            description: base.description,
+            trailerVideoId: base.trailerVideoId,
+            franchiseId: base.franchiseId,
+            franchiseName: base.franchiseName,
+            franchiseOrder: base.franchiseOrder,
+            externalId: base.externalId,
+            externalSource: base.externalSource,
+            importSource: base.importSource,
+            externalRating: base.externalRating,
+            externalRatingVotes: base.externalRatingVotes,
+            externalRatingsJson: base.externalRatingsJson,
+            releaseDate: base.releaseDate,
+            endDate: base.endDate,
+            releaseStatus: base.releaseStatus,
+            genres: base.genres,
+            tags: base.tags,
+            unlockedAchievements: base.unlockedAchievements,
+            userPlatform: base.userPlatform,
+          ),
+        );
       } else {
-        created = await ref
-            .read(apiClientProvider)
-            .createMedia(
-              CreateTvShowPayload(
-                isAnime: true,
-                studio: itemDetails.studio,
-                romajiTitle:
-                    itemDetails.romajiTitle ?? itemDetails.originalTitle,
-                network: null,
-                durationMinutes: itemDetails.duration,
-                episodeDurationMinutes: itemDetails.duration,
-                seasons: [
-                  CreateSeasonPayload(
-                    seasonNumber: 1,
-                    title: _t.progress.seasonN(n: 1),
-                    coverUrl: null,
-                    totalEpisodes:
-                        itemDetails.episodes ??
-                        (fetchedEpisodes?.isNotEmpty == true
-                            ? fetchedEpisodes!.length
-                            : 12),
-                    status: status,
-                    score: null,
-                    notes: null,
-                    airDate: releaseDate,
-                    episodesData:
-                        (fetchedEpisodes != null && fetchedEpisodes.isNotEmpty)
-                        ? jsonEncode([
-                            for (final e in fetchedEpisodes)
-                              {
-                                'number': e.number,
-                                'title': e.title,
-                                'airDate': e.airDate,
-                              },
-                          ])
-                        : null,
-                  ),
-                ],
-                title: base.title,
-                status: base.status,
-                altTitles: base.altTitles,
-                score: base.score,
-                coverUrl: base.coverUrl,
-                notes: base.notes,
-                description: base.description,
-                trailerVideoId: base.trailerVideoId,
-                franchiseId: base.franchiseId,
-                franchiseName: base.franchiseName,
-                franchiseOrder: base.franchiseOrder,
-                externalId: base.externalId,
-                externalSource: base.externalSource,
-                importSource: base.importSource,
-                externalRating: base.externalRating,
-                externalRatingVotes: base.externalRatingVotes,
-                externalRatingsJson: base.externalRatingsJson,
-                releaseDate: base.releaseDate,
-                endDate: base.endDate,
-                releaseStatus: base.releaseStatus,
-                genres: base.genres,
-                tags: base.tags,
-                unlockedAchievements: base.unlockedAchievements,
-                userPlatform: base.userPlatform,
+        created = await api.createMedia(
+          CreateTvShowPayload(
+            isAnime: true,
+            studio: itemDetails.studio,
+            romajiTitle: itemDetails.romajiTitle ?? itemDetails.originalTitle,
+            network: null,
+            durationMinutes: itemDetails.duration,
+            episodeDurationMinutes: itemDetails.duration,
+            seasons: [
+              CreateSeasonPayload(
+                seasonNumber: 1,
+                title: _t.progress.seasonN(n: 1),
+                coverUrl: null,
+                totalEpisodes:
+                    itemDetails.episodes ??
+                    (fetchedEpisodes?.isNotEmpty == true
+                        ? fetchedEpisodes!.length
+                        : 12),
+                status: status,
+                score: null,
+                notes: null,
+                airDate: releaseDate,
+                episodesData:
+                    (fetchedEpisodes != null && fetchedEpisodes.isNotEmpty)
+                    ? jsonEncode([
+                        for (final e in fetchedEpisodes)
+                          {
+                            'number': e.number,
+                            'title': e.title,
+                            'airDate': e.airDate,
+                          },
+                      ])
+                    : null,
               ),
-            );
+            ],
+            title: base.title,
+            status: base.status,
+            altTitles: base.altTitles,
+            score: base.score,
+            coverUrl: base.coverUrl,
+            notes: base.notes,
+            description: base.description,
+            trailerVideoId: base.trailerVideoId,
+            franchiseId: base.franchiseId,
+            franchiseName: base.franchiseName,
+            franchiseOrder: base.franchiseOrder,
+            externalId: base.externalId,
+            externalSource: base.externalSource,
+            importSource: base.importSource,
+            externalRating: base.externalRating,
+            externalRatingVotes: base.externalRatingVotes,
+            externalRatingsJson: base.externalRatingsJson,
+            releaseDate: base.releaseDate,
+            endDate: base.endDate,
+            releaseStatus: base.releaseStatus,
+            genres: base.genres,
+            tags: base.tags,
+            unlockedAchievements: base.unlockedAchievements,
+            userPlatform: base.userPlatform,
+          ),
+        );
       }
 
-      if (mounted) {
+      if (!isCurrentServerData) return;
+      {
         showToast(
           ref,
           ToastOptions(
@@ -1902,7 +1896,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       widget.onUpdate();
       widget.onOpenRelated(created);
     } catch (e) {
-      if (mounted) {
+      if (isCurrentServerData) {
         showToast(
           ref,
           ToastOptions(
@@ -1913,7 +1907,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         );
       }
     } finally {
-      if (mounted) setState(() => _previewAddingBusy = false);
+      if (isCurrentServerData) setState(() => _previewAddingBusy = false);
     }
   }
 
@@ -1987,8 +1981,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     bool undo = false,
   }) async {
     if (!optimistic.isActive) return;
-    final isCurrent = mounted && _media?.id == target.id;
-    final writing = isCurrent || !mounted ? _progressDebounce.cancel() : null;
+    final isCurrent = isCurrentServerData && _media?.id == target.id;
+    final writing = isCurrent || !isCurrentServerData
+        ? _progressDebounce.cancel()
+        : null;
     final cache = container.read(mediaDetailCacheProvider);
     final current = cache.peek(target.id) ?? target;
     final value = undo
@@ -2021,7 +2017,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     } catch (error) {
       cache.invalidate(target.id);
       if (optimistic.isActive) clearOptimisticProgress(container, target.id);
-      if (!mounted || _media?.id != target.id) return;
+      if (!isCurrentServerData || _media?.id != target.id) return;
       showToast(
         ref,
         ToastOptions(
@@ -2068,7 +2064,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       }
     }
     final previousTotal = _seriesEpisodes.current;
-    if (mounted) {
+    if (isCurrentServerData) {
       setState(() {
         _media = target.copyWithFields(seasons: updatedSeasons);
       });
@@ -2096,7 +2092,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
             previousEpisode,
           ),
           keepStatus: () {
-            if (mounted) {
+            if (isCurrentServerData) {
               setState(() {
                 _statusValue = previousStatus;
                 _media = flipped.copyWithFields(status: previousStatus);
@@ -2112,9 +2108,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       await ref
           .read(apiClientProvider)
           .setSeasonProgress(step.seasonId, step.currentEpisode);
-      if (mounted) widget.onUpdate();
+      if (isCurrentServerData) widget.onUpdate();
     } catch (error) {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       setState(() {
         _media = target.copyWithFields(
           status: _statusValue,
@@ -2188,7 +2184,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
               .read(apiClientProvider)
               .setSeasonProgress(zero.seasonId, zero.currentEpisode);
         }
-        if (mounted) widget.onUpdate();
+        if (isCurrentServerData) widget.onUpdate();
       } catch (_) {}
     }());
     unawaited(
@@ -2238,14 +2234,15 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
           s,
     ];
     final optimisticMedia = target.copyWithFields(seasons: optimisticSeasons);
-    if (mounted) {
+    if (isCurrentServerData) {
       setState(() {
         _episodeBusy = 'mark-all';
         _media = optimisticMedia;
         _progressError = null;
       });
     }
-    _container.read(mediaDetailCacheProvider).set(target.id, optimisticMedia);
+    final cache = _container.read(mediaDetailCacheProvider);
+    cache.set(target.id, optimisticMedia);
     applyOptimisticProgress(
       _container,
       target.id,
@@ -2262,10 +2259,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
             api.setSeasonProgress(p.season.id, p.season.totalEpisodes),
         ]);
       }
-      if (mounted) widget.onUpdate();
+      if (isCurrentServerData) widget.onUpdate();
     } catch (error) {
-      _container.read(mediaDetailCacheProvider).set(target.id, target);
-      if (!mounted) return;
+      cache.set(target.id, target);
+      if (!isCurrentServerData) return;
       setState(() {
         _media = target;
       });
@@ -2280,7 +2277,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _episodeBusy = '');
+      if (isCurrentServerData) setState(() => _episodeBusy = '');
     }
   }
 
@@ -2304,14 +2301,15 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
           s,
     ];
     final optimisticMedia = target.copyWithFields(seasons: optimisticSeasons);
-    if (mounted) {
+    if (isCurrentServerData) {
       setState(() {
         _episodeBusy = 'reset-all';
         _media = optimisticMedia;
         _progressError = null;
       });
     }
-    _container.read(mediaDetailCacheProvider).set(target.id, optimisticMedia);
+    final cache = _container.read(mediaDetailCacheProvider);
+    cache.set(target.id, optimisticMedia);
     applyOptimisticProgress(_container, target.id, 0);
     try {
       final api = ref.read(apiClientProvider);
@@ -2322,10 +2320,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
           for (final p in pending) api.setSeasonProgress(p.season.id, 0),
         ]);
       }
-      if (mounted) widget.onUpdate();
+      if (isCurrentServerData) widget.onUpdate();
     } catch (error) {
-      _container.read(mediaDetailCacheProvider).set(target.id, target);
-      if (!mounted) return;
+      cache.set(target.id, target);
+      if (!isCurrentServerData) return;
       setState(() {
         _media = target;
       });
@@ -2340,7 +2338,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _episodeBusy = '');
+      if (isCurrentServerData) setState(() => _episodeBusy = '');
     }
   }
 
@@ -2373,7 +2371,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
             : season,
       );
     }
-    if (mounted) {
+    if (isCurrentServerData) {
       setState(
         () => _media = target.copyWithFields(seasons: optimisticSeasons),
       );
@@ -2389,17 +2387,17 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     _seriesCommitBusy = true;
     setState(() => _progressError = null);
     try {
-      while (_seriesPendingValue != null) {
+      final api = ref.read(apiClientProvider);
+      while (isCurrentServerData && _seriesPendingValue != null) {
         final value = _seriesPendingValue!;
         _seriesPendingValue = null;
         final step = _absoluteSeasonTarget(optimisticSeasons, value);
         if (step == null) continue;
-        await ref
-            .read(apiClientProvider)
-            .setSeasonProgress(step.seasonId, step.currentEpisode);
-        if (mounted) widget.onUpdate();
+        await api.setSeasonProgress(step.seasonId, step.currentEpisode);
+        if (isCurrentServerData) widget.onUpdate();
       }
     } catch (error) {
+      if (!isCurrentServerData) return;
       // Roll the whole burst back to where the pointer interaction started.
       if (_seriesBaseline != null) {
         var rest = _seriesBaseline!;
@@ -2495,7 +2493,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       ref.read(apiClientProvider),
       currentMedia,
     );
-    if (!mounted) return;
+    if (!isCurrentServerData) return;
     if (_activeSubTab != SubTab.related ||
         _media == null ||
         _media!.id != currentMedia.id ||
@@ -2530,7 +2528,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       defaultSource = list.first.id;
     }
     if (defaultSource.isNotEmpty) {
-      if (mounted) {
+      if (isCurrentServerData) {
         setState(() => _lastRelatedSource = defaultSource);
       }
       await _loadRelated(currentMedia, defaultSource);
@@ -2575,6 +2573,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         'dropNotes',
       ], const {});
     }
+    final cache = _container.read(mediaDetailCacheProvider);
     if (leavesCompleted) {
       nextMedia = writeCardProgress(nextMedia, 0) as MediaDetail;
       if (nextMedia.seasons != null && nextMedia.seasons!.isNotEmpty) {
@@ -2584,9 +2583,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
           ],
         );
       }
-      updateCachedDetailProgressRef(_container, target.id, 0);
+      updateCachedDetailProgress(cache, target.id, 0);
     }
-    _container.read(mediaDetailCacheProvider).set(target.id, nextMedia);
+    cache.set(target.id, nextMedia);
 
     setState(() {
       _statusValue = value;
@@ -2602,7 +2601,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
     try {
       await ref.read(apiClientProvider).updateStatus(target.id, value);
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       showToast(
         ref,
         ToastOptions(
@@ -2622,6 +2621,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
                 dropReason: nextMedia.dropReason,
                 dropNotes: nextMedia.dropNotes,
                 onSaved: (reason, notes) {
+                  if (!isCurrentServerData) return;
                   final updated = _media!.copyWithFields(
                     dropReason: reason,
                     dropNotes: notes,
@@ -2637,15 +2637,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       }
       widget.onUpdate();
     } catch (error) {
-      _container.read(mediaDetailCacheProvider).set(target.id, target);
+      cache.set(target.id, target);
       if (progressBeforeReset != null) {
-        updateCachedDetailProgressRef(
-          _container,
-          target.id,
-          progressBeforeReset,
-        );
+        updateCachedDetailProgress(cache, target.id, progressBeforeReset);
       }
-      if (mounted) {
+      if (isCurrentServerData) {
         setState(() {
           _statusValue = previous;
           _media = target;
@@ -2666,7 +2662,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         );
       }
     } finally {
-      if (mounted) setState(() => _statusBusy = false);
+      if (isCurrentServerData) setState(() => _statusBusy = false);
     }
   }
 
@@ -2679,7 +2675,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     final optimistic = next == null
         ? _clearFields(target, const ['score'], const {})
         : target.copyWithFields(score: next);
-    _container.read(mediaDetailCacheProvider).set(target.id, optimistic);
+    final cache = _container.read(mediaDetailCacheProvider);
+    cache.set(target.id, optimistic);
 
     setState(() {
       _scoreValue = next;
@@ -2695,7 +2692,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
             target.id,
             UpdateMediaPayload(score: next, clearScore: next == null),
           );
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       showToast(
         ref,
         ToastOptions(
@@ -2705,8 +2702,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       );
       widget.onUpdate();
     } catch (error) {
-      _container.read(mediaDetailCacheProvider).set(target.id, target);
-      if (mounted) {
+      cache.set(target.id, target);
+      if (isCurrentServerData) {
         setState(() {
           _scoreValue = previous;
           _media = target;
@@ -2722,7 +2719,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         );
       }
     } finally {
-      if (mounted) setState(() => _ratingBusy = false);
+      if (isCurrentServerData) setState(() => _ratingBusy = false);
     }
   }
 
@@ -2766,7 +2763,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       'score',
       'detailedScoreJson',
     ], const {});
-    _container.read(mediaDetailCacheProvider).set(target.id, optimistic);
+    final cache = _container.read(mediaDetailCacheProvider);
+    cache.set(target.id, optimistic);
 
     setState(() {
       _scoreValue = null;
@@ -2786,7 +2784,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
               clearDetailedScore: true,
             ),
           );
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       showToast(
         ref,
         ToastOptions(
@@ -2796,8 +2794,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       );
       widget.onUpdate();
     } catch (error) {
-      _container.read(mediaDetailCacheProvider).set(target.id, target);
-      if (mounted) {
+      cache.set(target.id, target);
+      if (isCurrentServerData) {
         setState(() {
           _scoreValue = previousScore;
           _media = target;
@@ -2813,7 +2811,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         );
       }
     } finally {
-      if (mounted) setState(() => _ratingBusy = false);
+      if (isCurrentServerData) setState(() => _ratingBusy = false);
     }
   }
 
@@ -2830,7 +2828,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
             detailedScoreJson: detailedJson,
             score: newScore ?? target.score,
           );
-    _container.read(mediaDetailCacheProvider).set(target.id, optimistic);
+    final cache = _container.read(mediaDetailCacheProvider);
+    cache.set(target.id, optimistic);
 
     setState(() {
       if (newScore != null) _scoreValue = newScore;
@@ -2846,7 +2845,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         score: newScore,
       );
       await ref.read(apiClientProvider).updateMedia(target.id, payload);
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       showToast(
         ref,
         ToastOptions(
@@ -2860,8 +2859,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       );
       widget.onUpdate();
     } catch (error) {
-      _container.read(mediaDetailCacheProvider).set(target.id, target);
-      if (mounted) {
+      cache.set(target.id, target);
+      if (isCurrentServerData) {
         setState(() {
           _scoreValue = previousScore;
           _media = target;
@@ -2877,7 +2876,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         );
       }
     } finally {
-      if (mounted) setState(() => _ratingBusy = false);
+      if (isCurrentServerData) setState(() => _ratingBusy = false);
     }
   }
 
@@ -2924,7 +2923,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     try {
       await widget.onDelete(target.id);
     } catch (error) {
-      if (mounted) {
+      if (isCurrentServerData) {
         setState(() {
           _deleteError = error;
           _deleteBusy = false;
@@ -2980,9 +2979,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     try {
       await ref.read(apiClientProvider).setSeasonProgress(target.id, nextVal);
       // Refresh only after the write landed.
-      if (mounted) widget.onUpdate();
+      if (isCurrentServerData) widget.onUpdate();
     } catch (error) {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       setState(() {
         _episodeBusy = '';
         _media = owner?.copyWithFields(
@@ -3004,7 +3003,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _episodeBusy = '');
+      if (isCurrentServerData) setState(() => _episodeBusy = '');
     }
   }
 
@@ -3046,7 +3045,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       for (final s in _seasons)
         if (s.id == target.id) _seasonWithEpisode(s, nextVal) else s,
     ];
-    if (mounted) {
+    if (isCurrentServerData) {
       setState(() {
         _episodeBusy = target.id;
         _progressError = null;
@@ -3063,7 +3062,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
     try {
       await ref.read(apiClientProvider).setSeasonProgress(target.id, nextVal);
-      if (mounted) {
+      if (isCurrentServerData) {
         widget.onUpdate();
         showToast(
           ref,
@@ -3077,7 +3076,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         );
       }
     } catch (error) {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       setState(() {
         _episodeBusy = '';
         _media = owner?.copyWithFields(
@@ -3099,7 +3098,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _episodeBusy = '');
+      if (isCurrentServerData) setState(() => _episodeBusy = '');
     }
   }
 
@@ -3119,6 +3118,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       final updated = await ref
           .read(apiClientProvider)
           .refreshMetadata(target.id, fillMissing: fillMissing);
+      if (!isCurrentServerData) return;
       ref.read(jobsClientProvider.notifier).startActivePolling();
       setState(() {
         _media = updated;
@@ -3134,6 +3134,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         ),
       );
     } catch (error) {
+      if (!isCurrentServerData) return;
       setState(() => _refreshError = error);
       showToast(
         ref,
@@ -3144,7 +3145,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _refreshInFlight = false);
+      if (isCurrentServerData) setState(() => _refreshInFlight = false);
     }
   }
 
@@ -3171,6 +3172,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       final updated = await ref
           .read(apiClientProvider)
           .enrichMedia(target.id, source: source.isEmpty ? null : source);
+      if (!isCurrentServerData) return;
       setState(() {
         _media = updated;
         _syncFrom(updated);
@@ -3184,6 +3186,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         ),
       );
     } catch (error) {
+      if (!isCurrentServerData) return;
       showToast(
         ref,
         ToastOptions(
@@ -3193,7 +3196,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _fillMissingBusy = false);
+      if (isCurrentServerData) setState(() => _fillMissingBusy = false);
     }
   }
 
@@ -3252,7 +3255,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
           _clearFields(cached, ['watchedOn'], {'watchedOn': target.watchedOn}),
         );
       }
-      if (!mounted ||
+      if (!isCurrentServerData ||
           _media?.id != target.id ||
           _media?.watchedOn != optimistic.watchedOn) {
         return;
@@ -3313,7 +3316,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
           ),
         );
       }
-      if (!mounted ||
+      if (!isCurrentServerData ||
           _media?.id != target.id ||
           _media?.userPlatform != optimistic.userPlatform) {
         return;
@@ -3382,7 +3385,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
           ),
         );
       }
-      if (mounted && _media?.id == media.id) {
+      if (isCurrentServerData && _media?.id == media.id) {
         setState(() {
           _media = _media!.copyWithFields(
             translatedSynopsis: translated,
@@ -3393,7 +3396,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         });
       }
     } catch (err) {
-      if (mounted) {
+      if (isCurrentServerData) {
         showToast(
           ref,
           ToastOptions(
@@ -3404,7 +3407,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         );
       }
     } finally {
-      if (mounted) setState(() => _translatingSynopsis = false);
+      if (isCurrentServerData) setState(() => _translatingSynopsis = false);
     }
   }
 
@@ -3466,7 +3469,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     final api = container.read(apiClientProvider);
     final detailCache = container.read(mediaDetailCacheProvider);
     bool isCurrent() =>
-        mounted &&
+        isCurrentServerData &&
         widget.mediaId == id &&
         _media?.id == id &&
         ref.read(apiClientProvider) == api;
@@ -3509,7 +3512,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       );
     } finally {
       _syncingAchievementIds.remove(id);
-      if (mounted && widget.mediaId == id) setState(() {});
+      if (isCurrentServerData && widget.mediaId == id) setState(() {});
     }
   }
 
@@ -3544,7 +3547,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
           ),
         );
       }
-      if (!mounted || _media?.id != media.id) return;
+      if (!isCurrentServerData || _media?.id != media.id) return;
       setState(
         () => _media = _clearFields(
           _media!,
@@ -3561,7 +3564,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _achievementsBusy = false);
+      if (isCurrentServerData) setState(() => _achievementsBusy = false);
     }
   }
 
@@ -3572,7 +3575,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     try {
       ref.read(mediaDetailCacheProvider).invalidate(widget.mediaId);
       final loaded = await _refreshMediaDetail(_container, widget.mediaId);
-      if (loaded.id != widget.mediaId || !mounted) return;
+      if (loaded.id != widget.mediaId || !isCurrentServerData) return;
       setState(() {
         _media = loaded;
         _syncFrom(loaded);
@@ -4018,6 +4021,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
 
     // Refetch once per completed or failed job.
     ref.listen<JobsState>(jobsClientProvider, (previous, next) {
+      if (!isCurrentServerData) return;
       final mediaId = widget.mediaId;
       final job = ref.read(jobsClientProvider.notifier).jobFor(mediaId);
       if (job == null) {
@@ -4033,7 +4037,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
           unawaited(
             _refreshMediaDetail(_container, mediaId)
                 .then((loaded) {
-                  if (loaded.id != mediaId || !mounted) return;
+                  if (loaded.id != mediaId || !isCurrentServerData) return;
                   setState(() {
                     _media = loaded;
                     _syncFrom(loaded);
@@ -4061,7 +4065,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
         );
         unawaited(
           _refreshMediaDetail(_container, mediaId).then((loaded) {
-            if (loaded.id != mediaId || !mounted) return;
+            if (loaded.id != mediaId || !isCurrentServerData) return;
             setState(() {
               _media = loaded;
               _syncFrom(loaded);
@@ -4078,7 +4082,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
       unawaited(
         _refreshMediaDetail(_container, mediaId)
             .then((loaded) async {
-              if (loaded.id != mediaId || !mounted) return;
+              if (loaded.id != mediaId || !isCurrentServerData) return;
               setState(() {
                 _media = loaded;
                 _syncFrom(loaded);
@@ -4254,7 +4258,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView> {
     onGroupTitles: media.franchiseId == null && widget.onGroupCreated != null
         ? () async {
             final id = await showManualFranchiseDialog(context, media);
-            if (mounted && id != null) widget.onGroupCreated?.call(id);
+            if (isCurrentServerData && id != null) {
+              widget.onGroupCreated?.call(id);
+            }
           }
         : null,
     deleteBusy: _deleteBusy,
@@ -4600,6 +4606,7 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
           progressError: st._progressError,
           onStep: st._stepOverview,
           onCounterChange: (val) {
+            if (!st.isCurrentServerData) return;
             // Shows route through the per-season endpoint; the generic PUT
             // /progress rejects them.
             if (st._isSeriesOverview) {
@@ -4642,12 +4649,12 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
                 container.read(apiClientProvider) != originalApi) {
               return false;
             }
-            final current = st.mounted && st._media?.id == media.id
+            final current = st.isCurrentServerData && st._media?.id == media.id
                 ? st._media!
                 : detailCache.peek(media.id) ?? media;
             final updated = current.copyWithFields(notes: saved.notes ?? '');
             detailCache.set(media.id, updated);
-            if (st.mounted && st._media?.id == media.id) {
+            if (st.isCurrentServerData && st._media?.id == media.id) {
               st.setState(() => st._media = updated);
             }
             return true;
@@ -4663,12 +4670,12 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
           },
           onQuotesJsonChanged: (json) {
             if (container.read(apiClientProvider) != originalApi) return;
-            final current = st.mounted && st._media?.id == media.id
+            final current = st.isCurrentServerData && st._media?.id == media.id
                 ? st._media!
                 : detailCache.peek(media.id) ?? media;
             final updated = current.copyWithFields(quotesJson: json);
             detailCache.set(media.id, updated);
-            if (st.mounted && st._media?.id == media.id) {
+            if (st.isCurrentServerData && st._media?.id == media.id) {
               st.setState(() => st._media = updated);
             }
           },

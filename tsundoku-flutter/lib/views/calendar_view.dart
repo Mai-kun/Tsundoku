@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../features/calendar/calendar_schedule_cache.dart';
 import '../shared/api/api.dart';
+import '../shared/api/server_session.dart';
 import '../shared/i18n/index.dart';
 import '../shared/platform/platform.dart';
 import '../shared/theme/tsundoku_tokens.dart';
@@ -24,7 +25,7 @@ import '../shared/ui/tsundoku_scroll.dart';
 import '../shared/utils/swr_cache.dart';
 
 final _calendarDeadlinesSwrProvider =
-    Provider<SwrCache<List<BacklogDeadlineDto>>>((_) => SwrCache());
+    serverSwrCacheProvider<List<BacklogDeadlineDto>>();
 
 class CalendarView extends ConsumerStatefulWidget {
   final ValueChanged<String>? onOpenMedia;
@@ -46,7 +47,8 @@ class CalendarView extends ConsumerStatefulWidget {
   ConsumerState<CalendarView> createState() => _CalendarViewState();
 }
 
-class _CalendarViewState extends ConsumerState<CalendarView> {
+class _CalendarViewState extends ConsumerState<CalendarView>
+    with ServerDataState<CalendarView> {
   static const _cellModeKey = 'calendar_cell_mode';
   String _mode = 'feed'; // 'feed' | 'grid'
   String _cellMode = 'posters'; // 'posters' | 'icons'
@@ -81,7 +83,9 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
     _viewYear = now.year;
     _viewMonthIndex = now.month - 1;
 
-    ref.listenManual(calendarScheduleCacheProvider, (_, _) => _loadSchedule());
+    ref.listenManual(calendarScheduleCacheProvider, (_, _) {
+      if (isCurrentServerData) _loadSchedule(keepVisible: _schedule != null);
+    });
     _loadBacklogDeadlines();
     _loadSchedule();
     _restoreCellMode();
@@ -96,7 +100,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
   Future<void> _restoreCellMode() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_cellModeKey);
-    if (mounted && saved == 'icons') {
+    if (isCurrentServerData && saved == 'icons') {
       setState(() => _cellMode = 'icons');
     }
   }
@@ -122,12 +126,12 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
   Future<void> _loadBacklogDeadlines() async {
     final cache = ref.read(_calendarDeadlinesSwrProvider);
     final cached = cache.peek('deadlines');
-    if (cached != null && _backlogItems.isEmpty && mounted) {
+    if (cached != null && _backlogItems.isEmpty && isCurrentServerData) {
       setState(() => _backlogItems = cached);
     }
     try {
       final items = await ref.read(apiClientProvider).getBacklogDeadlines();
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       cache.set('deadlines', items);
       setState(() => _backlogItems = items);
     } catch (_) {}
@@ -161,7 +165,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
       final result = await ref
           .read(apiClientProvider)
           .getCalendar(from: from, to: to);
-      if (!mounted || _fetchRequestId != requestId) return;
+      if (!isCurrentServerData || _fetchRequestId != requestId) return;
       cache.set(cacheKey, result);
 
       setState(() {
@@ -171,7 +175,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
       });
       _autoSelectGridDay(result, _viewYear, _viewMonthIndex);
     } catch (err) {
-      if (!mounted || _fetchRequestId != requestId) return;
+      if (!isCurrentServerData || _fetchRequestId != requestId) return;
       setState(() {
         if (!keepVisible) _loadError = err;
         _isLoading = false;
@@ -267,7 +271,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
 
     try {
       await ref.read(apiClientProvider).triggerAutoRefresh(item.mediaId);
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       showToast(
         ref,
         ToastOptions(
@@ -277,7 +281,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
       );
       await _loadSchedule(keepVisible: true);
     } catch (error) {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       showToast(
         ref,
         ToastOptions(
@@ -287,7 +291,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
         ),
       );
     } finally {
-      if (mounted) {
+      if (isCurrentServerData) {
         setState(() {
           final next = Set<String>.from(_checkingIds)..remove(item.mediaId);
           _checkingIds = next;
@@ -303,13 +307,13 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
 
     try {
       final bytes = await ref.read(apiClientProvider).exportCalendarIcs();
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       await platformService.saveFile(
         suggestedName: 'tsundoku-releases.ics',
         bytes: bytes,
       );
     } catch (error) {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       showToast(
         ref,
         ToastOptions(
@@ -319,7 +323,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _isExportingIcs = false);
+      if (isCurrentServerData) setState(() => _isExportingIcs = false);
     }
   }
 

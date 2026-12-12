@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../entities/media/ui/placeholder404.dart';
 import '../../shared/api/api.dart';
+import '../../shared/api/server_session.dart';
 import '../../shared/api/franchise_counting.dart';
 import '../../shared/api/franchise_suggestions.dart';
 import '../../shared/api/franchises.dart';
@@ -34,11 +35,11 @@ import '../../shared/utils/url_media_parser.dart';
 import '../media-detail/external_detail_modal.dart';
 
 final _franchiseTargetTitleProvider = FutureProvider.autoDispose
-    .family<String?, String>((ref, id) async {
+    .family<String?, (String, int)>((ref, target) async {
       final api = ref.watch(apiClientProvider);
       ref.watch(franchiseRevisionProvider);
       try {
-        return (await api.getFranchiseDetails(id)).summary.title;
+        return (await api.getFranchiseDetails(target.$1)).summary.title;
       } catch (_) {
         return null;
       }
@@ -447,7 +448,8 @@ class BackgroundJobsModal extends ConsumerStatefulWidget {
       _BackgroundJobsModalState();
 }
 
-class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
+class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
+    with ServerDataState<BackgroundJobsModal> {
   final Map<String, ManualSearchData> _manualSearches = {};
   bool _dismissingAll = false;
   bool _resolvingAll = false;
@@ -483,12 +485,12 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       ref
           .read(apiClientProvider)
           .getSourcePriority()
           .then((p) {
-            if (mounted && p.isNotEmpty) {
+            if (isCurrentServerData && p.isNotEmpty) {
               setState(() => _sourcePriorities = p);
             }
           })
@@ -583,7 +585,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     // modal on an empty tab.
     if (jobs.modalTab == JobsModalTab.review && pendingCount == 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
+        if (!isCurrentServerData) return;
         if (ref.read(clarificationCountProvider) == 0 &&
             ref.read(jobsClientProvider).modalTab == JobsModalTab.review) {
           ref.read(jobsClientProvider.notifier).setModalTab(JobsModalTab.jobs);
@@ -604,7 +606,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
       final item = selectedItem;
       if (_autoSearchScheduled.add(item.id)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
+          if (!isCurrentServerData) return;
           setState(() {
             _manualSearches[item.id] = _emptySearch(item);
             _queryControllerFor(item.id, _manualSearches[item.id]!.query);
@@ -991,8 +993,11 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
               else
                 Consumer(
                   builder: (context, ref, _) {
+                    final revision = ref.watch(serverDataRevisionProvider);
                     final title = ref
-                        .watch(_franchiseTargetTitleProvider(targetId))
+                        .watch(
+                          _franchiseTargetTitleProvider((targetId, revision)),
+                        )
                         .value;
                     return Text(
                       title == null || title.isEmpty
@@ -1062,10 +1067,10 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
           .read(jobsClientProvider.notifier)
           .resolveFranchiseSuggestion(id, accept: accept);
     } catch (error) {
-      if (mounted) _errorToast(error);
+      if (isCurrentServerData) _errorToast(error);
     } finally {
       _submittingFranchiseSuggestions.remove(id);
-      if (mounted) setState(() {});
+      if (isCurrentServerData) setState(() {});
     }
   }
 
@@ -1865,7 +1870,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
                 viewLabel: t.backgroundJobs.candidateDetailsHint,
                 onPreview: openPreview,
                 onImgError: () {
-                  if (mounted) {
+                  if (isCurrentServerData) {
                     setState(() => _candidateImgErrors[candidateKey] = true);
                   }
                 },
@@ -2134,7 +2139,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
       );
     } finally {
       search.loading = false;
-      if (mounted) setState(() {});
+      if (isCurrentServerData) setState(() {});
     }
   }
 
@@ -2162,11 +2167,11 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
           title: candidate.title,
         );
       } catch (error) {
-        if (!mounted) return;
+        if (!isCurrentServerData) return;
         _errorToast(error);
       } finally {
         _resolvingCandidates.remove(candKey);
-        if (mounted) {
+        if (isCurrentServerData) {
           setState(() {});
           widget.onMediaChanged?.call();
         }
@@ -2182,14 +2187,15 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
   Future<void> _keep(PendingMatchItemDto item) async {
     try {
       await _api.dismissPendingMatch(item.id);
+      if (!isCurrentServerData) return;
       _advanceSelection(item.id);
       ref.read(jobsClientProvider.notifier).dropPendingMatch(item.id);
-      if (mounted) {
+      if (isCurrentServerData) {
         setState(() {});
         widget.onMediaChanged?.call();
       }
     } catch (error) {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       _errorToast(error);
     }
   }
@@ -2198,7 +2204,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
   /// normal library card.
   Future<void> _keepSeparate(PendingMatchItemDto item) async {
     await _keep(item);
-    if (!mounted) return;
+    if (!isCurrentServerData) return;
     showToast(
       ref,
       ToastOptions(
@@ -2218,8 +2224,8 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     setState(() {});
     try {
       await _api.mergeDuplicateSources(duplicate.existingMediaId, item.id);
+      if (!isCurrentServerData) return;
       ref.read(jobsClientProvider.notifier).dropPendingMatch(item.id);
-      if (!mounted) return;
       showToast(
         ref,
         ToastOptions(
@@ -2228,11 +2234,11 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
         ),
       );
     } catch (error) {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       _errorToast(error);
     } finally {
       _mergingDuplicates.remove(item.id);
-      if (mounted) {
+      if (isCurrentServerData) {
         setState(() {});
         widget.onMediaChanged?.call();
       }
@@ -2247,8 +2253,9 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     final t = _t;
     try {
       await _api.dismissAllPendingMatches();
+      if (!isCurrentServerData) return;
       ref.read(jobsClientProvider.notifier).clearPendingMatches();
-      if (count > 0 && mounted) {
+      if (count > 0 && isCurrentServerData) {
         showToast(
           ref,
           ToastOptions(
@@ -2259,11 +2266,11 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
       }
       widget.onMediaChanged?.call();
     } catch (error) {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       _errorToast(error);
     } finally {
       _dismissingAll = false;
-      if (mounted) setState(() {});
+      if (isCurrentServerData) setState(() {});
     }
   }
 
@@ -2274,7 +2281,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     final t = _t;
     try {
       final result = await _api.resolveAllPendingMatchesByPriority();
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       showToast(
         ref,
         ToastOptions(
@@ -2288,15 +2295,16 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
       // Weak rows stay in review on purpose: reread so they appear back in
       // the list.
       await ref.read(jobsClientProvider.notifier).refreshPendingMatches();
+      if (!isCurrentServerData) return;
       if (ref.read(clarificationCountProvider) == 0) {
         ref.read(jobsClientProvider.notifier).setModalTab(JobsModalTab.jobs);
       }
     } catch (error) {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       _errorToast(error);
     } finally {
       _resolvingAll = false;
-      if (mounted) {
+      if (isCurrentServerData) {
         setState(() {});
         widget.onMediaChanged?.call();
       }
@@ -2312,7 +2320,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
     unawaited(() async {
       try {
         await _api.deleteMedia(id);
-        if (!mounted) return;
+        if (!isCurrentServerData) return;
         showToast(
           ref,
           ToastOptions(
@@ -2321,10 +2329,10 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
           ),
         );
       } catch (error) {
-        if (!mounted) return;
+        if (!isCurrentServerData) return;
         _errorToast(error);
       } finally {
-        if (mounted) widget.onMediaChanged?.call();
+        if (isCurrentServerData) widget.onMediaChanged?.call();
       }
     }());
     setState(() {});
@@ -2333,7 +2341,9 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal> {
   /// 1–4 pick a candidate, S/Space skips, Delete removes — never while the
   /// user is typing.
   KeyEventResult _handleHotkey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (!isCurrentServerData || event is! KeyDownEvent) {
+      return KeyEventResult.ignored;
+    }
     final jobs = ref.read(jobsClientProvider);
     final hw = HardwareKeyboard.instance;
     if (jobs.modalTab != JobsModalTab.review ||

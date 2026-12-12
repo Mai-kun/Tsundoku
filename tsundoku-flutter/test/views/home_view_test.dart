@@ -83,7 +83,6 @@ void main() {
   }
 
   setUp(() {
-    homeCache.clear();
     SharedPreferences.setMockInitialValues(<String, Object>{});
     adapter = StubAdapter((options) {
       if (options.path != '/api/media') return jsonBody([]);
@@ -438,7 +437,7 @@ void main() {
         }),
       );
 
-      homeCache.invalidate(homeKey);
+      container.read(homeCacheProvider).invalidate(homeKey);
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,

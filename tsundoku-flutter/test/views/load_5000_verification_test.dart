@@ -477,7 +477,12 @@ void main() {
     );
     await tester.pump();
     await tester.pumpAndSettle();
-    expect(homeCache.peek(homeKey), hasLength(5000));
+    expect(
+      ProviderScope.containerOf(tester.element(find.byType(HomeView)))
+          .read(homeCacheProvider)
+          .peek(homeKey),
+      hasLength(5000),
+    );
     final initialMediaRequests = adapter.requestCounts['media:all'];
     expect(initialMediaRequests, 10);
     final initialHomeMs = appSw.elapsedMilliseconds;

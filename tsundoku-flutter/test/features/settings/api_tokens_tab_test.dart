@@ -9,6 +9,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/features/settings/tabs/api_tokens_tab.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/server_connections.dart';
+import 'package:tsundoku_flutter/shared/api/server_session.dart'
+    show serverSessionNavigatorKeyProvider;
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
@@ -74,6 +76,7 @@ class _CapturingAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
   Future<void>? tokenListGate;
   Future<void>? revokeGate;
+  Future<void>? policySaveGate;
   int get tokenListReads => requests
       .where(
         (r) => r.path.endsWith('/api/settings/api-tokens') && r.method == 'GET',
@@ -107,6 +110,7 @@ class _CapturingAdapter implements HttpClientAdapter {
 
     if (path.contains('/api/settings/auth-policy')) {
       if (options.method == 'PUT') {
+        await policySaveGate;
         final body = options.data is Map
             ? options.data as Map
             : jsonDecode(options.data.toString()) as Map;
@@ -543,7 +547,8 @@ void main() {
   testWidgets(
     'ApiTokensTab prevents self-lockout when enabling always without active profile token',
     (tester) async {
-      final adapter = _CapturingAdapter();
+      final policyWrite = Completer<void>();
+      final adapter = _CapturingAdapter()..policySaveGate = policyWrite.future;
       final storage = _InMemoryConnectionsStorage(
         const ServerConnectionsData(
           activeProfileId: 'local-auto',
@@ -563,8 +568,12 @@ void main() {
 
       final container = ProviderContainer(
         overrides: [
-          apiClientProvider.overrideWithValue(
-            TsundokuApi(Dio()..httpClientAdapter = adapter),
+          apiClientProvider.overrideWith(
+            (ref) => TsundokuApi(
+              Dio(BaseOptions(baseUrl: ref.watch(apiBaseUrlProvider)))
+                ..httpClientAdapter = adapter,
+              apiToken: ref.watch(apiTokenProvider),
+            ),
           ),
           serverConnectionsProvider.overrideWith(
             () => ServerConnectionsController(
@@ -583,9 +592,13 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: MaterialApp(
-            theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
-            home: const Scaffold(body: ApiTokensTab()),
+          child: Consumer(
+            builder: (_, ref, _) => MaterialApp(
+              key: ValueKey(ref.watch(serverSessionEpochProvider)),
+              navigatorKey: ref.watch(serverSessionNavigatorKeyProvider),
+              theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+              home: const Scaffold(body: ApiTokensTab()),
+            ),
           ),
         ),
       );
@@ -595,7 +608,20 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('В профиле нет API-токена'), findsOneWidget);
+      final oldNavigator = container.read(serverSessionNavigatorKeyProvider);
       await tester.tap(find.text('Создать токен и привязать к профилю'));
+      await tester.pumpAndSettle();
+
+      expect(oldNavigator.currentState, isNull);
+      expect(adapter.authRequirementMode, 'public_ip_only');
+      expect(find.text('tsu_new_secret1234567890abcdef'), findsNothing);
+      expect(
+        adapter.requests
+            .lastWhere((r) => r.method == 'PUT')
+            .headers['Authorization'],
+        'Bearer tsu_new_secret1234567890abcdef',
+      );
+      policyWrite.complete();
       await tester.pumpAndSettle();
 
       expect(adapter.authRequirementMode, 'always');

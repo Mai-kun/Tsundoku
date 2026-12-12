@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../entities/media/model/progress_rules.dart';
 import '../../entities/media/model/series_step.dart';
 import '../../shared/api/api.dart';
+import '../../shared/api/server_session.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/types/enums.dart';
 import '../../shared/types/models.dart';
@@ -32,11 +33,23 @@ class SeriesStepContext {
 
 class SeriesProgressController {
   final Ref _ref;
+  final int _serverRevision;
   ProviderContainer get ref => _ref.container;
   final Map<String, SeriesStepContext> _contexts = {};
   final Map<String, ProgressDebouncer> _debouncers = {};
 
-  SeriesProgressController(this._ref);
+  SeriesProgressController(this._ref, this._serverRevision);
+
+  bool get _isCurrent =>
+      _ref.mounted && _serverRevision == _ref.read(serverDataRevisionProvider);
+
+  void _dispose() {
+    for (final debouncer in _debouncers.values) {
+      debouncer.cancel().ignore();
+    }
+    _debouncers.clear();
+    _contexts.clear();
+  }
 
   ProgressDebouncer _getDebouncer(String id) => _debouncers.putIfAbsent(
     id,
@@ -45,7 +58,7 @@ class SeriesProgressController {
         send: (id, value) =>
             _writeTotal(ref.read(apiClientProvider), id, value),
         onCommitted: (id, value) {
-          if (!_ref.mounted) return;
+          if (!_isCurrent) return;
           resolveOptimisticProgress(ref, id, value);
           ref.read(mediaDetailCacheProvider).invalidate(id);
           if (_debouncers[id]?.hasPending ?? false) return;
@@ -53,7 +66,7 @@ class SeriesProgressController {
           _debouncers.remove(id);
         },
         onError: (id, failure) {
-          if (!_ref.mounted) return;
+          if (!_isCurrent) return;
           ref.read(mediaDetailCacheProvider).invalidate(id);
           if (_debouncers[id]?.hasPending ?? false) return;
           final context = _contexts.remove(id);
@@ -138,6 +151,7 @@ class SeriesProgressController {
     void Function(MediaItem item, MediaStatus status)? onStatusChange,
     void Function(int revertedTotal)? onReverted,
   }) {
+    if (!_isCurrent) return null;
     final existing = _contexts[item.id];
     final baseline = existing?.item ?? item;
     final current = baseline.totalEpisodesWatched ?? 0;
@@ -205,14 +219,16 @@ class SeriesProgressController {
     int? override,
     SeriesStepContext origin,
   ) async {
+    if (!_isCurrent) return;
     final pending = _contexts.remove(item.id);
     if (override == null && pending == null) {
       try {
         await api.updateStatus(item.id, status);
+        if (!_isCurrent) return;
         ref.read(mediaDetailCacheProvider).invalidate(item.id);
         origin.onCommitted?.call(item.id);
       } catch (error) {
-        _showFailure(error);
+        if (_isCurrent) _showFailure(error);
       }
       return;
     }
@@ -229,14 +245,22 @@ class SeriesProgressController {
     current.onStatusChange?.call(changed, status);
     try {
       await inFlight;
+      if (!_isCurrent) return;
       await _writeTotal(api, item.id, value, status: status);
-      current.onCommitted?.call(item.id);
+      if (_isCurrent) current.onCommitted?.call(item.id);
     } catch (error) {
-      _showFailure(error);
+      if (_isCurrent) _showFailure(error);
     }
   }
 }
 
-final seriesProgressControllerProvider = Provider<SeriesProgressController>(
-  SeriesProgressController.new,
-);
+final seriesProgressControllerProvider = Provider<SeriesProgressController>((
+  ref,
+) {
+  final controller = SeriesProgressController(
+    ref,
+    ref.watch(serverDataRevisionProvider),
+  );
+  ref.onDispose(controller._dispose);
+  return controller;
+});

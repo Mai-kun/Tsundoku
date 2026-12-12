@@ -6,14 +6,18 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/api/api.dart';
+import '../../shared/api/server_session.dart';
 import '../../shared/types/models.dart';
 import '../../shared/utils/prefetch_cache.dart';
 
 const Duration detailsTtl = Duration(minutes: 10);
 
-final externalDetailsCacheProvider = Provider<PrefetchCache<ExternalMedia>>(
-  (ref) => createPrefetchCache<ExternalMedia>(detailsTtl.inMilliseconds),
-);
+final externalDetailsCacheProvider = Provider<PrefetchCache<ExternalMedia>>((
+  ref,
+) {
+  ref.watch(serverDataRevisionProvider);
+  return createPrefetchCache<ExternalMedia>(detailsTtl.inMilliseconds);
+});
 
 /// Include the provider in the cache key so separate source records never share a response.
 String detailsKey(String type, ExternalMedia item) =>

@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/api.dart';
+import '../api/server_session.dart';
 import '../i18n/generated/legacy_shared.g.dart' as legacy;
 import '../i18n/index.dart' as app_i18n;
 import '../search/search_commands.dart';
@@ -432,6 +433,8 @@ class UiSettingsController extends Notifier<UiSettingsState> {
   Future<ReadingSettings>? _readingWrite;
   Timer? _syncTimer;
   Future<void>? _syncInFlight;
+  Future<void>? _mirrorWrite;
+  UiSettingsState? _deviceSettings;
 
   UiSettingsController([
     this._initialPrefs,
@@ -1090,9 +1093,26 @@ class UiSettingsController extends Notifier<UiSettingsState> {
         mangaChapterMinutes: reading.mangaChapterMinutes,
       );
     }
+    final device = _deviceSettings;
+    _deviceSettings = null;
     state = state.copyWith(
       searchAliases: defaultSearchAliases,
       autoExternalSearch: true,
+      quotesNotesSideBySide: false,
+      quotesNotesRatio: 0.5,
+      groupByType: device?.groupByType,
+      sortOption: device?.sortOption,
+      sortPriorities: device?.sortPriorities,
+      statusGroupOrder: device?.statusGroupOrder,
+      bookPageMinutes: device?.bookPageMinutes,
+      mangaChapterMinutes: device?.mangaChapterMinutes,
+      castSizeByCategory: device?.castSizeByCategory,
+      staffSizeByCategory: device?.staffSizeByCategory,
+      appIcon: device?.appIcon,
+      onCloseAction: device?.onCloseAction,
+      importPresets: device?.importPresets,
+      paceByKind: device?.paceByKind,
+      window: device?.window,
     );
     disposeWatchers();
     _unified = <String, dynamic>{};
@@ -1101,19 +1121,55 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     _unifiedLoad = null;
   }
 
-  Future<void> _mirrorUnified(String baseUrl) =>
-      _fileStore.write(composeLocalJsonc({..._unified, '_serverUrl': baseUrl}));
+  Future<void> _mirrorUnified(String baseUrl) {
+    final store = _fileStore;
+    if (store.path == null) return Future<void>.value();
+    final session = _unifiedSession;
+    final connection = ref.read(serverSessionProvider).connection;
+    final content = composeLocalJsonc({
+      ..._unified,
+      '_serverUrl': baseUrl,
+      '_profileId': ?connection?.profileId,
+      if (connection?.token != null) '_authenticated': true,
+    });
+    Future<void> persist() async {
+      if (!ref.mounted || session != _unifiedSession) return;
+      await store.write(content);
+    }
+
+    final previous = _mirrorWrite;
+    final write = previous == null
+        ? persist()
+        : previous.then((_) => persist());
+    final tail = write.then<void>((_) {}, onError: (Object _) {});
+    _mirrorWrite = tail;
+    return write.whenComplete(() {
+      if (identical(_mirrorWrite, tail)) _mirrorWrite = null;
+    });
+  }
 
   Future<void> _loadUnified(int session) async {
-    final baseUrl = ref.read(apiClientProvider).dio.options.baseUrl;
-    final server = await ref.read(apiClientProvider).getUnifiedSettings();
-    final localRaw = server == null ? await _fileStore.read() : null;
+    final api = ref.read(apiClientProvider);
+    final baseUrl = api.dio.options.baseUrl;
+    final connection = ref.read(serverSessionProvider).connection;
+    final server = await api.getUnifiedSettings();
+    // An authenticated mirror cannot be verified against a credential when
+    // the server is unavailable. Use device preferences until it responds.
+    final localRaw = server == null && connection?.token == null
+        ? await _fileStore.read()
+        : null;
     if (!ref.mounted || session != _unifiedSession) return;
     var local = localRaw == null ? null : _tryParseJsoncMap(localRaw);
     final source = local?.remove('_serverUrl');
-    if (source != baseUrl && (source != null || session != 0)) {
+    final profileId = local?.remove('_profileId');
+    final authenticated = local?.remove('_authenticated') == true;
+    if (authenticated ||
+        source != baseUrl && (source != null || session != 0) ||
+        profileId != connection?.profileId &&
+            (profileId != null || session != 0)) {
       local = null;
     }
+    _deviceSettings ??= state;
     _unified = _mergeInto(
       server ?? local ?? _defaultUnified(),
       _pendingUnifiedPatch,

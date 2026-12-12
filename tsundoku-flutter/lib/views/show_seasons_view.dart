@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../shared/api/api.dart';
+import '../shared/api/server_session.dart';
 import '../shared/i18n/index.dart';
 import '../shared/types/index.dart';
 import '../shared/theme/tsundoku_tokens.dart';
@@ -35,7 +36,8 @@ class ShowSeasonsView extends ConsumerStatefulWidget {
   ConsumerState<ShowSeasonsView> createState() => _ShowSeasonsViewState();
 }
 
-class _ShowSeasonsViewState extends ConsumerState<ShowSeasonsView> {
+class _ShowSeasonsViewState extends ConsumerState<ShowSeasonsView>
+    with ServerDataState<ShowSeasonsView> {
   TvShowDetail? _show;
   bool _loading = true;
   Object? _loadError;
@@ -71,15 +73,15 @@ class _ShowSeasonsViewState extends ConsumerState<ShowSeasonsView> {
         throw StateError('Media item is not a TV show');
       }
 
-      if (sequence == _requestSequence && mounted) {
+      if (sequence == _requestSequence && isCurrentServerData) {
         setState(() => _show = TvShowDetail(media));
       }
     } catch (error) {
-      if (sequence == _requestSequence && mounted) {
+      if (sequence == _requestSequence && isCurrentServerData) {
         setState(() => _loadError = error);
       }
     } finally {
-      if (sequence == _requestSequence && mounted) {
+      if (sequence == _requestSequence && isCurrentServerData) {
         setState(() => _loading = false);
       }
     }

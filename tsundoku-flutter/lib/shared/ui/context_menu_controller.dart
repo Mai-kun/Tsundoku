@@ -73,6 +73,10 @@ class ContextMenuController extends Notifier<ContextMenuState> {
     _appMenuItemsBuilder = builder;
   }
 
+  void clearAppMenuItemsBuilder(AppMenuItemsBuilder builder) {
+    if (_appMenuItemsBuilder == builder) _appMenuItemsBuilder = null;
+  }
+
   List<MenuItem> buildAppMenuItems() =>
       _appMenuItemsBuilder?.call() ?? const <MenuItem>[];
 

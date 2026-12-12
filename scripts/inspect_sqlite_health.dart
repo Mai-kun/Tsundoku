@@ -1,32 +1,13 @@
 // scripts/inspect_sqlite_health.dart
 //
-// Inspects SQLite database file health, WAL size, fragmentation, and page
+// Inspects SQLite database file health, WAL size, freelist ratio, and page
 // integrity. Uses the project's native sqlite3 via scripts/sqlite_ffi.dart
-// instead of the sqlite3 CLI. Databases under the user's Databases/ folder
-// are only ever opened read-only (no wal_checkpoint there).
+// against an explicit disposable fixture, using a read-only connection.
 
 import 'dart:convert';
 import 'dart:io';
+
 import 'sqlite_ffi.dart';
-
-String? findDatabasePath(String rootDir, String reportsDir, String? cliArg) {
-  if (cliArg != null && cliArg.isNotEmpty && File(cliArg).existsSync()) {
-    return File(cliArg).absolute.path;
-  }
-
-  final candidates = [
-    '$reportsDir/tracker.db',
-    '$rootDir/data/tracker.dev.db',
-    '$rootDir/data/tracker.db',
-    '$rootDir/MediaTracker.Server/verify-data/tracker.db',
-    '$rootDir/data-dev/tracker.db',
-  ];
-
-  for (final c in candidates) {
-    if (File(c).existsSync()) return c;
-  }
-  return null;
-}
 
 Object? _firstValue(List<Map<String, Object?>> rows) {
   if (rows.isEmpty) return null;
@@ -40,70 +21,56 @@ int _toInt(Object? value, [int fallback = 0]) {
   return fallback;
 }
 
-bool _isUnderDatabases(String dbPath) {
-  final normalized = dbPath.replaceAll('\\', '/');
-  final segments = normalized.split('/');
-  return segments.any((s) => s.toLowerCase() == 'databases');
-}
-
-Map<String, Object?> inspectSqliteHealth(String rootDir, String reportsDir,
-    {String? targetDb}) {
-  final dbPath = targetDb ?? findDatabasePath(rootDir, reportsDir, null);
-  if (dbPath == null || !File(dbPath).existsSync()) {
-    throw StateError('Database file not found at $dbPath');
+Map<String, Object?> inspectSqliteHealth(
+  String rootDir,
+  String reportsDir,
+  String dbPath,
+) {
+  bool protected(String path) => path
+      .split(RegExp(r'[/\\]'))
+      .any((part) => part.toLowerCase() == 'databases');
+  if (protected(File(dbPath).absolute.path) ||
+      protected(File(dbPath).resolveSymbolicLinksSync())) {
+    throw ArgumentError('Use an isolated SQLite fixture');
   }
-
   final stat = File(dbPath).statSync();
   final dbSizeKb = _round2(stat.size / 1024);
 
   final walPath = '$dbPath-wal';
-  final walSizeKb =
-      File(walPath).existsSync() ? _round2(File(walPath).statSync().size / 1024) : 0;
+  final walSizeKb = File(walPath).existsSync()
+      ? _round2(File(walPath).statSync().size / 1024)
+      : 0;
 
   final shmPath = '$dbPath-shm';
-  final shmSizeKb =
-      File(shmPath).existsSync() ? _round2(File(shmPath).statSync().size / 1024) : 0;
+  final shmSizeKb = File(shmPath).existsSync()
+      ? _round2(File(shmPath).statSync().size / 1024)
+      : 0;
 
   // Read-only connection for all inspection PRAGMAs.
   final db = SqliteDb.open(dbPath, readOnly: true);
-  final pageCount = _toInt(_firstValue(db.query('PRAGMA page_count;')));
-  final pageSizeRaw = _toInt(_firstValue(db.query('PRAGMA page_size;')), 4096);
-  final pageSize = pageSizeRaw == 0 ? 4096 : pageSizeRaw;
-  final freelistCount = _toInt(_firstValue(db.query('PRAGMA freelist_count;')));
-  final integrityRaw = (_firstValue(db.query('PRAGMA integrity_check;')) ?? '')
-      .toString();
-  db.close();
-
-  // Passive WAL checkpoint needs a writable connection; skip it for the
-  // protected offline databases.
-  var checkpointRaw = '';
-  if (!_isUnderDatabases(dbPath)) {
-    try {
-      final rw = SqliteDb.open(dbPath);
-      final rows = rw.query('PRAGMA wal_checkpoint(PASSIVE);');
-      rw.close();
-      if (rows.isNotEmpty) {
-        checkpointRaw = rows.first.values
-            .map((v) => _toInt(v).toString())
-            .join('|');
-      }
-    } on SqliteException {
-      checkpointRaw = '';
-    }
-  } else {
-    checkpointRaw = '';
+  final int pageCount, pageSize, freelistCount;
+  final String integrityStatus;
+  try {
+    pageCount = _toInt(_firstValue(db.query('PRAGMA page_count;')));
+    pageSize = _toInt(_firstValue(db.query('PRAGMA page_size;')));
+    freelistCount = _toInt(_firstValue(db.query('PRAGMA freelist_count;')));
+    integrityStatus = db
+        .query('PRAGMA integrity_check;')
+        .map((row) => row.values.first)
+        .join('\n');
+  } finally {
+    db.close();
   }
 
-  final integrityStatus =
-      integrityRaw.toLowerCase().contains('ok') ? 'ok' : integrityRaw;
-
-  final fragmentationPercent =
-      pageCount > 0 ? _round2((freelistCount / pageCount) * 100) : 0.0;
-  final needsVacuum = fragmentationPercent > 15 || freelistCount > 100;
-  final status = needsVacuum ? 'WARN' : 'PASS';
-  final recommendation = needsVacuum
-      ? 'Фрагментация превышает порог. Рекомендуется выполнить PRAGMA vacuum; для сжатия базы.'
-      : 'База данных компактна и дефрагментирована. Оптимизация VACUUM не требуется.';
+  final freePagePercent = pageCount > 0
+      ? _round2((freelistCount / pageCount) * 100)
+      : 0.0;
+  final freelistAboveThreshold = freePagePercent > 15 || freelistCount > 100;
+  final status = integrityStatus != 'ok'
+      ? 'FAIL'
+      : freelistAboveThreshold
+      ? 'WARN'
+      : 'PASS';
 
   final report = <String, Object?>{
     'dbPath': File(dbPath).absolute.path
@@ -115,27 +82,29 @@ Map<String, Object?> inspectSqliteHealth(String rootDir, String reportsDir,
     'pageSize': pageSize,
     'pageCount': pageCount,
     'freelistCount': freelistCount,
-    'fragmentationPercent': fragmentationPercent,
+    'freePagePercent': freePagePercent,
     'integrityStatus': integrityStatus,
-    'walCheckpoint': checkpointRaw.isEmpty ? '0|0|0' : checkpointRaw,
-    'needsVacuum': needsVacuum,
+    'freelistAboveThreshold': freelistAboveThreshold,
     'status': status,
-    'recommendation': recommendation,
     'inspectedAt': DateTime.now().toUtc().toIso8601String(),
   };
 
   final outputPath = '$reportsDir/sqlite-health.json';
   File(outputPath).writeAsStringSync(
-      const JsonEncoder.withIndent('  ').convert(report),
-      encoding: utf8);
+    const JsonEncoder.withIndent('  ').convert(report),
+    encoding: utf8,
+  );
 
   stdout.writeln('\n🗄️  [SQLite Health] DB: ${report['dbPath']}');
   stdout.writeln(
-      '   Size: $dbSizeKb KB | WAL: $walSizeKb KB | Pages: $pageCount (Size: $pageSize B)');
+    '   Size: $dbSizeKb KiB | WAL: $walSizeKb KiB | Pages: $pageCount (Size: $pageSize B)',
+  );
   stdout.writeln(
-      '   Freelist Pages: $freelistCount | Fragmentation: $fragmentationPercent%');
+    '   Freelist Pages: $freelistCount | Free pages: $freePagePercent%',
+  );
   stdout.writeln(
-      '   Integrity: $integrityStatus | Needs VACUUM: $needsVacuum ($status)');
+    '   Integrity: $integrityStatus | High freelist: $freelistAboveThreshold ($status)',
+  );
 
   return report;
 }
@@ -152,9 +121,10 @@ Future<void> main(List<String> args) async {
   Directory(reportsDir).createSync(recursive: true);
 
   try {
-    final targetDb =
-        args.isNotEmpty && File(args[0]).existsSync() ? args[0] : null;
-    inspectSqliteHealth(rootDir, reportsDir, targetDb: targetDb);
+    if (args.length != 1)
+      throw ArgumentError('Pass the path to an isolated SQLite fixture');
+    final report = inspectSqliteHealth(rootDir, reportsDir, args.single);
+    if (report['status'] == 'FAIL') exitCode = 1;
   } catch (err) {
     stderr.writeln('❌ SQLite Health inspection failed: $err');
     exit(1);

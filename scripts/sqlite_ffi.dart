@@ -30,14 +30,48 @@ import 'dart:typed_data';
 // C API typedefs
 // ---------------------------------------------------------------------------
 
-typedef _OpenV2C = Int32 Function(Pointer<Uint8> filename, Pointer<Pointer<Void>> db, Int32 flags, Pointer<Uint8> vfs);
-typedef _OpenV2D = int Function(Pointer<Uint8> filename, Pointer<Pointer<Void>> db, int flags, Pointer<Uint8> vfs);
+typedef _OpenV2C = Int32 Function(
+  Pointer<Uint8> filename,
+  Pointer<Pointer<Void>> db,
+  Int32 flags,
+  Pointer<Uint8> vfs,
+);
+typedef _OpenV2D = int Function(
+  Pointer<Uint8> filename,
+  Pointer<Pointer<Void>> db,
+  int flags,
+  Pointer<Uint8> vfs,
+);
 typedef _CloseV2C = Int32 Function(Pointer<Void> db);
 typedef _CloseV2D = int Function(Pointer<Void> db);
-typedef _ExecC = Int32 Function(Pointer<Void> db, Pointer<Uint8> sql, Pointer<Void> callback, Pointer<Void> arg, Pointer<Pointer<Uint8>> errmsg);
-typedef _ExecD = int Function(Pointer<Void> db, Pointer<Uint8> sql, Pointer<Void> callback, Pointer<Void> arg, Pointer<Pointer<Uint8>> errmsg);
-typedef _PrepareV2C = Int32 Function(Pointer<Void> db, Pointer<Uint8> sql, Int32 nByte, Pointer<Pointer<Void>> stmt, Pointer<Pointer<Uint8>> tail);
-typedef _PrepareV2D = int Function(Pointer<Void> db, Pointer<Uint8> sql, int nByte, Pointer<Pointer<Void>> stmt, Pointer<Pointer<Uint8>> tail);
+typedef _ExecC = Int32 Function(
+  Pointer<Void> db,
+  Pointer<Uint8> sql,
+  Pointer<Void> callback,
+  Pointer<Void> arg,
+  Pointer<Pointer<Uint8>> errmsg,
+);
+typedef _ExecD = int Function(
+  Pointer<Void> db,
+  Pointer<Uint8> sql,
+  Pointer<Void> callback,
+  Pointer<Void> arg,
+  Pointer<Pointer<Uint8>> errmsg,
+);
+typedef _PrepareV2C = Int32 Function(
+  Pointer<Void> db,
+  Pointer<Uint8> sql,
+  Int32 nByte,
+  Pointer<Pointer<Void>> stmt,
+  Pointer<Pointer<Uint8>> tail,
+);
+typedef _PrepareV2D = int Function(
+  Pointer<Void> db,
+  Pointer<Uint8> sql,
+  int nByte,
+  Pointer<Pointer<Void>> stmt,
+  Pointer<Pointer<Uint8>> tail,
+);
 typedef _StepC = Int32 Function(Pointer<Void> stmt);
 typedef _StepD = int Function(Pointer<Void> stmt);
 typedef _FinalizeC = Int32 Function(Pointer<Void> stmt);
@@ -108,24 +142,46 @@ class _SqliteLib {
   final _FreeD free;
 
   _SqliteLib._(this.dylib)
-      : openV2 = dylib.lookupFunction<_OpenV2C, _OpenV2D>('sqlite3_open_v2'),
-        closeV2 = dylib.lookupFunction<_CloseV2C, _CloseV2D>('sqlite3_close_v2'),
-        exec = dylib.lookupFunction<_ExecC, _ExecD>('sqlite3_exec'),
-        prepareV2 = dylib.lookupFunction<_PrepareV2C, _PrepareV2D>('sqlite3_prepare_v2'),
-        step = dylib.lookupFunction<_StepC, _StepD>('sqlite3_step'),
-        finalize = dylib.lookupFunction<_FinalizeC, _FinalizeD>('sqlite3_finalize'),
-        reset = dylib.lookupFunction<_ResetC, _ResetD>('sqlite3_reset'),
-        errmsg = dylib.lookupFunction<_ErrmsgC, _ErrmsgD>('sqlite3_errmsg'),
-        columnCount = dylib.lookupFunction<_ColumnCountC, _ColumnCountD>('sqlite3_column_count'),
-        columnName = dylib.lookupFunction<_ColumnNameC, _ColumnNameD>('sqlite3_column_name'),
-        columnType = dylib.lookupFunction<_ColumnTypeC, _ColumnTypeD>('sqlite3_column_type'),
-        columnInt64 = dylib.lookupFunction<_ColumnInt64C, _ColumnInt64D>('sqlite3_column_int64'),
-        columnDouble = dylib.lookupFunction<_ColumnDoubleC, _ColumnDoubleD>('sqlite3_column_double'),
-        columnText = dylib.lookupFunction<_ColumnTextC, _ColumnTextD>('sqlite3_column_text'),
-        columnBlob = dylib.lookupFunction<_ColumnBlobC, _ColumnBlobD>('sqlite3_column_blob'),
-        columnBytes = dylib.lookupFunction<_ColumnBytesC, _ColumnBytesD>('sqlite3_column_bytes'),
-        malloc64 = dylib.lookupFunction<_Malloc64C, _Malloc64D>('sqlite3_malloc64'),
-        free = dylib.lookupFunction<_FreeC, _FreeD>('sqlite3_free');
+    : openV2 = dylib.lookupFunction<_OpenV2C, _OpenV2D>('sqlite3_open_v2'),
+      closeV2 = dylib.lookupFunction<_CloseV2C, _CloseV2D>('sqlite3_close_v2'),
+      exec = dylib.lookupFunction<_ExecC, _ExecD>('sqlite3_exec'),
+      prepareV2 = dylib.lookupFunction<_PrepareV2C, _PrepareV2D>(
+        'sqlite3_prepare_v2',
+      ),
+      step = dylib.lookupFunction<_StepC, _StepD>('sqlite3_step'),
+      finalize = dylib.lookupFunction<_FinalizeC, _FinalizeD>(
+        'sqlite3_finalize',
+      ),
+      reset = dylib.lookupFunction<_ResetC, _ResetD>('sqlite3_reset'),
+      errmsg = dylib.lookupFunction<_ErrmsgC, _ErrmsgD>('sqlite3_errmsg'),
+      columnCount = dylib.lookupFunction<_ColumnCountC, _ColumnCountD>(
+        'sqlite3_column_count',
+      ),
+      columnName = dylib.lookupFunction<_ColumnNameC, _ColumnNameD>(
+        'sqlite3_column_name',
+      ),
+      columnType = dylib.lookupFunction<_ColumnTypeC, _ColumnTypeD>(
+        'sqlite3_column_type',
+      ),
+      columnInt64 = dylib.lookupFunction<_ColumnInt64C, _ColumnInt64D>(
+        'sqlite3_column_int64',
+      ),
+      columnDouble = dylib.lookupFunction<_ColumnDoubleC, _ColumnDoubleD>(
+        'sqlite3_column_double',
+      ),
+      columnText = dylib.lookupFunction<_ColumnTextC, _ColumnTextD>(
+        'sqlite3_column_text',
+      ),
+      columnBlob = dylib.lookupFunction<_ColumnBlobC, _ColumnBlobD>(
+        'sqlite3_column_blob',
+      ),
+      columnBytes = dylib.lookupFunction<_ColumnBytesC, _ColumnBytesD>(
+        'sqlite3_column_bytes',
+      ),
+      malloc64 = dylib.lookupFunction<_Malloc64C, _Malloc64D>(
+        'sqlite3_malloc64',
+      ),
+      free = dylib.lookupFunction<_FreeC, _FreeD>('sqlite3_free');
 
   static _SqliteLib? _instance;
 
@@ -135,8 +191,9 @@ class _SqliteLib {
     final path = findSqliteLibrary();
     if (path == null) {
       throw StateError(
-          'Native sqlite3 library not found. Set TSUNDOKU_SQLITE3_DLL to the full path of '
-          'e_sqlite3.dll (NuGet: sqlitepclraw.lib.e_sqlite3) or another sqlite3 shared library.');
+        'Native sqlite3 library not found. Set TSUNDOKU_SQLITE3_DLL to the full path of '
+        'e_sqlite3.dll (NuGet: sqlitepclraw.lib.e_sqlite3) or another sqlite3 shared library.',
+      );
     }
     final lib = _bind(DynamicLibrary.open(path));
     _instance = lib;
@@ -153,9 +210,12 @@ String? findSqliteLibrary() {
   final env = Platform.environment['TSUNDOKU_SQLITE3_DLL'];
   if (env != null && env.isNotEmpty) candidates.add(env);
 
-  final home = Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'];
+  final home =
+      Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'];
   if (home != null && home.isNotEmpty) {
-    final pkgRoot = Directory('$home/.nuget/packages/sqlitepclraw.lib.e_sqlite3');
+    final pkgRoot = Directory(
+      '$home/.nuget/packages/sqlitepclraw.lib.e_sqlite3',
+    );
     if (pkgRoot.existsSync()) {
       final versions = pkgRoot.listSync().whereType<Directory>().toList()
         ..sort((a, b) => _leafName(b).compareTo(_leafName(a))); // newest first
@@ -168,13 +228,19 @@ String? findSqliteLibrary() {
     // Flutter desktop build output (sqlite3_flutter_libs)
     final projectRoot = _projectRootGuess();
     if (projectRoot != null) {
-      candidates.add('$projectRoot/tsundoku-flutter/build/windows/x64/runner/Release/sqlite3.dll');
-      candidates.add('$projectRoot/tsundoku-flutter/build/windows/x64/runner/Debug/sqlite3.dll');
+      candidates.add(
+        '$projectRoot/tsundoku-flutter/build/windows/x64/runner/Release/sqlite3.dll',
+      );
+      candidates.add(
+        '$projectRoot/tsundoku-flutter/build/windows/x64/runner/Debug/sqlite3.dll',
+      );
     }
   }
 
   if (Platform.isWindows) {
-    candidates.add('${Platform.environment['SystemRoot'] ?? r'C:\Windows'}\\System32\\winsqlite3.dll');
+    candidates.add(
+      '${Platform.environment['SystemRoot'] ?? r'C:\Windows'}\\System32\\winsqlite3.dll',
+    );
   }
 
   for (final path in candidates) {
@@ -184,9 +250,10 @@ String? findSqliteLibrary() {
 
   // Linux/macOS: system sqlite through dlopen of the usual sonames.
   if (Platform.isLinux || Platform.isMacOS) {
-    for (final soname in Platform.isMacOS
-        ? ['libsqlite3.dylib', 'libsqlite3.0.dylib']
-        : ['libsqlite3.so.0', 'libsqlite3.so']) {
+    for (final soname
+        in Platform.isMacOS
+            ? ['libsqlite3.dylib', 'libsqlite3.0.dylib']
+            : ['libsqlite3.so.0', 'libsqlite3.so']) {
       try {
         DynamicLibrary.open(soname);
         return soname; // dlopen accepts plain sonames; reuse them for binding
@@ -328,7 +395,9 @@ class SqliteDb {
     lib.free(pathPtr.cast<Void>());
     if (rc != 0) {
       final opened = dbPtr.value;
-      final msg = opened == nullptr ? 'sqlite3_open_v2 failed (rc=$rc)' : _readCString(lib.errmsg(opened));
+      final msg = opened == nullptr
+          ? 'sqlite3_open_v2 failed (rc=$rc)'
+          : _readCString(lib.errmsg(opened));
       throw SqliteException('Cannot open "$path" (rc=$rc): $msg');
     }
     return SqliteDb._(lib, dbPtr.value);
@@ -340,7 +409,9 @@ class SqliteDb {
   void exec(String sql) {
     _checkOpen();
     final sqlPtr = _allocBytes(_lib, utf8.encode(sql));
-    final errPtr = _lib.malloc64(sizeOf<Pointer<Uint8>>()).cast<Pointer<Uint8>>();
+    final errPtr = _lib
+        .malloc64(sizeOf<Pointer<Uint8>>())
+        .cast<Pointer<Uint8>>();
     final rc = _lib.exec(_db, sqlPtr, nullptr, nullptr, errPtr);
     _lib.free(sqlPtr.cast<Void>());
     if (rc != 0) {
@@ -355,12 +426,18 @@ class SqliteDb {
   SqliteStmt prepare(String sql) {
     _checkOpen();
     final sqlPtr = _allocBytes(_lib, utf8.encode(sql));
-    final stmtPtr = _lib.malloc64(sizeOf<Pointer<Void>>()).cast<Pointer<Void>>();
-    final tailPtr = _lib.malloc64(sizeOf<Pointer<Uint8>>()).cast<Pointer<Uint8>>();
+    final stmtPtr = _lib
+        .malloc64(sizeOf<Pointer<Void>>())
+        .cast<Pointer<Void>>();
+    final tailPtr = _lib
+        .malloc64(sizeOf<Pointer<Uint8>>())
+        .cast<Pointer<Uint8>>();
     final rc = _lib.prepareV2(_db, sqlPtr, -1, stmtPtr, tailPtr);
     _lib.free(sqlPtr.cast<Void>());
     if (rc != 0 || stmtPtr.value == nullptr) {
-      throw SqliteException('Prepare failed (rc=$rc): $_errorMessage\nSQL: ${_clip(sql)}');
+      throw SqliteException(
+        'Prepare failed (rc=$rc): $_errorMessage\nSQL: ${_clip(sql)}',
+      );
     }
     return SqliteStmt._(_lib, _db, stmtPtr.value);
   }

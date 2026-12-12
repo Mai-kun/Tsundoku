@@ -18,8 +18,16 @@ public static class Program
 
         if (args.Length >= 3 && args[0] == "--seed-db")
         {
-            var count = int.Parse(args[1]);
-            var dbPath = args[2];
+            if (!int.TryParse(args[1], out var count) || count <= 0)
+            {
+                throw new ArgumentException("Fixture row count must be a positive integer.");
+            }
+            var dbPath = Path.GetFullPath(args[2]);
+            if (dbPath.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                .Contains("Databases", StringComparer.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException("Use an isolated fixture directory.");
+            }
             var coversPool = ParseCoversPool(args);
             await SeedDb(count, dbPath, coversPool);
             return;
@@ -37,8 +45,12 @@ public static class Program
     {
         for (var i = 0; i < args.Length - 1; i++)
         {
-            if (args[i] == "--covers-pool" && int.TryParse(args[i + 1], out var pool))
+            if (args[i] == "--covers-pool")
             {
+                if (!int.TryParse(args[i + 1], out var pool) || pool < 1)
+                {
+                    throw new ArgumentException("Cover pool size must be a positive integer.");
+                }
                 return pool;
             }
         }
@@ -47,10 +59,13 @@ public static class Program
 
     private static async Task SeedDb(int count, string dbPath, int coversPool)
     {
-        if (File.Exists(dbPath)) File.Delete(dbPath);
-
         var dataDir = Path.GetDirectoryName(Path.GetFullPath(dbPath)) ?? Environment.CurrentDirectory;
         var coversDir = Path.Combine(dataDir, "covers");
+        Directory.CreateDirectory(dataDir);
+        using (File.Open(dbPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        {
+            // Atomically refuse to replace an existing database.
+        }
 
         // 1. Procedural cover pool (generated once, reused by every seeded item).
         if (coversPool > 0 && (!Directory.Exists(coversDir) || !Directory.GetFiles(coversDir, "cover_*.webp").Any()))

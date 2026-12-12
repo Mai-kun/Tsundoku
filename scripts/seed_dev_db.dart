@@ -1,7 +1,6 @@
 /// Reproducible Dev-DB seeder for Tsundoku.
 ///
-/// Recreates a rich demonstration database (default: data-dev/tracker.db) with:
-/// - Local DB reuse if %LOCALAPPDATA%\Tsundoku\{data\,}tracker.db or dist\Tsundoku-Portable\data\tracker.db has items
+/// Creates a new demonstration database in a disposable directory with:
 /// - Full reference anime "Noragami" (covers + 2 alt covers, synopsis, alt titles, genres, studio bones,
 ///   creator & staff photos, main + supporting cast with character & seiyuu photos, 12 episodes with 2/12 progress,
 ///   4 gallery screenshots, related franchise entries, 6 recommendations, 4 external sources, notes, quotes)
@@ -29,7 +28,6 @@ import 'sqlite_ffi.dart';
 late final String root;
 late final String dataDir;
 late final num port;
-late final bool keep;
 late final int? targetCount;
 late final String baseUrl;
 late final String dbPath;
@@ -103,30 +101,6 @@ String _resolveP(String base, String value) {
   return _normalizeP(pJoin([base, value]));
 }
 
-String _dirnameP(String p) {
-  final idx = p.lastIndexOf(_pathSepRe);
-  if (idx < 0) return '.';
-  if (idx == 0) return p.startsWith('/') ? '/' : p.substring(0, 1);
-  return p.substring(0, idx);
-}
-
-String _basenameP(String p) {
-  final idx = p.lastIndexOf(_pathSepRe);
-  return idx < 0 ? p : p.substring(idx + 1);
-}
-
-void _copyDirectoryRecursive(String src, String dst) {
-  Directory(dst).createSync(recursive: true);
-  for (final entity in Directory(src).listSync(followLinks: true)) {
-    final target = pJoin([dst, _basenameP(entity.path)]);
-    if (entity is Directory) {
-      _copyDirectoryRecursive(entity.path, target);
-    } else if (entity is File) {
-      entity.copySync(target);
-    }
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Date helpers (JS Date semantics on UTC values).
 // ---------------------------------------------------------------------------
@@ -184,10 +158,10 @@ String upperUuid() {
   b[8] = (b[8] & 0x3f) | 0x80; // RFC 4122 variant
   final hex = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
   return '${hex.substring(0, 8)}-'
-      '${hex.substring(8, 12)}-'
-      '${hex.substring(12, 16)}-'
-      '${hex.substring(16, 20)}-'
-      '${hex.substring(20)}'
+          '${hex.substring(8, 12)}-'
+          '${hex.substring(12, 16)}-'
+          '${hex.substring(16, 20)}-'
+          '${hex.substring(20)}'
       .toUpperCase();
 }
 
@@ -211,8 +185,7 @@ List<dynamic>? asList(Object? v) => v is List ? v : null;
 Object? at(Object? container, String key) =>
     container is Map<String, dynamic> ? container[key] : null;
 
-List<dynamic>? lAt(Object? container, String key) =>
-    asList(at(container, key));
+List<dynamic>? lAt(Object? container, String key) => asList(at(container, key));
 
 String? sAt(Object? container, String key) {
   final v = at(container, key);
@@ -273,33 +246,31 @@ String sqlLit(Object? v) {
 // ---------------------------------------------------------------------------
 
 void printHelp() {
-  print('Usage: dart run scripts/seed_dev_db.dart [options]\n'
-      '\n'
-      'Options:\n'
-      '  --data-dir <path>  Target directory for tracker.db and data/media (default: data-dev)\n'
-      '  --port <port>      Temporary backend port during seeding (default: 5198)\n'
-      '  --keep             Preserve existing <data-dir> instead of recreating from scratch\n'
-      '  --100              Seed 100 total media items\n'
-      '  --200              Seed 200 total media items\n'
-      '  --300              Seed 300 total media items\n'
-      '  --500              Seed 500 total media items\n'
-      '  --count <n>        Seed <n> total media items\n'
-      '  -h, --help         Show this help message');
+  print(
+    'Usage: dart run scripts/seed_dev_db.dart [options]\n'
+    '\n'
+    'Options:\n'
+    '  --data-dir <path>  Target directory for tracker.db and data/media (default: new temporary directory)\n'
+    '  --port <port>      Temporary backend port during seeding (default: 5198)\n'
+    '  --100              Seed 100 total media items\n'
+    '  --200              Seed 200 total media items\n'
+    '  --300              Seed 300 total media items\n'
+    '  --500              Seed 500 total media items\n'
+    '  --count <n>        Seed <n> total media items\n'
+    '  -h, --help         Show this help message',
+  );
 }
 
 class _Args {
   String dataDir = '';
   num port = 5198;
-  bool keep = false;
   int? count;
   bool help = false;
 }
 
 _Args parseArgs(List<String> argv) {
   final parsed = _Args()
-    ..dataDir = pJoin([root, 'data-dev'])
     ..port = 5198
-    ..keep = false
     ..count = null
     ..help = false;
   for (var i = 0; i < argv.length; i++) {
@@ -318,11 +289,11 @@ _Args parseArgs(List<String> argv) {
     } else if (a.startsWith('--port=')) {
       final v = num.tryParse(a.substring('--port='.length));
       if (v != null && v != 0) parsed.port = v;
-    } else if (a == '--keep') {
-      parsed.keep = true;
     } else if (a == '--100' || a == '--200' || a == '--300' || a == '--500') {
       parsed.count = int.parse(a.substring(2));
-    } else if (a == '--count' && i + 1 < argv.length && argv[i + 1].isNotEmpty) {
+    } else if (a == '--count' &&
+        i + 1 < argv.length &&
+        argv[i + 1].isNotEmpty) {
       final v = int.tryParse(argv[++i]);
       if (v != null && v > 0) parsed.count = v;
     } else if (a.startsWith('--count=')) {
@@ -400,8 +371,13 @@ Future<Object?> fetchJson(
 }) async {
   List<int>? payload;
   if (body != null) payload = utf8.encode(jsonEncode(body));
-  final out = await _sendRequest(method, Uri.parse(url),
-      headers: headers, body: payload, timeout: timeout);
+  final out = await _sendRequest(
+    method,
+    Uri.parse(url),
+    headers: headers,
+    body: payload,
+    timeout: timeout,
+  );
   if (!out.ok) return null;
   final txt = utf8.decode(out.body);
   if (txt.isEmpty) return null;
@@ -409,13 +385,19 @@ Future<Object?> fetchJson(
 }
 
 /// apiJson equivalent: JSON in/out against the temporary backend.
-Future<Object?> apiJson(String endpoint, [String method = 'GET', Object? body]) async {
+Future<Object?> apiJson(
+  String endpoint, [
+  String method = 'GET',
+  Object? body,
+]) async {
   List<int>? payload;
   if (body != null) payload = utf8.encode(jsonEncode(body));
   final out = await _sendRequest(
     method,
     Uri.parse('$baseUrl$endpoint'),
-    headers: payload != null ? const {'Content-Type': 'application/json'} : const {},
+    headers: payload != null
+        ? const {'Content-Type': 'application/json'}
+        : const {},
     body: payload,
   );
   final txt = utf8.decode(out.body);
@@ -442,20 +424,30 @@ class _FormField {
   const _FormField(this.name, this.value);
 }
 
-Future<Object?> _postMultipart(String url, List<Object> parts, String errorLabel) async {
+Future<Object?> _postMultipart(
+  String url,
+  List<Object> parts,
+  String errorLabel,
+) async {
   final boundary = '----TsundokuSeeder${_randomHex(24)}';
   final bb = BytesBuilder(copy: false);
   for (final part in parts) {
     bb.add(utf8.encode('--$boundary\r\n'));
     if (part is _FormFile) {
-      bb.add(utf8.encode(
-          'Content-Disposition: form-data; name="${part.name}"; filename="${part.filename}"\r\n'));
+      bb.add(
+        utf8.encode(
+          'Content-Disposition: form-data; name="${part.name}"; filename="${part.filename}"\r\n',
+        ),
+      );
       bb.add(utf8.encode('Content-Type: image/jpeg\r\n\r\n'));
       bb.add(part.bytes);
       bb.add(utf8.encode('\r\n'));
     } else if (part is _FormField) {
-      bb.add(utf8.encode(
-          'Content-Disposition: form-data; name="${part.name}"\r\n\r\n'));
+      bb.add(
+        utf8.encode(
+          'Content-Disposition: form-data; name="${part.name}"\r\n\r\n',
+        ),
+      );
       bb.add(utf8.encode(part.value));
       bb.add(utf8.encode('\r\n'));
     }
@@ -463,9 +455,12 @@ Future<Object?> _postMultipart(String url, List<Object> parts, String errorLabel
   bb.add(utf8.encode('--$boundary--\r\n'));
   final payload = bb.takeBytes();
 
-  final out = await _sendRequest('POST', Uri.parse(url),
-      headers: {'Content-Type': 'multipart/form-data; boundary=$boundary'},
-      body: payload);
+  final out = await _sendRequest(
+    'POST',
+    Uri.parse(url),
+    headers: {'Content-Type': 'multipart/form-data; boundary=$boundary'},
+    body: payload,
+  );
   final txt = utf8.decode(out.body);
   if (!out.ok) {
     throw Exception('$errorLabel (${out.status}): $txt');
@@ -474,15 +469,28 @@ Future<Object?> _postMultipart(String url, List<Object> parts, String errorLabel
 }
 
 Future<Object?> uploadCoverByBytes(
-    String mediaId, Uint8List buf, String filename, String? source, bool setAsActive) async {
+  String mediaId,
+  Uint8List buf,
+  String filename,
+  String? source,
+  bool setAsActive,
+) async {
   final parts = <Object>[_FormFile('file', filename, buf)];
   if (_nonEmpty(source) != null) parts.add(_FormField('source', source!));
   if (setAsActive) parts.add(const _FormField('setAsActive', 'true'));
-  return _postMultipart('$baseUrl/api/media/$mediaId/covers', parts, 'Upload cover failed');
+  return _postMultipart(
+    '$baseUrl/api/media/$mediaId/covers',
+    parts,
+    'Upload cover failed',
+  );
 }
 
 Future<Object?> uploadGalleryByBytes(
-    String mediaId, Uint8List buf, String title, String filename) async {
+  String mediaId,
+  Uint8List buf,
+  String title,
+  String filename,
+) async {
   return _postMultipart('$baseUrl/api/media/$mediaId/gallery', [
     _FormFile('image', filename, buf),
     _FormField('title', title),
@@ -518,7 +526,11 @@ String? detectImageContentType(List<int>? buf) {
 }
 
 Future<_Downloaded?> getBufferOnce(
-    String url, Map<String, String> headers, int redirectsLeft, int timeoutMs) async {
+  String url,
+  Map<String, String> headers,
+  int redirectsLeft,
+  int timeoutMs,
+) async {
   final client = HttpClient();
   try {
     Uri parsed;
@@ -538,7 +550,12 @@ Future<_Downloaded?> getBufferOnce(
       if (_nonEmpty(location) != null && redirectsLeft > 0) {
         await _withTimeout(res.drain<void>(), timeout);
         final nextUrl = parsed.resolve(location!).toString();
-        return await getBufferOnce(nextUrl, headers, redirectsLeft - 1, timeoutMs);
+        return await getBufferOnce(
+          nextUrl,
+          headers,
+          redirectsLeft - 1,
+          timeoutMs,
+        );
       }
     }
     if (status < 200 || status >= 300) {
@@ -562,7 +579,10 @@ Future<_Downloaded?> getBufferOnce(
 }
 
 Future<_Downloaded?> getBufferViaCurl(
-    String url, Map<String, String> headers, [int timeoutSec = 6]) async {
+  String url,
+  Map<String, String> headers, [
+  int timeoutSec = 6,
+]) async {
   final curlBin = Platform.isWindows ? 'curl.exe' : 'curl';
   final args = <String>[
     '-fsSL',
@@ -581,7 +601,10 @@ Future<_Downloaded?> getBufferViaCurl(
 }
 
 Future<_Downloaded?> getBufferChunkedViaCurl(
-    String url, Map<String, String> headers, [int chunkSize = 14336]) async {
+  String url,
+  Map<String, String> headers, [
+  int chunkSize = 14336,
+]) async {
   final curlBin = Platform.isWindows ? 'curl.exe' : 'curl';
   final baseArgs = <String>[
     '-fsSL',
@@ -593,12 +616,17 @@ Future<_Downloaded?> getBufferChunkedViaCurl(
   for (final e in headers.entries) {
     baseArgs.addAll(['-H', '${e.key}: ${e.value}']);
   }
-  final head = await Process.run(curlBin, ['-I', ...baseArgs, url],
-      stdoutEncoding: utf8);
+  final head = await Process.run(curlBin, [
+    '-I',
+    ...baseArgs,
+    url,
+  ], stdoutEncoding: utf8);
   if (head.exitCode != 0) return null;
   final headOut = head.stdout as String;
-  final lenMatch =
-      RegExp(r'content-length:\s*(\d+)', caseSensitive: false).firstMatch(headOut);
+  final lenMatch = RegExp(
+    r'content-length:\s*(\d+)',
+    caseSensitive: false,
+  ).firstMatch(headOut);
   final total = lenMatch == null ? 0 : int.tryParse(lenMatch.group(1)!) ?? 0;
   if (total <= chunkSize) return null;
 
@@ -613,15 +641,12 @@ Future<_Downloaded?> getBufferChunkedViaCurl(
       for (var offset = 0; offset < 4 && i + offset < ranges.length; offset++)
         () async {
           final range = ranges[i + offset];
-          final pr = await Process.run(
-              curlBin,
-              [
-                ...baseArgs,
-                '-H',
-                'Range: bytes=${range[0]}-${range[1]}',
-                url,
-              ],
-              stdoutEncoding: null);
+          final pr = await Process.run(curlBin, [
+            ...baseArgs,
+            '-H',
+            'Range: bytes=${range[0]}-${range[1]}',
+            url,
+          ], stdoutEncoding: null);
           if (pr.exitCode != 0) {
             failed = true;
             return;
@@ -644,7 +669,10 @@ Future<_Downloaded?> getBufferChunkedViaCurl(
   return ct == null ? null : _Downloaded(concat, ct);
 }
 
-Future<_Downloaded?> downloadBuffer(String? url, [Map<String, String> headers = const {}]) async {
+Future<_Downloaded?> downloadBuffer(
+  String? url, [
+  Map<String, String> headers = const {},
+]) async {
   if (_nonEmpty(url) == null) return null;
   final target = url!;
   final preferChunked = target.contains('s4.anilist.co');
@@ -693,7 +721,12 @@ String extFromContentType(String ct, String fallbackUrl) {
   return '.jpg';
 }
 
-Future<String?> saveLocalAsset(String mediaId, String relDir, String baseName, String? url) async {
+Future<String?> saveLocalAsset(
+  String mediaId,
+  String relDir,
+  String baseName,
+  String? url,
+) async {
   final downloaded = await downloadBuffer(url);
   if (downloaded == null) return null;
   final ext = extFromContentType(downloaded.ct, url ?? '');
@@ -734,13 +767,15 @@ Future<Map<int, Map<String, dynamic>>> fetchAniListMedia(List<int> ids) async {
     final json = await fetchJson(
       'https://graphql.anilist.co',
       method: 'POST',
-      body: {'query': query, 'variables': {'ids': ids}},
+      body: {
+        'query': query,
+        'variables': {'ids': ids},
+      },
       headers: const {'Content-Type': 'application/json'},
       timeout: const Duration(milliseconds: 15000),
     );
     if (json == null) return {};
-    final media =
-        lAt(at(at(asMap(json), 'data'), 'Page'), 'media') ?? const [];
+    final media = lAt(at(at(asMap(json), 'data'), 'Page'), 'media') ?? const [];
     final map = <int, Map<String, dynamic>>{};
     for (final m in media) {
       final mm = asMap(m);
@@ -824,8 +859,9 @@ Future<Map<String, dynamic>?> fetchNoragamiAniListRich() async {
 Future<List<String>> fetchJikanPictures(int malId) async {
   try {
     final json = await fetchJson(
-        'https://api.jikan.moe/v4/anime/$malId/pictures',
-        timeout: const Duration(milliseconds: 12000));
+      'https://api.jikan.moe/v4/anime/$malId/pictures',
+      timeout: const Duration(milliseconds: 12000),
+    );
     if (json == null) return [];
     final urls = <String>[];
     for (final p in lAt(json, 'data') ?? const []) {
@@ -843,8 +879,9 @@ Future<List<String>> fetchJikanPictures(int malId) async {
 Future<List<dynamic>> fetchJikanEpisodes(int malId) async {
   try {
     final json = await fetchJson(
-        'https://api.jikan.moe/v4/anime/$malId/episodes',
-        timeout: const Duration(milliseconds: 12000));
+      'https://api.jikan.moe/v4/anime/$malId/episodes',
+      timeout: const Duration(milliseconds: 12000),
+    );
     if (json == null) return [];
     return lAt(json, 'data') ?? [];
   } catch (_) {
@@ -854,11 +891,17 @@ Future<List<dynamic>> fetchJikanEpisodes(int malId) async {
 
 Future<String?> fetchImdbPoster(String term) async {
   try {
-    final clean = term.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'), '').trim();
+    final clean = term
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9 ]'), '')
+        .trim();
     final slug = Uri.encodeComponent(clean);
     if (slug.isEmpty) return null;
     final url = 'https://v3.sg.media-imdb.com/suggestion/${slug[0]}/$slug.json';
-    final json = await fetchJson(url, timeout: const Duration(milliseconds: 12000));
+    final json = await fetchJson(
+      url,
+      timeout: const Duration(milliseconds: 12000),
+    );
     if (json == null) return null;
     for (final x in lAt(json, 'd') ?? const []) {
       final imageUrl = sAt(at(x, 'i'), 'imageUrl');
@@ -874,7 +917,10 @@ Future<String?> fetchItunesPoster(String term, String mediaType) async {
   try {
     final url =
         'https://itunes.apple.com/search?term=${Uri.encodeComponent(term)}&media=$mediaType&limit=3';
-    final json = await fetchJson(url, timeout: const Duration(milliseconds: 12000));
+    final json = await fetchJson(
+      url,
+      timeout: const Duration(milliseconds: 12000),
+    );
     if (json != null) {
       for (final r in lAt(json, 'results') ?? const []) {
         final artwork = sAt(r, 'artworkUrl100');
@@ -894,8 +940,9 @@ Future<Map<String, dynamic>?> fetchSteamAchievements(int appId) async {
   // achievements fallback gracefully if the Steam key isn't present.
   try {
     final json = await fetchJson(
-        'https://store.steampowered.com/api/appdetails?appids=$appId&l=russian',
-        timeout: const Duration(milliseconds: 12000));
+      'https://store.steampowered.com/api/appdetails?appids=$appId&l=russian',
+      timeout: const Duration(milliseconds: 12000),
+    );
     if (json == null) return null;
     return asMap(at(asMap(at(asMap(json), '$appId')), 'data'));
   } catch (_) {
@@ -907,83 +954,6 @@ Future<Map<String, dynamic>?> fetchSteamAchievements(int appId) async {
 // Local DB discovery & reuse (read-only access to user databases)
 // ---------------------------------------------------------------------------
 
-String? findExistingUserDb() {
-  final candidates = <String>[];
-  final localAppData = Platform.environment['LOCALAPPDATA'];
-  if (_nonEmpty(localAppData) != null) {
-    candidates.add(pJoin([localAppData!, 'Tsundoku', 'data', 'tracker.db']));
-    candidates.add(pJoin([localAppData, 'Tsundoku', 'tracker.db']));
-  }
-  final home = Platform.environment['HOME'];
-  if (_nonEmpty(home) != null) {
-    candidates.add(pJoin([home!, '.local', 'share', 'Tsundoku', 'tracker.db']));
-  }
-  candidates.add(pJoin([root, 'dist', 'Tsundoku-Portable', 'data', 'tracker.db']));
-
-  for (final cand in candidates) {
-    if (_normalizeP(cand) == _normalizeP(dbPath)) continue;
-    if (!File(cand).existsSync()) continue;
-    try {
-      final db = SqliteDb.open(cand, readOnly: true);
-      final rows = db.query('SELECT COUNT(*) AS cnt FROM MediaItems');
-      db.close();
-      final cnt = rows.isEmpty ? null : rows.first['cnt'];
-      if (cnt is num && cnt > 0) {
-        return cand;
-      }
-    } catch (_) {
-      // ignore invalid db
-    }
-  }
-  return null;
-}
-
-void importUserDbItems(String sourceDbPath, String targetDataDir) {
-  stdout.writeln('📦 Found existing local DB with items: $sourceDbPath');
-  final srcDb = SqliteDb.open(sourceDbPath, readOnly: true);
-  final srcParent = _dirnameP(sourceDbPath);
-  final srcMediaDir = pJoin([srcParent, 'media']);
-  final srcCoversDir = pJoin([srcParent, 'covers']);
-  final dstDb = SqliteDb.open(dbPath);
-
-  var copied = 0;
-  try {
-    final items = srcDb.query('SELECT * FROM MediaItems LIMIT 20');
-    for (final item in items) {
-      final exists = dstDb.query(
-          'SELECT 1 FROM MediaItems WHERE Lower(Title) = Lower(${sqlLit(item['Title'])})');
-      if (exists.isNotEmpty) continue;
-      final cols = item.keys.toList();
-      final colSql = cols.map((c) => '"$c"').join(',');
-      final valuesSql = cols.map((c) => sqlLit(item[c])).join(',');
-      dstDb.exec(
-          'INSERT OR IGNORE INTO MediaItems ($colSql) VALUES ($valuesSql)');
-
-      final mediaSub = pJoin([srcMediaDir, '${item['Id']}']);
-      if (Directory(mediaSub).existsSync()) {
-        _copyDirectoryRecursive(mediaSub, pJoin([targetDataDir, 'media', '${item['Id']}']));
-      }
-      final coverUrl = item['CoverUrl'];
-      if (coverUrl is String && coverUrl.startsWith('/covers/')) {
-        final coverFile = pJoin([srcCoversDir, _basenameP(coverUrl)]);
-        if (File(coverFile).existsSync()) {
-          Directory(pJoin([targetDataDir, 'covers'])).createSync(recursive: true);
-          File(coverFile).copySync(pJoin([targetDataDir, 'covers', _basenameP(coverUrl)]));
-        }
-      }
-      copied++;
-    }
-  } finally {
-    srcDb.close();
-    dstDb.close();
-  }
-  stdout.writeln('  ✓ Imported $copied existing titles from local DB');
-}
-
-// ---------------------------------------------------------------------------
-// Backend process management
-// ---------------------------------------------------------------------------
-
 class _ServerCommand {
   final String cmd;
   final List<String> args;
@@ -991,7 +961,12 @@ class _ServerCommand {
 }
 
 _ServerCommand resolveServerCommand() {
-  final portableExe = pJoin([root, 'dist', 'Tsundoku-Portable', 'Tsundoku.exe']);
+  final portableExe = pJoin([
+    root,
+    'dist',
+    'Tsundoku-Portable',
+    'Tsundoku.exe',
+  ]);
   final portableBin = pJoin([root, 'dist', 'Tsundoku-Portable', 'Tsundoku']);
   if (Platform.isWindows && File(portableExe).existsSync()) {
     return _ServerCommand(portableExe, const []);
@@ -999,12 +974,24 @@ _ServerCommand resolveServerCommand() {
   if (!Platform.isWindows && File(portableBin).existsSync()) {
     return _ServerCommand(portableBin, const []);
   }
-  final devDll = pJoin(
-      [root, 'MediaTracker.Server', 'bin', 'Release', 'net10.0', 'win-x64', 'Tsundoku.dll']);
+  final devDll = pJoin([
+    root,
+    'MediaTracker.Server',
+    'bin',
+    'Release',
+    'net10.0',
+    'win-x64',
+    'Tsundoku.dll',
+  ]);
   if (File(devDll).existsSync()) {
     return _ServerCommand('dotnet', [devDll]);
   }
-  return _ServerCommand('dotnet', ['run', '--project', pJoin([root, 'MediaTracker.Server']), '--']);
+  return _ServerCommand('dotnet', [
+    'run',
+    '--project',
+    pJoin([root, 'MediaTracker.Server']),
+    '--',
+  ]);
 }
 
 final Set<int> _stoppedServerPids = <int>{};
@@ -1012,8 +999,21 @@ final Set<int> _stoppedServerPids = <int>{};
 Future<Process> startServer(_ServerCommand srvCmd) async {
   final proc = await Process.start(
     srvCmd.cmd,
-    [...srvCmd.args, '--headless', '--data-dir', dataDir, '--port', '$port'],
+    [
+      ...srvCmd.args,
+      '--headless',
+      '--host',
+      '127.0.0.1',
+      '--data-dir',
+      dataDir,
+      '--port',
+      '$port',
+    ],
     workingDirectory: root,
+    environment: {
+      'DOTNET_RUNNING_IN_CONTAINER': 'false',
+      'ASPNETCORE_ENVIRONMENT': 'Production',
+    },
   );
   try {
     proc.stdin.close();
@@ -1041,9 +1041,7 @@ Future<void> waitForServer(String url, [int timeoutMs = 45000]) async {
         final req = await client.getUrl(Uri.parse('$url/api/media'));
         final res = await req.close();
         await res.drain<void>();
-        // No /health route on this server build: any status < 500 on /api/media
-        // (200..499, incl. 401/404) proves the HTTP stack is up and serving.
-        ok = res.statusCode < 500;
+        ok = res.statusCode == 200;
       } finally {
         client.close(force: true);
       }
@@ -1108,7 +1106,12 @@ class _CreatedMedia {
   final _MediaSpec? spec;
   final String? extExternalId;
   final String? extExternalSource;
-  _CreatedMedia(this.json, {this.spec, this.extExternalId, this.extExternalSource});
+  _CreatedMedia(
+    this.json, {
+    this.spec,
+    this.extExternalId,
+    this.extExternalSource,
+  });
 
   String get id => json['id']?.toString() ?? '';
 }
@@ -1139,36 +1142,18 @@ class _HistoryEvent {
 Future<void> runSeeding() async {
   stdout.writeln('🌱 Seeding Tsundoku Dev-DB in: $dataDir');
   final dataDirHandle = Directory(dataDir);
-  if (!keep && dataDirHandle.existsSync()) {
-    dataDirHandle.deleteSync(recursive: true);
-  }
   dataDirHandle.createSync(recursive: true);
-
-  final existingUserDb = findExistingUserDb();
 
   // 1. Start headless server once to initialize clean SQLite schema & handle image conversions
   final srvCmd = resolveServerCommand();
-  stdout.writeln('🚀 Starting temporary backend (${srvCmd.cmd}) on $baseUrl...');
+  stdout.writeln(
+    '🚀 Starting temporary backend (${srvCmd.cmd}) on $baseUrl...',
+  );
   final srv = await startServer(srvCmd);
 
   try {
     await waitForServer(baseUrl);
     stdout.writeln('  ✓ Backend schema initialized and ready.');
-
-    if (existingUserDb != null) {
-      await stopServer(srv);
-      importUserDbItems(existingUserDb, dataDir);
-      // Restart server
-      final srv2 = await startServer(srvCmd);
-      try {
-        await waitForServer(baseUrl);
-        await seedWithRunningServer(srv2);
-      } catch (_) {
-        await stopServer(srv2);
-        rethrow;
-      }
-      return;
-    }
 
     await seedWithRunningServer(srv);
   } catch (_) {
@@ -1191,7 +1176,12 @@ Future<void> seedWithRunningServer(Process srv) async {
     }
     final mediaDirectory = sAt(at(storageInfo, 'paths'), 'mediaDirectory');
     if (_nonEmpty(mediaDirectory) != null) {
-      mediaDir = mediaDirectory!;
+      final resolved = Directory(mediaDirectory!).absolute.path;
+      if (!_normalizeP(resolved)
+          .startsWith('${_normalizeP(dataDir)}${Platform.pathSeparator}')) {
+        throw StateError('Server media directory falls outside the fixture.');
+      }
+      mediaDir = resolved;
     }
     stdout.writeln('📁 Media assets directory: $mediaDir');
 
@@ -1199,7 +1189,8 @@ Future<void> seedWithRunningServer(Process srv) async {
     // 1. Fetch live metadata from AniList / Jikan / iTunes / Steam
     // -----------------------------------------------------------------------
     stdout.writeln(
-        '🌐 Fetching live metadata & covers from AniList / Jikan / OpenLibrary / Steam / iTunes...');
+      '🌐 Fetching live metadata & covers from AniList / Jikan / OpenLibrary / Steam / iTunes...',
+    );
     final results = await Future.wait<Object?>([
       fetchNoragamiAniListRich(),
       fetchJikanPictures(20507),
@@ -1246,8 +1237,7 @@ Future<void> seedWithRunningServer(Process srv) async {
           'https://graphql.anilist.co',
           method: 'POST',
           body: {
-            'query':
-                '{ Media(search: "Noragami", type: MANGA) { id title { romaji native } coverImage { extraLarge large } averageScore chapters volumes } }'
+            'query': '{ Media(search: "Noragami", type: MANGA) { id title { romaji native } coverImage { extraLarge large } averageScore chapters volumes } }',
           },
           headers: const {'Content-Type': 'application/json'},
         );
@@ -1315,10 +1305,10 @@ Future<void> seedWithRunningServer(Process srv) async {
       'episodeDurationMinutes': 24,
       'genres': 'action, adventure, comedy, supernatural',
       'tags': 'Боги, Ёкаи, Синки, Сёнэн, Токио, Клинки',
-      'description':
-          'Ято — безымянный бог без собственного храма, мечтающий однажды стать самым почитаемым божеством Японии. Чтобы накопить на святилище, он берётся за любые поручения всего за 5 иен. Случайная встреча со школьницей Хиёри Ики и непокорным духом Юкинэ навсегда меняет его судьбу.',
+      'description': 'Ято — безымянный бог без собственного храма, мечтающий однажды стать самым почитаемым божеством Японии. Чтобы накопить на святилище, он берётся за любые поручения всего за 5 иен. Случайная встреча со школьницей Хиёри Ики и непокорным духом Юкинэ навсегда меняет его судьбу.',
       'trailerVideoId':
-          _firstNonEmpty([sAt(at(noragamiAL, 'trailer'), 'id')]) ?? 'IQ3bQ3-d3kY',
+          _firstNonEmpty([sAt(at(noragamiAL, 'trailer'), 'id')]) ??
+          'IQ3bQ3-d3kY',
       'externalRating': 7.9,
       'externalRatingVotes': 248310,
       'externalRatingsJson': jsonEncode([
@@ -1351,10 +1341,12 @@ Future<void> seedWithRunningServer(Process srv) async {
       if (v != null) coverUrls.add(v);
     }
 
-    addCover(_firstNonEmpty([
-      sAt(at(noragamiAL, 'coverImage'), 'extraLarge'),
-      sAt(at(noragamiAL, 'coverImage'), 'large'),
-    ]));
+    addCover(
+      _firstNonEmpty([
+        sAt(at(noragamiAL, 'coverImage'), 'extraLarge'),
+        sAt(at(noragamiAL, 'coverImage'), 'large'),
+      ]),
+    );
     coverUrls.addAll(jikanPics.take(4));
     addCover(sAt(at(aniListExtra[21128], 'coverImage'), 'extraLarge'));
     addCover(sAt(at(noragamiMangaAL, 'coverImage'), 'extraLarge'));
@@ -1369,7 +1361,11 @@ Future<void> seedWithRunningServer(Process srv) async {
         noragamiId,
         dl.buf,
         'noragami_cover_$i.jpg',
-        i == 0 ? 'AniList' : i == 1 ? 'Shikimori' : 'AnimeLib',
+        i == 0
+            ? 'AniList'
+            : i == 1
+            ? 'Shikimori'
+            : 'AnimeLib',
         i == 0,
       );
       uploadedCovers++;
@@ -1422,7 +1418,9 @@ Future<void> seedWithRunningServer(Process srv) async {
       );
       uploadedGallery++;
     }
-    stdout.writeln('  ✓ Uploaded $uploadedGallery gallery screenshots for Noragami');
+    stdout.writeln(
+      '  ✓ Uploaded $uploadedGallery gallery screenshots for Noragami',
+    );
 
     // Download Cast (characters + seiyuu), Staff, Creator, Recommendations, Related locally into media/{noragami.id}/
     final castList = <Map<String, Object?>>[];
@@ -1434,7 +1432,11 @@ Future<void> seedWithRunningServer(Process srv) async {
       final vaList = lAt(edge, 'voiceActors');
       final va = (vaList != null && vaList.isNotEmpty) ? vaList[0] : null;
       final charImg = await saveLocalAsset(
-          noragamiId, 'cast', 'char_$i', sAt(at(at(edge, 'node'), 'image'), 'large'));
+        noragamiId,
+        'cast',
+        'char_$i',
+        sAt(at(at(edge, 'node'), 'image'), 'large'),
+      );
       String? vaImg;
       final vaImgUrl = sAt(at(va, 'image'), 'large');
       if (_nonEmpty(vaImgUrl) != null) {
@@ -1460,7 +1462,11 @@ Future<void> seedWithRunningServer(Process srv) async {
       final staffName = _nonEmpty(sAt(at(at(edge, 'node'), 'name'), 'full'));
       if (staffName == null) continue;
       final imgUrl = await saveLocalAsset(
-          noragamiId, 'staff', 'staff_$i', sAt(at(at(edge, 'node'), 'image'), 'large'));
+        noragamiId,
+        'staff',
+        'staff_$i',
+        sAt(at(at(edge, 'node'), 'image'), 'large'),
+      );
       staffList.add({
         'name': staffName,
         'role': _nonEmpty(sAt(edge, 'role')) ?? 'Creator',
@@ -1468,8 +1474,9 @@ Future<void> seedWithRunningServer(Process srv) async {
       });
     }
     // Ensure Adachitoka & Koutarou Tamura are in staffList
-    bool staffHas(String needle) => staffList
-        .any((s) => ((s['name'] as String?) ?? '').toLowerCase().contains(needle));
+    bool staffHas(String needle) => staffList.any(
+      (s) => ((s['name'] as String?) ?? '').toLowerCase().contains(needle),
+    );
     if (!staffHas('adachitoka')) {
       final firstImg = staffList.isEmpty ? null : staffList[0]['imageUrl'];
       staffList.insert(0, {
@@ -1497,12 +1504,17 @@ Future<void> seedWithRunningServer(Process srv) async {
 
     // Recommendations (6 items with local covers)
     final recList = <Map<String, Object?>>[];
-    final recNodes = lAt(at(noragamiAL, 'recommendations'), 'nodes') ?? const [];
+    final recNodes =
+        lAt(at(noragamiAL, 'recommendations'), 'nodes') ?? const [];
     for (var i = 0; i < recNodes.length; i++) {
       final r = asMap(at(recNodes[i], 'mediaRecommendation'));
       if (r == null) continue;
       final localCover = await saveLocalAsset(
-          noragamiId, 'recs', 'rec_$i', sAt(at(r, 'coverImage'), 'large'));
+        noragamiId,
+        'recs',
+        'rec_$i',
+        sAt(at(r, 'coverImage'), 'large'),
+      );
       final avg = at(r, 'averageScore');
       final title = _firstNonEmpty([
         sAt(at(r, 'title'), 'english'),
@@ -1525,7 +1537,11 @@ Future<void> seedWithRunningServer(Process srv) async {
       final node = asMap(at(edge, 'node'));
       if (node == null) continue;
       final localCover = await saveLocalAsset(
-          noragamiId, 'related', 'rel_$i', sAt(at(node, 'coverImage'), 'large'));
+        noragamiId,
+        'related',
+        'rel_$i',
+        sAt(at(node, 'coverImage'), 'large'),
+      );
       final nodeType = sAt(node, 'type');
       final nodeFormat = sAt(node, 'format');
       final year = iAt(at(node, 'startDate'), 'year');
@@ -1543,8 +1559,8 @@ Future<void> seedWithRunningServer(Process srv) async {
         'type': nodeType == 'MANGA'
             ? 'manga'
             : nodeFormat == 'MOVIE'
-                ? 'movie'
-                : 'tvshow',
+            ? 'movie'
+            : 'tvshow',
         'format': _nonEmpty(nodeFormat),
         'year': (year != null && year != 0) ? year : null,
         'rawRelationType': _nonEmpty(sAt(edge, 'relationType')) ?? 'SEQUEL',
@@ -1563,9 +1579,8 @@ Future<void> seedWithRunningServer(Process srv) async {
     final nmMangaIdStr = (nmMangaIdRaw != null && nmMangaIdRaw != 0)
         ? '$nmMangaIdRaw'
         : '59692';
-    final bg3Description = _firstNonEmpty([
-          sAt(bg3Steam, 'short_description'),
-        ]) ??
+    final bg3Description =
+        _firstNonEmpty([sAt(bg3Steam, 'short_description')]) ??
         'Партийная ролевая игра во вселенной Dungeons & Dragons от Larian Studios.';
 
     final specs = <_MediaSpec>[
@@ -1586,14 +1601,19 @@ Future<void> seedWithRunningServer(Process srv) async {
           'episodeDurationMinutes': 24,
           'genres': 'action, adventure, supernatural',
           'tags': 'Бисямонтэн, Эбису, Сиквел, Сёнэн',
-          'description':
-              'Второй сезон истории о боге без храма: прошлое Бисямонтэн и заговор на небесах Такамагахары.',
+          'description': 'Второй сезон истории о боге без храма: прошлое Бисямонтэн и заговор на небесах Такамагахары.',
           'externalId': '21128',
           'externalSource': 'anilist',
           'externalRating': 8.1,
           'franchiseOrder': 2,
           'seasons': [
-            {'seasonNumber': 1, 'title': 'Сезон 2', 'totalEpisodes': 13, 'currentEpisode': 0, 'status': 0},
+            {
+              'seasonNumber': 1,
+              'title': 'Сезон 2',
+              'totalEpisodes': 13,
+              'currentEpisode': 0,
+              'status': 0,
+            },
           ],
         },
         coverUrl: sAt(at(aniListExtra[21128], 'coverImage'), 'extraLarge'),
@@ -1617,8 +1637,7 @@ Future<void> seedWithRunningServer(Process srv) async {
           'episodeDurationMinutes': 24,
           'genres': 'adventure, drama, fantasy',
           'tags': 'Эльфы, Магия, Дорога, Меланхолия',
-          'description':
-              'Эльфийка Фрирен отправляется в новое путешествие к краю земли, чтобы переосмыслить годы, проведённые с отрядом героев.',
+          'description': 'Эльфийка Фрирен отправляется в новое путешествие к краю земли, чтобы переосмыслить годы, проведённые с отрядом героев.',
           'externalId': '154587',
           'externalSource': 'anilist',
           'externalRating': 9.1,
@@ -1637,8 +1656,8 @@ Future<void> seedWithRunningServer(Process srv) async {
                     'airDate': idx == 18
                         ? isoDate(addDays(now, -4))
                         : idx == 19
-                            ? isoDate(addDays(now, 3))
-                            : '2023-10-${_pad((idx % 28) + 1)}',
+                        ? isoDate(addDays(now, 3))
+                        : '2023-10-${_pad((idx % 28) + 1)}',
                   },
               ]),
             },
@@ -1666,7 +1685,13 @@ Future<void> seedWithRunningServer(Process srv) async {
           'externalSource': 'anilist',
           'externalRating': 9, // JS literal 9.0 stringifies as 9
           'seasons': [
-            {'seasonNumber': 1, 'title': 'Сезон 1', 'totalEpisodes': 64, 'currentEpisode': 64, 'status': 2},
+            {
+              'seasonNumber': 1,
+              'title': 'Сезон 1',
+              'totalEpisodes': 64,
+              'currentEpisode': 64,
+              'status': 2,
+            },
           ],
         },
         coverUrl: sAt(at(aniListExtra[5114], 'coverImage'), 'extraLarge'),
@@ -1688,8 +1713,7 @@ Future<void> seedWithRunningServer(Process srv) async {
           'releaseDate': '2016-08-26T00:00:00Z',
           'genres': 'drama, romance, supernatural',
           'tags': 'Комета, Обмен телами, Токио',
-          'description':
-              'История юноши из Токио и девушки из провинции, которые внезапно меняются телами во сне.',
+          'description': 'История юноши из Токио и девушки из провинции, которые внезапно меняются телами во сне.',
           'externalId': '21519',
           'externalSource': 'anilist',
           'externalRating': 8.6,
@@ -1717,7 +1741,13 @@ Future<void> seedWithRunningServer(Process srv) async {
           'externalSource': 'anilist',
           'externalRating': 8.4,
           'seasons': [
-            {'seasonNumber': 1, 'title': 'Сезон 1', 'totalEpisodes': 26, 'currentEpisode': 11, 'status': 4},
+            {
+              'seasonNumber': 1,
+              'title': 'Сезон 1',
+              'totalEpisodes': 26,
+              'currentEpisode': 11,
+              'status': 4,
+            },
           ],
         },
         coverUrl: sAt(at(aniListExtra[101922], 'coverImage'), 'extraLarge'),
@@ -1747,9 +1777,27 @@ Future<void> seedWithRunningServer(Process srv) async {
           'externalSource': 'tmdb',
           'externalRating': 9.5,
           'seasons': [
-            {'seasonNumber': 1, 'title': 'Сезон 1', 'totalEpisodes': 7, 'currentEpisode': 7, 'status': 2},
-            {'seasonNumber': 2, 'title': 'Сезон 2', 'totalEpisodes': 13, 'currentEpisode': 13, 'status': 2},
-            {'seasonNumber': 3, 'title': 'Сезон 3', 'totalEpisodes': 13, 'currentEpisode': 13, 'status': 2},
+            {
+              'seasonNumber': 1,
+              'title': 'Сезон 1',
+              'totalEpisodes': 7,
+              'currentEpisode': 7,
+              'status': 2,
+            },
+            {
+              'seasonNumber': 2,
+              'title': 'Сезон 2',
+              'totalEpisodes': 13,
+              'currentEpisode': 13,
+              'status': 2,
+            },
+            {
+              'seasonNumber': 3,
+              'title': 'Сезон 3',
+              'totalEpisodes': 13,
+              'currentEpisode': 13,
+              'status': 2,
+            },
           ],
         },
         coverUrl: bbPoster,
@@ -1772,13 +1820,18 @@ Future<void> seedWithRunningServer(Process srv) async {
           'episodeDurationMinutes': 50,
           'genres': 'sci_fi, thriller, drama',
           'tags': 'Офис, Память, Антиутопия, Тайна',
-          'description':
-              'Сотрудники корпорации Lumon проходят процедуру разделения рабочих и личных воспоминаний.',
+          'description': 'Сотрудники корпорации Lumon проходят процедуру разделения рабочих и личных воспоминаний.',
           'externalId': '95396',
           'externalSource': 'tmdb',
           'externalRating': 8.7,
           'seasons': [
-            {'seasonNumber': 1, 'title': 'Сезон 1', 'totalEpisodes': 9, 'currentEpisode': 9, 'status': 2},
+            {
+              'seasonNumber': 1,
+              'title': 'Сезон 1',
+              'totalEpisodes': 9,
+              'currentEpisode': 9,
+              'status': 2,
+            },
             {
               'seasonNumber': 2,
               'title': 'Сезон 2',
@@ -1793,8 +1846,8 @@ Future<void> seedWithRunningServer(Process srv) async {
                     'airDate': idx == 4
                         ? isoDate(addDays(now, -2))
                         : idx == 5
-                            ? isoDate(addDays(now, 5))
-                            : '2025-02-${_pad(idx + 10)}',
+                        ? isoDate(addDays(now, 5))
+                        : '2025-02-${_pad(idx + 10)}',
                   },
               ]),
             },
@@ -1822,7 +1875,13 @@ Future<void> seedWithRunningServer(Process srv) async {
           'externalSource': 'tmdb',
           'externalRating': 8.8,
           'seasons': [
-            {'seasonNumber': 1, 'title': 'Сезон 1', 'totalEpisodes': 9, 'currentEpisode': 5, 'status': 3},
+            {
+              'seasonNumber': 1,
+              'title': 'Сезон 1',
+              'totalEpisodes': 9,
+              'currentEpisode': 5,
+              'status': 3,
+            },
           ],
         },
         coverUrl: tlouPoster,
@@ -2002,37 +2061,37 @@ Future<void> seedWithRunningServer(Process srv) async {
           'externalId': '1086940',
           'externalSource': 'steam',
           'externalRating': 9.6,
-          'unlockedAchievements':
-              jsonEncode(['Descent from Avernus', 'Roleplayer', 'Plot Twist']),
+          'unlockedAchievements': jsonEncode([
+            'Descent from Avernus',
+            'Roleplayer',
+            'Plot Twist',
+          ]),
         },
-        coverUrl:
-            'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1086940/library_600x900_2x.jpg',
+        coverUrl: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1086940/library_600x900_2x.jpg',
         achievements: {
           'total': 54,
           'items': [
             {
               'name': 'Descent from Avernus',
-              'description': 'Take control of the nautiloid and escape the Hells.',
-              'iconUrl':
-                  'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1086940/header.jpg',
+              'description':
+                  'Take control of the nautiloid and escape the Hells.',
+              'iconUrl': 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1086940/header.jpg',
             },
             {
               'name': 'Roleplayer',
-              'description': 'Complete ten inspiration goals in a single playthrough.',
-              'iconUrl':
-                  'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1086940/header.jpg',
+              'description':
+                  'Complete ten inspiration goals in a single playthrough.',
+              'iconUrl': 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1086940/header.jpg',
             },
             {
               'name': 'Plot Twist',
               'description': 'Pull off a surprising betrayal.',
-              'iconUrl':
-                  'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1086940/header.jpg',
+              'iconUrl': 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1086940/header.jpg',
             },
             {
               'name': 'Critical Hit',
               'description': 'Finish the game in Tactician mode.',
-              'iconUrl':
-                  'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1086940/header.jpg',
+              'iconUrl': 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1086940/header.jpg',
             },
           ],
         },
@@ -2056,10 +2115,13 @@ Future<void> seedWithRunningServer(Process srv) async {
           'externalId': '1091500',
           'externalSource': 'steam',
           'externalRating': 8.6,
-          'unlockedAchievements': jsonEncode(['The Fool', 'The Star', 'Breathtaking']),
+          'unlockedAchievements': jsonEncode([
+            'The Fool',
+            'The Star',
+            'Breathtaking',
+          ]),
         },
-        coverUrl:
-            'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1091500/library_600x900_2x.jpg',
+        coverUrl: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1091500/library_600x900_2x.jpg',
         finishedMonthsAgo: 2,
         achievements: {
           'total': 57,
@@ -2067,21 +2129,18 @@ Future<void> seedWithRunningServer(Process srv) async {
             {
               'name': 'The Fool',
               'description': 'Become a mercenary.',
-              'iconUrl':
-                  'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1091500/header.jpg',
+              'iconUrl': 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1091500/header.jpg',
             },
             {
               'name': 'The Star',
               'description': 'Leave Night City with the Aldecaldos.',
-              'iconUrl':
-                  'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1091500/header.jpg',
+              'iconUrl': 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1091500/header.jpg',
             },
             {
               'name': 'Breathtaking',
               'description':
                   'Collect all items that once belonged to Johnny Silverhand.',
-              'iconUrl':
-                  'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1091500/header.jpg',
+              'iconUrl': 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1091500/header.jpg',
             },
           ],
         },
@@ -2106,8 +2165,7 @@ Future<void> seedWithRunningServer(Process srv) async {
           'externalSource': 'steam',
           'externalRating': 9.5,
         },
-        coverUrl:
-            'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/367520/library_600x900_2x.jpg',
+        coverUrl: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/367520/library_600x900_2x.jpg',
         finishedMonthsAgo: 0,
       ),
       _MediaSpec(
@@ -2130,8 +2188,7 @@ Future<void> seedWithRunningServer(Process srv) async {
           'externalSource': 'steam',
           'externalRating': 7.4,
         },
-        coverUrl:
-            'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1716740/library_600x900_2x.jpg',
+        coverUrl: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1716740/library_600x900_2x.jpg',
         dropReason: 'grind',
         dropNotes: 'Пустые процедурные планеты и бесконечные экраны загрузки.',
       ),
@@ -2178,7 +2235,8 @@ Future<void> seedWithRunningServer(Process srv) async {
           'releaseDate': '1866-01-01T00:00:00Z',
           'genres': 'classic, psychological, mystery',
           'tags': 'Петербург, Философия, Совесть',
-          'description': 'Классический роман о теории Раскольникова и муках совести.',
+          'description':
+              'Классический роман о теории Раскольникова и муках совести.',
           'externalId': 'OL16724722W',
           'externalSource': 'openlibrary',
           'externalRating': 8.8,
@@ -2247,41 +2305,68 @@ Future<void> seedWithRunningServer(Process srv) async {
       final created = asMap(await apiJson('/api/media', 'POST', cleanPayload))!;
       final extExternalId = spec.payload['externalId'] as String?;
       final extExternalSource = spec.payload['externalSource'] as String?;
-      createdMap[spec.key] = _CreatedMedia(created,
-          spec: spec, extExternalId: extExternalId, extExternalSource: extExternalSource);
+      createdMap[spec.key] = _CreatedMedia(
+        created,
+        spec: spec,
+        extExternalId: extExternalId,
+        extExternalSource: extExternalSource,
+      );
       final coverUrl = _nonEmpty(spec.coverUrl);
       if (coverUrl != null) {
         final dl = await downloadBuffer(coverUrl);
         if (dl != null) {
-          await uploadCoverByBytes(created['id']?.toString() ?? '', dl.buf, '${spec.key}.jpg',
-              _nonEmpty(extExternalSource) ?? 'local', true);
+          await uploadCoverByBytes(
+            created['id']?.toString() ?? '',
+            dl.buf,
+            '${spec.key}.jpg',
+            _nonEmpty(extExternalSource) ?? 'local',
+            true,
+          );
         }
       }
       stdout.writeln(
-          '  ✓ Created ${spec.payload['type']}: ${spec.payload['title']} (${created['id']})');
+        '  ✓ Created ${spec.payload['type']}: ${spec.payload['title']} (${created['id']})',
+      );
     }
 
     // -----------------------------------------------------------------------
     // 5. Create Lists (2 manual + 2 smart lists)
     // -----------------------------------------------------------------------
-    final list1 = asMap(await apiJson('/api/lists', 'POST', {
-      'name': 'Золотая коллекция',
-      'description': 'Лучшие произведения с высокими оценками и сильной атмосферой',
-      'icon': 'star',
-      'color': '#c08a3e',
-    }))!;
-    for (final k in ['noragami', 'frieren', 'fmab', 'interstellar', 'bg3', 'berserk']) {
-      await apiJson('/api/lists/${list1['id']}/items', 'POST', {'mediaId': createdMap[k]!.id});
+    final list1 = asMap(
+      await apiJson('/api/lists', 'POST', {
+        'name': 'Золотая коллекция',
+        'description':
+            'Лучшие произведения с высокими оценками и сильной атмосферой',
+        'icon': 'star',
+        'color': '#c08a3e',
+      }),
+    )!;
+    for (final k in [
+      'noragami',
+      'frieren',
+      'fmab',
+      'interstellar',
+      'bg3',
+      'berserk',
+    ]) {
+      await apiJson('/api/lists/${list1['id']}/items', 'POST', {
+        'mediaId': createdMap[k]!.id,
+      });
     }
 
-    final list2 = asMap(await apiJson('/api/lists', 'POST', {
-      'name': 'Марафон на выходные',
-      'description': 'Тайтлы в планах и активном прохождении на ближайший уикенд',
-      'icon': 'bookmark',
-      'color': '#4a72b8',
-    }))!;
+    final list2 = asMap(
+      await apiJson('/api/lists', 'POST', {
+        'name': 'Марафон на выходные',
+        'description':
+            'Тайтлы в планах и активном прохождении на ближайший уикенд',
+        'icon': 'bookmark',
+        'color': '#4a72b8',
+      }),
+    )!;
     for (final k in ['noragami2', 'severance', 'threebody', 'book1984']) {
-      await apiJson('/api/lists/${list2['id']}/items', 'POST', {'mediaId': createdMap[k]!.id});
+      await apiJson('/api/lists/${list2['id']}/items', 'POST', {
+        'mediaId': createdMap[k]!.id,
+      });
     }
 
     await apiJson('/api/lists', 'POST', {
@@ -2289,7 +2374,11 @@ Future<void> seedWithRunningServer(Process srv) async {
       'description': 'Умный список всех тайтлов с оценкой 9 и 10 баллов',
       'icon': 'sparkles',
       'color': '#473bb8',
-      'smartQueryJson': jsonEncode({'minScore': 9, 'sortBy': 'score', 'sortOrder': 'desc'}),
+      'smartQueryJson': jsonEncode({
+        'minScore': 9,
+        'sortBy': 'score',
+        'sortOrder': 'desc',
+      }),
     });
 
     await apiJson('/api/lists', 'POST', {
@@ -2362,7 +2451,9 @@ Future<void> seedWithRunningServer(Process srv) async {
     stdout.writeln("🔍 Warming up search cache for 'Noragami'...");
     for (final t in ['anime', 'manga']) {
       try {
-        final results = await apiJson('/api/external/search?query=Noragami&type=$t');
+        final results = await apiJson(
+          '/api/external/search?query=Noragami&type=$t',
+        );
         final searchResults = results is List ? results : const <dynamic>[];
         // Warm image-proxy cache for top covers so SearchModal opens instantly
         for (final r in searchResults.take(6)) {
@@ -2371,8 +2462,11 @@ Future<void> seedWithRunningServer(Process srv) async {
             try {
               final client = HttpClient();
               try {
-                final req = await client.getUrl(Uri.parse(
-                    '$baseUrl/api/external/image-proxy?url=${Uri.encodeComponent(coverUrl)}'));
+                final req = await client.getUrl(
+                  Uri.parse(
+                    '$baseUrl/api/external/image-proxy?url=${Uri.encodeComponent(coverUrl)}',
+                  ),
+                );
                 final res = await req.close();
                 await res.drain<void>();
               } finally {
@@ -2403,27 +2497,27 @@ Future<void> seedWithRunningServer(Process srv) async {
 
     // 8a. Franchise
     final franchiseCoverSrc = noragami['coverUrl'];
-    final franchiseCover =
-        franchiseCoverSrc is String ? franchiseCoverSrc.split('?')[0] : null;
+    final franchiseCover = franchiseCoverSrc is String
+        ? franchiseCoverSrc.split('?')[0]
+        : null;
     db.exec(
-        'INSERT OR REPLACE INTO Franchises (Id, Name, Description, CoverUrl) VALUES ('
-        '${sqlLit(franchiseId)}, ${sqlLit('Noragami (Бездомный бог)')}, '
-        '${sqlLit('Франшиза Адатитоки о боге Ято, Хиёри Ики и синки Юкинэ')}, '
-        '${sqlLit(_nonEmpty(franchiseCover))})');
+      'INSERT OR REPLACE INTO Franchises (Id, Name, Description, CoverUrl) VALUES ('
+      '${sqlLit(franchiseId)}, ${sqlLit('Noragami (Бездомный бог)')}, '
+      '${sqlLit('Франшиза Адатитоки о боге Ято, Хиёри Ики и синки Юкинэ')}, '
+      '${sqlLit(_nonEmpty(franchiseCover))})',
+    );
 
     // 8b. Update Noragami rich fields
     final quotesJson = jsonEncode([
       {
         'id': 'q1',
-        'text':
-            'Твоё желание услышано громко и чётко! Я — бог Ято, и за 5 иен исполню любую просьбу.',
+        'text': 'Твоё желание услышано громко и чётко! Я — бог Ято, и за 5 иен исполню любую просьбу.',
         'pageOrContext': 'Сезон 1, Эпизод 1',
         'createdAt': isoZ(addDays(now, -12)),
       },
       {
         'id': 'q2',
-        'text':
-            'Даже если у бога нет собственного храма, он всё равно остаётся богом, пока о нём помнит хотя бы один человек.',
+        'text': 'Даже если у бога нет собственного храма, он всё равно остаётся богом, пока о нём помнит хотя бы один человек.',
         'pageOrContext': 'Сезон 1, Эпизод 5',
         'createdAt': isoZ(addDays(now, -7)),
       },
@@ -2454,7 +2548,7 @@ Future<void> seedWithRunningServer(Process srv) async {
           'Персонал',
           'Связанное',
           'Рекомендации',
-          'Рейтинг'
+          'Рейтинг',
         ],
       },
       {
@@ -2514,26 +2608,44 @@ Future<void> seedWithRunningServer(Process srv) async {
     for (final fk in ['noragami2', 'noragami_manga']) {
       final fid = createdMap[fk]!.id.toUpperCase();
       db.exec(
-          'UPDATE MediaItems SET FranchiseId = ${sqlLit(franchiseId)} WHERE Id = ${sqlLit(fid)}');
+        'UPDATE MediaItems SET FranchiseId = ${sqlLit(franchiseId)} WHERE Id = ${sqlLit(fid)}',
+      );
     }
     // Set Noragami Aragoto ReleaseDate in Sqlite format so Calendar backlog-deadlines catches it!
-    db.exec('UPDATE MediaItems SET ReleaseDate = ${sqlLit(toSqliteDate(addDays(now, 9)))} '
-        'WHERE Id = ${sqlLit(createdMap['noragami2']!.id.toUpperCase())}');
+    db.exec(
+      'UPDATE MediaItems SET ReleaseDate = ${sqlLit(toSqliteDate(addDays(now, 9)))} '
+      'WHERE Id = ${sqlLit(createdMap['noragami2']!.id.toUpperCase())}',
+    );
     // Set 1984 ReleaseDate in Sqlite format for Calendar
-    db.exec('UPDATE MediaItems SET ReleaseDate = ${sqlLit(toSqliteDate(addDays(now, 14)))} '
-        'WHERE Id = ${sqlLit(createdMap['book1984']!.id.toUpperCase())}');
+    db.exec(
+      'UPDATE MediaItems SET ReleaseDate = ${sqlLit(toSqliteDate(addDays(now, 14)))} '
+      'WHERE Id = ${sqlLit(createdMap['book1984']!.id.toUpperCase())}',
+    );
     // Set NextAutoRefreshAt on current ongoing releases (Severance, Frieren, Noragami Manga)
-    db.exec('UPDATE MediaItems SET NextAutoRefreshAt = ${sqlLit(toSqliteDate(addDays(now, 6)))} '
-        'WHERE Id = ${sqlLit(createdMap['severance']!.id.toUpperCase())}');
-    db.exec('UPDATE MediaItems SET NextAutoRefreshAt = ${sqlLit(toSqliteDate(addDays(now, 8)))} '
-        'WHERE Id = ${sqlLit(createdMap['frieren']!.id.toUpperCase())}');
-    db.exec('UPDATE MediaItems SET NextAutoRefreshAt = ${sqlLit(toSqliteDate(addDays(now, 11)))} '
-        'WHERE Id = ${sqlLit(createdMap['noragami_manga']!.id.toUpperCase())}');
+    db.exec(
+      'UPDATE MediaItems SET NextAutoRefreshAt = ${sqlLit(toSqliteDate(addDays(now, 6)))} '
+      'WHERE Id = ${sqlLit(createdMap['severance']!.id.toUpperCase())}',
+    );
+    db.exec(
+      'UPDATE MediaItems SET NextAutoRefreshAt = ${sqlLit(toSqliteDate(addDays(now, 8)))} '
+      'WHERE Id = ${sqlLit(createdMap['frieren']!.id.toUpperCase())}',
+    );
+    db.exec(
+      'UPDATE MediaItems SET NextAutoRefreshAt = ${sqlLit(toSqliteDate(addDays(now, 11)))} '
+      'WHERE Id = ${sqlLit(createdMap['noragami_manga']!.id.toUpperCase())}',
+    );
 
     // Update season episode progress (POST /api/media initializes CurrentEpisode to 0)
-    void updateSeason(String tvShowId, int seasonNumber, int currentEpisode, int status) {
-      db.exec('UPDATE TvSeasons SET CurrentEpisode = $currentEpisode, Status = $status '
-          'WHERE TvShowId = ${sqlLit(tvShowId)} AND SeasonNumber = $seasonNumber');
+    void updateSeason(
+      String tvShowId,
+      int seasonNumber,
+      int currentEpisode,
+      int status,
+    ) {
+      db.exec(
+        'UPDATE TvSeasons SET CurrentEpisode = $currentEpisode, Status = $status '
+        'WHERE TvShowId = ${sqlLit(tvShowId)} AND SeasonNumber = $seasonNumber',
+      );
     }
 
     updateSeason(noragamiIdUpper, 1, 2, 1);
@@ -2548,12 +2660,18 @@ Future<void> seedWithRunningServer(Process srv) async {
     updateSeason(createdMap['tlou']!.id.toUpperCase(), 1, 5, 3);
 
     // Ensure manga progress is persisted
-    db.exec('UPDATE MediaItems SET CurrentChapter = 45, CurrentVolume = 12 WHERE Id = '
-        '${sqlLit(createdMap['noragami_manga']!.id.toUpperCase())}');
-    db.exec('UPDATE MediaItems SET CurrentChapter = 364, CurrentVolume = 41 WHERE Id = '
-        '${sqlLit(createdMap['berserk']!.id.toUpperCase())}');
-    db.exec('UPDATE MediaItems SET CurrentChapter = 97, CurrentVolume = 11 WHERE Id = '
-        '${sqlLit(createdMap['chainsaw']!.id.toUpperCase())}');
+    db.exec(
+      'UPDATE MediaItems SET CurrentChapter = 45, CurrentVolume = 12 WHERE Id = '
+      '${sqlLit(createdMap['noragami_manga']!.id.toUpperCase())}',
+    );
+    db.exec(
+      'UPDATE MediaItems SET CurrentChapter = 364, CurrentVolume = 41 WHERE Id = '
+      '${sqlLit(createdMap['berserk']!.id.toUpperCase())}',
+    );
+    db.exec(
+      'UPDATE MediaItems SET CurrentChapter = 97, CurrentVolume = 11 WHERE Id = '
+      '${sqlLit(createdMap['chainsaw']!.id.toUpperCase())}',
+    );
 
     // Update book CurrentPage, drop reasons, finished dates, and game achievements
     for (final entry in createdMap.entries) {
@@ -2563,68 +2681,247 @@ Future<void> seedWithRunningServer(Process srv) async {
       if (_nonEmpty(entry.value.extExternalId) != null ||
           _nonEmpty(entry.value.extExternalSource) != null) {
         db.exec(
-            'UPDATE MediaItems SET ExternalId = ${sqlLit(_nonEmpty(entry.value.extExternalId))}, '
-            'ExternalSource = ${sqlLit(_nonEmpty(entry.value.extExternalSource))} '
-            'WHERE Id = ${sqlLit(idUp)}');
+          'UPDATE MediaItems SET ExternalId = ${sqlLit(_nonEmpty(entry.value.extExternalId))}, '
+          'ExternalSource = ${sqlLit(_nonEmpty(entry.value.extExternalSource))} '
+          'WHERE Id = ${sqlLit(idUp)}',
+        );
       }
       if (spec.currentPage != null) {
-        db.exec('UPDATE MediaItems SET CurrentPage = ${spec.currentPage} WHERE Id = ${sqlLit(idUp)}');
+        db.exec(
+          'UPDATE MediaItems SET CurrentPage = ${spec.currentPage} WHERE Id = ${sqlLit(idUp)}',
+        );
       }
       if (_nonEmpty(spec.dropReason) != null) {
         db.exec(
-            'UPDATE MediaItems SET DropReason = ${sqlLit(spec.dropReason)}, '
-            'DropNotes = ${sqlLit(_nonEmpty(spec.dropNotes))} '
-            'WHERE Id = ${sqlLit(idUp)}');
+          'UPDATE MediaItems SET DropReason = ${sqlLit(spec.dropReason)}, '
+          'DropNotes = ${sqlLit(_nonEmpty(spec.dropNotes))} '
+          'WHERE Id = ${sqlLit(idUp)}',
+        );
       }
       if (spec.achievements != null) {
-        db.exec('UPDATE MediaItems SET AchievementsJson = ${sqlLit(jsonEncode(spec.achievements))} '
-            'WHERE Id = ${sqlLit(idUp)}');
+        db.exec(
+          'UPDATE MediaItems SET AchievementsJson = ${sqlLit(jsonEncode(spec.achievements))} '
+          'WHERE Id = ${sqlLit(idUp)}',
+        );
       }
       if (spec.finishedMonthsAgo != null) {
         final monthsAgo = spec.finishedMonthsAgo!;
-        final finDate = jsUtcDate(curYear, curMonth0 - monthsAgo, 10 + monthsAgo * 3);
+        final finDate = jsUtcDate(
+          curYear,
+          curMonth0 - monthsAgo,
+          10 + monthsAgo * 3,
+        );
         final startDate = addDays(finDate, -14);
         db.exec(
-            'UPDATE MediaItems SET StartedAt = ${sqlLit(toSqliteDate(startDate))}, '
-            'FinishedAt = ${sqlLit(toSqliteDate(finDate))}, '
-            'LastActivityAt = ${sqlLit(toSqliteDate(finDate))} '
-            'WHERE Id = ${sqlLit(idUp)}');
+          'UPDATE MediaItems SET StartedAt = ${sqlLit(toSqliteDate(startDate))}, '
+          'FinishedAt = ${sqlLit(toSqliteDate(finDate))}, '
+          'LastActivityAt = ${sqlLit(toSqliteDate(finDate))} '
+          'WHERE Id = ${sqlLit(idUp)}',
+        );
       }
     }
 
     // 8c. Populate rich History Events across multiple months with varied natural times of day
     db.exec('DELETE FROM Events');
     const historyEvents = [
-      _HistoryEvent(id: 'noragami', type: 3, oldVal: '1', newVal: '2', daysAgo: 0, hour: 21, minute: 35),
-      _HistoryEvent(id: 'bg3', type: 3, oldVal: '118', newVal: '125', daysAgo: 1, hour: 23, minute: 8),
-      _HistoryEvent(id: 'severance', type: 3, oldVal: '3', newVal: '4', daysAgo: 2, hour: 20, minute: 12),
-      _HistoryEvent(id: 'hollow', type: 1, oldVal: '1', newVal: '2', daysAgo: 3, hour: 18, minute: 45),
-      _HistoryEvent(id: 'hollow', type: 2, oldVal: '0', newVal: '10', daysAgo: 3, hour: 18, minute: 47),
-      _HistoryEvent(id: 'threebody', type: 3, oldVal: '165', newVal: '210', daysAgo: 5, hour: 14, minute: 20),
-      _HistoryEvent(id: 'noragami_manga', type: 3, oldVal: '38', newVal: '45', daysAgo: 7, hour: 19, minute: 15),
-      _HistoryEvent(id: 'noragami', type: 0, oldVal: null, newVal: 'Бездомный бог', daysAgo: 14, hour: 12, minute: 5),
-      _HistoryEvent(id: 'starfield', type: 1, oldVal: '1', newVal: '4', daysAgo: 19, hour: 22, minute: 18),
-      _HistoryEvent(id: 'fmab', type: 1, oldVal: '1', newVal: '2', daysAgo: 28, hour: 20, minute: 41),
-      _HistoryEvent(id: 'fmab', type: 2, oldVal: '0', newVal: '10', daysAgo: 28, hour: 20, minute: 43),
-      _HistoryEvent(id: 'dune', type: 1, oldVal: '1', newVal: '2', daysAgo: 35, hour: 16, minute: 52),
-      _HistoryEvent(id: 'dune', type: 2, oldVal: '0', newVal: '10', daysAgo: 35, hour: 16, minute: 54),
-      _HistoryEvent(id: 'interstellar', type: 1, oldVal: '0', newVal: '2', daysAgo: 42, hour: 23, minute: 19),
-      _HistoryEvent(id: 'yourname', type: 1, oldVal: '1', newVal: '2', daysAgo: 58, hour: 19, minute: 48),
-      _HistoryEvent(id: 'cp2077', type: 1, oldVal: '1', newVal: '2', daysAgo: 64, hour: 15, minute: 33),
-      _HistoryEvent(id: 'berserk', type: 1, oldVal: '1', newVal: '2', daysAgo: 72, hour: 21, minute: 7),
-      _HistoryEvent(id: 'breakingbad', type: 1, oldVal: '1', newVal: '2', daysAgo: 95, hour: 22, minute: 14),
-      _HistoryEvent(id: 'crime', type: 1, oldVal: '1', newVal: '2', daysAgo: 118, hour: 17, minute: 26),
-      _HistoryEvent(id: 'inception', type: 1, oldVal: '0', newVal: '2', daysAgo: 130, hour: 13, minute: 50),
+      _HistoryEvent(
+        id: 'noragami',
+        type: 3,
+        oldVal: '1',
+        newVal: '2',
+        daysAgo: 0,
+        hour: 21,
+        minute: 35,
+      ),
+      _HistoryEvent(
+        id: 'bg3',
+        type: 3,
+        oldVal: '118',
+        newVal: '125',
+        daysAgo: 1,
+        hour: 23,
+        minute: 8,
+      ),
+      _HistoryEvent(
+        id: 'severance',
+        type: 3,
+        oldVal: '3',
+        newVal: '4',
+        daysAgo: 2,
+        hour: 20,
+        minute: 12,
+      ),
+      _HistoryEvent(
+        id: 'hollow',
+        type: 1,
+        oldVal: '1',
+        newVal: '2',
+        daysAgo: 3,
+        hour: 18,
+        minute: 45,
+      ),
+      _HistoryEvent(
+        id: 'hollow',
+        type: 2,
+        oldVal: '0',
+        newVal: '10',
+        daysAgo: 3,
+        hour: 18,
+        minute: 47,
+      ),
+      _HistoryEvent(
+        id: 'threebody',
+        type: 3,
+        oldVal: '165',
+        newVal: '210',
+        daysAgo: 5,
+        hour: 14,
+        minute: 20,
+      ),
+      _HistoryEvent(
+        id: 'noragami_manga',
+        type: 3,
+        oldVal: '38',
+        newVal: '45',
+        daysAgo: 7,
+        hour: 19,
+        minute: 15,
+      ),
+      _HistoryEvent(
+        id: 'noragami',
+        type: 0,
+        oldVal: null,
+        newVal: 'Бездомный бог',
+        daysAgo: 14,
+        hour: 12,
+        minute: 5,
+      ),
+      _HistoryEvent(
+        id: 'starfield',
+        type: 1,
+        oldVal: '1',
+        newVal: '4',
+        daysAgo: 19,
+        hour: 22,
+        minute: 18,
+      ),
+      _HistoryEvent(
+        id: 'fmab',
+        type: 1,
+        oldVal: '1',
+        newVal: '2',
+        daysAgo: 28,
+        hour: 20,
+        minute: 41,
+      ),
+      _HistoryEvent(
+        id: 'fmab',
+        type: 2,
+        oldVal: '0',
+        newVal: '10',
+        daysAgo: 28,
+        hour: 20,
+        minute: 43,
+      ),
+      _HistoryEvent(
+        id: 'dune',
+        type: 1,
+        oldVal: '1',
+        newVal: '2',
+        daysAgo: 35,
+        hour: 16,
+        minute: 52,
+      ),
+      _HistoryEvent(
+        id: 'dune',
+        type: 2,
+        oldVal: '0',
+        newVal: '10',
+        daysAgo: 35,
+        hour: 16,
+        minute: 54,
+      ),
+      _HistoryEvent(
+        id: 'interstellar',
+        type: 1,
+        oldVal: '0',
+        newVal: '2',
+        daysAgo: 42,
+        hour: 23,
+        minute: 19,
+      ),
+      _HistoryEvent(
+        id: 'yourname',
+        type: 1,
+        oldVal: '1',
+        newVal: '2',
+        daysAgo: 58,
+        hour: 19,
+        minute: 48,
+      ),
+      _HistoryEvent(
+        id: 'cp2077',
+        type: 1,
+        oldVal: '1',
+        newVal: '2',
+        daysAgo: 64,
+        hour: 15,
+        minute: 33,
+      ),
+      _HistoryEvent(
+        id: 'berserk',
+        type: 1,
+        oldVal: '1',
+        newVal: '2',
+        daysAgo: 72,
+        hour: 21,
+        minute: 7,
+      ),
+      _HistoryEvent(
+        id: 'breakingbad',
+        type: 1,
+        oldVal: '1',
+        newVal: '2',
+        daysAgo: 95,
+        hour: 22,
+        minute: 14,
+      ),
+      _HistoryEvent(
+        id: 'crime',
+        type: 1,
+        oldVal: '1',
+        newVal: '2',
+        daysAgo: 118,
+        hour: 17,
+        minute: 26,
+      ),
+      _HistoryEvent(
+        id: 'inception',
+        type: 1,
+        oldVal: '0',
+        newVal: '2',
+        daysAgo: 130,
+        hour: 13,
+        minute: 50,
+      ),
     ];
     for (final ev in historyEvents) {
-      final evtDate = utcAt(addDays(now, -ev.daysAgo), ev.hour, ev.minute, (ev.minute * 7) % 60);
+      final evtDate = utcAt(
+        addDays(now, -ev.daysAgo),
+        ev.hour,
+        ev.minute,
+        (ev.minute * 7) % 60,
+      );
       db.exec(
-          'INSERT INTO Events (Id, MediaId, Type, OldValue, NewValue, CreatedAt) VALUES ('
-          '${sqlLit(upperUuid())}, ${sqlLit(createdMap[ev.id]!.id.toUpperCase())}, '
-          '${sqlLit(ev.type)}, ${sqlLit(ev.oldVal)}, ${sqlLit(ev.newVal)}, '
-          '${sqlLit(toSqliteDate(evtDate))})');
+        'INSERT INTO Events (Id, MediaId, Type, OldValue, NewValue, CreatedAt) VALUES ('
+        '${sqlLit(upperUuid())}, ${sqlLit(createdMap[ev.id]!.id.toUpperCase())}, '
+        '${sqlLit(ev.type)}, ${sqlLit(ev.oldVal)}, ${sqlLit(ev.newVal)}, '
+        '${sqlLit(toSqliteDate(evtDate))})',
+      );
     }
-    stdout.writeln('  ✓ Seeded ${historyEvents.length} history events across 4+ months');
+    stdout.writeln(
+      '  ✓ Seeded ${historyEvents.length} history events across 4+ months',
+    );
 
     // 8d. Seed NeedsReview records (SyncStatus = 3) for BackgroundJobsModal -> Review tab!
     final steinsGateAL = aniListExtra[9253];
@@ -2632,21 +2929,23 @@ Future<void> seedWithRunningServer(Process srv) async {
 
     final rev1Id = upperUuid();
     final rev1Cover = await saveLocalAsset(
-        rev1Id,
-        'pending',
-        'cand1',
-        _firstNonEmpty([
-          sAt(at(steinsGateAL, 'coverImage'), 'extraLarge'),
-          sAt(at(noragamiAL, 'coverImage'), 'extraLarge'),
-        ]));
+      rev1Id,
+      'pending',
+      'cand1',
+      _firstNonEmpty([
+        sAt(at(steinsGateAL, 'coverImage'), 'extraLarge'),
+        sAt(at(noragamiAL, 'coverImage'), 'extraLarge'),
+      ]),
+    );
     final rev1Cover2 = await saveLocalAsset(
-        rev1Id,
-        'pending',
-        'cand2',
-        _firstNonEmpty([
-          sAt(at(aniListExtra[154587], 'coverImage'), 'large'),
-          sAt(at(noragamiAL, 'coverImage'), 'large'),
-        ]));
+      rev1Id,
+      'pending',
+      'cand2',
+      _firstNonEmpty([
+        sAt(at(aniListExtra[154587], 'coverImage'), 'large'),
+        sAt(at(noragamiAL, 'coverImage'), 'large'),
+      ]),
+    );
     final rev1Candidates = [
       {
         'externalId': '9253',
@@ -2655,8 +2954,7 @@ Future<void> seedWithRunningServer(Process srv) async {
         'originalTitle': 'シュタインズ・ゲート',
         'romajiTitle': 'Steins;Gate',
         'coverUrl': rev1Cover,
-        'description':
-            'Самопровозглашённый безумный учёный Ринтаро Окабэ случайно изобретает способ отправлять сообщения в прошлое.',
+        'description': 'Самопровозглашённый безумный учёный Ринтаро Окабэ случайно изобретает способ отправлять сообщения в прошлое.',
         'releaseYear': 2011,
         'type': 'anime',
         'studio': 'White Fox',
@@ -2685,13 +2983,14 @@ Future<void> seedWithRunningServer(Process srv) async {
 
     final rev2Id = upperUuid();
     final rev2Cover = await saveLocalAsset(
-        rev2Id,
-        'pending',
-        'cand1',
-        _firstNonEmpty([
-          sAt(at(tokyoGhoulAL, 'coverImage'), 'extraLarge'),
-          sAt(at(aniListExtra[30002], 'coverImage'), 'large'),
-        ]));
+      rev2Id,
+      'pending',
+      'cand1',
+      _firstNonEmpty([
+        sAt(at(tokyoGhoulAL, 'coverImage'), 'extraLarge'),
+        sAt(at(aniListExtra[30002], 'coverImage'), 'large'),
+      ]),
+    );
     final rev2Candidates = [
       {
         'externalId': '85611',
@@ -2720,7 +3019,8 @@ Future<void> seedWithRunningServer(Process srv) async {
         'originalTitle': '東京喰種:re',
         'romajiTitle': 'Tokyo Ghoul:re',
         'coverUrl': rev2Cover,
-        'description': 'Продолжение истории спустя два года после событий оригинала.',
+        'description':
+            'Продолжение истории спустя два года после событий оригинала.',
         'releaseYear': 2014,
         'type': 'manga',
         'author': 'Sui Ishida',
@@ -2746,89 +3046,97 @@ Future<void> seedWithRunningServer(Process srv) async {
     };
 
     Future<void> insertReview(
-        String id,
-        String title,
-        int status,
-        String createdAt,
-        String updatedAt,
-        String mediaType,
-        Object? tvShowIsAnime,
-        Object? tvShowRomajiTitle,
-        Object? mangaRomajiTitle,
-        Object? mangaAuthor,
-        Object? releaseYear,
-        String importSource,
-        String pendingMatchesJson,
-        Object? totalChapters,
-        Object? currentChapter,
-        String? coverUrl) async {
-      db.exec('INSERT INTO MediaItems ('
-          'Id, Title, Status, SyncStatus, CreatedAt, UpdatedAt, AutoRefreshIntervalDays, '
-          'IsCustomEdited, MediaType, TvShow_IsAnime, TvShow_RomajiTitle, Manga_RomajiTitle, '
-          'Manga_Author, ReleaseYear, ImportSource, PendingMatchesJson, TotalChapters, '
-          'CurrentChapter, CoverUrl) VALUES ('
-          '${sqlLit(id)}, ${sqlLit(title)}, $status, 3, ${sqlLit(createdAt)}, ${sqlLit(updatedAt)}, '
-          '7, 0, ${sqlLit(mediaType)}, ${sqlLit(tvShowIsAnime)}, ${sqlLit(tvShowRomajiTitle)}, '
-          '${sqlLit(mangaRomajiTitle)}, ${sqlLit(mangaAuthor)}, ${sqlLit(releaseYear)}, '
-          '${sqlLit(importSource)}, ${sqlLit(pendingMatchesJson)}, ${sqlLit(totalChapters)}, '
-          '${sqlLit(currentChapter)}, ${sqlLit(coverUrl)})');
+      String id,
+      String title,
+      int status,
+      String createdAt,
+      String updatedAt,
+      String mediaType,
+      Object? tvShowIsAnime,
+      Object? tvShowRomajiTitle,
+      Object? mangaRomajiTitle,
+      Object? mangaAuthor,
+      Object? releaseYear,
+      String importSource,
+      String pendingMatchesJson,
+      Object? totalChapters,
+      Object? currentChapter,
+      String? coverUrl,
+    ) async {
+      db.exec(
+        'INSERT INTO MediaItems ('
+        'Id, Title, Status, SyncStatus, CreatedAt, UpdatedAt, AutoRefreshIntervalDays, '
+        'IsCustomEdited, MediaType, TvShow_IsAnime, TvShow_RomajiTitle, Manga_RomajiTitle, '
+        'Manga_Author, ReleaseYear, ImportSource, PendingMatchesJson, TotalChapters, '
+        'CurrentChapter, CoverUrl) VALUES ('
+        '${sqlLit(id)}, ${sqlLit(title)}, $status, 3, ${sqlLit(createdAt)}, ${sqlLit(updatedAt)}, '
+        '7, 0, ${sqlLit(mediaType)}, ${sqlLit(tvShowIsAnime)}, ${sqlLit(tvShowRomajiTitle)}, '
+        '${sqlLit(mangaRomajiTitle)}, ${sqlLit(mangaAuthor)}, ${sqlLit(releaseYear)}, '
+        '${sqlLit(importSource)}, ${sqlLit(pendingMatchesJson)}, ${sqlLit(totalChapters)}, '
+        '${sqlLit(currentChapter)}, ${sqlLit(coverUrl)})',
+      );
     }
 
     await insertReview(
-        rev1Id,
-        'Врата Штейна',
-        0,
-        toSqliteDate(addDays(now, -1)),
-        toSqliteDate(now),
-        'TvShow',
-        1,
-        'Steins;Gate',
-        null,
-        null,
-        2011,
-        'Shikimori',
-        jsonEncode(rev1Candidates),
-        null,
-        null,
-        rev1Cover);
+      rev1Id,
+      'Врата Штейна',
+      0,
+      toSqliteDate(addDays(now, -1)),
+      toSqliteDate(now),
+      'TvShow',
+      1,
+      'Steins;Gate',
+      null,
+      null,
+      2011,
+      'Shikimori',
+      jsonEncode(rev1Candidates),
+      null,
+      null,
+      rev1Cover,
+    );
 
     await insertReview(
-        rev2Id,
-        'Токийский гуль',
-        1,
-        toSqliteDate(addDays(now, -1)),
-        toSqliteDate(now),
-        'Manga',
-        null,
-        null,
-        'Tokyo Ghoul',
-        'Sui Ishida',
-        2014,
-        'MangaLib',
-        jsonEncode(rev2Candidates),
-        144,
-        36,
-        rev2Cover);
+      rev2Id,
+      'Токийский гуль',
+      1,
+      toSqliteDate(addDays(now, -1)),
+      toSqliteDate(now),
+      'Manga',
+      null,
+      null,
+      'Tokyo Ghoul',
+      'Sui Ishida',
+      2014,
+      'MangaLib',
+      jsonEncode(rev2Candidates),
+      144,
+      36,
+      rev2Cover,
+    );
 
     await insertReview(
-        rev3Id,
-        'Noragami (Импорт из списка)',
-        1,
-        toSqliteDate(now),
-        toSqliteDate(now),
-        'TvShow',
-        1,
-        'Noragami',
-        null,
-        null,
-        2014,
-        'Shikimori',
-        jsonEncode(dupConflict),
-        null,
-        null,
-        _nonEmpty(franchiseCover));
+      rev3Id,
+      'Noragami (Импорт из списка)',
+      1,
+      toSqliteDate(now),
+      toSqliteDate(now),
+      'TvShow',
+      1,
+      'Noragami',
+      null,
+      null,
+      2014,
+      'Shikimori',
+      jsonEncode(dupConflict),
+      null,
+      null,
+      _nonEmpty(franchiseCover),
+    );
 
-    stdout.writeln('  ✓ Seeded 3 NeedsReview entries (2 ambiguous + 1 duplicate conflict)');
+    stdout.writeln(
+      '  ✓ Seeded 3 NeedsReview entries (2 ambiguous + 1 duplicate conflict)',
+    );
 
     if (targetCount != null) {
       _seedBulkItems(db, now, targetCount!);
@@ -2846,12 +3154,15 @@ void _seedBulkItems(SqliteDb db, DateTime now, int targetTotal) {
   final currentCount = (countRows.first['cnt'] as num?)?.toInt() ?? 0;
   final toAdd = targetTotal - currentCount;
   if (toAdd <= 0) {
-    stdout.writeln('  ✓ Already has $currentCount items (target: $targetTotal)');
+    stdout.writeln(
+      '  ✓ Already has $currentCount items (target: $targetTotal)',
+    );
     return;
   }
 
   final coverRows = db.query(
-      'SELECT MediaType, TvShow_IsAnime, Movie_IsAnime, CoverUrl FROM MediaItems WHERE CoverUrl IS NOT NULL');
+    'SELECT MediaType, TvShow_IsAnime, Movie_IsAnime, CoverUrl FROM MediaItems WHERE CoverUrl IS NOT NULL',
+  );
   final coversByBucket = <String, List<String>>{};
   for (final r in coverRows) {
     final cover = _nonEmpty(r['CoverUrl']?.toString());
@@ -2869,59 +3180,184 @@ void _seedBulkItems(SqliteDb db, DateTime now, int targetTotal) {
   }
 
   const animeTitles = [
-    'Евангелион', 'Ковбой Бибоп', 'Атака титанов', 'Самурай Чамплу',
-    'Вайолет Эвергарден', 'Созданный в Бездне', 'Тетрадь смерти', 'Код Гиас',
-    'Монстр', 'Психопаспорт', 'Паразит', 'Хантер х Хантер', 'Моб Психо 100',
-    'Ванпанчмен', 'Семья шпиона', 'Блич', 'Наруто', 'Магическая битва',
-    'Дороро', 'Сага о Винланде', 'Одинокий рокер', 'Реинкарнация безработного',
-    'Восхождение в тени', 'Повелитель тайн', 'Эрго Прокси', 'Гуррен-Лаганн',
-    'Киберпанк: Бегущие по краю', 'Триган', 'Странники', 'Кайдзю №8',
+    'Евангелион',
+    'Ковбой Бибоп',
+    'Атака титанов',
+    'Самурай Чамплу',
+    'Вайолет Эвергарден',
+    'Созданный в Бездне',
+    'Тетрадь смерти',
+    'Код Гиас',
+    'Монстр',
+    'Психопаспорт',
+    'Паразит',
+    'Хантер х Хантер',
+    'Моб Психо 100',
+    'Ванпанчмен',
+    'Семья шпиона',
+    'Блич',
+    'Наруто',
+    'Магическая битва',
+    'Дороро',
+    'Сага о Винланде',
+    'Одинокий рокер',
+    'Реинкарнация безработного',
+    'Восхождение в тени',
+    'Повелитель тайн',
+    'Эрго Прокси',
+    'Гуррен-Лаганн',
+    'Киберпанк: Бегущие по краю',
+    'Триган',
+    'Странники',
+    'Кайдзю №8',
   ];
   const tvTitles = [
-    'Лучше звоните Солу', 'Настоящий детектив', 'Тьма', 'Мистер Робот',
-    'Клан Сопрано', 'Прослушка', 'Чернобыль', 'Острые козырьки',
-    'Шерлок', 'Фарго', 'Андор', 'Мандалорец', 'Аркейн', 'Фоллаут',
-    'Наследники', 'Медведь', 'Укрытие', 'Задача трёх тел (сериал)',
-    'Очень странные дела', 'Ведьмак', 'Пацаны', 'Офис', 'Светлячок',
-    'Гравити Фолз', 'Твин Пикс', 'Доктор Хаус', 'Сёгун', 'Пингвин',
+    'Лучше звоните Солу',
+    'Настоящий детектив',
+    'Тьма',
+    'Мистер Робот',
+    'Клан Сопрано',
+    'Прослушка',
+    'Чернобыль',
+    'Острые козырьки',
+    'Шерлок',
+    'Фарго',
+    'Андор',
+    'Мандалорец',
+    'Аркейн',
+    'Фоллаут',
+    'Наследники',
+    'Медведь',
+    'Укрытие',
+    'Задача трёх тел (сериал)',
+    'Очень странные дела',
+    'Ведьмак',
+    'Пацаны',
+    'Офис',
+    'Светлячок',
+    'Гравити Фолз',
+    'Твин Пикс',
+    'Доктор Хаус',
+    'Сёгун',
+    'Пингвин',
   ];
   const animeMovieTitles = [
-    'Унесённые призраками', 'Принцесса Мононоке', 'Ходячий замок', 'Форма голоса',
-    'Судзумэ', 'Дитя погоды', 'Идеальная грусть', 'Актриса тысячелетия',
-    'Акира', 'Призрак в доспехах', 'Волчьи дети', 'Летние войны',
-    'Красавица и дракон', 'Мальчик и птица', 'Укрась прощальное утро',
-    'Ван-Пис: Красный', 'Клинок: Поезд Бесконечный', 'Магическая битва 0',
+    'Унесённые призраками',
+    'Принцесса Мононоке',
+    'Ходячий замок',
+    'Форма голоса',
+    'Судзумэ',
+    'Дитя погоды',
+    'Идеальная грусть',
+    'Актриса тысячелетия',
+    'Акира',
+    'Призрак в доспехах',
+    'Волчьи дети',
+    'Летние войны',
+    'Красавица и дракон',
+    'Мальчик и птица',
+    'Укрась прощальное утро',
+    'Ван-Пис: Красный',
+    'Клинок: Поезд Бесконечный',
+    'Магическая битва 0',
   ];
   const movieTitles = [
-    'Дюна: Часть вторая', 'Оппенгеймер', 'Бегущий по лезвию 2049', 'Прибытие',
-    'Побег из Шоушенка', 'Тёмный рыцарь', 'Бойцовский клуб', 'Криминальное чтиво',
-    'Матрица', 'Властелин колец: Братство кольца', 'Одержимость', 'Паразиты',
-    'Всё везде и сразу', 'Престиж', 'Отступники', 'Зелёная миля',
-    'Старикам тут не место', 'Нефть', 'Сияние', 'Довод', 'Гладиатор',
-    'Безумный Макс: Дорога ярости', 'Социальная сеть', 'Зодиак',
+    'Дюна: Часть вторая',
+    'Оппенгеймер',
+    'Бегущий по лезвию 2049',
+    'Прибытие',
+    'Побег из Шоушенка',
+    'Тёмный рыцарь',
+    'Бойцовский клуб',
+    'Криминальное чтиво',
+    'Матрица',
+    'Властелин колец: Братство кольца',
+    'Одержимость',
+    'Паразиты',
+    'Всё везде и сразу',
+    'Престиж',
+    'Отступники',
+    'Зелёная миля',
+    'Старикам тут не место',
+    'Нефть',
+    'Сияние',
+    'Довод',
+    'Гладиатор',
+    'Безумный Макс: Дорога ярости',
+    'Социальная сеть',
+    'Зодиак',
   ];
   const mangaTitles = [
-    'Бродяга', 'Сага о Винланде (Манга)', 'Спокойной ночи, Пунпун', 'Монстр (Манга)',
-    'Дандадан', 'Кайдзю №8 (Манга)', 'Ателье колдовских колпаков', 'Золотое божество',
-    'Монолог фармацевта', 'Стальной алхимик (Манга)', 'Ван-Пис', 'Блич (Манга)',
-    'Голубая шкатулка', 'Дневник будущего', 'Страна самоцветов', 'Блю Лок',
-    'Поднятие уровня в одиночку', 'Башня Бога', 'Адский рай', 'Дорохедоро',
+    'Бродяга',
+    'Сага о Винланде (Манга)',
+    'Спокойной ночи, Пунпун',
+    'Монстр (Манга)',
+    'Дандадан',
+    'Кайдзю №8 (Манга)',
+    'Ателье колдовских колпаков',
+    'Золотое божество',
+    'Монолог фармацевта',
+    'Стальной алхимик (Манга)',
+    'Ван-Пис',
+    'Блич (Манга)',
+    'Голубая шкатулка',
+    'Дневник будущего',
+    'Страна самоцветов',
+    'Блю Лок',
+    'Поднятие уровня в одиночку',
+    'Башня Бога',
+    'Адский рай',
+    'Дорохедоро',
   ];
   const gameTitles = [
-    'Elden Ring', 'The Witcher 3: Wild Hunt', 'Red Dead Redemption 2', 'Hades',
-    'Disco Elysium', 'NieR:Automata', 'Persona 5 Royal', 'Sekiro: Shadows Die Twice',
-    'Bloodborne', 'Dark Souls III', 'Divinity: Original Sin 2', 'Outer Wilds',
-    'Celeste', 'Slay the Spire', 'Metaphor: ReFantazio', 'Alan Wake 2',
-    'Control', 'Mass Effect: Legendary Edition', 'BioShock Infinite', 'Portal 2',
-    'Half-Life 2', 'Ori and the Will of the Wisps', 'Signalis', 'Silent Hill 2',
+    'Elden Ring',
+    'The Witcher 3: Wild Hunt',
+    'Red Dead Redemption 2',
+    'Hades',
+    'Disco Elysium',
+    'NieR:Automata',
+    'Persona 5 Royal',
+    'Sekiro: Shadows Die Twice',
+    'Bloodborne',
+    'Dark Souls III',
+    'Divinity: Original Sin 2',
+    'Outer Wilds',
+    'Celeste',
+    'Slay the Spire',
+    'Metaphor: ReFantazio',
+    'Alan Wake 2',
+    'Control',
+    'Mass Effect: Legendary Edition',
+    'BioShock Infinite',
+    'Portal 2',
+    'Half-Life 2',
+    'Ori and the Will of the Wisps',
+    'Signalis',
+    'Silent Hill 2',
   ];
   const bookTitles = [
-    'Война и мир', 'Мастер и Маргарита', 'Братья Карамазовы', 'Граф Монте-Кристо',
-    '451 градус по Фаренгейту', 'О дивный новый мир', 'Ведьмак: Последнее желание',
-    'Имя ветра', 'Путь королей', 'Мессия Дюны', 'Гиперион', 'Солярис',
-    'Пикник на обочине', 'Понедельник начинается в субботу', 'Цветы для Элджернона',
-    'Сто лет одиночества', 'Портрет Дориана Грея', 'Маленький принц',
-    'Марсианин', 'Проект «Аве Мария»', 'Основание', 'Нейромант',
+    'Война и мир',
+    'Мастер и Маргарита',
+    'Братья Карамазовы',
+    'Граф Монте-Кристо',
+    '451 градус по Фаренгейту',
+    'О дивный новый мир',
+    'Ведьмак: Последнее желание',
+    'Имя ветра',
+    'Путь королей',
+    'Мессия Дюны',
+    'Гиперион',
+    'Солярис',
+    'Пикник на обочине',
+    'Понедельник начинается в субботу',
+    'Цветы для Элджернона',
+    'Сто лет одиночества',
+    'Портрет Дориана Грея',
+    'Маленький принц',
+    'Марсианин',
+    'Проект «Аве Мария»',
+    'Основание',
+    'Нейромант',
   ];
 
   const genresPool = [
@@ -2935,16 +3371,39 @@ void _seedBulkItems(SqliteDb db, DateTime now, int targetTotal) {
     'historical, drama',
   ];
   const studiosPool = [
-    'Kyoto Animation', 'Madhouse', 'MAPPA', 'Ufotable', 'Wit Studio',
-    'A24', 'HBO', 'Warner Bros.', 'FromSoftware', 'Larian Studios',
-    'АСТ', 'Эксмо', 'Shueisha', 'Kodansha',
+    'Kyoto Animation',
+    'Madhouse',
+    'MAPPA',
+    'Ufotable',
+    'Wit Studio',
+    'A24',
+    'HBO',
+    'Warner Bros.',
+    'FromSoftware',
+    'Larian Studios',
+    'АСТ',
+    'Эксмо',
+    'Shueisha',
+    'Kodansha',
   ];
   const creatorsPool = [
-    'Хаяо Миядзаки', 'Макото Синкай', 'Дени Вильнёв', 'Кристофер Нолан',
-    'Хидетака Миядзаки', 'Наоки Урасава', 'Такэхико Иноуэ', 'Лю Цысинь',
-    'Брэндон Сандерсон', 'Винс Гиллиган',
+    'Хаяо Миядзаки',
+    'Макото Синкай',
+    'Дени Вильнёв',
+    'Кристофер Нолан',
+    'Хидетака Миядзаки',
+    'Наоки Урасава',
+    'Такэхико Иноуэ',
+    'Лю Цысинь',
+    'Брэндон Сандерсон',
+    'Винс Гиллиган',
   ];
-  const platformsPool = ['PC (Steam)', 'PS5', 'Nintendo Switch', 'Xbox Series X'];
+  const platformsPool = [
+    'PC (Steam)',
+    'PS5',
+    'Nintendo Switch',
+    'Xbox Series X',
+  ];
 
   final rng = Random(42);
   db.exec('BEGIN TRANSACTION');
@@ -3008,20 +3467,24 @@ void _seedBulkItems(SqliteDb db, DateTime now, int targetTotal) {
       final int status = statusRoll < 5
           ? 0
           : statusRoll < 10
-              ? 1
-              : statusRoll < 17
-                  ? 2
-                  : statusRoll < 18
-                      ? 3
-                      : 4;
+          ? 1
+          : statusRoll < 17
+          ? 2
+          : statusRoll < 18
+          ? 3
+          : 4;
 
       final int? score = status == 0 ? null : (6 + (i % 5));
-      final extRating = double.parse((6.8 + ((i * 7) % 26) / 10.0).toStringAsFixed(1));
+      final extRating = double.parse(
+        (6.8 + ((i * 7) % 26) / 10.0).toStringAsFixed(1),
+      );
       final releaseYear = 1995 + (i % 32);
       final daysOld = 1 + (i * 3) % 520;
       final createdAt = addDays(now, -daysOld);
       final updatedAt = addDays(now, -(daysOld ~/ 3));
-      final startedAt = status == 0 ? null : toSqliteDate(addDays(createdAt, 1));
+      final startedAt = status == 0
+          ? null
+          : toSqliteDate(addDays(createdAt, 1));
       final finishedAt = status == 2 ? toSqliteDate(updatedAt) : null;
       final lastActivityAt = status == 0 ? null : toSqliteDate(updatedAt);
 
@@ -3034,7 +3497,8 @@ void _seedBulkItems(SqliteDb db, DateTime now, int targetTotal) {
       final genres = genresPool[i % genresPool.length];
       final studio = studiosPool[i % studiosPool.length];
       final creator = creatorsPool[i % creatorsPool.length];
-      final desc = 'Демонстрационная запись #$i ($title, $releaseYear) для проверки каталога, фильтров и производительности.';
+      final desc =
+          'Демонстрационная запись #$i ($title, $releaseYear) для проверки каталога, фильтров и производительности.';
 
       int? totalPages;
       int? currentPage;
@@ -3109,7 +3573,9 @@ void _seedBulkItems(SqliteDb db, DateTime now, int targetTotal) {
       if (mediaType == 'TvShow') {
         final seasonCount = 1 + (i % 2);
         for (var s = 1; s <= seasonCount; s++) {
-          final totalEps = tvIsAnime == 1 ? (12 + (s % 2) * 12) : (8 + (i % 5) * 2);
+          final totalEps = tvIsAnime == 1
+              ? (12 + (s % 2) * 12)
+              : (8 + (i % 5) * 2);
           final curEp = status == 2
               ? totalEps
               : (status == 0 ? 0 : (1 + rng.nextInt(totalEps)));
@@ -3126,9 +3592,10 @@ void _seedBulkItems(SqliteDb db, DateTime now, int targetTotal) {
         final oldVal = evType == 1 ? '1' : null;
         final newVal = evType == 1 ? '2' : title;
         db.exec(
-            'INSERT INTO Events (Id, MediaId, Type, OldValue, NewValue, CreatedAt) VALUES ('
-            '${sqlLit(upperUuid())}, ${sqlLit(id)}, $evType, ${sqlLit(oldVal)}, ${sqlLit(newVal)}, '
-            '${sqlLit(toSqliteDate(updatedAt))})');
+          'INSERT INTO Events (Id, MediaId, Type, OldValue, NewValue, CreatedAt) VALUES ('
+          '${sqlLit(upperUuid())}, ${sqlLit(id)}, $evType, ${sqlLit(oldVal)}, ${sqlLit(newVal)}, '
+          '${sqlLit(toSqliteDate(updatedAt))})',
+        );
       }
     }
     db.exec('COMMIT');
@@ -3137,7 +3604,9 @@ void _seedBulkItems(SqliteDb db, DateTime now, int targetTotal) {
     rethrow;
   }
 
-  stdout.writeln('  ✓ Bulk-seeded $toAdd additional media items (total: $targetTotal)');
+  stdout.writeln(
+    '  ✓ Bulk-seeded $toAdd additional media items (total: $targetTotal)',
+  );
 }
 
 Future<void> main(List<String> args) async {
@@ -3150,9 +3619,22 @@ Future<void> main(List<String> args) async {
     await stdout.flush();
     exit(0);
   }
-  dataDir = parsed.dataDir;
+  final target = parsed.dataDir.isEmpty
+      ? Directory.systemTemp.createTempSync('tsundoku-seed-')
+      : Directory(parsed.dataDir);
+  final path = target.absolute.path;
+  if (path
+          .split(RegExp(r'[/\\]'))
+          .any((part) => part.toLowerCase() == 'databases') ||
+      FileSystemEntity.typeSync(path, followLinks: false) !=
+              FileSystemEntityType.notFound &&
+          (!target.existsSync() ||
+              target.listSync(followLinks: false).isNotEmpty)) {
+    stderr.writeln('Seed target must be a new or empty development directory.');
+    exit(2);
+  }
+  dataDir = path;
   port = parsed.port;
-  keep = parsed.keep;
   targetCount = parsed.count;
   baseUrl = 'http://127.0.0.1:$port';
   dbPath = pJoin([dataDir, 'tracker.db']);

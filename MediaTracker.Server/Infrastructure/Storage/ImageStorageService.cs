@@ -494,14 +494,8 @@ public sealed class ImageStorageService(
 
     private static void DeleteFile(string filePath, string allowedRoot)
     {
-        var fullPath = Path.GetFullPath(filePath);
-
-        if (!fullPath.StartsWith(allowedRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        if (File.Exists(fullPath))
+        var fullPath = StoragePathGuard.ResolveExisting(allowedRoot, filePath);
+        if (fullPath is not null && File.Exists(fullPath))
         {
             File.Delete(fullPath);
         }

@@ -499,6 +499,31 @@ try
 
     app.UseMiddleware<ApiKeyAuthMiddleware>();
 
+    app.Use(async (context, next) =>
+    {
+        string? root = null;
+        if (context.Request.Path.StartsWithSegments("/media-assets", out var asset))
+        {
+            root = appPaths.MediaDirectory;
+        }
+        else if (context.Request.Path.StartsWithSegments("/covers", out asset))
+        {
+            root = appPaths.CoversDirectory;
+        }
+        if (root is not null)
+        {
+            var relative = (asset.Value ?? "").TrimStart('/');
+            if (!StoragePathGuard.IsRasterImage(relative) ||
+                StoragePathGuard.ResolveExisting(root, relative) is null)
+            {
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
+            context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        }
+        await next(context);
+    });
+
     // Per-title assets: data/media/{mediaId}/cover/{original,thumb}.webp. Legacy /covers stays mounted
     // below so rows saved before this layout keep resolving their stored URL.
     app.UseStaticFiles(

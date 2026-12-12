@@ -626,7 +626,7 @@ public static class MediaEndpoints
             var (attachment, filePath) = resolved;
             return Results.File(
                 filePath,
-                contentType: attachment.ContentType ?? "application/octet-stream",
+                contentType: "application/octet-stream",
                 fileDownloadName: attachment.FileName);
         })
         .WithTags("Медиатека / Media")
@@ -648,11 +648,24 @@ public static class MediaEndpoints
             }
 
             var (attachment, filePath) = resolved;
-            httpContext.Response.Headers.ContentDisposition =
-                $"inline; filename=\"{attachment.FileName.Replace("\"", "'", StringComparison.Ordinal)}\"";
+            httpContext.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            httpContext.Response.Headers.ContentSecurityPolicy = "sandbox; default-src 'none'";
+            var contentType = Path.GetExtension(filePath).ToLowerInvariant() switch
+            {
+                ".pdf" => "application/pdf",
+                ".txt" => "text/plain",
+                ".png" => "image/png",
+                ".jpg" or ".jpeg" => "image/jpeg",
+                ".gif" => "image/gif",
+                ".webp" => "image/webp",
+                ".bmp" => "image/bmp",
+                ".avif" => "image/avif",
+                _ => null,
+            };
             return Results.File(
                 filePath,
-                contentType: attachment.ContentType ?? "application/octet-stream",
+                contentType: contentType ?? "application/octet-stream",
+                fileDownloadName: contentType is null ? attachment.FileName : null,
                 enableRangeProcessing: true);
         })
         .WithTags("Медиатека / Media")

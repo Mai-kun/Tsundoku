@@ -119,8 +119,8 @@ public sealed class AttachmentManager(
 
         attachments.Remove(removed);
         item.AttachmentsJson = MediaAttachmentCollection.SerializeAttachments(attachments);
-        TryDelete(Path.Combine(MediaFilesRoot(mediaId), removed.Id));
         await SaveAsync(item);
+        if (ResolveStoredFile(mediaId, removed.Id) is { } storedFile) TryDelete(storedFile);
 
         return Result<IReadOnlyList<MediaAttachmentDto>>.Success(attachments);
     }
@@ -141,10 +141,8 @@ public sealed class AttachmentManager(
                 Error.NotFound($"Attachment '{fileId}' was not found on media item '{mediaId}'."));
         }
 
-        var root = Path.GetFullPath(MediaFilesRoot(mediaId));
-        var filePath = Path.GetFullPath(Path.Combine(root, attachment.Id));
-        if (!filePath.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-            || !File.Exists(filePath))
+        var filePath = ResolveStoredFile(mediaId, attachment.Id);
+        if (filePath is null || !File.Exists(filePath))
         {
             return Result<(MediaAttachmentDto, string)>.Failure(
                 Error.NotFound($"The file behind attachment '{fileId}' is missing on disk."));
@@ -153,12 +151,23 @@ public sealed class AttachmentManager(
         return Result<(MediaAttachmentDto, string)>.Success((attachment, filePath));
     }
 
+    private string? ResolveStoredFile(Guid mediaId, string fileId) =>
+        Path.GetFileName(fileId) == fileId
+            ? StoragePathGuard.ResolveExisting(appPaths.MediaDirectory, Path.Combine(MediaFilesRoot(mediaId), fileId))
+            : null;
+
     public async Task<Result<Unit>> OpenFileAsync(Guid mediaId, string fileId, CancellationToken ct)
     {
         var resolved = await ResolveDownloadAsync(mediaId, fileId, ct);
         if (!resolved.TryGetValue(out var found))
         {
             return Result<Unit>.Failure(resolved.Error!);
+        }
+
+        if (!StoragePathGuard.IsRasterImage(found.FilePath) &&
+            Path.GetExtension(found.FilePath).ToLowerInvariant() is not (".pdf" or ".txt" or ".epub"))
+        {
+            return Result<Unit>.Failure(Error.Validation("This file type is available as a download only."));
         }
 
         try
@@ -170,7 +179,7 @@ public sealed class AttachmentManager(
         {
             logger.LogWarning(ex, "[Attachments] Failed to open {File} in a system app", found.FilePath);
             return Result<Unit>.Failure(Error.Unavailable(
-                $"The system refused to open '{found.Attachment.FileName}': {ex.Message}"));
+                "The system refused to open the attachment."));
         }
     }
 

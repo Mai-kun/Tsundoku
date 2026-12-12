@@ -797,7 +797,7 @@ public static class SettingsEndpoints
             // rejection rather than a guess, so the endpoint never deletes an arbitrary file.
             if (!dbManager.DeleteSourceDump(fileName))
             {
-                return Results.NotFound(new { error = $"Source dump not found for '{fileName}'" });
+                return Results.NotFound(new ApiErrorMessage($"Source dump not found for '{fileName}'"));
             }
 
             return Results.NoContent();

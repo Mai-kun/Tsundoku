@@ -4,6 +4,7 @@ namespace MediaTracker.Server.Common.Json;
 
 /// <summary><c>{"detail": "..."}</c> — the shape Results.BadRequest/NotFound carried for every client-facing error.</summary>
 public sealed record ApiErrorDetail(string Detail);
+public sealed record ApiErrorMessage(string Error);
 
 /// <summary><c>{"id": "..."}</c> — the 201-Created body of POST /api/lists.</summary>
 public sealed record CreatedEntityId(Guid Id);

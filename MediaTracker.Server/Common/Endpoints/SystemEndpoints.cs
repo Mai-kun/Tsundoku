@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using MediaTracker.Server.Common.Http;
+using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Features.System.Updates;
 using MediaTracker.Server.Infrastructure.Desktop;
 using MediaTracker.Server.Infrastructure.ExternalApis;
@@ -86,18 +87,15 @@ public static class SystemEndpoints
             var rawPath = request?.Path?.Trim();
             if (string.IsNullOrWhiteSpace(rawPath))
             {
-                return Results.BadRequest(new { error = "Path is required" });
+                return Results.BadRequest(new ApiErrorMessage("Path is required"));
             }
 
             // Relative paths resolve against the data directory, so the UI can name
             // "media/{id}/covers/..." without knowing where the server stores its files.
-            var fullPath = Path.IsPathRooted(rawPath)
-                ? Path.GetFullPath(rawPath)
-                : Path.GetFullPath(Path.Combine(appPaths.DataDirectory, rawPath));
-
-            if (!File.Exists(fullPath) && !Directory.Exists(fullPath))
+            var fullPath = StoragePathGuard.ResolveExisting(appPaths.DataDirectory, rawPath);
+            if (fullPath is null)
             {
-                return Results.NotFound(new { error = $"Path not found: {fullPath}" });
+                return Results.NotFound(new ApiErrorMessage("Application data path not found."));
             }
 
             if (RevealInFileManager(fullPath))

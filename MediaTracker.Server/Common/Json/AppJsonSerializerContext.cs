@@ -380,6 +380,7 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(IReadOnlyList<ApiRateLimitStatus>))]
 // --- Error surface ---
 [JsonSerializable(typeof(ProblemDetails))]
+[JsonSerializable(typeof(ApiErrorMessage))]
 [JsonSerializable(typeof(HttpValidationProblemDetails))]
 [JsonSerializable(typeof(ValidationProblemDetails))]
 internal sealed partial class AppJsonSerializerContext : JsonSerializerContext

@@ -16,7 +16,7 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-main
@@ -29,9 +29,10 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Calculate Version
@@ -109,20 +110,21 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
+          persist-credentials: false
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: 10.0.x
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           flutter-version: '3.50.1'
           channel: stable
 
-      - uses: dart-lang/setup-dart@v1
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1
 
       # Flutter Linux desktop + media_kit native deps.
       - name: Install Linux desktop build dependencies
@@ -172,7 +174,7 @@ jobs:
 
       - name: Upload OpenAPI schema (release asset)
         if: matrix.rid == 'linux-x64'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: openapi-schema
           path: dist/Tsundoku-Portable/openapi.json
@@ -189,7 +191,7 @@ jobs:
           cd dist/Tsundoku-Portable
           zip -r ../../${{ matrix.zip }} .
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: tsundoku-${{ matrix.rid }}
           path: ${{ matrix.zip }}
@@ -197,10 +199,14 @@ jobs:
   release:
     runs-on: ubuntu-latest
     needs: [version, build]
+    environment: release-signing
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Generate Release Notes
@@ -214,12 +220,34 @@ jobs:
             --include-migration-note \
             --output "$RUNNER_TEMP/tsundoku-release-notes.md"
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           merge-multiple: true
 
+      - name: Sign release archives when a release key is provisioned
+        env:
+          SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          RELEASE_TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$SIGNING_KEY" ]]; then
+            echo "::warning::Release signing key is absent. In-app installation will be unavailable."
+            exit 0
+          fi
+          umask 077
+          key="$(mktemp)"
+          trap 'rm -f -- "$key"' EXIT
+          printf '%s\n' "$SIGNING_KEY" > "$key"
+          repository="${GITHUB_REPOSITORY,,}"
+          for asset in Tsundoku-Windows-x64.zip Tsundoku-Linux-x64.zip; do
+            digest="$(sha256sum -- "$asset" | cut -d ' ' -f1)"
+            printf 'tsundoku-release-v1\n%s\n%s\n%s\n%s\n' \
+              "$repository" "$RELEASE_TAG" "$asset" "$digest" |
+              openssl dgst -sha256 -sign "$key" -out "$asset.sig"
+          done
+
       - name: Create Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ needs.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
@@ -228,4 +256,5 @@ jobs:
           files: |
             Tsundoku-Linux-x64.zip
             Tsundoku-Windows-x64.zip
+            Tsundoku-*.zip.sig
             openapi.json

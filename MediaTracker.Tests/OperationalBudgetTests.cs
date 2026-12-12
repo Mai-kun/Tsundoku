@@ -80,6 +80,38 @@ public sealed class OperationalBudgetTests
     }
 
     [Fact]
+    public void ReleaseProvisioningRequiresOneIndependentPublicTrustSource()
+    {
+        using var first = RSA.Create(3072);
+        using var other = RSA.Create(3072);
+        using var weak = RSA.Create(2048);
+        var key = first.ExportSubjectPublicKeyInfoPem();
+        var directory = Directory.CreateTempSubdirectory("tsundoku-public-fixture-");
+        try
+        {
+            var file = Path.Combine(directory.FullName, "trusted.pem");
+            File.WriteAllText(file, key);
+            ReleaseSignature.ReadTrustedKey(null, file).Should().Be(key);
+            ReleaseSignature.ReadTrustedKey(key, file).Should().BeNull();
+            ReleaseSignature.ReadTrustedKey(null, "relative.pem").Should().BeNull();
+            ReleaseSignature.ReadTrustedKey(weak.ExportSubjectPublicKeyInfoPem(), null).Should().BeNull();
+            ReleaseSignature.ReadTrustedKey(first.ExportPkcs8PrivateKeyPem(), null).Should().BeNull();
+            ReleaseSignature.ReadTrustedKey("invalid fixture", null).Should().BeNull();
+
+            var release = new ReleaseSignature("fixture/tsundoku", "v99.1.0", "Tsundoku-Linux-x64.zip",
+                new Uri("https://github.com/fixture/tsundoku/releases/download/v99.1.0/Tsundoku-Linux-x64.zip.sig"), key);
+            var hash = SHA256.HashData("signed fixture"u8);
+            var signature = first.SignData(ReleaseSignature.SignedMessage(release.Repository, release.Tag, release.Asset, hash),
+                HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            (release with { PublicKey = other.ExportSubjectPublicKeyInfoPem() }).Verify(hash, signature).Should().BeFalse();
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task StatisticsRejectExcessConcurrencyAndRecoverWhenRequestsFinish()
     {
         using var factory = new StatsFactory();

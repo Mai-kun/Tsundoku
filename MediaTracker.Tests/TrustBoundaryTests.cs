@@ -100,6 +100,49 @@ public sealed class TrustBoundaryTests
     }
 
     [Fact]
+    public void UpdateSignatureBindsArtifactToItsReleaseAndFilename()
+    {
+        using var key = RSA.Create(3072);
+        var hash = SHA256.HashData("synthetic release bytes"u8);
+        var release = new ReleaseSignature("mai-kun/tsundoku", "v99.1.0", "Tsundoku-Windows-x64.zip",
+            new Uri("https://github.com/mai-kun/tsundoku/releases/download/v99.1.0/Tsundoku-Windows-x64.zip.sig"),
+            key.ExportSubjectPublicKeyInfoPem());
+        var signature = key.SignData(ReleaseSignature.SignedMessage(release.Repository, release.Tag, release.Asset, hash),
+            HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        release.Verify(hash, signature).Should().BeTrue();
+        (release with { Repository = "another-owner/tsundoku" }).Verify(hash, signature).Should().BeFalse();
+        (release with { Tag = "v99.1.1" }).Verify(hash, signature).Should().BeFalse();
+        (release with { Asset = "Tsundoku-Linux-x64.zip" }).Verify(hash, signature).Should().BeFalse();
+        release.Verify(SHA256.HashData("changed bytes"u8), signature).Should().BeFalse();
+    }
+
+    [Fact]
+    public void IndependentlyProvisionedUpdateKeyRejectsThePriorSignerAfterRotation()
+    {
+        using var directory = new TestDirectory();
+        using var priorKey = RSA.Create(3072);
+        using var replacementKey = RSA.Create(3072);
+        var anchorFile = Path.Combine(directory.Path, "trusted-release.pem");
+        var priorPublicKey = priorKey.ExportSubjectPublicKeyInfoPem();
+        var replacementPublicKey = replacementKey.ExportSubjectPublicKeyInfoPem();
+        File.WriteAllText(anchorFile, priorPublicKey);
+        ReleaseSignature.ReadTrustedKey(priorPublicKey, anchorFile).Should().BeNull();
+        var release = new ReleaseSignature("mai-kun/tsundoku", "v99.1.0", "Tsundoku-Linux-x64.zip",
+            new Uri("https://github.com/mai-kun/tsundoku/releases/download/v99.1.0/Tsundoku-Linux-x64.zip.sig"),
+            ReleaseSignature.ReadTrustedKey(null, anchorFile)!);
+        var hash = SHA256.HashData("rotated release fixture"u8);
+        var message = ReleaseSignature.SignedMessage(release.Repository, release.Tag, release.Asset, hash);
+        var priorSignature = priorKey.SignData(message, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        release.Verify(hash, priorSignature).Should().BeTrue();
+
+        File.WriteAllText(anchorFile, replacementPublicKey);
+        var rotated = release with { PublicKey = ReleaseSignature.ReadTrustedKey(null, anchorFile)! };
+        rotated.Verify(hash, priorSignature).Should().BeFalse();
+        var replacementSignature = replacementKey.SignData(message, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        rotated.Verify(hash, replacementSignature).Should().BeTrue();
+    }
+
+    [Fact]
     public void KeyLoadFailurePreservesTheExistingKeyFile()
     {
         using var directory = new TestDirectory();

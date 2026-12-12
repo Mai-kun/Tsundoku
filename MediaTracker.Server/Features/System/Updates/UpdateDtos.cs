@@ -19,7 +19,10 @@ public sealed record UpdateCheckResultDto(
     string? DownloadUrl,
     long? AssetSizeBytes,
     string? SelfUpdateUnavailableReason = null,
-    IReadOnlyList<ReleaseEntryDto>? Releases = null);
+    IReadOnlyList<ReleaseEntryDto>? Releases = null)
+{
+    internal ReleaseSignature? Signature { get; init; }
+}
 
 public sealed record UpdateInstallProgressDto(
     string Stage,

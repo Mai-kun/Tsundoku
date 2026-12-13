@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -115,6 +116,14 @@ def flutter_exit_code(raw_code, known, allow_known_goldens):
     return raw_code
 
 
+def worker_args(limit):
+    if limit is None:
+        return []
+    if not re.fullmatch(r"[1-9][0-9]*", limit):
+        raise ValueError("TSUNDOKU_FLUTTER_TEST_CONCURRENCY must be a positive integer")
+    return [f"--concurrency={limit}"]
+
+
 def main(evidence, allow_known_goldens):
     package = Path(__file__).resolve().parents[1] / "tsundoku-flutter"
     golden_dir = package / "test" / "goldens"
@@ -129,10 +138,15 @@ def main(evidence, allow_known_goldens):
     if flutter is None:
         print("Flutter SDK was not found on PATH.", file=sys.stderr)
         return 1
+    try:
+        workers = worker_args(os.environ.get("TSUNDOKU_FLUTTER_TEST_CONCURRENCY"))
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 1
     with log.open("wb") as output:
         result = subprocess.run(
             [flutter, "test", "--no-pub", "--no-enable-impeller", "--machine", "--coverage",
-             f"--coverage-path={evidence / 'lcov.info'}"],
+             f"--coverage-path={evidence / 'lcov.info'}", *workers],
             cwd=package, stdout=output, check=False,
         )
     print(f"Raw Flutter report (exit {result.returncode}): {log}")

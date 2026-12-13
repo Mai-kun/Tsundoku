@@ -48,6 +48,15 @@ class FlutterTestGateTests(unittest.TestCase):
     def classify(self):
         return classify(self.events, 1, self.golden_dir, self.before)
 
+    def test_worker_limit_is_optional_and_only_accepts_a_positive_integer(self):
+        from run_flutter_tests import worker_args
+
+        self.assertEqual(worker_args(None), [])
+        self.assertEqual(worker_args("3"), ["--concurrency=3"])
+        for bad in ("0", "-1", "", "2 --no-coverage", "many"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                worker_args(bad)
+
     def test_exact_recorded_failure_is_reported(self):
         self.assertEqual(self.classify(), ["snapshot"])
 

@@ -45,6 +45,12 @@ public static unsafe partial class WindowsTray
     private static Action _openLogs = static () => { };
     private static Action _exit = static () => { };
 
+    private static readonly Lock Lifecycle = new();
+    private static Thread? _owner;
+    private static volatile bool _stopping;
+    private static volatile bool _ready;
+    private static ushort _windowClassAtom;
+    private static bool _ownsIcon;
     private static IntPtr _window;
     private static IntPtr _popupWindow;
     private static IntPtr _icon;
@@ -58,31 +64,43 @@ public static unsafe partial class WindowsTray
 
     public static bool TryStart(Action openUi, Action openLogs, Action exit)
     {
-        _openUi = openUi;
-        _openLogs = openLogs;
-        _exit = exit;
-
-        var thread = new Thread(MessageLoop)
+        lock (Lifecycle)
         {
-            IsBackground = true,
-            Name = "Tsundoku-Tray-Win32",
-        };
-        thread.Start();
-        return true;
+            if (_owner is not null) return false;
+
+            _stopping = false;
+            _openUi = openUi;
+            _openLogs = openLogs;
+            _exit = exit;
+
+            var thread = new Thread(MessageLoop)
+            {
+                IsBackground = true,
+                Name = "Tsundoku-Tray-Win32",
+            };
+            thread.Start();
+            _owner = thread;
+            return true;
+        }
     }
 
-    /// <summary>Removes the tray icon when the host shuts down so it does not linger.</summary>
+    /// <summary>Request shutdown even if the message window is still being created.</summary>
     public static void Shutdown()
     {
-        if (_popupWindow != IntPtr.Zero)
+        Thread? owner;
+        lock (Lifecycle)
         {
-            PostMessageW(_popupWindow, WmClose, IntPtr.Zero, IntPtr.Zero);
+            owner = _owner;
+            if (owner is null) return;
+
+            _stopping = true;
+            if (_window != IntPtr.Zero && PostMessageW(_window, WmClose, 0, 0) == 0)
+                Serilog.Log.Warning("Tray: failed to wake the message loop for shutdown");
         }
 
-        if (_window != IntPtr.Zero)
-        {
-            PostMessageW(_window, WmClose, IntPtr.Zero, IntPtr.Zero);
-        }
+        // Exit can run inside WndProc. Never join ourselves or hold the lock while waiting.
+        if (owner != Thread.CurrentThread && !owner.Join(TimeSpan.FromSeconds(2)))
+            Serilog.Log.Warning("Tray: message loop is still stopping");
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvStdcall)])]
@@ -90,6 +108,10 @@ public static unsafe partial class WindowsTray
     {
         switch (msg)
         {
+            case WmTrayCallback when !_ready || _stopping:
+            case WmCommand when !_ready || _stopping:
+                return IntPtr.Zero;
+
             case WmTrayCallback:
                 var mouse = (uint)(long)lParam & 0xFFFF;
                 const uint WmLButtonUp = 0x0202;
@@ -118,10 +140,7 @@ public static unsafe partial class WindowsTray
                 return IntPtr.Zero;
 
             case WmClose:
-                ClosePopupMenu();
-                RemoveIcon(hWnd);
-                DestroyWindow(hWnd);
-                _window = IntPtr.Zero;
+                _stopping = true;
                 PostQuitMessage(0);
                 return IntPtr.Zero;
         }
@@ -261,23 +280,30 @@ public static unsafe partial class WindowsTray
     {
         try
         {
-            _window = CreateMessageWindow();
-            if (_window == IntPtr.Zero)
+            var window = CreateMessageWindow();
+            lock (Lifecycle)
+            {
+                _window = window;
+                if (_stopping) return;
+            }
+
+            if (window == IntPtr.Zero)
             {
                 Serilog.Log.Warning("Tray: failed to create the message window — continuing without a tray icon");
                 return;
             }
 
-            if (!AddIcon(_window))
+            if (!AddIcon(window))
             {
                 Serilog.Log.Warning("Tray: Shell_NotifyIconW failed — continuing without a tray icon");
                 return;
             }
 
+            _ready = true;
             Serilog.Log.Information("System tray icon created");
 
             // Pump messages until the host shuts down (WM_CLOSE arrives from StopAsync).
-            while (GetMessageW(out var msg, IntPtr.Zero, 0, 0) > 0)
+            while (!_stopping && GetMessageW(out var msg, IntPtr.Zero, 0, 0) > 0 && !_stopping)
             {
                 _ = TranslateMessage(in msg);
                 _ = DispatchMessageW(in msg);
@@ -286,6 +312,29 @@ public static unsafe partial class WindowsTray
         catch (Exception error)
         {
             Serilog.Log.Warning(error, "Tray thread failed — continuing without a tray icon");
+        }
+        finally
+        {
+            // Release every handle on the creating thread, including partial startup.
+            IntPtr window;
+            lock (Lifecycle)
+            {
+                _stopping = true;
+                _ready = false;
+                window = _window;
+                _window = IntPtr.Zero;
+            }
+            ClosePopupMenu();
+            if (window != IntPtr.Zero)
+            {
+                RemoveIcon(window);
+                _ = DestroyWindow(window);
+            }
+            lock (Lifecycle)
+            {
+                _openUi = _openLogs = _exit = static () => { };
+                _owner = null;
+            }
         }
     }
 
@@ -611,26 +660,27 @@ public static unsafe partial class WindowsTray
 
     private static IntPtr CreateMessageWindow()
     {
-        var classNamePtr = Marshal.StringToHGlobalUni("TsundokuTrayWindow");
-        var wndClass = new WNDCLASSEXW
+        const string className = "TsundokuTrayWindow";
+        var instance = GetModuleHandleW(null);
+        if (_windowClassAtom == 0)
         {
-            cbSize = (uint)sizeof(WNDCLASSEXW),
-            lpfnWndProc = (IntPtr)(void*)(delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr, IntPtr, IntPtr>)&WndProc,
-            lpszClassName = classNamePtr,
-            hInstance = GetModuleHandleW(null),
-        };
-        var atom = RegisterClassExW(in wndClass);
-        if (atom == 0)
-        {
-            Marshal.FreeHGlobal(classNamePtr);
-            return IntPtr.Zero;
+            fixed (char* name = className)
+            {
+                var wndClass = new WNDCLASSEXW
+                {
+                    cbSize = (uint)sizeof(WNDCLASSEXW),
+                    lpfnWndProc = (IntPtr)(void*)(delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr, IntPtr, IntPtr>)&WndProc,
+                    lpszClassName = (IntPtr)name,
+                    hInstance = instance,
+                };
+                _windowClassAtom = RegisterClassExW(in wndClass);
+            }
+            if (_windowClassAtom == 0) return IntPtr.Zero;
         }
 
         // HWND_MESSAGE: an invisible message-only window.
-        var window = CreateWindowExW(0, "TsundokuTrayWindow", "Tsundoku", 0, 0, 0, 0, 0,
-            (IntPtr)(-3) /* HWND_MESSAGE */, IntPtr.Zero, wndClass.hInstance, IntPtr.Zero);
-        Marshal.FreeHGlobal(classNamePtr);
-        return window;
+        return CreateWindowExW(0, className, "Tsundoku", 0, 0, 0, 0, 0,
+            (IntPtr)(-3) /* HWND_MESSAGE */, IntPtr.Zero, instance, IntPtr.Zero);
     }
 
     private static bool AddIcon(IntPtr hWnd)
@@ -657,11 +707,6 @@ public static unsafe partial class WindowsTray
 
     private static void RemoveIcon(IntPtr hWnd)
     {
-        if (_window == IntPtr.Zero)
-        {
-            return;
-        }
-
         var data = new NOTIFYICONDATAW
         {
             cbSize = (uint)sizeof(NOTIFYICONDATAW),
@@ -669,17 +714,15 @@ public static unsafe partial class WindowsTray
             uID = 1,
         };
         _ = Shell_NotifyIconW(2 /* NIM_DELETE */, in data);
-        if (_icon != IntPtr.Zero)
-        {
-            _ = DestroyIcon(_icon);
-            _icon = IntPtr.Zero;
-        }
+        if (_ownsIcon) _ = DestroyIcon(_icon);
+        _icon = IntPtr.Zero;
+        _ownsIcon = false;
     }
 
     private static IntPtr LoadTrayIcon()
     {
         if (Environment.ProcessPath is { } exePath
-            && ExtractIconExW(exePath, 0, out IntPtr large, out IntPtr small, 1) > 0)
+            && ExtractIconExW(exePath, 0, out IntPtr large, out IntPtr small, 1) is > 0 and < uint.MaxValue)
         {
             if (large != IntPtr.Zero)
             {
@@ -687,6 +730,7 @@ public static unsafe partial class WindowsTray
             }
             if (small != IntPtr.Zero)
             {
+                _ownsIcon = true;
                 return small;
             }
         }
@@ -863,7 +907,7 @@ public static unsafe partial class WindowsTray
     private static partial void PostQuitMessage(int nExitCode);
 
     [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
-    private static partial IntPtr PostMessageW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+    private static partial int PostMessageW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
     [LibraryImport("user32.dll")]
     private static partial int DestroyWindow(IntPtr hWnd);

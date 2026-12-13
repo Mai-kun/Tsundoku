@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/network_activity.dart';
@@ -139,6 +140,7 @@ void main() {
   });
 
   testWidgets('селектор языка: выбор EN → локаль меняется', (tester) async {
+    SharedPreferences.setMockInitialValues({storageKey: 'ru'});
     await pumpHeader(tester);
     // Триггер языка — текст RU.
     await tester.tap(find.text('RU'));
@@ -150,6 +152,7 @@ void main() {
     await tester.tap(enFinder.last, warnIfMissed: false);
     await tester.pump(const Duration(milliseconds: 300));
     expect(container.read(i18nProvider).wire, 'en');
+    expect((await SharedPreferences.getInstance()).getString(storageKey), 'en');
   });
 
   testWidgets('компактный (<640px) → icon-only поиск', (tester) async {

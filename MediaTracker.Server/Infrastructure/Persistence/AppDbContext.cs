@@ -1702,33 +1702,28 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     }
 
     /// <summary>Updates an existing API token's name and permissions without changing its secret hash.</summary>
-    public async Task<int> UpdateApiTokenAsync(ApiToken token, CancellationToken ct = default)
+    public async Task<ApiToken?> UpdateApiTokenAsync(
+        Guid id, string name, bool canRead, bool canWrite, bool canDelete,
+        string ruleMode, string scopesJson, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
         await EnsureSchemaAsync(ct);
-
-        return await conn.ExecuteAsync(
-            """
+        using var command = Connection.CreateCommand();
+        command.CommandText = """
             UPDATE ApiTokens
-            SET Name = @Name,
-                CanRead = @CanRead,
-                CanWrite = @CanWrite,
-                CanDelete = @CanDelete,
-                EndpointRuleMode = @EndpointRuleMode,
-                EndpointScopesJson = @EndpointScopesJson
-            WHERE Id = @Id;
-            """,
-            new
-            {
-                Id = token.Id.ToString().ToUpperInvariant(),
-                token.Name,
-                CanRead = token.CanRead ? 1 : 0,
-                CanWrite = token.CanWrite ? 1 : 0,
-                CanDelete = token.CanDelete ? 1 : 0,
-                token.EndpointRuleMode,
-                token.EndpointScopesJson,
-            });
+            SET Name = @name, CanRead = @read, CanWrite = @write, CanDelete = @delete,
+                EndpointRuleMode = @mode, EndpointScopesJson = @scopes
+            WHERE Id = @id
+            RETURNING *;
+            """;
+        command.Parameters.AddWithValue("@id", id.ToString().ToUpperInvariant());
+        command.Parameters.AddWithValue("@name", name);
+        command.Parameters.AddWithValue("@read", canRead);
+        command.Parameters.AddWithValue("@write", canWrite);
+        command.Parameters.AddWithValue("@delete", canDelete);
+        command.Parameters.AddWithValue("@mode", ruleMode);
+        command.Parameters.AddWithValue("@scopes", scopesJson);
+        using var reader = await command.ExecuteReaderAsync(ct);
+        return await reader.ReadAsync(ct) ? ReadApiToken(reader) : null;
     }
 
     /// <summary>Deletes an API token by id.</summary>

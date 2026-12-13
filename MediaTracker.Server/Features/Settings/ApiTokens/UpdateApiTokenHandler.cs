@@ -36,21 +36,12 @@ public sealed class UpdateApiTokenHandler(AppDbContext db) : IUpdateApiTokenHand
             return Result<ApiTokenDto>.Failure(Error.Validation(scopeError));
         }
 
-        var existing = await db.GetApiTokenByIdAsync(id, ct);
-        if (existing is null)
-        {
-            return Result<ApiTokenDto>.Failure(Error.NotFound("API token not found."));
-        }
-
-        existing.Name = trimmedName;
-        existing.CanRead = request.CanRead;
-        existing.CanWrite = request.CanWrite;
-        existing.CanDelete = request.CanDelete;
-        existing.EndpointRuleMode = EndpointRuleModes.NormalizeOrDefault(request.EndpointRuleMode);
-        existing.EndpointScopesJson = ApiEndpointScopes.SerializeScopes(normalizedScopes);
-
-        await db.UpdateApiTokenAsync(existing, ct);
-
-        return Result<ApiTokenDto>.Success(ApiTokenDto.FromEntity(existing));
+        var updated = await db.UpdateApiTokenAsync(
+            id, trimmedName, request.CanRead, request.CanWrite, request.CanDelete,
+            EndpointRuleModes.NormalizeOrDefault(request.EndpointRuleMode),
+            ApiEndpointScopes.SerializeScopes(normalizedScopes), ct);
+        return updated is null
+            ? Result<ApiTokenDto>.Failure(Error.NotFound("API token not found."))
+            : Result<ApiTokenDto>.Success(ApiTokenDto.FromEntity(updated));
     }
 }

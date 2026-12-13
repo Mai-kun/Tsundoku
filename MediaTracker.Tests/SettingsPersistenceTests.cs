@@ -1,4 +1,5 @@
 using FluentAssertions;
+using MediaTracker.Server.Features.Settings.ApiTokens;
 using MediaTracker.Server.Features.Settings.SaveSourceKey;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.Persistence;
@@ -59,6 +60,25 @@ public class SettingsPersistenceTests
         await write.Should().ThrowAsync<SqliteException>();
         var values = await AppSettingStore.ReadManyAsync(db, default, "a", "b");
         values.Should().Equal(new Dictionary<string, string> { ["a"] = "initial" });
+    }
+
+    [Fact]
+    public async Task TokenEdit_CannotReportSuccessWhenRevokedAtTheWriteBoundary()
+    {
+        using var db = new AppDbContext("Data Source=:memory:");
+        var token = await new CreateApiTokenHandler(db).HandleAsync(new("test", null), default);
+        var id = token.Value!.Id;
+        using var command = db.Connection.CreateCommand();
+        command.CommandText = """
+            CREATE TRIGGER revoke_before_edit BEFORE UPDATE OF Name ON ApiTokens
+            BEGIN DELETE FROM ApiTokens WHERE Id = OLD.Id; SELECT RAISE(IGNORE); END;
+            """;
+        await command.ExecuteNonQueryAsync();
+
+        var edit = await new UpdateApiTokenHandler(db).HandleAsync(id, new("edited"), default);
+
+        edit.IsFailure.Should().BeTrue();
+        (await db.GetApiTokenByIdAsync(id)).Should().BeNull();
     }
 
     private sealed class TestCipher : IEncryptionService

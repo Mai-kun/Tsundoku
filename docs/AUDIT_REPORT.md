@@ -1211,3 +1211,46 @@ C3 is resolved for the supported writers. See the [recovery limits](SETTINGS_OWN
 ### Phase 4 roadmap
 
 Keep the Phase 1B restore, Phase 4.1 session isolation, Phase 4.2 media transactions and Phase 4.3 workspace checks in the regression set. The earlier intermittent Windows dialog remains unresolved. A1–A5, B3–B6 and C4–C6 stay separate from this settings work. No additional work package started.
+
+## Phase 4.5 | Background jobs and media import
+
+Base `1f3e2421`. The [lifecycle and pipeline diagrams](JOBS_AND_IMPORT.md) define the owners, bounds, recovery and retention policy. The [verification guide](TESTS_AND_AUDIT_GUIDE.md#verify-jobs-and-import) includes runnable probes. Local evidence lives in `reports/phase-4.5/20261213-1702/`. See `jobs/findings.md`, `imports/findings.md`, `measurements.md`, `commits.md` and `cleanup.json`. All work used isolated test profiles and synthetic inputs.
+
+### Reproductions and disposition
+
+| Boundary | Observation on the base | Change and verification |
+|---|---|---|
+| Admission and cancellation | Two active workers could retain 2,000 additional closures. Cancelling all 2,000 left them queued. One blocked manual worker on Windows accepted the 31st pending request. | Two independent workers retain at most 30 pending jobs each. In the same burst 60 were accepted and 1,940 rejected with zero left queued after cancellation. Explicit HTTP scheduling returns 429 at capacity. |
+| Registry and SSE | A snapshot could precede registration. A slow subscriber could lose terminal events through eviction. Duplicate expiry paths and late reports could disagree with worker teardown. | Register and snapshot together. Coalesce by job ID, resnapshot and disconnect on overflow. Settle after scope cleanup. Bound terminal history and reject stale client polls. |
+| Import persistence | The published Windows server left a title and an empty list after a trigger aborted membership insertion. Three baseline tests exposed missing season writes and failures to roll back cancellation and membership errors. | Reconcile outside the lock and check the SQLite data version on entry. Persist parents, children, list changes and associated settings in one transaction. Retry after failure, duplicate handling, cancellation and explicit selection tests passed. |
+| Optional work | A refused job could leave persisted syncing flags or report a committed operation as failed. | Import passes affected IDs to the same recovery path as other media jobs. Integrated tests check rejected and cancelled batches against real queue and SQLite state. |
+| Input and private copies | Separate parsing paths and unrestricted raw bookmark copies complicated size enforcement, cleanup and privacy. | Shared bounded decoding, provider-specific parsers and limited re-importable copies. Only managed files qualify for expiration. Legacy copies require separate user review. |
+
+### Offline enrichment
+
+The first integrated Windows and Linux probes exposed a separate bypass. Direct and linked-source lookups during batch enrichment could go around the aggregator's offline check. The Windows run completed, but logs showed requests to Open Library and its cover service. The Linux probe timed out after an Open Library request. Only synthetic records were involved. Neither run counts as an offline pass.
+
+Both new and merged book tests reproduced a direct provider call before the correction. The worker now reads the existing offline setting once per title. In offline mode, new items use only local database matches and the existing scoring rules. Merged items keep their confirmed associations. Remote artwork and achievement calls are skipped. A mode change applies at the next title boundary. The published probe waits for the active job's terminal SSE event and rejects provider queries and external HTTP entries in server logs. This checks logged providers, without claiming a packet-level network audit.
+
+### Synthetic observations
+
+Windows .NET 10. Five measured runs per version following warmup, with identical fixtures. Job figures are medians of the per-run means. Admission took 1.500 → 0.797 µs per accepted job, rejection 3.947 µs on the new queue, cancellation 0.103 → 1.422 µs and publication 1.310 → 0.229 µs with a paused subscriber. The cancellation call now removes and publishes pending work. Admission denominators differ because the new queue rejects excess work.
+
+For a seeded 8,223-byte Goodreads CSV with 200 rows, 50 matches and 150 additions, median acquisition took 0.084 → 0.064 ms, parsing 0.510 → 0.290 ms, index and matching 9.243 → 5.520 ms, preview 8.726 → 7.107 ms and commit including reconciliation 15,048 → 285 ms. Preview and matching overlap. Managed allocation across stages was 15,094,960 → 14,521,520 bytes. Process peak working set was 108,371,968 → 108,777,472 bytes. The fixture directory grew by 98,304 bytes in both runs. These are endpoint samples for disk use. The debug test host, compiler load, SQLite journaling and filesystem caching limit extrapolation to production. No live provider or background enrichment was timed.
+
+### Integrated verification
+
+Both Release NativeAOT x64 builds from `8e89ee97` passed the job and import, backup, settings and media transaction probes on Windows and Linux (WSL2). Each returned HTTP 429 at saturation, released a queued slot on cancellation, delivered a late terminal snapshot and completed a running job. The injected membership failure left zero titles, lists and links. Retry, queued cancellation after commit, restart, foreign keys, integrity, crash recovery during restore and graceful shutdown passed. The builds retained Serilog IL2067 and FluentValidation IL3050 warnings. SHA-256 values are in `integration/win-offline.sha256` and `integration/final.sha256`.
+
+The first gate failed only the whitespace check on two SocialLib switch expressions. The only source change since publication was to wrap those expressions. The complete `task gate` rerun on `309d7849` passed all 20 checks, exit 0, report `baseline-36f93d5c`. Both reports are retained locally under `integration/retained/reports/`.
+
+| Check | Result |
+|---|---|
+| Deterministic backend | 925 passed on Windows with 61.8% line coverage. The two Linux-only AppImage cases passed separately in WSL. Live external tests excluded. |
+| Integration regressions | 45 job checks, 194 combined checks, 10 import commit retests and 58 offline and lifecycle checks passed. These filters overlap. |
+| Flutter | 96 focused tests passed. Full suite passed 1,488, skipped only documentation screenshot generation and failed none. Line coverage was 81.05%. Analysis and 12 architecture guards passed. Golden images unchanged. |
+| Engineering | 37 Python tests, script analysis, .NET and Dart formatting, both localization freshness checks, localization guard and OpenAPI freshness passed. |
+
+### Phase 4 roadmap
+
+The two medium opportunities in the [production readiness review](PRODUCTION_READINESS.md#read-only-complexity-review) now have implementation and regression coverage. Keep the Phase 1B restore, 4.1 session, 4.2 media, 4.3 workspace and 4.4 settings checks in the regression set. The earlier intermittent Windows dialog remains unresolved. Separate update handoff, legacy web payload and broader endpoint work remain outside this phase. No further work package started.

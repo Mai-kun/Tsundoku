@@ -14,6 +14,7 @@ import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
+import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 import 'package:tsundoku_flutter/shared/ui/toast.dart';
 import 'package:tsundoku_flutter/views/media_detail_view.dart';
@@ -21,6 +22,7 @@ import 'package:tsundoku_flutter/widgets/media-detail/detail_characteristics_pan
 import 'package:tsundoku_flutter/widgets/media-detail/detail_header.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_sidebar.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_tabs.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/sections/linked_sources_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/notes_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/quotes_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/tabs/overview_tab.dart';
@@ -87,6 +89,7 @@ void main() {
     FutureOr<ResponseBody> Function(RequestOptions options)? handler,
     TsundokuApi? api,
     ProviderContainer? existingContainer,
+    MediaItem? initialItem,
     VoidCallback? onUpdate,
     Size size = const Size(1440, 900),
   }) async {
@@ -112,6 +115,7 @@ void main() {
           home: Material(
             child: MediaDetailView(
               mediaId: 'm1',
+              initialItem: initialItem,
               refreshKey: 0,
               onBack: () {},
               onUpdate: onUpdate ?? () {},
@@ -134,6 +138,120 @@ void main() {
 
   OverviewTab overview(WidgetTester tester) =>
       tester.widget<OverviewTab>(find.byType(OverviewTab));
+
+  const source = {'source': 'anilist', 'externalId': '12', 'isPrimary': false};
+  final section = find.byType(LinkedSourcesSection);
+
+  for (final (label, sources) in [
+    ('populated', [source]),
+    ('empty', []),
+    ('absent', null),
+  ]) {
+    testWidgets(
+      'linked sources use the $label detail projection after the card placeholder',
+      (tester) async {
+        final detail = Completer<ResponseBody>();
+        var reads = 0;
+        await pumpView(
+          tester,
+          initialItem: MediaItem.fromJson(mediaPayload({})),
+          handler: (request) {
+            if (request.uri.path == '/api/media/m1') return detail.future;
+            if (request.uri.path.endsWith('/linked-sources')) {
+              reads++;
+              return jsonBody([source]);
+            }
+            return jsonBody([]);
+          },
+        );
+        expect(reads, 0);
+        detail.complete(
+          jsonBody(
+            mediaPayload({if (sources != null) 'linkedSources': sources}),
+          ),
+        );
+        await tester.pumpAndSettle();
+        // The legacy GET is queued after the detail frame.
+        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(overview(tester).waitingForDetail, isFalse);
+        expect(reads, sources == null ? 1 : 0);
+        expect(
+          find.descendant(of: section, matching: find.text('anilist')),
+          sources != null && sources.isEmpty ? findsNothing : findsOneWidget,
+        );
+        await flushTimers(tester);
+      },
+    );
+  }
+
+  testWidgets(
+    'source mutation renders the response before the enriched detail reload',
+    (tester) async {
+      final refresh = Completer<ResponseBody>();
+      final path = '/api/media/m1';
+      final requests = <String>[];
+      var updates = 0;
+      await pumpView(
+        tester,
+        onUpdate: () => updates++,
+        handler: (request) {
+          if (!request.uri.path.startsWith(path)) return jsonBody([]);
+          requests.add('${request.method} ${request.uri.path}');
+          if (request.uri.path == path) {
+            return requests.length == 1
+                ? jsonBody(
+                    mediaPayload({
+                      'linkedSources': [source],
+                    }),
+                  )
+                : refresh.future;
+          }
+          return jsonBody([]);
+        },
+      );
+      final remove = find.descendant(
+        of: section,
+        matching: find.byIcon(LucideIcons.trash2),
+      );
+      await tester.ensureVisible(remove);
+      await tester.tap(remove);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(requests, [
+        'GET $path',
+        'DELETE $path/linked-sources/anilist',
+        'GET $path',
+      ]);
+      expect(find.textContaining('Привяжите MangaLib'), findsOneWidget);
+      expect(updates, 0);
+      refresh.complete(
+        jsonBody(
+          mediaPayload({
+            'linkedSources': [
+              {
+                ...source,
+                'source': 'mangadex',
+                'providedFields': ['title', 'cover'],
+              },
+            ],
+          }),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: section, matching: find.text('mangadex')),
+        findsOneWidget,
+      );
+      expect(overview(tester).media.linkedSources!.single.providedFields, [
+        'title',
+        'cover',
+      ]);
+      expect(updates, 1);
+      expect(requests, hasLength(3));
+      await flushTimers(tester);
+    },
+  );
 
   testWidgets(
     'series Keep Status retains episodes and drop info after reload',

@@ -1,10 +1,13 @@
 library;
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/api/api.dart';
+import '../../../shared/api/server_session.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
@@ -16,35 +19,6 @@ import '../../../shared/ui/toast.dart';
 import '../../../shared/utils/source_url_helper.dart';
 import '../../../shared/utils/url_media_parser.dart';
 
-class LinkedSource {
-  final String source;
-  final String externalId;
-  final String? url;
-  final bool isPrimary;
-  final String? title;
-  final List<String>? providedFields;
-
-  const LinkedSource({
-    required this.source,
-    required this.externalId,
-    required this.url,
-    required this.isPrimary,
-    required this.title,
-    required this.providedFields,
-  });
-
-  factory LinkedSource.fromJson(Map<String, dynamic> json) => LinkedSource(
-    source: json['source'] as String? ?? '',
-    externalId: json['externalId'] as String? ?? '',
-    url: json['url'] as String?,
-    isPrimary: json['isPrimary'] as bool? ?? false,
-    title: json['title'] as String?,
-    providedFields: (json['providedFields'] as List<Object?>?)
-        ?.cast<String>()
-        .toList(),
-  );
-}
-
 class _SourceOption {
   final String value;
   final String label;
@@ -52,11 +26,9 @@ class _SourceOption {
 }
 
 class LinkedSourcesSection extends ConsumerStatefulWidget {
-  final String mediaId;
+  final MediaDetail media;
   final String mediaType;
-
-  /// Reload linked sources when the item identity changes.
-  final Object? media;
+  final bool waitingForDetail;
 
   /// Refresh the parent detail view after a successful change.
   final void Function()? onChanged;
@@ -65,9 +37,9 @@ class LinkedSourcesSection extends ConsumerStatefulWidget {
 
   const LinkedSourcesSection({
     super.key,
-    required this.mediaId,
+    required this.media,
     required this.mediaType,
-    this.media,
+    this.waitingForDetail = false,
     this.onChanged,
     this.onOpenRelink,
   });
@@ -77,7 +49,9 @@ class LinkedSourcesSection extends ConsumerStatefulWidget {
       _LinkedSourcesSectionState();
 }
 
-class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
+class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection>
+    with ServerDataState<LinkedSourcesSection> {
+  int _readSequence = 0;
   List<LinkedSource> _sources = <LinkedSource>[];
   bool _loading = true;
   Object? _loadError;
@@ -92,10 +66,9 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
   @override
   void initState() {
     super.initState();
+    _syncSources();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _load();
-      _loadSourceOptions();
+      if (isCurrentServerData) unawaited(_loadSourceOptions());
     });
   }
 
@@ -108,9 +81,27 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
   @override
   void didUpdateWidget(covariant LinkedSourcesSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.media, widget.media)) {
+    if (oldWidget.waitingForDetail != widget.waitingForDetail ||
+        !identical(oldWidget.media.linkedSources, widget.media.linkedSources) ||
+        (widget.media.linkedSources == null &&
+            !identical(oldWidget.media, widget.media))) {
+      _syncSources();
+    }
+  }
+
+  void _syncSources() {
+    final sequence = ++_readSequence;
+    final sources = widget.media.linkedSources;
+    _loadError = null;
+    _loading = sources == null;
+    if (sources != null) {
+      _sources = sources;
+    } else if (!widget.waitingForDetail) {
+      // Only a completed detail response can indicate a legacy server.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _load();
+        if (isCurrentServerData && sequence == _readSequence) {
+          unawaited(_loadLegacySources(sequence));
+        }
       });
     }
   }
@@ -194,35 +185,33 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
         .toList();
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _loadError = null;
-    });
+  Future<void> _loadLegacySources(int sequence) async {
     try {
       final sources = await ref
           .read(apiClientProvider)
-          .getLinkedSources(widget.mediaId);
-      if (!mounted) return;
+          .getLinkedSources(widget.media.id);
+      if (!isCurrentServerData || sequence != _readSequence) return;
       setState(() {
-        _sources = sources.map(LinkedSource.fromJson).toList();
+        _sources = sources;
+        _loading = false;
       });
     } catch (error) {
-      if (!mounted) return;
-      setState(() => _loadError = error);
-    } finally {
-      if (mounted) setState(() => _loading = false);
+      if (!isCurrentServerData || sequence != _readSequence) return;
+      setState(() {
+        _loadError = error;
+        _loading = false;
+      });
     }
   }
 
   Future<void> _loadSourceOptions() async {
     try {
       final infos = await ref.read(apiClientProvider).getSources();
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       final options = infos.map(_toOption).whereType<_SourceOption>().toList();
       setState(() => _sourceOptions = options);
     } catch (_) {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       setState(() => _sourceOptions = _fallbackOptions());
     }
     if (!_sourceOptions.any((option) => option.value == _addSource)) {
@@ -231,16 +220,19 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
   }
 
   Future<void> _mutate(
-    Future<List<Map<String, dynamic>>> Function() action,
+    Future<List<LinkedSource>> Function() action,
     String successMessage,
   ) async {
     final t = ref.read(tProvider);
     final locale = ref.read(i18nProvider);
     try {
       final response = await action();
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       setState(() {
-        _sources = response.map(LinkedSource.fromJson).toList();
+        ++_readSequence;
+        _sources = response;
+        _loading = false;
+        _loadError = null;
       });
       showToast(
         ref,
@@ -248,7 +240,7 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
       );
       widget.onChanged?.call();
     } catch (error) {
-      if (!mounted) return;
+      if (!isCurrentServerData) return;
       showToast(
         ref,
         ToastOptions(
@@ -289,10 +281,10 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
     await _mutate(
       () => ref
           .read(apiClientProvider)
-          .addLinkedSource(widget.mediaId, sourceKey, externalId),
+          .addLinkedSource(widget.media.id, sourceKey, externalId),
       t.detail.linkedSourcesAdded,
     );
-    if (!mounted) return;
+    if (!isCurrentServerData) return;
     setState(() {
       _busy = '';
       _addOpen = false;
@@ -308,10 +300,10 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
     await _mutate(
       () => ref
           .read(apiClientProvider)
-          .makeLinkedSourcePrimary(widget.mediaId, source.source),
+          .makeLinkedSourcePrimary(widget.media.id, source.source),
       t.detail.linkedSourcesUpdated,
     );
-    if (mounted) setState(() => _busy = '');
+    if (isCurrentServerData) setState(() => _busy = '');
   }
 
   Future<void> _remove(LinkedSource source) async {
@@ -321,10 +313,10 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection> {
     await _mutate(
       () => ref
           .read(apiClientProvider)
-          .removeLinkedSource(widget.mediaId, source.source),
+          .removeLinkedSource(widget.media.id, source.source),
       t.detail.linkedSourcesUpdated,
     );
-    if (mounted) setState(() => _busy = '');
+    if (isCurrentServerData) setState(() => _busy = '');
   }
 
   @override

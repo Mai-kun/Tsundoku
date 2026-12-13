@@ -1129,48 +1129,42 @@ class TsundokuApi {
   Future<Uint8List> downloadMediaFileBytes(String path) => _exportBytes(path);
 
   /// Typed endpoints for a media item's linked external sources.
-  Future<List<Map<String, dynamic>>> getLinkedSources(String id) {
-    return requestJson<List<Map<String, dynamic>>>(
+  Future<List<LinkedSource>> getLinkedSources(String id) {
+    return requestJson<List<LinkedSource>>(
       '$mediaEndpoint/$id/linked-sources',
-      parse: (json) => (json as List<dynamic>).cast<Map<String, dynamic>>(),
+      parse: LinkedSource.listFromJson,
     );
   }
 
-  Future<List<Map<String, dynamic>>> addLinkedSource(
+  Future<List<LinkedSource>> addLinkedSource(
     String id,
     String source,
     String externalId,
   ) {
-    return requestJson<List<Map<String, dynamic>>>(
+    return requestJson<List<LinkedSource>>(
       '$mediaEndpoint/$id/linked-sources',
       method: 'POST',
       body: {'source': source, 'externalId': externalId},
       contentType: 'application/json',
-      parse: (json) => (json as List<dynamic>).cast<Map<String, dynamic>>(),
+      parse: LinkedSource.listFromJson,
     );
   }
 
-  Future<List<Map<String, dynamic>>> makeLinkedSourcePrimary(
-    String id,
-    String source,
-  ) {
+  Future<List<LinkedSource>> makeLinkedSourcePrimary(String id, String source) {
     final encoded = Uri.encodeComponent(source);
-    return requestJson<List<Map<String, dynamic>>>(
+    return requestJson<List<LinkedSource>>(
       '$mediaEndpoint/$id/linked-sources/$encoded/primary',
       method: 'PUT',
-      parse: (json) => (json as List<dynamic>).cast<Map<String, dynamic>>(),
+      parse: LinkedSource.listFromJson,
     );
   }
 
-  Future<List<Map<String, dynamic>>> removeLinkedSource(
-    String id,
-    String source,
-  ) {
+  Future<List<LinkedSource>> removeLinkedSource(String id, String source) {
     final encoded = Uri.encodeComponent(source);
-    return requestJson<List<Map<String, dynamic>>>(
+    return requestJson<List<LinkedSource>>(
       '$mediaEndpoint/$id/linked-sources/$encoded',
       method: 'DELETE',
-      parse: (json) => (json as List<dynamic>).cast<Map<String, dynamic>>(),
+      parse: LinkedSource.listFromJson,
     );
   }
 

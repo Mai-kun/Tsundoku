@@ -27,6 +27,7 @@ import '../sections/trailer_section.dart';
 
 class OverviewTab extends ConsumerWidget {
   final MediaDetail media;
+  final bool waitingForDetail;
 
   /// Null for media without a progress counter.
   final ProgressInfo? support;
@@ -61,6 +62,7 @@ class OverviewTab extends ConsumerWidget {
   const OverviewTab({
     super.key,
     required this.media,
+    this.waitingForDetail = false,
     required this.support,
     required this.progressValue,
     required this.progressPercent,
@@ -153,15 +155,6 @@ class OverviewTab extends ConsumerWidget {
           (media.isAnime ?? false)
       ? 'anime'
       : media.type.wire;
-
-  String get _linkedSourcesType {
-    // Register anime under its own source category so anime links do not use the manga route.
-    final typeWire = media.type.wire;
-    if (typeWire == 'tvshow' || typeWire == 'movie') {
-      return (media.isAnime ?? false) ? 'anime' : typeWire;
-    }
-    return typeWire;
-  }
 
   String _statusLabel(Translations t) {
     switch (media.status) {
@@ -391,6 +384,14 @@ class OverviewTab extends ConsumerWidget {
       notes: notes,
     );
 
+    final linkedSources = LinkedSourcesSection(
+      key: ValueKey((media.id, _categoryKey)),
+      media: media,
+      mediaType: _categoryKey,
+      waitingForDetail: waitingForDetail,
+      onOpenRelink: onOpenRelink,
+      onChanged: onChanged,
+    );
     final leftColumn = <Widget>[
       progressBlock(),
       records,
@@ -404,13 +405,7 @@ class OverviewTab extends ConsumerWidget {
         attachments: media.attachments ?? const <MediaAttachment>[],
         onChanged: onChanged,
       ),
-      LinkedSourcesSection(
-        mediaId: media.id,
-        mediaType: _linkedSourcesType,
-        media: media,
-        onOpenRelink: onOpenRelink,
-        onChanged: onChanged,
-      ),
+      linkedSources,
     ];
     final rightColumn = <Widget>[
       if (_hasCast) CastSection(media: media),
@@ -472,13 +467,7 @@ class OverviewTab extends ConsumerWidget {
         attachments: media.attachments ?? const <MediaAttachment>[],
         onChanged: onChanged,
       ),
-      LinkedSourcesSection(
-        mediaId: media.id,
-        mediaType: _linkedSourcesType,
-        media: media,
-        onOpenRelink: onOpenRelink,
-        onChanged: onChanged,
-      ),
+      linkedSources,
     ];
 
     return Column(

@@ -293,11 +293,15 @@ class LinkedSource {
     required this.providedFields,
   });
 
+  static List<LinkedSource> listFromJson(Object? json) => (json as List)
+      .map((item) => LinkedSource.fromJson(item as Map<String, dynamic>))
+      .toList();
+
   factory LinkedSource.fromJson(Map<String, dynamic> json) => LinkedSource(
-    source: json['source'] as String,
-    externalId: json['externalId'] as String,
+    source: json['source'] as String? ?? '',
+    externalId: json['externalId'] as String? ?? '',
     url: json['url'] as String?,
-    isPrimary: json['isPrimary'] as bool,
+    isPrimary: json['isPrimary'] as bool? ?? false,
     title: json['title'] as String?,
     providedFields: (json['providedFields'] as List<Object?>?)
         ?.cast<String>()
@@ -1290,9 +1294,9 @@ class MediaDetail extends MediaItem {
           .toList(),
       notes: _str(json['notes']),
       linkedSourcesJson: _str(json['linkedSourcesJson']),
-      linkedSources: (json['linkedSources'] as List<Object?>?)
-          ?.map((e) => LinkedSource.fromJson(e as Map<String, dynamic>))
-          .toList(),
+      linkedSources: json['linkedSources'] == null
+          ? null
+          : LinkedSource.listFromJson(json['linkedSources']),
       detailedScoreJson: _str(json['detailedScoreJson']),
       quotesJson: _str(json['quotesJson']),
       description: _str(json['description']),

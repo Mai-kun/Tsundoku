@@ -953,6 +953,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       if (sequence != _requestSequence || !isCurrentServerData) return;
       setState(() {
         _media = loaded;
+        _hasInitialItemFallback = false;
         _syncFrom(loaded);
         // Update the watched date from the server until the user edits it.
         if (!(_watchedOnDirty && !isNew)) {
@@ -3178,9 +3179,13 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     if (_media == null) return;
     ref.read(jobsClientProvider.notifier).startActivePolling();
     try {
-      ref.read(mediaDetailCacheProvider).invalidate(widget.mediaId);
+      final sequence = ++_requestSequence;
       final loaded = await _refreshMediaDetail(_container, widget.mediaId);
-      if (loaded.id != widget.mediaId || !isCurrentServerData) return;
+      if (!isCurrentServerData ||
+          sequence != _requestSequence ||
+          loaded.id != widget.mediaId) {
+        return;
+      }
       setState(() {
         _media = loaded;
         _syncFrom(loaded);
@@ -4206,6 +4211,7 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
         final container = _container;
         return OverviewTab(
           media: media,
+          waitingForDetail: st._hasInitialItemFallback,
           support: st._overviewSupport,
           progressValue: st._overviewValue,
           progressPercent: st._overviewPercent,

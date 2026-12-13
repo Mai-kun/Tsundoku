@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -8,10 +9,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/server_session.dart';
+import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/linked_sources_section.dart';
 
 class StubAdapter implements HttpClientAdapter {
-  final ResponseBody Function(RequestOptions options) handler;
+  final FutureOr<ResponseBody> Function(RequestOptions options) handler;
   final List<RequestOptions> seen = <RequestOptions>[];
   StubAdapter(this.handler);
 
@@ -47,7 +50,8 @@ void main() {
 
   Future<ProviderContainer> pumpSources(
     WidgetTester tester, {
-    required Map<String, ResponseBody Function(RequestOptions)> handlers,
+    required Map<String, FutureOr<ResponseBody> Function(RequestOptions)>
+    handlers,
   }) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -67,10 +71,19 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(
+        child: MaterialApp(
           home: Material(
             child: SingleChildScrollView(
-              child: LinkedSourcesSection(mediaId: 'm1', mediaType: 'manga'),
+              child: LinkedSourcesSection(
+                media: MediaDetail.fromJson({
+                  'id': 'm1',
+                  'type': 'manga',
+                  'title': 'Frieren',
+                  'status': 1,
+                  'createdAt': '2024-01-01T00:00:00Z',
+                }),
+                mediaType: 'manga',
+              ),
             ),
           ),
         ),
@@ -80,6 +93,56 @@ void main() {
     await tester.pumpAndSettle();
     return container;
   }
+
+  testWidgets('an old profile cannot populate a pending legacy fallback', (
+    tester,
+  ) async {
+    final fallback = Completer<ResponseBody>();
+    final container = await pumpSources(
+      tester,
+      handlers: {'/linked-sources': (_) => fallback.future},
+    );
+    container.read(serverSessionProvider.notifier).activate((
+      profileId: 'other',
+      url: 'http://127.0.0.1:5150',
+      token: null,
+    ));
+    fallback.complete(
+      jsonBody([
+        {'source': 'previous', 'externalId': '12'},
+      ]),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('previous'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'legacy source rows keep defaults and PUT returns the new primary',
+    (tester) async {
+      var writes = 0;
+      await pumpSources(
+        tester,
+        handlers: {
+          '/linked-sources': (request) {
+            if (request.method == 'PUT') writes++;
+            return jsonBody([
+              {
+                'source': 'anilist',
+                'externalId': '12',
+                if (request.method == 'PUT') 'isPrimary': true,
+              },
+            ]);
+          },
+        },
+      );
+      expect(find.byIcon(LucideIcons.trash2), findsOneWidget);
+      await tester.tap(find.byIcon(LucideIcons.crown));
+      await tester.pumpAndSettle();
+      expect(writes, 1);
+      expect(find.byIcon(LucideIcons.trash2), findsNothing);
+    },
+  );
 
   testWidgets('пусто: приглашение «Привяжите MangaLib…»', (tester) async {
     await pumpSources(tester, handlers: {});
@@ -182,12 +245,8 @@ void main() {
       'https://mangadex.org/title/a1b2c3d4-12e5-4f6a-9b8c-1d2e3f4a5b6c/frieren',
     );
     await tester.pump();
-    // ignore: avoid_print
-    print('BTN: ${find.text('Привязать').evaluate().length}');
     await tester.tap(find.text('Привязать'));
     await tester.pumpAndSettle();
-    // ignore: avoid_print
-    print('BODIES: $bodies');
 
     // POST-тело: source mangadex (по сайту ссылки) + голый id.
     expect(bodies, isNotEmpty);

@@ -1171,3 +1171,43 @@ Automatic approval blocked bulk removal of 203 old temporary database directorie
 The first gate overlapped NativeAOT publishing and encountered CS2012 on a shared intermediate DLL. The next run reached a Dart VM out-of-memory error during coverage. This occurred in a test process, separate from the reported server dialog. The two affected suites passed 20 tests with one worker. The runner now accepts an optional worker count. One three-worker run was interrupted before completion.
 
 The full rerun of `task gate` at `a59e4f54` with `TSUNDOKU_FLUTTER_TEST_CONCURRENCY=3` passed all 20 checks, exit 0. The backend passed 865 tests with two skips and 60.2% line coverage. Flutter passed 1,464 with one skip, zero failures and 80.99% line coverage. All 37 engineering script tests passed. No golden exception was needed. See `integration/resumed.log` and `integration/retained/reports/baseline-b8ed8dff/`. This audit entry is the only subsequent source-tree change.
+
+## Phase 4.4 | Settings persistence ownership (C3)
+
+Base `e43a3ddc`. [Ownership matrix](SETTINGS_OWNERSHIP.md) and [verification procedure](TESTS_AND_AUDIT_GUIDE.md#verify-settings-ownership). Local evidence is under `reports/phase-4.4/20261213-0430/`. All runs used private fixtures. No schema migration, API redesign, golden regeneration or production profile was required.
+
+### Reproduction
+
+A Release Linux x64 NativeAOT build of the base accepted PUT reading at 3.25 minutes per book page and 8.5 minutes per manga chapter. The reading endpoint and SQLite reported the new values. The unified snapshot still held 1.5 for books. After graceful shutdown and restart the reading endpoint returned 1.5 and 6 and SQLite contained 1.5 again. See `integration/before-values.log`. A successful HTTP response alone was insufficient evidence of persistence.
+
+### Findings and changes
+
+| Boundary | Previous failure mechanism | Correction |
+|---|---|---|
+| Server routes | Legacy commands wrote projected keys independently. Startup or an unrelated PATCH replayed stale JSONC. Even a priority GET could write an earlier map. | Merge commands on the latest validated server document under the reload lock. Derive related rows in one transaction. Read source defaults without saving and key caches by generation. |
+| Publication and backup | The snapshot could advance before projection succeeded. Backup and storage transfer could copy the database and settings from different generations. Legacy restore could project an old file before using restored rows. | Validate composed bytes, replace from a sibling file, compensate a failed commit and expose committed state. Coordinate snapshots and read restored legacy values before projection. |
+| SQLite and credentials | Related preferences and provider aliases were written separately. Editing a revoked token could report success. | Read grouped settings with one SELECT, transact related writes, publish live keys after commit and use UPDATE RETURNING for token edits. Contention on a managed directory returns a controlled startup error. |
+| Flutter queues | Late reads and optimistic imports could supersede pending edits. A failed tail could block subsequent writes. Direct file writes could truncate the mirror or leave obsolete profile metadata masking fallback. | Serialize session mutations, reject stale completions, surface failures, isolate retries and publish validated desktop files by rename. |
+| Flutter controls | Reading speed and local close action had duplicate writes. The latter could replace launch mode. A provider reorder sent priority lists for unrelated media types. | Use one speed PUT, a narrow close-behavior patch for a local server, and a per-type priority patch. Preserve the active session boundary during export and import. |
+
+### Verification
+
+The first gate exposed a header test with no preference store. The isolated test reproduced it. Initializing a test store and asserting both the rendered language and the saved value fixed the fixture. The 15 focused cases passed before the full rerun. An interrupted attempt stopped during Flutter tests. The recovery sweep retained all three worktrees and the next run started from the clean integration commit.
+
+The full Windows `task gate` at `d891efcc` completed all 20 required checks with exit 0 and three Flutter workers. See `integration/retained/reports/baseline-f31afc7b/`. The final documentation update follows this run.
+
+| Check | Result |
+|---|---|
+| Deterministic backend | 886 passed, two Linux AppImage tests skipped on Windows, 61.0% line coverage. Includes deferred SQLite commit failure after file replacement, rejected serialization and publication, concurrent mutations, reload, cache recovery, migration and restore. |
+| Flutter | 1,485 passed, one documentation screenshot test skipped, 81.04% line coverage. Full analysis, architecture guards and existing golden policy passed. Controlled completions cover session switches, rejected device and server writes, late reads, mirror recovery, imports, repeated initialization and navigation. |
+| Engineering | All 37 Python tests passed. Formatting, localization generation and OpenAPI freshness passed. |
+| Live client | Two independent Flutter test processes used isolated Windows preference storage and two loopback NativeAOT servers. Device view, different reading speeds and a profile-specific preset survived restart and A/B/A switching. This exercised the controller and storage plugin without launching an installed graphical client. |
+| Release NativeAOT | Windows and Linux x64 passed the settings, backup recovery and media transaction probes. They exercised five clients, two data directories, lock contention, invalid import, failed projection, reload, graceful shutdown, restart, same-install credential recovery, legacy ZIP restore, interrupted restore and SQLite integrity. |
+
+Windows binary SHA-256 `dd5dc501dfd59d47a89e18fa5388fcfbe06ed201cdde1d990961baa7a2afea3f`. Linux binary SHA-256 `9143adcab073707e22404d25391feeeb231400da8994fc094698c85e063356dc`. Serilog IL2067 and FluentValidation IL3050 warnings remain. See the six `integration/win-*.log` and `integration/linux-*.log` probe results and the two `integration/live-client/` runs.
+
+C3 is resolved for the supported writers. See the [recovery limits](SETTINGS_OWNERSHIP.md#conflict-and-recovery-rules) for external edits, full replacements, interrupted cross-store publication and device storage. Local `commits.md` lists the reviewed commits and focused results. The cleanup record is in `cleanup.json`.
+
+### Phase 4 roadmap
+
+Keep the Phase 1B restore, Phase 4.1 session isolation, Phase 4.2 media transactions and Phase 4.3 workspace checks in the regression set. The earlier intermittent Windows dialog remains unresolved. A1–A5, B3–B6 and C4–C6 stay separate from this settings work. No additional work package started.

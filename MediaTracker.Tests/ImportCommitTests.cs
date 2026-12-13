@@ -120,9 +120,50 @@ public sealed class ImportCommitTests
         Assert.Equal(3, Assert.Single(saved.Seasons).CurrentEpisode);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SocialLibFetchHasOneTerminalOutcome(bool cancel)
+    {
+        using var db = new AppDbContext("Data Source=:memory:");
+        using var cancellation = new CancellationTokenSource();
+        var jobs = new RejectedJobs();
+        var handler = new ImportMediaHandler(db, new SocialLibStub(cancel ? cancellation : null),
+            new ConfigurationBuilder().Build(), Options.Create(new ExternalApiOptions()), jobs: jobs);
+        var request = new ImportPreviewRequest("mangalib", ProfileUrlOrId: "123", SiteIds: [1], StatusIds: [1]);
+        if (cancel)
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => handler.PreviewAsync(request, cancellation.Token));
+        else
+            Assert.True((await handler.PreviewAsync(request, default)).IsFailure);
+
+        Assert.Equal(JobStatus.Running, jobs.Updates.First().Status);
+        Assert.Equal(cancel ? JobStatus.Cancelled : JobStatus.Failed, jobs.Updates.Last().Status);
+        Assert.Single(jobs.Updates.Where(x => x.Status != JobStatus.Running));
+        Assert.Single(jobs.Updates.Select(x => x.Id).Distinct());
+    }
+
+    private sealed class SocialLibStub(CancellationTokenSource? cancellation) : HttpMessageHandler, IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            cancellation?.Cancel();
+            ct.ThrowIfCancellationRequested();
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"data":[]}""")
+            });
+        }
+    }
+
     private sealed class RejectedJobs : IJobManager
     {
         public bool Rejected { get; private set; }
+        public List<(Guid Id, JobStatus Status)> Updates { get; } = [];
+
+        public void ReportProgress(Guid jobId, string title, int percent, string step, JobStatus status, string? error = null) =>
+            Updates.Add((jobId, status));
 
         public Guid Enqueue(Guid? mediaId, string title,
             Func<IServiceProvider, CancellationToken, IProgress<JobProgressDto>, Task> work,

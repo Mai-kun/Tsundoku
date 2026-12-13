@@ -950,6 +950,33 @@ public sealed class ImportMediaHandler(
         var jobId = Guid.NewGuid();
         jobs?.ReportProgress(jobId, "Импорт SocialLib", 0, "Загрузка закладок SocialLib...", JobStatus.Running);
 
+        try
+        {
+            var result = await FetchSocialLibSitesAsync(client, request, siteIds, selectedLists, saveDump,
+                bearerToken, userId, jobId, ct);
+            if (result.TryGetValue(out var payload))
+                jobs?.ReportProgress(jobId, "Импорт SocialLib", 100,
+                    $"Загрузка закладок SocialLib... Загружено {payload.Items.Count} тайтлов", JobStatus.Completed);
+            else
+                jobs?.ReportProgress(jobId, "Импорт SocialLib", 0, "Загрузка не выполнена", JobStatus.Failed);
+            return result;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            jobs?.ReportProgress(jobId, "Импорт SocialLib", 0, "Загрузка отменена", JobStatus.Cancelled);
+            throw;
+        }
+        catch
+        {
+            jobs?.ReportProgress(jobId, "Импорт SocialLib", 0, "Ошибка загрузки", JobStatus.Failed);
+            throw;
+        }
+    }
+
+    private async Task<Result<SocialLibFetchResult>> FetchSocialLibSitesAsync(
+        HttpClient client, MangaLibProfileRequest request, int[] siteIds, string[]? selectedLists,
+        bool saveDump, string? bearerToken, string userId, Guid jobId, CancellationToken ct)
+    {
         var siteResults = new (List<ParsedMediaItemDto> Items, List<JsonElement> RawElements, bool HadAuthError)[siteIds.Length];
         for (var i = 0; i < siteResults.Length; i++)
         {
@@ -1000,7 +1027,7 @@ public sealed class ImportMediaHandler(
 
                             var url = $"https://api.cdnlibs.org/api/bookmarks?user_id={Uri.EscapeDataString(userId)}&site_id={siteId}&status={folder.Id}&page={page}&fields[]=summary&fields[]=genres&fields[]=authors&fields[]=chap_count&fields[]=rate";
                             var (success, json, authErr, _) = await SendSocialLibBookmarksPageAsync(
-                                client, url, siteId, bearerToken, $"status {folder.Id} ({folder.Name})", token);
+                                client, url, siteId, bearerToken, token);
 
                             if (authErr) siteAuthErrors++;
                             if (!success || string.IsNullOrWhiteSpace(json))
@@ -1068,7 +1095,7 @@ public sealed class ImportMediaHandler(
                             page++;
                         }
 
-                        Console.WriteLine($"[SocialLib] site_id={siteId} папка {folder.Id} ({folder.Name}): загружено {folderCount} закладок (страниц: {page})");
+                        Console.WriteLine($"[SocialLib] site_id={siteId} папка {folder.Id}: загружено {folderCount} закладок (страниц: {page})");
                     }
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -1078,7 +1105,7 @@ public sealed class ImportMediaHandler(
                 catch (Exception ex)
                 {
                     // Isolate single-mirror failures so other SocialLib sites still complete.
-                    Console.WriteLine($"[SocialLib] Ошибка при загрузке site_id={siteId}: {ex.Message}");
+                    Console.WriteLine($"[SocialLib] Ошибка при загрузке site_id={siteId}: {ex.GetType().Name}");
                 }
 
                 siteResults[siteIndex] = (siteItems, siteRaw, siteAuthErrors > 0 && siteItems.Count == 0);
@@ -1096,13 +1123,7 @@ public sealed class ImportMediaHandler(
             if (result.HadAuthError) authErrorCount++;
         }
 
-        jobs?.ReportProgress(
-            jobId,
-            "Импорт SocialLib",
-            100,
-            $"Загрузка закладок SocialLib... Загружено {allItems.Count} тайтлов",
-            JobStatus.Completed);
-
+        ct.ThrowIfCancellationRequested();
         if (allItems.Count == 0)
         {
             if (totalSitesQueried > 0 && authErrorCount == totalSitesQueried)
@@ -1182,7 +1203,6 @@ public sealed class ImportMediaHandler(
         string url,
         int siteId,
         string? bearerToken,
-        string logLabel,
         CancellationToken ct,
         int maxAttempts = 3)
     {
@@ -1201,8 +1221,7 @@ public sealed class ImportMediaHandler(
 
                 if ((int)response.StatusCode == 422)
                 {
-                    var errorBody = await response.Content.ReadAsStringAsync(ct);
-                    Console.WriteLine($"[SocialLib] {logLabel} 422 error details: {errorBody}");
+                    Serilog.Log.Warning("SocialLib rejected a bookmarks request (HTTP 422)");
                     return (false, null, false, true);
                 }
 
@@ -1551,6 +1570,10 @@ public sealed class ImportMediaHandler(
                     if (list.Count > 0) return list;
                 }
             }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch
         {

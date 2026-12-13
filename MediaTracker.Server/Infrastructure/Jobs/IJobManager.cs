@@ -35,7 +35,7 @@ public interface IJobManager
     /// <summary>Requests cancellation. False when the job is already gone.</summary>
     bool CancelJob(Guid jobId);
 
-    /// <summary>Live feed for the SSE endpoint; ends when <paramref name="ct"/> fires.</summary>
+    /// <summary>Atomic snapshot followed by live updates. Reconnect after overflow.</summary>
     IAsyncEnumerable<JobProgressDto> SubscribeAsync(CancellationToken ct);
 
     /// <summary>Publishes an ad-hoc or live progress update directly to the SSE stream.</summary>

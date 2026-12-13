@@ -21,7 +21,7 @@ public sealed class JobManager(TimeProvider? timeProvider = null) : IJobManager
     private readonly Dictionary<Guid, JobProgressDto> _jobs = [];
     private readonly Dictionary<Guid, Run> _running = [];
     private readonly Queue<(Guid Id, long Timestamp)> _finished = new();
-    private readonly HashSet<Channel<JobProgressDto>> _subscribers = [];
+    private readonly HashSet<Subscription> _subscribers = [];
     private bool _stopping;
     private bool _expiryScheduled;
 
@@ -158,6 +158,7 @@ public sealed class JobManager(TimeProvider? timeProvider = null) : IJobManager
             // Include request-owned import progress. Its final callback may arrive after shutdown.
             foreach (var active in _jobs.Values.Where(j => j.Status == JobStatus.Running).ToArray())
                 Publish(active with { Status = JobStatus.Cancelled, CurrentStep = "Отменено" });
+            foreach (var subscriber in _subscribers) subscriber.Changed.Writer.TryComplete();
         }
     }
 
@@ -206,23 +207,75 @@ public sealed class JobManager(TimeProvider? timeProvider = null) : IJobManager
         }
     }
 
+    // A slow consumer needs one complete state per job, not every intermediate percent.
+    // Once distinct jobs outrun this budget, close after a fresh snapshot so the client
+    // reconnects instead of silently consuming an incomplete history.
+    private sealed class Subscription
+    {
+        public Channel<Guid> Changed { get; } = Channel.CreateBounded<Guid>(SubscriberCapacity);
+        public Dictionary<Guid, JobProgressDto> Pending { get; } = [];
+        public bool Overflowed { get; private set; }
+
+        public void Offer(JobProgressDto update)
+        {
+            if (Overflowed) return;
+            if (!Pending.ContainsKey(update.JobId))
+            {
+                if (Pending.Count == SubscriberCapacity || !Changed.Writer.TryWrite(update.JobId))
+                {
+                    Overflowed = true;
+                    Changed.Writer.TryComplete();
+                    return;
+                }
+            }
+            Pending[update.JobId] = update;
+        }
+    }
+
     public async IAsyncEnumerable<JobProgressDto> SubscribeAsync(
         [EnumeratorCancellation] CancellationToken ct)
     {
-        var channel = Channel.CreateBounded<JobProgressDto>(new BoundedChannelOptions(SubscriberCapacity)
+        ct.ThrowIfCancellationRequested();
+        var subscriber = new Subscription();
+        IReadOnlyList<JobProgressDto> snapshot;
+        lock (_gate)
         {
-            FullMode = BoundedChannelFullMode.DropOldest,
-            SingleReader = true,
-        });
-        lock (_gate) _subscribers.Add(channel);
+            snapshot = GetSnapshot();
+            if (_stopping) subscriber.Changed.Writer.TryComplete();
+            else _subscribers.Add(subscriber);
+        }
         try
         {
-            await foreach (var update in channel.Reader.ReadAllAsync(ct).ConfigureAwait(false))
-                yield return update;
+            foreach (var job in snapshot)
+            {
+                ct.ThrowIfCancellationRequested();
+                yield return job;
+            }
+
+            await foreach (var id in subscriber.Changed.Reader.ReadAllAsync(ct).ConfigureAwait(false))
+            {
+                ct.ThrowIfCancellationRequested();
+                JobProgressDto? update;
+                lock (_gate)
+                {
+                    if (subscriber.Overflowed) break;
+                    subscriber.Pending.Remove(id, out update);
+                }
+                yield return update!;
+            }
+
+            if (subscriber.Overflowed)
+            {
+                foreach (var current in GetSnapshot())
+                {
+                    ct.ThrowIfCancellationRequested();
+                    yield return current;
+                }
+            }
         }
         finally
         {
-            lock (_gate) _subscribers.Remove(channel);
+            lock (_gate) _subscribers.Remove(subscriber);
         }
     }
 
@@ -253,7 +306,7 @@ public sealed class JobManager(TimeProvider? timeProvider = null) : IJobManager
                 _ = ExpireAsync();
             }
         }
-        foreach (var subscriber in _subscribers) subscriber.Writer.TryWrite(update);
+        foreach (var subscriber in _subscribers) subscriber.Offer(update);
     }
 
     private TimeSpan PruneExpired()

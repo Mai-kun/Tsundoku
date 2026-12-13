@@ -4,7 +4,6 @@ public interface ISourcePriorityService
 {
     ValueTask<IReadOnlyList<string>> GetPrioritiesAsync(string type, CancellationToken ct);
     Task<IReadOnlySet<string>> GetDisabledSourcesAsync(CancellationToken ct);
-    Task SetSourceEnabledAsync(string sourceId, bool enabled, CancellationToken ct);
     void InvalidateCache();
 
     /// <summary>

@@ -58,7 +58,7 @@ public sealed class MetadataAggregatorService(
 
     private async ValueTask<bool> IsOfflineModeAsync(CancellationToken ct)
     {
-        const string cacheKey = "settings:offline_mode";
+        var cacheKey = ("settings:offline_mode", priorityService.Version);
         if (cache.TryGetValue(cacheKey, out bool isOffline))
         {
             return isOffline;

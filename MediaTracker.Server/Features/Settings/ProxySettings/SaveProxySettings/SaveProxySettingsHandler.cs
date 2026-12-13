@@ -1,8 +1,7 @@
 using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Features.System.GetSources;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common.Proxy;
-using MediaTracker.Server.Infrastructure.Persistence;
-using MediaTracker.Server.Infrastructure.Security;
+using MediaTracker.Server.Features.Settings.UnifiedConfig;
 
 namespace MediaTracker.Server.Features.Settings.ProxySettings;
 
@@ -31,46 +30,33 @@ public interface ISaveProxySettingsHandler
 /// конфигурацию на следующем запросе — без рестарта сервера.
 /// </summary>
 public sealed class SaveProxySettingsHandler(
-    AppDbContext db,
-    IEncryptionService encryption,
+    IUnifiedSettingsService store,
     IProxySettingsService proxySettings) : ISaveProxySettingsHandler
 {
     public async Task<Result<SaveProxySettingsResponse>> HandleAsync(
         SaveProxySettingsCommand command,
         CancellationToken ct)
     {
-        var blob = await ProxySettingsStorage.ReadAsync(db, ct);
-
-        // null = пароль не трогали (в UI поле пустое показывает маску); "" = явная очистка.
-        var plainPassword = command.Password is null
-            ? (blob.PasswordEncrypted is null ? null : encryption.Decrypt(blob.PasswordEncrypted))
-            : (command.Password.Length == 0 ? null : command.Password);
-
         var (snapshot, error) = ProxySettingsSnapshot.Build(
-            command.Enabled, command.ProxyUrl, command.Username, plainPassword, command.ProxiedSources);
-        if (error is not null)
+            command.Enabled, command.ProxyUrl, command.Username, command.Password, command.ProxiedSources ?? []);
+        if (error is not null) return Result<SaveProxySettingsResponse>.Failure(Error.Validation(error));
+
+        // null leaves the ciphertext unchanged, an empty password explicitly clears it.
+        string? masked = null;
+        var saved = await store.MutateAsync(config =>
         {
-            return Result<SaveProxySettingsResponse>.Failure(Error.Validation(error));
-        }
+            var password = command.Password is null ? proxySettings.Current.Password : snapshot.Password;
+            masked = password is null ? null : ApiKeyMask.Mask(password);
+            config.Network.ProxyUrl = snapshot.ProxyUri?.ToString() ?? string.Empty;
+            config.Network.ProxyUsername = snapshot.Username;
+            config.Network.ProxyEnabled = snapshot.Enabled;
+            config.Network.ProxiedSources = [.. snapshot.ProxiedSources];
+            return null;
+        }, ct, proxyPassword: command.Password is null ? null : snapshot.Password ?? string.Empty);
 
-        var encryptedPassword = string.IsNullOrEmpty(plainPassword)
-            ? null
-            : encryption.Encrypt(plainPassword);
-
-        await ProxySettingsStorage.WriteAsync(db, new ProxySettingsBlob(
-            snapshot.ProxyUri?.ToString() ?? command.ProxyUrl?.Trim() ?? string.Empty,
-            snapshot.Username ?? string.Empty,
-            encryptedPassword,
-            snapshot.Enabled,
-            [.. snapshot.ProxiedSources]), ct);
-
-        proxySettings.Update(snapshot);
-
-        return Result<SaveProxySettingsResponse>.Success(new SaveProxySettingsResponse(
-            true,
-            snapshot.Enabled,
-            encryptedPassword is not null,
-            encryptedPassword is null ? null : ApiKeyMask.Mask(plainPassword!),
-            [.. snapshot.ProxiedSources]));
+        return saved.IsSuccess
+            ? Result<SaveProxySettingsResponse>.Success(new SaveProxySettingsResponse(
+                true, snapshot.Enabled, masked is not null, masked, [.. snapshot.ProxiedSources]))
+            : Result<SaveProxySettingsResponse>.Failure(saved.Error!);
     }
 }

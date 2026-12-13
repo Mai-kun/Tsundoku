@@ -35,7 +35,4 @@ public static class ProxySettingsStorage
         var json = await AppSettingStore.ReadAsync(db, SettingsKey, ct);
         return JsonSettings.TryDeserialize<ProxySettingsBlob>(json) ?? Default;
     }
-
-    public static Task WriteAsync(AppDbContext db, ProxySettingsBlob blob, CancellationToken ct) =>
-        AppSettingStore.SetAsync(db, SettingsKey, JsonSettings.Serialize(blob), ct);
 }

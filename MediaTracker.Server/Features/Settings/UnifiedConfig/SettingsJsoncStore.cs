@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
+using MediaTracker.Server.Infrastructure.Desktop;
 using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Features.Media.GetMediaStats;
@@ -45,6 +46,10 @@ public interface IUnifiedSettingsService
     Task<Result<TsundokuSettingsConfig>> PatchAsync(JsonElement patch, bool merge, CancellationToken ct = default);
 
     Task<IDisposable> LockSnapshotAsync(CancellationToken ct);
+
+    Task<Result<TsundokuSettingsConfig>> MutateAsync(
+        Func<TsundokuSettingsConfig, string?> edit, CancellationToken ct,
+        string? launchMode = null, string? franchiseMode = null, string? proxyPassword = null);
 
     /// <summary>Разбирает текст JSONC (импорт файла с другого устройства) и сохраняет как <see cref="SaveAsync"/>.</summary>
     Task<Result<TsundokuSettingsConfig>> SaveRawAsync(string rawJsonc, CancellationToken ct = default);
@@ -211,6 +216,26 @@ public sealed class SettingsJsoncStore(
         {
             _ioLock.Release();
         }
+    }
+
+    // Legacy routes edit only their own fields on the latest committed generation.
+    // Extra SQLite-only fields belong to the same transaction, never to the JSONC.
+    public async Task<Result<TsundokuSettingsConfig>> MutateAsync(
+        Func<TsundokuSettingsConfig, string?> edit, CancellationToken ct,
+        string? launchMode = null, string? franchiseMode = null, string? proxyPassword = null)
+    {
+        using var lease = await LockSnapshotAsync(ct);
+        if (File.Exists(_settingsFilePath))
+        {
+            var loaded = await LoadCoreAsync(ct);
+            if (loaded.IsFailure) return loaded;
+        }
+
+        var next = _current.Clone();
+        var error = edit(next);
+        return error is null
+            ? await SaveCoreAsync(next, ct, launchMode, franchiseMode, proxyPassword)
+            : Invalid(error);
     }
 
     public async Task<Result<TsundokuSettingsConfig>> SaveRawAsync(string rawJsonc, CancellationToken ct = default)
@@ -528,7 +553,8 @@ public sealed class SettingsJsoncStore(
     }
 
     private async Task<Result<TsundokuSettingsConfig>> SaveCoreAsync(
-        TsundokuSettingsConfig config, CancellationToken ct)
+        TsundokuSettingsConfig config, CancellationToken ct,
+        string? launchMode = null, string? franchiseMode = null, string? proxyPassword = null)
     {
         var temp = $"{_settingsFilePath}.{Guid.NewGuid():N}.tmp";
         try
@@ -543,7 +569,7 @@ public sealed class SettingsJsoncStore(
 
             Directory.CreateDirectory(Path.GetDirectoryName(_settingsFilePath)!);
             await File.WriteAllTextAsync(temp, text, Utf8NoBom, ct);
-            var result = await CommitAsync(canonical, text, temp, ct);
+            var result = await CommitAsync(canonical, text, temp, ct, launchMode, franchiseMode, proxyPassword);
             if (result.IsSuccess) WriteSchemaFile();
             return result;
         }
@@ -717,7 +743,7 @@ public sealed class SettingsJsoncStore(
         {
             foreach (var source in disabledRaw)
             {
-                disabled.Add(MediaMerger.NormalizeSourceKey(source));
+                disabled.Add(SourceKey(source));
             }
         }
 
@@ -761,18 +787,30 @@ public sealed class SettingsJsoncStore(
         };
     }
 
+    // Offline file IDs can contain provider names, but identify individual databases.
+    internal static string SourceKey(string id) =>
+        id.StartsWith("offline:", StringComparison.OrdinalIgnoreCase)
+            ? id.ToLowerInvariant() : MediaMerger.NormalizeSourceKey(id);
+
     private static double ReadLegacyPace(string? stored, double fallback, double min, double max) =>
         double.TryParse(stored, CultureInfo.InvariantCulture, out var value) && value is >= 0.2 and <= 30.0
             ? Math.Clamp(value, min, max)
             : fallback;
 
     private async Task<Result<TsundokuSettingsConfig>> CommitAsync(
-        TsundokuSettingsConfig config, string text, string? temp, CancellationToken ct)
+        TsundokuSettingsConfig config, string text, string? temp, CancellationToken ct,
+        string? launchMode = null, string? franchiseMode = null, string? proxyPassword = null)
     {
         using var scope = scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var network = config.Network;
-        var password = (await ProxySettingsStorage.ReadAsync(db, ct)).PasswordEncrypted;
+        await db.EnsureSchemaAsync(ct);
+        var password = proxyPassword switch
+        {
+            null => (await ProxySettingsStorage.ReadAsync(db, ct)).PasswordEncrypted,
+            "" => null,
+            _ => encryption.Encrypt(proxyPassword),
+        };
         var proxy = new ProxySettingsBlob(network.ProxyUrl, network.ProxyUsername ?? string.Empty,
             password, network.ProxyEnabled, [.. network.ProxiedSources]);
         var (snapshot, error) = ProxySettingsSnapshot.Build(proxy.Enabled, proxy.Url, proxy.Username,
@@ -783,7 +821,7 @@ public sealed class SettingsJsoncStore(
         var (navigation, navigationError) = PromotedSubcategory.NormalizeList(sources.PromotedSubcategories);
         if (navigationError is not null) return Invalid(navigationError);
         var disabled = sources.EnabledSources.Where(pair => !pair.Value)
-            .Select(pair => MediaMerger.NormalizeSourceKey(pair.Key))
+            .Select(pair => SourceKey(pair.Key))
             .Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var close = config.Window.CloseBehavior.ToLowerInvariant() switch
         {
@@ -799,11 +837,14 @@ public sealed class SettingsJsoncStore(
                 p => p.Key, p => p.Value.ToArray(), StringComparer.OrdinalIgnoreCase)),
             [DisabledSourcesKey] = JsonSettings.Serialize(disabled),
             [NavigationCategoriesKey] = JsonSettings.Serialize(navigation),
-            [GetReadingSettingsHandler.BookPageMinutesKey] = pace.BookMinutesPerPage.ToString("0.0#", CultureInfo.InvariantCulture),
-            [GetReadingSettingsHandler.MangaChapterMinutesKey] = pace.MangaMinutesPerChapter.ToString("0.0#", CultureInfo.InvariantCulture),
+            [GetReadingSettingsHandler.BookPageMinutesKey] = SettingsJsoncComposer.Fraction(pace.BookMinutesPerPage),
+            [GetReadingSettingsHandler.MangaChapterMinutesKey] = SettingsJsoncComposer.Fraction(pace.MangaMinutesPerChapter),
             [CloseActionKey] = close,
             [ProxySettingsStorage.SettingsKey] = JsonSettings.Serialize(proxy),
         };
+
+        if (launchMode is not null) values[BrowserLauncher.LaunchModeKey] = launchMode;
+        if (franchiseMode is not null) values[FranchiseCountingSettings.Key] = franchiseMode;
 
         // Stage file bytes and compute every projection before taking the SQLite writer lock.
         // If COMMIT fails after replacement, restore the original file before releasing _ioLock.
@@ -828,6 +869,7 @@ public sealed class SettingsJsoncStore(
         if (previous is not null) TryDelete(previous);
         _current = config;
         _appliedText = text;
+        BrowserLauncher.ApplySettings(launchMode ?? BrowserLauncher.LaunchMode, close);
         proxySettings.Update(snapshot);
         navigationCategories.Update(navigation);
         priorityService.InvalidateCache();

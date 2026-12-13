@@ -20,13 +20,6 @@ public sealed class GetSourcePriorityHandler(AppDbContext db) : IGetSourcePriori
         var merged = SourcePriorityService.MergeWithDefaults(JsonSettings.
             TryDeserialize<Dictionary<string, string[]>>(stored));
 
-        // Newly shipped sources get folded into the saved order on first read, so persist the result.
-        var json = JsonSettings.Serialize(merged);
-        if (stored is not null && stored != json)
-        {
-            await AppSettingStore.SetAsync(db, SettingKey, json, ct);
-        }
-
         return Result<Dictionary<string, string[]>>.Success(merged);
     }
 }

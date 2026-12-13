@@ -1,7 +1,5 @@
 using MediaTracker.Server.Domain.Common;
-using MediaTracker.Server.Infrastructure.ExternalApis;
-using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
-using MediaTracker.Server.Infrastructure.Persistence;
+using MediaTracker.Server.Features.Settings.UnifiedConfig;
 
 namespace MediaTracker.Server.Features.Settings.SaveSourcePriority;
 
@@ -14,25 +12,28 @@ public interface ISaveSourcePriorityHandler
         CancellationToken ct);
 }
 
-public sealed class SaveSourcePriorityHandler(
-    AppDbContext db,
-    ISourcePriorityService priorityService) : ISaveSourcePriorityHandler
+public sealed class SaveSourcePriorityHandler(IUnifiedSettingsService store) : ISaveSourcePriorityHandler
 {
-    private const string SettingKey = "SourcePriority";
-
     public async Task<Result<Dictionary<string, string[]>>> HandleAsync(
         SaveSourcePriorityCommand command,
         CancellationToken ct)
     {
-        if (command.Priority is null || command.Priority.Count == 0)
+        if (command.Priority is null || command.Priority.Count == 0 ||
+            command.Priority.Values.Any(list => list is null) ||
+            command.Priority.Keys.Distinct(StringComparer.OrdinalIgnoreCase).Count() != command.Priority.Count)
         {
             return Result<Dictionary<string, string[]>>.Failure(
                 Error.Validation("A source priority order is required."));
         }
 
-        await AppSettingStore.SetAsync(db, SettingKey, JsonSettings.Serialize(command.Priority), ct);
-        priorityService.InvalidateCache();
-
-        return Result<Dictionary<string, string[]>>.Success(command.Priority);
+        var saved = await store.MutateAsync(config =>
+        {
+            config.SourcesAndSearch.SourcePriorities = command.Priority.ToDictionary(
+                pair => pair.Key, pair => pair.Value.ToList(), StringComparer.OrdinalIgnoreCase);
+            return null;
+        }, ct);
+        return saved.IsSuccess
+            ? Result<Dictionary<string, string[]>>.Success(command.Priority)
+            : Result<Dictionary<string, string[]>>.Failure(saved.Error!);
     }
 }

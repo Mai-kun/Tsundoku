@@ -39,7 +39,6 @@ using MediaTracker.Server.Infrastructure.ExternalApis.Providers.SocialLib;
 using MediaTracker.Server.Infrastructure.Jobs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.Caching.Memory;
 
 namespace MediaTracker.Server.Common.Endpoints;
 
@@ -133,6 +132,7 @@ public static class SettingsEndpoints
         group.MapPut("/app", async (
                 AppSettingsDto request,
                 [FromServices] AppDbContext db,
+                [FromServices] IUnifiedSettingsService settings,
                 CancellationToken ct) =>
             {
                 if (request.LaunchMode is not ("app_window" or "browser_tab"))
@@ -153,13 +153,12 @@ public static class SettingsEndpoints
                         "franchiseCountingMode must be 'GroupAsOne' or 'CountMembers'."));
                 }
 
-                await AppSettingStore.SetAsync(db, BrowserLauncher.LaunchModeKey, request.LaunchMode, ct);
-                await AppSettingStore.SetAsync(db, BrowserLauncher.CloseActionKey, request.CloseAction, ct);
-                if (request.FranchiseCountingMode is not null)
+                var saved = await settings.MutateAsync(config =>
                 {
-                    await AppSettingStore.SetAsync(db, FranchiseCountingSettings.Key, request.FranchiseCountingMode, ct);
-                }
-                BrowserLauncher.ApplySettings(request.LaunchMode, request.CloseAction);
+                    config.Window.CloseBehavior = request.CloseAction == "exit_all" ? "exit" : "tray";
+                    return null;
+                }, ct, launchMode: request.LaunchMode, franchiseMode: request.FranchiseCountingMode);
+                if (saved.IsFailure) return Results.BadRequest(new ApiErrorDetail(saved.Error!.Message));
                 return Results.Ok(request with { FranchiseCountingMode = await FranchiseCountingSettings.ReadAsync(db, ct) });
             })
             .WithTags("Настройки / Settings")
@@ -751,11 +750,9 @@ public static class SettingsEndpoints
             UpdateOfflineModeRequest request,
             [FromServices] AppDbContext db,
             [FromServices] ISourcePriorityService priorityService,
-            [FromServices] IMemoryCache cache,
             CancellationToken ct) =>
         {
             await AppSettingStore.SetAsync(db, AppSettingStore.OfflineModeKey, request.OfflineMode ? "true" : "false", ct);
-            cache.Set("settings:offline_mode", request.OfflineMode, TimeSpan.FromMinutes(10));
             priorityService.InvalidateCache();
             return Results.Ok(new UpdateOfflineModeRequest(request.OfflineMode));
         })

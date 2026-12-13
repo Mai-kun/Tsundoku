@@ -1132,3 +1132,42 @@ data was untouched. [Changed files](H:/Projects/tsu42-evidence/phase42-files.txt
 C2 and B2 close the transaction and series progress work for this phase. Keep their
 rollback, retry and session-change regression cases when scoping C3. C3 and the other
 Phase 4 packages retain separate implementation scopes.
+
+## Phase 4.3 | Windows termination and workspace lifecycle
+
+13 December 2026, Windows x64, starting at `0cee4d00` on `dev`. Local evidence lives in `reports/phase-4.3/20261213-0254/` in the primary checkout. See the [triage and recovery guide](TESTS_AND_AUDIT_GUIDE.md#windows-native-crash-triage).
+
+### Incident disposition
+
+**The reported Tsundoku.exe system dialog remains unresolved.** The retained Application log before the experiments covered records 1–4993 from November 26 through December 12 UTC. Application Error, WER, Reliability Monitor data, local WER archives and dump metadata supplied no matching server exception record, module, offset, executable hash or stack. Eleven Tsundoku.exe .NET Runtime 1026 events concerned interrupted SQLite migrations, OpenAPI export, desktop update readiness or backup verification. The 23 event 1109 launch failures referenced package test paths. No production profile or library was opened. Only isolated session logs were reviewed.
+
+The wording cannot distinguish stack corruption, an invalid callback, an ABI problem or a different termination. Neither a [fast fail](https://learn.microsoft.com/en-us/cpp/intrinsics/fastfail?view=msvc-170) (`0xc0000409`, where the subtype matters) nor [STATUS_FAIL_FAST_EXCEPTION](https://learn.microsoft.com/en-us/windows/win32/api/errhandlingapi/nf-errhandlingapi-raisefailfastexception) (`0xc0000602`) was established. No WER or protection settings changed.
+
+- Application Error 1000 (record 4325) and WER 1001 (record 4326) at 17:36:47 and 17:36:54 UTC on December 10 identify a different process, Debug `tsundoku_flutter.exe` 0.9.0.1. Reliability history, WER and an existing AMD64 minidump agree on a read access violation (`0xc0000005`) in `nvwgf2umx.dll` 32.0.16.1088 at `+0x606513`, thread 11764. This locates the fault without establishing driver culpability. The dump stayed local.
+- The opt-in PowerShell collector passed synthetic provider, event mapping and redaction tests and a local PE, event and session check. It reports separately supplied binary metadata. No registry writes, memory collection or uploads are involved.
+
+### Confirmed defects and verification
+
+1. **Offline migration.** The Release binary built from the starting commit exited with [stack overflow](https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/debugging-a-stack-overflow) `0xc00000fd` on the first offline summary over 65,537 synthetic anime rows. Repeated synchronous reads could accumulate a 24-entry stack allocation per row. The scanner now reuses a per-scan array, sizing the longer fallback by separator count. Both focused runs and the combined Release binary preserved the migrated rows and long-list tags, returned HTTP 200 and shut down cleanly. The reproduced code differs from the suspected fast-fail codes.
+2. **Tray lifetime.** A baseline fixture dispatched 100 queued commands after shutdown. The implementation now tracks the owner thread, gates actions, handles early shutdown, destroys windows on their creating thread, reuses the window class, corrects the PostMessageW BOOL return and releases only owned icons. The published NativeAOT fixture passed five callback bursts, invalid commands, duplicate starts, early shutdown and Win64 layout checks. The published server separately passed five minimized launches with 500 posted mouse-move notifications each, tray exit, handle disappearance and code 0.
+3. **Update verification.** The polling helper lost the observed server PID, and the desktop probe could query a failed trial while it rolled back. Both regressions failed before correction and passed afterward. The harness now retains the PID and checks data after the replacement window appears. Signed handoff, failed Flutter startup and three file-lock scenarios passed with distinct PIDs and graceful old process exits. Only the installed 0.8.8 test server used a local release handler. The UI had a unique storage identity. Installed fixture copies of the UI and SQLite library carried test-only markers to distinguish them from the signed candidate.
+
+The interop audit covered Windows imports, callback roots, UTF-16 counts, struct sizes, GDI objects, window disposal, console and memory APIs, mutexes, restart and update paths, unsafe code and stack allocations. The Flutter runner and native image/media dependencies were reviewed at repository boundaries. No evidence implicated a codec, marshalling or callback ABI defect in the dialog. A runner font-change path merits observation during teardown. No speculative runner change was made. Details are in `native/findings.md`.
+
+**Published validation.** Release win-x64 0.9.0.0 SHA-256 `68455B04D6C064E03EDC87785B2BE774969E28C58CF5777080414707774B9265`. Serilog IL2067 and FluentValidation IL3050 warnings remain. Portable smoke, native storage, offline genres, media transactions, SQLite protection, backup and all 12 package recovery cases passed. Twelve uploads across six workers, cancellation of an active import, exit during import and three same-profile restarts passed. The 60-second soak completed 60 cycles and three jobs with SQLite integrity, zero errors and zero timeouts.
+
+**Desktop limitations.** Three private desktop cycles covered nine minimize/restore pairs, six duplicate launches and synthetic power broadcasts. The physical machine was never suspended. A posted window-close request did not shut down the server within 120 seconds or in a second 25-second probe. On explicit API shutdown all three servers exited 0 and Flutter exited `0xffffffff`, consistent with the existing CloseBrowser forced-close fallback. The window-close behavior remains unresolved. Graceful update exits were verified independently. None of these trials reproduced the reported dialog.
+
+### Resource decisions
+
+Of 24 initial registrations, 17 clean detached historical worktrees had tips outside dev ancestry. All 17 tips were protected under `refs/tsundoku/archive/phase-4.3/` and in a verified Git bundle. Eleven idle checkouts were removed with Git after checking registrations, dirty and ignored files, process references, exclusive handles and archived logs or golden failures. Six clean checkouts with profile files, five modified checkouts, the primary checkout and the legacy reference stayed in place. The stopped default WSL2 distribution `TsundokuPhase33B` had a historical disposable marker but a later disk write and no verified release of its current contents. It was retained.
+
+The resource ledger records ownership before allocation. The guard sweeps completed work in a finally block and the recovery sweep defaults to a preview. Eleven lifecycle tests passed. Local manifests include `resources.json`, `legacy-apply.json`, `historical-temps.json` and per-sweep reports. Unknown directories, unique evidence, current recovery snapshots and old temporary fixtures without safe deletion approval were retained. No production data was used.
+
+Automatic approval blocked bulk removal of 203 old temporary database directories correlated with passing test records. They remain intact. The closeout manifest records the final disposition of each Phase 4.3 checkout.
+
+### Integration gate
+
+The first gate overlapped NativeAOT publishing and encountered CS2012 on a shared intermediate DLL. The next run reached a Dart VM out-of-memory error during coverage. This occurred in a test process, separate from the reported server dialog. The two affected suites passed 20 tests with one worker. The runner now accepts an optional worker count. One three-worker run was interrupted before completion.
+
+The full rerun of `task gate` at `a59e4f54` with `TSUNDOKU_FLUTTER_TEST_CONCURRENCY=3` passed all 20 checks, exit 0. The backend passed 865 tests with two skips and 60.2% line coverage. Flutter passed 1,464 with one skip, zero failures and 80.99% line coverage. All 37 engineering script tests passed. No golden exception was needed. See `integration/resumed.log` and `integration/retained/reports/baseline-b8ed8dff/`. This audit entry is the only subsequent source-tree change.

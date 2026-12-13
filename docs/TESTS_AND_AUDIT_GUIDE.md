@@ -465,3 +465,31 @@ with a dedicated bounded installation filesystem. The harness verifies that the 
 case spans two devices. To pause a specific replacement or rollback rename, compile
 `scripts/fixtures/AppImageRenameFault.c` as a shared library and pass it with `--rename-fixture`.
 The preload shim is a test fixture and is excluded from distributed packages.
+
+## Verify jobs and import
+
+Review the [queue and import contracts](JOBS_AND_IMPORT.md) before changing an admission caller, parser, merge rule or dump writer. Use a clean registered checkout with its own temporary directory. Never run these probes against an installed profile or point them at a user dump.
+
+Run focused tests from the root, then switch to `tsundoku-flutter` for client tests.
+
+```sh
+dotnet test MediaTracker.Tests --filter "Category!=LiveExternal&(FullyQualifiedName~Job|FullyQualifiedName~Import|FullyQualifiedName~Parser|FullyQualifiedName~SocialLibDump|FullyQualifiedName~Backup)"
+cd tsundoku-flutter
+flutter test --no-pub test/shared/api/jobs_client_test.dart test/widgets/layout/activity_dropdown_test.dart test/widgets/layout/background_jobs_modal_test.dart test/features/import-media test/features/settings/import_tab_test.dart test/shared/api/server_connections_test.dart test/views/server_session_views_test.dart
+```
+
+Check a published Release server on each OS. Use `win-x64` and `Tsundoku.exe` on Windows, `linux-x64` and `Tsundoku` on Linux. Use a fresh directory per check outside the checkout for evidence.
+
+```sh
+dotnet publish MediaTracker.Server -c Release -r <rid> -p:TrimmerSingleWarn=false -o reports/native
+python scripts/verify_native_jobs_import.py reports/native/<executable> <evidence-directory>/jobs-import-<rid>
+python scripts/verify_native_backup.py reports/native/<executable> <evidence-directory>/backup-<rid>
+python scripts/verify_native_media_transactions.py reports/native/<executable> <evidence-directory>/transactions-<rid>
+python scripts/verify_native_settings.py reports/native/<executable> <evidence-directory>/settings-<rid>
+```
+
+The jobs and import probe starts a private loopback server and enables offline mode. It holds an exclusive lock on a synthetic offline provider database while the library remains writable. One manual job runs, 30 wait and the next request must return 429. Cancelling a queued job frees a slot. The probe checks live and late SSE subscribers, running cancellation, completion and release of syncing flags.
+
+A synthetic Goodreads preview selects one book. A temporary SQLite trigger rejects list membership and the probe checks that no media or list survived. It drops the trigger, retries, verifies duplicate handling and cancels a second queued enrichment without losing its committed book. It restarts the server and checks SQLite integrity, foreign keys and shutdown. The optional `--before` argument is for the original `1f3e2421` binary only. It expects unbounded admission and a partial import after the injected failure.
+
+Finish with `task gate` from the root. Preserve the runner report, logs and measurement fixtures. Do not refresh golden images.

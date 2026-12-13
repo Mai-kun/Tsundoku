@@ -25,8 +25,8 @@ The server can enforce a TLS-only public hostname with mandatory tokens and can 
 | Priority | Confirmed opportunity | Why it remains separate |
 | --- | --- | --- |
 | High | `UpdateService` uses unrelated handoff mechanisms for Windows, Linux portable and AppImage. The portable copy and Windows handoff do not use a single transaction for binaries and dependencies. | Make the installed package switch recoverable and test failure injection on both platforms before enabling signed installation. The backup recovery journal already protects library restoration and has a different contract. |
-| Medium | `JobManager` uses unbounded high and normal job queues, although its SSE subscriber channel is bounded. | Define queue admission and cancellation semantics before bounding it. The HTTP concurrency caps protect work at request admission. |
-| Medium | `ImportMediaHandler` combines provider fetch, parsing, reconciliation and persistence. Multiple terminal paths also keep diagnostic import dumps. | Measure common import workload and retention first. Extract only behavior that can be compared on the same fixtures. |
+| Medium | Phase 4.5 bounded the two job queues and made SSE subscription atomic. | [Admission, shutdown and retention](JOBS_AND_IMPORT.md#job-ownership) cover both workers and the snapshot boundary. |
+| Medium | Phase 4.5 separated input, reconciliation, transactional persistence and managed SocialLib copies. | [Import ownership](JOBS_AND_IMPORT.md#import-ownership) describes conflict recovery and private artifact limits. |
 | Low | `UpdatePayloadApplier` still has a separate legacy `wwwroot` replacement path. Current builds use a native Flutter bundle under `ui/`. | Check compatibility requirements for historic manual updates before removing support. |
 | Low | `MediaEndpoints` combines unrelated request groups. | Consider splitting registration only when further isolated endpoint changes justify it. No API overhaul was undertaken. |
 

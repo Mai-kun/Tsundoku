@@ -181,6 +181,7 @@ jobs:
         with:
           name: tsundoku-openapi-schema
           path: dist/Tsundoku-Portable/openapi.json
+          if-no-files-found: error
 
       # Git Bash on windows-latest has no zip; PowerShell's Compress-Archive is built in.
       - name: Zip Tsundoku (Windows)
@@ -198,6 +199,7 @@ jobs:
         with:
           name: tsundoku-${{ matrix.rid }}
           path: ${{ matrix.zip }}
+          if-no-files-found: error
 
       - name: Upload Linux AppImage
         if: matrix.rid == 'linux-x64'
@@ -235,8 +237,11 @@ jobs:
         with:
           pattern: tsundoku-*
           merge-multiple: true
+          path: release-assets
 
       - name: Sign release packages when a release key is provisioned
+        id: sign
+        working-directory: release-assets
         env:
           SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
           RELEASE_TAG: ${{ needs.version.outputs.tag }}
@@ -244,6 +249,7 @@ jobs:
           set -euo pipefail
           if [[ -z "$SIGNING_KEY" ]]; then
             echo "::warning::Release signing key is absent. In-app installation will be unavailable."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           umask 077
@@ -257,18 +263,35 @@ jobs:
               "$repository" "$RELEASE_TAG" "$asset" "$digest" |
               openssl dgst -sha256 -sign "$key" -out "$asset.sig"
           done
+          echo "signed=true" >> "$GITHUB_OUTPUT"
 
-      - name: Create Release
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
-        with:
-          tag_name: ${{ needs.version.outputs.tag }}
-          target_commitish: ${{ github.sha }}
-          name: Tsundoku ${{ needs.version.outputs.tag }}
-          body_path: ${{ runner.temp }}/tsundoku-release-notes.md
-          files: |
-            Tsundoku-Linux-x64.zip
-            Tsundoku-Windows-x64.zip
-            Tsundoku-*.zip.sig
-            Tsundoku.AppImage
-            Tsundoku.AppImage.sig
-            openapi.json
+      - name: Create release with all validated assets
+        working-directory: release-assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.version.outputs.tag }}
+          SIGNED: ${{ steps.sign.outputs.signed }}
+        run: |
+          set -euo pipefail
+          assets=(Tsundoku-Linux-x64.zip Tsundoku-Windows-x64.zip Tsundoku.AppImage)
+          case "$SIGNED" in
+            true) assets+=("${assets[@]/%/.sig}") ;;
+            false) ;;
+            *) exit 1 ;;
+          esac
+          assets+=(openapi.json)
+          for asset in "${assets[@]}"; do
+            if [[ ! -f "$asset" || ! -s "$asset" || -L "$asset" ]]; then
+              echo "::error::Missing or invalid asset $asset"
+              exit 1
+            fi
+          done
+          existing=$(git tag --list "$RELEASE_TAG")
+          if [[ -n "$existing" ]]; then
+            echo "::error::Release tag $RELEASE_TAG already exists"
+            exit 1
+          fi
+          # With assets, gh uploads to a new draft before making it public.
+          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" \
+            --title "Tsundoku $RELEASE_TAG" --notes-file "$RUNNER_TEMP/tsundoku-release-notes.md" \
+            "${assets[@]}"

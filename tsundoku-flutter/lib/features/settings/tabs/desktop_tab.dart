@@ -491,7 +491,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
     final epoch = ref.read(serverSessionEpochProvider);
     setState(() => _exiting = true);
     try {
-      await ref.read(uiSettingsProvider.notifier).flushUnifiedSync();
+      await ref.read(uiSettingsProvider.notifier).flushForExit();
       if (!mounted || epoch != ref.read(serverSessionEpochProvider)) return;
       if (isLocalServer) {
         try {

@@ -272,7 +272,9 @@ class _AppRouterState extends ConsumerState<_AppRouter>
 
   Future<void> _restoreStartupView() async {
     await Future.wait([
-      ref.read(uiSettingsProvider.notifier).loadPersisted(),
+      ref
+          .read(uiSettingsProvider.notifier)
+          .loadPersisted(localServer: _hasLocalServer),
       ref
           .read(navigationCategoriesProvider.notifier)
           .loadNavigationCategories(),
@@ -735,7 +737,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
 
   Future<void> _flushBeforeExit() => Future.wait([
     flushPendingProgressWrites(),
-    ref.read(uiSettingsProvider.notifier).flushUnifiedSync(),
+    ref.read(uiSettingsProvider.notifier).flushForExit(),
   ]);
 
   Future<void> handleExitClick({bool forcePrompt = false}) async {

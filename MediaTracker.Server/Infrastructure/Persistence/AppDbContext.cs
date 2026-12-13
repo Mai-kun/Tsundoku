@@ -1561,18 +1561,18 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     }
 
     /// <summary>Upserts a single setting.</summary>
-    public async Task SetSettingAsync(string key, string value, CancellationToken ct = default)
+    public async Task SetSettingAsync(
+        string key, string value, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
         var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        if (transaction is null) await EnsureSchemaAsync(ct);
 
         await conn.ExecuteAsync(
             """
             INSERT INTO Settings (Key, Value, UpdatedAt) VALUES (@key, @value, @updatedAt)
             ON CONFLICT(Key) DO UPDATE SET Value = @value, UpdatedAt = @updatedAt;
             """,
-            new { key, value, updatedAt = DateTime.UtcNow });
+            new { key, value, updatedAt = DateTime.UtcNow }, transaction);
     }
 
     /// <summary>Deletes a single setting by key.</summary>

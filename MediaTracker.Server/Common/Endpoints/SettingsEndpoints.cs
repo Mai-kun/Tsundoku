@@ -49,9 +49,16 @@ public static class SettingsEndpoints
     {
         var group = app.MapGroup("/api/settings");
 
+        static async Task<FranchiseCountingSettingsDto> ReadPreferencesAsync(AppDbContext db, CancellationToken ct)
+        {
+            var values = await AppSettingStore.ReadManyAsync(db, ct, FranchiseCountingSettings.Key, CoverBlurSettings.Key);
+            return new FranchiseCountingSettingsDto(
+                FranchiseCountingSettings.Normalize(values.GetValueOrDefault(FranchiseCountingSettings.Key)),
+                CoverBlurSettings.Parse(values.GetValueOrDefault(CoverBlurSettings.Key)));
+        }
+
         group.MapGet("/", async ([FromServices] AppDbContext db, CancellationToken ct) =>
-            Results.Ok(new FranchiseCountingSettingsDto(
-                await FranchiseCountingSettings.ReadAsync(db, ct), await CoverBlurSettings.ReadAsync(db, ct))))
+            Results.Ok(await ReadPreferencesAsync(db, ct)))
             .WithTags("Настройки / Settings")
             .WithSummary("Режим подсчёта франшиз и размытие обложек по источникам");
 
@@ -71,15 +78,13 @@ public static class SettingsEndpoints
             if (request.BlurredCoverSources is not null && sources is null)
                 return Results.BadRequest(new ApiErrorDetail("blurredCoverSources must contain known source IDs."));
 
+            var updates = new Dictionary<string, string>();
             if (request.FranchiseCountingMode is not null)
-                await AppSettingStore.SetAsync(db, FranchiseCountingSettings.Key, request.FranchiseCountingMode, ct);
-            if (sources is not null)
-            {
-                await CoverBlurSettings.SaveAsync(db, sources, ct);
-                MediaListCache.Invalidate();
-            }
-            return Results.Ok(new FranchiseCountingSettingsDto(
-                await FranchiseCountingSettings.ReadAsync(db, ct), await CoverBlurSettings.ReadAsync(db, ct)));
+                updates[FranchiseCountingSettings.Key] = request.FranchiseCountingMode;
+            if (sources is not null) updates[CoverBlurSettings.Key] = CoverBlurSettings.Serialize(sources);
+            await AppSettingStore.SetManyAsync(db, updates, ct);
+            if (sources is not null) MediaListCache.Invalidate();
+            return Results.Ok(await ReadPreferencesAsync(db, ct));
         })
             .WithTags("Настройки / Settings")
             .WithSummary("Сохранить режим подсчёта франшиз и размытие обложек по источникам");
@@ -115,12 +120,12 @@ public static class SettingsEndpoints
 
         group.MapGet("/app", async ([FromServices] AppDbContext db, CancellationToken ct) =>
             {
-                var launchMode = await AppSettingStore.ReadAsync(db, BrowserLauncher.LaunchModeKey, ct)
-                    ?? BrowserLauncher.DefaultLaunchMode;
-                var closeAction = await AppSettingStore.ReadAsync(db, BrowserLauncher.CloseActionKey, ct)
-                    ?? BrowserLauncher.DefaultCloseAction;
-                return Results.Ok(new AppSettingsDto(launchMode, closeAction,
-                    await FranchiseCountingSettings.ReadAsync(db, ct)));
+                var values = await AppSettingStore.ReadManyAsync(db, ct,
+                    BrowserLauncher.LaunchModeKey, BrowserLauncher.CloseActionKey, FranchiseCountingSettings.Key);
+                return Results.Ok(new AppSettingsDto(
+                    values.GetValueOrDefault(BrowserLauncher.LaunchModeKey, BrowserLauncher.DefaultLaunchMode),
+                    values.GetValueOrDefault(BrowserLauncher.CloseActionKey, BrowserLauncher.DefaultCloseAction),
+                    FranchiseCountingSettings.Normalize(values.GetValueOrDefault(FranchiseCountingSettings.Key))));
             })
             .WithTags("Настройки / Settings")
             .WithSummary("Режим запуска интерфейса и действие при закрытии окна");

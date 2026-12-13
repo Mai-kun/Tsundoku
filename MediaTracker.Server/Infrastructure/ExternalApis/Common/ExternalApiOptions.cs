@@ -16,9 +16,10 @@ public sealed class ExternalApiOptions
     public string KinopoiskApiKey { get; set; } = string.Empty;
     public string SteamApiKey { get; set; } = string.Empty;
 
-    // OrdinalIgnoreCase already makes the lookup case-insensitive, so no lowercase copy of the id is
-    // allocated per call. Left as a plain Dictionary because SetKey mutates it.
-    private readonly Dictionary<string, string> _customKeys = new(StringComparer.OrdinalIgnoreCase);
+    // Held from encryption to live publication, never during provider requests.
+    internal SemaphoreSlim KeyWrites { get; } = new(1, 1);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _customKeys =
+        new(StringComparer.OrdinalIgnoreCase);
 
     private static bool Is(string value, string expected) =>
         string.Equals(value, expected, StringComparison.OrdinalIgnoreCase);

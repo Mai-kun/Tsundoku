@@ -13,5 +13,7 @@ public static class FranchiseCountingSettings
     public static bool IsValid(string? value) => value is GroupAsOne or CountMembers;
 
     public static async Task<string> ReadAsync(AppDbContext db, CancellationToken ct) =>
-        await AppSettingStore.ReadAsync(db, Key, ct) == CountMembers ? CountMembers : GroupAsOne;
+        Normalize(await AppSettingStore.ReadAsync(db, Key, ct));
+
+    internal static string Normalize(string? stored) => stored == CountMembers ? CountMembers : GroupAsOne;
 }

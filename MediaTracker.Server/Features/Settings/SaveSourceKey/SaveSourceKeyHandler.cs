@@ -45,18 +45,31 @@ public sealed class SaveSourceKeyHandler(
         }
 
         var key = command.ApiKey?.Trim() ?? string.Empty;
-        var encrypted = string.IsNullOrEmpty(key) ? string.Empty : encryption.Encrypt(key);
-
-        await AppSettingStore.SetAsync(db, $"ApiKey_{normalizedId}", encrypted, ct);
-        options.Value.SetKey(normalizedId, key);
-
-        // Keep "sociallib" (Sources tab) and "mangalib" (Import panel) synchronized.
-        long? userId = null;
-        if (normalizedId is ImportOnlyKeySources.MangaLib or "sociallib")
+        var siblingId = normalizedId switch
         {
-            var siblingId = normalizedId == ImportOnlyKeySources.MangaLib ? "sociallib" : ImportOnlyKeySources.MangaLib;
-            await AppSettingStore.SetAsync(db, $"ApiKey_{siblingId}", encrypted, ct);
-            options.Value.SetKey(siblingId, key);
+            ImportOnlyKeySources.MangaLib => "sociallib",
+            "sociallib" => ImportOnlyKeySources.MangaLib,
+            _ => null,
+        };
+        var live = options.Value;
+        await live.KeyWrites.WaitAsync(ct);
+        try
+        {
+            var encrypted = string.IsNullOrEmpty(key) ? string.Empty : encryption.Encrypt(key);
+            var updates = new Dictionary<string, string> { [$"ApiKey_{normalizedId}"] = encrypted };
+            if (siblingId is not null) updates[$"ApiKey_{siblingId}"] = encrypted;
+            await AppSettingStore.SetManyAsync(db, updates, ct);
+            live.SetKey(normalizedId, key);
+            if (siblingId is not null) live.SetKey(siblingId, key);
+        }
+        finally
+        {
+            live.KeyWrites.Release();
+        }
+
+        long? userId = null;
+        if (siblingId is not null)
+        {
             if (!string.IsNullOrEmpty(key))
             {
                 userId = BrowserSessionDetector.TryExtractUserIdFromJwt(key);

@@ -117,15 +117,18 @@ public static class SettingsEndpoints
             .WithTags("Настройки / Settings")
             .WithSummary("Список внешних источников метаданных");
 
+        static async Task<AppSettingsDto> ReadAppSettingsAsync(AppDbContext db, CancellationToken ct)
+        {
+            var values = await AppSettingStore.ReadManyAsync(db, ct,
+                BrowserLauncher.LaunchModeKey, BrowserLauncher.CloseActionKey, FranchiseCountingSettings.Key);
+            return new AppSettingsDto(
+                values.GetValueOrDefault(BrowserLauncher.LaunchModeKey, BrowserLauncher.DefaultLaunchMode),
+                values.GetValueOrDefault(BrowserLauncher.CloseActionKey, BrowserLauncher.DefaultCloseAction),
+                FranchiseCountingSettings.Normalize(values.GetValueOrDefault(FranchiseCountingSettings.Key)));
+        }
+
         group.MapGet("/app", async ([FromServices] AppDbContext db, CancellationToken ct) =>
-            {
-                var values = await AppSettingStore.ReadManyAsync(db, ct,
-                    BrowserLauncher.LaunchModeKey, BrowserLauncher.CloseActionKey, FranchiseCountingSettings.Key);
-                return Results.Ok(new AppSettingsDto(
-                    values.GetValueOrDefault(BrowserLauncher.LaunchModeKey, BrowserLauncher.DefaultLaunchMode),
-                    values.GetValueOrDefault(BrowserLauncher.CloseActionKey, BrowserLauncher.DefaultCloseAction),
-                    FranchiseCountingSettings.Normalize(values.GetValueOrDefault(FranchiseCountingSettings.Key))));
-            })
+            Results.Ok(await ReadAppSettingsAsync(db, ct)))
             .WithTags("Настройки / Settings")
             .WithSummary("Режим запуска интерфейса и действие при закрытии окна");
 
@@ -163,7 +166,7 @@ public static class SettingsEndpoints
                     FranchiseMode = request.FranchiseCountingMode,
                 });
                 if (saved.IsFailure) return Results.BadRequest(new ApiErrorDetail(saved.Error!.Message));
-                return Results.Ok(request with { FranchiseCountingMode = await FranchiseCountingSettings.ReadAsync(db, ct) });
+                return Results.Ok(await ReadAppSettingsAsync(db, ct));
             })
             .WithTags("Настройки / Settings")
             .WithSummary("Сохранить режим запуска интерфейса и действие при закрытии окна");

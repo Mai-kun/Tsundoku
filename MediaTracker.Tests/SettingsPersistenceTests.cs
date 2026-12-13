@@ -1,4 +1,9 @@
+using System.Net.Http.Json;
 using FluentAssertions;
+using MediaTracker.Server.Common.Endpoints;
+using MediaTracker.Server.Common.Json;
+using MediaTracker.Server.Features.Settings.UnifiedConfig;
+using Microsoft.Extensions.DependencyInjection;
 using MediaTracker.Server.Features.Settings.ApiTokens;
 using MediaTracker.Server.Features.Settings.SaveSourceKey;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
@@ -79,6 +84,29 @@ public class SettingsPersistenceTests
 
         edit.IsFailure.Should().BeTrue();
         (await db.GetApiTokenByIdAsync(id)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task AppSettings_ConcurrentPutsReturnOnlyCompleteCommittedTuples()
+    {
+        using var factory = new IsolatedAuthWebApplicationFactory();
+        using var client = factory.CreateClient();
+        var store = factory.Services.GetRequiredService<IUnifiedSettingsService>();
+        var app = AppJsonSerializerContext.Default.AppSettingsDto;
+        var first = new AppSettingsDto("app_window", "minimize_to_tray", "CountMembers");
+        var second = new AppSettingsDto("browser_tab", "exit_all", "GroupAsOne");
+        const string path = "/api/settings/app";
+        var requests = new[] { first, second };
+        var results = await Task.WhenAll(requests.Select(async request =>
+        {
+            using var response = await client.PutAsJsonAsync(path, request, app);
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadFromJsonAsync(app);
+        }));
+        foreach (var result in results) requests.Should().Contain(result!);
+        var final = await client.GetFromJsonAsync(path, app);
+        requests.Should().Contain(final!);
+        store.Current.Window.CloseBehavior.Should().Be(final == first ? "tray" : "exit");
     }
 
     private sealed class TestCipher : IEncryptionService

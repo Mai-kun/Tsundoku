@@ -813,7 +813,7 @@ public sealed class SettingsJsoncStore(
         using var scope = scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var network = config.Network;
-        await db.EnsureSchemaAsync(ct);
+        await db.OpenConnectionAsync(ct);
         var password = legacy?.ProxyPassword switch
         {
             null => (await ProxySettingsStorage.ReadAsync(db, ct)).PasswordEncrypted,

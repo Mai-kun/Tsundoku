@@ -681,11 +681,7 @@ public sealed class UpdateService(
         var backupDir = Path.Combine(appPaths.DataDirectory, "backups");
         Directory.CreateDirectory(backupDir);
         var backupPath = Path.Combine(backupDir, $"tracker_pre_update_{DateTime.UtcNow:yyyyMMdd_HHmmss}.db");
-        var conn = dbContext.Connection;
-        if (conn.State != global::System.Data.ConnectionState.Open)
-        {
-            await conn.OpenAsync(ct);
-        }
+        var conn = await dbContext.OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = $"VACUUM INTO '{backupPath.Replace("'", "''", StringComparison.Ordinal)}';";

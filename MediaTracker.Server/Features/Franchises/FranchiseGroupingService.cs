@@ -53,7 +53,7 @@ public sealed class FranchiseGroupingService(
     private async Task<int> PersistSuggestionsAsync(
         IReadOnlyList<MediaItem> library, IReadOnlySet<Guid>? seeds, CancellationToken ct)
     {
-        await db.EnsureSchemaAsync(ct);
+        await db.OpenConnectionAsync(ct);
         var blacklist = await LoadBlacklistAsync();
         var candidates = new FranchiseMatcher(library, blacklist).Find(seeds).ToArray();
         if (candidates.Length == 0) return 0;
@@ -102,7 +102,7 @@ public sealed class FranchiseGroupingService(
 
     public async Task<FranchiseSuggestionsDto> GetSuggestionsAsync(CancellationToken ct)
     {
-        await db.EnsureSchemaAsync(ct);
+        await db.OpenConnectionAsync(ct);
         var suggestions = await LoadSuggestionsAsync("Pending");
         var reviewable = new List<FranchiseSuggestionDto>();
         if (suggestions.Count > 0)
@@ -245,7 +245,7 @@ public sealed class FranchiseGroupingService(
 
     public async Task<Result> UngroupAsync(Guid id, CancellationToken ct)
     {
-        await db.EnsureSchemaAsync(ct);
+        await db.OpenConnectionAsync(ct);
         await using var tx = Connection.BeginTransaction(deferred: false);
         if (!await GroupExistsAsync(tx, id)) return Result.Failure(MissingGroup(id));
         await DeleteGroupAsync(tx, id);
@@ -302,7 +302,7 @@ public sealed class FranchiseGroupingService(
 
     public async Task<Result> DismissAsync(Guid id, CancellationToken ct)
     {
-        await db.EnsureSchemaAsync(ct);
+        await db.OpenConnectionAsync(ct);
         var changed = await Connection.ExecuteAsync(
             "UPDATE FranchisePendingSuggestions SET Status = 'Dismissed' WHERE Id = @id;", new { id = Key(id) });
         return changed == 0 ? Result.Failure(Error.NotFound("Franchise suggestion was not found.")) : Result.Success();
@@ -310,7 +310,7 @@ public sealed class FranchiseGroupingService(
 
     public async Task<Result> SetBlacklistAsync(Guid id, Guid itemId, bool blocked, CancellationToken ct)
     {
-        await db.EnsureSchemaAsync(ct);
+        await db.OpenConnectionAsync(ct);
         await using var tx = Connection.BeginTransaction(deferred: false);
         if (!await GroupExistsAsync(tx, id)) return Result.Failure(MissingGroup(id));
         var members = await LoadMembershipAsync([itemId], id, tx);
@@ -365,7 +365,7 @@ public sealed class FranchiseGroupingService(
 
     private async Task<Franchise?> LoadFranchiseAsync(Guid id, CancellationToken ct)
     {
-        await db.EnsureSchemaAsync(ct);
+        await db.OpenConnectionAsync(ct);
         using var cmd = Connection.CreateCommand();
         cmd.CommandText = "SELECT * FROM Franchises WHERE Id = @id AND IsUserConfirmed = 1;";
         cmd.Parameters.AddWithValue("@id", Key(id));

@@ -1,4 +1,3 @@
-using System.Data;
 using System.Net;
 using System.Text.Json;
 using Dapper;
@@ -200,11 +199,7 @@ public sealed class GetExternalRelationsHandler(
             return null;
         }
 
-        var conn = db.Connection;
-        if (conn.State != ConnectionState.Open)
-        {
-            await conn.OpenAsync(ct);
-        }
+        var conn = await db.OpenConnectionAsync(ct);
 
         var matches = (await conn.QueryAsync<string>("""
             SELECT Id FROM MediaItems

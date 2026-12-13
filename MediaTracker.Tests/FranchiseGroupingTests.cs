@@ -19,7 +19,6 @@ public sealed class FranchiseGroupingTests
     public async Task ScanSuggestsThirteenBooksAndLeavesMembershipForExplicitAcceptance()
     {
         await using var db = new AppDbContext("Data Source=:memory:");
-        await db.Connection.OpenAsync();
         await db.EnsureSchemaAsync();
         var books = Enumerable.Range(1, 13)
             .Reverse()
@@ -50,7 +49,6 @@ public sealed class FranchiseGroupingTests
     public async Task BlacklistBlocksTransitiveSuggestionsAndRejectsStaleAcceptance()
     {
         await using var db = new AppDbContext("Data Source=:memory:");
-        await db.Connection.OpenAsync();
         await db.EnsureSchemaAsync();
         var first = new Book { Id = Guid.Parse("00000003-0000-0000-0000-000000000000"), Title = "Northern Cycle: Volume 1", Author = "Author A" };
         var second = new Book { Id = Guid.Parse("00000004-0000-0000-0000-000000000000"), Title = "Northern Cycle: Volume 2", Author = "Author A" };
@@ -79,7 +77,6 @@ public sealed class FranchiseGroupingTests
     public async Task ScanUsesBothCacheFormatsBeyondLibraryPageLimitAndRejectsAdaptations()
     {
         await using var db = new AppDbContext("Data Source=:memory:");
-        await db.Connection.OpenAsync();
         await db.EnsureSchemaAsync();
         var movie = new Movie { Title = "Unexpected Journey", CreatedAt = DateTime.UnixEpoch };
         var sequel = new Movie { Title = "Desolation", CreatedAt = DateTime.UnixEpoch };
@@ -120,7 +117,6 @@ public sealed class FranchiseGroupingTests
     public async Task MigrationRestoresLegacyMembersAsIndividualCards()
     {
         await using var db = new AppDbContext("Data Source=:memory:");
-        await db.Connection.OpenAsync();
         await db.EnsureSchemaAsync();
         var legacy = new Franchise { Id = Guid.NewGuid(), Name = "Siren", MediaType = "manga" };
         await db.CreateFranchiseAsync(legacy);
@@ -175,7 +171,6 @@ public sealed class FranchiseGroupingTests
     public async Task UnconfirmedMembershipDoesNotHideCardsOrLockThemOutOfManualGrouping()
     {
         await using var db = new AppDbContext("Data Source=:memory:");
-        await db.Connection.OpenAsync();
         await db.EnsureSchemaAsync();
         var legacy = new Franchise { Id = Guid.NewGuid(), Name = "Dites", MediaType = "manga" };
         await db.CreateFranchiseAsync(legacy);

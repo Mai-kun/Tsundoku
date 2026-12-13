@@ -23,8 +23,7 @@ public sealed class StoredSettingsLoader(
 {
     public async Task LoadAsync(CancellationToken ct = default)
     {
-        var connection = db.Connection;
-        if (connection.State != System.Data.ConnectionState.Open) await connection.OpenAsync(ct);
+        var connection = await db.OpenConnectionAsync(ct);
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='Settings';";
         var settingsTableExists = (long)(await command.ExecuteScalarAsync(ct) ?? 0) > 0;

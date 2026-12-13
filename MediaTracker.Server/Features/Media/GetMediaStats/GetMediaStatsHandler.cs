@@ -32,8 +32,7 @@ public sealed class GetMediaStatsHandler(
 {
     public async Task<Result<MediaStatsDto>> HandleAsync(CancellationToken ct)
     {
-        var conn = db.Connection;
-        if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
+        var conn = await db.OpenConnectionAsync(ct);
 
         // Взаимное исключение: книги, попавшие в активные вынесенные подкатегории (комиксы,
         // ранобэ), не считаются «прочитанными книгами» родительской категории — ровно как они
@@ -252,8 +251,7 @@ public sealed class GetMediaStatsHandler(
 
     private static async Task<List<MediaEvent>> LoadRecentEventsAsync(AppDbContext db, DateTime activityStart, CancellationToken ct)
     {
-        var conn = db.Connection;
-        if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
+        var conn = await db.OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT Id, MediaId, Type, OldValue, NewValue, CreatedAt FROM Events WHERE CreatedAt >= @start";
@@ -284,8 +282,7 @@ public sealed class GetMediaStatsHandler(
 
     private static async Task<(double BookMinutes, double MangaMinutes)> ReadReadingMinutesAsync(AppDbContext db, CancellationToken ct)
     {
-        var conn = db.Connection;
-        if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
+        var conn = await db.OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT Key, Value FROM Settings WHERE Key IN (@bookKey, @mangaKey)";

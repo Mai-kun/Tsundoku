@@ -10,7 +10,6 @@ public sealed class MediaRelationCheckPersistenceTests
     public async Task UpgradeFromV5PreservesRelationCacheAndConfirmedMembership()
     {
         await using var db = new AppDbContext("Data Source=:memory:");
-        await db.Connection.OpenAsync();
         await db.EnsureSchemaAsync();
 
         var franchise = new Franchise
@@ -52,7 +51,7 @@ public sealed class MediaRelationCheckPersistenceTests
     public async Task TimestampRoundTripsAsUtcThroughInsertUpdateAndLibraryReads()
     {
         await using var db = new AppDbContext("Data Source=:memory:");
-        await db.Connection.OpenAsync();
+        await db.EnsureSchemaAsync();
         var checkedAt = new DateTime(2026, 12, 10, 4, 25, 12, DateTimeKind.Utc).AddTicks(123);
         var book = new Book { Title = "A book", Author = "Author", RelationsCheckedAt = checkedAt };
         await db.InsertMediaItemAsync(book);
@@ -76,6 +75,7 @@ public sealed class MediaRelationCheckPersistenceTests
     public async Task AnUnrelatedEditDoesNotOverwriteAConcurrentRelationCheck()
     {
         await using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
         var book = new Book { Title = "A book", Author = "Author", ExternalSource = "anilist", ExternalId = "1" };
         await db.InsertMediaItemAsync(book);
         var edited = (await db.LoadMediaItemAsync(book.Id))!;

@@ -67,8 +67,7 @@ public sealed class AutoRefreshWorker(
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var aggregator = scope.ServiceProvider.GetRequiredService<MetadataAggregatorService>();
 
-        await db.EnsureSchemaAsync(ct);
-        var conn = db.Connection;
+        var conn = await db.OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """

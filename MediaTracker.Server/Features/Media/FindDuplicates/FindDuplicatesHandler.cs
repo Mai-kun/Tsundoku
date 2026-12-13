@@ -1,4 +1,3 @@
-using System.Data;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Infrastructure.Persistence;
@@ -72,8 +71,7 @@ public sealed class FindDuplicatesHandler(AppDbContext db, IFranchiseService fra
             if (root is { Length: > 4 }) queryRoots.Add(root);
         }
 
-        var conn = db.Connection;
-        if (conn.State != ConnectionState.Open) await conn.OpenAsync(ct);
+        var conn = await db.OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """

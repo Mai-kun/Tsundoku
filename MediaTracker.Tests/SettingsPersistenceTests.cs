@@ -21,6 +21,7 @@ public class SettingsPersistenceTests
     public async Task ProviderAliases_RollBackTogether_AndRetryPublishesBothAfterCommit()
     {
         using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
         var live = new ExternalApiOptions();
         var handler = new SaveSourceKeyHandler(db, new TestCipher(), Options.Create(live), []);
         await handler.HandleAsync(new("mangalib", "first"), default);
@@ -54,6 +55,7 @@ public class SettingsPersistenceTests
     public async Task RelatedPreferences_RejectSecondRowWithoutOverwritingFirst()
     {
         using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
         await AppSettingStore.SetAsync(db, "a", "initial");
         using var command = db.Connection.CreateCommand();
         command.CommandText = """
@@ -71,6 +73,7 @@ public class SettingsPersistenceTests
     public async Task TokenEdit_CannotReportSuccessWhenRevokedAtTheWriteBoundary()
     {
         using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
         var token = await new CreateApiTokenHandler(db).HandleAsync(new("test", null), default);
         var id = token.Value!.Id;
         using var command = db.Connection.CreateCommand();

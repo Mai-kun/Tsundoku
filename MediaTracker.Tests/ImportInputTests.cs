@@ -21,6 +21,7 @@ public sealed class ImportInputTests
     public async Task ValidateUploadAndDecompressedBytesBeforeParsing()
     {
         using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
         var handler = Handler(db);
         using var input = new MemoryStream();
         ImportFileRequest Form(long length) => new(new FormFile(input, 0, length, "file", "list.xml.gz"), "mal");
@@ -41,6 +42,7 @@ public sealed class ImportInputTests
     public async Task EnforceActualByteCountWhenUploadMetadataUnderreports()
     {
         using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
         var upload = new ImportFileRequest(new UnderreportedFile(), "goodreads");
         var error = await Assert.ThrowsAsync<FormatException>(() => Handler(db).PreviewFileAsync(upload, default));
         Assert.Contains("25 MB", error.Message);
@@ -58,6 +60,7 @@ public sealed class ImportInputTests
     public async Task RejectMalformedDocuments(string provider, string payload)
     {
         using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
         await Assert.ThrowsAsync<FormatException>(() => Handler(db).PreviewAsync(new(provider, Content: payload), default));
     }
 
@@ -65,6 +68,7 @@ public sealed class ImportInputTests
     public async Task CsvQuotesAndRepeatedRowsPreserveStablePreviewSelection()
     {
         using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
         var handler = Handler(db);
         var request = new ImportPreviewRequest(" GoodReads ", Content: """"
             Title,Author,Number of Pages,Book Id
@@ -97,6 +101,7 @@ public sealed class ImportInputTests
     public async Task RejectOversizedProviderResponseBeforeBuffering()
     {
         using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
         using var http = new OversizedProvider();
         await Assert.ThrowsAsync<HttpRequestException>(() =>
             Handler(db, http).PreviewAsync(new("mal", Username: "fixture"), default));

@@ -89,7 +89,6 @@ public class ReleaseStatusRulesTests
     public async Task Migration_ShouldClearGameChecksFromVersionSeven()
     {
         await using var db = new AppDbContext("Data Source=:memory:");
-        await db.Connection.OpenAsync();
         await db.EnsureSchemaAsync();
         var date = DateTime.UtcNow.AddDays(2);
         var game = new VideoGame { Title = "Legacy game", Platform = "PC", NextAutoRefreshAt = date };
@@ -129,6 +128,7 @@ public class ReleaseStatusRulesTests
         command.CommandText = "ALTER TABLE MediaItems DROP COLUMN AutoRefreshOverrideDays; PRAGMA user_version = 8;";
         await command.ExecuteNonQueryAsync();
 
+        await db.EnsureSchemaAsync();
         var migrated = await db.LoadMediaItemAsync(item.Id);
         migrated.Should().NotBeNull();
         migrated!.AutoRefreshOverrideDays.Should().BeNull();
@@ -159,8 +159,7 @@ public class ReleaseStatusRulesTests
             await cmd.ExecuteNonQueryAsync();
         }
 
-        // Any later db call on the un-stamped file runs the startup migration on the saved rows.
-        await db.LoadMediaItemsAsync(null, null, null, null, null, null, CancellationToken.None);
+        await db.EnsureSchemaAsync();
 
         var rows = await db.LoadAllMediaItemsAsync();
         rows.Single(m => m.Title == "Legacy Shikimori").ReleaseStatus.Should().Be("FINISHED");

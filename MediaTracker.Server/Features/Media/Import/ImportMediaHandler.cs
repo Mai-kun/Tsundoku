@@ -1424,7 +1424,7 @@ public sealed class ImportMediaHandler(
     {
         // Match outside the SQLite writer lock. Rebuild once if another connection
         // committed during matching. A second conflict must not apply a stale merge.
-        await db.EnsureSchemaAsync(ct);
+        await db.OpenConnectionAsync(ct);
         ImportPlan plan;
         CustomList? list;
         for (var attempt = 0; ; attempt++)

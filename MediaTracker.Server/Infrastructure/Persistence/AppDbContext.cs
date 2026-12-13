@@ -19,6 +19,21 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     public AppDbContext(string connectionString)
     {
         _connection = new SqliteConnection(connectionString);
+        // Direct SQL and Dapper may open this connection themselves. Configure
+        // every actual open, including a reopen through a retained reference.
+        _connection.StateChange += (_, change) =>
+        {
+            if (change.CurrentState != System.Data.ConnectionState.Open) return;
+            try
+            {
+                _versionAtOpen = SqliteSchemaInitializer.ConfigureOpenConnection(_connection);
+            }
+            catch
+            {
+                _connection.Close();
+                throw;
+            }
+        };
 
         // SQLite's built-in LIKE and LOWER() are ASCII-only, so a Cyrillic query
         // ("норагами") never matched "Норагами". contains_ci does a Unicode-aware
@@ -46,8 +61,25 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     }
 
     private readonly SqliteConnection _connection;
+    private int _versionAtOpen;
 
     public SqliteConnection Connection => _connection;
+
+    internal async ValueTask<SqliteConnection> OpenConnectionAsync(CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (_connection.State != System.Data.ConnectionState.Open) await _connection.OpenAsync(ct);
+        return _connection;
+    }
+
+    // Only application startup, self-checks and fixtures request migrations.
+    internal async Task EnsureSchemaAsync(CancellationToken ct = default)
+    {
+        var alreadyOpen = _connection.State == System.Data.ConnectionState.Open;
+        var connection = await OpenConnectionAsync(ct);
+        var version = alreadyOpen ? SqliteSchemaInitializer.ReadSupportedSchemaVersion(connection) : _versionAtOpen;
+        await SqliteSchemaInitializer.InitializeSchemaAsync(connection, version, ct);
+    }
 
     public void Dispose()
     {
@@ -66,8 +98,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     public async Task<MediaItem?> LoadMediaItemAsync(
         Guid id, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
-        if (transaction is null) await EnsureSchemaAsync(ct);
-        var conn = Connection;
+        var conn = await OpenConnectionAsync(ct);
 
         var idStr = id.ToString().ToUpperInvariant();
         using var cmd = conn.CreateCommand();
@@ -492,9 +523,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             isAnime = true;
         }
 
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         var cmd = conn.CreateCommand();
         var includeSearchTitles = includeSearchFields || !string.IsNullOrWhiteSpace(search);
@@ -700,9 +729,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         var map = new Dictionary<Guid, MediaItem>(ids.Count);
         if (ids.Count == 0) return map;
 
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         var rows = new List<MediaItemRow>(ids.Count);
         var franchises = new Dictionary<string, Franchise>(StringComparer.OrdinalIgnoreCase);
@@ -803,9 +830,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             isAnime = true;
         }
 
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         var cmd = conn.CreateCommand();
         var sb = new System.Text.StringBuilder(@"
@@ -941,8 +966,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     public async Task InsertMediaItemAsync(
         MediaItem item, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
-        if (transaction is null) await EnsureSchemaAsync(ct);
-        var conn = Connection;
+        var conn = await OpenConnectionAsync(ct);
 
         var row = MediaItemRow.FromEntity(item);
         var result = await conn.ExecuteAsync(
@@ -994,8 +1018,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     public async Task<int> UpdateMediaItemAsync(
         MediaItem item, CancellationToken ct = default, bool writeRelationCache = false, SqliteTransaction? transaction = null)
     {
-        if (transaction is null) await EnsureSchemaAsync(ct);
-        var conn = Connection;
+        var conn = await OpenConnectionAsync(ct);
 
         var row = MediaItemRow.FromEntity(item);
         row.WriteRelationCache = writeRelationCache;
@@ -1066,8 +1089,8 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     public async Task<(bool Updated, string? ExternalSource)> SetMediaCoverBlurAsync(
         Guid id, bool? isCoverBlurred, CancellationToken ct = default)
     {
-        await EnsureSchemaAsync(ct);
-        using var cmd = Connection.CreateCommand();
+        var conn = await OpenConnectionAsync(ct);
+        using var cmd = conn.CreateCommand();
         // Metadata and progress writers can hold older item snapshots. Only this preference write
         // updates the stored override, so those writes cannot inadvertently revert it.
         cmd.CommandText = "UPDATE MediaItems SET IsCoverBlurred = @isCoverBlurred WHERE Id = @id RETURNING ExternalSource;";
@@ -1080,8 +1103,8 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
 
     public async Task SetMediaAutoRefreshAsync(MediaItem item, CancellationToken ct = default)
     {
-        await EnsureSchemaAsync(ct);
-        using var cmd = Connection.CreateCommand();
+        var conn = await OpenConnectionAsync(ct);
+        using var cmd = conn.CreateCommand();
         cmd.CommandText = """
             UPDATE MediaItems
             SET AutoRefreshOverrideDays = @overrideDays, AutoRefreshIntervalDays = @intervalDays,
@@ -1099,9 +1122,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Deletes a media item row and its dependent rows (seasons, volumes, events, list items).</summary>
     public async Task<int> DeleteMediaItemAsync(Guid id, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         // Legacy schemas may lack ON DELETE CASCADE. Keep deleting dependents explicitly.
         var idStr = id.ToString().ToUpperInvariant();
@@ -1116,8 +1137,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     public async Task InsertTvSeasonAsync(
         TvSeason season, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
-        if (transaction is null) await EnsureSchemaAsync(ct);
-        var conn = Connection;
+        var conn = await OpenConnectionAsync(ct);
 
         await conn.ExecuteAsync(
             """
@@ -1153,8 +1173,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     public async Task InsertMangaVolumeAsync(
         MangaVolume volume, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
-        if (transaction is null) await EnsureSchemaAsync(ct);
-        var conn = Connection;
+        var conn = await OpenConnectionAsync(ct);
 
         await conn.ExecuteAsync(
             """
@@ -1191,8 +1210,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     public async Task InsertMediaEventAsync(
         MediaEvent evt, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
-        if (transaction is null) await EnsureSchemaAsync(ct);
-        var conn = Connection;
+        var conn = await OpenConnectionAsync(ct);
 
         await InsertMediaEventCoreAsync(conn, evt, transaction);
     }
@@ -1218,9 +1236,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         VideoGame game, string? schema, IReadOnlyList<string> unlocked, CancellationToken ct,
         bool requireUnchangedLinks = false)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
         using var tx = conn.BeginTransaction(deferred: false);
         using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
@@ -1267,9 +1283,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Reads a single setting value by key.</summary>
     public async Task<string?> GetSettingAsync(string key, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT Value FROM Settings WHERE Key = @key;";
@@ -1282,8 +1296,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     public async Task SetSettingAsync(
         string key, string value, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
-        var conn = Connection;
-        if (transaction is null) await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         await conn.ExecuteAsync(
             """
@@ -1296,9 +1309,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Deletes a single setting by key.</summary>
     public async Task<int> DeleteSettingAsync(string key, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         return await conn.ExecuteAsync("DELETE FROM Settings WHERE Key = @key;", new { key });
     }
@@ -1310,9 +1321,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Finds an API token by its hash.</summary>
     public async Task<ApiToken?> GetApiTokenByHashAsync(string tokenHash, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT * FROM ApiTokens WHERE TokenHash = @hash;";
@@ -1324,9 +1333,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Finds an API token by its id.</summary>
     public async Task<ApiToken?> GetApiTokenByIdAsync(Guid id, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT * FROM ApiTokens WHERE Id = @id;";
@@ -1338,9 +1345,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Returns all API tokens.</summary>
     public async Task<List<ApiToken>> GetAllApiTokensAsync(CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT * FROM ApiTokens ORDER BY CreatedAt DESC;";
@@ -1381,9 +1386,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Updates the LastUsedAt of an API token.</summary>
     public async Task UpdateApiTokenLastUsedAsync(Guid id, DateTime? lastUsed, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         await conn.ExecuteAsync(
             "UPDATE ApiTokens SET LastUsedAt = @lastUsed WHERE Id = @id;",
@@ -1393,9 +1396,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Creates a new API token.</summary>
     public async Task CreateApiTokenAsync(ApiToken token, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         await conn.ExecuteAsync(
             """
@@ -1424,8 +1425,8 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         Guid id, string name, bool canRead, bool canWrite, bool canDelete,
         string ruleMode, string scopesJson, CancellationToken ct = default)
     {
-        await EnsureSchemaAsync(ct);
-        using var command = Connection.CreateCommand();
+        var conn = await OpenConnectionAsync(ct);
+        using var command = conn.CreateCommand();
         command.CommandText = """
             UPDATE ApiTokens
             SET Name = @name, CanRead = @read, CanWrite = @write, CanDelete = @delete,
@@ -1447,9 +1448,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Deletes an API token by id.</summary>
     public async Task<int> DeleteApiTokenAsync(Guid id, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         return await conn.ExecuteAsync("DELETE FROM ApiTokens WHERE Id = @id;", new { id = id.ToString().ToUpperInvariant() });
     }
@@ -1461,9 +1460,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Finds a franchise by name (case-insensitive).</summary>
     public async Task<Franchise?> GetFranchiseByNameAsync(string name, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT * FROM Franchises WHERE LOWER(Name) = LOWER(@name);";
@@ -1477,9 +1474,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Returns all franchises.</summary>
     public async Task<List<Franchise>> GetAllFranchisesAsync(CancellationToken ct = default, bool confirmedOnly = false)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = confirmedOnly
@@ -1497,9 +1492,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Creates a new franchise.</summary>
     public async Task CreateFranchiseAsync(Franchise franchise, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         await conn.ExecuteAsync(
             """
@@ -1557,8 +1550,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Returns all custom lists with their items.</summary>
     public async Task<List<CustomList>> GetCustomListsAsync(CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
-        var conn = Connection;
-        if (transaction is null) await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.Transaction = transaction;
@@ -1595,8 +1587,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Returns a single custom list by id.</summary>
     public async Task<CustomList?> GetCustomListAsync(Guid id, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
-        var conn = Connection;
-        if (transaction is null) await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.Transaction = transaction;
@@ -1622,9 +1613,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Returns all items of a custom list ordered by Order.</summary>
     public async Task<List<CustomListItem>> GetCustomListItemsAsync(Guid listId, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT * FROM CustomListItems WHERE ListId = @listId ORDER BY [Order], AddedAt;";
@@ -1654,8 +1643,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Creates a new custom list.</summary>
     public async Task CreateCustomListAsync(CustomList list, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
-        var conn = Connection;
-        if (transaction is null) await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         await conn.ExecuteAsync(
             """
@@ -1678,8 +1666,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Updates a custom list. Returns false if not found.</summary>
     public async Task<bool> UpdateCustomListAsync(CustomList list, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
-        var conn = Connection;
-        if (transaction is null) await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         var result = await conn.ExecuteAsync(
             """
@@ -1703,9 +1690,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Deletes a custom list. Returns false if not found.</summary>
     public async Task<bool> DeleteCustomListAsync(Guid id, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         var result = await conn.ExecuteAsync("DELETE FROM CustomLists WHERE Id = @id;", new { id = id.ToString().ToUpperInvariant() });
         return result > 0;
@@ -1714,9 +1699,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Inserts a custom list item with the entity's own Id, Order and AddedAt (no side effects).</summary>
     public async Task InsertCustomListItemAsync(CustomListItem item, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         await conn.ExecuteAsync(
             """
@@ -1736,8 +1719,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Adds a media item to a custom list. Returns false if already present or list/media missing.</summary>
     public async Task<bool> AddCustomListItemAsync(Guid listId, Guid mediaId, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
-        var conn = Connection;
-        if (transaction is null) await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         var listIdStr = listId.ToString().ToUpperInvariant();
         var mediaIdStr = mediaId.ToString().ToUpperInvariant();
@@ -1789,9 +1771,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Removes a media item from a custom list. Returns false if not present.</summary>
     public async Task<bool> RemoveCustomListItemAsync(Guid listId, Guid mediaId, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         var result = await conn.ExecuteAsync(
             "DELETE FROM CustomListItems WHERE ListId = @listId AND MediaItemId = @mediaId;",
@@ -1808,9 +1788,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Returns non-smart list ids containing the given media item.</summary>
     public async Task<List<Guid>> GetCustomListIdsForMediaAsync(Guid mediaId, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
@@ -1838,9 +1816,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         Guid? mediaId = null, DateTime? start = null, DateTime? end = null, int limit = 500,
         CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         var sb = new System.Text.StringBuilder("SELECT * FROM Events WHERE 1=1");
@@ -1898,9 +1874,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Deletes a single event by id. Returns rows affected.</summary>
     public async Task<int> DeleteMediaEventAsync(Guid id, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         return await conn.ExecuteAsync("DELETE FROM Events WHERE Id = @id;", new { id = id.ToString().ToUpperInvariant() });
     }
@@ -1908,9 +1882,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Deletes all events. Returns rows affected.</summary>
     public async Task<int> DeleteAllMediaEventsAsync(CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         return await conn.ExecuteAsync("DELETE FROM Events;");
     }
@@ -1918,9 +1890,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Resets StartedAt and FinishedAt on all media items. Returns rows affected.</summary>
     public async Task<int> ResetMediaTimestampsAsync(CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         return await conn.ExecuteAsync(
             "UPDATE MediaItems SET StartedAt = NULL, FinishedAt = NULL;");
@@ -1932,9 +1902,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
 
     public async Task<List<Goal>> GetGoalsByYearAsync(int year, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT Id, Title, Description, Icon, Year, TargetCount, Category, SmartQueryJson, CreatedAt FROM Goals WHERE Year = @year ORDER BY CreatedAt;";
@@ -1972,9 +1940,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
 
     public async Task CreateGoalAsync(Goal goal, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         await conn.ExecuteAsync(
             """
@@ -1997,9 +1963,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
 
     public async Task<int> DeleteGoalAsync(Guid id, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         return await conn.ExecuteAsync(
             "DELETE FROM Goals WHERE Id = @id;",
@@ -2046,21 +2010,13 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
 
 
     // ------------------------------------------------------------------
-    // Schema
+    // Write transactions
     // ------------------------------------------------------------------
 
     internal async Task<SqliteTransaction> BeginWriteTransactionAsync(CancellationToken ct)
     {
-        await EnsureSchemaAsync(ct);
-        ct.ThrowIfCancellationRequested();
+        var conn = await OpenConnectionAsync(ct);
         // Take the write lock before reading any state the mutation is based on.
-        return Connection.BeginTransaction(deferred: false);
-    }
-
-    internal async Task EnsureSchemaAsync(CancellationToken ct = default)
-    {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await SqliteSchemaInitializer.InitializeAsync(Connection, ct);
+        return conn.BeginTransaction(deferred: false);
     }
 }

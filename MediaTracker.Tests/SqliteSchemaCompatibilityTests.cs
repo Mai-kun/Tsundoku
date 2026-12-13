@@ -11,6 +11,72 @@ public sealed class SqliteSchemaCompatibilityTests : IDisposable
     private readonly DirectoryInfo _fixture = Directory.CreateTempSubdirectory("tsundoku-schema-test-");
     private string DatabasePath => Path.Combine(_fixture.FullName, "tracker.db");
 
+    [Fact]
+    public async Task EachLibrarySelectsWalAtStartup()
+    {
+        foreach (var name in new[] { "one.db", "two.db" })
+        {
+            using var db = new AppDbContext($"Data Source={Path.Combine(_fixture.FullName, name)};Pooling=False");
+            await db.EnsureSchemaAsync();
+            Assert.Equal("wal", await ScalarAsync(db.Connection, "PRAGMA journal_mode;"));
+        }
+    }
+
+    [Fact]
+    public async Task DirectAndRepositoryAccessConfigureEachOpenOnlyOnce()
+    {
+        var connectionString = $"Data Source={DatabasePath};Pooling=False";
+        using (var startup = new AppDbContext(connectionString))
+            await startup.EnsureSchemaAsync();
+
+        using var db = new AppDbContext(connectionString);
+        var connection = db.Connection;
+        await connection.OpenAsync();
+        await AssertProfile();
+        var pragmas = new List<string>();
+        strdelegate_authorizer authorize = (_, action, name, _, _, _) =>
+        {
+            if (action == raw.SQLITE_PRAGMA) pragmas.Add(name);
+            return raw.SQLITE_OK;
+        };
+        Assert.Equal(raw.SQLITE_OK, raw.sqlite3_set_authorizer(connection.Handle!, authorize, null));
+        await db.SetSettingAsync("key", "value");
+        Assert.Equal("value", await db.GetSettingAsync("key"));
+        Assert.Empty(await db.GetMediaEventsAsync());
+        Assert.Empty(pragmas);
+
+        connection.Close();
+        await connection.OpenAsync();
+        await AssertProfile();
+        connection.Close();
+        Assert.Equal("value", await db.GetSettingAsync("key"));
+        await AssertProfile();
+
+        async Task AssertProfile()
+        {
+            Assert.Equal(1L, await ScalarAsync(connection, "PRAGMA foreign_keys;"));
+            Assert.Equal(1L, await ScalarAsync(connection, "PRAGMA synchronous;"));
+            Assert.Equal(5000L, await ScalarAsync(connection, "PRAGMA busy_timeout;"));
+            Assert.Equal(-4000L, await ScalarAsync(connection, "PRAGMA cache_size;"));
+            Assert.Equal(4194304L, await ScalarAsync(connection, "PRAGMA mmap_size;"));
+            Assert.Equal(1L, await ScalarAsync(connection, "SELECT contains_ci('Книга', 'кни');"));
+        }
+    }
+
+    [Fact]
+    public async Task DirectOpenAndRepositoryRejectFutureSchemaWithoutChangingTheFile()
+    {
+        using (var connection = await OpenAsync())
+            await ScalarAsync(connection, $"PRAGMA user_version = {SqliteSchemaInitializer.CurrentSchemaVersion + 1};");
+
+        var original = File.ReadAllBytes(DatabasePath);
+        using var db = new AppDbContext($"Data Source={DatabasePath};Pooling=False");
+        await Assert.ThrowsAsync<UnsupportedSqliteSchemaVersionException>(async () => await db.Connection.OpenAsync());
+        await Assert.ThrowsAsync<UnsupportedSqliteSchemaVersionException>(() => db.GetSettingAsync("key"));
+        Assert.Equal(original, File.ReadAllBytes(DatabasePath));
+        Assert.Single(_fixture.GetFiles());
+    }
+
     [Theory]
     [InlineData(-1)]
     [InlineData(SqliteSchemaInitializer.CurrentSchemaVersion + 1)]

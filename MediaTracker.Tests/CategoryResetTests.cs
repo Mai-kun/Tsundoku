@@ -32,6 +32,7 @@ public sealed class CategoryResetTests
             var paths = new AppPaths(root, isDevelopment: true, isDevSandbox: false);
             Directory.CreateDirectory(root);
             await using var db = new AppDbContext($"Data Source={Path.Combine(root, "test.db")};Pooling=False");
+            await db.EnsureSchemaAsync();
             var entries = new (string Category, MediaItem Item)[]
             {
                 ("anime", new Movie { Title = "Anime film", IsAnime = true }),

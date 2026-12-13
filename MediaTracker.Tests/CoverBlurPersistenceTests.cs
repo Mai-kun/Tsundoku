@@ -10,6 +10,7 @@ public sealed class CoverBlurPersistenceTests
     public async Task UpgradeFromV6PreservesCoverAndAnUnrelatedWriteCannotRevertTheOverride()
     {
         await using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
         var item = new Movie { Title = "Older media", CoverUrl = "/covers/older" };
         await db.InsertMediaItemAsync(item);
 

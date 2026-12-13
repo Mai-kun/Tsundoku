@@ -41,7 +41,8 @@ internal static class BackupDatabase
         int version;
         try
         {
-            version = await SqliteSchemaInitializer.ReadSupportedSchemaVersionAsync(db, ct);
+            ct.ThrowIfCancellationRequested();
+            version = SqliteSchemaInitializer.ReadSupportedSchemaVersion(db);
         }
         catch (UnsupportedSqliteSchemaVersionException error)
         {

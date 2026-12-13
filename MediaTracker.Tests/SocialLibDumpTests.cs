@@ -21,6 +21,7 @@ public sealed class SocialLibDumpTests : IDisposable
     {
         using var paths = new AppPaths(_root.FullName, hasExplicitDataDir: true, isDevSandbox: false);
         using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
         var handler = new ImportMediaHandler(db, null!, new ConfigurationBuilder().Build(),
             Options.Create(new ExternalApiOptions()), appPaths: paths);
         var bytes = Encoding.UTF8.GetBytes("""

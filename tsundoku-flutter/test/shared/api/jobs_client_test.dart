@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -10,7 +11,7 @@ import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 
 class StubAdapter implements HttpClientAdapter {
-  final ResponseBody Function(RequestOptions options) handler;
+  final FutureOr<ResponseBody> Function(RequestOptions options) handler;
   final List<RequestOptions> seen = <RequestOptions>[];
 
   StubAdapter(this.handler);
@@ -729,4 +730,76 @@ void main() {
     expect(state.jobs.single.jobId, 'batch-1');
     expect(state.progressVersion, 1);
   });
+
+  test(
+    'late poll cannot regress SSE progress or settle newly observed work',
+    () async {
+      final pending = Completer<ResponseBody>();
+      api.dio.httpClientAdapter = StubAdapter(
+        (options) =>
+            options.path == '/api/jobs' ? pending.future : jsonBody([]),
+      );
+      client.applyJson(jsonEncode(job('a').toJson()));
+      final poll = client.syncJobs();
+      client.applyJson(jsonEncode(job('a', progress: 90).toJson()));
+      client.applyJson(jsonEncode(job('b').toJson()));
+      pending.complete(jsonBody([job('a', progress: 15).toJson()]));
+      await poll;
+      final jobs = container.read(jobsClientProvider).jobs;
+      expect(jobs.first.progressPercent, 90);
+      expect(jobs.last.status, JobStatus.running);
+    },
+  );
+
+  test('overlapping polls, late stream snapshot and a disconnected session cannot revive cancellation', () async {
+    final first = Completer<ResponseBody>();
+    final sent = Completer<void>();
+    api.dio.httpClientAdapter = StubAdapter((options) {
+      if (options.path != '/api/jobs') return jsonBody([]);
+      if (sent.isCompleted) {
+        return jsonBody([job('a', status: 'Cancelled').toJson()]);
+      }
+      sent.complete();
+      return first.future;
+    });
+    client.applyJson(jsonEncode(job('a').toJson()));
+    final slow = client.syncJobs();
+    await sent.future;
+    await client.syncJobs();
+    first.complete(jsonBody([job('a', progress: 90).toJson()]));
+    await slow;
+    client.applyJson(jsonEncode(job('a').toJson()));
+    expect(
+      container.read(jobsClientProvider).jobs.single.status,
+      JobStatus.cancelled,
+    );
+    final old = client.syncJobs();
+    client.reset();
+    await old;
+    expect(container.read(jobsClientProvider).jobs, isEmpty);
+  });
+
+  test(
+    'successful polls of unchanged queued work refresh the safety timeout',
+    () {
+      fakeAsync((async) {
+        final queued = job('a', status: 'Queued');
+        api.dio.httpClientAdapter = StubAdapter(
+          (options) => options.path == '/api/jobs'
+              ? jsonBody([queued.toJson()])
+              : jsonBody([]),
+        );
+        client.applyJson(jsonEncode(queued.toJson()));
+        async.elapse(const Duration(seconds: 60));
+        unawaited(client.syncJobs());
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 20));
+        expect(
+          container.read(jobsClientProvider).jobs.single.status,
+          JobStatus.queued,
+        );
+        client.disconnect();
+      });
+    },
+  );
 }

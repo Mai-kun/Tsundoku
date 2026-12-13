@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Xml;
 using System.Xml.Linq;
 using MediaTracker.Server.Common.Utilities;
 using MediaTracker.Server.Domain.Entities;
@@ -7,13 +8,17 @@ namespace MediaTracker.Server.Features.Media.Import.Parsers;
 
 public static class MalXmlParser
 {
-    public static IReadOnlyList<ParsedMediaItemDto> Parse(string xml, bool manga)
+    public static IReadOnlyList<ParsedMediaItemDto> Parse(string xml, bool manga, CancellationToken ct = default)
     {
-        var document = XDocument.Parse(xml, LoadOptions.None);
+        ct.ThrowIfCancellationRequested();
+        using var text = new StringReader(xml);
+        using var reader = XmlReader.Create(text, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit });
+        var document = XDocument.Load(reader, LoadOptions.None);
         manga |= document.Descendants().Any(element => element.Name.LocalName == "manga");
         var rows = document.Descendants().Where(element => element.Name.LocalName is "anime" or "manga");
         return rows.Select(element =>
         {
+            ct.ThrowIfCancellationRequested();
             string? Get(string name) => element.Elements().FirstOrDefault(child => child.Name.LocalName == name)?.Value;
             var statusCode = ParseInt(Get(manga ? "my_reading_status" : "my_status"));
             var status = statusCode switch { 1 => MediaStatus.InProgress, 2 => MediaStatus.Completed, 3 => MediaStatus.OnHold, 4 => MediaStatus.Dropped, _ => MediaStatus.Planned };

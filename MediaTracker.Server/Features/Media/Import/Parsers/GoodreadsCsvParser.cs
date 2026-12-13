@@ -5,7 +5,7 @@ namespace MediaTracker.Server.Features.Media.Import.Parsers;
 
 public static class GoodreadsCsvParser
 {
-    public static IReadOnlyList<ParsedMediaItemDto> Parse(string csv) => CsvHelperMini.ReadRecords(csv).Select(row =>
+    public static IReadOnlyList<ParsedMediaItemDto> Parse(string csv, CancellationToken ct = default) => CsvHelperMini.ReadRecords(csv, ct).Select(row =>
     {
         var rawShelf = Get(row, "Exclusive Shelf").Trim();
         var shelf = rawShelf.ToLowerInvariant();

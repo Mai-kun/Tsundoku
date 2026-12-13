@@ -5,7 +5,7 @@ namespace MediaTracker.Server.Features.Media.Import.Parsers;
 
 public static class LetterboxdCsvParser
 {
-    public static IReadOnlyList<ParsedMediaItemDto> Parse(string csv) => CsvHelperMini.ReadRecords(csv).Select(row =>
+    public static IReadOnlyList<ParsedMediaItemDto> Parse(string csv, CancellationToken ct = default) => CsvHelperMini.ReadRecords(csv, ct).Select(row =>
     {
         var name = Get(row, "Name", "Title");
         int? year = int.TryParse(Get(row, "Year"), out var y) ? y : null;

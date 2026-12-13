@@ -37,7 +37,7 @@ internal static class SocialLibDumps
                         {
                             ct.ThrowIfCancellationRequested();
                             WriteBookmark(writer, item);
-                            if (writer.BytesCommitted + writer.BytesPending >= 25 * 1024 * 1024) return null;
+                            if (writer.BytesCommitted + writer.BytesPending >= ImportInput.MaximumInputBytes) return null;
                             if (writer.BytesPending >= 8192) writer.Flush();
                         }
                         writer.WriteEndArray();

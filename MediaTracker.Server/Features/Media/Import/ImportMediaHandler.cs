@@ -1,10 +1,8 @@
 using System.Globalization;
-using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using System.Xml;
 using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
@@ -43,72 +41,40 @@ public sealed class ImportMediaHandler(
     AppPaths? appPaths = null,
     FranchiseGroupingService? grouping = null)
 {
+    private HttpClient CreateImportClient(string name = "Import")
+    {
+        var client = clients.CreateClient(name);
+        client.MaxResponseContentBufferSize = Math.Min(client.MaxResponseContentBufferSize, ImportInput.MaximumInputBytes);
+        return client;
+    }
+
     public async Task<Result<ImportPreviewResponseDto>> PreviewFileAsync(ImportFileRequest request, CancellationToken ct)
     {
-        var provider = NormalizeProvider(request.Provider);
-        var content = await ReadImportFileAsync(request.File, provider, ct);
-
-        var items = ParseFileContent(
-            provider,
-            content,
-            request.File.FileName,
-            request.CustomFolderStatus,
-            request.CreateCustomLists);
+        var provider = ImportInput.NormalizeProvider(request.Provider);
+        var items = await ImportInput.ParseFileAsync(request, provider, ct);
 
         var filtered = FilterItemsBySelection(items, request.StatusIds, null);
         return Result<ImportPreviewResponseDto>.Success(
             await BuildPreviewResponseAsync(provider, filtered, ct));
     }
 
-    private static async Task<string> ReadImportFileAsync(IFormFile file, string provider, CancellationToken ct)
-    {
-        const int maxSize = 25 * 1024 * 1024;
-        if (file.Length == 0) throw new FormatException("The uploaded file is empty.");
-        if (file.Length > maxSize) throw new FormatException("The file must be smaller than 25 MB.");
-
-        using var upload = file.OpenReadStream();
-        if (provider == "mal" && file.FileName.EndsWith(".gz", StringComparison.OrdinalIgnoreCase))
-        {
-            try
-            {
-                using var gzip = new GZipStream(upload, CompressionMode.Decompress, leaveOpen: true);
-                using var data = new MemoryStream();
-                var buffer = new byte[8192];
-                int count;
-                while ((count = await gzip.ReadAsync(buffer, ct)) != 0)
-                {
-                    if (data.Length + count > maxSize)
-                        throw new FormatException("The decompressed file must be smaller than 25 MB.");
-                    data.Write(buffer, 0, count);
-                }
-                data.Position = 0;
-                using var decoded = new StreamReader(data);
-                return await decoded.ReadToEndAsync(ct);
-            }
-            catch (InvalidDataException error)
-            {
-                throw new FormatException("The compressed MyAnimeList export is invalid.", error);
-            }
-        }
-
-        using var reader = new StreamReader(upload);
-        return await reader.ReadToEndAsync(ct);
-    }
-
     public async Task<Result<ImportPreviewResponseDto>> PreviewAsync(ImportPreviewRequest request, CancellationToken ct)
     {
-        var provider = NormalizeProvider(request.Provider);
+        var provider = ImportInput.NormalizeProvider(request.Provider);
         IReadOnlyList<ParsedMediaItemDto> items;
         string? steamId64 = null;
 
+        ct.ThrowIfCancellationRequested();
+        if (request.Content is not null && Encoding.UTF8.GetByteCount(request.Content) > ImportInput.MaximumInputBytes)
+            throw new FormatException("The import must be smaller than 25 MB.");
         if (!string.IsNullOrWhiteSpace(request.Content))
         {
-            items = ParseFileContent(
+            items = ImportInput.ParseFileContent(
                 provider,
                 request.Content,
                 request.FileName ?? string.Empty,
                 request.CustomFolderStatus,
-                request.CreateCustomLists);
+                request.CreateCustomLists, ct);
         }
         else
         {
@@ -191,6 +157,7 @@ public sealed class ImportMediaHandler(
 
     public Task<ImportResultDto> CommitAsync(ImportCommitRequest request, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var hasItems = request.Items is { Count: > 0 };
         var hasSkipped = request.SkippedItems is { Count: > 0 };
         if (!hasItems && !hasSkipped)
@@ -218,53 +185,13 @@ public sealed class ImportMediaHandler(
             steamAchievements);
     }
 
-    private static string NormalizeProvider(string? provider) =>
-        (provider ?? string.Empty).Trim().ToLowerInvariant() switch
-        {
-            "sociallib" or "animelib" or "ranobelib" or "slashlib" or "hentailib" => "mangalib",
-            var p => p,
-        };
-
-    private static IReadOnlyList<ParsedMediaItemDto> ParseFileContent(
-        string provider,
-        string content,
-        string fileName,
-        MediaStatus? customFolderStatus,
-        bool createCustomLists)
-    {
-        try
-        {
-            var isMangaFile = fileName.Contains("manga", StringComparison.OrdinalIgnoreCase);
-            return provider switch
-            {
-                "mal" => content.TrimStart().StartsWith('<')
-                    ? MalXmlParser.Parse(content, isMangaFile)
-                    : MalJsonParser.Parse(content, isMangaFile),
-                "shikimori" => content.TrimStart().StartsWith('<')
-                    ? MalXmlParser.Parse(content, isMangaFile)
-                        .Select(item => item with { ExternalSource = "shikimori", SourceProvider = "shikimori", SourceSiteName = "Shikimori" }).ToArray()
-                    : ShikimoriImportParser.Parse(content),
-                "letterboxd" => LetterboxdCsvParser.Parse(content),
-                "goodreads" => GoodreadsCsvParser.Parse(content),
-                "steam" => SteamLibraryParser.Parse(content, collectionsByAppId: SteamCollectionReader.ReadLocalCollections()),
-                "anilist" => AniListImportParser.Parse(content, isMangaFile),
-                "mangalib" => MangalibParser.Parse(content),
-                "anixart" => AnixartCsvParser.Parse(content, customFolderStatus, createCustomLists),
-                "custom" => CustomImportParser.Parse(content),
-                _ => throw new FormatException("Unsupported import provider.")
-            };
-        }
-        catch (XmlException error) { throw new FormatException("The XML file is malformed.", error); }
-        catch (JsonException error) { throw new FormatException("The JSON file is malformed.", error); }
-    }
-
     private async Task<ImportPreviewResponseDto> BuildPreviewResponseAsync(
         string provider,
         IReadOnlyList<ParsedMediaItemDto> rawItems,
         CancellationToken ct)
     {
         var existingLibrary = await db.LoadAllMediaItemsAsync(ct);
-        var duplicateIndex = LibraryDuplicateDetector.BuildIndex(existingLibrary);
+        var duplicateIndex = LibraryDuplicateDetector.BuildIndex(existingLibrary, ct);
 
         var occurrenceMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var enrichedItems = new List<ParsedMediaItemDto>(rawItems.Count);
@@ -275,6 +202,7 @@ public sealed class ImportMediaHandler(
 
         foreach (var raw in rawItems)
         {
+            ct.ThrowIfCancellationRequested();
             var sourceProvider = !string.IsNullOrWhiteSpace(raw.SourceProvider) ? raw.SourceProvider : provider;
             var sourceSiteName = !string.IsNullOrWhiteSpace(raw.SourceSiteName)
                 ? raw.SourceSiteName
@@ -400,7 +328,7 @@ public sealed class ImportMediaHandler(
         if (string.IsNullOrWhiteSpace(username))
             return Result<IReadOnlyList<ParsedMediaItemDto>>.Failure(Error.Validation("Укажите имя пользователя MyAnimeList."));
 
-        var client = clients.CreateClient("Import");
+        using var client = CreateImportClient();
         var all = new List<ParsedMediaItemDto>();
 
         foreach (var (endpointKind, isManga) in new[] { ("animelist", false), ("mangalist", true) })
@@ -445,7 +373,7 @@ public sealed class ImportMediaHandler(
         if (string.IsNullOrWhiteSpace(username))
             return Result<IReadOnlyList<ParsedMediaItemDto>>.Failure(Error.Validation("Укажите никнейм или ID пользователя Shikimori."));
 
-        var client = clients.CreateClient("Import");
+        using var client = CreateImportClient();
         string? activeDomain = null;
         string? userId = null;
 
@@ -515,14 +443,8 @@ public sealed class ImportMediaHandler(
 
     public async Task<ImportResultDto> ImportFileAsync(ImportFileRequest request, CancellationToken ct)
     {
-        var provider = NormalizeProvider(request.Provider);
-        var content = await ReadImportFileAsync(request.File, provider, ct);
-        var items = ParseFileContent(
-            provider,
-            content,
-            request.File.FileName,
-            request.CustomFolderStatus,
-            request.CreateCustomLists);
+        var provider = ImportInput.NormalizeProvider(request.Provider);
+        var items = await ImportInput.ParseFileAsync(request, provider, ct);
 
         var result = await ImportAsync(
             items,
@@ -611,14 +533,14 @@ public sealed class ImportMediaHandler(
         var rawInput = !string.IsNullOrWhiteSpace(rawSteamId) ? rawSteamId : profileUrl;
         var (steamId, vanityName) = ParseSteamInput(rawInput);
 
-        var api = clients.CreateClient("steam");
+        using var api = CreateImportClient("steam");
         var key = ResolveSteamApiKey(requestApiKey);
 
         if (string.IsNullOrWhiteSpace(steamId) && !string.IsNullOrWhiteSpace(vanityName))
         {
             if (!string.IsNullOrWhiteSpace(key))
             {
-                var vanityRes = await api.GetAsync(
+                using var vanityRes = await api.GetAsync(
                     $"https://api.steampowered.com/ISteamUser/ResolveVanityURL/v0001/?key={Uri.EscapeDataString(key)}&vanityurl={Uri.EscapeDataString(vanityName)}",
                     ct);
                 if (vanityRes.IsSuccessStatusCode)
@@ -639,7 +561,7 @@ public sealed class ImportMediaHandler(
 
             if (string.IsNullOrWhiteSpace(steamId))
             {
-                var response = await api.GetAsync($"https://steamcommunity.com/id/{Uri.EscapeDataString(vanityName)}/?xml=1", ct);
+                using var response = await api.GetAsync($"https://steamcommunity.com/id/{Uri.EscapeDataString(vanityName)}/?xml=1", ct);
                 response.EnsureSuccessStatusCode();
                 var xml = await response.Content.ReadAsStringAsync(ct);
                 var match = Regex.Match(xml, "<steamID64>(\\d+)</steamID64>");
@@ -651,7 +573,7 @@ public sealed class ImportMediaHandler(
             throw new FormatException("Could not resolve this profile to a SteamID64.");
 
         var keyParameter = string.IsNullOrWhiteSpace(key) ? "" : $"&key={Uri.EscapeDataString(key)}";
-        var result = await api.GetAsync(
+        using var result = await api.GetAsync(
             $"https://api.steampowered.com/IPlayerService/GetOwnedGames/v0001/?steamid={Uri.EscapeDataString(steamId)}&include_appinfo=1&include_played_free_games=1&include_free_sub=1&skip_unvetted_apps=0{keyParameter}",
             ct);
         result.EnsureSuccessStatusCode();
@@ -778,7 +700,7 @@ public sealed class ImportMediaHandler(
             return Result<IReadOnlyList<ParsedMediaItemDto>>.Failure(Error.Validation("Enter an AniList username."));
 
         // Named so the external-call logger (AddHttpMessageHandler on "Import") sees the traffic.
-        var client = clients.CreateClient("Import");
+        using var client = CreateImportClient();
         var items = new List<ParsedMediaItemDto>();
         foreach (var type in new[] { "ANIME", "MANGA" })
         {
@@ -891,7 +813,7 @@ public sealed class ImportMediaHandler(
         string[]? selectedLists,
         CancellationToken ct)
     {
-        var client = clients.CreateClient("Import");
+        using var client = CreateImportClient();
         // A token captured by the desktop auth flow is stored as the source key;
         // the request-level token (browser collector path) takes precedence.
         var bearerToken = await ResolveSocialLibBearerTokenAsync(request.BearerToken, ct);
@@ -916,7 +838,7 @@ public sealed class ImportMediaHandler(
             return Result<IReadOnlyList<ParsedMediaItemDto>>.Failure(Error.Validation(msg));
         }
 
-        var siteIds = request.SiteIds is { Length: > 0 } ? request.SiteIds : [1, 5, 3, 2, 4];
+        var siteIds = request.SiteIds is { Length: > 0 } ? request.SiteIds.Distinct().ToArray() : [1, 5, 3, 2, 4];
         if (string.Equals(request.Category, "book", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(request.Category, "books", StringComparison.OrdinalIgnoreCase))
         {
@@ -976,6 +898,8 @@ public sealed class ImportMediaHandler(
                 var siteId = siteIds[siteIndex];
                 var siteItems = new List<ParsedMediaItemDto>();
                 var siteAuthErrors = 0;
+                // All paginated folders for one site share one export allowance.
+                var remainingBytes = ImportInput.MaximumInputBytes;
 
                 try
                 {
@@ -1012,6 +936,8 @@ public sealed class ImportMediaHandler(
                             if (!success || string.IsNullOrWhiteSpace(json))
                                 break;
 
+                            remainingBytes -= Encoding.UTF8.GetByteCount(json);
+                            if (remainingBytes < 0) throw new FormatException("SocialLib site export exceeds 25 MB.");
                             IReadOnlyList<ParsedMediaItemDto> pageItems;
                             try
                             {
@@ -1032,6 +958,7 @@ public sealed class ImportMediaHandler(
                             var addedOnPage = 0;
                             foreach (var rawItem in pageItems)
                             {
+                                token.ThrowIfCancellationRequested();
                                 // Strict status isolation: when the user selected specific lists (e.g. only "Прочитано"),
                                 // never let titles with a mismatched status from another folder slip through.
                                 if (folder.StrictExpectedStatus is { } expectedStatus && rawItem.Status != expectedStatus)
@@ -1080,7 +1007,7 @@ public sealed class ImportMediaHandler(
                 {
                     throw;
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is not FormatException)
                 {
                     // Isolate single-mirror failures so other SocialLib sites still complete.
                     Console.WriteLine($"[SocialLib] Ошибка при загрузке site_id={siteId}: {ex.GetType().Name}");
@@ -1621,7 +1548,7 @@ public sealed class ImportMediaHandler(
             }
         }
 
-        var duplicateIndex = LibraryDuplicateDetector.BuildIndex(existingLibrary);
+        var duplicateIndex = LibraryDuplicateDetector.BuildIndex(existingLibrary, ct);
         var batchIndex = new LibraryDuplicateIndex();
         var toAdd = new List<MediaItem>();
         var healedMatches = new List<MediaItem>();

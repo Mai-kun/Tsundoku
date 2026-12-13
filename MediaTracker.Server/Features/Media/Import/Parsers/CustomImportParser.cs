@@ -11,7 +11,8 @@ namespace MediaTracker.Server.Features.Media.Import.Parsers;
 /// </summary>
 public static class CustomImportParser
 {
-    public static IReadOnlyList<ParsedMediaItemDto> Parse(string content) => CsvHelperMini.ReadAnyRecords(content)
+    public static IReadOnlyList<ParsedMediaItemDto> Parse(string content, CancellationToken ct = default) =>
+        CsvHelperMini.ReadAnyRecords(content, ct)
         .Select(Map)
         .OfType<ParsedMediaItemDto>()
         .ToArray();

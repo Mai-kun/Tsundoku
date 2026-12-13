@@ -9,13 +9,14 @@ public static class AnixartCsvParser
     public static IReadOnlyList<ParsedMediaItemDto> Parse(
         string csv,
         MediaStatus? unwatchingStatus = MediaStatus.Planned,
-        bool createFavoritesList = true)
+        bool createFavoritesList = true,
+        CancellationToken ct = default)
     {
-        var rows = CsvHelperMini.Parse(csv);
+        var rows = CsvHelperMini.Parse(csv, ct);
         if (rows.Count < 2) return [];
 
         RestoreExportMetadata(rows);
-        var records = CsvHelperMini.ReadRecords(rows);
+        var records = CsvHelperMini.ReadRecords(rows, ct);
 
         var rawScores = new List<int>();
         var anyExplicit5Scale = false;
@@ -31,6 +32,7 @@ public static class AnixartCsvParser
 
         foreach (var row in records)
         {
+            ct.ThrowIfCancellationRequested();
             var ruTitle = Get(row, "Русское название");
             var origTitle = Get(row, "Оригинальное название");
             var altTitle = Get(row, "Альтернативные названия");

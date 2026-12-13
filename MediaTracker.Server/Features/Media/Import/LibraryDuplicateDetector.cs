@@ -287,11 +287,12 @@ public static class LibraryDuplicateDetector
             IncomingReleaseYear: incoming.ReleaseYear,
             IncomingTotalCount: GetItemPrimaryCount(incoming));
 
-    public static LibraryDuplicateIndex BuildIndex(IEnumerable<MediaItem> items)
+    public static LibraryDuplicateIndex BuildIndex(IEnumerable<MediaItem> items, CancellationToken ct = default)
     {
         var index = new LibraryDuplicateIndex();
         foreach (var item in items)
         {
+            ct.ThrowIfCancellationRequested();
             index.Add(item);
         }
         return index;

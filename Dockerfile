@@ -7,6 +7,7 @@ COPY VERSION ./
 COPY MediaTracker.Server/MediaTracker.Server.csproj MediaTracker.Server/
 COPY MediaTracker.Generators/MediaTracker.Generators.csproj MediaTracker.Generators/
 RUN dotnet restore MediaTracker.Server/MediaTracker.Server.csproj
+COPY .editorconfig ./
 COPY MediaTracker.Server/ MediaTracker.Server/
 COPY MediaTracker.Generators/ MediaTracker.Generators/
 RUN dotnet publish MediaTracker.Server/MediaTracker.Server.csproj -c Release -r linux-x64 -o /app/publish

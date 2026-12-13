@@ -98,6 +98,18 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
+    public async Task CreateList_ResolvesValidatorAndRejectsBlankNames()
+    {
+        using var invalid = await _client.PostAsJsonAsync("/api/lists", new { name = " " });
+        invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await invalid.Content.ReadFromJsonAsync<JsonElement>();
+        problem.GetProperty("errors").GetProperty("Name")[0].GetString().Should().Be("Name is required.");
+
+        using var valid = await _client.PostAsJsonAsync("/api/lists", new { name = "Watchlist" });
+        valid.StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+
+    [Fact]
     public async Task Flow1_CreateMedia_And_GetMediaById_ShouldWork()
     {
         var request = new CreateMediaRequest

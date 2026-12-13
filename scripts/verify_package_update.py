@@ -16,6 +16,8 @@ import urllib.error
 import urllib.request
 import uuid
 
+from verify_native_media_transactions import copy_server
+
 
 JOURNAL = ".tsundoku-package-update"
 LIBRARY = "ui/lib/fixture.so"
@@ -90,7 +92,7 @@ def process_alive(pid):
 class Fixture:
     def __init__(self, artifact, root, release_tag=None):
         self.root = root
-        self.target = root / artifact.name
+        self.target = copy_server(artifact, root)
         self.port = free_port()
         self.environment = {
             key: value for key, value in os.environ.items()
@@ -111,11 +113,6 @@ class Fixture:
             "--headless", "--host", "127.0.0.1", "--port", str(self.port),
             "--data-dir", str(self.data),
         ]
-        root.mkdir()
-        # Native SQLite and other packaged dependencies may live beside the binary.
-        for item in artifact.parent.iterdir():
-            if item.is_file() and item.suffix not in {".pdb", ".dbg"}:
-                shutil.copy2(item, root / item.name)
         write(root / LIBRARY, b"old library")
         for path, content in PRESERVED.items():
             write(root / path, content)

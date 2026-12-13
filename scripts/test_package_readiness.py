@@ -9,6 +9,17 @@ from verify_package_update import Fixture
 
 
 class PackageReadinessTests(unittest.TestCase):
+    def test_update_fixture_copies_portable_native_libraries_without_local_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            package = Path(directory) / "portable"
+            (package / "lib").mkdir(parents=True)
+            for name in ("Tsundoku", "lib/libe_sqlite3.so", "lib/libcodec.so.1", "storage.db"):
+                (package / name).write_bytes(b"fixture")
+            fixture = Fixture(package / "Tsundoku", Path(directory) / "app")
+            for name in ("lib/libe_sqlite3.so", "lib/libcodec.so.1"):
+                self.assertEqual((fixture.root / name).read_bytes(), b"fixture")
+            self.assertFalse((fixture.root / "storage.db").exists())
+
     def test_readiness_retains_the_pid_after_a_marker_race(self):
         with tempfile.TemporaryDirectory() as directory:
             fixture = Fixture.__new__(Fixture)

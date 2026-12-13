@@ -231,24 +231,18 @@ public static class MediaEndpoints
 
         group.MapGet("/import/dump/{fileName}", (string fileName, [FromServices] AppPaths appPaths) =>
         {
-            var safeName = Path.GetFileName(fileName);
-            var path = Path.Combine(appPaths.DataDirectory, "imports", safeName);
-            if (!File.Exists(path)) return Results.NotFound();
-            return Results.File(path, contentType: "application/json", fileDownloadName: safeName);
+            var file = SocialLibDumps.Find(appPaths.DataDirectory, fileName);
+            if (file is null) return Results.NotFound();
+            return Results.File(file.FullName, contentType: "application/json", fileDownloadName: file.Name);
         })
         .WithTags("Импорт / Import")
         .WithSummary("Скачать копию закладок (.json)");
 
         group.MapGet("/import/sociallib/latest-dump", ([FromServices] AppPaths appPaths) =>
         {
-            var importsDir = Path.Combine(appPaths.DataDirectory, "imports");
-            if (!Directory.Exists(importsDir)) return Results.NotFound();
-            var latest = new DirectoryInfo(importsDir)
-                .GetFiles("tsundoku-sociallib-*.json")
-                .OrderByDescending(f => f.LastWriteTimeUtc)
-                .FirstOrDefault();
-            if (latest is null) return Results.NotFound();
-            return Results.File(latest.FullName, contentType: "application/json", fileDownloadName: latest.Name);
+            var file = SocialLibDumps.Find(appPaths.DataDirectory);
+            if (file is null) return Results.NotFound();
+            return Results.File(file.FullName, contentType: "application/json", fileDownloadName: file.Name);
         })
         .WithTags("Импорт / Import")
         .WithSummary("Скачать последний дамп закладок SocialLib (.json)");

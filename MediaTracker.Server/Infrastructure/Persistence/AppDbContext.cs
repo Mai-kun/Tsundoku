@@ -1837,13 +1837,13 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     // ------------------------------------------------------------------
 
     /// <summary>Returns all custom lists with their items.</summary>
-    public async Task<List<CustomList>> GetCustomListsAsync(CancellationToken ct = default)
+    public async Task<List<CustomList>> GetCustomListsAsync(CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
         var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        if (transaction is null) await EnsureSchemaAsync(ct);
 
         using var cmd = conn.CreateCommand();
+        cmd.Transaction = transaction;
         cmd.CommandText = "SELECT * FROM CustomLists ORDER BY UpdatedAt DESC;";
         using var reader = await cmd.ExecuteReaderAsync(ct);
         var idOrd = reader.GetOrdinal("Id");
@@ -1875,13 +1875,13 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     }
 
     /// <summary>Returns a single custom list by id.</summary>
-    public async Task<CustomList?> GetCustomListAsync(Guid id, CancellationToken ct = default)
+    public async Task<CustomList?> GetCustomListAsync(Guid id, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
         var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        if (transaction is null) await EnsureSchemaAsync(ct);
 
         using var cmd = conn.CreateCommand();
+        cmd.Transaction = transaction;
         cmd.CommandText = "SELECT * FROM CustomLists WHERE Id = @id;";
         cmd.Parameters.Add(new SqliteParameter("@id", id.ToString().ToUpperInvariant()));
         using var reader = await cmd.ExecuteReaderAsync(ct);
@@ -1934,11 +1934,10 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     }
 
     /// <summary>Creates a new custom list.</summary>
-    public async Task CreateCustomListAsync(CustomList list, CancellationToken ct = default)
+    public async Task CreateCustomListAsync(CustomList list, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
         var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        if (transaction is null) await EnsureSchemaAsync(ct);
 
         await conn.ExecuteAsync(
             """
@@ -1955,15 +1954,14 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 CreatedAt = list.CreatedAt.ToString("o"),
                 UpdatedAt = list.UpdatedAt.ToString("o"),
                 SmartQueryJson = (object?)list.SmartQueryJson ?? DBNull.Value,
-            });
+            }, transaction);
     }
 
     /// <summary>Updates a custom list. Returns false if not found.</summary>
-    public async Task<bool> UpdateCustomListAsync(CustomList list, CancellationToken ct = default)
+    public async Task<bool> UpdateCustomListAsync(CustomList list, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
         var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        if (transaction is null) await EnsureSchemaAsync(ct);
 
         var result = await conn.ExecuteAsync(
             """
@@ -1980,7 +1978,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 Color = (object?)list.Color ?? DBNull.Value,
                 UpdatedAt = DateTime.UtcNow.ToString("o"),
                 SmartQueryJson = (object?)list.SmartQueryJson ?? DBNull.Value,
-            });
+            }, transaction);
         return result > 0;
     }
 
@@ -2018,16 +2016,16 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     }
 
     /// <summary>Adds a media item to a custom list. Returns false if already present or list/media missing.</summary>
-    public async Task<bool> AddCustomListItemAsync(Guid listId, Guid mediaId, CancellationToken ct = default)
+    public async Task<bool> AddCustomListItemAsync(Guid listId, Guid mediaId, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
         var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        if (transaction is null) await EnsureSchemaAsync(ct);
 
         var listIdStr = listId.ToString().ToUpperInvariant();
         var mediaIdStr = mediaId.ToString().ToUpperInvariant();
 
         using var checkCmd = conn.CreateCommand();
+        checkCmd.Transaction = transaction;
         checkCmd.CommandText = """
             SELECT
                 EXISTS(SELECT 1 FROM CustomLists WHERE Id = @listId),
@@ -2065,7 +2063,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 MediaItemId = mediaIdStr,
                 Order = order,
                 AddedAt = nowStr,
-            });
+            }, transaction);
 
         return true;
     }

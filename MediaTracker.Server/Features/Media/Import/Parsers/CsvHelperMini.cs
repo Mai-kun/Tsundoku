@@ -8,7 +8,7 @@ public static class CsvHelperMini
     private static readonly SearchValues<char> UnquotedStopChars = SearchValues.Create(",\r\n");
     private static readonly string[] WrapperKeys = ["data", "items", "list", "entries"];
 
-    public static IReadOnlyList<string[]> Parse(string text)
+    public static IReadOnlyList<string[]> Parse(string text, CancellationToken ct = default)
     {
         var rows = new List<string[]>();
         var row = new List<string>();
@@ -16,8 +16,12 @@ public static class CsvHelperMini
         var span = text.AsSpan();
         var i = 0;
 
+        // Cap references even for a delimiter-only row or a sparse matrix.
+        var remainingFields = ImportInput.MaximumInputBytes / sizeof(long);
         while (i < span.Length)
         {
+            ct.ThrowIfCancellationRequested();
+            if (--remainingFields < 0) throw new FormatException("Too many CSV fields.");
             if (span[i] == '"')
             {
                 i++;
@@ -128,9 +132,9 @@ public static class CsvHelperMini
         row.Clear();
     }
 
-    public static IEnumerable<Dictionary<string, string>> ReadRecords(string text) => ReadRecords(Parse(text));
+    public static IEnumerable<Dictionary<string, string>> ReadRecords(string text, CancellationToken ct = default) => ReadRecords(Parse(text, ct), ct);
 
-    internal static IReadOnlyList<Dictionary<string, string>> ReadRecords(IReadOnlyList<string[]> rows)
+    internal static IReadOnlyList<Dictionary<string, string>> ReadRecords(IReadOnlyList<string[]> rows, CancellationToken ct = default)
     {
         if (rows.Count < 2) return [];
 
@@ -154,9 +158,12 @@ public static class CsvHelperMini
             }
         }
 
+        if ((long)headerKeys.Count * (rows.Count - 1) > ImportInput.MaximumInputBytes / sizeof(long))
+            throw new FormatException("Too many CSV fields.");
         var result = new List<Dictionary<string, string>>(rows.Count - 1);
         for (var r = 1; r < rows.Count; r++)
         {
+            ct.ThrowIfCancellationRequested();
             var row = rows[r];
             var dict = new Dictionary<string, string>(headerKeys.Count, StringComparer.OrdinalIgnoreCase);
             for (var h = 0; h < headerKeys.Count; h++)
@@ -174,15 +181,15 @@ public static class CsvHelperMini
     /// a CSV with a header row. Both reduce to the same case-insensitive row dictionaries so the
     /// callers don't branch on the format.
     /// </summary>
-    public static IReadOnlyList<Dictionary<string, string>> ReadAnyRecords(string text)
+    public static IReadOnlyList<Dictionary<string, string>> ReadAnyRecords(string text, CancellationToken ct = default)
     {
         var trimmed = text.TrimStart();
         return trimmed.StartsWith('[') || trimmed.StartsWith('{')
-            ? ReadJsonRecords(trimmed)
-            : (IReadOnlyList<Dictionary<string, string>>)ReadRecords(text);
+            ? ReadJsonRecords(trimmed, ct)
+            : (IReadOnlyList<Dictionary<string, string>>)ReadRecords(text, ct);
     }
 
-    private static IReadOnlyList<Dictionary<string, string>> ReadJsonRecords(string text)
+    private static IReadOnlyList<Dictionary<string, string>> ReadJsonRecords(string text, CancellationToken ct)
     {
         using var document = global::System.Text.Json.JsonDocument.Parse(text);
         var root = document.RootElement;
@@ -206,6 +213,7 @@ public static class CsvHelperMini
         var list = new List<Dictionary<string, string>>(root.GetArrayLength());
         foreach (var item in root.EnumerateArray())
         {
+            ct.ThrowIfCancellationRequested();
             if (item.ValueKind == global::System.Text.Json.JsonValueKind.Object)
                 list.Add(Flatten(item));
         }

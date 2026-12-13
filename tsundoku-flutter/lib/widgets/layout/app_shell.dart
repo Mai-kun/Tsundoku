@@ -6,40 +6,21 @@ import 'package:material_ui/material_ui.dart';
 import '../../features/lists/create_list_modal.dart';
 import '../../features/lists/list_picker.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
-import '../../shared/ui/context_menu.dart';
 import '../../shared/ui/context_menu_controller.dart';
-import '../../shared/ui/image_lightbox.dart';
-import '../../shared/ui/tsundoku_scroll.dart';
-import 'toast_container.dart';
 
 const double kTsundokuLgBreakpoint = 1024;
 
 class AppShell extends ConsumerStatefulWidget {
   final Widget sidebar;
   final Widget header;
-
-  final Widget? child;
-
-  final Widget? bodyOverride;
-
-  final List<Widget>? slivers;
-
-  /// Allows callers to control scrolling in the main content area.
-  final ScrollController? mainScrollController;
-  final bool noPadding;
-  final bool includeGlobalOverlays;
+  final Widget body;
   final VoidCallback? onListsChanged;
 
   const AppShell({
     super.key,
     required this.sidebar,
     required this.header,
-    this.child,
-    this.bodyOverride,
-    this.slivers,
-    this.mainScrollController,
-    this.noPadding = false,
-    this.includeGlobalOverlays = true,
+    required this.body,
     this.onListsChanged,
   });
 
@@ -51,17 +32,6 @@ class _AppShellState extends ConsumerState<AppShell> {
   bool _isCreateListOpen = false;
   final GlobalKey<ListPickerState> _listPickerKey =
       GlobalKey<ListPickerState>();
-  SmoothScrollController? _fallbackScrollController;
-
-  ScrollController get _effectiveMainScrollController =>
-      widget.mainScrollController ??
-      (_fallbackScrollController ??= createTsundokuScrollController());
-
-  @override
-  void dispose() {
-    _fallbackScrollController?.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -88,52 +58,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             ),
             child: widget.header,
           ),
-          // main#main-scroll: min-h-0 flex-1 overflow.
-          Expanded(
-            key: const Key('appshell-main'), // #main-scroll
-            child:
-                widget.bodyOverride ??
-                (widget.slivers != null
-                    ? CustomScrollView(
-                        controller: _effectiveMainScrollController,
-                        slivers: [
-                          if (widget.noPadding)
-                            ...?widget.slivers
-                          else
-                            SliverPadding(
-                              padding: const EdgeInsets.all(24),
-                              sliver: SliverMainAxisGroup(
-                                slivers: widget.slivers!,
-                              ),
-                            ),
-                        ],
-                      )
-                    : SingleChildScrollView(
-                        controller: _effectiveMainScrollController,
-                        // overflow-x-hidden + noPadding → h-full overflow-hidden p-0.
-                        physics: widget.noPadding
-                            ? const NeverScrollableScrollPhysics()
-                            : null,
-                        padding: EdgeInsets.zero,
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: widget.noPadding
-                                ? (MediaQuery.sizeOf(context).height - 56)
-                                : 0,
-                          ),
-                          child: widget.noPadding
-                              ? SizedBox(
-                                  height:
-                                      MediaQuery.sizeOf(context).height - 56,
-                                  child: widget.child,
-                                )
-                              : Padding(
-                                  padding: const EdgeInsets.all(24), // p-6
-                                  child: widget.child,
-                                ),
-                        ),
-                      )),
-          ),
+          Expanded(key: const Key('appshell-main'), child: widget.body),
         ],
       ),
     );
@@ -186,8 +111,6 @@ class _AppShellState extends ConsumerState<AppShell> {
       child: Stack(
         children: [
           Positioned.fill(child: shell),
-          if (widget.includeGlobalOverlays) const ContextMenu(),
-          if (widget.includeGlobalOverlays) const ImageLightbox(),
           if (listPickerMediaId != null)
             ListPicker(
               key: _listPickerKey,
@@ -210,7 +133,6 @@ class _AppShellState extends ConsumerState<AppShell> {
                 },
               ),
             ),
-          if (widget.includeGlobalOverlays) const ToastContainer(),
         ],
       ),
     );

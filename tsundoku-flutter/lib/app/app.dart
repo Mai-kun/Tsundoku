@@ -1303,9 +1303,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
                     onSecondaryTapUp: (details) =>
                         _showAppContextMenu(details.globalPosition),
                     child: AppShell(
-                      includeGlobalOverlays: false,
                       onListsChanged: mediaChanged,
-                      noPadding: rendered == 'settings',
                       sidebar: Sidebar(
                         activeView: _activeView,
                         onNavigate: navigate,
@@ -1317,7 +1315,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
                         onExitClick: () =>
                             unawaited(handleExitClick(forcePrompt: true)),
                       ),
-                      bodyOverride: mainContent,
+                      body: mainContent,
                     ),
                   ),
                 ),

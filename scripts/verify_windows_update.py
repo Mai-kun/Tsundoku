@@ -339,10 +339,12 @@ class WindowsFixture(Fixture):
                 return False
 
         wait_for(new_server, seconds=150)
-        self.server_ready()
+        # A failed trial can serve /healthz and exit before it opens a window.
+        # Query library data only on the server that survives desktop startup.
         window_pid, title = wait_window(self.ui, omit_pid=omit_pid)
         self.windows.add(window_pid)
         self.server_ready()
+        assert self.active_pid != active_pid, "Expected a new desktop server"
         print(f"  server pid={self.active_pid}; Flutter pid={window_pid}; title={title}", flush=True)
         wait_for(self.flutter_used_api, seconds=45)
         return window_pid

@@ -22,3 +22,29 @@ class PackageReadinessTests(unittest.TestCase):
                           side_effect=lambda _: marker.write_text('{"pid": 4312}')):
                 fixture.server_ready()
             self.assertEqual(fixture.active_pid, 4312)
+
+    def test_trial_server_is_not_queried_while_it_rolls_back(self):
+        from verify_windows_update import WindowsFixture
+
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = WindowsFixture.__new__(WindowsFixture)
+            fixture.data = Path(directory)
+            fixture.ui = fixture.data / "ui"
+            fixture.windows = set()
+            fixture.active_pid = 101
+            marker = fixture.data / "server-instance.json"
+            marker.write_text('{"pid": 102}')  # A trial without a usable UI.
+
+            def restored_window(*args, **kwargs):
+                marker.write_text('{"pid": 103}')
+                return 104, "Tsundoku"
+
+            def check_server():
+                self.assertIn(104, fixture.windows)
+                fixture.active_pid = 103
+
+            with patch("verify_windows_update.wait_window", side_effect=restored_window), \
+                    patch.object(fixture, "server_ready", side_effect=check_server) as ready, \
+                    patch.object(fixture, "flutter_used_api", return_value=True):
+                self.assertEqual(fixture.launch_desktop(omit_pid=100), 104)
+                ready.assert_called_once()

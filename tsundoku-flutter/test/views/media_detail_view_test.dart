@@ -165,11 +165,7 @@ void main() {
           },
         );
         expect(reads, 0);
-        detail.complete(
-          jsonBody(
-            mediaPayload({if (sources != null) 'linkedSources': sources}),
-          ),
-        );
+        detail.complete(jsonBody(mediaPayload({'linkedSources': ?sources})));
         await tester.pumpAndSettle();
         // The legacy GET is queued after the detail frame.
         await tester.pump();

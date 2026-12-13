@@ -34,16 +34,22 @@ public sealed class BackupService(
             BackupManifest manifest;
             using (await appPaths.LockMediaAsync(ct))
             {
-                await BackupDatabase.SnapshotAsync(db.Connection, snapshot, ct);
-                var schema = await BackupDatabase.ValidateAsync(snapshot, files: null, migrate: false, expectedVersion: null, ct);
-                if (File.Exists(settings.SettingsFilePath))
+                using (await settings.LockSnapshotAsync(ct))
                 {
-                    BackupArchive.EnsureRegular(settings.SettingsFilePath);
-                    if (new FileInfo(settings.SettingsFilePath).Length > BackupArchive.MaxSettingsBytes)
+                    await BackupDatabase.SnapshotAsync(db.Connection, snapshot, ct);
+                    if (File.Exists(settings.SettingsFilePath))
                     {
-                        throw BackupArchive.Invalid("Settings file exceeds the backup limit.");
+                        BackupArchive.EnsureRegular(settings.SettingsFilePath);
+                        if (new FileInfo(settings.SettingsFilePath).Length > BackupArchive.MaxSettingsBytes)
+                        {
+                            throw BackupArchive.Invalid("Settings file exceeds the backup limit.");
+                        }
+                        File.Copy(settings.SettingsFilePath, settingsSnapshot);
                     }
-                    File.Copy(settings.SettingsFilePath, settingsSnapshot);
+                }
+                var schema = await BackupDatabase.ValidateAsync(snapshot, files: null, migrate: false, expectedVersion: null, ct);
+                if (File.Exists(settingsSnapshot))
+                {
                     var error = await ValidateSettingsAsync(settingsSnapshot, ct);
                     if (error is not null) return Result<Stream>.Failure(error);
                 }

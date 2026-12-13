@@ -553,10 +553,122 @@ public class SettingsJsoncTests : IDisposable
         store.Validate(new TsundokuSettingsConfig()).Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData("serialize")]
+    [InlineData("invalid-output")]
+    [InlineData("publish")]
+    [InlineData("commit")]
+    public async Task FailedSave_PreservesCommittedFileRowsAndSnapshotAcrossRestart(string fault)
+    {
+        using (var harness = CreateStore())
+        {
+            var store = harness.Store;
+            await store.InitializeAsync();
+            var original = await File.ReadAllTextAsync(store.SettingsFilePath);
+            using var db = new AppDbContext(harness.ConnectionString);
+            await db.EnsureSchemaAsync();
+            var replaced = false;
+            var publish = store.Publish;
+            store.Publish = (temp, target, previous) =>
+            {
+                Path.GetDirectoryName(temp).Should().Be(Path.GetDirectoryName(target));
+                if (fault == "publish") throw new IOException("injected replacement failure");
+                publish(temp, target, previous);
+                replaced = true;
+            };
+            if (fault == "serialize") store.Compose = _ => throw new JsonException("injected serializer failure");
+            if (fault == "invalid-output") store.Compose = _ => "{";
+            if (fault == "commit")
+            {
+                // A deferred FK fails COMMIT, after the file has been published.
+                using var command = db.Connection.CreateCommand();
+                command.CommandText = """
+                    CREATE TABLE parent (id INTEGER PRIMARY KEY);
+                    CREATE TABLE child (id INTEGER REFERENCES parent(id) DEFERRABLE INITIALLY DEFERRED);
+                    CREATE TRIGGER reject_commit AFTER UPDATE ON Settings WHEN NEW.Key = 'Reading_BookPageMinutes'
+                    BEGIN INSERT INTO child VALUES (1); END;
+                    """;
+                await command.ExecuteNonQueryAsync();
+            }
+
+            var edit = store.Current.Clone();
+            edit.ReadingAndPace.BookMinutesPerPage = 7;
+            edit.Window.CloseBehavior = "exit";
+            (await store.SaveAsync(edit)).IsFailure.Should().BeTrue();
+            replaced.Should().Be(fault == "commit");
+            store.Current.Window.CloseBehavior.Should().Be("tray");
+            (await File.ReadAllTextAsync(store.SettingsFilePath)).Should().Be(original);
+            (await db.GetSettingAsync("Reading_BookPageMinutes")).Should().Be("2.5");
+            (await db.GetSettingAsync("App_CloseAction")).Should().Be("minimize_to_tray");
+            Directory.GetFiles(harness.AppDir, "*.tmp*").Should().BeEmpty();
+
+            if (fault == "commit")
+            {
+                using var command = db.Connection.CreateCommand();
+                command.CommandText = "DROP TRIGGER reject_commit;";
+                await command.ExecuteNonQueryAsync();
+            }
+        }
+
+        using var restart = CreateStore(seed: false);
+        await restart.Store.InitializeAsync(requireReadableFile: true);
+        restart.Store.Current.Window.CloseBehavior.Should().Be("tray");
+        restart.Store.Current.ReadingAndPace.BookMinutesPerPage.Should().Be(2.5);
+    }
+
+    [Fact]
+    public async Task LegacyBackup_ReadsRestoredRowsBeforeApplyingRetainedFile()
+    {
+        using var harness = CreateStore();
+        await File.WriteAllTextAsync(harness.Store.SettingsFilePath, """
+            { "readingAndPace": { "bookMinutesPerPage": 9 }, "network": { "authRequirementMode": "always" } }
+            """);
+        await harness.Store.InitializeAsync(restoreLegacySettings: true);
+
+        harness.Store.Current.ReadingAndPace.BookMinutesPerPage.Should().Be(2.5);
+        harness.Store.Current.Network.AuthRequirementMode.Should().Be("always");
+        using var db = new AppDbContext(harness.ConnectionString);
+        (await db.GetSettingAsync("Reading_BookPageMinutes")).Should().Be("2.5");
+    }
+
+    [Fact]
+    public async Task Reload_ValidatesExternalEditsAndRecognizesReturnToAnEarlierFile()
+    {
+        using var harness = CreateStore();
+        var store = harness.Store;
+        await store.InitializeAsync();
+        var initial = store.ReadRawText();
+        await File.WriteAllTextAsync(store.SettingsFilePath, """{"window":{"width":1280}}""");
+        (await store.ReloadFromDiskAsync()).IsSuccess.Should().BeTrue();
+        await File.WriteAllTextAsync(store.SettingsFilePath, """{"network":{"authRequirementMode":"bad"}}""");
+        (await store.ReloadFromDiskAsync()).IsFailure.Should().BeTrue();
+        store.Current.Window.Width.Should().Be(1280);
+        await File.WriteAllTextAsync(store.SettingsFilePath, initial);
+        (await store.ReloadFromDiskAsync()).IsSuccess.Should().BeTrue();
+        store.Current.Window.Width.Should().Be(1440);
+    }
+
+    [Theory]
+    [InlineData("""{"_serverUrl":"fixture","network":{}}""")]
+    [InlineData("""{"_profileId":"fixture",}""")]
+    [InlineData("""{"_authenticated":true}""")]
+    [InlineData("""{"window":{"width":-1}}""")]
+    [InlineData("{")]
+    public async Task Migration_LeavesMalformedLegacyFilesAndFlutterProfileMirrorsUntouched(string text)
+    {
+        using var harness = CreateStore();
+        var legacy = Path.Combine(_root, "legacy.jsonc");
+        await File.WriteAllTextAsync(legacy, text);
+        (await harness.Store.ReadLegacyFileAsync(legacy, default)).Should().BeNull();
+        (await File.ReadAllTextAsync(legacy)).Should().Be(text);
+        await File.WriteAllTextAsync(legacy, """{"window":{"width":1320}}""");
+        (await harness.Store.ReadLegacyFileAsync(legacy, default))!.Window.Width.Should().Be(1320);
+    }
+
     private TestHarness CreateStore(
         string appDirectoryMode = "default",
         string? legacyCloseAction = null,
-        string? existingRoot = null)
+        string? existingRoot = null, bool seed = true)
     {
         var root = existingRoot ?? _root;
         var appDir = Path.Combine(root, "app");
@@ -570,8 +682,9 @@ public class SettingsJsoncTests : IDisposable
         }.ToString();
 
         // Legacy-ключи, из которых мигрирует settings.jsonc при первом старте.
-        using (var db = new AppDbContext(connectionString))
+        if (seed)
         {
+            using var db = new AppDbContext(connectionString);
             db.Database.EnsureCreated();
             AppSettingStore.SetAsync(
                 db, "SearchCategoryOrder", JsonSerializer.Serialize(new[] { "book", "manga" })).GetAwaiter().GetResult();

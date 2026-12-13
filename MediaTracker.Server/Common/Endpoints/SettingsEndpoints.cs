@@ -537,6 +537,7 @@ public static class SettingsEndpoints
         group.MapPost("/storage", async (
             [FromBody] StorageRequest request,
             [FromServices] AppPaths currentPaths,
+            [FromServices] IUnifiedSettingsService settings,
             [FromServices] AppDbContext dbContext,
             [FromServices] IHostApplicationLifetime hostLifetime, CancellationToken ct) =>
             {
@@ -596,15 +597,30 @@ public static class SettingsEndpoints
                     Directory.CreateDirectory(targetLayout.CoversDirectory);
                     Directory.CreateDirectory(targetLayout.LogsDirectory);
 
-                    if (File.Exists(currentPaths.DatabaseFilePath))
+                    using (await settings.LockSnapshotAsync(ct))
                     {
-                        if (!BackupService.IsManagedPath(dbContext.Connection.DataSource, currentPaths.DatabaseFilePath))
+                        if (File.Exists(currentPaths.DatabaseFilePath))
                         {
-                            return Results.Conflict(new ApiErrorDetail("Текущая база данных находится вне каталога данных."));
+                            if (!BackupService.IsManagedPath(dbContext.Connection.DataSource, currentPaths.DatabaseFilePath))
+                            {
+                                return Results.Conflict(new ApiErrorDetail("Текущая база данных находится вне каталога данных."));
+                            }
+                            await BackupDatabase.SnapshotAsync(dbContext.Connection, targetLayout.DatabaseFilePath, ct);
+                            await BackupDatabase.ValidateAsync(targetLayout.DatabaseFilePath, files: null, migrate: false,
+                                expectedVersion: null, ct);
                         }
-                        await BackupDatabase.SnapshotAsync(dbContext.Connection, targetLayout.DatabaseFilePath, ct);
-                        await BackupDatabase.ValidateAsync(targetLayout.DatabaseFilePath, files: null, migrate: false,
-                            expectedVersion: null, ct);
+                        foreach (var name in new[] { ".secret.key", "settings.jsonc", "settings.schema.json" })
+                        {
+                            var source = Path.Combine(currentPaths.DataDirectory, name);
+                            if (!File.Exists(source)) continue;
+                            BackupArchive.EnsureRegular(source);
+                            var target = Path.Combine(targetDataDir, name);
+                            File.Copy(source, target);
+                            if (name == ".secret.key" && !OperatingSystem.IsWindows())
+                            {
+                                File.SetUnixFileMode(target, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                            }
+                        }
                     }
                     if (File.Exists(currentPaths.SearchCacheDbPath))
                     {
@@ -623,19 +639,6 @@ public static class SettingsEndpoints
                     CopyDirectory(currentPaths.LogsDirectory, targetLayout.LogsDirectory);
                     CopyDirectory(currentPaths.SearchImageCacheDirectory,
                         Path.Combine(targetDataDir, Path.GetFileName(currentPaths.SearchImageCacheDirectory)));
-
-                    foreach (var name in new[] { ".secret.key", "settings.jsonc", "settings.schema.json" })
-                    {
-                        var source = Path.Combine(currentPaths.DataDirectory, name);
-                        if (!File.Exists(source)) continue;
-                        BackupArchive.EnsureRegular(source);
-                        var target = Path.Combine(targetDataDir, name);
-                        File.Copy(source, target);
-                        if (name == ".secret.key" && !OperatingSystem.IsWindows())
-                        {
-                            File.SetUnixFileMode(target, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-                        }
-                    }
                 }
 
                 var normalizedCustomPath = string.Equals(request.Mode, "custom", StringComparison.OrdinalIgnoreCase)

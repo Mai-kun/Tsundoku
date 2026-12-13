@@ -832,8 +832,8 @@ static async Task InitializeDatabaseAsync(WebApplication app, bool installedBack
     // Единый файл настроек settings.jsonc: миграция из SQLite + storage.json при первом старте,
     // иначе чтение файла (и запуск горячей перечитки с проталкиванием изменений в хендлеры).
     var settings = scope.ServiceProvider.GetRequiredService<MediaTracker.Server.Features.Settings.UnifiedConfig.IUnifiedSettingsService>();
-    await settings.InitializeAsync(requireReadableFile: installedBackup && !restoreLegacySettings);
-    if (restoreLegacySettings) await settings.RestoreLegacySettingsAsync();
+    await settings.InitializeAsync(requireReadableFile: installedBackup && !restoreLegacySettings,
+        restoreLegacySettings: restoreLegacySettings);
 
     // Self-heal at startup: rows parked in Syncing by a cancelled or crashed session (an in-memory
     // job queue does not survive a restart) would show a forever-spinning "синхронизация" badge.

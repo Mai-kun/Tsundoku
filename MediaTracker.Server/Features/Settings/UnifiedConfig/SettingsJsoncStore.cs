@@ -2,7 +2,8 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Threading;
+using Microsoft.Data.Sqlite;
+using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Features.Media.GetMediaStats;
 using MediaTracker.Server.Features.Settings.NavigationCategories;
@@ -36,14 +37,14 @@ public interface IUnifiedSettingsService
     string SchemaFilePath { get; }
 
     /// <summary>Первичная загрузка: миграция из SQLite + storage-config.json при первом старте, иначе чтение файла.</summary>
-    Task InitializeAsync(CancellationToken ct = default, bool requireReadableFile = false);
+    Task InitializeAsync(CancellationToken ct = default, bool requireReadableFile = false, bool restoreLegacySettings = false);
 
     /// <summary>Валидирует конфиг и атомарно записывает settings.jsonc, затем синхронизирует legacy-хранилища.</summary>
     Task<Result<TsundokuSettingsConfig>> SaveAsync(TsundokuSettingsConfig config, CancellationToken ct = default);
 
     Task<Result<TsundokuSettingsConfig>> PatchAsync(JsonElement patch, bool merge, CancellationToken ct = default);
 
-    Task RestoreLegacySettingsAsync(CancellationToken ct = default);
+    Task<IDisposable> LockSnapshotAsync(CancellationToken ct);
 
     /// <summary>Разбирает текст JSONC (импорт файла с другого устройства) и сохраняет как <see cref="SaveAsync"/>.</summary>
     Task<Result<TsundokuSettingsConfig>> SaveRawAsync(string rawJsonc, CancellationToken ct = default);
@@ -108,9 +109,27 @@ public sealed class SettingsJsoncStore(
     private Timer? _debounceTimer;
     private readonly SemaphoreSlim _ioLock = new(1, 1);
 
-    /// <summary>Текст, который мы сами записали последними: вотчер срабатывает и на наши записи,
-    /// поэтому совпадение содержимого — сигнал «перечитывать нечего».</summary>
-    private string? _lastWrittenText;
+    private volatile string? _appliedText;
+
+    // Exercise serializer and filesystem failures without depending on OS permissions or timing.
+    internal Func<TsundokuSettingsConfig, string> Compose { get; set; } = SettingsJsoncComposer.Compose;
+    internal Action<string, string, string?> Publish { get; set; } = static (temp, path, previous) =>
+    {
+        if (previous is null) File.Move(temp, path);
+        else File.Replace(temp, path, previous);
+    };
+
+    // Backup and storage migration hold this only for the SQLite snapshot and JSONC copy.
+    public async Task<IDisposable> LockSnapshotAsync(CancellationToken ct)
+    {
+        await _ioLock.WaitAsync(ct);
+        return new SnapshotLease(_ioLock);
+    }
+
+    private sealed class SnapshotLease(SemaphoreSlim semaphore) : IDisposable
+    {
+        public void Dispose() => semaphore.Release();
+    }
 
     public TsundokuSettingsConfig Current => _current;
 
@@ -134,7 +153,7 @@ public sealed class SettingsJsoncStore(
         _ioLock.Dispose();
     }
 
-    public async Task InitializeAsync(CancellationToken ct = default, bool requireReadableFile = false)
+    public async Task InitializeAsync(CancellationToken ct = default, bool requireReadableFile = false, bool restoreLegacySettings = false)
     {
         await _ioLock.WaitAsync(ct);
         try
@@ -149,36 +168,27 @@ public sealed class SettingsJsoncStore(
                 throw new IOException("The restored settings file is missing.");
             }
 
-            if (appDirectoryOverride is null && !appPaths.IsDevSandboxEnabled && !File.Exists(_settingsFilePath))
-            {
-                var legacyFile = Path.Combine(AppPaths.GetAppDirectory(), SettingsFileName);
-                if (File.Exists(legacyFile))
-                {
-                    await WriteAtomicallyAsync(_settingsFilePath, await File.ReadAllTextAsync(legacyFile, ct), ct);
-                    WriteSchemaFile();
-                }
-            }
-
             if (File.Exists(_settingsFilePath))
             {
-                var loaded = await LoadCoreAsync(ct);
+                var loaded = await LoadCoreAsync(ct, restoreLegacySettings);
                 if (loaded.IsFailure)
                 {
-                    if (requireReadableFile) throw new IOException(loaded.Error?.Message);
-                    // Битый файл не затираем: пользователь мог дописывать его прямо сейчас.
-                    // Работаем на дефолтном снимке; правка файла подхватится вотчером.
-                    Serilog.Log.Warning(
-                        "[UnifiedSettings] Не удалось разобрать {Path}: {Error}. Работаем на значениях по умолчанию до исправления файла.",
+                    if (requireReadableFile || restoreLegacySettings) throw new IOException(loaded.Error?.Message);
+                    // Preserve invalid external edits and watch for a corrected version.
+                    Serilog.Log.Warning("[UnifiedSettings] Unable to apply {Path}: {Error}",
                         _settingsFilePath, loaded.Error?.Message);
                 }
             }
             else
             {
-                var migrated = await BuildFromLegacyAsync(ct);
-                await SaveCoreAsync(migrated, writeSchema: true, ct);
-                Serilog.Log.Information(
-                    "[UnifiedSettings] settings.jsonc не найден — мигрировал настройки из SQLite и storage.json в {Path}",
-                    _settingsFilePath);
+                TsundokuSettingsConfig? legacy = null;
+                if (!restoreLegacySettings && appDirectoryOverride is null && !appPaths.IsDevSandboxEnabled)
+                {
+                    var path = Path.Combine(AppPaths.GetAppDirectory(), SettingsFileName);
+                    if (File.Exists(path)) legacy = await ReadLegacyFileAsync(path, ct);
+                }
+                var migrated = await SaveCoreAsync(legacy ?? await BuildFromLegacyAsync(ct), ct);
+                if (migrated.IsFailure) throw new IOException(migrated.Error?.Message);
             }
 
             _initialized = true;
@@ -192,16 +202,10 @@ public sealed class SettingsJsoncStore(
 
     public async Task<Result<TsundokuSettingsConfig>> SaveAsync(TsundokuSettingsConfig config, CancellationToken ct = default)
     {
-        var errors = Validate(config);
-        if (errors.Count > 0)
-        {
-            return Result<TsundokuSettingsConfig>.Failure(Error.Validation(string.Join(' ', errors)));
-        }
-
         await _ioLock.WaitAsync(ct);
         try
         {
-            return await SaveCoreAsync(config, writeSchema: true, ct);
+            return await SaveCoreAsync(config, ct);
         }
         finally
         {
@@ -248,6 +252,12 @@ public sealed class SettingsJsoncStore(
         await _ioLock.WaitAsync(ct);
         try
         {
+            // An editor may have saved during the file watcher's debounce window.
+            if (File.Exists(_settingsFilePath))
+            {
+                var loaded = await LoadCoreAsync(ct);
+                if (loaded.IsFailure) return loaded;
+            }
             TsundokuSettingsConfig merged;
             if (merge)
             {
@@ -262,10 +272,7 @@ public sealed class SettingsJsoncStore(
                 merged = _current.ApplyPatch(sections);
             }
 
-            var errors = Validate(merged);
-            return errors.Count == 0
-                ? await SaveCoreAsync(merged, writeSchema: true, ct)
-                : Result<TsundokuSettingsConfig>.Failure(Error.Validation(string.Join(' ', errors)));
+            return await SaveCoreAsync(merged, ct);
         }
         catch (JsonException error)
         {
@@ -305,30 +312,34 @@ public sealed class SettingsJsoncStore(
         }
     }
 
-    public async Task RestoreLegacySettingsAsync(CancellationToken ct = default)
+    internal async Task<TsundokuSettingsConfig?> ReadLegacyFileAsync(string path, CancellationToken ct)
     {
-        await _ioLock.WaitAsync(ct);
         try
         {
-            var merged = _current.Clone();
-            var restored = await BuildFromLegacyAsync(ct);
-            merged.Window.CloseBehavior = restored.Window.CloseBehavior;
-            merged.ReadingAndPace = restored.ReadingAndPace;
-            merged.SourcesAndSearch = restored.SourcesAndSearch;
-            merged.Network.ProxyEnabled = restored.Network.ProxyEnabled;
-            merged.Network.ProxyUrl = restored.Network.ProxyUrl;
-            merged.Network.ProxyUsername = restored.Network.ProxyUsername;
-            merged.Network.ProxiedSources = restored.Network.ProxiedSources;
-            var result = await SaveCoreAsync(merged, writeSchema: true, ct);
-            if (result.IsFailure)
-            {
-                throw new IOException(result.Error?.Message);
-            }
+            var raw = await File.ReadAllTextAsync(path, ct);
+            if (IsClientMirror(raw)) return null;
+            var parsed = ReadSettings(raw);
+            if (parsed.TryGetValue(out var config) && Validate(config).Count == 0) return config;
+            Serilog.Log.Warning("[UnifiedSettings] Invalid legacy settings file preserved at {Path}", path);
         }
-        finally
+        catch (Exception ex) when (IsPersistenceError(ex))
         {
-            _ioLock.Release();
+            Serilog.Log.Warning(ex, "[UnifiedSettings] Cannot migrate legacy settings from {Path}", path);
         }
+        return null;
+    }
+
+    private static bool IsClientMirror(string text)
+    {
+        using var document = JsonDocument.Parse(text, new JsonDocumentOptions
+        {
+            CommentHandling = JsonCommentHandling.Skip,
+            AllowTrailingCommas = true,
+        });
+        return document.RootElement.ValueKind == JsonValueKind.Object &&
+            (document.RootElement.TryGetProperty("_serverUrl", out _) ||
+             document.RootElement.TryGetProperty("_profileId", out _) ||
+             document.RootElement.TryGetProperty("_authenticated", out _));
     }
 
     public async Task<Result<TsundokuSettingsConfig>> ReloadFromDiskAsync(CancellationToken ct = default)
@@ -347,6 +358,18 @@ public sealed class SettingsJsoncStore(
     public IReadOnlyList<string> Validate(TsundokuSettingsConfig config)
     {
         var errors = new List<string>();
+        if (config.Window is null || config.Appearance is null || config.Storage is null ||
+            config.Network?.ProxiedSources is null || config.SourcesAndSearch?.CategoryOrder is null ||
+            config.SourcesAndSearch.EnabledSources is null || config.SourcesAndSearch.SourcePriorities is null ||
+            config.SourcesAndSearch.SourcePriorities.Values.Any(list => list is null) ||
+            config.SourcesAndSearch.PromotedSubcategories is null ||
+            config.SourcesAndSearch.PromotedSubcategories.Any(item => item is null) ||
+            config.ImportPresets is null || config.ReadingAndPace is null ||
+            config.MediaDetail is null || config.LibraryView is null)
+        {
+            return ["Settings sections and required collections cannot be null."];
+        }
+
         var window = config.Window ?? new WindowSettings();
         var appearance = config.Appearance ?? new AppearanceSettings();
         var storage = config.Storage ?? new StorageSettings();
@@ -465,85 +488,94 @@ public sealed class SettingsJsoncStore(
         return errors;
     }
 
-    public string ReadRawText()
+    public string ReadRawText() => _appliedText ?? SettingsJsoncComposer.Compose(_current);
+
+    // All reads, validation and publication below run under _ioLock.
+    private async Task<Result<TsundokuSettingsConfig>> LoadCoreAsync(
+        CancellationToken ct, bool restoreLegacySettings = false)
     {
         try
         {
-            if (File.Exists(_settingsFilePath))
+            var text = await File.ReadAllTextAsync(_settingsFilePath, ct);
+            if (text == _appliedText) return Result<TsundokuSettingsConfig>.Success(_current);
+            var parsed = ReadSettings(text);
+            if (!parsed.TryGetValue(out var config)) return parsed;
+            var errors = Validate(config);
+            if (errors.Count != 0) return Invalid(string.Join(' ', errors));
+
+            if (restoreLegacySettings)
             {
-                return File.ReadAllText(_settingsFilePath);
+                // Capture restored rows BEFORE projecting the pre-restore file into SQLite.
+                var restored = await BuildFromLegacyAsync(ct);
+                config.Window.CloseBehavior = restored.Window.CloseBehavior;
+                config.ReadingAndPace = restored.ReadingAndPace;
+                config.SourcesAndSearch = restored.SourcesAndSearch;
+                config.Network.ProxyEnabled = restored.Network.ProxyEnabled;
+                config.Network.ProxyUrl = restored.Network.ProxyUrl;
+                config.Network.ProxyUsername = restored.Network.ProxyUsername;
+                config.Network.ProxiedSources = restored.Network.ProxiedSources;
+                return await SaveCoreAsync(config, ct);
             }
+
+            var result = await CommitAsync(config, text, null, ct);
+            if (result.IsSuccess) EnsureSchemaFile();
+            return result;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (IsPersistenceError(ex))
         {
-            Serilog.Log.Warning(error, "[UnifiedSettings] Не удалось прочитать {Path}", _settingsFilePath);
+            return PersistenceFailure(ex);
         }
-
-        return SettingsJsoncComposer.Compose(_current);
-    }
-
-    // ── Ядро чтения/записи (вызывается под _ioLock) ──
-
-    private async Task<Result<TsundokuSettingsConfig>> LoadCoreAsync(CancellationToken ct)
-    {
-        if (!File.Exists(_settingsFilePath))
-        {
-            return Result<TsundokuSettingsConfig>.Failure(Error.Validation("Файл настроек отсутствует."));
-        }
-
-        string text;
-        try
-        {
-            text = await File.ReadAllTextAsync(_settingsFilePath, ct);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            return Result<TsundokuSettingsConfig>.Failure(Error.Validation(
-                $"Файл настроек недоступен: {error.Message}"));
-        }
-
-        if (!string.IsNullOrEmpty(_lastWrittenText) && string.Equals(text, _lastWrittenText, StringComparison.Ordinal))
-        {
-            // Наша же запись (вотчер на temp + rename): содержимое совпадает — перечитывать нечего.
-            return Result<TsundokuSettingsConfig>.Success(_current);
-        }
-
-        var read = ReadSettings(text);
-        if (!read.TryGetValue(out var parsed))
-        {
-            return read;
-        }
-
-        _current = parsed;
-        await SyncToLegacyStoresAsync(parsed, ct);
-        EnsureSchemaFile();
-        Serilog.Log.Debug("[UnifiedSettings] Перечитан {Path}", _settingsFilePath);
-        return Result<TsundokuSettingsConfig>.Success(parsed);
     }
 
     private async Task<Result<TsundokuSettingsConfig>> SaveCoreAsync(
-        TsundokuSettingsConfig config, bool writeSchema, CancellationToken ct)
+        TsundokuSettingsConfig config, CancellationToken ct)
     {
-        var text = SettingsJsoncComposer.Compose(config);
+        var temp = $"{_settingsFilePath}.{Guid.NewGuid():N}.tmp";
         try
         {
-            await WriteAtomicallyAsync(_settingsFilePath, text, ct);
-            if (writeSchema)
-            {
-                WriteSchemaFile();
-            }
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or OperationCanceledException)
-        {
-            Serilog.Log.Warning(error, "[UnifiedSettings] Не удалось записать {Path}", _settingsFilePath);
-            return Result<TsundokuSettingsConfig>.Failure(Error.Validation(
-                $"Не удалось записать settings.jsonc: {error.Message}"));
-        }
+            var errors = Validate(config);
+            if (errors.Count != 0) return Invalid(string.Join(' ', errors));
+            var text = Compose(config);
+            var parsed = ReadSettings(text);
+            if (!parsed.TryGetValue(out var canonical)) return parsed;
+            errors = Validate(canonical);
+            if (errors.Count != 0) return Invalid(string.Join(' ', errors));
 
-        _current = config;
-        _lastWrittenText = text;
-        await SyncToLegacyStoresAsync(config, ct);
-        return Result<TsundokuSettingsConfig>.Success(config);
+            Directory.CreateDirectory(Path.GetDirectoryName(_settingsFilePath)!);
+            await File.WriteAllTextAsync(temp, text, Utf8NoBom, ct);
+            var result = await CommitAsync(canonical, text, temp, ct);
+            if (result.IsSuccess) WriteSchemaFile();
+            return result;
+        }
+        catch (Exception ex) when (IsPersistenceError(ex))
+        {
+            return PersistenceFailure(ex);
+        }
+        finally
+        {
+            TryDelete(temp);
+        }
+    }
+
+    private static Result<TsundokuSettingsConfig> Invalid(string message) =>
+        Result<TsundokuSettingsConfig>.Failure(Error.Validation(message));
+
+    private static bool IsPersistenceError(Exception error) =>
+        error is IOException or UnauthorizedAccessException or SqliteException or JsonException or ArgumentException;
+
+    private static Result<TsundokuSettingsConfig> PersistenceFailure(Exception error)
+    {
+        Serilog.Log.Warning(error, "[UnifiedSettings] Unable to apply settings");
+        return Invalid("Unable to apply settings.jsonc. Check the server log and retry.");
+    }
+
+    private static void TryDelete(string path)
+    {
+        try { File.Delete(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Serilog.Log.Warning(ex, "[UnifiedSettings] Failed to remove temporary file {Path}", path);
+        }
     }
 
     private void EnsureSchemaFile()
@@ -563,47 +595,6 @@ public sealed class SettingsJsoncStore(
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             Serilog.Log.Warning(error, "[UnifiedSettings] Не удалось записать схему {Path}", _schemaFilePath);
-        }
-    }
-
-    /// <summary>Атомарная запись: temp-файл в том же каталоге + переименование с перезаписью.</summary>
-    private static async Task WriteAtomicallyAsync(string path, string text, CancellationToken ct)
-    {
-        var directory = Path.GetDirectoryName(path);
-        if (!string.IsNullOrEmpty(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
-        var tempPath = path + ".tmp";
-        try
-        {
-            await File.WriteAllTextAsync(tempPath, text, Utf8NoBom, ct);
-            for (var attempt = 1; ; attempt++)
-            {
-                try
-                {
-                    File.Move(tempPath, path, overwrite: true);
-                    return;
-                }
-                catch (IOException) when (attempt < 3)
-                {
-                    await Task.Delay(120, ct);
-                }
-            }
-        }
-        finally
-        {
-            if (File.Exists(tempPath))
-            {
-                try
-                {
-                    File.Delete(tempPath);
-                }
-                catch (IOException)
-                {
-                }
-            }
         }
     }
 
@@ -661,7 +652,8 @@ public sealed class SettingsJsoncStore(
     {
         try
         {
-            await ReloadFromDiskAsync();
+            var result = await ReloadFromDiskAsync();
+            if (result.IsFailure) Serilog.Log.Warning("[UnifiedSettings] Reload failed: {Error}", result.Error?.Message);
         }
         catch (Exception error)
         {
@@ -729,6 +721,7 @@ public sealed class SettingsJsoncStore(
             }
         }
 
+        foreach (var id in disabled) config.SourcesAndSearch.EnabledSources[id] = false;
         foreach (var provider in scope.ServiceProvider.GetServices<IMetadataProvider>())
         {
             var id = MediaMerger.NormalizeSourceKey(provider.Id);
@@ -773,137 +766,75 @@ public sealed class SettingsJsoncStore(
             ? Math.Clamp(value, min, max)
             : fallback;
 
-    // ── Синхронизация unified → legacy (сохранение и горячая перечитка) ──
-
-    /// <summary>
-    /// Проталкивает снимок настроек в существующие хранилища и живые снимки: SQLite-строки
-    /// AppSettingStore (их читают GetCategoryOrder, GetSourcePriority, GetReadingSettings и т.д.),
-    /// снапшоты прокси и навигации, кэши приоритетов и статистики. Все записи идемпотентны.
-    /// </summary>
-    private async Task SyncToLegacyStoresAsync(TsundokuSettingsConfig config, CancellationToken ct)
+    private async Task<Result<TsundokuSettingsConfig>> CommitAsync(
+        TsundokuSettingsConfig config, string text, string? temp, CancellationToken ct)
     {
-        try
+        using var scope = scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var network = config.Network;
+        var password = (await ProxySettingsStorage.ReadAsync(db, ct)).PasswordEncrypted;
+        var proxy = new ProxySettingsBlob(network.ProxyUrl, network.ProxyUsername ?? string.Empty,
+            password, network.ProxyEnabled, [.. network.ProxiedSources]);
+        var (snapshot, error) = ProxySettingsSnapshot.Build(proxy.Enabled, proxy.Url, proxy.Username,
+            string.IsNullOrWhiteSpace(password) ? null : encryption.Decrypt(password), proxy.Sources);
+        if (error is not null) return Invalid(error);
+
+        var sources = config.SourcesAndSearch;
+        var (navigation, navigationError) = PromotedSubcategory.NormalizeList(sources.PromotedSubcategories);
+        if (navigationError is not null) return Invalid(navigationError);
+        var disabled = sources.EnabledSources.Where(pair => !pair.Value)
+            .Select(pair => MediaMerger.NormalizeSourceKey(pair.Key))
+            .Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var close = config.Window.CloseBehavior.ToLowerInvariant() switch
         {
-            using var scope = scopeFactory.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-            var sources = config.SourcesAndSearch ?? new SourcesAndSearchSettings();
-
-            if (sources.CategoryOrder is { Count: > 0 })
-            {
-                await AppSettingStore.SetAsync(
-                    db, CategoryOrderKey, JsonSettings.Serialize(sources.CategoryOrder.ToArray()), ct);
-            }
-
-            if (sources.SourcePriorities is { Count: > 0 })
-            {
-                await AppSettingStore.SetAsync(db, SourcePriorityKey, JsonSettings.Serialize(
-                    sources.SourcePriorities.ToDictionary(p => p.Key, p => p.Value.ToArray(), StringComparer.OrdinalIgnoreCase)), ct);
-                priorityService.InvalidateCache();
-            }
-
-            if (sources.EnabledSources is { Count: > 0 })
-            {
-                var disabled = sources.EnabledSources
-                    .Where(pair => !pair.Value)
-                    .Select(pair => MediaMerger.NormalizeSourceKey(pair.Key))
-                    .Where(id => !string.IsNullOrWhiteSpace(id))
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-                await AppSettingStore.SetAsync(db, DisabledSourcesKey, JsonSettings.Serialize(disabled), ct);
-                priorityService.InvalidateCache();
-            }
-
-            if (sources.PromotedSubcategories is { Count: > 0 })
-            {
-                var (normalized, error) = PromotedSubcategory.NormalizeList(sources.PromotedSubcategories);
-                if (error is null)
-                {
-                    await AppSettingStore.SetAsync(
-                        db, NavigationCategoriesKey, JsonSettings.Serialize(normalized), ct);
-                    navigationCategories.Update(normalized);
-                }
-                else
-                {
-                    Serilog.Log.Warning(
-                        "[UnifiedSettings] Вынесенные подкатегории не прошли нормализацию, оставлены прежние: {Error}",
-                        error);
-                }
-            }
-
-            var pace = config.ReadingAndPace;
-            if (pace is not null)
-            {
-                await AppSettingStore.SetAsync(
-                    db,
-                    GetReadingSettingsHandler.BookPageMinutesKey,
-                    pace.BookMinutesPerPage.ToString("0.0#", CultureInfo.InvariantCulture),
-                    ct);
-                await AppSettingStore.SetAsync(
-                    db,
-                    GetReadingSettingsHandler.MangaChapterMinutesKey,
-                    pace.MangaMinutesPerChapter.ToString("0.0#", CultureInfo.InvariantCulture),
-                    ct);
-                AdvancedStatsCalculator.InvalidateCache(cache);
-                TasteProfileCalculator.InvalidateCache(cache);
-            }
-
-            var mappedCloseAction = (config.Window?.CloseBehavior) switch
-            {
-                "tray" => "minimize_to_tray",
-                "exit" => "exit_all",
-                "ask" => "ask",
-                _ => null,
-            };
-            if (mappedCloseAction is not null)
-            {
-                await AppSettingStore.SetAsync(db, CloseActionKey, mappedCloseAction, ct);
-            }
-
-            await SyncProxyAsync(db, config.Network, ct);
-        }
-        catch (Exception error) when (error is not OperationCanceledException)
+            "tray" => "minimize_to_tray",
+            "exit" => "exit_all",
+            _ => "ask",
+        };
+        var pace = config.ReadingAndPace;
+        var values = new Dictionary<string, string>
         {
-            // Файл уже записан — сбой синхронизации не должен ломать сохранение настроек.
-            Serilog.Log.Warning(error, "[UnifiedSettings] Синхронизация settings.jsonc с legacy-хранилищами частично не удалась");
-        }
-    }
+            [CategoryOrderKey] = JsonSettings.Serialize(sources.CategoryOrder.ToArray()),
+            [SourcePriorityKey] = JsonSettings.Serialize(sources.SourcePriorities.ToDictionary(
+                p => p.Key, p => p.Value.ToArray(), StringComparer.OrdinalIgnoreCase)),
+            [DisabledSourcesKey] = JsonSettings.Serialize(disabled),
+            [NavigationCategoriesKey] = JsonSettings.Serialize(navigation),
+            [GetReadingSettingsHandler.BookPageMinutesKey] = pace.BookMinutesPerPage.ToString("0.0#", CultureInfo.InvariantCulture),
+            [GetReadingSettingsHandler.MangaChapterMinutesKey] = pace.MangaMinutesPerChapter.ToString("0.0#", CultureInfo.InvariantCulture),
+            [CloseActionKey] = close,
+            [ProxySettingsStorage.SettingsKey] = JsonSettings.Serialize(proxy),
+        };
 
-    /// <summary>
-    /// Перезаписывает JSON-блоб прокси, сохраняя зашифрованный пароль из существующего блоба
-    /// (в settings.jsonc пароля нет и быть не должно), и обновляет живой снимок.
-    /// </summary>
-    private async Task SyncProxyAsync(AppDbContext db, NetworkSettings? network, CancellationToken ct)
-    {
-        if (network is null)
+        // Stage file bytes and compute every projection before taking the SQLite writer lock.
+        // If COMMIT fails after replacement, restore the original file before releasing _ioLock.
+        var previous = temp is not null && File.Exists(_settingsFilePath) ? temp + ".rollback" : null;
+        using (var transaction = db.Connection.BeginTransaction())
         {
-            return;
+            await AppSettingStore.WriteAsync(db, transaction, values, ct);
+            ct.ThrowIfCancellationRequested();
+            if (temp is not null) Publish(temp, _settingsFilePath, previous);
+            try
+            {
+                transaction.Commit();
+            }
+            catch
+            {
+                if (previous is not null) File.Move(previous, _settingsFilePath, overwrite: true);
+                else if (temp is not null) File.Delete(_settingsFilePath);
+                throw;
+            }
         }
 
-        var existing = await ProxySettingsStorage.ReadAsync(db, ct);
-        var blob = new ProxySettingsBlob(
-            network.ProxyUrl,
-            network.ProxyUsername ?? string.Empty,
-            existing.PasswordEncrypted,
-            network.ProxyEnabled,
-            [.. network.ProxiedSources]);
-        await ProxySettingsStorage.WriteAsync(db, blob, ct);
-
-        var (snapshot, error) = ProxySettingsSnapshot.Build(
-            blob.Enabled,
-            blob.Url,
-            string.IsNullOrWhiteSpace(blob.Username) ? null : blob.Username,
-            string.IsNullOrWhiteSpace(blob.PasswordEncrypted) ? null : encryption.Decrypt(blob.PasswordEncrypted),
-            blob.Sources);
-        if (error is null)
-        {
-            proxySettings.Update(snapshot);
-        }
-        else
-        {
-            Serilog.Log.Warning(
-                "[UnifiedSettings] Адрес прокси из settings.jsonc не применён: {Error}", error);
-        }
+        if (previous is not null) TryDelete(previous);
+        _current = config;
+        _appliedText = text;
+        proxySettings.Update(snapshot);
+        navigationCategories.Update(navigation);
+        priorityService.InvalidateCache();
+        MediaListCache.Invalidate();
+        AdvancedStatsCalculator.InvalidateCache(cache);
+        TasteProfileCalculator.InvalidateCache(cache);
+        return Result<TsundokuSettingsConfig>.Success(config);
     }
 
     // ── Хелперы валидации ──

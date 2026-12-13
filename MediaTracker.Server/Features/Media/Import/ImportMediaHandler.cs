@@ -1607,11 +1607,20 @@ public sealed class ImportMediaHandler(
         {
             var importedIds = importedToEnrich.Select(item => item.Id).ToList();
             var mergedIds = mergedIdsToEnrich.Select(item => item.Id).ToList();
-            jobs!.Enqueue(
-                null,
-                $"Обогащение импорта ({totalEnrichCount} тайтлов)",
-                (sp, token, progress) => BatchImportEnrichmentJob.RunAsync(
-                    sp, importedIds, token, progress, mergedIds, steamAchievements: steamAchievements));
+            try
+            {
+                jobs!.Enqueue(
+                    null,
+                    $"Обогащение импорта ({totalEnrichCount} тайтлов)",
+                    (sp, token, progress) => BatchImportEnrichmentJob.RunAsync(
+                        sp, importedIds, token, progress, mergedIds, steamAchievements: steamAchievements));
+            }
+            catch (InvalidOperationException)
+            {
+                // A background queue refusal cannot undo the already committed import.
+                Serilog.Log.Warning("Import committed but enrichment was rejected for {Count} rows", totalEnrichCount);
+                await ClearRejectedEnrichmentAsync(importedIds.Concat(mergedIds));
+            }
         }
 
         if (grouping is not null)
@@ -1621,6 +1630,31 @@ public sealed class ImportMediaHandler(
                 .Select(item => item.Id).Distinct().ToArray(), ct);
         }
         return result with { TargetListId = list?.Id, TargetListName = list?.Name };
+    }
+
+    private async Task ClearRejectedEnrichmentAsync(IEnumerable<Guid> ids)
+    {
+        try
+        {
+            using var transaction = await db.BeginWriteTransactionAsync(CancellationToken.None);
+            using var command = db.Connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = "UPDATE MediaItems SET SyncStatus = @ready WHERE Id = @id AND SyncStatus = @syncing;";
+            command.Parameters.AddWithValue("@ready", (int)SyncStatus.Ready);
+            command.Parameters.AddWithValue("@syncing", (int)SyncStatus.Syncing);
+            var id = command.Parameters.Add("@id", SqliteType.Text);
+            foreach (var item in ids)
+            {
+                id.Value = item.ToString().ToUpperInvariant();
+                await command.ExecuteNonQueryAsync(CancellationToken.None);
+            }
+            transaction.Commit();
+            MediaListCache.Invalidate();
+        }
+        catch (SqliteException error)
+        {
+            Serilog.Log.Warning("Could not clear rejected import enrichment, SQLite code {Code}", error.SqliteErrorCode);
+        }
     }
 
     internal Func<Task>? BeforeImportWrite { get; set; }

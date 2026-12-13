@@ -1,4 +1,8 @@
+using System.Threading.Channels;
 using MediaTracker.Server.Domain.Entities;
+using MediaTracker.Server.Domain.Enums;
+using MediaTracker.Server.Features.Jobs;
+using MediaTracker.Server.Infrastructure.Jobs;
 using MediaTracker.Server.Features.Media.Import;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.Persistence;
@@ -99,5 +103,39 @@ public sealed class ImportCommitTests
         {
             File.Delete(path);
         }
+    }
+
+    [Fact]
+    public async Task RejectedEnrichmentPreservesCommittedItemsWithoutStuckSyncFlag()
+    {
+        using var db = new AppDbContext("Data Source=:memory:");
+        var jobs = new RejectedJobs();
+        var handler = new ImportMediaHandler(db, null!, new ConfigurationBuilder().Build(),
+            Options.Create(new ExternalApiOptions()), jobs: jobs);
+        var result = await handler.CommitAsync(new([Anime()]), default);
+        Assert.True(jobs.Rejected);
+        Assert.Equal(1, result.ImportedCount);
+        var saved = Assert.IsType<TvShow>(Assert.Single(await db.LoadAllMediaItemsAsync()));
+        Assert.Equal(SyncStatus.Ready, saved.SyncStatus);
+        Assert.Equal(3, Assert.Single(saved.Seasons).CurrentEpisode);
+    }
+
+    private sealed class RejectedJobs : IJobManager
+    {
+        public bool Rejected { get; private set; }
+
+        public Guid Enqueue(Guid? mediaId, string title,
+            Func<IServiceProvider, CancellationToken, IProgress<JobProgressDto>, Task> work,
+            bool highPriority = false, string initialStep = "")
+        {
+            Rejected = true;
+            throw new InvalidOperationException("Queue full");
+        }
+
+        public ChannelReader<QueuedJob> Reader => throw new NotSupportedException();
+        public bool CancelJob(Guid jobId) => throw new NotSupportedException();
+        public CancellationTokenSource CreateRunnerToken(Guid jobId, CancellationToken stoppingToken) => throw new NotSupportedException();
+        public IReadOnlyList<JobProgressDto> GetSnapshot() => throw new NotSupportedException();
+        public IAsyncEnumerable<JobProgressDto> SubscribeAsync(CancellationToken ct) => throw new NotSupportedException();
     }
 }

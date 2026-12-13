@@ -168,6 +168,31 @@ class WorkspaceTests(unittest.TestCase):
         self.cli(*self.create[:-1], "dev", ok=False)
         self.assertFalse(self.path.exists())
 
+    def test_guard_sweeps_on_success_and_failure_without_claiming_unreleased_work(self):
+        self.cli(*self.create)
+        self.cli("guard", "--apply", "--", sys.executable, "-c", "pass")
+        self.assertTrue(self.path.exists())
+        self.complete()
+        failed = subprocess.run(
+            [sys.executable, lifecycle.__file__, "--run", str(self.run_dir),
+             "guard", "--apply", "--", sys.executable, "-c", "raise SystemExit(17)"],
+            cwd=self.root, capture_output=True, timeout=60, check=False,
+        )
+        self.assertEqual(failed.returncode, 17)
+        self.assertFalse(self.path.exists())
+        outcomes = [json.loads(report.read_text()) for report in self.run_dir.glob("cleanup-*.json")]
+        self.assertEqual({report["command_exit"] for report in outcomes}, {0, 17})
+
+    def test_guard_reports_interrupts_without_exposing_arguments(self):
+        self.run_dir.mkdir(parents=True)
+        self.manifest.write_text("[]")
+        with patch("workspace_lifecycle.subprocess.run", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                lifecycle.guard(self.root, self.run_dir, ["private-command"], True)
+        report = next(self.run_dir.glob("cleanup-*.json")).read_text()
+        self.assertNotIn("private-command", report)
+        self.assertIsNone(json.loads(report)["command_exit"])
+
     def test_unavailable_process_inventory_is_not_an_idle_result(self):
         with patch("workspace_lifecycle.subprocess.run", side_effect=OSError("denied")):
             with patch.object(lifecycle, "WINDOWS", True):

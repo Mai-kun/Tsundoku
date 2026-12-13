@@ -4,15 +4,17 @@
 A sweep is a preview unless --apply is given. Agent shutdown, successful tests,
 integration verification, evidence retention and absence of open handles require
 explicit owner confirmation. Process checks supplement those attestations. No
-command deletes branches, stops processes or removes unregistered directories.
+sweep deletes branches, stops processes or removes unregistered directories.
 """
 
 import argparse
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
 import uuid
@@ -223,8 +225,8 @@ def clean(path):
                 if line), "hidden index entries")
 
 
-def sweep(records, root, run, apply):
-    report = dict(timestamp=now(), apply=apply, resources=[])
+def sweep(records, root, run, apply, **metadata):
+    report = dict(timestamp=now(), apply=apply, resources=[], **metadata)
     output = run / f"cleanup-{uuid.uuid4().hex}.json"
     try:
         for record in records:
@@ -259,6 +261,34 @@ def sweep(records, root, run, apply):
     print(json.dumps(report, indent=2))
 
 
+@contextmanager
+def inventory(run, allow_new=False):
+    manifest = run / "resources.json"
+    require(not manifest.is_symlink(), "manifest link refused")
+    with (run / ".lifecycle.lock").open("a+b") as handle:
+        lock(handle)
+        records = ([] if allow_new and not manifest.exists()
+                   else json.loads(manifest.read_text(encoding="utf-8-sig")))
+        require(isinstance(records, list) and all(isinstance(r, dict) for r in records),
+                "expected resource array")
+        yield manifest, records
+
+
+def guard(root, run, command, apply):
+    # The orchestrator can create resources and confirm completion in child
+    # commands. Hold no manifest lock while it runs. Never record its argv.
+    with inventory(run, allow_new=True) as (manifest, records):
+        if not manifest.exists():
+            save(manifest, records)
+    exit_code = None
+    try:
+        exit_code = subprocess.run(command, check=False).returncode
+        return exit_code
+    finally:
+        with inventory(run) as (_, records):
+            sweep(records, root, run, apply, command_exit=exit_code)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", required=True, type=Path, help="reports/<phase>/<run-id>")
@@ -276,6 +306,9 @@ def main():
         complete.add_argument("--" + check, required=True, action="store_true")
     sub.add_parser("sweep", help="report all resources and optionally remove eligible ones").add_argument(
         "--apply", action="store_true")
+    wrapper = sub.add_parser("guard", help="run an orchestrator and always sweep on exit")
+    wrapper.add_argument("--apply", action="store_true")
+    wrapper.add_argument("command", nargs=argparse.REMAINDER, help="-- PROGRAM [ARG ...]")
     args = parser.parse_args()
     root = Path.cwd().resolve()
     require(not any(name in os.environ for name in
@@ -285,16 +318,16 @@ def main():
             and git(root, "symbolic-ref", "HEAD") == "refs/heads/dev", "run from primary dev")
     run = args.run.absolute()
     require(run.parent.parent == root / "reports" and run.resolve() == run, "invalid run directory")
-    if args.action == "create":
+    if args.action in ("create", "guard"):
         run.mkdir(parents=True, exist_ok=True)
-    manifest = run / "resources.json"
-    require(not manifest.is_symlink(), "manifest link refused")
-    with (run / ".lifecycle.lock").open("a+b") as guard:
-        lock(guard)
-        records = ([] if args.action == "create" and not manifest.exists()
-                   else json.loads(manifest.read_text(encoding="utf-8-sig")))
-        require(isinstance(records, list) and all(isinstance(r, dict) for r in records),
-                "expected resource array")
+    if args.action == "guard":
+        command = args.command[1:] if args.command[:1] == ["--"] else args.command
+        require(command, "guard requires a command after --")
+        signal.signal(signal.SIGTERM, signal.default_int_handler)
+        if WINDOWS:
+            signal.signal(signal.SIGBREAK, signal.default_int_handler)
+        sys.exit(guard(root, run, command, args.apply))
+    with inventory(run, args.action == "create") as (manifest, records):
         if args.action == "sweep":
             sweep(records, root, run, args.apply)
             return

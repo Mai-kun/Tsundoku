@@ -99,7 +99,7 @@ void main() {
             home: AppShell(
               sidebar: SizedBox(),
               header: SizedBox(),
-              child: Text('Main Content'),
+              body: Text('Main Content'),
             ),
           ),
         ),

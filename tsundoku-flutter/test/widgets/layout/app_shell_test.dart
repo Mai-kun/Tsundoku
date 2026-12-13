@@ -12,10 +12,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/widgets/layout/app_shell.dart';
 
-/// Widget-тесты `AppShell.svelte`: десктоп/мобайл раскладки, оверлеи
-/// (lightbox/context-menu/ListPicker/toasts), mainRef-скролл.
-/// closeListPicker принимает WidgetRef; из теста — через временный
-/// Consumer-виджет (riverpod: WidgetRef привязан к элементу).
 void closeListPickerViaContainer(ProviderContainer container) {
   container.read(activeListPickerMediaIdProvider.notifier).set(null);
 }
@@ -83,7 +79,7 @@ void main() {
               height: 40,
             ),
             header: const SizedBox(key: Key('header')),
-            child: const SizedBox(key: Key('content')),
+            body: const SizedBox(key: Key('content')),
           ),
         ),
       ),
@@ -133,13 +129,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
   });
 
-  testWidgets('p-6 padding вокруг контента (без noPadding)', (tester) async {
+  testWidgets('the routed body owns its padding and scrolling', (tester) async {
     await pumpShell(tester, size: const Size(1440, 900));
     final main = tester.getRect(find.byKey(const Key('appshell-main')));
     expect(main.left, 240);
     final content = tester.getRect(find.byKey(const Key('content')));
-    // p-6 = 24px внутри main (контент центрируется в колонке — важен верх).
-    expect(content.top, 56 + 24); // header 56 + p-6
-    expect(content.left, greaterThan(240));
+    expect(content, main);
+    expect(find.byType(Scrollable), findsNothing);
   });
 }

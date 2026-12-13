@@ -145,9 +145,18 @@ void main() {
     tester,
   ) async {
     await pumpHome(tester);
-    expect(find.text('В процессе'), findsOneWidget);
+    final heading = find.text('В процессе');
+    expect(heading, findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.ancestor(of: heading, matching: find.byType(Row)).first,
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('В планах'), findsOneWidget);
-    expect(find.text('Читаемая книга'), findsOneWidget);
+    await tester.tap(find.text('Читаемая книга'));
+    expect(openedId, 'p1');
     expect(find.text('Запланированная манга'), findsOneWidget);
     // Секция «Завершено» ниже вьюпорта — слайвер-виртуализация: прокрутка.
     await tester.scrollUntilVisible(

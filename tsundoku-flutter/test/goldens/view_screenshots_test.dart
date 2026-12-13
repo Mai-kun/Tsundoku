@@ -395,7 +395,6 @@ void main() {
           home: Material(
             color: const Color(0xFF0D0F14),
             child: AppShell(
-              noPadding: noPadding,
               sidebar: Sidebar(
                 activeView: child is SettingsView
                     ? 'settings'
@@ -408,9 +407,21 @@ void main() {
                 onSearch: () {},
                 showSearchShortcut: child is! SettingsView,
               ),
-              slivers: isSliver ? [child] : null,
-              bodyOverride: child is MediaDetailView ? child : null,
-              child: !isSliver && child is! MediaDetailView ? child : null,
+              body: isSliver
+                  ? CustomScrollView(
+                      slivers: [
+                        SliverPadding(
+                          padding: const EdgeInsets.all(24),
+                          sliver: child,
+                        ),
+                      ],
+                    )
+                  : noPadding || child is MediaDetailView
+                  ? child
+                  : SingleChildScrollView(
+                      padding: const EdgeInsets.all(24),
+                      child: child,
+                    ),
             ),
           ),
         ),

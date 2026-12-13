@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 
+DIST_DIR="$ROOT/dist"
 TARGET=""
 CLI_VERSION=""
 while [ "$#" -gt 0 ]; do
@@ -32,8 +33,12 @@ while [ "$#" -gt 0 ]; do
       CLI_VERSION="${1#*=}"
       shift
       ;;
+    --dist-dir=?*)
+      DIST_DIR="${1#*=}"
+      shift
+      ;;
     -h|--help)
-      echo "Использование: ./build.sh [--target windows|linux] [--version X.Y.Z]"
+      echo "Использование: ./build.sh [--target windows|linux] [--version X.Y.Z] [--dist-dir=DIR]"
       exit 0
       ;;
     *)
@@ -111,110 +116,154 @@ fi
 echo "==> Цель сборки: $TARGET | Версия: $VERSION"
 echo "==> Исходники UI: $ROOT/tsundoku-flutter ($(git rev-parse --short HEAD 2>/dev/null || true))"
 
-# Assemble both binaries before replacing any installed build files.
-PORTABLE_DIR="$ROOT/dist/Tsundoku-Portable"
-mkdir -p "$ROOT/dist"
-STAGE_DIR="$(mktemp -d "$ROOT/dist/.tsundoku-build.XXXXXX")"
-trap 'rm -rf -- "$STAGE_DIR"' EXIT
+# Stage on the destination filesystem. Only one build may publish here.
+mkdir -p -- "$DIST_DIR"
+DIST_DIR="$(cd -- "$DIST_DIR" && pwd)"
+STAGE_DIR="$DIST_DIR/.tsundoku-build"
+PORTABLE_DIR="$STAGE_DIR/Tsundoku-Portable"
+if ! mkdir -- "$STAGE_DIR"; then
+  echo "Build in progress or interrupted. Inspect $STAGE_DIR before retrying." >&2
+  exit 1
+fi
 
-# 1. Нативный Flutter Desktop UI: сборка Release бандла в dist/Tsundoku-Portable/ui
-if [ "$TARGET" = "windows" ]; then
-  echo "==> Шаг 1: Сборка нативного Flutter Desktop (Windows Release)..."
-  (cd tsundoku-flutter && flutter build windows --release --build-name="$VERSION" --build-number=1 --dart-define="TSUNDOKU_VERSION=$VERSION")
-  cp -r tsundoku-flutter/build/windows/x64/runner/Release "$STAGE_DIR/ui"
-  if [ ! -s "$STAGE_DIR/ui/tsundoku_flutter.exe" ] || [ ! -s "$STAGE_DIR/ui/data/app.so" ]; then
-    echo "ОШИБКА: сборка Windows не содержит tsundoku_flutter.exe или data/app.so" >&2
+# The source disappears only after its rename succeeds. On any failure undo
+# those renames in reverse order, including newly added files and the image.
+pending=()
+finish_build() {
+  local status=$? i path failed=0
+  trap '' INT TERM HUP
+  if (( status != 0 )); then
+    for ((i=${#pending[@]}-1; i>=0; i--)); do
+      path="${pending[i]}"
+      if [[ ! -e "$STAGE_DIR/$path" ]]; then
+        mv -T -- "$DIST_DIR/$path" "$STAGE_DIR/$path" || failed=1
+      fi
+      if [[ -e "$STAGE_DIR/previous/$path" ]]; then
+        mv -T -- "$STAGE_DIR/previous/$path" "$DIST_DIR/$path" || failed=1
+      fi
+    done
+  fi
+  if (( failed )); then
+    echo "Rollback incomplete. Previous files retained in $STAGE_DIR/previous" >&2
+  else
+    rm -rf -- "$STAGE_DIR" || echo "Build staging retained in $STAGE_DIR" >&2
+  fi
+  exit "$status"
+}
+trap finish_build EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+
+publish_bundle() {
+  local item path
+  local dest="$DIST_DIR/Tsundoku-Portable"
+  local files=()
+  # Root and UI can both contain local profiles. Only replace compiler assets,
+  # generated resources and installers. Never copy a profile into the image.
+  if [[ -L "$dest" || -L "$dest/ui" || -f "$dest" ]]; then
+    echo "Refusing unsafe portable output: $dest" >&2
     exit 1
   fi
-  for runtime in msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do
-    if [ ! -s "$STAGE_DIR/ui/$runtime" ]; then
-      echo "ОШИБКА: Visual C++ Redistributable DLL $runtime отсутствует в пакете UI." >&2
+  mkdir "$STAGE_DIR/previous"
+  if [[ ! -e "$dest" ]]; then
+    files+=("$PORTABLE_DIR")
+  else
+    mkdir "$STAGE_DIR/previous/Tsundoku-Portable"
+    for item in "$PORTABLE_DIR"/*; do
+      if [[ "$item" == "$PORTABLE_DIR/ui" && -d "$dest/ui" ]]; then
+        mkdir "$STAGE_DIR/previous/Tsundoku-Portable/ui"
+        files+=("$item"/*)
+      else
+        files+=("$item")
+      fi
+    done
+  fi
+  if [[ "$TARGET" == linux ]]; then files+=("$STAGE_DIR/Tsundoku.AppImage"); fi
+  for item in "${files[@]}"; do
+    path="${item#"$STAGE_DIR/"}"
+    if [[ -L "$DIST_DIR/$path" || -L "$item" ||
+          ( -d "$DIST_DIR/$path" && -f "$item" ) ||
+          ( -f "$DIST_DIR/$path" && -d "$item" ) ]]; then
+      echo "Refusing linked or mismatched output: $path" >&2
       exit 1
     fi
+    pending+=("$path")
+    if [[ -e "$DIST_DIR/$path" ]]; then
+      mv -T -- "$DIST_DIR/$path" "$STAGE_DIR/previous/$path"
+    fi
+    mv -T -- "$item" "$DIST_DIR/$path"
   done
+}
+
+mkdir -p "$PORTABLE_DIR/ui"
+# 1. Stage only Flutter release assets, even if a developer ran the build locally.
+(cd tsundoku-flutter && flutter build "$TARGET" --release --build-name="$VERSION" --build-number=1 --dart-define="TSUNDOKU_VERSION=$VERSION")
+if [[ "$TARGET" == windows ]]; then
+  ui=tsundoku-flutter/build/windows/x64/runner/Release
+  cp -r -- "$ui/data" "$ui"/*.dll "$ui/tsundoku_flutter.exe" "$PORTABLE_DIR/ui/"
+  required=(tsundoku_flutter.exe data/app.so flutter_windows.dll msvcp140.dll vcruntime140.dll vcruntime140_1.dll)
+  rid=win-x64
 else
-  echo "==> Шаг 1: Сборка нативного Flutter Desktop (Linux Release)..."
-  (cd tsundoku-flutter && flutter build linux --release --build-name="$VERSION" --build-number=1 --dart-define="TSUNDOKU_VERSION=$VERSION")
-  cp -r tsundoku-flutter/build/linux/x64/release/bundle "$STAGE_DIR/ui"
-  if [ ! -s "$STAGE_DIR/ui/tsundoku_flutter" ]; then
-    echo "ОШИБКА: сборка Linux не содержит tsundoku_flutter" >&2
+  ui=tsundoku-flutter/build/linux/x64/release/bundle
+  cp -r -- "$ui/data" "$ui/lib" "$ui/tsundoku_flutter" "$PORTABLE_DIR/ui/"
+  chmod +x "$PORTABLE_DIR/ui/tsundoku_flutter"
+  required=(tsundoku_flutter lib/libapp.so lib/libflutter_linux_gtk.so)
+  rid=linux-x64
+fi
+for runtime in data/icudtl.dat "${required[@]}"; do
+  if [[ ! -s "$PORTABLE_DIR/ui/$runtime" ]]; then
+    echo "Missing or empty Flutter runtime file: $runtime" >&2
     exit 1
   fi
-  chmod +x "$STAGE_DIR/ui/tsundoku_flutter"
-fi
+done
 
 # 2. Актуальная OpenAPI-схема: генерация идёт на обычной (не-AOT) Release-сборке —
 #    процесс строит хост в памяти с временной папкой данных и закрывается сразу после
 #    выгрузки файла: сервер, трей, воркеры и миграции реальной БД не запускаются.
 echo "==> Шаг 2: Экспорт openapi.json..."
-if [ "$TARGET" = "windows" ]; then
-  MSYS_NO_PATHCONV=1 dotnet build MediaTracker.Server/MediaTracker.Server.csproj -c Release -p:PublishAot=false -p:Version="$VERSION" --nologo -v q
-  SERVER_DLL="MediaTracker.Server/bin/Release/net10.0/win-x64/Tsundoku.dll"
-  [ -f "$SERVER_DLL" ] || SERVER_DLL="MediaTracker.Server/bin/Release/net10.0/Tsundoku.dll"
+dotnet build MediaTracker.Server/MediaTracker.Server.csproj -c Release -p:PublishAot=false -p:Version="$VERSION" --nologo -v q -o "$STAGE_DIR/schema-host"
+dart run scripts/export_openapi.dart "$STAGE_DIR/schema-host/Tsundoku.dll" "$PORTABLE_DIR/openapi.json"
+
+# 3. Publish separately so web content rules cannot inject local JSON or data.
+native="$STAGE_DIR/native"
+dotnet publish MediaTracker.Server -c Release -r "$rid" -p:Version="$VERSION" -o "$native"
+if [[ "$TARGET" == windows ]]; then
+  test -s "$native/Tsundoku.exe"
+  test -s "$native/e_sqlite3.dll"
+  mv -- "$native/Tsundoku.exe" "$native"/*.dll "$PORTABLE_DIR/"
 else
-  dotnet build MediaTracker.Server/MediaTracker.Server.csproj -c Release -p:PublishAot=false -p:Version="$VERSION" --nologo -v q
-  SERVER_DLL="MediaTracker.Server/bin/Release/net10.0/Tsundoku.dll"
-  [ -f "$SERVER_DLL" ] || SERVER_DLL="MediaTracker.Server/bin/Release/net10.0/linux-x64/Tsundoku.dll"
+  test -s "$native/Tsundoku"
+  test -s "$native/libe_sqlite3.so"
+  chmod +x "$native/Tsundoku"
+  mv -- "$native/Tsundoku" "$PORTABLE_DIR/"
+  # The portable executable has RUNPATH $ORIGIN/lib.
+  mkdir "$PORTABLE_DIR/lib"
+  mv -- "$native"/*.so* "$PORTABLE_DIR/lib/"
 fi
-dart run scripts/export_openapi.dart "$SERVER_DLL" "$STAGE_DIR/openapi.json"
-
-# 3. Монолитный NativeAOT-бинарник: Kestrel + трей + лаунчер
-if [ "$TARGET" = "windows" ]; then
-  echo "==> Шаг 3: Публикация NativeAOT (dotnet publish -r win-x64)..."
-  dotnet publish MediaTracker.Server -c Release -r win-x64 -p:Version="$VERSION" -o "$STAGE_DIR"
-  if [ ! -s "$STAGE_DIR/Tsundoku.exe" ]; then
-    echo "ОШИБКА: публикация Windows не содержит Tsundoku.exe" >&2
-    exit 1
-  fi
-else
-  echo "==> Шаг 3: Публикация NativeAOT (dotnet publish -r linux-x64)..."
-  dotnet publish MediaTracker.Server -c Release -r linux-x64 -p:Version="$VERSION" -o "$STAGE_DIR"
-  chmod +x "$STAGE_DIR/Tsundoku"
-
-  # Нативные библиотеки (.so кодеков и sqlite) не должны мусорить в корне портативной папки:
-  # складываем их в lib/. Бинарник ищет их там через RUNPATH $ORIGIN/lib.
-  mkdir -p "$STAGE_DIR/lib"
-  for library in "$STAGE_DIR"/*.so*; do
-    [ -e "$library" ] || continue
-    mv -- "$library" "$STAGE_DIR/lib/"
-  done
+for file in Tsundoku.dbg Tsundoku.pdb; do
+  if [[ -f "$native/$file" ]]; then mv -- "$native/$file" "$PORTABLE_DIR/"; fi
+done
+if [[ -f "$native/Resources/genres-dictionary.json" ]]; then
+  mkdir "$PORTABLE_DIR/Resources"
+  mv -- "$native/Resources/genres-dictionary.json" "$PORTABLE_DIR/Resources/"
 fi
 
-dart run scripts/check_openapi.dart docs/openapi.json "$STAGE_DIR/openapi.json" "$VERSION"
-
-# Keep portable databases and settings when replacing the shipped files.
-mkdir -p "$PORTABLE_DIR"
-if [ -e "$PORTABLE_DIR/ui" ]; then
-  mv -- "$PORTABLE_DIR/ui" "$STAGE_DIR/.previous-ui"
-fi
-install_bundle() {
-  local artifact
-  for artifact in "$STAGE_DIR"/*; do
-    case "${artifact##*/}" in ui|data) continue ;; esac
-    cp -r -- "$artifact" "$PORTABLE_DIR/" || return 1
-  done
-  mv -- "$STAGE_DIR/ui" "$PORTABLE_DIR/ui"
-}
-if ! install_bundle; then
-  if [ -e "$STAGE_DIR/.previous-ui" ]; then
-    mv -- "$STAGE_DIR/.previous-ui" "$PORTABLE_DIR/ui"
-  fi
-  exit 1
-fi
+dart run scripts/check_openapi.dart docs/openapi.json "$PORTABLE_DIR/openapi.json" "$VERSION"
 
 if [ "$TARGET" = "windows" ]; then
-  echo "==> Сборка завершена успешно!"
-  echo "    Портативная папка: dist/Tsundoku-Portable/Tsundoku.exe (сервер + трей + лаунчер + ui/)"
+  publish_bundle
+  echo "==> $DIST_DIR/Tsundoku-Portable/Tsundoku.exe"
   exit 0
 fi
 
 # 4. Linux-специфичные файлы: установщики, .desktop и монолитный AppImage
-cp install-linux.sh uninstall-linux.sh dist/Tsundoku-Portable/
-cp tsundoku-flutter/web/icons/default.png dist/Tsundoku-Portable/icon.png
-chmod +x dist/Tsundoku-Portable/install-linux.sh dist/Tsundoku-Portable/uninstall-linux.sh
+cp install-linux.sh uninstall-linux.sh "$PORTABLE_DIR/"
+cp tsundoku-flutter/web/icons/default.png "$PORTABLE_DIR/icon.png"
+chmod +x "$PORTABLE_DIR/install-linux.sh" "$PORTABLE_DIR/uninstall-linux.sh"
 
 echo "==> Шаг 4: Упаковка AppImage..."
-cat > dist/Tsundoku-Portable/Tsundoku.desktop <<DESKTOP
+cat > "$PORTABLE_DIR/Tsundoku.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=Tsundoku
@@ -227,11 +276,11 @@ StartupWMClass=tsundoku_flutter
 DESKTOP
 
 APPDIR="$STAGE_DIR/Tsundoku.AppDir"
-APPIMAGE_OUT="$ROOT/dist/Tsundoku.AppImage"
+APPIMAGE_OUT="$STAGE_DIR/Tsundoku.AppImage"
 mkdir -p "$APPDIR/bin"
-cp dist/Tsundoku-Portable/Tsundoku "$APPDIR/bin/Tsundoku"
-cp dist/Tsundoku-Portable/icon.png "$APPDIR/bin/icon.png"
-cp dist/Tsundoku-Portable/openapi.json "$APPDIR/"
+cp "$PORTABLE_DIR/Tsundoku" "$APPDIR/bin/Tsundoku"
+cp "$PORTABLE_DIR/icon.png" "$APPDIR/bin/icon.png"
+cp "$PORTABLE_DIR/openapi.json" "$APPDIR/"
 chmod +x "$APPDIR/bin/Tsundoku"
 
 for library in "$PORTABLE_DIR"/lib/*.so*; do
@@ -240,8 +289,7 @@ for library in "$PORTABLE_DIR"/lib/*.so*; do
   chmod +x "$APPDIR/bin/${library##*/}"
 done
 
-mkdir -p "$APPDIR/ui"
-cp -r dist/Tsundoku-Portable/ui/* "$APPDIR/ui/"
+cp -r "$PORTABLE_DIR/ui" "$APPDIR/ui"
 chmod +x "$APPDIR/ui/tsundoku_flutter"
 
 cat > "$APPDIR/AppRun" <<'APPRUN'
@@ -278,9 +326,7 @@ Categories=Utility;
 StartupWMClass=tsundoku_flutter
 DESKTOP
 
-ICON_SRC="tsundoku-flutter/web/icons/default.png"
-[ -f "$ICON_SRC" ] || ICON_SRC="tsundoku-flutter/web/icons/Icon-512.png"
-cp "$ICON_SRC" "$APPDIR/tsundoku.png"
+cp "$PORTABLE_DIR/icon.png" "$APPDIR/tsundoku.png"
 ln -sf tsundoku.png "$APPDIR/.DirIcon"
 
 mkdir -p "$APPDIR/usr/share/metainfo" "$APPDIR/usr/share/applications"
@@ -329,12 +375,7 @@ printf '%s  %s\n' \
 chmod +x "$TOOL"
 ARCH=x86_64 "$TOOL" --appimage-extract-and-run --runtime-file "$APPIMAGE_RUNTIME" --no-appstream "$APPDIR" "$APPIMAGE_OUT"
 chmod +x "$APPIMAGE_OUT"
-stray="$(find dist -mindepth 1 -maxdepth 1 ! -name 'Tsundoku.AppImage' ! -name 'Tsundoku-Portable' ! -name "${STAGE_DIR##*/}")"
-if [ -n "$stray" ]; then
-  echo "ПРЕДУПРЕЖДЕНИЕ: посторонние файлы в корне dist/:" >&2
-  echo "$stray" >&2
-fi
-
-echo "==> Сборка завершена успешно!"
-echo "    AppImage монолит: dist/Tsundoku.AppImage"
-echo "    Портативная папка: dist/Tsundoku-Portable/Tsundoku  (сервер + трей + лаунчер + ui/)"
+test -s "$APPIMAGE_OUT"
+publish_bundle
+echo "==> $DIST_DIR/Tsundoku.AppImage"
+echo "==> $DIST_DIR/Tsundoku-Portable/Tsundoku"

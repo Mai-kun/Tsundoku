@@ -1,4 +1,4 @@
-"""Keep the SDK build stage on the repository's C# analyzer policy."""
+"""Check analyzer and OpenAPI inputs to the server SDK build stage."""
 
 from pathlib import Path
 import unittest
@@ -17,3 +17,10 @@ class AnalyzerPolicyTests(unittest.TestCase):
         build, publish, _ = dockerfile.partition("RUN dotnet publish")
         self.assertTrue(publish)
         self.assertRegex(build, r"(?m)^COPY (?:\S+ )*\.editorconfig (?:\S+ )*\./$")
+
+    def test_container_exports_openapi_without_a_development_server(self):
+        dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+        self.assertRegex(
+            dockerfile,
+            r"(?m)^RUN dotnet run .*--no-launch-profile .*-- --export-openapi ",
+        )

@@ -11,7 +11,7 @@ COPY .editorconfig ./
 COPY MediaTracker.Server/ MediaTracker.Server/
 COPY MediaTracker.Generators/ MediaTracker.Generators/
 RUN dotnet publish MediaTracker.Server/MediaTracker.Server.csproj -c Release -r linux-x64 -o /app/publish
-RUN dotnet run --project MediaTracker.Server/MediaTracker.Server.csproj -c Release -p:PublishAot=false -- --export-openapi /app/publish/openapi.json
+RUN dotnet run --no-launch-profile --project MediaTracker.Server/MediaTracker.Server.csproj -c Release -p:PublishAot=false -- --export-openapi /app/publish/openapi.json
 
 # --- Final: native binary needs no runtime, only its native dependencies ---
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0@sha256:b1a0b1e8116082810ca5962a25a5fbbbc5c1254562305454f6747122dbf25545 AS final

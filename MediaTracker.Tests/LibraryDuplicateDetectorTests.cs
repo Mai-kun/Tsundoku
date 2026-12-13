@@ -47,9 +47,7 @@ public class LibraryDuplicateDetectorTests : IDisposable
     private AppDbContext CreateDbContext()
     {
         var dbPath = Path.Combine(_tempDir, $"{Guid.NewGuid():N}.db");
-        var db = new AppDbContext($"Data Source={dbPath}");
-        db.Database.EnsureCreated();
-        return db;
+        return MediaFixtures.CreateDatabase($"Data Source={dbPath}");
     }
 
     private static ImportMediaHandler CreateHandler(AppDbContext db, Func<HttpRequestMessage, HttpResponseMessage>? httpHandler = null) =>

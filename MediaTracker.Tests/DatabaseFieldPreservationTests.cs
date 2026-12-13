@@ -51,8 +51,7 @@ public sealed class DatabaseFieldPreservationTests
     private static AppDbContext CreateDbContext()
     {
         var dbPath = Path.Combine(Path.GetTempPath(), $"field_preservation_{Guid.NewGuid():N}.db");
-        var db = new AppDbContext($"Data Source={dbPath}");
-        return db;
+        return MediaFixtures.CreateDatabase($"Data Source={dbPath}");
     }
 
     private static string Suffix(string key) => $"{key}_{Guid.NewGuid():N}";
@@ -163,7 +162,6 @@ public sealed class DatabaseFieldPreservationTests
         manga.Volumes.Add(mangaVolume);
         mangaVolume.Manga = manga;
         mangaVolume.MangaId = manga.Id;
-        db.MangaVolumes.Add(mangaVolume);
 
         var tvSeason = new TvSeason
         {
@@ -194,8 +192,6 @@ public sealed class DatabaseFieldPreservationTests
         tvShow.Seasons.Add(tvSeason);
         tvSeason.TvShow = tvShow;
         tvSeason.TvShowId = tvShow.Id;
-        db.TvSeasons.Add(tvSeason);
-        await db.SaveChangesAsync();
 
         foreach (var item in new MediaItem[] { movie, game, book, manga, tvShow })
         {
@@ -232,18 +228,11 @@ public sealed class DatabaseFieldPreservationTests
             LastUsedAt = T12,
             ExpiresAt = T8,
         };
-        db.Franchises.Add(franchise);
-        db.MediaItems.Add(movie);
-        db.MediaItems.Add(game);
-        db.MediaItems.Add(book);
-        db.MediaItems.Add(manga);
-        db.MediaItems.Add(tvShow);
-        db.Settings.Add(appSetting);
-        db.ApiTokens.Add(apiToken);
-        db.MediaEvents.Add(mediaEvent);
-        db.MangaVolumes.Add(mangaVolume);
-        db.TvSeasons.Add(tvSeason);
-        await db.SaveChangesAsync();
+        await db.CreateFranchiseAsync(franchise);
+        await db.SeedMediaAsync(movie, game, book, manga, tvShow);
+        await db.SetSettingAsync(appSetting.Key, appSetting.Value);
+        await db.CreateApiTokenAsync(apiToken);
+        await db.InsertMediaEventAsync(mediaEvent);
 
         // Отдельный не-аниме фильм, чтобы фильтр IsAnime=false имел что вернуть: игра и книга
         // в этот фильтр не попадают в принципе (IsAnime у них null).
@@ -254,8 +243,7 @@ public sealed class DatabaseFieldPreservationTests
             IsAnime = false,
             Status = MediaStatus.Planned,
         };
-        db.Add(liveAction);
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(liveAction);
 
         var customList = new CustomList
         {
@@ -278,8 +266,8 @@ public sealed class DatabaseFieldPreservationTests
             AddedAt = T3,
         };
         customList.Items.Add(customListItem);
-        db.CustomLists.Add(customList);
-        await db.SaveChangesAsync();
+        await db.CreateCustomListAsync(customList);
+        await db.InsertCustomListItemAsync(customListItem);
 
         return new MediaCatalog
         {
@@ -914,10 +902,11 @@ public sealed class DatabaseFieldPreservationTests
         Assert.Equal(SyncStatus.Ready, dto.SyncStatus);
         Assert.NotNull(dto.LastActivityAt);
 
-        var stored = await db.Movies.SingleAsync(m => m.Title == "Created Movie");
+        var stored = Assert.IsType<Movie>(await db.LoadMediaItemAsync(dto.Id));
+        Assert.Equal("Created Movie", stored.Title);
         Assert.Equal(dto.Id, stored.Id);
         Assert.Empty(await db.GetAllFranchisesAsync());
-        var events = await db.Events.ToListAsync();
+        var events = await db.GetMediaEventsAsync();
         Assert.Single(events, e => e.MediaId == stored.Id && e.Type == MediaEventType.Added);
     }
 
@@ -939,7 +928,8 @@ public sealed class DatabaseFieldPreservationTests
         var result = await handler.HandleAsync(new CreateMediaCommand(request), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        var stored = await db.TvShows.Include(s => s.Seasons).SingleAsync(s => s.Title == "Created Show");
+        var stored = Assert.IsType<TvShow>(await db.LoadMediaItemAsync(result.Value.Id));
+        Assert.Equal("Created Show", stored.Title);
         var season = Assert.Single(stored.Seasons);
         Assert.Equal(8, season.TotalEpisodes);
         Assert.Equal(45, stored.EpisodeDurationMinutes);
@@ -1064,11 +1054,11 @@ public sealed class DatabaseFieldPreservationTests
         Assert.Equal($"Franchise Name {k}", dto.FranchiseName);
         Assert.True(dto.IsCustomEdited);
 
-        var stored = await db.Movies.SingleAsync(m => m.Id == catalog.Movie.Id);
+        var stored = Assert.IsType<Movie>(await db.LoadMediaItemAsync(catalog.Movie.Id));
         Assert.Equal(MediaStatus.Completed, stored.Status);
         Assert.True(stored.IsCustomEdited);
 
-        var events = await db.Events.Where(e => e.MediaId == catalog.Movie.Id).ToListAsync();
+        var events = await db.GetMediaEventsAsync(catalog.Movie.Id);
         Assert.Contains(events, e => e.Type == MediaEventType.StatusChanged);
         Assert.Contains(events, e => e.Type == MediaEventType.ScoreChanged);
     }
@@ -1128,11 +1118,10 @@ public sealed class DatabaseFieldPreservationTests
             new UpdateProgressCommand(catalog.Book.Id, 300), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        // ExecuteUpdateAsync пишет мимо change tracker, поэтому перечитываем без трекинга.
-        var book = await db.Books.AsNoTracking().SingleAsync(b => b.Id == catalog.Book.Id);
+        var book = Assert.IsType<Book>(await db.LoadMediaItemAsync(catalog.Book.Id));
         Assert.Equal(222, book.CurrentPage);
         var progressEvent = Assert.Single(
-            await db.Events.Where(e => e.MediaId == catalog.Book.Id && e.Type == MediaEventType.ProgressChanged).ToListAsync());
+            await db.GetMediaEventsAsync(catalog.Book.Id), e => e.Type == MediaEventType.ProgressChanged);
         Assert.Equal("111 стр.", progressEvent.OldValue);
         Assert.Equal("222 стр.", progressEvent.NewValue);
     }
@@ -1148,10 +1137,10 @@ public sealed class DatabaseFieldPreservationTests
             new UpdateProgressCommand(catalog.Manga.Id, 100), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        var manga = await db.Manga.AsNoTracking().SingleAsync(m => m.Id == catalog.Manga.Id);
+        var manga = Assert.IsType<Manga>(await db.LoadMediaItemAsync(catalog.Manga.Id));
         Assert.Equal(12, manga.CurrentChapter);
         var progressEvent = Assert.Single(
-            await db.Events.Where(e => e.MediaId == catalog.Manga.Id && e.Type == MediaEventType.ProgressChanged).ToListAsync());
+            await db.GetMediaEventsAsync(catalog.Manga.Id), e => e.Type == MediaEventType.ProgressChanged);
         Assert.Equal("5 гл.", progressEvent.OldValue);
         Assert.Equal("12 гл.", progressEvent.NewValue);
     }
@@ -1167,10 +1156,10 @@ public sealed class DatabaseFieldPreservationTests
             new UpdateProgressCommand(catalog.Game.Id, 70), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        var game = await db.Games.AsNoTracking().SingleAsync(g => g.Id == catalog.Game.Id);
+        var game = Assert.IsType<VideoGame>(await db.LoadMediaItemAsync(catalog.Game.Id));
         Assert.Equal(70, game.HoursPlayed);
         var progressEvent = Assert.Single(
-            await db.Events.Where(e => e.MediaId == catalog.Game.Id && e.Type == MediaEventType.ProgressChanged).ToListAsync());
+            await db.GetMediaEventsAsync(catalog.Game.Id), e => e.Type == MediaEventType.ProgressChanged);
         Assert.Equal("55 ч.", progressEvent.OldValue);
         Assert.Equal("70 ч.", progressEvent.NewValue);
     }
@@ -1203,18 +1192,17 @@ public sealed class DatabaseFieldPreservationTests
             new UpdateSeasonProgressCommand(catalog.TvSeason.Id, 12), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        // ExecuteUpdateAsync пишет мимо change tracker, поэтому перечитываем без трекинга.
-        var season = await db.TvSeasons.AsNoTracking().SingleAsync(s => s.Id == catalog.TvSeason.Id);
+        var show = Assert.IsType<TvShow>(await db.LoadMediaItemAsync(catalog.TvShow.Id));
+        var season = Assert.Single(show.Seasons, s => s.Id == catalog.TvSeason.Id);
         Assert.Equal(12, season.CurrentEpisode);
         // Правило 1: 4 -> 12 — не шаг 0 -> 1, статусы сезона и шоу не трогаются.
         Assert.Equal(MediaStatus.InProgress, season.Status);
 
-        var show = await db.TvShows.AsNoTracking().SingleAsync(s => s.Id == catalog.TvShow.Id);
         Assert.Equal(MediaStatus.InProgress, show.Status);
         Assert.Equal(T2, show.FinishedAt);
 
         var progressEvent = Assert.Single(
-            await db.Events.Where(e => e.MediaId == catalog.TvShow.Id && e.Type == MediaEventType.ProgressChanged).ToListAsync());
+            await db.GetMediaEventsAsync(catalog.TvShow.Id), e => e.Type == MediaEventType.ProgressChanged);
         Assert.Equal("S1 E4", progressEvent.OldValue);
         Assert.Equal("S1 E12", progressEvent.NewValue);
     }
@@ -1230,10 +1218,11 @@ public sealed class DatabaseFieldPreservationTests
             new UpdateSeasonProgressCommand(catalog.TvSeason.Id, 7), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        var season = await db.TvSeasons.AsNoTracking().SingleAsync(s => s.Id == catalog.TvSeason.Id);
+        var show = Assert.IsType<TvShow>(await db.LoadMediaItemAsync(catalog.TvShow.Id));
+        var season = Assert.Single(show.Seasons, s => s.Id == catalog.TvSeason.Id);
         Assert.Equal(7, season.CurrentEpisode);
         Assert.Equal(MediaStatus.InProgress, season.Status);
-        Assert.Equal(MediaStatus.InProgress, (await db.TvShows.AsNoTracking().SingleAsync(s => s.Id == catalog.TvShow.Id)).Status);
+        Assert.Equal(MediaStatus.InProgress, show.Status);
     }
 
     [Fact]
@@ -1264,7 +1253,7 @@ public sealed class DatabaseFieldPreservationTests
             new UpdateStatusCommand(catalog.Movie.Id, MediaStatus.Dropped, "Dropped: boring", "Dropped: notes"), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        var movie = await db.Movies.SingleAsync(m => m.Id == catalog.Movie.Id);
+        var movie = Assert.IsType<Movie>(await db.LoadMediaItemAsync(catalog.Movie.Id));
         Assert.Equal(MediaStatus.Dropped, movie.Status);
         Assert.Equal("Dropped: boring", movie.DropReason);
         Assert.Equal("Dropped: notes", movie.DropNotes);
@@ -1272,7 +1261,7 @@ public sealed class DatabaseFieldPreservationTests
         Assert.NotNull(movie.LastActivityAt);
 
         var statusEvent = Assert.Single(
-            await db.Events.ToListAsync(),
+            await db.GetMediaEventsAsync(),
             e => e.Id != catalog.MediaEvent.Id
                 && e.MediaId == catalog.Movie.Id
                 && e.Type == MediaEventType.StatusChanged);
@@ -1291,7 +1280,7 @@ public sealed class DatabaseFieldPreservationTests
             new UpdateStatusCommand(catalog.Game.Id, MediaStatus.Completed), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        var game = await db.Games.AsNoTracking().SingleAsync(g => g.Id == catalog.Game.Id);
+        var game = Assert.IsType<VideoGame>(await db.LoadMediaItemAsync(catalog.Game.Id));
         Assert.Equal(MediaStatus.Completed, game.Status);
         Assert.NotNull(game.FinishedAt);
     }
@@ -1323,8 +1312,8 @@ public sealed class DatabaseFieldPreservationTests
         var result = await handler.HandleAsync(new DeleteMediaCommand(catalog.Movie.Id), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        Assert.False(await db.Movies.AnyAsync(m => m.Id == catalog.Movie.Id));
-        Assert.False(await db.Events.AnyAsync(e => e.MediaId == catalog.Movie.Id));
+        Assert.Null(await db.LoadMediaItemAsync(catalog.Movie.Id));
+        Assert.Empty(await db.GetMediaEventsAsync(catalog.Movie.Id));
     }
 
     [Fact]
@@ -1366,14 +1355,7 @@ public sealed class DatabaseFieldPreservationTests
         plannedBook.ChangeStatus(MediaStatus.Planned);
         inProgressShow.SetEpisodeProgressAndSync();
 
-        db.MediaItems.Add(completedGame);
-        db.MediaItems.Add(completedBook);
-        db.MediaItems.Add(completedMovie);
-        db.MediaItems.Add(inProgressManga);
-        db.MediaItems.Add(plannedBook);
-        db.MediaItems.Add(inProgressShow);
-        db.TvSeasons.Add(season);
-        await db.SaveChangesAsync();
+        await db.SeedMediaAsync(completedGame, completedBook, completedMovie, inProgressManga, plannedBook, inProgressShow);
         return db;
     }
 
@@ -1500,7 +1482,8 @@ public sealed class DatabaseFieldPreservationTests
         var updated = await service.UpdateAsync(
             listId, new UpdateListRequest("Updated List", null, "star", "#000000", null), CancellationToken.None);
         Assert.True(updated);
-        var stored = await db.CustomLists.SingleAsync(l => l.Id == listId);
+        var stored = await db.GetCustomListAsync(listId);
+        Assert.NotNull(stored);
         Assert.Equal("Updated List", stored.Name);
         Assert.Equal("star", stored.Icon);
         Assert.Equal("#000000", stored.Color);
@@ -1515,7 +1498,7 @@ public sealed class DatabaseFieldPreservationTests
         Assert.Equal(0, (await service.GetListsAsync(CancellationToken.None)).Single(l => l.Id == listId).ItemsCount);
 
         Assert.True(await service.DeleteAsync(listId, CancellationToken.None));
-        Assert.False(await db.CustomLists.AnyAsync(l => l.Id == listId));
+        Assert.Null(await db.GetCustomListAsync(listId));
     }
 
     // ------------------------------------------------------------------
@@ -1558,8 +1541,7 @@ public sealed class DatabaseFieldPreservationTests
             NewValue = "5",
             CreatedAt = T12,
         };
-        db.Events.Add(otherEvent);
-        await db.SaveChangesAsync();
+        await db.InsertMediaEventAsync(otherEvent);
         var handler = new GetHistoryEventsHandler(db);
 
         var byMedia = await handler.HandleAsync(

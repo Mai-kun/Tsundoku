@@ -20,7 +20,7 @@ public sealed class FranchiseGroupingTests
     {
         await using var db = new AppDbContext("Data Source=:memory:");
         await db.Connection.OpenAsync();
-        await db.Database.EnsureCreatedAsync();
+        await db.EnsureSchemaAsync();
         var books = Enumerable.Range(1, 13)
             .Reverse()
             .Select(number => new Book { Title = $"Northern Cycle, Volume {number}", Author = "Author A" })
@@ -51,7 +51,7 @@ public sealed class FranchiseGroupingTests
     {
         await using var db = new AppDbContext("Data Source=:memory:");
         await db.Connection.OpenAsync();
-        await db.Database.EnsureCreatedAsync();
+        await db.EnsureSchemaAsync();
         var first = new Book { Id = Guid.Parse("00000003-0000-0000-0000-000000000000"), Title = "Northern Cycle: Volume 1", Author = "Author A" };
         var second = new Book { Id = Guid.Parse("00000004-0000-0000-0000-000000000000"), Title = "Northern Cycle: Volume 2", Author = "Author A" };
         var third = new Book { Id = Guid.Parse("00000001-0000-0000-0000-000000000000"), Title = "Northern Cycle: Volume 3", Author = "Author A" };
@@ -80,7 +80,7 @@ public sealed class FranchiseGroupingTests
     {
         await using var db = new AppDbContext("Data Source=:memory:");
         await db.Connection.OpenAsync();
-        await db.Database.EnsureCreatedAsync();
+        await db.EnsureSchemaAsync();
         var movie = new Movie { Title = "Unexpected Journey", CreatedAt = DateTime.UnixEpoch };
         var sequel = new Movie { Title = "Desolation", CreatedAt = DateTime.UnixEpoch };
         movie.RelatedMediaJson = RelatedMediaCache.Serialize(
@@ -121,7 +121,7 @@ public sealed class FranchiseGroupingTests
     {
         await using var db = new AppDbContext("Data Source=:memory:");
         await db.Connection.OpenAsync();
-        await db.Database.EnsureCreatedAsync();
+        await db.EnsureSchemaAsync();
         var legacy = new Franchise { Id = Guid.NewGuid(), Name = "Siren", MediaType = "manga" };
         await db.CreateFranchiseAsync(legacy);
         var titles = new[]
@@ -143,7 +143,7 @@ public sealed class FranchiseGroupingTests
             await command.ExecuteNonQueryAsync();
         }
 
-        await db.Database.EnsureCreatedAsync();
+        await db.EnsureSchemaAsync();
         (await db.GetAllFranchisesAsync()).Should().ContainSingle()
             .Which.IsUserConfirmed.Should().BeFalse();
         var list = new GetMediaListHandler(db);
@@ -164,7 +164,7 @@ public sealed class FranchiseGroupingTests
         (await service.ScanAsync(default)).SuggestionsCreated.Should().Be(0);
         var explicitGroup = await service.CreateAsync(new(members.Select(item => item.Id).ToArray()), default);
         explicitGroup.IsSuccess.Should().BeTrue();
-        await db.Database.EnsureCreatedAsync();
+        await db.EnsureSchemaAsync();
         (await db.GetAllFranchisesAsync()).Single(group => group.Id == explicitGroup.Value)
             .IsUserConfirmed.Should().BeTrue();
         (await list.HandleAsync(new(Type: "manga"), default)).Value.Should().ContainSingle()
@@ -176,7 +176,7 @@ public sealed class FranchiseGroupingTests
     {
         await using var db = new AppDbContext("Data Source=:memory:");
         await db.Connection.OpenAsync();
-        await db.Database.EnsureCreatedAsync();
+        await db.EnsureSchemaAsync();
         var legacy = new Franchise { Id = Guid.NewGuid(), Name = "Dites", MediaType = "manga" };
         await db.CreateFranchiseAsync(legacy);
         var first = new Manga { Title = "Однажды я стала принцессой", FranchiseId = legacy.Id, FranchiseOrder = 1 };

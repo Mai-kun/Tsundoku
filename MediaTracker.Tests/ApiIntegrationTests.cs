@@ -224,16 +224,15 @@ public class ApiIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var tokenHash = ApiTokenHelper.ComputeHash(testToken);
-            if (!db.ApiTokens.Any(t => t.TokenHash == tokenHash))
+            if (await db.GetApiTokenByHashAsync(tokenHash) is null)
             {
-                db.ApiTokens.Add(new ApiToken
+                await db.CreateApiTokenAsync(new ApiToken
                 {
                     Name = "Integration Test Token",
                     TokenHash = tokenHash,
                     TokenPrefix = "tsk_live_",
                     CreatedAt = DateTime.UtcNow
                 });
-                await db.SaveChangesAsync();
             }
         }
 

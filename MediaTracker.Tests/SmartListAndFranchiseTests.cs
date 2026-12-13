@@ -16,9 +16,7 @@ public class SmartListAndFranchiseTests
 {
     private static AppDbContext CreateContext()
     {
-        var db = new AppDbContext($"Data Source={Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db")}");
-        db.Database.EnsureCreated();
-        return db;
+        return MediaFixtures.CreateDatabase($"Data Source={Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db")}");
     }
 
     // ---- SmartListEvaluator ----
@@ -139,21 +137,21 @@ public class SmartListAndFranchiseTests
                 ExternalId = "22", Title = second.Title, Type = "movie", ExternalSource = "tmdb",
             }),
         ]);
-        db.MediaItems.AddRange(
+        await db.SeedMediaAsync(
             first,
             second,
             new Movie { Title = "One and only" });
-        await db.SaveChangesAsync();
 
         var service = new FranchiseGroupingService(db);
         await service.ScanAsync(default);
         var suggestion = (await service.GetSuggestionsAsync(default)).Suggestions.Single();
         (await service.AcceptAsync(suggestion.Id, default)).IsSuccess.Should().BeTrue();
 
-        var franchise = db.Franchises.FirstOrDefault(f => f.Name.StartsWith("Mass Effect"));
+        var franchise = (await db.GetAllFranchisesAsync()).FirstOrDefault(f => f.Name.StartsWith("Mass Effect"));
         franchise.Should().NotBeNull();
-        db.MediaItems.ToList().Count(m => m.FranchiseId == franchise!.Id).Should().Be(2);
-        db.MediaItems.Single(m => m.Title == "One and only").FranchiseId.Should().BeNull();
+        var saved = await db.LoadAllMediaItemsAsync();
+        saved.Count(m => m.FranchiseId == franchise!.Id).Should().Be(2);
+        saved.Single(m => m.Title == "One and only").FranchiseId.Should().BeNull();
     }
 
     [Fact]
@@ -162,8 +160,7 @@ public class SmartListAndFranchiseTests
         using var db = CreateContext();
         var first = new Manga { Title = "Naruto: Part 1", Author = "Kishimoto" };
         var second = new Manga { Title = "Naruto: Part 2", Author = "Kishimoto" };
-        db.MediaItems.AddRange(first, second);
-        await db.SaveChangesAsync();
+        await db.SeedMediaAsync(first, second);
 
         var service = new FranchiseGroupingService(db);
         var selected = await service.CreateAsync(new([first.Id, second.Id]), default);
@@ -181,8 +178,7 @@ public class SmartListAndFranchiseTests
         using var db = CreateContext();
         var first = new Movie { Title = "Inception" };
         var second = new Movie { Title = "Interstellar" };
-        db.MediaItems.AddRange(first, second);
-        await db.SaveChangesAsync();
+        await db.SeedMediaAsync(first, second);
 
         var service = new FranchiseGroupingService(db);
         (await service.CreateAsync(new([first.Id, second.Id], "Nolan Universe"), default)).IsSuccess.Should().BeTrue();

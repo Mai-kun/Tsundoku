@@ -851,8 +851,7 @@ public class SettingsJsoncTests : IDisposable
         // Legacy-ключи, из которых мигрирует settings.jsonc при первом старте.
         if (seed)
         {
-            using var db = new AppDbContext(connectionString);
-            db.Database.EnsureCreated();
+            using var db = MediaFixtures.CreateDatabase(connectionString);
             AppSettingStore.SetAsync(
                 db, "SearchCategoryOrder", JsonSerializer.Serialize(new[] { "book", "manga" })).GetAwaiter().GetResult();
             if (legacyCloseAction is not null)

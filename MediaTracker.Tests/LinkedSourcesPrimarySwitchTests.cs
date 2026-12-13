@@ -40,9 +40,7 @@ public class LinkedSourcesPrimarySwitchTests : IDisposable
     private AppDbContext CreateDbContext()
     {
         var dbPath = Path.Combine(_tempDir, $"{Guid.NewGuid():N}.db");
-        var db = new AppDbContext($"Data Source={dbPath}");
-        db.Database.EnsureCreated();
-        return db;
+        return MediaFixtures.CreateDatabase($"Data Source={dbPath}");
     }
 
     [Fact]
@@ -75,8 +73,7 @@ public class LinkedSourcesPrimarySwitchTests : IDisposable
             ]),
         };
         manga.SetStatus(MediaStatus.InProgress);
-        db.MediaItems.Add(manga);
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(manga);
 
         var capturedAniListId = string.Empty;
         var aniListProvider = new StubProvider(
@@ -211,8 +208,7 @@ public class LinkedSourcesPrimarySwitchTests : IDisposable
                 new LinkedSourceDto("MangaLib", "99999--solo-leveling", null, true, "Поднятие уровня в одиночку", null),
             ]),
         };
-        db.MediaItems.Add(manga);
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(manga);
 
         string? searchedTitle = null;
         var aniListProvider = new StubProvider(

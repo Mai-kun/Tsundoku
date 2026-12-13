@@ -15,9 +15,7 @@ public class PendingMatchesTests
 {
     private static AppDbContext CreateContext()
     {
-        var db = new AppDbContext($"Data Source={Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db")}");
-        db.Database.EnsureCreated();
-        return db;
+        return MediaFixtures.CreateDatabase($"Data Source={Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db")}");
     }
 
     private static ExternalMediaDto Candidate(string id, string title, string source = "TMDb") => new()
@@ -32,12 +30,11 @@ public class PendingMatchesTests
     public async Task GetPendingMatches_ShouldMapNeedsReviewRows()
     {
         using var db = CreateContext();
-        db.MediaItems.AddRange(
+        await db.SeedMediaAsync(
             new Manga { Title = "Ван Пис", Author = "Oda", RomajiTitle = "One Piece", SyncStatus = SyncStatus.NeedsReview, PendingMatchesJson = MediaJsonCache.Serialize([Candidate("m1", "One Piece")]) },
             new Movie { Title = "Akira", SyncStatus = SyncStatus.NeedsReview, PendingMatchesJson = "not json", IsAnime = true },
             new Book { Title = "Not pending", Author = "x", SyncStatus = SyncStatus.Ready },
             new TvShow { Title = "Lost", SyncStatus = SyncStatus.Syncing });
-        await db.SaveChangesAsync();
         var handler = new GetPendingMatchesHandler(db);
 
         var result = await handler.HandleAsync(CancellationToken.None);
@@ -62,8 +59,7 @@ public class PendingMatchesTests
         show.Seasons.Add(new TvSeason { SeasonNumber = 1, Title = "S1", TotalEpisodes = 12, CurrentEpisode = 8 });
         var game = new VideoGame { Title = "Game", Platform = "PC", SyncStatus = SyncStatus.NeedsReview, HoursPlayed = 42 };
         var book = new Book { Title = "Book", Author = "x", SyncStatus = SyncStatus.NeedsReview, CurrentPage = 150, TotalPages = 310 };
-        db.MediaItems.AddRange(show, game, book);
-        await db.SaveChangesAsync();
+        await db.SeedMediaAsync(show, game, book);
         var handler = new GetPendingMatchesHandler(db);
 
         var result = await handler.HandleAsync(CancellationToken.None);
@@ -96,14 +92,13 @@ public class PendingMatchesTests
     {
         using var db = CreateContext();
         var item = new Movie { Title = "Акира", SyncStatus = SyncStatus.NeedsReview, PendingMatchesJson = MediaJsonCache.Serialize([Candidate("akira-1", "Akira")]) };
-        db.MediaItems.Add(item);
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(item);
         var handler = new ResolveMatchHandler(db, jobs: null, logger: null);
 
         var result = await handler.HandleAsync(new(item.Id, new ResolveMatchRequest("akira-1", "TMDb", "movie", "Akira")), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        var reloaded = await db.MediaItems.SingleAsync(m => m.Id == item.Id);
+        var reloaded = await db.LoadMediaItemAsync(item.Id);
         reloaded.ExternalId.Should().Be("akira-1");
         reloaded.ExternalSource.Should().Be("TMDb");
         reloaded.SyncStatus.Should().Be(SyncStatus.Syncing);
@@ -114,19 +109,19 @@ public class PendingMatchesTests
     public async Task ResolveAllByPriority_ShouldResolveStrongAndKeepWeak()
     {
         using var db = CreateContext();
-        db.MediaItems.AddRange(
+        await db.SeedMediaAsync(
             // Exact title match scores high enough for a bulk pick
             new Movie { Title = "Akira", SyncStatus = SyncStatus.NeedsReview, PendingMatchesJson = MediaJsonCache.Serialize([new ExternalMediaDto { ExternalId = "t1", Title = "Akira", Type = "movie", ExternalSource = "TMDb" }]) },
             new Movie { Title = "Complete nonsense", SyncStatus = SyncStatus.NeedsReview, PendingMatchesJson = MediaJsonCache.Serialize([new ExternalMediaDto { ExternalId = "", Title = "", Type = "movie", ExternalSource = "Rawg" }]) });
-        await db.SaveChangesAsync();
         var handler = new ResolveAllByPriorityHandler(db, jobs: null);
 
         var result = await handler.HandleAsync(CancellationToken.None);
 
         result.ResolvedCount.Should().Be(1);
         result.SkippedCount.Should().Be(1);
-        (await db.MediaItems.SingleAsync(m => m.Title == "Akira")).SyncStatus.Should().Be(SyncStatus.Syncing);
-        (await db.MediaItems.SingleAsync(m => m.Title == "Complete nonsense")).SyncStatus.Should().Be(SyncStatus.NeedsReview);
+        var saved = await db.LoadAllMediaItemsAsync();
+        saved.Single(m => m.Title == "Akira").SyncStatus.Should().Be(SyncStatus.Syncing);
+        saved.Single(m => m.Title == "Complete nonsense").SyncStatus.Should().Be(SyncStatus.NeedsReview);
     }
 
     [Fact]
@@ -159,15 +154,14 @@ public class PendingMatchesTests
             SyncStatus = SyncStatus.NeedsReview,
             PendingMatchesJson = MediaJsonCache.Serialize([sequel, series]),
         };
-        db.MediaItems.Add(item);
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(item);
 
         var review = await new GetPendingMatchesHandler(db).HandleAsync(CancellationToken.None);
         review.Single().Candidates.Select(candidate => candidate.MatchScore).Should().Equal(50, 95);
         var result = await new ResolveAllByPriorityHandler(db).HandleAsync(CancellationToken.None);
 
         result.ResolvedCount.Should().Be(1);
-        (await db.MediaItems.SingleAsync(m => m.Id == item.Id)).ExternalId.Should().Be(series.ExternalId);
+        (await db.LoadMediaItemAsync(item.Id)).ExternalId.Should().Be(series.ExternalId);
     }
 
     [Fact]
@@ -175,14 +169,13 @@ public class PendingMatchesTests
     {
         using var db = CreateContext();
         var item = new Movie { Title = "Акира", SyncStatus = SyncStatus.NeedsReview, PendingMatchesJson = MediaJsonCache.Serialize([Candidate("1", "Akira")]) };
-        db.MediaItems.Add(item);
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(item);
         var handler = new DismissMatchHandler(db);
 
         (await handler.HandleAsync(new(item.Id), CancellationToken.None)).Should().BeTrue();
         (await handler.HandleAsync(new(Guid.NewGuid()), CancellationToken.None)).Should().BeFalse();
 
-        var reloaded = await db.MediaItems.SingleAsync(m => m.Id == item.Id);
+        var reloaded = await db.LoadMediaItemAsync(item.Id);
         reloaded.SyncStatus.Should().Be(SyncStatus.Ready);
         reloaded.PendingMatchesJson.Should().BeNull();
     }
@@ -191,18 +184,16 @@ public class PendingMatchesTests
     public async Task DismissAllMatches_ShouldResetEveryNeedsReviewRow()
     {
         using var db = CreateContext();
-        db.MediaItems.AddRange(
+        await db.SeedMediaAsync(
             new Movie { Title = "A", SyncStatus = SyncStatus.NeedsReview, PendingMatchesJson = MediaJsonCache.Serialize([Candidate("1", "A")]) },
             new Movie { Title = "B", SyncStatus = SyncStatus.NeedsReview },
             new Movie { Title = "C", SyncStatus = SyncStatus.Ready });
-        await db.SaveChangesAsync();
         var handler = new DismissAllMatchesHandler(db);
 
         var dismissed = await handler.HandleAsync(CancellationToken.None);
 
         dismissed.Should().Be(2);
-        db.ChangeTracker.Clear();
-        db.MediaItems.All(m => m.SyncStatus == SyncStatus.Ready).Should().BeTrue();
-        db.MediaItems.All(m => m.PendingMatchesJson == null).Should().BeTrue();
+        var saved = await db.LoadAllMediaItemsAsync();
+        saved.Should().HaveCount(3).And.OnlyContain(m => m.SyncStatus == SyncStatus.Ready && m.PendingMatchesJson == null);
     }
 }

@@ -11,7 +11,7 @@ public sealed class MediaRelationCheckPersistenceTests
     {
         await using var db = new AppDbContext("Data Source=:memory:");
         await db.Connection.OpenAsync();
-        await db.Database.EnsureCreatedAsync();
+        await db.EnsureSchemaAsync();
 
         var franchise = new Franchise
         {
@@ -35,7 +35,7 @@ public sealed class MediaRelationCheckPersistenceTests
         using var command = db.Connection.CreateCommand();
         command.CommandText = "ALTER TABLE MediaItems DROP COLUMN RelationsCheckedAt; PRAGMA user_version = 5;";
         await command.ExecuteNonQueryAsync();
-        await db.Database.EnsureCreatedAsync();
+        await db.EnsureSchemaAsync();
 
         command.CommandText = "PRAGMA user_version;";
         Assert.Equal(9, Convert.ToInt32(await command.ExecuteScalarAsync()));

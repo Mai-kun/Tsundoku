@@ -37,7 +37,7 @@ public class TwoStageImportTests : IClassFixture<CustomWebApplicationFactory>
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            db.MediaItems.Add(new Book
+            await db.InsertMediaItemAsync(new Book
             {
                 Title = existingTitle,
                 Author = "Author A",
@@ -45,7 +45,6 @@ public class TwoStageImportTests : IClassFixture<CustomWebApplicationFactory>
                 ExternalId = "gr-1",
                 ExternalSource = "goodreads"
             });
-            await db.SaveChangesAsync();
         }
 
         var csv = $"""

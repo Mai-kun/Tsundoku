@@ -1,3 +1,4 @@
+using Dapper;
 using FluentAssertions;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Features.Media.Import.Parsers;
@@ -242,13 +243,13 @@ public class ParsersTests
         try
         {
             await using var db = new MediaTracker.Server.Infrastructure.Persistence.AppDbContext($"Data Source={dbPath};Pooling=False");
-            await db.Database.EnsureCreatedAsync();
+            await db.EnsureSchemaAsync();
 
             // Insert directly via SQL to simulate existing polluted database
             var id1 = Guid.NewGuid().ToString();
             var id2 = Guid.NewGuid().ToString();
             var id3 = Guid.NewGuid().ToString();
-            await db.Database.ExecuteSqlRawAsync($"""
+            await db.Connection.ExecuteAsync($"""
                 INSERT INTO MediaItems (Id, Title, Status, SyncStatus, CreatedAt, UpdatedAt, MediaType, AutoRefreshIntervalDays, ImportSource, IsCustomEdited)
                 VALUES 
                   ('{id1}', 'Читаю', 1, 0, '2026-01-01', '2026-01-01', 'manga', 7, 'MangaLib', 0),
@@ -291,7 +292,7 @@ public class ParsersTests
         try
         {
             await using var db = new MediaTracker.Server.Infrastructure.Persistence.AppDbContext($"Data Source={dbPath};Pooling=False");
-            await db.Database.EnsureCreatedAsync();
+            await db.EnsureSchemaAsync();
 
             using (var versionCmd = db.Connection.CreateCommand())
             {
@@ -301,8 +302,8 @@ public class ParsersTests
 
             // A matching stamp must short-circuit the initializer: a manually dropped index stays
             // dropped on the next schema check instead of being recreated by the DDL batch.
-            await db.Database.ExecuteSqlRawAsync("DROP INDEX IX_MediaItems_Status;");
-            await db.Database.EnsureCreatedAsync();
+            await db.Connection.ExecuteAsync("DROP INDEX IX_MediaItems_Status;");
+            await db.EnsureSchemaAsync();
 
             using (var checkCmd = db.Connection.CreateCommand())
             {

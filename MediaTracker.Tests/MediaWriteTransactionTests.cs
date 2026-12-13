@@ -1,3 +1,4 @@
+using Dapper;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Features.Media.CreateMedia;
@@ -112,7 +113,7 @@ public sealed class MediaWriteTransactionTests : IDisposable
             Assert.Empty(await reopened.GetMediaEventsAsync());
             Assert.Empty(jobs.GetSnapshot());
 
-            await reopened.Database.ExecuteSqlRawAsync("DROP TRIGGER RejectMediaWrite");
+            await reopened.Connection.ExecuteAsync("DROP TRIGGER RejectMediaWrite");
             var handler = new CreateMediaHandler(reopened, new CreateMediaRequestValidator(), storage,
                 new FranchiseService(), jobs, _cache);
             Assert.True((await handler.HandleAsync(new(request), default)).IsSuccess);
@@ -163,7 +164,7 @@ public sealed class MediaWriteTransactionTests : IDisposable
             }
             Assert.Empty(await reopened.GetMediaEventsAsync(id));
 
-            await reopened.Database.ExecuteSqlRawAsync("DROP TRIGGER RejectMediaWrite");
+            await reopened.Connection.ExecuteAsync("DROP TRIGGER RejectMediaWrite");
             var handler = new UpdateMediaHandler(reopened, new UpdateMediaRequestValidator(), _cache);
             Assert.True((await handler.HandleAsync(new(id, request), default)).IsSuccess);
             Assert.True((await handler.HandleAsync(new(id, request), default)).IsSuccess);
@@ -220,7 +221,7 @@ public sealed class MediaWriteTransactionTests : IDisposable
             Assert.Equal(0, await ReadIntAsync(reopened, $"SELECT {counter} FROM MediaItems"));
             Assert.Empty(await reopened.GetMediaEventsAsync(item.Id));
 
-            await reopened.Database.ExecuteSqlRawAsync("DROP TRIGGER RejectMediaWrite");
+            await reopened.Connection.ExecuteAsync("DROP TRIGGER RejectMediaWrite");
             var handler = new UpdateProgressHandler(reopened, new UpdateProgressRequestValidator(), _cache);
             Assert.True((await handler.HandleAsync(new(item.Id, 1, bookUnit), default)).IsSuccess);
             Assert.True((await handler.HandleAsync(new(item.Id, 1, bookUnit), default)).IsSuccess);
@@ -264,7 +265,7 @@ public sealed class MediaWriteTransactionTests : IDisposable
             Assert.Null(persisted.StartedAt);
             Assert.Empty(await reopened.GetMediaEventsAsync(showId));
 
-            await reopened.Database.ExecuteSqlRawAsync("DROP TRIGGER RejectMediaWrite");
+            await reopened.Connection.ExecuteAsync("DROP TRIGGER RejectMediaWrite");
             var handler = new UpdateSeasonProgressHandler(reopened, new UpdateSeasonProgressRequestValidator(), _cache);
             Assert.True((await handler.HandleAsync(new(seasonId, 1), default)).IsSuccess);
             Assert.True((await handler.HandleAsync(new(seasonId, 1), default)).IsSuccess);
@@ -284,7 +285,7 @@ public sealed class MediaWriteTransactionTests : IDisposable
     private async Task<AppDbContext> OpenAsync()
     {
         var db = new AppDbContext($"Data Source={Path.Combine(_root.FullName, "tracker.db")};Pooling=False");
-        await db.Database.EnsureCreatedAsync();
+        await db.EnsureSchemaAsync();
         return db;
     }
 
@@ -343,7 +344,7 @@ public sealed class MediaWriteTransactionTests : IDisposable
     }
 
     private static Task RejectWriteAsync(AppDbContext db, string operation, string table, string condition) =>
-        db.Database.ExecuteSqlRawAsync($"""
+        db.Connection.ExecuteAsync($"""
             CREATE TRIGGER RejectMediaWrite BEFORE {operation} ON {table}
             WHEN {condition}
             BEGIN

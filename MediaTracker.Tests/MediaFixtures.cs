@@ -1,0 +1,46 @@
+using MediaTracker.Server.Domain.Entities;
+using MediaTracker.Server.Infrastructure.Persistence;
+
+namespace MediaTracker.Tests;
+
+internal static class MediaFixtures
+{
+    internal static AppDbContext CreateDatabase(string connectionString)
+    {
+        var db = new AppDbContext(connectionString);
+        try
+        {
+            db.EnsureSchemaAsync().GetAwaiter().GetResult();
+            return db;
+        }
+        catch
+        {
+            db.Dispose();
+            throw;
+        }
+    }
+
+    internal static async Task SeedMediaAsync(this AppDbContext db, params MediaItem[] items)
+    {
+        foreach (var item in items)
+        {
+            await db.InsertMediaItemAsync(item);
+            if (item is TvShow show)
+            {
+                foreach (var season in show.Seasons)
+                {
+                    season.TvShowId = show.Id;
+                    await db.InsertTvSeasonAsync(season);
+                }
+            }
+            if (item is Manga manga)
+            {
+                foreach (var volume in manga.Volumes)
+                {
+                    volume.MangaId = manga.Id;
+                    await db.InsertMangaVolumeAsync(volume);
+                }
+            }
+        }
+    }
+}

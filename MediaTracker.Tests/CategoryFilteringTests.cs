@@ -1,3 +1,4 @@
+using Dapper;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -50,10 +51,9 @@ public class CategoryFilteringTests : IClassFixture<CustomWebApplicationFactory>
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            db.MediaItems.Add(new Manga { Id = mangaId, Title = "Lowercase Manga", Author = "A" });
-            db.MediaItems.Add(new Movie { Id = movieId, Title = "Canonical Movie" });
-            await db.SaveChangesAsync();
-            await db.Database.ExecuteSqlRawAsync(
+            await db.InsertMediaItemAsync(new Manga { Id = mangaId, Title = "Lowercase Manga", Author = "A" });
+            await db.InsertMediaItemAsync(new Movie { Id = movieId, Title = "Canonical Movie" });
+            await db.Connection.ExecuteAsync(
                 $"UPDATE MediaItems SET MediaType = 'mAnGa' WHERE Id = '{Id(mangaId)}'");
         }
 
@@ -73,12 +73,11 @@ public class CategoryFilteringTests : IClassFixture<CustomWebApplicationFactory>
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            db.MediaItems.Add(new Movie { Id = nonAnimeId, Title = "Plain Movie", IsAnime = false });
-            db.MediaItems.Add(new Movie { Id = animeMovieId, Title = "Anime Movie", IsAnime = true });
-            db.MediaItems.Add(new TvShow { Id = animeShowId, Title = "Anime Show", IsAnime = true });
-            await db.SaveChangesAsync();
+            await db.InsertMediaItemAsync(new Movie { Id = nonAnimeId, Title = "Plain Movie", IsAnime = false });
+            await db.InsertMediaItemAsync(new Movie { Id = animeMovieId, Title = "Anime Movie", IsAnime = true });
+            await db.InsertMediaItemAsync(new TvShow { Id = animeShowId, Title = "Anime Show", IsAnime = true });
             // Null flags must count as "not anime" instead of being filtered out.
-            await db.Database.ExecuteSqlRawAsync(
+            await db.Connection.ExecuteAsync(
                 $"UPDATE MediaItems SET Movie_IsAnime = NULL, MediaType = 'movie' WHERE Id = '{Id(nonAnimeId)}'");
         }
 
@@ -99,10 +98,9 @@ public class CategoryFilteringTests : IClassFixture<CustomWebApplicationFactory>
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            db.MediaItems.Add(new Movie { Id = animeMovieId, Title = "Flagged Anime Movie", IsAnime = true });
-            db.MediaItems.Add(new TvShow { Id = animeShowId, Title = "Flagged Anime Show", IsAnime = true });
-            db.MediaItems.Add(new Movie { Id = plainMovieId, Title = "Unflagged Movie", IsAnime = false });
-            await db.SaveChangesAsync();
+            await db.InsertMediaItemAsync(new Movie { Id = animeMovieId, Title = "Flagged Anime Movie", IsAnime = true });
+            await db.InsertMediaItemAsync(new TvShow { Id = animeShowId, Title = "Flagged Anime Show", IsAnime = true });
+            await db.InsertMediaItemAsync(new Movie { Id = plainMovieId, Title = "Unflagged Movie", IsAnime = false });
         }
 
         var items = await GetMediaAsync("isAnime=true");
@@ -144,8 +142,7 @@ public class CategoryFilteringTests : IClassFixture<CustomWebApplicationFactory>
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        db.MediaItems.Add(new Book { Id = id, Title = title, Author = "A", Format = format, Genres = genres });
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(new Book { Id = id, Title = title, Author = "A", Format = format, Genres = genres });
     }
 
     [Fact]

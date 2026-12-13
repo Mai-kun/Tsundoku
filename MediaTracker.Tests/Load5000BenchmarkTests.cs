@@ -136,10 +136,12 @@ public sealed class Load5000BenchmarkTests(ITestOutputHelper output)
             }
         }
 
-        db.MediaItems.AddRange(items);
-        db.Events.AddRange(events);
-        await db.SaveChangesAsync();
-        db.ChangeTracker.Clear();
+        using var transaction = await db.BeginWriteTransactionAsync(default);
+        foreach (var item in items)
+            await db.InsertMediaItemAsync(item, transaction: transaction);
+        foreach (var entry in events)
+            await db.InsertMediaEventAsync(entry, transaction: transaction);
+        await transaction.CommitAsync();
         return ids;
     }
 
@@ -150,7 +152,7 @@ public sealed class Load5000BenchmarkTests(ITestOutputHelper output)
         try
         {
             await using var db = new AppDbContext($"Data Source={dbPath}");
-            await db.Database.EnsureCreatedAsync();
+            await db.EnsureSchemaAsync();
             await db.EnsureSchemaAsync();
 
             var seedSw = Stopwatch.StartNew();

@@ -39,7 +39,7 @@ public static class SqliteSchemaInitializer
     /// <paramref name="connection"/> must already be open.
     /// </summary>
     public static async Task InitializeAsync(DbConnection connection, CancellationToken ct = default,
-        bool foreignKeys = true, bool applyJournalMode = true)
+        bool applyJournalMode = true)
     {
         // Check the database before applying persistent settings or running any migration.
         var previousVersion = await ReadSupportedSchemaVersionAsync(connection, ct);
@@ -53,10 +53,7 @@ public static class SqliteSchemaInitializer
             ? "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000; PRAGMA cache_size = -4000; PRAGMA mmap_size = 4194304;"
             : "PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000; PRAGMA cache_size = -4000; PRAGMA mmap_size = 4194304;";
 
-        // Foreign keys are per-connection. The EF-compatibility shim (SaveChangesAsync) suspends
-        // them so test seeds may insert children before parents, matching Microsoft.Data.Sqlite's
-        // default of FK enforcement off.
-        pragmaScript += foreignKeys ? " PRAGMA foreign_keys = ON;" : " PRAGMA foreign_keys = OFF;";
+        pragmaScript += " PRAGMA foreign_keys = ON;";
 
         using var pragmaCmd = connection.CreateCommand();
         pragmaCmd.CommandText = pragmaScript;

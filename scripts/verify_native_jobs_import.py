@@ -94,7 +94,7 @@ def exercise_jobs(request, url, data, before):
             print("PASS capacity, rejection, readmission, active and queued cancellation, late SSE and completion")
 
 
-def exercise_import(request, database, before):
+def exercise_import(request, url, database, before):
     csv = ("Title,Author,Number of Pages,My Rating,Exclusive Shelf,Book Id\n"
            "Cedar,Fixture,300,5,read,901\nOrchard,Example,150,0,to-read,902\n")
     preview = {"provider": "goodreads", "fileName": "fixture.csv", "content": csv}
@@ -131,9 +131,14 @@ def exercise_import(request, database, before):
         assert request(f"/api/jobs/{pending[0]['jobId']}/cancel", "POST")[0] == 204
         until(lambda: rows(database, "SELECT SyncStatus FROM MediaItems WHERE Title='Orchard'"),
               lambda state: state == [(0,)])
-        lock.rollback()
-    until(lambda: request("/api/jobs")[1],
-          lambda states: all(j["status"] not in ("Queued", "Running") for j in states))
+        active, = [j["jobId"] for j in request("/api/jobs")[1] if j["status"] == "Running"]
+        with LOOPBACK.open(url + "/api/jobs/stream", timeout=15) as stream:
+            updates = events(stream)
+            lock.rollback()
+            terminal = until(lambda: next(updates),
+                             lambda j: j["jobId"] == active and j["status"] not in ("Queued", "Running"))
+            assert terminal["status"] == "Completed", terminal
+    assert rows(database, "SELECT SyncStatus FROM MediaItems WHERE Title='Cedar'") == [(0,)]
     assert request(route + "commit", "POST", {"items": [selected], "skipDuplicates": True})[0] == 200
     assert counts() == (2, 1, 1)
     print("PASS queued batch cancellation releases Syncing without losing the imported row")
@@ -147,13 +152,18 @@ def verify(binary, logs, fixture, before):
     with serve(executable, data, fixture, logs / "startup.log") as (request, url):
         assert request("/api/settings/offline-mode", "PUT", {"offlineMode": True})[0] == 200
         exercise_jobs(request, url, data, before)
-        exercise_import(request, database, before)
+        exercise_import(request, url, database, before)
     with serve(executable, data, fixture, logs / "restart.log") as (request, _):
         assert rows(database, "PRAGMA integrity_check") == [("ok",)]
         assert not rows(database, "PRAGMA foreign_key_check")
         expected = [("Cedar",)] if before else [("Cedar",), ("Orchard",)]
         assert rows(database, "SELECT Title FROM MediaItems WHERE Title IN ('Cedar','Orchard') ORDER BY Title") == expected
         assert not request("/api/jobs")[1]
+    if not before:
+        for name in ("startup.log", "restart.log"):
+            log = (logs / name).read_bytes()
+            assert b"[ExternalHttp]" not in log and b"[ExternalApi] Querying" not in log, name
+        print("PASS offline import without external provider requests in server logs")
     print("PASS restart, SQLite integrity and graceful shutdown")
 
 

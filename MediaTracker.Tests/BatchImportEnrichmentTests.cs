@@ -17,6 +17,7 @@ using MediaTracker.Server.Features.Media.PendingMatches;
 using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
+using MediaTracker.Server.Infrastructure.ExternalApis.Offline;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.AniList;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.Rawg;
 using MediaTracker.Server.Infrastructure.Jobs;
@@ -498,6 +499,39 @@ public class BatchImportEnrichmentTests : IDisposable
         LinkedSourceCatalog.Parse(saved.LinkedSourcesJson).Should()
             .Contain(link => link.Source == "AniList" && link.IsPrimary)
             .And.Contain(link => link.Source == "Shikimori" && link.ExternalId == shikimoriMatch.ExternalId && !link.IsPrimary);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OfflineBatch_DoesNotContactLinkedProvidersOrDownloadImages(bool merged)
+    {
+        await using var db = CreateDbContext();
+        await AppSettingStore.SetAsync(db, AppSettingStore.OfflineModeKey, "true", CancellationToken.None);
+        var item = new Book
+        {
+            Title = "Cedar",
+            Author = "Fixture",
+            ExternalSource = "openlibrary",
+            ExternalId = "901",
+            CoverUrl = "https://example.invalid/cover.png",
+            SyncStatus = SyncStatus.Syncing,
+        };
+        await db.InsertMediaItemAsync(item);
+        var provider = new StubProvider("openlibrary", "OpenLibrary", _ => [], (_, _) => null);
+        var images = new StubImageStorage();
+        using var services = BuildServiceProvider(db, ["openlibrary"], images, [provider], null,
+            new OfflineDatabaseManager(new AppPaths(_tempDir, isDevelopment: true)));
+
+        await BatchImportEnrichmentJob.RunAsync(services, [item.Id], CancellationToken.None,
+            new Progress<JobProgressDto>(), mergedIds: merged ? [item.Id] : null);
+
+        provider.DetailsCalls.Should().Be(0);
+        provider.SearchQueries.Should().BeEmpty();
+        images.Downloads.Should().Be(0);
+        var saved = await db.LoadMediaItemAsync(item.Id, CancellationToken.None);
+        saved!.SyncStatus.Should().Be(SyncStatus.Ready);
+        saved.ExternalId.Should().Be("901");
     }
 
     [Fact]
@@ -1381,10 +1415,12 @@ public class BatchImportEnrichmentTests : IDisposable
         string[] priorities,
         IImageStorageService? imageStorage,
         StubProvider[] providers,
-        RawgGameService? gameService)
+        RawgGameService? gameService,
+        OfflineDatabaseManager? offline = null)
     {
         var services = new ServiceCollection();
         services.AddSingleton(db);
+        if (offline is not null) services.AddSingleton(offline);
         services.AddMemoryCache();
         services.AddLogging();
         services.AddSingleton<RateLimitTracker>();
@@ -1471,10 +1507,17 @@ public class BatchImportEnrichmentTests : IDisposable
 
     private sealed class StubImageStorage : IImageStorageService
     {
-        public Task<string?> SaveCoverAsync(string externalUrl, Guid itemId, CancellationToken ct = default, string folder = "cover") =>
-            Task.FromResult<string?>(null);
-        public Task<MediaCoverItemDto?> SaveCoverVariantAsync(string externalUrl, Guid itemId, string? source = null, CancellationToken ct = default) =>
-            Task.FromResult<MediaCoverItemDto?>(null);
+        public int Downloads;
+        public Task<string?> SaveCoverAsync(string externalUrl, Guid itemId, CancellationToken ct = default, string folder = "cover")
+        {
+            Interlocked.Increment(ref Downloads);
+            return Task.FromResult<string?>(null);
+        }
+        public Task<MediaCoverItemDto?> SaveCoverVariantAsync(string externalUrl, Guid itemId, string? source = null, CancellationToken ct = default)
+        {
+            Interlocked.Increment(ref Downloads);
+            return Task.FromResult<MediaCoverItemDto?>(null);
+        }
         public Task<MediaCoverItemDto?> SaveCoverVariantAsync(Stream content, Guid itemId, string? source = null, CancellationToken ct = default) =>
             Task.FromResult<MediaCoverItemDto?>(null);
         public Task<MediaGalleryItemDto?> SaveGalleryImageAsync(Stream content, Guid itemId, string? title = null, CancellationToken ct = default) =>

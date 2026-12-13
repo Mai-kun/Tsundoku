@@ -12,6 +12,7 @@ using MediaTracker.Server.Features.Media.PendingMatches;
 using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
+using MediaTracker.Server.Infrastructure.ExternalApis.Offline;
 using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Infrastructure.Storage;
 using Microsoft.Extensions.Logging;
@@ -78,8 +79,13 @@ public static class BatchImportEnrichmentJob
                     await Task.Delay(Throttle, ct);
                 }
 
+                // Recheck at each title so queued batches follow settings at execution time.
+                var mode = await AppSettingStore.ReadAsync(db, AppSettingStore.OfflineModeKey, ct);
+                var offline = string.Equals(mode, "true", StringComparison.OrdinalIgnoreCase)
+                    ? services.GetRequiredService<OfflineDatabaseManager>()
+                    : null;
                 await WaitForConstrainedProvidersAsync(
-                    rateLimiter,
+                    offline is null ? rateLimiter : null,
                     progress,
                     processed * 100 / allIds.Count,
                     ct);
@@ -106,13 +112,16 @@ public static class BatchImportEnrichmentJob
                 {
                     MatchVerdictKind verdict;
                     var isMerged = mergedSet.Contains(mediaId);
+                    // A merge already has confirmed links. Only remote backfill remains.
+                    // The batch finally releases its Syncing claim without rematching it.
+                    if (isMerged && offline is not null) continue;
                     while (true)
                     {
                         try
                         {
                             verdict = isMerged
                                 ? await EnrichMergedAsync(services, db, aggregator, imageStorage, rateLimiter, item, ct)
-                                : await EnrichOneAsync(services, db, aggregator, imageStorage, rateLimiter, libraryIndex, item, skipCollisionCheck, ct);
+                                : await EnrichOneAsync(services, db, aggregator, imageStorage, rateLimiter, libraryIndex, item, skipCollisionCheck, offline, ct);
                             break;
                         }
                         catch (Exception ex) when (Is429Error(ex, services))
@@ -146,7 +155,8 @@ public static class BatchImportEnrichmentJob
                         }
                     }
 
-                    await GameAchievementEnrichment.SyncAsync(services, db, item, ct, import: steamAchievements);
+                    if (offline is null)
+                        await GameAchievementEnrichment.SyncAsync(services, db, item, ct, import: steamAchievements);
                     if (verdict == MatchVerdictKind.Confident) autoCount++;
                     else if (verdict == MatchVerdictKind.Ambiguous) reviewCount++;
                 }
@@ -362,6 +372,7 @@ public static class BatchImportEnrichmentJob
         LibraryDuplicateIndex libraryIndex,
         MediaItem item,
         bool skipCollisionCheck,
+        OfflineDatabaseManager? offline,
         CancellationToken ct)
     {
         var type = AggregatorTypes.Resolve(item);
@@ -378,7 +389,7 @@ public static class BatchImportEnrichmentJob
         // using its ExternalId (slug_url) or title. Downloads cover to disk & saves immediately without
         // wasting 15s polling unrelated providers (Kitsu/AniList/MangaUpdates).
         var directSource = primary?.Source ?? item.ExternalSource;
-        if (!string.IsNullOrWhiteSpace(directSource))
+        if (offline is null && !string.IsNullOrWhiteSpace(directSource))
         {
             var directProvider = services.GetRequiredService<IMetadataProviderResolver>().Resolve(type, directSource);
             if (directProvider is not null)
@@ -442,15 +453,16 @@ public static class BatchImportEnrichmentJob
 
         // 2. Fallback fan-out across configured providers.
         var priorities = await services.GetRequiredService<ISourcePriorityService>().GetPrioritiesAsync(type, ct);
-        var candidates = await FindCandidatesAsync(aggregator, rateLimiter, item, steamTitle, type, priorities, ct);
+        var candidates = await FindCandidatesAsync(aggregator, rateLimiter, item, steamTitle, type, priorities, offline, ct);
         var verdict = ImportMatchScorer.EvaluateProviderCandidates(item, candidates, priorities);
 
         switch (verdict.Kind)
         {
             case MatchVerdictKind.Confident when await ApplyWinnerAsync(
                 services, db, aggregator, imageStorage, item, verdict.Winner!, verdict.Candidates,
-                type, isSteamGame && hasPrimaryId ? primary : null, ct):
-                await CollectStrictCandidateCoversAsync(item, verdict.Candidates, verdict.Winner!, imageStorage, db, ct);
+                type, isSteamGame && hasPrimaryId ? primary : null, offline is not null, ct):
+                if (offline is null)
+                    await CollectStrictCandidateCoversAsync(item, verdict.Candidates, verdict.Winner!, imageStorage, db, ct);
                 if (!skipCollisionCheck && await MarkCollisionIfDetectedAsync(db, item, libraryIndex, ct))
                 {
                     return MatchVerdictKind.Ambiguous;
@@ -480,7 +492,7 @@ public static class BatchImportEnrichmentJob
 
         item.MarkUpdated();
 
-        if (MediaMetadataApplier.IsExternalUrl(item.CoverUrl))
+        if (offline is null && MediaMetadataApplier.IsExternalUrl(item.CoverUrl))
         {
             // Imported rows get a gallery from the start, so the resolved match adds a variant
             // instead of overwriting whatever the import had already staged.
@@ -555,10 +567,15 @@ public static class BatchImportEnrichmentJob
         IReadOnlyList<ExternalMediaDto> providerMatches,
         string type,
         LinkedSourceDto? ownedSteamSource,
+        bool offline,
         CancellationToken ct)
     {
-        ExternalMediaDto? full = null;
-        if (!string.IsNullOrWhiteSpace(winner.ExternalSource))
+        // Offline search maps the same full row as details. Do not fetch a remote
+        // provider by its preserved identity or download artwork referenced by the row.
+        ExternalMediaDto? full = offline
+            ? winner with { CoverUrl = null, Covers = null, CreatorImageUrl = null }
+            : null;
+        if (full is null && !string.IsNullOrWhiteSpace(winner.ExternalSource))
         {
             var winnerProvider = services.GetRequiredService<IMetadataProviderResolver>().Resolve(type, winner.ExternalSource);
             if (winnerProvider is { SearchReturnsFullDetails: true })
@@ -673,6 +690,7 @@ public static class BatchImportEnrichmentJob
         string? steamTitle,
         string type,
         IReadOnlyList<string> sourcePriorities,
+        OfflineDatabaseManager? offline,
         CancellationToken ct)
     {
         var rawRomaji = (item switch
@@ -699,6 +717,13 @@ public static class BatchImportEnrichmentJob
         {
             ranks.TryAdd(ImportMatchScorer.ProviderKey(sourcePriorities[i]), i);
         }
+        if (offline is not null)
+        {
+            var local = await offline.ExecuteSearchAsync(type, steamTitle ?? item.Title, 10, ct);
+            return RankCandidates(item, local.Where(dto => !string.IsNullOrWhiteSpace(dto.ExternalId))
+                .Select(dto => (string.Empty, dto)), ranks);
+        }
+
         var scheduled = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         void Add(string source, Func<Task<IReadOnlyList<ExternalMediaDto>>> call)
@@ -881,6 +906,14 @@ public static class BatchImportEnrichmentJob
             }
         }
 
+        return RankCandidates(item, collected, ranks);
+    }
+
+    private static IReadOnlyList<ExternalMediaDto> RankCandidates(
+        MediaItem item,
+        IEnumerable<(string Source, ExternalMediaDto Dto)> collected,
+        Dictionary<string, int> ranks)
+    {
         var scored = collected
             .Select(candidate =>
             {

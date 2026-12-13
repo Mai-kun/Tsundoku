@@ -12,6 +12,29 @@ namespace MediaTracker.Tests;
 public class StorageLockAndRateLimitTests
 {
     [Fact]
+    public void FileLockGuard_DeclinesASecondOwnerUntilTheFirstReleasesTheDirectory()
+    {
+        if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux()) return;
+        var path = Directory.CreateTempSubdirectory("tsundoku-lock-");
+        try
+        {
+            using (var first = new FileLockGuard(path.FullName))
+            {
+                first.HasDataLock.Should().BeTrue();
+                using var second = new FileLockGuard(path.FullName);
+                second.HasDataLock.Should().BeFalse();
+                first.HasDataLock.Should().BeTrue();
+            }
+            using var next = new FileLockGuard(path.FullName);
+            next.HasDataLock.Should().BeTrue();
+        }
+        finally
+        {
+            path.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void FileLockGuard_ShouldCreateSentinelAndLockStorageConfig()
     {
         var tempDir = Path.Combine(Path.GetTempPath(), "tsundoku_test_" + Guid.NewGuid().ToString("N"));

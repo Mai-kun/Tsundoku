@@ -292,7 +292,8 @@ try
         appPaths.DatabaseFilePath);
     if ((managedDatabase || restore.HasPending) && !fileLockGuard.HasDataLock)
     {
-        throw new IOException("Unable to lock the data directory. Close the other server before opening this library.");
+        Log.Error("Unable to lock the data directory. Close the other server before opening this library.");
+        return packageTrial is { IsConfirmed: false } ? 2 : 1;
     }
     if (restore.HasPending && !managedDatabase)
     {

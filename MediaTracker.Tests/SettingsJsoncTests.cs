@@ -1,12 +1,22 @@
 using System.Text.Json;
 using FluentAssertions;
+using MediaTracker.Server.Domain.Entities;
+using MediaTracker.Server.Features.Settings.ResetData;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using MediaTracker.Server.Features.Settings;
+using MediaTracker.Server.Features.Settings.ProxySettings;
+using MediaTracker.Server.Features.Settings.ReadingSettings;
+using MediaTracker.Server.Features.Settings.SaveCategoryOrder;
+using MediaTracker.Server.Features.Settings.SaveSourcePriority;
+using MediaTracker.Server.Features.Settings.ToggleSource;
 using MediaTracker.Server.Features.Settings.NavigationCategories;
 using MediaTracker.Server.Features.Settings.UnifiedConfig;
 using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common.Proxy;
+using MediaTracker.Server.Infrastructure.ExternalApis.Offline;
 using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Infrastructure.Security;
 using MediaTracker.Server.Infrastructure.Storage;
@@ -553,10 +563,279 @@ public class SettingsJsoncTests : IDisposable
         store.Validate(new TsundokuSettingsConfig()).Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData("serialize")]
+    [InlineData("invalid-output")]
+    [InlineData("publish")]
+    [InlineData("commit")]
+    public async Task FailedSave_PreservesCommittedFileRowsAndSnapshotAcrossRestart(string fault)
+    {
+        using (var harness = CreateStore())
+        {
+            var store = harness.Store;
+            await store.InitializeAsync();
+            var original = await File.ReadAllTextAsync(store.SettingsFilePath);
+            using var db = new AppDbContext(harness.ConnectionString);
+            await db.EnsureSchemaAsync();
+            var replaced = false;
+            var publish = store.Publish;
+            store.Publish = (temp, target, previous) =>
+            {
+                Path.GetDirectoryName(temp).Should().Be(Path.GetDirectoryName(target));
+                if (fault == "publish") throw new IOException("injected replacement failure");
+                publish(temp, target, previous);
+                replaced = true;
+            };
+            if (fault == "serialize") store.Compose = _ => throw new JsonException("injected serializer failure");
+            if (fault == "invalid-output") store.Compose = _ => "{";
+            if (fault == "commit")
+            {
+                // A deferred FK fails COMMIT, after the file has been published.
+                using var command = db.Connection.CreateCommand();
+                command.CommandText = """
+                    CREATE TABLE parent (id INTEGER PRIMARY KEY);
+                    CREATE TABLE child (id INTEGER REFERENCES parent(id) DEFERRABLE INITIALLY DEFERRED);
+                    CREATE TRIGGER reject_commit AFTER UPDATE ON Settings WHEN NEW.Key = 'Reading_BookPageMinutes'
+                    BEGIN INSERT INTO child VALUES (1); END;
+                    """;
+                await command.ExecuteNonQueryAsync();
+            }
+
+            var edit = store.Current.Clone();
+            edit.ReadingAndPace.BookMinutesPerPage = 7;
+            edit.Window.CloseBehavior = "exit";
+            (await store.SaveAsync(edit)).IsFailure.Should().BeTrue();
+            replaced.Should().Be(fault == "commit");
+            store.Current.Window.CloseBehavior.Should().Be("tray");
+            (await File.ReadAllTextAsync(store.SettingsFilePath)).Should().Be(original);
+            (await db.GetSettingAsync("Reading_BookPageMinutes")).Should().Be("2.5");
+            (await db.GetSettingAsync("App_CloseAction")).Should().Be("minimize_to_tray");
+            Directory.GetFiles(harness.AppDir, "*.tmp*").Should().BeEmpty();
+
+            if (fault == "commit")
+            {
+                using var command = db.Connection.CreateCommand();
+                command.CommandText = "DROP TRIGGER reject_commit;";
+                await command.ExecuteNonQueryAsync();
+            }
+        }
+
+        using var restart = CreateStore(seed: false);
+        await restart.Store.InitializeAsync(requireReadableFile: true);
+        restart.Store.Current.Window.CloseBehavior.Should().Be("tray");
+        restart.Store.Current.ReadingAndPace.BookMinutesPerPage.Should().Be(2.5);
+    }
+
+    [Fact]
+    public async Task LegacyBackup_ReadsRestoredRowsBeforeApplyingRetainedFile()
+    {
+        using var harness = CreateStore();
+        await File.WriteAllTextAsync(harness.Store.SettingsFilePath, """
+            { "readingAndPace": { "bookMinutesPerPage": 9 }, "network": { "authRequirementMode": "always" } }
+            """);
+        await harness.Store.InitializeAsync(restoreLegacySettings: true);
+
+        harness.Store.Current.ReadingAndPace.BookMinutesPerPage.Should().Be(2.5);
+        harness.Store.Current.Network.AuthRequirementMode.Should().Be("always");
+        using var db = new AppDbContext(harness.ConnectionString);
+        (await db.GetSettingAsync("Reading_BookPageMinutes")).Should().Be("2.5");
+    }
+
+    [Fact]
+    public async Task Reload_ValidatesExternalEditsAndRecognizesReturnToAnEarlierFile()
+    {
+        using var harness = CreateStore();
+        var store = harness.Store;
+        await store.InitializeAsync();
+        var initial = store.ReadRawText();
+        await File.WriteAllTextAsync(store.SettingsFilePath, """{"window":{"width":1280}}""");
+        (await store.ReloadFromDiskAsync()).IsSuccess.Should().BeTrue();
+        await File.WriteAllTextAsync(store.SettingsFilePath, """{"network":{"authRequirementMode":"bad"}}""");
+        (await store.ReloadFromDiskAsync()).IsFailure.Should().BeTrue();
+        store.Current.Window.Width.Should().Be(1280);
+        await File.WriteAllTextAsync(store.SettingsFilePath, initial);
+        (await store.ReloadFromDiskAsync()).IsSuccess.Should().BeTrue();
+        store.Current.Window.Width.Should().Be(1440);
+    }
+
+    [Theory]
+    [InlineData("""{"_serverUrl":"fixture","network":{}}""")]
+    [InlineData("""{"_profileId":"fixture",}""")]
+    [InlineData("""{"_authenticated":true}""")]
+    [InlineData("""{"window":{"width":-1}}""")]
+    [InlineData("{")]
+    public async Task Migration_LeavesMalformedLegacyFilesAndFlutterProfileMirrorsUntouched(string text)
+    {
+        using var harness = CreateStore();
+        var legacy = Path.Combine(_root, "legacy.jsonc");
+        await File.WriteAllTextAsync(legacy, text);
+        (await harness.Store.ReadLegacyFileAsync(legacy, default)).Should().BeNull();
+        (await File.ReadAllTextAsync(legacy)).Should().Be(text);
+        await File.WriteAllTextAsync(legacy, """{"window":{"width":1320}}""");
+        (await harness.Store.ReadLegacyFileAsync(legacy, default))!.Window.Width.Should().Be(1320);
+    }
+
+    [Fact]
+    public async Task LegacyWriters_SerializeWithReloadAndPatches_WithoutLosingUnrelatedFields()
+    {
+        using (var harness = CreateStore())
+        {
+            var store = harness.Store;
+            await store.InitializeAsync();
+            var reading = new SaveReadingSettingsHandler(store);
+            using var patch = JsonDocument.Parse("""{"readingAndPace":{"defaultPagePace":72}}""");
+            var gate = await store.LockSnapshotAsync(default);
+            var first = reading.HandleAsync(new(2, 6), default);
+            var other = store.PatchAsync(patch.RootElement, merge: true);
+            var second = reading.HandleAsync(new(3.125, 8.625), default);
+            var reload = store.ReloadFromDiskAsync();
+            try
+            {
+                first.IsCompleted.Should().BeFalse();
+                other.IsCompleted.Should().BeFalse();
+                second.IsCompleted.Should().BeFalse();
+                reload.IsCompleted.Should().BeFalse();
+            }
+            finally
+            {
+                gate.Dispose();
+            }
+
+            (await first).IsSuccess.Should().BeTrue();
+            (await other).IsSuccess.Should().BeTrue();
+            (await second).IsSuccess.Should().BeTrue();
+            (await reload).IsSuccess.Should().BeTrue();
+            using var db = new AppDbContext(harness.ConnectionString);
+            var saved = await new GetReadingSettingsHandler(db).HandleAsync(default);
+            saved.Value.Should().Be(new ReadingSettingsDto(3.125, 8.625));
+            store.Current.ReadingAndPace.DefaultPagePace.Should().Be(72);
+            store.Current.ReadingAndPace.BookMinutesPerPage.Should().Be(3.125);
+        }
+
+        using var restart = CreateStore(seed: false);
+        await restart.Store.InitializeAsync(requireReadableFile: true);
+        restart.Store.Current.ReadingAndPace.MangaMinutesPerChapter.Should().Be(8.625);
+        restart.Store.Current.ReadingAndPace.DefaultPagePace.Should().Be(72);
+    }
+
+    [Fact]
+    public async Task SourceAndProxyEdits_PreserveTogglesAndCiphertextAndClearEmptyProjections()
+    {
+        using var harness = CreateStore();
+        var store = harness.Store;
+        await store.InitializeAsync();
+        var proxy = harness.Provider.GetRequiredService<IProxySettingsService>();
+        var save = new SaveProxySettingsHandler(store, proxy);
+        var route = new ToggleSourceProxyHandler(store);
+        var enabled = new ToggleSourceHandler(store);
+        var priorities = harness.Provider.GetRequiredService<ISourcePriorityService>();
+        var request = new SaveProxySettingsCommand(true, "http://localhost:9000", "test", "secret-for-fixture", []);
+        (await save.HandleAsync(request, default)).IsSuccess.Should().BeTrue();
+        using var db = new AppDbContext(harness.ConnectionString);
+        var cipher = (await ProxySettingsStorage.ReadAsync(db, default)).PasswordEncrypted;
+        cipher.Should().NotBeNullOrEmpty();
+        (await save.HandleAsync(request with { Password = null }, default)).IsSuccess.Should().BeTrue();
+        (await priorities.GetDisabledSourcesAsync(default)).Should().BeEmpty();
+
+        var changes = await Task.WhenAll(
+            route.HandleAsync(new("tmdb", true), default),
+            route.HandleAsync(new("anilist", true), default));
+        changes.Should().OnlyContain(change => change.IsSuccess);
+        var toggles = await Task.WhenAll(
+            enabled.HandleAsync(new("tmdb", false), default),
+            enabled.HandleAsync(new("offline:anilist.db", false), default));
+        toggles.Should().OnlyContain(change => change.IsSuccess);
+
+        (await new SaveNavigationCategoriesHandler(store).HandleAsync(new([]), default)).IsSuccess.Should().BeTrue();
+        (await new SaveCategoryOrderHandler(store).HandleAsync(new(["anime", "book"]), default)).IsSuccess.Should().BeTrue();
+        (await new SaveSourcePriorityHandler(store).HandleAsync(new(new() { ["anime"] = ["anilist"] }), default))
+            .IsSuccess.Should().BeTrue();
+
+        proxy.Current.ProxiedSources.Should().BeEquivalentTo(new[] { "tmdb", "anilist" });
+        (await ProxySettingsStorage.ReadAsync(db, default)).PasswordEncrypted.Should().Be(cipher);
+        store.ReadRawText().Should().NotContain(request.Password!).And.NotContain(cipher!);
+        (await db.GetSettingAsync("App_NavigationCategories")).Should().Be("[]");
+        (await priorities.GetDisabledSourcesAsync(default)).Should().BeEquivalentTo(new[] { "tmdb", "offline:anilist.db" });
+        store.Current.SourcesAndSearch.CategoryOrder.Should().Equal("anime", "book");
+        store.Current.SourcesAndSearch.SourcePriorities["anime"].Should().Equal("anilist");
+
+        (await save.HandleAsync(request with { Password = "" }, default)).IsSuccess.Should().BeTrue();
+        (await ProxySettingsStorage.ReadAsync(db, default)).PasswordEncrypted.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LibraryReset_SharesTheCommitBoundaryAndPreservesJsonOnlyFields(bool keepKeys)
+    {
+        using var harness = CreateStore();
+        var store = harness.Store;
+        await store.InitializeAsync();
+        var paths = harness.Provider.GetRequiredService<AppPaths>();
+        var options = Options.Create(new ExternalApiOptions { SteamApiKey = "fixture" });
+        using var db = new AppDbContext(harness.ConnectionString);
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        using var search = new SearchCacheService(paths);
+        using var http = new HttpClient();
+        var reset = new ResetDataHandler(db, paths, options, cache, search,
+            new ImageStorageService(http, paths, NullLogger<ImageStorageService>.Instance), settings: store);
+        await db.CreateCustomListAsync(new CustomList { Name = "fixture library" });
+        var encrypted = harness.Provider.GetRequiredService<IEncryptionService>().Encrypt("fixture");
+        await AppSettingStore.SetAsync(db, "ApiKey_steam", encrypted);
+        var config = store.Current.Clone();
+        config.Window.Width = 1360;
+        config.Network.AuthRequirementMode = "always";
+        config.SourcesAndSearch.EnabledSources["tmdb"] = false;
+        config.ImportPresets["anilist"] = new ProviderImportPreset { SkipDuplicates = false };
+        (await store.SaveAsync(config)).IsSuccess.Should().BeTrue();
+        var proxy = new SaveProxySettingsHandler(store, harness.Provider.GetRequiredService<IProxySettingsService>());
+        (await proxy.HandleAsync(new(true, "http://localhost:9000", null, "fixture", []), default)).IsSuccess.Should().BeTrue();
+
+        var publish = store.Publish;
+        store.Publish = (_, _, _) => throw new IOException("injected replacement failure");
+        (await reset.HandleAsync(new(keepKeys), default)).IsFailure.Should().BeTrue();
+        (await db.GetCustomListsAsync()).Should().ContainSingle();
+        (await db.GetSettingAsync("ApiKey_steam")).Should().Be(encrypted);
+        options.Value.SteamApiKey.Should().Be("fixture");
+        store.Current.SourcesAndSearch.EnabledSources["tmdb"].Should().BeFalse();
+
+        store.Publish = publish;
+        (await reset.HandleAsync(new(keepKeys), default)).IsSuccess.Should().BeTrue();
+        (await db.GetCustomListsAsync()).Should().BeEmpty();
+        (await db.GetSettingAsync("ApiKey_steam")).Should().Be(keepKeys ? encrypted : null);
+        options.Value.SteamApiKey.Should().Be(keepKeys ? "fixture" : "");
+        ((await ProxySettingsStorage.ReadAsync(db, default)).PasswordEncrypted is not null).Should().Be(keepKeys);
+        store.Current.Network.AuthRequirementMode.Should().Be("always");
+        store.Current.ImportPresets["anilist"].SkipDuplicates.Should().BeFalse();
+        store.Current.Window.Width.Should().Be(1360);
+        store.Current.SourcesAndSearch.EnabledSources.Should().BeEmpty();
+        (await db.GetSettingAsync("DisabledSources")).Should().Be("[]");
+    }
+
+    [Fact]
+    public async Task OfflineToggles_UseTheCommittedPriorityGenerationWithoutASecondCache()
+    {
+        using var harness = CreateStore();
+        await harness.Store.InitializeAsync();
+        var priority = harness.Provider.GetRequiredService<ISourcePriorityService>();
+        var manager = harness.Provider.GetRequiredService<OfflineDatabaseManager>();
+        var toggle = new ToggleSourceHandler(harness.Store);
+        const string id = "offline:anilist.db";
+        var before = await manager.GetDisabledSourcesAsync(default);
+        before.Should().NotContain(id);
+        (await toggle.HandleAsync(new(id, false), default)).IsSuccess.Should().BeTrue();
+        var after = await manager.GetDisabledSourcesAsync(default);
+        after.Should().BeSameAs(await priority.GetDisabledSourcesAsync(default));
+        after.Should().Contain(id);
+        before.Should().NotContain(id);
+        (await toggle.HandleAsync(new(id, true), default)).IsSuccess.Should().BeTrue();
+        (await manager.GetDisabledSourcesAsync(default)).Should().NotContain(id);
+    }
+
     private TestHarness CreateStore(
         string appDirectoryMode = "default",
         string? legacyCloseAction = null,
-        string? existingRoot = null)
+        string? existingRoot = null, bool seed = true)
     {
         var root = existingRoot ?? _root;
         var appDir = Path.Combine(root, "app");
@@ -570,8 +849,9 @@ public class SettingsJsoncTests : IDisposable
         }.ToString();
 
         // Legacy-ключи, из которых мигрирует settings.jsonc при первом старте.
-        using (var db = new AppDbContext(connectionString))
+        if (seed)
         {
+            using var db = new AppDbContext(connectionString);
             db.Database.EnsureCreated();
             AppSettingStore.SetAsync(
                 db, "SearchCategoryOrder", JsonSerializer.Serialize(new[] { "book", "manga" })).GetAwaiter().GetResult();
@@ -596,6 +876,7 @@ public class SettingsJsoncTests : IDisposable
         services.AddSingleton<IEncryptionService, EncryptionService>();
         services.AddSingleton<IProxySettingsService, ProxySettingsService>();
         services.AddSingleton<INavigationCategoriesService, NavigationCategoriesService>();
+        services.AddSingleton<OfflineDatabaseManager>();
         services.AddSingleton<ISourcePriorityService, SourcePriorityService>();
         services.AddSingleton(sp => new SettingsJsoncStore(
             sp.GetRequiredService<AppPaths>(),

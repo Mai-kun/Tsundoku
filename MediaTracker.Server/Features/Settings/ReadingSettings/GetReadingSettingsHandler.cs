@@ -18,8 +18,9 @@ public sealed class GetReadingSettingsHandler(AppDbContext db) : IGetReadingSett
 
     public async Task<Result<ReadingSettingsDto>> HandleAsync(CancellationToken ct)
     {
-        var bookVal = await AppSettingStore.ReadAsync(db, BookPageMinutesKey, ct);
-        var mangaVal = await AppSettingStore.ReadAsync(db, MangaChapterMinutesKey, ct);
+        var values = await AppSettingStore.ReadManyAsync(db, ct, BookPageMinutesKey, MangaChapterMinutesKey);
+        var bookVal = values.GetValueOrDefault(BookPageMinutesKey);
+        var mangaVal = values.GetValueOrDefault(MangaChapterMinutesKey);
 
         var bookMinutes = double.TryParse(bookVal, CultureInfo.InvariantCulture, out var b) && b >= 0.2 && b <= 10.0
             ? b

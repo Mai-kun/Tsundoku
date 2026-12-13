@@ -8,7 +8,7 @@ namespace MediaTracker.Server.Features.Settings;
 
 public static class CoverBlurSettings
 {
-    private const string Key = "BlurredCoverSources";
+    internal const string Key = "BlurredCoverSources";
     private static readonly IReadOnlyDictionary<string, string> KnownSources = MetadataSourceRegistry.BuildSourceKeyAliases();
 
     public static bool IsBlurred(MediaItem item, IReadOnlyList<string>? blurredSources = null) =>
@@ -39,8 +39,11 @@ public static class CoverBlurSettings
     }
 
     public static async Task<string[]> ReadAsync(AppDbContext db, CancellationToken ct)
+        => Parse(await AppSettingStore.ReadAsync(db, Key, ct));
+
+    internal static string[] Parse(string? json)
     {
-        if (await AppSettingStore.ReadAsync(db, Key, ct) is not { } json) return [];
+        if (json is null) return [];
 
         try
         {
@@ -52,6 +55,6 @@ public static class CoverBlurSettings
         }
     }
 
-    public static Task SaveAsync(AppDbContext db, string[] sources, CancellationToken ct) =>
-        AppSettingStore.SetAsync(db, Key, JsonSerializer.Serialize(sources, AppJsonSerializerContext.Default.StringArray), ct);
+    internal static string Serialize(string[] sources) =>
+        JsonSerializer.Serialize(sources, AppJsonSerializerContext.Default.StringArray);
 }

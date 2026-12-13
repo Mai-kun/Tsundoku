@@ -1,9 +1,6 @@
 using MediaTracker.Server.Domain.Common;
-using MediaTracker.Server.Infrastructure.ExternalApis;
+using MediaTracker.Server.Features.Settings.UnifiedConfig;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
-using MediaTracker.Server.Infrastructure.ExternalApis.Common.Proxy;
-using MediaTracker.Server.Infrastructure.Persistence;
-using MediaTracker.Server.Infrastructure.Security;
 
 namespace MediaTracker.Server.Features.Settings.ProxySettings;
 
@@ -28,10 +25,7 @@ public interface IToggleSourceProxyHandler
 /// создавал бы иллюзию работы. Снимок обновляется сразу: следующий же запрос источника
 /// уходит через прокси, рестарт не нужен.
 /// </summary>
-public sealed class ToggleSourceProxyHandler(
-    AppDbContext db,
-    IEncryptionService encryption,
-    IProxySettingsService proxySettings) : IToggleSourceProxyHandler
+public sealed class ToggleSourceProxyHandler(IUnifiedSettingsService store) : IToggleSourceProxyHandler
 {
     public async Task<Result<ToggleSourceProxyResponse>> HandleAsync(
         ToggleSourceProxyCommand command,
@@ -47,43 +41,22 @@ public sealed class ToggleSourceProxyHandler(
                 Error.NotFound($"Source '{command.SourceId}' cannot be routed through a proxy."));
         }
 
-        var blob = await ProxySettingsStorage.ReadAsync(db, ct);
-
-        var sources = blob.Sources.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (command.Proxied)
+        var saved = await store.MutateAsync(config =>
         {
-            // Включить источник через прокси можно только когда прокси настроен: адрес есть
-            // (или мастер включён) — иначе клиенты пойдут напрямую и тумблер будет врать.
-            if (string.IsNullOrWhiteSpace(blob.Url))
-            {
-                return Result<ToggleSourceProxyResponse>.Failure(
-                    Error.Validation("Configure the proxy URL before routing sources through it."));
-            }
+            var network = config.Network;
+            if (command.Proxied && string.IsNullOrWhiteSpace(network.ProxyUrl))
+                return "Configure the proxy URL before routing sources through it.";
 
-            sources.Add(knownId);
-        }
-        else
-        {
-            sources.Remove(knownId);
-        }
+            var sources = network.ProxiedSources.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (command.Proxied) sources.Add(knownId);
+            else sources.Remove(knownId);
+            network.ProxiedSources = [.. sources];
+            return null;
+        }, ct);
 
-        var plainPassword = string.IsNullOrWhiteSpace(blob.PasswordEncrypted)
-            ? null
-            : encryption.Decrypt(blob.PasswordEncrypted);
-
-        var (snapshot, error) = ProxySettingsSnapshot.Build(
-            blob.Enabled, blob.Url, blob.Username, plainPassword, sources);
-        if (error is not null)
-        {
-            return Result<ToggleSourceProxyResponse>.Failure(Error.Validation(error));
-        }
-
-        await ProxySettingsStorage.WriteAsync(db, blob with { Sources = [.. sources] }, ct);
-        proxySettings.Update(snapshot);
-
-        return Result<ToggleSourceProxyResponse>.Success(new ToggleSourceProxyResponse(
-            true,
-            sources.Contains(knownId),
-            [.. snapshot.ProxiedSources]));
+        return saved.TryGetValue(out var result)
+            ? Result<ToggleSourceProxyResponse>.Success(new ToggleSourceProxyResponse(
+                true, command.Proxied, [.. result.Network.ProxiedSources]))
+            : Result<ToggleSourceProxyResponse>.Failure(saved.Error!);
     }
 }

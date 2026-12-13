@@ -1,6 +1,5 @@
 using MediaTracker.Server.Domain.Common;
-using MediaTracker.Server.Infrastructure.ExternalApis;
-using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
+using MediaTracker.Server.Features.Settings.UnifiedConfig;
 
 namespace MediaTracker.Server.Features.Settings.ToggleSource;
 
@@ -14,13 +13,23 @@ public interface IToggleSourceHandler
 }
 
 /// <summary>Enables or disables a source in the cascade the aggregator walks.</summary>
-public sealed class ToggleSourceHandler(ISourcePriorityService priorityService) : IToggleSourceHandler
+public sealed class ToggleSourceHandler(IUnifiedSettingsService store) : IToggleSourceHandler
 {
     public async Task<Result<ToggleSourceResponse>> HandleAsync(
         ToggleSourceCommand command,
         CancellationToken ct)
     {
-        await priorityService.SetSourceEnabledAsync(command.SourceId, command.Enabled, ct);
-        return Result<ToggleSourceResponse>.Success(new ToggleSourceResponse(true, command.Enabled));
+        var id = SettingsJsoncStore.SourceKey(command.SourceId);
+        var saved = await store.MutateAsync(config =>
+        {
+            var enabled = config.SourcesAndSearch.EnabledSources;
+            foreach (var alias in enabled.Keys.Where(key => SettingsJsoncStore.SourceKey(key) == id).ToArray())
+                enabled.Remove(alias);
+            enabled[id] = command.Enabled;
+            return null;
+        }, ct);
+        return saved.IsSuccess
+            ? Result<ToggleSourceResponse>.Success(new ToggleSourceResponse(true, command.Enabled))
+            : Result<ToggleSourceResponse>.Failure(saved.Error!);
     }
 }

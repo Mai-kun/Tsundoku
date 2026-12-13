@@ -211,7 +211,7 @@ internal static class SettingsJsoncComposer
         value?.ToString(CultureInfo.InvariantCulture) ?? "null";
 
     /// <summary>Дробные числа без локали: «1.5», «6.0» — стабильный round-trip и читаемость.</summary>
-    private static string Fraction(double value) => value.ToString("0.0###", CultureInfo.InvariantCulture);
+    internal static string Fraction(double value) => value.ToString("0.0###", CultureInfo.InvariantCulture);
 
     private static string InlineStringArray(IEnumerable<string>? items)
     {

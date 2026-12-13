@@ -39,7 +39,6 @@ using MediaTracker.Server.Infrastructure.ExternalApis.Providers.SocialLib;
 using MediaTracker.Server.Infrastructure.Jobs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.Caching.Memory;
 
 namespace MediaTracker.Server.Common.Endpoints;
 
@@ -49,9 +48,16 @@ public static class SettingsEndpoints
     {
         var group = app.MapGroup("/api/settings");
 
+        static async Task<FranchiseCountingSettingsDto> ReadPreferencesAsync(AppDbContext db, CancellationToken ct)
+        {
+            var values = await AppSettingStore.ReadManyAsync(db, ct, FranchiseCountingSettings.Key, CoverBlurSettings.Key);
+            return new FranchiseCountingSettingsDto(
+                FranchiseCountingSettings.Normalize(values.GetValueOrDefault(FranchiseCountingSettings.Key)),
+                CoverBlurSettings.Parse(values.GetValueOrDefault(CoverBlurSettings.Key)));
+        }
+
         group.MapGet("/", async ([FromServices] AppDbContext db, CancellationToken ct) =>
-            Results.Ok(new FranchiseCountingSettingsDto(
-                await FranchiseCountingSettings.ReadAsync(db, ct), await CoverBlurSettings.ReadAsync(db, ct))))
+            Results.Ok(await ReadPreferencesAsync(db, ct)))
             .WithTags("Настройки / Settings")
             .WithSummary("Режим подсчёта франшиз и размытие обложек по источникам");
 
@@ -71,15 +77,13 @@ public static class SettingsEndpoints
             if (request.BlurredCoverSources is not null && sources is null)
                 return Results.BadRequest(new ApiErrorDetail("blurredCoverSources must contain known source IDs."));
 
+            var updates = new Dictionary<string, string>();
             if (request.FranchiseCountingMode is not null)
-                await AppSettingStore.SetAsync(db, FranchiseCountingSettings.Key, request.FranchiseCountingMode, ct);
-            if (sources is not null)
-            {
-                await CoverBlurSettings.SaveAsync(db, sources, ct);
-                MediaListCache.Invalidate();
-            }
-            return Results.Ok(new FranchiseCountingSettingsDto(
-                await FranchiseCountingSettings.ReadAsync(db, ct), await CoverBlurSettings.ReadAsync(db, ct)));
+                updates[FranchiseCountingSettings.Key] = request.FranchiseCountingMode;
+            if (sources is not null) updates[CoverBlurSettings.Key] = CoverBlurSettings.Serialize(sources);
+            await AppSettingStore.SetManyAsync(db, updates, ct);
+            if (sources is not null) MediaListCache.Invalidate();
+            return Results.Ok(await ReadPreferencesAsync(db, ct));
         })
             .WithTags("Настройки / Settings")
             .WithSummary("Сохранить режим подсчёта франшиз и размытие обложек по источникам");
@@ -113,21 +117,25 @@ public static class SettingsEndpoints
             .WithTags("Настройки / Settings")
             .WithSummary("Список внешних источников метаданных");
 
+        static async Task<AppSettingsDto> ReadAppSettingsAsync(AppDbContext db, CancellationToken ct)
+        {
+            var values = await AppSettingStore.ReadManyAsync(db, ct,
+                BrowserLauncher.LaunchModeKey, BrowserLauncher.CloseActionKey, FranchiseCountingSettings.Key);
+            return new AppSettingsDto(
+                values.GetValueOrDefault(BrowserLauncher.LaunchModeKey, BrowserLauncher.DefaultLaunchMode),
+                values.GetValueOrDefault(BrowserLauncher.CloseActionKey, BrowserLauncher.DefaultCloseAction),
+                FranchiseCountingSettings.Normalize(values.GetValueOrDefault(FranchiseCountingSettings.Key)));
+        }
+
         group.MapGet("/app", async ([FromServices] AppDbContext db, CancellationToken ct) =>
-            {
-                var launchMode = await AppSettingStore.ReadAsync(db, BrowserLauncher.LaunchModeKey, ct)
-                    ?? BrowserLauncher.DefaultLaunchMode;
-                var closeAction = await AppSettingStore.ReadAsync(db, BrowserLauncher.CloseActionKey, ct)
-                    ?? BrowserLauncher.DefaultCloseAction;
-                return Results.Ok(new AppSettingsDto(launchMode, closeAction,
-                    await FranchiseCountingSettings.ReadAsync(db, ct)));
-            })
+            Results.Ok(await ReadAppSettingsAsync(db, ct)))
             .WithTags("Настройки / Settings")
             .WithSummary("Режим запуска интерфейса и действие при закрытии окна");
 
         group.MapPut("/app", async (
                 AppSettingsDto request,
                 [FromServices] AppDbContext db,
+                [FromServices] IUnifiedSettingsService settings,
                 CancellationToken ct) =>
             {
                 if (request.LaunchMode is not ("app_window" or "browser_tab"))
@@ -148,14 +156,17 @@ public static class SettingsEndpoints
                         "franchiseCountingMode must be 'GroupAsOne' or 'CountMembers'."));
                 }
 
-                await AppSettingStore.SetAsync(db, BrowserLauncher.LaunchModeKey, request.LaunchMode, ct);
-                await AppSettingStore.SetAsync(db, BrowserLauncher.CloseActionKey, request.CloseAction, ct);
-                if (request.FranchiseCountingMode is not null)
+                var saved = await settings.MutateAsync(config =>
                 {
-                    await AppSettingStore.SetAsync(db, FranchiseCountingSettings.Key, request.FranchiseCountingMode, ct);
-                }
-                BrowserLauncher.ApplySettings(request.LaunchMode, request.CloseAction);
-                return Results.Ok(request with { FranchiseCountingMode = await FranchiseCountingSettings.ReadAsync(db, ct) });
+                    config.Window.CloseBehavior = request.CloseAction == "exit_all" ? "exit" : "tray";
+                    return null;
+                }, ct, new LegacySettingsWrite
+                {
+                    LaunchMode = request.LaunchMode,
+                    FranchiseMode = request.FranchiseCountingMode,
+                });
+                if (saved.IsFailure) return Results.BadRequest(new ApiErrorDetail(saved.Error!.Message));
+                return Results.Ok(await ReadAppSettingsAsync(db, ct));
             })
             .WithTags("Настройки / Settings")
             .WithSummary("Сохранить режим запуска интерфейса и действие при закрытии окна");
@@ -532,6 +543,7 @@ public static class SettingsEndpoints
         group.MapPost("/storage", async (
             [FromBody] StorageRequest request,
             [FromServices] AppPaths currentPaths,
+            [FromServices] IUnifiedSettingsService settings,
             [FromServices] AppDbContext dbContext,
             [FromServices] IHostApplicationLifetime hostLifetime, CancellationToken ct) =>
             {
@@ -591,15 +603,30 @@ public static class SettingsEndpoints
                     Directory.CreateDirectory(targetLayout.CoversDirectory);
                     Directory.CreateDirectory(targetLayout.LogsDirectory);
 
-                    if (File.Exists(currentPaths.DatabaseFilePath))
+                    using (await settings.LockSnapshotAsync(ct))
                     {
-                        if (!BackupService.IsManagedPath(dbContext.Connection.DataSource, currentPaths.DatabaseFilePath))
+                        if (File.Exists(currentPaths.DatabaseFilePath))
                         {
-                            return Results.Conflict(new ApiErrorDetail("Текущая база данных находится вне каталога данных."));
+                            if (!BackupService.IsManagedPath(dbContext.Connection.DataSource, currentPaths.DatabaseFilePath))
+                            {
+                                return Results.Conflict(new ApiErrorDetail("Текущая база данных находится вне каталога данных."));
+                            }
+                            await BackupDatabase.SnapshotAsync(dbContext.Connection, targetLayout.DatabaseFilePath, ct);
+                            await BackupDatabase.ValidateAsync(targetLayout.DatabaseFilePath, files: null, migrate: false,
+                                expectedVersion: null, ct);
                         }
-                        await BackupDatabase.SnapshotAsync(dbContext.Connection, targetLayout.DatabaseFilePath, ct);
-                        await BackupDatabase.ValidateAsync(targetLayout.DatabaseFilePath, files: null, migrate: false,
-                            expectedVersion: null, ct);
+                        foreach (var name in new[] { ".secret.key", "settings.jsonc", "settings.schema.json" })
+                        {
+                            var source = Path.Combine(currentPaths.DataDirectory, name);
+                            if (!File.Exists(source)) continue;
+                            BackupArchive.EnsureRegular(source);
+                            var target = Path.Combine(targetDataDir, name);
+                            File.Copy(source, target);
+                            if (name == ".secret.key" && !OperatingSystem.IsWindows())
+                            {
+                                File.SetUnixFileMode(target, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                            }
+                        }
                     }
                     if (File.Exists(currentPaths.SearchCacheDbPath))
                     {
@@ -618,19 +645,6 @@ public static class SettingsEndpoints
                     CopyDirectory(currentPaths.LogsDirectory, targetLayout.LogsDirectory);
                     CopyDirectory(currentPaths.SearchImageCacheDirectory,
                         Path.Combine(targetDataDir, Path.GetFileName(currentPaths.SearchImageCacheDirectory)));
-
-                    foreach (var name in new[] { ".secret.key", "settings.jsonc", "settings.schema.json" })
-                    {
-                        var source = Path.Combine(currentPaths.DataDirectory, name);
-                        if (!File.Exists(source)) continue;
-                        BackupArchive.EnsureRegular(source);
-                        var target = Path.Combine(targetDataDir, name);
-                        File.Copy(source, target);
-                        if (name == ".secret.key" && !OperatingSystem.IsWindows())
-                        {
-                            File.SetUnixFileMode(target, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-                        }
-                    }
                 }
 
                 var normalizedCustomPath = string.Equals(request.Mode, "custom", StringComparison.OrdinalIgnoreCase)
@@ -743,11 +757,9 @@ public static class SettingsEndpoints
             UpdateOfflineModeRequest request,
             [FromServices] AppDbContext db,
             [FromServices] ISourcePriorityService priorityService,
-            [FromServices] IMemoryCache cache,
             CancellationToken ct) =>
         {
             await AppSettingStore.SetAsync(db, AppSettingStore.OfflineModeKey, request.OfflineMode ? "true" : "false", ct);
-            cache.Set("settings:offline_mode", request.OfflineMode, TimeSpan.FromMinutes(10));
             priorityService.InvalidateCache();
             return Results.Ok(new UpdateOfflineModeRequest(request.OfflineMode));
         })

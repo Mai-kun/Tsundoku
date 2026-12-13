@@ -1,4 +1,3 @@
-using Dapper;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -53,7 +52,7 @@ public class CategoryFilteringTests : IClassFixture<CustomWebApplicationFactory>
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             await db.InsertMediaItemAsync(new Manga { Id = mangaId, Title = "Lowercase Manga", Author = "A" });
             await db.InsertMediaItemAsync(new Movie { Id = movieId, Title = "Canonical Movie" });
-            await db.Connection.ExecuteAsync(
+            await db.ExecuteFixtureSqlAsync(
                 $"UPDATE MediaItems SET MediaType = 'mAnGa' WHERE Id = '{Id(mangaId)}'");
         }
 
@@ -77,7 +76,7 @@ public class CategoryFilteringTests : IClassFixture<CustomWebApplicationFactory>
             await db.InsertMediaItemAsync(new Movie { Id = animeMovieId, Title = "Anime Movie", IsAnime = true });
             await db.InsertMediaItemAsync(new TvShow { Id = animeShowId, Title = "Anime Show", IsAnime = true });
             // Null flags must count as "not anime" instead of being filtered out.
-            await db.Connection.ExecuteAsync(
+            await db.ExecuteFixtureSqlAsync(
                 $"UPDATE MediaItems SET Movie_IsAnime = NULL, MediaType = 'movie' WHERE Id = '{Id(nonAnimeId)}'");
         }
 

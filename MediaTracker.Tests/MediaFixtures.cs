@@ -20,6 +20,14 @@ internal static class MediaFixtures
         }
     }
 
+    // Deliberate SQL mutations for legacy rows and fault injection only.
+    internal static async Task ExecuteFixtureSqlAsync(this AppDbContext db, string sql)
+    {
+        using var command = db.Connection.CreateCommand();
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync();
+    }
+
     internal static async Task SeedMediaAsync(this AppDbContext db, params MediaItem[] items)
     {
         foreach (var item in items)

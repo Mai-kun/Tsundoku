@@ -1,4 +1,3 @@
-using Dapper;
 using FluentAssertions;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Features.Media.Import.Parsers;
@@ -249,7 +248,7 @@ public class ParsersTests
             var id1 = Guid.NewGuid().ToString();
             var id2 = Guid.NewGuid().ToString();
             var id3 = Guid.NewGuid().ToString();
-            await db.Connection.ExecuteAsync($"""
+            await db.ExecuteFixtureSqlAsync($"""
                 INSERT INTO MediaItems (Id, Title, Status, SyncStatus, CreatedAt, UpdatedAt, MediaType, AutoRefreshIntervalDays, ImportSource, IsCustomEdited)
                 VALUES 
                   ('{id1}', 'Читаю', 1, 0, '2026-01-01', '2026-01-01', 'manga', 7, 'MangaLib', 0),
@@ -302,7 +301,7 @@ public class ParsersTests
 
             // A matching stamp must short-circuit the initializer: a manually dropped index stays
             // dropped on the next schema check instead of being recreated by the DDL batch.
-            await db.Connection.ExecuteAsync("DROP INDEX IX_MediaItems_Status;");
+            await db.ExecuteFixtureSqlAsync("DROP INDEX IX_MediaItems_Status;");
             await db.EnsureSchemaAsync();
 
             using (var checkCmd = db.Connection.CreateCommand())

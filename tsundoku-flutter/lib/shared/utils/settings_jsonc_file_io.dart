@@ -4,7 +4,9 @@ library;
 
 import 'dart:io';
 
+import 'jsonc.dart';
 import 'settings_jsonc_file_types.dart';
+import 'settings_publication_io.dart';
 export 'settings_jsonc_file_types.dart';
 
 bool get _isDesktop =>
@@ -28,13 +30,18 @@ class IoSettingsJsoncFileStore implements SettingsJsoncFileStore {
   @override
   final String? path;
 
+  // A custom server data directory can coincide with the UI directory.
+  // Never treat the server's settings.jsonc as a client-owned mirror.
+  Future<bool> _isServerDirectory(File file) =>
+      File('${file.parent.path}/.data.lock').exists();
+
   @override
   Future<String?> read() async {
     final filePath = path;
     if (filePath == null) return null;
     try {
       final file = File(filePath);
-      if (!await file.exists()) return null;
+      if (!await file.exists() || await _isServerDirectory(file)) return null;
       return await file.readAsString();
     } catch (_) {
       return null;
@@ -46,9 +53,10 @@ class IoSettingsJsoncFileStore implements SettingsJsoncFileStore {
     final filePath = path;
     if (filePath == null) return false;
     try {
+      if (parseJsonc(content) is! Map<String, dynamic>) return false;
       final file = File(filePath);
-      await file.parent.create(recursive: true);
-      await file.writeAsString(content, flush: true);
+      if (await _isServerDirectory(file)) return false;
+      await publishSettingsFile(file, content);
       return true;
     } catch (_) {
       return false;

@@ -340,6 +340,22 @@ class DefaultServerConnectionsStorage implements ServerConnectionsStorage {
 
   @override
   Future<void> save(ServerConnectionsData data) async {
+    final encoded = const JsonEncoder.withIndent('  ')
+        .convert(data.toJson(includeTokens: false));
+    final published = await writeConnectionsJsonFile(
+      encoded,
+      customPath: customFilePath,
+    );
+    try {
+      final prefs = await _prefs();
+      if (!await prefs.setString(kConnectionsPrefsKey, encoded)) {
+        throw StateError('Connection preferences could not be saved');
+      }
+    } catch (_) {
+      if (!published) rethrow;
+      // The desktop file is authoritative. Preferences are a fallback.
+    }
+
     final liveKeys = <String>{};
     for (final profile in data.profiles) {
       final key = _tokenKey(profile);
@@ -369,16 +385,6 @@ class DefaultServerConnectionsStorage implements ServerConnectionsStorage {
       } catch (_) {
         // The metadata can still be saved when the OS keyring is unavailable.
       }
-    }
-
-    final encoded = const JsonEncoder.withIndent('  ')
-        .convert(data.toJson(includeTokens: false));
-    await writeConnectionsJsonFile(encoded, customPath: customFilePath);
-    try {
-      final prefs = await _prefs();
-      await prefs.setString(kConnectionsPrefsKey, encoded);
-    } catch (_) {
-      // Ignore prefs errors in constrained environments.
     }
   }
 

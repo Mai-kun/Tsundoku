@@ -12,6 +12,7 @@ public sealed record QueuedJob(
 {
     public string? Kind { get; init; }
     public int? TotalItems { get; init; }
+    internal IReadOnlyList<Guid> SyncIds { get; init; } = [];
 }
 
 /// <summary>
@@ -28,6 +29,16 @@ public interface IJobManager
         Func<IServiceProvider, CancellationToken, IProgress<JobProgressDto>, Task> work,
         bool highPriority = false,
         string initialStep = "В очереди");
+
+    /// <summary>Associate the rows claimed for enrichment with the lifetime of the queued work.</summary>
+    Guid EnqueueMedia(
+        Guid? mediaId,
+        string title,
+        Func<IServiceProvider, CancellationToken, IProgress<JobProgressDto>, Task> work,
+        IReadOnlyList<Guid> syncIds,
+        bool highPriority = false,
+        string initialStep = "В очереди") =>
+        Enqueue(mediaId, title, work, highPriority, initialStep);
 
     /// <summary>Snapshot of the jobs the UI has to draw right now.</summary>
     IReadOnlyList<JobProgressDto> GetSnapshot();

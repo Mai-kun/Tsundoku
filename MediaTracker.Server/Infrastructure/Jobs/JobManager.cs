@@ -6,7 +6,9 @@ namespace MediaTracker.Server.Infrastructure.Jobs;
 
 /// <summary>One lock orders admission, cancellation, terminal state and subscriber publication.
 /// Never run a job body, cancellation callback or subscriber continuation under this lock.</summary>
-public sealed class JobManager(TimeProvider? timeProvider = null) : IJobManager
+public sealed class JobManager(
+    TimeProvider? timeProvider = null,
+    Action<IReadOnlyList<Guid>>? releaseSync = null) : IJobManager
 {
     private static readonly TimeSpan CompletedRetention = TimeSpan.FromSeconds(5);
     private const int SubscriberCapacity = 64;
@@ -33,8 +35,9 @@ public sealed class JobManager(TimeProvider? timeProvider = null) : IJobManager
         public Channel<bool> Wake { get; } = Channel.CreateBounded<bool>(1);
     }
 
-    private sealed class Run
+    private sealed class Run(IReadOnlyList<Guid> syncIds)
     {
+        public IReadOnlyList<Guid> SyncIds { get; } = syncIds;
         public CancellationTokenSource Source { get; } = new();
         public Task? Cancellation { get; set; }
     }
@@ -47,6 +50,31 @@ public sealed class JobManager(TimeProvider? timeProvider = null) : IJobManager
         string initialStep = "В очереди") =>
         Enqueue(new QueuedJob(Guid.NewGuid(), mediaId, title, _clock.GetUtcNow().UtcDateTime, work),
             highPriority, initialStep);
+
+    public Guid EnqueueMedia(
+        Guid? mediaId,
+        string title,
+        Func<IServiceProvider, CancellationToken, IProgress<JobProgressDto>, Task> work,
+        IReadOnlyList<Guid> syncIds,
+        bool highPriority = false,
+        string initialStep = "В очереди") =>
+        Enqueue(new QueuedJob(Guid.NewGuid(), mediaId, title, _clock.GetUtcNow().UtcDateTime, work)
+        {
+            SyncIds = syncIds,
+        }, highPriority, initialStep);
+
+    // Copy references to the remaining batches under the lock. Never walk potentially large
+    // import lists or touch SQLite while blocking admission and progress.
+    internal IReadOnlyList<Guid> Unclaimed(IReadOnlyList<Guid> ids)
+    {
+        IReadOnlyList<Guid>[] claims;
+        lock (_gate)
+        {
+            claims = [.. _running.Values.Select(run => run.SyncIds),
+                .. _high.Pending.Select(j => j.SyncIds), .. _normal.Pending.Select(j => j.SyncIds)];
+        }
+        return claims.Length == 0 ? ids : [.. ids.Except(claims.SelectMany(batch => batch))];
+    }
 
     public Guid EnqueueUnique(
         string kind, string title, int totalItems,
@@ -95,7 +123,7 @@ public sealed class JobManager(TimeProvider? timeProvider = null) : IJobManager
                 if (lane.Pending.First is { Value: var job })
                 {
                     lane.Pending.RemoveFirst();
-                    var run = new Run();
+                    var run = new Run(job.SyncIds);
                     _running.Add(job.JobId, run);
                     Publish(_jobs[job.JobId] with { Status = JobStatus.Running, CurrentStep = "Запуск" });
                     return (job, run.Source.Token);
@@ -118,6 +146,7 @@ public sealed class JobManager(TimeProvider? timeProvider = null) : IJobManager
 
     public bool CancelJob(Guid jobId)
     {
+        QueuedJob? cancelled;
         lock (_gate)
         {
             if (_running.TryGetValue(jobId, out var run))
@@ -127,28 +156,37 @@ public sealed class JobManager(TimeProvider? timeProvider = null) : IJobManager
                 return true;
             }
 
-            return CancelPending(_high, jobId) || CancelPending(_normal, jobId);
+            cancelled = CancelPending(_high, jobId) ?? CancelPending(_normal, jobId);
         }
+
+        if (cancelled is null) return false;
+        if (cancelled.SyncIds.Count > 0) releaseSync?.Invoke(Unclaimed(cancelled.SyncIds));
+        return true;
     }
 
-    private bool CancelPending(Lane lane, Guid id)
+    private QueuedJob? CancelPending(Lane lane, Guid id)
     {
         var job = lane.Pending.FirstOrDefault(item => item.JobId == id);
-        if (job is null) return false;
+        if (job is null) return null;
         lane.Pending.Remove(job);
         Publish(_jobs[id] with { Status = JobStatus.Cancelled, CurrentStep = "Отменено" });
-        return true;
+        return job;
     }
 
     internal void Stop()
     {
+        List<IReadOnlyList<Guid>> cancelled = [];
         lock (_gate)
         {
             if (_stopping) return;
             _stopping = true;
             foreach (var lane in new[] { _high, _normal })
             {
-                while (lane.Pending.First is { Value: var job }) CancelPending(lane, job.JobId);
+                while (lane.Pending.First is { Value: var job })
+                {
+                    CancelPending(lane, job.JobId);
+                    if (job.SyncIds.Count > 0) cancelled.Add(job.SyncIds);
+                }
                 lane.Wake.Writer.TryWrite(true);
             }
 
@@ -160,6 +198,7 @@ public sealed class JobManager(TimeProvider? timeProvider = null) : IJobManager
                 Publish(active with { Status = JobStatus.Cancelled, CurrentStep = "Отменено" });
             foreach (var subscriber in _subscribers) subscriber.Changed.Writer.TryComplete();
         }
+        foreach (var ids in cancelled) releaseSync?.Invoke(Unclaimed(ids));
     }
 
     internal void Checkpoint(Guid id, JobProgressDto progress)
@@ -203,6 +242,8 @@ public sealed class JobManager(TimeProvider? timeProvider = null) : IJobManager
 
         using (run.Source)
         {
+            if (run.SyncIds.Count > 0 && (failure is not null || run.Cancellation is not null))
+                releaseSync?.Invoke(Unclaimed(run.SyncIds));
             if (run.Cancellation is not null) await run.Cancellation.ConfigureAwait(false);
         }
     }

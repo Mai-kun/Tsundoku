@@ -143,12 +143,19 @@ internal static class SocialLibDumps
         writer.WriteString("type", item.Type);
         writer.WriteNumber("site_id", item.ExternalSource switch
         {
-            "AnimeLib" => 5, "HentaiLib" => 4, "RanobeLib" => 3, "SlashLib" => 2, _ => 1,
+            "AnimeLib" => 5,
+            "HentaiLib" => 4,
+            "RanobeLib" => 3,
+            "SlashLib" => 2,
+            _ => 1,
         });
         writer.WriteNumber("status_id", item.Status switch
         {
-            MediaStatus.InProgress => 1, MediaStatus.Dropped => 3,
-            MediaStatus.Completed => 4, MediaStatus.OnHold => 6, _ => 2,
+            MediaStatus.InProgress => 1,
+            MediaStatus.Dropped => 3,
+            MediaStatus.Completed => 4,
+            MediaStatus.OnHold => 6,
+            _ => 2,
         });
         writer.WriteString("folder_name", item.FolderName ?? item.SourceListName);
         if (item.IsCustomFolder is { } custom) writer.WriteBoolean("is_custom_folder", custom);

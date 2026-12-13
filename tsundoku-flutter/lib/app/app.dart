@@ -509,12 +509,17 @@ class _AppRouterState extends ConsumerState<_AppRouter>
     openFranchise(id);
   }
 
-  void _rememberFranchiseTab(String tab) {
-    if (_activeView != AppViews.franchise) return;
-    final history = ref.read(navigationHistoryProvider.notifier);
+  void _rememberDetailTab(AppView view, String id, String tab) {
     final current = ref.read(navigationHistoryProvider).current;
+    if (current.view != view ||
+        current.mediaId != id ||
+        current.detailTab == tab) {
+      return;
+    }
     _detailTabRequest = tab;
-    history.replaceCurrent(current.copyWith(detailTab: tab));
+    ref
+        .read(navigationHistoryProvider.notifier)
+        .replaceCurrent(current.copyWith(detailTab: tab));
   }
 
   void _closeUngroupedFranchise() {
@@ -1151,23 +1156,24 @@ class _AppRouterState extends ConsumerState<_AppRouter>
   }
 
   Widget? _buildTransientView(AppView rendered) {
-    if (rendered == AppViews.franchise && _selectedMediaId != null) {
+    final id = _selectedMediaId;
+    if (rendered == AppViews.franchise && id != null) {
       return FranchiseGroupDetailView(
-        key: ValueKey('franchise-$_selectedMediaId'),
-        franchiseId: _selectedMediaId!,
+        key: ValueKey('franchise-$id'),
+        franchiseId: id,
         refreshKey: _mediaRevision,
         initialTab: _detailTabRequest,
-        onTabChanged: _rememberFranchiseTab,
+        onTabChanged: (tab) => _rememberDetailTab(rendered, id, tab),
         onOpenMember: openDetailById,
         onBack: _closeDetail,
         onUngrouped: _closeUngroupedFranchise,
         onLibraryChanged: _franchiseChanged,
       );
     }
-    if (rendered == AppViews.detail && _selectedMediaId != null) {
+    if (rendered == AppViews.detail && id != null) {
       return MediaDetailView(
-        key: ValueKey('detail-$_selectedMediaId'),
-        mediaId: _selectedMediaId!,
+        key: ValueKey('detail-$id'),
+        mediaId: id,
         // History entries can retain cover flags from before a preference write.
         initialItem: ref.read(mediaPresentationRevisionProvider) == 0
             ? _selectedMediaItem
@@ -1183,15 +1189,12 @@ class _AppRouterState extends ConsumerState<_AppRouter>
         onGroupCreated: _openNewFranchise,
         onSearch: openSearch,
         onOpenLists: () => navigate(AppViews.lists),
-        initialSubTab: _detailTabRequest == 'episodes'
-            ? SubTab.episodes
-            : _detailTabRequest == 'gallery'
-            ? SubTab.gallery
-            : _detailTabRequest == 'related'
-            ? SubTab.related
-            : _detailTabRequest == 'recommendations'
-            ? SubTab.recommendations
-            : SubTab.overview,
+        initialSubTab:
+            SubTab.values
+                .where((tab) => tab.wire == _detailTabRequest)
+                .firstOrNull ??
+            SubTab.overview,
+        onTabChanged: (tab) => _rememberDetailTab(rendered, id, tab.wire),
       );
     }
     if (rendered == AppViews.seasons && _selectedMediaId != null) {

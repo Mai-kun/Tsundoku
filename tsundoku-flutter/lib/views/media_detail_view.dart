@@ -495,6 +495,7 @@ class MediaDetailView extends ConsumerStatefulWidget {
   final void Function(Object? context) onSearch;
   final VoidCallback onOpenLists;
   final SubTab initialSubTab;
+  final ValueChanged<SubTab>? onTabChanged;
 
   const MediaDetailView({
     super.key,
@@ -512,6 +513,7 @@ class MediaDetailView extends ConsumerStatefulWidget {
     required this.onSearch,
     required this.onOpenLists,
     this.initialSubTab = SubTab.overview,
+    this.onTabChanged,
   });
 
   @override
@@ -3605,6 +3607,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       _tabDirection = to >= from ? 1 : -1;
       _activeSubTab = tab;
     });
+    widget.onTabChanged?.call(tab);
     if (tab == SubTab.related) {
       unawaited(_maybeAutoLoadRelated());
     }

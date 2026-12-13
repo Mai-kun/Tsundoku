@@ -38,6 +38,8 @@ import 'package:tsundoku_flutter/widgets/layout/header.dart';
 import 'package:tsundoku_flutter/widgets/layout/sidebar.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_header.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_sidebar.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/detail_tabs.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/detail_types.dart';
 
 class _StubAdapter implements HttpClientAdapter {
   @override
@@ -510,6 +512,30 @@ void main() {
         await tester.pumpAndSettle();
       }
 
+      void expectMedia(String id, SubTab tab) {
+        expect(
+          tester.widget<MediaDetailView>(find.byType(MediaDetailView)).mediaId,
+          id,
+        );
+        expect(tester.widget<DetailTabs>(find.byType(DetailTabs)).active, tab);
+      }
+
+      await tester.tap(find.text('Связанное'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Cradle Two'));
+      await tester.tap(find.text('Cradle Two'));
+      await tester.pumpAndSettle();
+      expectMedia(_FranchiseFlowAdapter.siblingId, SubTab.overview);
+      await mouse(kBackMouseButton);
+      expectMedia(_FranchiseFlowAdapter.childId, SubTab.related);
+
+      // Changing the active tab replaces this entry without losing Forward.
+      await tester.tap(find.text('Обзор'));
+      await tester.pumpAndSettle();
+      await altArrow(LogicalKeyboardKey.arrowRight);
+      expectMedia(_FranchiseFlowAdapter.siblingId, SubTab.overview);
+      await altArrow(LogicalKeyboardKey.arrowLeft);
+      expectMedia(_FranchiseFlowAdapter.childId, SubTab.overview);
       await altArrow(LogicalKeyboardKey.arrowLeft);
       await settleGroup('related');
       expect(find.text('Cradle One'), findsOneWidget);
@@ -1287,6 +1313,13 @@ class _FranchiseFlowAdapter extends _StubAdapter {
     'franchiseId': groupId,
     'franchiseTitle': 'Cradle cycle',
   };
+  static const siblingId = '447abe46-ad85-40ad-995d-30834ed56190';
+  static final sibling = {
+    ...child,
+    'id': siblingId,
+    'title': 'Cradle Two',
+    'status': 0,
+  };
   String mode = 'GroupAsOne';
 
   @override
@@ -1333,18 +1366,17 @@ class _FranchiseFlowAdapter extends _StubAdapter {
             'completionStatus': 1,
           },
           'progress': {'completedMembers': 1, 'totalMembers': 2},
-          'members': [
-            child,
-            {
-              ...child,
-              'id': '447abe46-ad85-40ad-995d-30834ed56190',
-              'title': 'Cradle Two',
-              'status': 0,
-            },
-          ],
+          'members': [child, sibling],
         });
       case '/api/media/$childId':
-        return json(child);
+        return json({
+          ...child,
+          'relatedMediaJson': jsonEncode([
+            {...sibling, 'localItem': sibling},
+          ]),
+        });
+      case '/api/media/$siblingId':
+        return json(sibling);
     }
     return super.fetch(options, requestStream, cancelFuture);
   }

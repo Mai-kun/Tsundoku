@@ -7,6 +7,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kDebugMode;
 
+import '../utils/settings_publication_io.dart';
+
 bool get _isDesktop =>
     Platform.isWindows || Platform.isLinux || Platform.isMacOS;
 
@@ -40,11 +42,18 @@ Future<bool> writeConnectionsJsonFile(
   final path = customPath ?? _defaultConnectionsFilePath();
   if (path == null) return false;
   try {
-    final file = File(path);
-    await file.parent.create(recursive: true);
-    await file.writeAsString(content);
+    if (jsonDecode(content) is! Map<String, dynamic>) return false;
+    await publishSettingsFile(File(path), content);
     return true;
-  } catch (_) {
+  } on FormatException {
+    return false;
+  } on FileSystemException {
+    // An existing desktop file wins on every load. Writing just preferences
+    // would mask a failed update and resurrect stale metadata on restart.
+    if (await FileSystemEntity.type(path, followLinks: false) !=
+        FileSystemEntityType.notFound) {
+      rethrow;
+    }
     return false;
   }
 }

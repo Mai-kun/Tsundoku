@@ -73,8 +73,11 @@ class _CloseAppModalState extends ConsumerState<CloseAppModal> {
             ? OnCloseActionPref.exit
             : OnCloseActionPref.tray;
         final settings = ref.read(uiSettingsProvider.notifier);
-        await settings.setOnCloseAction(pref);
-        if (widget.appExit != null) await settings.flushUnifiedSync();
+        final saved = await settings.confirmCloseAction(
+          pref,
+          localServer: widget.appExit != null,
+        );
+        if (!mounted || !saved) return;
       }
       if (_choice == _CloseChoice.exit) {
         await widget.appExit?.exitApp(

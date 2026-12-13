@@ -187,15 +187,20 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     if (_fileOperation != null) return;
     setState(() => _fileOperation = _FileOperation.exportConfig);
     final settings = ref.read(uiSettingsProvider.notifier);
+    final epoch = ref.read(serverSessionEpochProvider);
     try {
+      await settings.flushUnifiedSync();
+      if (!mounted || epoch != ref.read(serverSessionEpochProvider)) return;
       // Prefer the server's annotated settings file and fall back to a local snapshot when offline.
       final raw =
           await ref.read(apiClientProvider).getUnifiedSettingsRaw() ??
           UiSettingsController.composeLocalJsonc(settings.unifiedSnapshot());
+      if (!mounted || epoch != ref.read(serverSessionEpochProvider)) return;
       final bytes = Uint8List.fromList(utf8.encode(raw));
       await platformService.saveFile(
         suggestedName: 'settings.jsonc',
         bytes: bytes,
+        atomic: true,
       );
     } catch (e) {
       _toast(
@@ -210,21 +215,26 @@ class _BackupTabState extends ConsumerState<BackupTab> {
 
   Future<void> _handleImportConfig(Translations t) async {
     if (_fileOperation != null) return;
+    final epoch = ref.read(serverSessionEpochProvider);
     setState(() => _fileOperation = _FileOperation.pickConfig);
     try {
       final picked = await platformService.pickFile();
-      if (picked == null || !mounted) return;
+      if (picked == null ||
+          !mounted ||
+          epoch != ref.read(serverSessionEpochProvider)) {
+        return;
+      }
 
       setState(() => _fileOperation = _FileOperation.importConfig);
       final raw = utf8.decode(picked.bytes, allowMalformed: true);
       final error = await ref
           .read(uiSettingsProvider.notifier)
           .applyImportedJsonc(raw);
-      if (!mounted) return;
+      if (!mounted || epoch != ref.read(serverSessionEpochProvider)) return;
       if (error != null) {
         _toast(
           title: t.settingsModal.backup.transferTitle,
-          description: t.settingsModal.backup.transferImportInvalid,
+          description: error,
           type: ToastType.error,
         );
         return;

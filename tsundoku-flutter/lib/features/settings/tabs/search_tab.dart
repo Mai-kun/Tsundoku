@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../shared/api/api.dart';
 import '../../../shared/api/navigation_categories.dart';
 import '../../../shared/api/offline_mode.dart';
+import '../../../shared/api/server_session.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/dtos.dart';
@@ -18,6 +19,7 @@ import '../../../shared/ui/badge.dart';
 import '../../../shared/ui/popover_menu.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
+import '../../../shared/utils/ui_settings.dart';
 import '../settings_layout.dart';
 import 'search_aliases_section.dart';
 
@@ -374,13 +376,14 @@ class _SearchTabState extends ConsumerState<SearchTab> {
   // ── Source Priority ─────────────────────────────────────────────────────────
 
   Future<void> _loadPriority() async {
+    final epoch = ref.read(serverSessionEpochProvider);
     setState(() {
       _priorityLoading = true;
       _priorityError = null;
     });
     try {
       final res = await ref.read(apiClientProvider).getSourcePriority();
-      if (mounted) {
+      if (mounted && epoch == ref.read(serverSessionEpochProvider)) {
         setState(() {
           _sourcePriority = res.isNotEmpty ? res : _defaultPriority;
         });
@@ -391,13 +394,13 @@ class _SearchTabState extends ConsumerState<SearchTab> {
         }
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && epoch == ref.read(serverSessionEpochProvider)) {
         setState(
           () => _priorityError = errorMessage(e, ref.read(i18nProvider)),
         );
       }
     } finally {
-      if (mounted) {
+      if (mounted && epoch == ref.read(serverSessionEpochProvider)) {
         setState(() => _priorityLoading = false);
       }
     }
@@ -452,6 +455,8 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     List<String> nextProviders,
     Translations t,
   ) async {
+    final epoch = ref.read(serverSessionEpochProvider);
+    bool current() => mounted && epoch == ref.read(serverSessionEpochProvider);
     final previous = _sourcePriority;
     final next = {...previous, mediaType: nextProviders};
 
@@ -461,22 +466,35 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     });
 
     try {
-      final saved = await ref.read(apiClientProvider).saveSourcePriority(next);
-      if (mounted) setState(() => _sourcePriority = saved);
+      final saved = await ref
+          .read(uiSettingsProvider.notifier)
+          .saveSourcePriority(mediaType, nextProviders);
+      if (!current()) return;
+      if (saved == null) {
+        setState(() => _sourcePriority = previous);
+        _toast(
+          title: t.toast.actionFailed,
+          description: t.toast.descRetry,
+          type: ToastType.error,
+        );
+        return;
+      }
+      setState(() => _sourcePriority = {...previous, mediaType: saved});
       _toast(
         title: t.settingsModal.search.saved,
         description: t.toast.descSaved,
         type: ToastType.success,
       );
     } catch (e) {
-      if (mounted) setState(() => _sourcePriority = previous);
+      if (!current()) return;
+      setState(() => _sourcePriority = previous);
       _toast(
         title: t.toast.actionFailed,
         description: errorMessage(e, t.locale),
         type: ToastType.error,
       );
     } finally {
-      if (mounted) {
+      if (current()) {
         setState(() => _prioritySaving = false);
       }
     }

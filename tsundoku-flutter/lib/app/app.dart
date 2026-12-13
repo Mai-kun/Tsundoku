@@ -222,7 +222,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
       unawaited(handleExitClick(forcePrompt: false));
     });
     _removeWindowsUpdateCloseListener = watchWindowsUpdateCloseRequest(
-      flush: flushPendingProgressWrites,
+      flush: _flushBeforeExit,
       close: platformService.closeWindow,
     );
     // Restore window geometry and debounce saves from window changes.
@@ -272,7 +272,9 @@ class _AppRouterState extends ConsumerState<_AppRouter>
 
   Future<void> _restoreStartupView() async {
     await Future.wait([
-      ref.read(uiSettingsProvider.notifier).loadPersisted(),
+      ref
+          .read(uiSettingsProvider.notifier)
+          .loadPersisted(localServer: _hasLocalServer),
       ref
           .read(navigationCategoriesProvider.notifier)
           .loadNavigationCategories(),
@@ -733,9 +735,14 @@ class _AppRouterState extends ConsumerState<_AppRouter>
   // Exit flow.
   // ------------------------------------------------------------------
 
+  Future<void> _flushBeforeExit() => Future.wait([
+    flushPendingProgressWrites(),
+    ref.read(uiSettingsProvider.notifier).flushForExit(),
+  ]);
+
   Future<void> handleExitClick({bool forcePrompt = false}) async {
     if (!_hasLocalServer) {
-      await flushPendingProgressWrites();
+      await _flushBeforeExit();
       if (!isCurrentServerData) return;
       if (kIsWeb) {
         await ref.read(serverConnectionsProvider.notifier).openServerSelector();
@@ -763,7 +770,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
       });
       return;
     }
-    await flushPendingProgressWrites();
+    await _flushBeforeExit();
     if (!isCurrentServerData) return;
     if (action == OnCloseActionPref.exit) {
       await _appExit.exitApp(
@@ -1328,7 +1335,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
                       );
                     },
                     appExit: _appExit,
-                    beforeExit: flushPendingProgressWrites,
+                    beforeExit: _flushBeforeExit,
                   ),
                 if (_isCreateOpen)
                   CreateModal(

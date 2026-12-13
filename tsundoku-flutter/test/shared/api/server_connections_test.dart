@@ -154,8 +154,11 @@ void main() {
     });
 
     test('falls back to SharedPreferences when connections.json path is unreadable', () async {
-      final storage = const DefaultServerConnectionsStorage(
-        customFilePath: '/nonexistent_dir_read_only/sub/connections.json',
+      final temp = await Directory.systemTemp.createTemp('tsundoku-fallback-');
+      addTearDown(() => temp.delete(recursive: true));
+      final blocked = await File('${temp.path}/blocked').create();
+      final storage = DefaultServerConnectionsStorage(
+        customFilePath: '${blocked.path}/connections.json',
       );
       const data = ServerConnectionsData(
         activeProfileId: 'p1',

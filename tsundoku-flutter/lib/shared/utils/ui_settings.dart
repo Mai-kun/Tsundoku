@@ -1588,7 +1588,7 @@ class UiSettingsController extends Notifier<UiSettingsState> {
 
   /// Wait for device saves before draining patches because a confirmed language
   /// choice can enqueue a patch. A rejected edit requires explicit user retry.
-  Future<void> flushForExit() async {
+  Future<void> flushPendingWrites() async {
     final session = _unifiedSession;
     final locale = ref.read(app_i18n.i18nProvider.notifier);
     if (_deviceWrite case final pending?) await pending;

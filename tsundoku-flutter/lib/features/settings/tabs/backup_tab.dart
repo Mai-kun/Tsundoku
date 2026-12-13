@@ -76,8 +76,12 @@ class _BackupTabState extends ConsumerState<BackupTab> {
   Future<void> _handleExportBackup(Translations t) async {
     if (_fileOperation != null || _isResetInProgress) return;
     setState(() => _fileOperation = _FileOperation.backup);
+    final epoch = ref.read(serverSessionEpochProvider);
     try {
+      await ref.read(uiSettingsProvider.notifier).flushPendingWrites();
+      if (!mounted || epoch != ref.read(serverSessionEpochProvider)) return;
       final bytes = await ref.read(apiClientProvider).exportBackup();
+      if (!mounted || epoch != ref.read(serverSessionEpochProvider)) return;
       final filename =
           'tsundoku-backup-${_formatTimestamp(DateTime.now())}.zip';
       await platformService.saveFile(
@@ -189,7 +193,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     final settings = ref.read(uiSettingsProvider.notifier);
     final epoch = ref.read(serverSessionEpochProvider);
     try {
-      await settings.flushUnifiedSync();
+      await settings.flushPendingWrites();
       if (!mounted || epoch != ref.read(serverSessionEpochProvider)) return;
       // Prefer the server's annotated settings file and fall back to a local snapshot when offline.
       final raw =

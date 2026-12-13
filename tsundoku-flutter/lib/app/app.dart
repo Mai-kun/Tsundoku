@@ -737,7 +737,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
 
   Future<void> _flushBeforeExit() => Future.wait([
     flushPendingProgressWrites(),
-    ref.read(uiSettingsProvider.notifier).flushForExit(),
+    ref.read(uiSettingsProvider.notifier).flushPendingWrites(),
   ]);
 
   Future<void> handleExitClick({bool forcePrompt = false}) async {

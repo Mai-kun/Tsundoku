@@ -169,7 +169,7 @@ void main() {
     final write = ctrl.setLastView('history');
     await prefs.first.future;
     var exited = false;
-    final exiting = ctrl.flushForExit().then((_) => exited = true);
+    final exiting = ctrl.flushPendingWrites().then((_) => exited = true);
     await Future<void>.value();
     expect(exited, isFalse);
     barrier.complete(true);
@@ -177,7 +177,7 @@ void main() {
     expect(prefs.committed['tsundoku_last_view'], '"history"');
     prefs.barrier = Completer<bool>()..complete(false);
     await container.read(i18nProvider.notifier).setLocale(Locale.en);
-    await ctrl.flushForExit();
+    await ctrl.flushPendingWrites();
     expect(container.read(i18nProvider), Locale.ru);
     expect(container.read(toastStoreProvider).single.type, ToastType.error);
     expect(api.patches, isEmpty);
@@ -203,7 +203,7 @@ void main() {
     await ctrl.flushUnifiedSync();
     first.complete(true);
     await selection;
-    await ctrl.flushForExit();
+    await ctrl.flushPendingWrites();
     expect(api.patches.last, {
       'appearance': {'language': 'en'},
     });
@@ -214,7 +214,7 @@ void main() {
     activate(container, 'other');
     second.complete(true);
     await later;
-    await ctrl.flushForExit();
+    await ctrl.flushPendingWrites();
     expect(api.patches, hasLength(2));
   });
 

@@ -9,6 +9,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/features/settings/tabs/backup_tab.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
+import 'package:tsundoku_flutter/shared/utils/ui_settings.dart'
+    show uiSettingsProvider;
 import 'package:tsundoku_flutter/shared/utils/window_geometry.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
@@ -89,6 +91,7 @@ class _CapturingAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
   final counts = {'game': 3, 'book': 1};
   int countsStatus = 200;
+  Completer<ResponseBody>? patch;
 
   @override
   Future<ResponseBody> fetch(
@@ -98,6 +101,7 @@ class _CapturingAdapter implements HttpClientAdapter {
   ) async {
     requests.add(options);
     final path = options.path;
+    if (options.method == 'PATCH' && patch != null) return patch!.future;
 
     if (path.contains('/api/settings/backup/export')) {
       final bytes = utf8.encode('dummy-zip-bytes');
@@ -192,7 +196,8 @@ Widget _buildSubject({
   bool embedded = false,
   double textScale = 1,
 }) {
-  final dio = Dio()..httpClientAdapter = adapter ?? _CapturingAdapter();
+  final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:5000'))
+    ..httpClientAdapter = adapter ?? _CapturingAdapter();
   return ProviderScope(
     overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
     child: MaterialApp(
@@ -332,6 +337,39 @@ void main() {
     expect(csvBtn.variant, ButtonVariant.secondary);
     expect(restoreBtn.variant, ButtonVariant.secondary);
     expect(resetBtn.variant, ButtonVariant.danger);
+  });
+
+  testWidgets('backup awaits edits without replaying a rejected patch', (
+    tester,
+  ) async {
+    final adapter = _CapturingAdapter()..patch = Completer<ResponseBody>();
+    await tester.binding.setSurfaceSize(const Size(1440, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_buildSubject(adapter: adapter));
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(BackupTab)),
+      listen: false,
+    );
+    final settings = container.read(uiSettingsProvider.notifier);
+    settings.setQuotesNotesRatio(0.7);
+    final download = find.text('Скачать резервную копию');
+    await tester.tap(download);
+    // Drain Dio's zero-delay dispatch while the response barrier holds the spinner open.
+    await tester.pump(Duration.zero);
+    expect(adapter.requests.where((r) => r.method == 'PATCH'), hasLength(1));
+    expect(fakePlatform.savedFiles, isEmpty);
+    expect(
+      adapter.requests.any((r) => r.path.endsWith('/backup/export')),
+      isFalse,
+    );
+    adapter.patch!.complete(ResponseBody.fromString('{}', 400));
+    await tester.pumpAndSettle();
+    expect(fakePlatform.savedFiles, hasLength(1));
+    await tester.tap(download);
+    await tester.pumpAndSettle();
+    expect(fakePlatform.savedFiles, hasLength(2));
+    expect(adapter.requests.where((r) => r.method == 'PATCH'), hasLength(1));
   });
 
   testWidgets(

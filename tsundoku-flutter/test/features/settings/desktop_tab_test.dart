@@ -14,6 +14,7 @@ import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/ui/confirm_dialog.dart';
+import 'package:tsundoku_flutter/shared/ui/toast.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 
 class _FakePlatformService implements PlatformService {
@@ -66,6 +67,7 @@ class _FakePlatformService implements PlatformService {
 
 class _CapturingAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
+  Completer<bool>? closeSave;
   Map<String, dynamic> appSettingsResponse = {
     'launchMode': 'app_window',
     'closeAction': 'minimize_to_tray',
@@ -80,6 +82,16 @@ class _CapturingAdapter implements HttpClientAdapter {
     requests.add(options);
     final path = options.path;
 
+    if (path == '/api/settings/unified' && options.method == 'PATCH') {
+      final accepted = await closeSave?.future ?? true;
+      return ResponseBody.fromString(
+        jsonEncode(options.data),
+        accepted ? 200 : 400,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
+    }
     if (path.contains('/api/settings/app')) {
       if (options.method == 'PUT') {
         final body = options.data is Map
@@ -220,6 +232,75 @@ void main() {
       isFalse,
     );
   });
+
+  testWidgets(
+    'local close changes wait for one narrow patch and roll back on rejection',
+    (tester) async {
+      final adapter = _CapturingAdapter()..closeSave = Completer<bool>();
+      final ctrl = ServerConnectionsController(
+        storage: _MemoryConnectionsStorage(null),
+        pinger: (_, {apiToken}) async =>
+            const ServerPingResult(ServerPingStatus.online),
+      );
+      final container = ProviderContainer.test(
+        overrides: [
+          apiClientProvider.overrideWithValue(
+            TsundokuApi(
+              Dio(BaseOptions(baseUrl: 'http://127.0.0.1:5000'))
+                ..httpClientAdapter = adapter,
+            ),
+          ),
+          serverConnectionsProvider.overrideWith(() => ctrl),
+        ],
+      );
+      await container
+          .read(serverConnectionsProvider.notifier)
+          .resolveStartup(cliUrl: 'http://127.0.0.1:5000');
+      await tester.binding.setSurfaceSize(const Size(1440, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+            home: const Scaffold(body: DesktopTab()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Полный выход'));
+      await tester.pumpAndSettle();
+      expect(container.read(serverConnectionsProvider).isLocalServer, isTrue);
+      expect(container.read(toastStoreProvider), isEmpty);
+      expect(adapter.requests.single.method, 'PATCH');
+      expect(adapter.requests.single.data, {
+        'window': {'closeBehavior': 'exit'},
+      });
+      adapter.closeSave!.complete(false);
+      await tester.pumpAndSettle();
+      expect(
+        container.read(uiSettingsProvider).onCloseAction,
+        OnCloseActionPref.ask,
+      );
+      expect(container.read(toastStoreProvider).single.type, ToastType.error);
+      expect(adapter.requests, hasLength(1));
+      expect(
+        (await SharedPreferences.getInstance()).containsKey(
+          'tsundoku_on_close_action',
+        ),
+        isFalse,
+      );
+      adapter.closeSave = null;
+      await tester.tap(find.text('Полный выход'));
+      await tester.pumpAndSettle();
+      expect(
+        container.read(uiSettingsProvider).onCloseAction,
+        OnCloseActionPref.exit,
+      );
+      expect(container.read(toastStoreProvider).last.type, ToastType.success);
+      expect(adapter.requests.map((req) => req.method), ['PATCH', 'PATCH']);
+    },
+  );
 
   testWidgets('reselecting the current close behavior skips persistence', (
     tester,

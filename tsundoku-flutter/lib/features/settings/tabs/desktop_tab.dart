@@ -101,33 +101,13 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
     final t = ref.read(tProvider);
     final isLocalServer = ref.read(serverConnectionsProvider).isLocalServer;
     final settings = ref.read(uiSettingsProvider.notifier);
-    final api = isLocalServer ? ref.read(apiClientProvider) : null;
+    final epoch = ref.read(serverSessionEpochProvider);
     try {
-      await settings.setOnCloseAction(pref, syncToServer: isLocalServer);
-
-      // Best-effort sync to server so tray/window-exit backend behavior stays aligned.
-      final backendAction = pref == OnCloseActionPref.exit
-          ? AppCloseAction.exitAll
-          : AppCloseAction.minimizeToTray;
-      if (api != null) {
-        unawaited(
-          api
-              .saveAppSettings(
-                AppSettings(
-                  launchMode: AppLaunchMode.appWindow,
-                  closeAction: backendAction,
-                ),
-              )
-              .catchError(
-                (Object _) => AppSettings(
-                  launchMode: AppLaunchMode.appWindow,
-                  closeAction: backendAction,
-                ),
-              ),
-        );
-      }
-
-      if (mounted) {
+      final saved = await settings.confirmCloseAction(
+        pref,
+        localServer: isLocalServer,
+      );
+      if (saved && mounted && epoch == ref.read(serverSessionEpochProvider)) {
         _toast(
           title: t.settingsModal.closeBehavior.savedToast,
           description: t.toast.descSaved,
@@ -135,12 +115,9 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
         );
       }
     } catch (error) {
-      try {
-        await settings.setOnCloseAction(previous, syncToServer: isLocalServer);
-      } catch (_) {
-        // The controller applies the rollback to in-memory state before I/O.
+      if (mounted && epoch == ref.read(serverSessionEpochProvider)) {
+        _showError(error, t);
       }
-      if (mounted) _showError(error, t);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -511,8 +488,11 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
     if (_exiting || _serverBusy) return;
     final isLocalServer = ref.read(serverConnectionsProvider).isLocalServer;
     final t = ref.read(tProvider);
+    final epoch = ref.read(serverSessionEpochProvider);
     setState(() => _exiting = true);
     try {
+      await ref.read(uiSettingsProvider.notifier).flushUnifiedSync();
+      if (!mounted || epoch != ref.read(serverSessionEpochProvider)) return;
       if (isLocalServer) {
         try {
           await ref.read(apiClientProvider).shutdownApp();

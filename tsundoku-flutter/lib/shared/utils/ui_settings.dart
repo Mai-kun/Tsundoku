@@ -728,6 +728,23 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     await prefs.setString('stats_scope', scope);
   }
 
+  /// Local tray behaviour is projected by the server from window.closeBehavior.
+  /// A remote server must never receive this device's close preference.
+  Future<bool> confirmCloseAction(
+    OnCloseActionPref value, {
+    required bool localServer,
+  }) async {
+    final session = _unifiedSession;
+    if (!localServer) {
+      await setOnCloseAction(value, syncToServer: false);
+      return _current(session) && state.onCloseAction == value;
+    }
+    state = state.copyWith(onCloseAction: value);
+    _writeUnifiedWindow(closeBehavior: value.wire);
+    await flushUnifiedSync();
+    return _current(session) && _readCloseBehavior(_unified) == value.wire;
+  }
+
   Future<void> setOnCloseAction(
     OnCloseActionPref value, {
     bool syncToServer = true,

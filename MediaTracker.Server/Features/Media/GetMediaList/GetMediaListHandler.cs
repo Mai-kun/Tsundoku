@@ -290,7 +290,7 @@ public sealed class GetMediaListHandler(
                 return (query.Type, null, null);
             }
 
-            var exclude = ActiveForParent(query.Type);
+            var exclude = ActiveForParent(query.Type.Trim());
             return (query.Type, null, exclude.Count > 0 ? exclude : null);
         }
 

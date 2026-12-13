@@ -514,18 +514,9 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         var effectiveLimit = limit is > 0 ? Math.Min(limit.Value, 2000) : 500;
         var effectiveOffset = offset ?? 0;
 
-        // "anime" is not a stored MediaType: rows are TvShow/Movie carrying an IsAnime flag, so
-        // the alias must translate into the flag filter — matching MediaType = 'anime' would
-        // silently return 0 rows.
-        if (string.Equals(mediaType, "anime", StringComparison.OrdinalIgnoreCase))
-        {
-            mediaType = null;
-            isAnime = true;
-        }
-
         var conn = await OpenConnectionAsync(ct);
 
-        var cmd = conn.CreateCommand();
+        using var cmd = conn.CreateCommand();
         var includeSearchTitles = includeSearchFields || !string.IsNullOrWhiteSpace(search);
         var selectCols = includeDetailBlobs ? "m.*" : ListMediaItemColumns
             + (includeSearchTitles ? ", m.AltTitles" : "")
@@ -533,95 +524,8 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             + (includeSearchFields && !includeDetailBlobs ? ", substr(m.Description, 1, 420) AS Description" : "");
         var sb = new System.Text.StringBuilder($"""
             SELECT {selectCols}, COALESCE(f.CustomTitle, f.Name) as FranchiseName, f.Description as FranchiseDescription, COALESCE(f.CustomCoverUrl, f.CoverUrl) as FranchiseCoverUrl
-            FROM MediaItems m
-            LEFT JOIN Franchises f ON m.FranchiseId = f.Id AND f.IsUserConfirmed = 1
-            WHERE 1=1
             """);
-        var paramIndex = 0;
-
-        if (!string.IsNullOrEmpty(mediaType))
-        {
-            var canonicalType = mediaType.Trim().ToLowerInvariant() switch
-            {
-                "movie" => SqliteSchemaInitializer.MediaTypes.Movie,
-                "tvshow" => SqliteSchemaInitializer.MediaTypes.TvShow,
-                "game" => SqliteSchemaInitializer.MediaTypes.Game,
-                "book" => SqliteSchemaInitializer.MediaTypes.Book,
-                "manga" => SqliteSchemaInitializer.MediaTypes.Manga,
-                _ => null,
-            };
-            if (canonicalType is not null)
-            {
-                // Exact equality lets SQLite use IX_MediaItems_MediaType / composite indexes.
-                sb.Append(" AND m.MediaType = @p").Append(paramIndex);
-                cmd.Parameters.Add(new SqliteParameter($"@p{paramIndex}", canonicalType));
-            }
-            else
-            {
-                sb.Append(" AND LOWER(m.MediaType) = LOWER(@p").Append(paramIndex).Append(')');
-                cmd.Parameters.Add(new SqliteParameter($"@p{paramIndex}", mediaType));
-            }
-            paramIndex++;
-        }
-
-        if (status is { } s)
-        {
-            sb.Append(" AND m.Status = @p").Append(paramIndex);
-            cmd.Parameters.Add(new SqliteParameter($"@p{paramIndex}", (int)s));
-            paramIndex++;
-        }
-
-        if (isAnime is { } anime)
-        {
-            // The flag columns are nullable and each belongs to its own media type, so the filter
-            // is scoped per type with NULL read as "not anime". The parameter is bound strictly as
-            // 0/1 integer: SQLite stores the flags as integers, and a bool bind would never match.
-            sb.Append(
-                " AND ((m.MediaType = 'TvShow' AND COALESCE(m.TvShow_IsAnime, 0) = @isAnime)"
-                + " OR (m.MediaType = 'Movie' AND COALESCE(m.Movie_IsAnime, 0) = @isAnime))");
-            cmd.Parameters.Add(new SqliteParameter("@isAnime", anime ? 1 : 0));
-        }
-
-        // Вынесенная подкатегория: строка должна удовлетворять её условию (формат/жанр/тег).
-        if (includeSubcategory is { } include)
-        {
-            sb.Append(" AND ").Append(PromotedSubcategorySql.MatchCondition(include, "m."));
-            PromotedSubcategorySql.BindParameters(cmd, [include]);
-        }
-
-        // Родительская категория: элементы, попавшие в любую активную вынесенную подкатегорию
-        // этого типа, из выборки исключаются (взаимное исключение, как у «Аниме»).
-        if (excludeSubcategories is { Count: > 0 })
-        {
-            PromotedSubcategorySql.AppendExclusions(sb, excludeSubcategories, "m.");
-            PromotedSubcategorySql.BindParameters(cmd, excludeSubcategories);
-        }
-
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            // contains_ci instead of LIKE: Unicode-aware, so Cyrillic and other
-            // non-ASCII queries match regardless of letter casing. The romaji
-            // columns are per-type (schema splits them), and the franchise name
-            // stays searchable so grouping a title never hides it.
-            sb.Append(" AND (contains_ci(m.Title, @search) = 1");
-            sb.Append(" OR contains_ci(m.OriginalTitle, @search) = 1");
-            sb.Append(" OR matches_media_alt_title(m.AltTitles, @search) = 1");
-            sb.Append(" OR contains_ci(m.Movie_RomajiTitle, @search) = 1");
-            sb.Append(" OR contains_ci(m.TvShow_RomajiTitle, @search) = 1");
-            sb.Append(" OR contains_ci(m.Manga_RomajiTitle, @search) = 1");
-            sb.Append(" OR contains_ci(COALESCE(f.CustomTitle, f.Name), @search) = 1)");
-            cmd.Parameters.Add(new SqliteParameter("@search", search));
-        }
-
-        AppendMediaSourceFilter(sb, cmd, source);
-
-        // A duplicate-conflict row is a phantom awaiting its review verdict (merge into the existing
-        // title or keep as separate), not a library card: it sits in NeedsReview carrying an
-        // object-shaped marker. Import rows keep the candidate array shape there, so the first
-        // character is what tells the two kinds apart.
-        sb.Append(" AND NOT (m.SyncStatus = @needsReview"
-            + " AND substr(COALESCE(m.PendingMatchesJson, ''), 1, 1) = '{')");
-        cmd.Parameters.Add(new SqliteParameter("@needsReview", (int)SyncStatus.NeedsReview));
+        AppendMediaFilters(sb, cmd, mediaType, status, isAnime, search, includeSubcategory, excludeSubcategories, source);
 
         var orderDir = string.Equals(sortOrder, "asc", StringComparison.OrdinalIgnoreCase) ? "ASC" : "DESC";
         const string completionDate = "COALESCE(m.FinishedAt, m.SteamLastPlayedAt)";
@@ -631,7 +535,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 $"{completionDate} IS NULL ASC, {completionDate} {orderDir}, m.Title ASC",
             "sortactivitydate" or "updatedat" =>
                 $"COALESCE(m.LastActivityAt, m.FinishedAt, m.UpdatedAt) {orderDir}, m.Title ASC",
-            "searchrelevance" when !string.IsNullOrEmpty(search) =>
+            "searchrelevance" when !string.IsNullOrWhiteSpace(search) =>
                 """
                 CASE WHEN contains_ci(m.Title, @search) = 1 AND length(m.Title) = length(@search) THEN 0
                      WHEN contains_ci(m.Title, @search) = 1 THEN 1 ELSE 2 END ASC, m.CreatedAt DESC
@@ -824,25 +728,44 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         IReadOnlyList<PromotedSubcategory>? excludeSubcategories = null,
         string? source = null)
     {
-        if (string.Equals(mediaType, "anime", StringComparison.OrdinalIgnoreCase))
-        {
-            mediaType = null;
-            isAnime = true;
-        }
-
         var conn = await OpenConnectionAsync(ct);
+        using var cmd = conn.CreateCommand();
+        var sb = new System.Text.StringBuilder("SELECT COUNT(*)");
+        AppendMediaFilters(sb, cmd, mediaType, status, isAnime, search, includeSubcategory, excludeSubcategories, source);
+        cmd.CommandText = sb.ToString();
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
+    }
 
-        var cmd = conn.CreateCommand();
-        var sb = new System.Text.StringBuilder(@"
-            SELECT COUNT(*)
+    private static void AppendMediaFilters(
+        System.Text.StringBuilder sb, SqliteCommand cmd, string? mediaType, MediaStatus? status, bool? isAnime,
+        string? search, PromotedSubcategory? includeSubcategory,
+        IReadOnlyList<PromotedSubcategory>? excludeSubcategories, string? source)
+    {
+        sb.AppendLine().Append("""
             FROM MediaItems m
             LEFT JOIN Franchises f ON m.FranchiseId = f.Id AND f.IsUserConfirmed = 1
-            WHERE 1=1");
+            WHERE 1=1
+            """);
 
-        if (!string.IsNullOrEmpty(mediaType))
+        // Anime is a flag on movies and shows, never a stored MediaType.
+        if (string.Equals(mediaType?.Trim(), "anime", StringComparison.OrdinalIgnoreCase))
         {
-            sb.Append(" AND LOWER(m.MediaType) = LOWER(@type)");
-            cmd.Parameters.Add(new SqliteParameter("@type", mediaType));
+            isAnime = true;
+        }
+        else if (!string.IsNullOrEmpty(mediaType))
+        {
+            var canonicalType = mediaType.Trim().ToLowerInvariant() switch
+            {
+                "movie" => SqliteSchemaInitializer.MediaTypes.Movie,
+                "tvshow" => SqliteSchemaInitializer.MediaTypes.TvShow,
+                "game" => SqliteSchemaInitializer.MediaTypes.Game,
+                "book" => SqliteSchemaInitializer.MediaTypes.Book,
+                "manga" => SqliteSchemaInitializer.MediaTypes.Manga,
+                _ => null,
+            };
+            // Keep canonical types indexable and retain case-insensitive fallback for unknown values.
+            sb.Append(canonicalType is null ? " AND LOWER(m.MediaType) = LOWER(@type)" : " AND m.MediaType = @type");
+            cmd.Parameters.Add(new SqliteParameter("@type", canonicalType ?? mediaType));
         }
 
         if (status is { } s)
@@ -853,20 +776,24 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
 
         if (isAnime is { } anime)
         {
+            // The flag columns are nullable and each belongs to its own media type, so the filter
+            // is scoped per type with NULL read as "not anime". The parameter is bound strictly as
+            // 0/1 integer: SQLite stores the flags as integers, and a bool bind would never match.
             sb.Append(
                 " AND ((m.MediaType = 'TvShow' AND COALESCE(m.TvShow_IsAnime, 0) = @isAnime)"
                 + " OR (m.MediaType = 'Movie' AND COALESCE(m.Movie_IsAnime, 0) = @isAnime))");
             cmd.Parameters.Add(new SqliteParameter("@isAnime", anime ? 1 : 0));
         }
 
-        // Вынесенная подкатегория: тот же match-фрагмент, что и в списке, чтобы счётчик
-        // X-Total-Count никогда не расходился с выборкой.
+        // Вынесенная подкатегория: строка должна удовлетворять её условию (формат/жанр/тег).
         if (includeSubcategory is { } include)
         {
             sb.Append(" AND ").Append(PromotedSubcategorySql.MatchCondition(include, "m."));
             PromotedSubcategorySql.BindParameters(cmd, [include]);
         }
 
+        // Родительская категория: элементы, попавшие в любую активную вынесенную подкатегорию
+        // этого типа, из выборки исключаются (взаимное исключение, как у «Аниме»).
         if (excludeSubcategories is { Count: > 0 })
         {
             PromotedSubcategorySql.AppendExclusions(sb, excludeSubcategories, "m.");
@@ -875,6 +802,10 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
 
         if (!string.IsNullOrWhiteSpace(search))
         {
+            // contains_ci instead of LIKE: Unicode-aware, so Cyrillic and other
+            // non-ASCII queries match regardless of letter casing. The romaji
+            // columns are per-type (schema splits them), and the franchise name
+            // stays searchable so grouping a title never hides it.
             sb.Append(" AND (contains_ci(m.Title, @search) = 1");
             sb.Append(" OR contains_ci(m.OriginalTitle, @search) = 1");
             sb.Append(" OR matches_media_alt_title(m.AltTitles, @search) = 1");
@@ -885,7 +816,11 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             cmd.Parameters.Add(new SqliteParameter("@search", search));
         }
 
-        AppendMediaSourceFilter(sb, cmd, source);
+        if (!string.IsNullOrWhiteSpace(source))
+        {
+            sb.Append(" AND matches_media_source(m.ExternalSource, m.LinkedSourcesJson, @mediaSource) = 1");
+            cmd.Parameters.Add(new SqliteParameter("@mediaSource", MediaMerger.NormalizeSourceIdentity(source)));
+        }
 
         // A duplicate-conflict row is a phantom awaiting its review verdict (merge into the existing
         // title or keep as separate), not a library card: it sits in NeedsReview carrying an
@@ -894,17 +829,6 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         sb.Append(" AND NOT (m.SyncStatus = @needsReview"
             + " AND substr(COALESCE(m.PendingMatchesJson, ''), 1, 1) = '{')");
         cmd.Parameters.Add(new SqliteParameter("@needsReview", (int)SyncStatus.NeedsReview));
-
-        cmd.CommandText = sb.ToString();
-        var result = await cmd.ExecuteScalarAsync(ct);
-        return Convert.ToInt32(result);
-    }
-
-    private static void AppendMediaSourceFilter(System.Text.StringBuilder sql, SqliteCommand command, string? source)
-    {
-        if (string.IsNullOrWhiteSpace(source)) return;
-        sql.Append(" AND matches_media_source(m.ExternalSource, m.LinkedSourcesJson, @mediaSource) = 1");
-        command.Parameters.Add(new SqliteParameter("@mediaSource", MediaMerger.NormalizeSourceIdentity(source)));
     }
 
     /// <summary>Loads seasons for many TV shows in one batched query, chunked to stay inside

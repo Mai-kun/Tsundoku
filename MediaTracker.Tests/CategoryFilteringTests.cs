@@ -228,6 +228,30 @@ public class CategoryFilteringTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
+    public async Task FlatPaging_SpacedTypeExcludesPromotedBooksFromRowsAndHeader()
+    {
+        var prefix = Guid.NewGuid().ToString("N");
+        var novel = Guid.NewGuid();
+        try
+        {
+            await AddBookAsync(novel, $"{prefix} A", null);
+            await AddBookAsync(Guid.NewGuid(), $"{prefix} B", "comics");
+            await SaveNavigationCategoriesAsync(ComicsConfig);
+
+            using var response = await _client.GetAsync(
+                $"/api/media?type=%20bOoK%20&includeGroupMembers=true&search={prefix}&limit=1&sortBy=title&sortOrder=asc");
+            response.EnsureSuccessStatusCode();
+            var items = await response.Content.ReadFromJsonAsync<MediaListDto[]>(JsonOptions);
+            Assert.Equal(novel, Assert.Single(items!).Id);
+            Assert.Equal("1", Assert.Single(response.Headers.GetValues("X-Total-Count")));
+        }
+        finally
+        {
+            await ClearNavigationCategoriesAsync();
+        }
+    }
+
+    [Fact]
     public async Task PromotedSubcategory_TotalCountHeader_MatchesSelection()
     {
         // БД фабрики общая между тестами: проверяем относительное поведение —

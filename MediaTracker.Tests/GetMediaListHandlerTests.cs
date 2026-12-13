@@ -16,6 +16,39 @@ public class GetMediaListHandlerTests
         return MediaFixtures.CreateDatabase($"Data Source={dbPath}");
     }
 
+    [Theory]
+    [InlineData(" bOoK ", "Книга 2")]
+    [InlineData(" AnImE ", "Книга 4")]
+    public async Task FlatPaging_CountAndRowsUseTheSameNormalizedFilters(string type, string expected)
+    {
+        using var db = CreateContext();
+        await db.SeedMediaAsync(
+            new Book { Title = "Книга 0", Author = "Author", SyncStatus = SyncStatus.NeedsReview, PendingMatchesJson = "{}" },
+            new Book { Title = "Книга 1", Author = "Author" },
+            new Book { Title = "Книга 2", Author = "Author", SyncStatus = SyncStatus.NeedsReview, PendingMatchesJson = "[]" },
+            new Movie { Title = "Книга 3", IsAnime = true },
+            new TvShow { Title = "Книга 4", IsAnime = true },
+            new Movie { Title = "Книга 5" });
+        var query = new GetMediaListQuery(Type: type, Search: "кни", IncludeGroupMembers: true,
+            SortBy: "title", SortOrder: "asc", Limit: 1, Offset: 1);
+
+        var (items, total) = await new GetMediaListHandler(db).HandleWithCountAsync(query, default);
+
+        Assert.Equal(expected, Assert.Single(items).Title);
+        Assert.Equal(2, total);
+    }
+
+    [Fact]
+    public async Task BlankSearch_DoesNotSortOnAnUnboundSearchParameter()
+    {
+        using var db = CreateContext();
+        await db.InsertMediaItemAsync(new Movie { Title = "Test" });
+        var query = new GetMediaListQuery(Search: " ", IncludeGroupMembers: true, SortBy: "searchRelevance");
+        var (items, total) = await new GetMediaListHandler(db).HandleWithCountAsync(query, default);
+        Assert.Equal("Test", Assert.Single(items).Title);
+        Assert.Equal(1, total);
+    }
+
     [Fact]
     public async Task LoadMediaItems_ShouldFilterByType()
     {

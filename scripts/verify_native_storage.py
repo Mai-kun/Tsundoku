@@ -111,6 +111,12 @@ def verify_media_stats(request, database):
     }
     check("mixed statuses, fraction truncation and two TV seasons", mixed)
 
+    for offset, size in [(0, 2), (4, 1), (5, 0)]:
+        query = urlencode({"type": " bOoK ", "includeGroupMembers": "true", "limit": 2, "offset": offset})
+        status, page = request("/api/media?" + query, expected_total=5)
+        assert status == 200 and len(page) == size, (status, page)
+    print("PASS padded mixed-case type returns the same total on full, partial and empty pages")
+
     categories = [
         {"id": "audit-comics", "label": "Synthetic comics", "matchKind": "Genre", "matchValue": "Комиксы"},
         {"id": "audit-novels", "label": "Synthetic novels", "matchKind": "Format", "matchValue": "light-novel"},
@@ -203,7 +209,7 @@ with tempfile.TemporaryDirectory(prefix="tsundoku-native-storage-") as directory
         url = f"http://127.0.0.1:{port.getsockname()[1]}"
         number = port.getsockname()[1]
 
-    def request(path, method="GET", body=None, headers=None):
+    def request(path, method="GET", body=None, headers=None, *, expected_total=None):
         data = json.dumps(body, ensure_ascii=False).encode() if body is not None else None
         call = Request(url + path, data=data, method=method,
                        headers={"Content-Type": "application/json", **(headers or {})})
@@ -212,6 +218,9 @@ with tempfile.TemporaryDirectory(prefix="tsundoku-native-storage-") as directory
         except HTTPError as error:
             response = error
         with response:
+            if expected_total is not None:
+                total = response.headers.get("X-Total-Count")
+                assert total == str(expected_total), (path, total, expected_total)
             payload = response.read()
             return response.status, json.loads(payload) if payload else None
 

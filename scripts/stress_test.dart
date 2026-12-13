@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'audit_arguments.dart';
 import 'sqlite_ffi.dart';
 
 // ---------------------------------------------------------------------------
@@ -514,7 +515,8 @@ String _repoRoot() {
 
 num _numParse(String s) => num.tryParse(s) ?? double.nan;
 
-Future<void> main(List<String> args) async {
+Future<void> main(List<String> arguments) async {
+  final (:args, reportsDir: output) = auditArguments(arguments);
   if (args.contains('-h') || args.contains('--help')) {
     print(_usage);
     return;
@@ -539,32 +541,11 @@ Future<void> main(List<String> args) async {
     stderr.writeln('Invalid --count value. Must be a positive integer.');
     exit(2);
   }
-  final candidates = [
-    '$root/dist/Tsundoku-Portable/Tsundoku${Platform.isWindows ? '.exe' : ''}',
-    if (Platform.isWindows)
-      '$root/MediaTracker.Server/bin/Release/net10.0/win-x64/Tsundoku.dll',
-    '$root/MediaTracker.Server/bin/Release/net10.0/Tsundoku.dll',
-  ];
   final specified = args
       .where((arg) => arg.startsWith('--server='))
       .firstOrNull;
-  final serverBin = specified == null
-      ? candidates
-            .where((candidate) => File(candidate).existsSync())
-            .firstOrNull
-      : File(specified.substring('--server='.length)).absolute.path;
-  if (serverBin == null ||
-      serverBin
-          .replaceAll(r'\', '/')
-          .toLowerCase()
-          .split('/')
-          .contains('databases') ||
-      !File(serverBin).existsSync()) {
-    stderr.writeln('Build or publish the Release server first');
-    exit(2);
-  }
-  final stressDir = Directory('$root/reports/stress')
-    ..createSync(recursive: true);
+  final serverBin = releaseServer(specified?.substring('--server='.length));
+  final stressDir = Directory('$output/stress')..createSync(recursive: true);
   final reportsDir = stressDir
       .createTempSync('run-')
       .path

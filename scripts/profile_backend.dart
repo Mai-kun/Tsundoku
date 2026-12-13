@@ -17,6 +17,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'audit_arguments.dart';
+
 String _detectRootDir() {
   try {
     final String dir = File(Platform.script.toFilePath()).parent.parent.path;
@@ -30,13 +32,10 @@ String _detectRootDir() {
 }
 
 final String rootDir = _detectRootDir();
-final String reportsDir = '$rootDir/reports';
-final String traceDir = '$reportsDir/trace';
-final String summaryPath = '$reportsDir/backend-profile-summary.json';
-
 final HttpClient _http = HttpClient();
 
 class _Opts {
+  String? server;
   bool gcdump = false;
   bool help = false;
 }
@@ -47,6 +46,8 @@ _Opts parseArgs(List<String> argv) {
     final a = argv[i];
     if (a == '-h' || a == '--help') {
       opts.help = true;
+    } else if (a.startsWith('--server=')) {
+      opts.server = a.substring('--server='.length);
     } else if (a == '--gcdump') {
       opts.gcdump = true;
     } else if (a.startsWith('--gcdump=')) {
@@ -65,6 +66,8 @@ reports/backend-profile-summary.json. Requires a Release build of the server
 first (dotnet build -c Release).
 
 Options:
+  --server=<Release DLL>  Select a specific JIT host
+  --reports-dir=<path>    Output directory for trace and summary
   --gcdump       Also collect a dotnet-gcdump heap snapshot for the server PID
   -h, --help     Show this help message''');
 }
@@ -340,14 +343,15 @@ Future<Map<String, Object?>> runLoadTest(
 // Keep raw Speedscope and counter exports. Their weights, thread profiles and
 // units belong to the exporters and viewers; they cannot be mixed into one CPU percentage.
 
-Future<void> main(List<String> args) async {
+Future<void> main(List<String> arguments) async {
+  final (:args, :reportsDir) = auditArguments(arguments);
   final _Opts opts = parseArgs(args);
   if (opts.help) {
     printHelp();
     return;
   }
   try {
-    await _profile(withGcdump: opts.gcdump);
+    await _profile(reportsDir, opts);
   } catch (err, stack) {
     stderr.writeln('Profile execution failed: $err');
     stderr.writeln(stack);
@@ -356,33 +360,16 @@ Future<void> main(List<String> args) async {
   }
 }
 
-Future<void> _profile({required bool withGcdump}) async {
+Future<void> _profile(String reportsDir, _Opts opts) async {
+  final String traceDir = '$reportsDir/trace';
+  final String summaryPath = '$reportsDir/backend-profile-summary.json';
+
+  final dllPath = releaseServer(opts.server, jitOnly: true);
   await Directory(traceDir).create(recursive: true);
 
   stdout.writeln('=== Macro-profiling ASP.NET Core under Synthetic Load ===');
   final int port = await findFreePort();
-  final String tempDir =
-      '${Directory.systemTemp.path}${Platform.pathSeparator}mt-profile-db-${DateTime.now().millisecondsSinceEpoch}';
-  await Directory(tempDir).create(recursive: true);
-
-  final candidates = [
-    '$rootDir/MediaTracker.Server/bin/Release/net10.0/${Platform.isWindows ? 'win-x64/' : ''}Tsundoku.dll',
-    '$rootDir/MediaTracker.Server/bin/Release/net10.0/Tsundoku.dll',
-  ];
-  String? dllPath;
-  for (final String candidate in candidates) {
-    if (File(candidate).existsSync()) {
-      dllPath = candidate;
-      break;
-    }
-  }
-  if (dllPath == null) {
-    stderr.writeln(
-      'Release assembly not found (${candidates.join(" or ")}). Please run dotnet build -c Release first.',
-    );
-    await stdout.flush();
-    exit(1);
-  }
+  final tempDir = await Directory.systemTemp.createTemp('mt-profile-db-');
 
   stdout.writeln(
     'Starting MediaTracker.Server on port $port (Release configuration)...',
@@ -397,7 +384,7 @@ Future<void> _profile({required bool withGcdump}) async {
       '--port',
       port.toString(),
       '--data-dir',
-      tempDir,
+      tempDir.path,
     ],
     workingDirectory: '$rootDir/MediaTracker.Server',
     environment: {
@@ -488,7 +475,7 @@ Future<void> _profile({required bool withGcdump}) async {
     if (countersResult.exitCode != 0 || !File(countersOutput).existsSync()) {
       throw StateError('dotnet-counters failed: ${countersResult.stderr}');
     }
-    if (withGcdump) {
+    if (opts.gcdump) {
       final result = await Process.run('dotnet', [
         'tool',
         'run',
@@ -513,7 +500,7 @@ Future<void> _profile({required bool withGcdump}) async {
       'load': loadStats,
       'speedscope': speedscopeOutput,
       'counters': countersOutput,
-      'gcdump': withGcdump ? gcdumpOutput : null,
+      'gcdump': opts.gcdump ? gcdumpOutput : null,
       'passed': loadStats['errorRequests'] == 0,
     };
 
@@ -536,10 +523,7 @@ Future<void> _profile({required bool withGcdump}) async {
       serverProc.kill();
     }
     try {
-      final Directory dir = Directory(tempDir);
-      if (dir.existsSync()) {
-        dir.deleteSync(recursive: true);
-      }
+      await tempDir.delete(recursive: true);
     } catch (_) {
       // ignore
     }

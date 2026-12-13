@@ -8,6 +8,28 @@ final dart = Platform.resolvedExecutable;
 final python = Platform.isWindows ? 'python' : 'python3';
 const tests = 'MediaTracker.Tests/MediaTracker.Tests.csproj';
 
+Future<void> auditPayload(
+  String evidence,
+  String server,
+  Future<bool> Function(String, String, List<String>) script,
+  void Function(String, String) skip,
+) async {
+  final output = '--reports-dir=$evidence';
+  final payload = await script('api-payloads', 'measure_api_payloads', [
+    '--server=$server',
+    output,
+  ]);
+  final fixture = '$evidence/tracker.db';
+  if (payload && File(fixture).existsSync()) {
+    await script('sqlite-health', 'inspect_sqlite_health', [fixture, output]);
+  } else {
+    skip(
+      'sqlite-health',
+      'Payload check did not produce a verified fixture for this run',
+    );
+  }
+}
+
 Future<void> audit({required bool full, required bool gateOnly}) async {
   final run = Directory(reports)..createSync(recursive: true);
   final evidence = run.createTempSync('baseline-').path.replaceAll('\\', '/');
@@ -73,7 +95,9 @@ Future<void> audit({required bool full, required bool gateOnly}) async {
     'get',
     '--enforce-lockfile',
   ], cwd: flutter);
-  final schemaHost = '$reports/schema-host';
+  final output = '--reports-dir=$evidence';
+  final schemaHost = '$evidence/schema-host';
+  String? jit;
   if (await check('release-build', 'dotnet', [
     'build',
     'MediaTracker.Server/MediaTracker.Server.csproj',
@@ -83,11 +107,9 @@ Future<void> audit({required bool full, required bool gateOnly}) async {
     '-o',
     schemaHost,
   ])) {
+    jit = '$schemaHost/Tsundoku.dll';
     final exported = '$evidence/openapi.json';
-    if (await script('openapi-export', 'export_openapi', [
-      '$schemaHost/Tsundoku.dll',
-      exported,
-    ])) {
+    if (await script('openapi-export', 'export_openapi', [jit, exported])) {
       await script('openapi-freshness', 'check_openapi', [
         'docs/openapi.json',
         exported,
@@ -115,6 +137,7 @@ Future<void> audit({required bool full, required bool gateOnly}) async {
   if (backend || Directory('$evidence/coverage').existsSync()) {
     await script('backend-coverage', 'parse_backend_coverage', [
       '$evidence/coverage',
+      output,
     ]);
   } else {
     skip('backend-coverage', 'Test collector produced no evidence');
@@ -135,6 +158,7 @@ Future<void> audit({required bool full, required bool gateOnly}) async {
   if (frontend || File('$evidence/lcov.info').existsSync()) {
     await script('frontend-coverage', 'parse_frontend_coverage', [
       '$evidence/lcov.info',
+      output,
     ]);
   } else {
     skip('frontend-coverage', 'Flutter produced no LCOV evidence');
@@ -189,9 +213,9 @@ Future<void> audit({required bool full, required bool gateOnly}) async {
       '--results-directory',
       '$evidence/live',
     ], testHost: true);
-    await script('source-heuristics', 'inspect_code_smells');
-    await script('animation-heuristics', 'audit_animations');
-    await script('security', 'security_audit', ['--reports-dir=$evidence']);
+    await script('source-heuristics', 'inspect_code_smells', [output]);
+    await script('animation-heuristics', 'audit_animations', [output]);
+    await script('security', 'security_audit', [output]);
   } else {
     skip('live and advisory checks', 'Run audit for live and advisory checks');
   }
@@ -201,11 +225,13 @@ Future<void> audit({required bool full, required bool gateOnly}) async {
     final rid = Platform.isWindows ? 'win-x64' : 'linux-x64';
     final executable = Platform.isWindows ? 'Tsundoku.exe' : 'Tsundoku';
     String? nativeBinary;
-    if (await check('portable-package', bash, ['./build.sh'])) {
-      nativeBinary = 'dist/Tsundoku-Portable/$executable';
-      await script('artifact-smoke', 'smoke_test_artifact', [
-        'dist/Tsundoku-Portable/Tsundoku',
-      ]);
+    final dist = '$evidence/dist';
+    if (await check('portable-package', bash, [
+      './build.sh',
+      '--dist-dir=$dist',
+    ])) {
+      nativeBinary = '$dist/Tsundoku-Portable/$executable';
+      await script('artifact-smoke', 'smoke_test_artifact', [nativeBinary]);
     } else {
       skip('artifact-smoke', 'Portable package failed');
       // Packaging may fail before the server publish step is reached.
@@ -237,22 +263,36 @@ Future<void> audit({required bool full, required bool gateOnly}) async {
       skip('native-storage-json', 'NativeAOT artifact unavailable');
       skip('native-backup-recovery', 'NativeAOT artifact unavailable');
     }
-    await script('benchmarks', 'run_benchmarks');
-    await script('api-stress', 'stress_test', ['--count=500']);
-    await script('server-memory', 'measure_memory');
-    final payload = await script('api-payloads', 'measure_api_payloads');
-    if (payload && File('$reports/tracker.db').existsSync()) {
-      await script('sqlite-health', 'inspect_sqlite_health', [
-        '$reports/tracker.db',
-      ]);
-    } else {
-      skip(
+    await script('benchmarks', 'run_benchmarks', [output]);
+    final server = nativeBinary ?? jit;
+    if (server == null) {
+      for (final checkName in [
+        'api-stress',
+        'server-memory',
+        'api-payloads',
         'sqlite-health',
-        'Payload check did not produce a verified fixture for this run',
-      );
+      ]) {
+        skip(checkName, 'No successful Release build in this run');
+      }
+    } else {
+      await script('api-stress', 'stress_test', [
+        '--count=500',
+        '--server=$server',
+        output,
+      ]);
+      await script('server-memory', 'measure_memory', [
+        '--server=$server',
+        output,
+      ]);
+      await auditPayload(evidence, server, script, skip);
     }
-    if (await check('dotnet-tools', 'dotnet', ['tool', 'restore'])) {
-      await script('backend-profile', 'profile_backend');
+    if (jit == null) {
+      skip('backend-profile', 'The JIT Release build failed');
+    } else if (await check('dotnet-tools', 'dotnet', ['tool', 'restore'])) {
+      await script('backend-profile', 'profile_backend', [
+        '--server=$jit',
+        output,
+      ]);
     } else {
       skip('backend-profile', 'Diagnostic tools restore failed');
     }

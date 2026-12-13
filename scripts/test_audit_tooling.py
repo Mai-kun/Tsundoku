@@ -22,6 +22,7 @@ class AuditToolingTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         (self.root / "scripts").mkdir()
+        shutil.copy2(SCRIPTS / "audit_arguments.dart", self.root / "scripts")
 
     def run_script(self, name, *args):
         source = self.root / "scripts" / name
@@ -59,6 +60,80 @@ class AuditToolingTests(unittest.TestCase):
         self.assertEqual(report["lineCoveragePercent"], 50)
         self.assertIsNone(report["branchCoveragePercent"])
         self.assertNotIn("statementsCoveragePercent", report)
+
+    def test_independent_coverage_and_sqlite_summaries(self):
+        reports = self.root / "reports"
+        reports.mkdir()
+        (reports / "tracker.db").write_bytes(b"other run")
+        shutil.copy2(SCRIPTS / "sqlite_ffi.dart", self.root / "scripts")
+        for hits in (0, 1):
+            evidence = reports / f"run {hits}"
+            evidence.mkdir()
+            (evidence / "lcov.info").write_text(
+                f"SF:lib/sample.dart\nDA:1,{hits}\nLF:1\nLH:{hits}\nend_of_record\n")
+            (evidence / "coverage.cobertura.xml").write_text(
+                '<coverage branches-valid="0" branches-covered="0"><class filename="Item.cs">'
+                f'<line number="1" hits="{hits}" /></class></coverage>')
+            with closing(sqlite3.connect(evidence / "tracker.db")) as db:
+                db.execute("CREATE TABLE fixture (id INTEGER)")
+            for script, source in (("parse_backend_coverage.dart", "coverage.cobertura.xml"),
+                                   ("parse_frontend_coverage.dart", "lcov.info"),
+                                   ("inspect_sqlite_health.dart", "tracker.db")):
+                result = self.run_script(script, evidence / source, f"--reports-dir={evidence}")
+                self.assertEqual(result.returncode, 0, result.stderr)
+        for hits in (0, 1):
+            evidence = reports / f"run {hits}"
+            for name in ("backend-coverage.json", "frontend-coverage.json"):
+                self.assertFalse((reports / name).exists())
+                summary = json.loads((evidence / name).read_text())
+                self.assertEqual(summary["lineCoveragePercent"], hits * 100)
+            summary = json.loads((evidence / "sqlite-health.json").read_text())
+            self.assertEqual(summary["integrityStatus"], "ok")
+            self.assertTrue(summary["dbPath"].endswith(f"run {hits}/tracker.db"))
+        self.assertFalse((reports / "sqlite-health.json").exists())
+        self.assertEqual((reports / "tracker.db").read_bytes(), b"other run")
+
+    def test_payload_handoff_never_falls_back_to_shared_fixture(self):
+        shutil.copy2(SCRIPTS / "audit_runner.dart", self.root / "scripts")
+        (self.root / "check.dart").write_text("""
+import 'dart:io';
+import 'scripts/audit_runner.dart';
+Future<void> main() async {
+  Directory('reports').createSync();
+  File('reports/tracker.db').writeAsStringSync('stale');
+  for (final mode in ['fresh', 'missing', 'failed']) {
+    final run = Directory('reports/$mode')..createSync();
+    await auditPayload(run.path, 'current', (name, script, args) async {
+      if (!args.contains('--reports-dir=${run.path}')) throw StateError('shared output');
+      if (name == 'api-payloads') {
+        if (!args.contains('--server=current')) throw StateError('wrong artifact');
+        if (mode != 'missing') File('${run.path}/tracker.db').writeAsStringSync(mode);
+        return mode != 'failed';
+      }
+      print('$name ${File(args.first).readAsStringSync()}');
+      return true;
+    }, (name, reason) => print('$name NOT RUN $mode'));
+  }
+}
+""", encoding="utf-8")
+        result = subprocess.run(
+            [DART, "run", "check.dart"], cwd=self.root, capture_output=True,
+            text=True, timeout=60, encoding="utf-8", check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            "sqlite-health fresh", "sqlite-health NOT RUN missing", "sqlite-health NOT RUN failed",
+        ])
+
+    def test_missing_explicit_server_cannot_reuse_old_release(self):
+        binary = "Tsundoku.exe" if os.name == "nt" else "Tsundoku"
+        old = self.root / "dist/Tsundoku-Portable" / binary
+        old.parent.mkdir(parents=True)
+        old.write_bytes(b"stale")
+        result = self.run_script("measure_api_payloads.dart", "--server=missing", "--reports-dir=run")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Release server not found", result.stderr)
+        self.assertFalse((self.root / "run/tracker.db").exists())
 
     def test_partial_lcov_record_cannot_pass(self):
         lcov = self.root / "partial.info"

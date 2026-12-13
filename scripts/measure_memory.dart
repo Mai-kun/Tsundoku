@@ -3,7 +3,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-final _root = File(Platform.script.toFilePath()).parent.parent.path;
+import 'audit_arguments.dart';
+
 final _http = HttpClient()..connectionTimeout = const Duration(seconds: 5);
 const _mib = 1024 * 1024;
 
@@ -62,20 +63,17 @@ Future<Map<String, num?>> _snapshot(int pid) async {
   return {'workingSetMiB': int.parse('${res.stdout}'.trim()) / 1024};
 }
 
-Future<void> main(List<String> args) async {
-  if (args.isNotEmpty)
-    throw ArgumentError('Usage: dart run scripts/measure_memory.dart');
-  final candidates = [
-    '$_root/dist/Tsundoku-Portable/Tsundoku${Platform.isWindows ? '.exe' : ''}',
-    if (Platform.isWindows)
-      '$_root/MediaTracker.Server/bin/Release/net10.0/win-x64/Tsundoku.dll',
-    '$_root/MediaTracker.Server/bin/Release/net10.0/Tsundoku.dll',
-  ];
-  final binary = candidates
-      .where((file) => File(file).existsSync())
-      .firstOrNull;
-  if (binary == null)
-    throw StateError('Build or publish the Release server first');
+Future<void> main(List<String> arguments) async {
+  final (:args, :reportsDir) = auditArguments(arguments);
+  if (args.isNotEmpty &&
+      (args.length != 1 || !args.single.startsWith('--server='))) {
+    throw ArgumentError(
+      'Usage: dart run scripts/measure_memory.dart [--server=<binary>]',
+    );
+  }
+  final binary = releaseServer(
+    args.isEmpty ? null : args.single.substring('--server='.length),
+  );
   final jit = binary.endsWith('.dll');
   final data = Directory.systemTemp.createTempSync('tsundoku-memory-');
   final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
@@ -202,7 +200,7 @@ Future<void> main(List<String> args) async {
       'serverTrimSnapshots': jsonDecode(trim.body),
       'passed': successful > 0 && failed == 0 && active.isNotEmpty,
     };
-    final reports = Directory('$_root/reports')..createSync(recursive: true);
+    final reports = Directory(reportsDir)..createSync(recursive: true);
     final file = File('${reports.path}/memory-benchmark.json');
     file.writeAsStringSync(const JsonEncoder.withIndent('  ').convert(report));
     stdout.writeln('Memory evidence: ${file.path}');

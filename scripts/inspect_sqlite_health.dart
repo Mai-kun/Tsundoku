@@ -7,6 +7,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'audit_arguments.dart';
 import 'sqlite_ffi.dart';
 
 Object? _firstValue(List<Map<String, Object?>> rows) {
@@ -111,13 +112,13 @@ Map<String, Object?> inspectSqliteHealth(
 
 double _round2(num value) => (value * 100).roundToDouble() / 100;
 
-Future<void> main(List<String> args) async {
+Future<void> main(List<String> arguments) async {
+  final (:args, :reportsDir) = auditArguments(arguments);
   final scriptDir = File(Platform.script.toFilePath()).parent.path;
   var rootDir = Directory('$scriptDir/..').absolute.path;
   if (rootDir.endsWith('/') || rootDir.endsWith('\\')) {
     rootDir = rootDir.substring(0, rootDir.length - 1);
   }
-  final reportsDir = '$rootDir/reports';
   Directory(reportsDir).createSync(recursive: true);
 
   try {

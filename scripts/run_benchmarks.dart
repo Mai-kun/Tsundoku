@@ -8,6 +8,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'audit_arguments.dart';
+
 // Budgets in nanoseconds and bytes
 const Map<String, Map<String, int>> BUDGETS = {
   'CalculateAdvancedStats': {
@@ -282,10 +284,10 @@ Future<void> runBenchmarks(String rootDir, String artifacts) async {
   return (summary: summary, allBudgetsPassed: allBudgetsPassed);
 }
 
-Future<void> main(List<String> args) async {
+Future<void> main(List<String> arguments) async {
+  final (:args, :reportsDir) = auditArguments(arguments);
   final scriptDir = File(Platform.script.toFilePath()).parent.path;
   final rootDir = Directory('$scriptDir/..').absolute.path;
-  final reportsDir = '$rootDir/reports';
   final skipRun = args.length == 2 && args.first == '--skip-run';
   if (args.isNotEmpty && !skipRun) {
     stderr.writeln(

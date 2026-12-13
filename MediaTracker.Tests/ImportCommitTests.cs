@@ -106,6 +106,26 @@ public sealed class ImportCommitTests
     }
 
     [Fact]
+    public async Task StaleExplicitMergeDoesNotRedirectToAnotherExactMatch()
+    {
+        using var db = new AppDbContext("Data Source=:memory:");
+        var handler = Handler(db);
+        await handler.CommitAsync(new([Anime()]), default);
+        var selected = Anime() with
+        {
+            MatchedLibraryItemId = Guid.NewGuid(),
+            ResolutionAction = DuplicateResolutionActions.Merge,
+            CurrentProgress = 9,
+        };
+
+        await Assert.ThrowsAsync<FormatException>(() =>
+            handler.CommitAsync(new([selected], NewListName: "Stale selection"), default));
+        var existing = Assert.IsType<TvShow>(Assert.Single(await db.LoadAllMediaItemsAsync()));
+        Assert.Equal(3, Assert.Single(existing.Seasons).CurrentEpisode);
+        Assert.Empty(await db.GetCustomListsAsync());
+    }
+
+    [Fact]
     public async Task RejectedEnrichmentPreservesCommittedItemsWithoutStuckSyncFlag()
     {
         using var db = new AppDbContext("Data Source=:memory:");

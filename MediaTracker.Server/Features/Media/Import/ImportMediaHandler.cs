@@ -1609,10 +1609,13 @@ public sealed class ImportMediaHandler(
             DuplicateDetectionResult detection = DuplicateDetectionResult.None();
             if (!forceCreateNew)
             {
-                if (explicitMerge &&
-                    dto.MatchedLibraryItemId is { } explicitTargetId &&
-                    duplicateIndex.ByItemId.TryGetValue(explicitTargetId, out var explicitTarget))
+                if (explicitMerge && dto.MatchedLibraryItemId is { } explicitTargetId)
                 {
+                    // A preview decision names one row. Never redirect it to a
+                    // different heuristic match after that row disappears.
+                    if (!duplicateIndex.ByItemId.TryGetValue(explicitTargetId, out var explicitTarget))
+                        throw new FormatException("The selected merge target no longer exists. Refresh the import preview.");
+
                     detection = new DuplicateDetectionResult(
                         DuplicateStatusNames.ExactMatch,
                         explicitTarget.Item,

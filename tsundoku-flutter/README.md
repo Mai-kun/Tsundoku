@@ -1,20 +1,20 @@
-# tsundoku_flutter
+# Tsundoku Flutter client
 
-A new Flutter project.
+## Navigation, layout and data ownership
 
-## Getting Started
+- The router in [app.dart](lib/app/app.dart) owns the navigation history and route scrolling. A detail view reports a selected tab to the router. For the matching route and item, the router replaces the current entry without dropping the forward stack. Use the tab's wire value. Missing or unknown media tabs open Overview.
+- [AppShell](lib/widgets/layout/app_shell.dart) lays out one required body, the header, navigation and list picker. The route supplies its padding and scroll view. The app stacks the lightbox, toasts and context menu above the routed content in that order. Test fixtures own any extra wrappers needed to render a standalone view.
+- Home passes grouped data to [MediaGrid](lib/widgets/media-grid/media_grid.dart). Exercise grouped headings, counts and card actions through Home and the grid used by the app.
+- The [API](lib/shared/api/api.dart) and detail payload use the shared [LinkedSource](lib/shared/types/models.dart) decoder. An empty list means no sources. While showing an initial card, wait for the full detail response. A missing or null list on an older response triggers the typed fallback fetch. A successful mutation supplies immediate rows, followed by a detail refresh for enriched provider fields. Ignore stale fallback results and completions from a previous server session.
 
-This project is a starting point for a Flutter application.
+## Regression checks
 
-A few resources to get you started if this is your first Flutter project:
+From this directory, run `flutter analyze` and the focused tests below. Use the repository [verification guide](../docs/TESTS_AND_AUDIT_GUIDE.md) for the full gate and golden baseline policy.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```sh
+flutter test --no-enable-impeller test/app/app_integration_test.dart test/views/media_detail_view_test.dart test/views/server_session_views_test.dart test/widgets/media-detail/sections/linked_sources_section_test.dart
+flutter test --no-enable-impeller test/views/home_view_test.dart test/widgets/layout/app_shell_test.dart test/widgets/app_shell_create_list_test.dart test/architecture test/goldens
+```
 
 ## Localization check
 

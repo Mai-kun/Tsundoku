@@ -1,4 +1,5 @@
 using MediaTracker.Server.Infrastructure.ExternalApis;
+using MediaTracker.Server.Infrastructure.Jobs;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -16,6 +17,13 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
         CancellationToken cancellationToken)
     {
         var route = (httpContext.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText;
+        if (exception is JobQueueFullException)
+        {
+            await WriteProblemAsync(httpContext, cancellationToken, StatusCodes.Status429TooManyRequests,
+                "Background queue is full or stopping.");
+            return true;
+        }
+
         if (exception is SourceUnavailableException sourceUnavailable)
         {
             logger.LogWarning(

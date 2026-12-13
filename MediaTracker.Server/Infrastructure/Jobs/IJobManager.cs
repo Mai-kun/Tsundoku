@@ -1,4 +1,3 @@
-using System.Threading.Channels;
 using MediaTracker.Server.Features.Jobs;
 
 namespace MediaTracker.Server.Infrastructure.Jobs;
@@ -22,7 +21,7 @@ public sealed record QueuedJob(
 /// </summary>
 public interface IJobManager
 {
-    /// <summary>Queues a job and returns its id so the caller can cancel it later.</summary>
+    /// <summary>Returns an accepted ID or throws JobQueueFullException when full or stopping.</summary>
     Guid Enqueue(
         Guid? mediaId,
         string title,
@@ -39,19 +38,8 @@ public interface IJobManager
     /// <summary>Live feed for the SSE endpoint; ends when <paramref name="ct"/> fires.</summary>
     IAsyncEnumerable<JobProgressDto> SubscribeAsync(CancellationToken ct);
 
-    /// <summary>The queue the worker drains. Exposed so the worker stays a separate hosted service.</summary>
-    ChannelReader<QueuedJob> Reader { get; }
-
-    /// <summary>High-priority queue reader for manual user tasks that should run immediately.</summary>
-    ChannelReader<QueuedJob> HighPriorityReader => Reader;
-
-    /// <summary>Token source for one run: it fires when the user cancels the job or when the host stops.
-    /// Owned by the caller so the worker can dispose it, and linked against the per-job source
-    /// created at enqueue time — that is the only way a job cancelled while still queued ever sees
-    /// the cancellation.
-    /// </summary>
-    CancellationTokenSource CreateRunnerToken(Guid jobId, CancellationToken stoppingToken);
-
     /// <summary>Publishes an ad-hoc or live progress update directly to the SSE stream.</summary>
     void ReportProgress(Guid jobId, string title, int percent, string step, JobStatus status, string? error = null) { }
 }
+
+public sealed class JobQueueFullException() : InvalidOperationException("Background queue is full or stopping.");

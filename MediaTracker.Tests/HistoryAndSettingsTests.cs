@@ -11,9 +11,7 @@ public class HistoryAndSettingsTests
     private static AppDbContext CreateDbContext()
     {
         var dbPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.db");
-        var db = new AppDbContext($"Data Source={dbPath}");
-        db.Database.EnsureCreated();
-        return db;
+        return MediaFixtures.CreateDatabase($"Data Source={dbPath}");
     }
 
     [Fact]
@@ -21,17 +19,14 @@ public class HistoryAndSettingsTests
     {
         using var db = CreateDbContext();
         var media = new Movie { Title = "Test" };
-        db.Movies.Add(media);
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(media);
 
-        db.Events.Add(new MediaEvent { MediaId = media.Id, Type = MediaEventType.StatusChanged, CreatedAt = DateTime.UtcNow });
-        db.Events.Add(new MediaEvent { MediaId = media.Id, Type = MediaEventType.StatusChanged, CreatedAt = DateTime.UtcNow });
-        await db.SaveChangesAsync();
+        await db.InsertMediaEventAsync(new MediaEvent { MediaId = media.Id, Type = MediaEventType.StatusChanged, CreatedAt = DateTime.UtcNow });
+        await db.InsertMediaEventAsync(new MediaEvent { MediaId = media.Id, Type = MediaEventType.StatusChanged, CreatedAt = DateTime.UtcNow });
 
-        db.Events.RemoveRange(db.Events);
-        await db.SaveChangesAsync();
+        await db.DeleteAllMediaEventsAsync();
 
-        (await db.Events.CountAsync()).Should().Be(0);
+        (await db.GetMediaEventsAsync()).Should().HaveCount(0);
     }
 
     [Fact]
@@ -39,17 +34,14 @@ public class HistoryAndSettingsTests
     {
         using var db = CreateDbContext();
         var media = new Movie { Title = "Test" };
-        db.Movies.Add(media);
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(media);
 
         var e = new MediaEvent { MediaId = media.Id, Type = MediaEventType.StatusChanged, CreatedAt = DateTime.UtcNow };
-        db.Events.Add(e);
-        await db.SaveChangesAsync();
+        await db.InsertMediaEventAsync(e);
 
-        db.Events.Remove(e);
-        await db.SaveChangesAsync();
+        await db.DeleteMediaEventAsync(e.Id);
 
-        (await db.Events.FindAsync(e.Id)).Should().BeNull();
+        (await db.GetMediaEventsAsync(media.Id)).Should().BeEmpty();
     }
 
     [Fact]
@@ -57,13 +49,11 @@ public class HistoryAndSettingsTests
     {
         using var db = CreateDbContext();
         var token = new ApiToken { Name = "Test", TokenHash = "hash", TokenPrefix = "tsk_live_" };
-        db.ApiTokens.Add(token);
-        await db.SaveChangesAsync();
+        await db.CreateApiTokenAsync(token);
 
-        db.ApiTokens.Remove(token);
-        await db.SaveChangesAsync();
+        await db.DeleteApiTokenAsync(token.Id);
 
-        (await db.ApiTokens.FindAsync(token.Id)).Should().BeNull();
+        (await db.GetApiTokenByIdAsync(token.Id)).Should().BeNull();
     }
 
     [Fact]
@@ -71,11 +61,10 @@ public class HistoryAndSettingsTests
     {
         using var db = CreateDbContext();
         var setting = new AppSetting { Key = "ReadingSpeed", Value = "100" };
-        db.Settings.Add(setting);
-        await db.SaveChangesAsync();
+        await db.SetSettingAsync(setting.Key, setting.Value);
 
-        var saved = await db.Settings.FindAsync("ReadingSpeed");
-        saved!.Value.Should().Be("100");
+        var saved = await db.GetSettingAsync("ReadingSpeed");
+        saved.Should().Be("100");
     }
 
     [Fact]

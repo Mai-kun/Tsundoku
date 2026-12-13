@@ -55,9 +55,8 @@ public class EndpointsIntegrationTests : IClassFixture<CustomWebApplicationFacto
             var show = SeedShow("Seasonal Show", totalEpisodes: 12, currentEpisode: 2);
             show.Id = showId;
             show.Seasons.Single().EpisodesData = $$"""[{"Number":1,"Title":"Ep","AirDate":"{{DateTime.UtcNow:yyyy-MM-dd}}"}]""";
-            db.MediaItems.Add(show);
-            db.MediaItems.Add(new Movie { Title = "Upcoming Films", Status = MediaStatus.Planned, ReleaseDate = DateTime.UtcNow });
-            await db.SaveChangesAsync();
+            await db.SeedMediaAsync(show);
+            await db.InsertMediaItemAsync(new Movie { Title = "Upcoming Films", Status = MediaStatus.Planned, ReleaseDate = DateTime.UtcNow });
         }
 
         var response = await _client.GetAsync("/api/media/calendar");
@@ -207,8 +206,7 @@ public class EndpointsIntegrationTests : IClassFixture<CustomWebApplicationFacto
             show.Id = showId;
             show.Status = MediaStatus.Planned;
             show.Seasons.Single().Id = seasonId;
-            db.MediaItems.Add(show);
-            await db.SaveChangesAsync();
+            await db.SeedMediaAsync(show);
         }
 
         // 0 -> 99: the season clamps to its length, but the step is not 0 -> 1, so neither the
@@ -219,7 +217,7 @@ public class EndpointsIntegrationTests : IClassFixture<CustomWebApplicationFacto
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var reloaded = db.TvShows.AsNoTracking().Include(s => s.Seasons).Single(s => s.Id == showId);
+            var reloaded = Assert.IsType<TvShow>(await db.LoadMediaItemAsync(showId));
             reloaded.Seasons.Single().CurrentEpisode.Should().Be(12);
             reloaded.Seasons.Single().Status.Should().Be(MediaStatus.Planned);
             reloaded.Status.Should().Be(MediaStatus.Planned);
@@ -232,7 +230,7 @@ public class EndpointsIntegrationTests : IClassFixture<CustomWebApplicationFacto
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var reloaded = db.TvShows.AsNoTracking().Include(s => s.Seasons).Single(s => s.Id == showId);
+            var reloaded = Assert.IsType<TvShow>(await db.LoadMediaItemAsync(showId));
             reloaded.Seasons.Single().CurrentEpisode.Should().Be(1);
             reloaded.Seasons.Single().Status.Should().Be(MediaStatus.InProgress);
             reloaded.Status.Should().Be(MediaStatus.InProgress);
@@ -264,8 +262,7 @@ public class EndpointsIntegrationTests : IClassFixture<CustomWebApplicationFacto
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var item = new VideoGame { Title = "Portal", Platform = "PC", Score = 6 };
-            db.MediaItems.Add(item);
-            await db.SaveChangesAsync();
+            await db.InsertMediaItemAsync(item);
             id = item.Id;
         }
 
@@ -275,7 +272,8 @@ public class EndpointsIntegrationTests : IClassFixture<CustomWebApplicationFacto
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var reloaded = db.MediaItems.AsNoTracking().Single(m => m.Id == id);
+            var reloaded = await db.LoadMediaItemAsync(id);
+            Assert.NotNull(reloaded);
             reloaded.Title.Should().Be("Portal (edited)");
             reloaded.Score.Should().Be(9);
             reloaded.Notes.Should().Be("cake");

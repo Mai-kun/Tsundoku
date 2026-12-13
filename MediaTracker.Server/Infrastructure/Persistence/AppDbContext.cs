@@ -1,7 +1,4 @@
-using System.Collections;
-using System.Collections.Concurrent;
 using System.Data.Common;
-using System.Linq.Expressions;
 using Dapper;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
@@ -10,7 +7,6 @@ using MediaTracker.Server.Features.Media.UpdateMedia;
 using MediaTracker.Server.Features.Settings.NavigationCategories;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using Microsoft.Data.Sqlite;
-using System.Reflection;
 
 namespace MediaTracker.Server.Infrastructure.Persistence;
 
@@ -20,17 +16,24 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     internal const string ProgressActivityColumns =
         "LastActivityAt = @now, UpdatedAt = CASE WHEN FranchiseId IS NOT NULL THEN @now ELSE UpdatedAt END";
 
-    static AppDbContext()
-    {
-        // Ensure Dapper type handlers (Guid as TEXT, DateTime as ISO 8601) are registered
-        // before any Dapper call executes. Required because Dapper.AOT generates its own
-        // deserializers that bypass the default SqlMapper type resolution.
-        DapperConfiguration.EnsureInitialized();
-    }
-
     public AppDbContext(string connectionString)
     {
         _connection = new SqliteConnection(connectionString);
+        // Direct SQL and Dapper may open this connection themselves. Configure
+        // every actual open, including a reopen through a retained reference.
+        _connection.StateChange += (_, change) =>
+        {
+            if (change.CurrentState != System.Data.ConnectionState.Open) return;
+            try
+            {
+                _versionAtOpen = SqliteSchemaInitializer.ConfigureOpenConnection(_connection);
+            }
+            catch
+            {
+                _connection.Close();
+                throw;
+            }
+        };
 
         // SQLite's built-in LIKE and LOWER() are ASCII-only, so a Cyrillic query
         // ("норагами") never matched "Норагами". contains_ci does a Unicode-aware
@@ -58,8 +61,25 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     }
 
     private readonly SqliteConnection _connection;
+    private int _versionAtOpen;
 
     public SqliteConnection Connection => _connection;
+
+    internal async ValueTask<SqliteConnection> OpenConnectionAsync(CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (_connection.State != System.Data.ConnectionState.Open) await _connection.OpenAsync(ct);
+        return _connection;
+    }
+
+    // Only application startup, self-checks and fixtures request migrations.
+    internal async Task EnsureSchemaAsync(CancellationToken ct = default)
+    {
+        var alreadyOpen = _connection.State == System.Data.ConnectionState.Open;
+        var connection = await OpenConnectionAsync(ct);
+        var version = alreadyOpen ? SqliteSchemaInitializer.ReadSupportedSchemaVersion(connection) : _versionAtOpen;
+        await SqliteSchemaInitializer.InitializeSchemaAsync(connection, version, ct);
+    }
 
     public void Dispose()
     {
@@ -71,277 +91,6 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         return _connection.DisposeAsync();
     }
 
-    // ------------------------------------------------------------------
-    // EF Core compatibility shim for tests
-    // ------------------------------------------------------------------
-
-    private readonly List<object> _pendingAdds = new();
-    private readonly List<object> _pendingRemoves = new();
-    private readonly List<MediaItem> _trackedMediaItems = new();
-    private bool _foreignKeysSuspended;
-
-    /// <summary>Adds an entity to the pending insert queue.</summary>
-    public void Add(object entity) => _pendingAdds.Add(entity);
-
-    /// <summary>Adds multiple entities to the pending insert queue.</summary>
-    public void AddRange(params object[] entities)
-    {
-        foreach (var e in entities) _pendingAdds.Add(e);
-    }
-
-    /// <summary>Adds multiple entities to the pending insert queue.</summary>
-    public void AddRange(IEnumerable<object> entities)
-    {
-        foreach (var e in entities) _pendingAdds.Add(e);
-    }
-
-    /// <summary>Database facade for EF Core compatibility in tests.</summary>
-    public DatabaseFacadeShim Database => new(this);
-
-    /// <summary>Flushes all pending adds and removes to the database via Dapper.</summary>
-    public async Task<int> SaveChangesAsync(CancellationToken ct = default)
-    {
-        // EF Core / Microsoft.Data.Sqlite never enforced foreign keys on this code path, so test
-        // seeds may insert children before their parents. Suspend FK checks for this context from
-        // the first SaveChanges on; cascade deletes are handled explicitly in DeleteMediaItemAsync.
-        _foreignKeysSuspended = true;
-
-        // EF infers foreign keys from navigation properties at DetectChanges time; the shim must
-        // do the same so seeds can set item.Franchise / season.TvShow / volume.Manga without ids.
-        var franchisesToEnsure = new List<Franchise>();
-        foreach (var entity in _pendingAdds)
-        {
-            switch (entity)
-            {
-                case MediaItem mi when mi.Franchise is { } franchise:
-                    mi.FranchiseId = franchise.Id;
-                    if (!_pendingAdds.Any(e => ReferenceEquals(e, franchise)) && !franchisesToEnsure.Contains(franchise))
-                    {
-                        franchisesToEnsure.Add(franchise);
-                    }
-                    break;
-                case TvSeason season when season.TvShow is { } show:
-                    season.TvShowId = show.Id;
-                    break;
-                case MangaVolume volume when volume.Manga is { } manga:
-                    volume.MangaId = manga.Id;
-                    break;
-                case MediaEvent evt when evt.Media is { } media:
-                    evt.MediaId = media.Id;
-                    break;
-                case CustomListItem cli when cli.List is { } list:
-                    cli.ListId = list.Id;
-                    break;
-            }
-        }
-
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
-
-        // Nested franchise graphs (item.Franchise = new Franchise {...}) are inserted by EF automatically.
-        foreach (var franchise in franchisesToEnsure)
-        {
-            await CreateFranchiseAsync(franchise, ct);
-        }
-
-        // EF change tracking persists mutations to previously saved entities on the next SaveChanges;
-        // the shim replays tracked media items as full updates.
-        foreach (var tracked in _trackedMediaItems)
-        {
-            await UpdateMediaItemAsync(tracked, ct, writeRelationCache: true);
-        }
-
-        int count = 0;
-        foreach (var entity in _pendingAdds)
-        {
-            await InsertEntityAsync(entity, ct);
-            count++;
-        }
-        foreach (var entity in _pendingRemoves)
-        {
-            await RemoveEntityAsync(entity, ct);
-            count++;
-        }
-
-        _pendingAdds.Clear();
-        _pendingRemoves.Clear();
-        return count;
-    }
-
-    private async Task InsertEntityAsync(object entity, CancellationToken ct)
-    {
-        switch (entity)
-        {
-            case MediaItem mi:
-                await InsertMediaItemAsync(mi, ct);
-                if (!_trackedMediaItems.Any(t => ReferenceEquals(t, mi)))
-                {
-                    _trackedMediaItems.Add(mi);
-                }
-                // EF cascade-inserts seasons/volumes attached to the parent's navigation collection.
-                if (mi is TvShow show)
-                {
-                    foreach (var season in show.Seasons)
-                    {
-                        season.TvShowId = show.Id;
-                        await InsertTvSeasonAsync(season, ct);
-                    }
-                }
-                if (mi is Manga manga)
-                {
-                    foreach (var volume in manga.Volumes)
-                    {
-                        volume.MangaId = manga.Id;
-                        await InsertMangaVolumeAsync(volume, ct);
-                    }
-                }
-                return;
-            case MangaVolume mv: await InsertMangaVolumeAsync(mv, ct); return;
-            case TvSeason ts: await InsertTvSeasonAsync(ts, ct); return;
-            case Franchise f: await CreateFranchiseAsync(f, ct); return;
-            case CustomList cl:
-                await CreateCustomListAsync(cl, ct);
-                foreach (var cli in cl.Items) await InsertCustomListItemAsync(cli, ct);
-                return;
-            case CustomListItem cli: await AddCustomListItemAsync(cli.ListId, cli.MediaItemId, ct); return;
-            case MediaEvent me: await InsertMediaEventAsync(me, ct); return;
-            case AppSetting s: await SetSettingAsync(s.Key, s.Value, ct); return;
-            case ApiToken at: await CreateApiTokenAsync(at, ct); return;
-        }
-    }
-
-    private async Task RemoveEntityAsync(object entity, CancellationToken ct)
-    {
-        switch (entity)
-        {
-            case MediaItem mi:
-                _trackedMediaItems.RemoveAll(t => ReferenceEquals(t, mi));
-                await DeleteMediaItemAsync(mi.Id, ct);
-                return;
-            case MangaVolume mv: /* no delete method yet; skip */ return;
-            case TvSeason ts: /* no delete method yet; skip */ return;
-            case Franchise f: /* no delete method yet; skip */ return;
-            case CustomList cl: await DeleteCustomListAsync(cl.Id, ct); return;
-            case CustomListItem cli: await RemoveCustomListItemAsync(cli.ListId, cli.MediaItemId, ct); return;
-            case MediaEvent me: await DeleteMediaEventAsync(me.Id, ct); return;
-            case AppSetting s: await DeleteSettingAsync(s.Key, ct); return;
-            case ApiToken at: await DeleteApiTokenAsync(at.Id, ct); return;
-        }
-    }
-
-    // ------------------------------------------------------------------
-    // DbSet shims for EF Core compatibility in tests
-    // ------------------------------------------------------------------
-
-    public DbSetShim<MediaItem> MediaItems => new(this, async (ct) =>
-        (await LoadMediaItemsAsync(null, null, null, null, null, null, ct)).ToList());
-    public DbSetShim<VideoGame> Games => new(this, async (ct) =>
-        (await LoadMediaItemsAsync("Game", null, null, null, null, null, ct)).OfType<VideoGame>().ToList());
-    public DbSetShim<Book> Books => new(this, async (ct) =>
-        (await LoadMediaItemsAsync("Book", null, null, null, null, null, ct)).OfType<Book>().ToList());
-    public DbSetShim<Manga> Manga => new(this, async (ct) =>
-        (await LoadMediaItemsAsync("Manga", null, null, null, null, null, ct)).OfType<Manga>().ToList());
-    public DbSetShim<Movie> Movies => new(this, async (ct) =>
-        (await LoadMediaItemsAsync("Movie", null, null, null, null, null, ct)).OfType<Movie>().ToList());
-    public DbSetShim<TvShow> TvShows => new(this, async (ct) =>
-        (await LoadMediaItemsAsync("TvShow", null, null, null, null, null, ct)).OfType<TvShow>().ToList());
-    public DbSetShim<TvSeason> TvSeasons => new(this, async (ct) =>
-    {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT * FROM TvSeasons;";
-        using var reader = await cmd.ExecuteReaderAsync(ct);
-        var list = new List<TvSeason>();
-        while (await reader.ReadAsync(ct))
-            list.Add(new TvSeason
-            {
-                Id = Guid.Parse(reader.GetString(reader.GetOrdinal("Id"))),
-                SeasonNumber = reader.GetInt32(reader.GetOrdinal("SeasonNumber")),
-                Title = reader.GetString(reader.GetOrdinal("Title")),
-                CoverUrl = reader.IsDBNull(reader.GetOrdinal("CoverUrl")) ? null : reader.GetString(reader.GetOrdinal("CoverUrl")),
-                CurrentEpisode = reader.GetInt32(reader.GetOrdinal("CurrentEpisode")),
-                TotalEpisodes = reader.GetInt32(reader.GetOrdinal("TotalEpisodes")),
-                Status = (MediaStatus)reader.GetInt32(reader.GetOrdinal("Status")),
-                Score = reader.IsDBNull(reader.GetOrdinal("Score")) ? null : reader.GetInt32(reader.GetOrdinal("Score")),
-                Notes = reader.IsDBNull(reader.GetOrdinal("Notes")) ? null : reader.GetString(reader.GetOrdinal("Notes")),
-                AirDate = reader.IsDBNull(reader.GetOrdinal("AirDate")) ? null : reader.GetDateTime(reader.GetOrdinal("AirDate")),
-                EpisodesData = reader.IsDBNull(reader.GetOrdinal("EpisodesData")) ? null : reader.GetString(reader.GetOrdinal("EpisodesData")),
-                TvShowId = Guid.Parse(reader.GetString(reader.GetOrdinal("TvShowId"))),
-            });
-        return list;
-    });
-    public DbSetShim<MangaVolume> MangaVolumes => new(this, async (ct) =>
-    {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT * FROM MangaVolumes;";
-        using var reader = await cmd.ExecuteReaderAsync(ct);
-        var list = new List<MangaVolume>();
-        while (await reader.ReadAsync(ct))
-            list.Add(new MangaVolume
-            {
-                Id = Guid.Parse(reader.GetString(reader.GetOrdinal("Id"))),
-                VolumeNumber = reader.GetInt32(reader.GetOrdinal("VolumeNumber")),
-                Title = reader.GetString(reader.GetOrdinal("Title")),
-                CoverUrl = reader.IsDBNull(reader.GetOrdinal("CoverUrl")) ? null : reader.GetString(reader.GetOrdinal("CoverUrl")),
-                CurrentPage = reader.GetInt32(reader.GetOrdinal("CurrentPage")),
-                TotalPages = reader.GetInt32(reader.GetOrdinal("TotalPages")),
-                CurrentChapter = reader.GetInt32(reader.GetOrdinal("CurrentChapter")),
-                TotalChapters = reader.GetInt32(reader.GetOrdinal("TotalChapters")),
-                Status = (MediaStatus)reader.GetInt32(reader.GetOrdinal("Status")),
-                Score = reader.IsDBNull(reader.GetOrdinal("Score")) ? null : reader.GetInt32(reader.GetOrdinal("Score")),
-                Notes = reader.IsDBNull(reader.GetOrdinal("Notes")) ? null : reader.GetString(reader.GetOrdinal("Notes")),
-                ReleaseDate = reader.IsDBNull(reader.GetOrdinal("ReleaseDate")) ? null : reader.GetDateTime(reader.GetOrdinal("ReleaseDate")),
-                MangaId = Guid.Parse(reader.GetString(reader.GetOrdinal("MangaId"))),
-            });
-        return list;
-    });
-    public DbSetShim<Franchise> Franchises => new(this, async (ct) => await GetAllFranchisesAsync(ct));
-    public DbSetShim<CustomList> CustomLists => new(this, async (ct) => await GetCustomListsAsync(ct));
-    public DbSetShim<CustomListItem> CustomListItems => new(this, async (ct) =>
-    {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT * FROM CustomListItems;";
-        using var reader = await cmd.ExecuteReaderAsync(ct);
-        var list = new List<CustomListItem>();
-        while (await reader.ReadAsync(ct))
-            list.Add(new CustomListItem
-            {
-                Id = Guid.Parse(reader.GetString(reader.GetOrdinal("Id"))),
-                ListId = Guid.Parse(reader.GetString(reader.GetOrdinal("ListId"))),
-                MediaItemId = Guid.Parse(reader.GetString(reader.GetOrdinal("MediaItemId"))),
-                Order = reader.GetInt32(reader.GetOrdinal("Order")),
-                AddedAt = reader.GetDateTime(reader.GetOrdinal("AddedAt")),
-            });
-        return list;
-    });
-    public DbSetShim<MediaEvent> Events => new(this, async (ct) => await GetMediaEventsAsync(null, null, null, 1000, ct));
-    public DbSetShim<MediaEvent> MediaEvents => Events;
-    public DbSetShim<AppSetting> Settings => new(this, async (ct) =>
-    {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT * FROM Settings;";
-        using var reader = await cmd.ExecuteReaderAsync(ct);
-        var list = new List<AppSetting>();
-        while (await reader.ReadAsync(ct))
-            list.Add(new AppSetting
-            {
-                Key = reader.GetString(reader.GetOrdinal("Key")),
-                Value = reader.GetString(reader.GetOrdinal("Value")),
-                UpdatedAt = reader.GetDateTime(reader.GetOrdinal("UpdatedAt")),
-            });
-        return list;
-    });
-    public DbSetShim<ApiToken> ApiTokens => new(this, async (ct) => await GetAllApiTokensAsync(ct));
-
-    // ------------------------------------------------------------------
     // Dapper.AOT data access (media items)
     // ------------------------------------------------------------------
 
@@ -349,8 +98,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     public async Task<MediaItem?> LoadMediaItemAsync(
         Guid id, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
-        if (transaction is null) await EnsureSchemaAsync(ct);
-        var conn = Connection;
+        var conn = await OpenConnectionAsync(ct);
 
         var idStr = id.ToString().ToUpperInvariant();
         using var cmd = conn.CreateCommand();
@@ -766,20 +514,9 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         var effectiveLimit = limit is > 0 ? Math.Min(limit.Value, 2000) : 500;
         var effectiveOffset = offset ?? 0;
 
-        // "anime" is not a stored MediaType: rows are TvShow/Movie carrying an IsAnime flag, so
-        // the alias must translate into the flag filter — matching MediaType = 'anime' would
-        // silently return 0 rows.
-        if (string.Equals(mediaType, "anime", StringComparison.OrdinalIgnoreCase))
-        {
-            mediaType = null;
-            isAnime = true;
-        }
+        var conn = await OpenConnectionAsync(ct);
 
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
-
-        var cmd = conn.CreateCommand();
+        using var cmd = conn.CreateCommand();
         var includeSearchTitles = includeSearchFields || !string.IsNullOrWhiteSpace(search);
         var selectCols = includeDetailBlobs ? "m.*" : ListMediaItemColumns
             + (includeSearchTitles ? ", m.AltTitles" : "")
@@ -787,95 +524,8 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             + (includeSearchFields && !includeDetailBlobs ? ", substr(m.Description, 1, 420) AS Description" : "");
         var sb = new System.Text.StringBuilder($"""
             SELECT {selectCols}, COALESCE(f.CustomTitle, f.Name) as FranchiseName, f.Description as FranchiseDescription, COALESCE(f.CustomCoverUrl, f.CoverUrl) as FranchiseCoverUrl
-            FROM MediaItems m
-            LEFT JOIN Franchises f ON m.FranchiseId = f.Id AND f.IsUserConfirmed = 1
-            WHERE 1=1
             """);
-        var paramIndex = 0;
-
-        if (!string.IsNullOrEmpty(mediaType))
-        {
-            var canonicalType = mediaType.Trim().ToLowerInvariant() switch
-            {
-                "movie" => SqliteSchemaInitializer.MediaTypes.Movie,
-                "tvshow" => SqliteSchemaInitializer.MediaTypes.TvShow,
-                "game" => SqliteSchemaInitializer.MediaTypes.Game,
-                "book" => SqliteSchemaInitializer.MediaTypes.Book,
-                "manga" => SqliteSchemaInitializer.MediaTypes.Manga,
-                _ => null,
-            };
-            if (canonicalType is not null)
-            {
-                // Exact equality lets SQLite use IX_MediaItems_MediaType / composite indexes.
-                sb.Append(" AND m.MediaType = @p").Append(paramIndex);
-                cmd.Parameters.Add(new SqliteParameter($"@p{paramIndex}", canonicalType));
-            }
-            else
-            {
-                sb.Append(" AND LOWER(m.MediaType) = LOWER(@p").Append(paramIndex).Append(')');
-                cmd.Parameters.Add(new SqliteParameter($"@p{paramIndex}", mediaType));
-            }
-            paramIndex++;
-        }
-
-        if (status is { } s)
-        {
-            sb.Append(" AND m.Status = @p").Append(paramIndex);
-            cmd.Parameters.Add(new SqliteParameter($"@p{paramIndex}", (int)s));
-            paramIndex++;
-        }
-
-        if (isAnime is { } anime)
-        {
-            // The flag columns are nullable and each belongs to its own media type, so the filter
-            // is scoped per type with NULL read as "not anime". The parameter is bound strictly as
-            // 0/1 integer: SQLite stores the flags as integers, and a bool bind would never match.
-            sb.Append(
-                " AND ((m.MediaType = 'TvShow' AND COALESCE(m.TvShow_IsAnime, 0) = @isAnime)"
-                + " OR (m.MediaType = 'Movie' AND COALESCE(m.Movie_IsAnime, 0) = @isAnime))");
-            cmd.Parameters.Add(new SqliteParameter("@isAnime", anime ? 1 : 0));
-        }
-
-        // Вынесенная подкатегория: строка должна удовлетворять её условию (формат/жанр/тег).
-        if (includeSubcategory is { } include)
-        {
-            sb.Append(" AND ").Append(PromotedSubcategorySql.MatchCondition(include, "m."));
-            PromotedSubcategorySql.BindParameters(cmd, [include]);
-        }
-
-        // Родительская категория: элементы, попавшие в любую активную вынесенную подкатегорию
-        // этого типа, из выборки исключаются (взаимное исключение, как у «Аниме»).
-        if (excludeSubcategories is { Count: > 0 })
-        {
-            PromotedSubcategorySql.AppendExclusions(sb, excludeSubcategories, "m.");
-            PromotedSubcategorySql.BindParameters(cmd, excludeSubcategories);
-        }
-
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            // contains_ci instead of LIKE: Unicode-aware, so Cyrillic and other
-            // non-ASCII queries match regardless of letter casing. The romaji
-            // columns are per-type (schema splits them), and the franchise name
-            // stays searchable so grouping a title never hides it.
-            sb.Append(" AND (contains_ci(m.Title, @search) = 1");
-            sb.Append(" OR contains_ci(m.OriginalTitle, @search) = 1");
-            sb.Append(" OR matches_media_alt_title(m.AltTitles, @search) = 1");
-            sb.Append(" OR contains_ci(m.Movie_RomajiTitle, @search) = 1");
-            sb.Append(" OR contains_ci(m.TvShow_RomajiTitle, @search) = 1");
-            sb.Append(" OR contains_ci(m.Manga_RomajiTitle, @search) = 1");
-            sb.Append(" OR contains_ci(COALESCE(f.CustomTitle, f.Name), @search) = 1)");
-            cmd.Parameters.Add(new SqliteParameter("@search", search));
-        }
-
-        AppendMediaSourceFilter(sb, cmd, source);
-
-        // A duplicate-conflict row is a phantom awaiting its review verdict (merge into the existing
-        // title or keep as separate), not a library card: it sits in NeedsReview carrying an
-        // object-shaped marker. Import rows keep the candidate array shape there, so the first
-        // character is what tells the two kinds apart.
-        sb.Append(" AND NOT (m.SyncStatus = @needsReview"
-            + " AND substr(COALESCE(m.PendingMatchesJson, ''), 1, 1) = '{')");
-        cmd.Parameters.Add(new SqliteParameter("@needsReview", (int)SyncStatus.NeedsReview));
+        AppendMediaFilters(sb, cmd, mediaType, status, isAnime, search, includeSubcategory, excludeSubcategories, source);
 
         var orderDir = string.Equals(sortOrder, "asc", StringComparison.OrdinalIgnoreCase) ? "ASC" : "DESC";
         const string completionDate = "COALESCE(m.FinishedAt, m.SteamLastPlayedAt)";
@@ -885,7 +535,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 $"{completionDate} IS NULL ASC, {completionDate} {orderDir}, m.Title ASC",
             "sortactivitydate" or "updatedat" =>
                 $"COALESCE(m.LastActivityAt, m.FinishedAt, m.UpdatedAt) {orderDir}, m.Title ASC",
-            "searchrelevance" when !string.IsNullOrEmpty(search) =>
+            "searchrelevance" when !string.IsNullOrWhiteSpace(search) =>
                 """
                 CASE WHEN contains_ci(m.Title, @search) = 1 AND length(m.Title) = length(@search) THEN 0
                      WHEN contains_ci(m.Title, @search) = 1 THEN 1 ELSE 2 END ASC, m.CreatedAt DESC
@@ -983,9 +633,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         var map = new Dictionary<Guid, MediaItem>(ids.Count);
         if (ids.Count == 0) return map;
 
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         var rows = new List<MediaItemRow>(ids.Count);
         var franchises = new Dictionary<string, Franchise>(StringComparer.OrdinalIgnoreCase);
@@ -1080,27 +728,44 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         IReadOnlyList<PromotedSubcategory>? excludeSubcategories = null,
         string? source = null)
     {
-        if (string.Equals(mediaType, "anime", StringComparison.OrdinalIgnoreCase))
-        {
-            mediaType = null;
-            isAnime = true;
-        }
+        var conn = await OpenConnectionAsync(ct);
+        using var cmd = conn.CreateCommand();
+        var sb = new System.Text.StringBuilder("SELECT COUNT(*)");
+        AppendMediaFilters(sb, cmd, mediaType, status, isAnime, search, includeSubcategory, excludeSubcategories, source);
+        cmd.CommandText = sb.ToString();
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
+    }
 
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
-
-        var cmd = conn.CreateCommand();
-        var sb = new System.Text.StringBuilder(@"
-            SELECT COUNT(*)
+    private static void AppendMediaFilters(
+        System.Text.StringBuilder sb, SqliteCommand cmd, string? mediaType, MediaStatus? status, bool? isAnime,
+        string? search, PromotedSubcategory? includeSubcategory,
+        IReadOnlyList<PromotedSubcategory>? excludeSubcategories, string? source)
+    {
+        sb.AppendLine().Append("""
             FROM MediaItems m
             LEFT JOIN Franchises f ON m.FranchiseId = f.Id AND f.IsUserConfirmed = 1
-            WHERE 1=1");
+            WHERE 1=1
+            """);
 
-        if (!string.IsNullOrEmpty(mediaType))
+        // Anime is a flag on movies and shows, never a stored MediaType.
+        if (string.Equals(mediaType?.Trim(), "anime", StringComparison.OrdinalIgnoreCase))
         {
-            sb.Append(" AND LOWER(m.MediaType) = LOWER(@type)");
-            cmd.Parameters.Add(new SqliteParameter("@type", mediaType));
+            isAnime = true;
+        }
+        else if (!string.IsNullOrEmpty(mediaType))
+        {
+            var canonicalType = mediaType.Trim().ToLowerInvariant() switch
+            {
+                "movie" => SqliteSchemaInitializer.MediaTypes.Movie,
+                "tvshow" => SqliteSchemaInitializer.MediaTypes.TvShow,
+                "game" => SqliteSchemaInitializer.MediaTypes.Game,
+                "book" => SqliteSchemaInitializer.MediaTypes.Book,
+                "manga" => SqliteSchemaInitializer.MediaTypes.Manga,
+                _ => null,
+            };
+            // Keep canonical types indexable and retain case-insensitive fallback for unknown values.
+            sb.Append(canonicalType is null ? " AND LOWER(m.MediaType) = LOWER(@type)" : " AND m.MediaType = @type");
+            cmd.Parameters.Add(new SqliteParameter("@type", canonicalType ?? mediaType));
         }
 
         if (status is { } s)
@@ -1111,20 +776,24 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
 
         if (isAnime is { } anime)
         {
+            // The flag columns are nullable and each belongs to its own media type, so the filter
+            // is scoped per type with NULL read as "not anime". The parameter is bound strictly as
+            // 0/1 integer: SQLite stores the flags as integers, and a bool bind would never match.
             sb.Append(
                 " AND ((m.MediaType = 'TvShow' AND COALESCE(m.TvShow_IsAnime, 0) = @isAnime)"
                 + " OR (m.MediaType = 'Movie' AND COALESCE(m.Movie_IsAnime, 0) = @isAnime))");
             cmd.Parameters.Add(new SqliteParameter("@isAnime", anime ? 1 : 0));
         }
 
-        // Вынесенная подкатегория: тот же match-фрагмент, что и в списке, чтобы счётчик
-        // X-Total-Count никогда не расходился с выборкой.
+        // Вынесенная подкатегория: строка должна удовлетворять её условию (формат/жанр/тег).
         if (includeSubcategory is { } include)
         {
             sb.Append(" AND ").Append(PromotedSubcategorySql.MatchCondition(include, "m."));
             PromotedSubcategorySql.BindParameters(cmd, [include]);
         }
 
+        // Родительская категория: элементы, попавшие в любую активную вынесенную подкатегорию
+        // этого типа, из выборки исключаются (взаимное исключение, как у «Аниме»).
         if (excludeSubcategories is { Count: > 0 })
         {
             PromotedSubcategorySql.AppendExclusions(sb, excludeSubcategories, "m.");
@@ -1133,6 +802,10 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
 
         if (!string.IsNullOrWhiteSpace(search))
         {
+            // contains_ci instead of LIKE: Unicode-aware, so Cyrillic and other
+            // non-ASCII queries match regardless of letter casing. The romaji
+            // columns are per-type (schema splits them), and the franchise name
+            // stays searchable so grouping a title never hides it.
             sb.Append(" AND (contains_ci(m.Title, @search) = 1");
             sb.Append(" OR contains_ci(m.OriginalTitle, @search) = 1");
             sb.Append(" OR matches_media_alt_title(m.AltTitles, @search) = 1");
@@ -1143,7 +816,11 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             cmd.Parameters.Add(new SqliteParameter("@search", search));
         }
 
-        AppendMediaSourceFilter(sb, cmd, source);
+        if (!string.IsNullOrWhiteSpace(source))
+        {
+            sb.Append(" AND matches_media_source(m.ExternalSource, m.LinkedSourcesJson, @mediaSource) = 1");
+            cmd.Parameters.Add(new SqliteParameter("@mediaSource", MediaMerger.NormalizeSourceIdentity(source)));
+        }
 
         // A duplicate-conflict row is a phantom awaiting its review verdict (merge into the existing
         // title or keep as separate), not a library card: it sits in NeedsReview carrying an
@@ -1152,17 +829,6 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         sb.Append(" AND NOT (m.SyncStatus = @needsReview"
             + " AND substr(COALESCE(m.PendingMatchesJson, ''), 1, 1) = '{')");
         cmd.Parameters.Add(new SqliteParameter("@needsReview", (int)SyncStatus.NeedsReview));
-
-        cmd.CommandText = sb.ToString();
-        var result = await cmd.ExecuteScalarAsync(ct);
-        return Convert.ToInt32(result);
-    }
-
-    private static void AppendMediaSourceFilter(System.Text.StringBuilder sql, SqliteCommand command, string? source)
-    {
-        if (string.IsNullOrWhiteSpace(source)) return;
-        sql.Append(" AND matches_media_source(m.ExternalSource, m.LinkedSourcesJson, @mediaSource) = 1");
-        command.Parameters.Add(new SqliteParameter("@mediaSource", MediaMerger.NormalizeSourceIdentity(source)));
     }
 
     /// <summary>Loads seasons for many TV shows in one batched query, chunked to stay inside
@@ -1224,8 +890,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     public async Task InsertMediaItemAsync(
         MediaItem item, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
-        if (transaction is null) await EnsureSchemaAsync(ct);
-        var conn = Connection;
+        var conn = await OpenConnectionAsync(ct);
 
         var row = MediaItemRow.FromEntity(item);
         var result = await conn.ExecuteAsync(
@@ -1277,8 +942,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     public async Task<int> UpdateMediaItemAsync(
         MediaItem item, CancellationToken ct = default, bool writeRelationCache = false, SqliteTransaction? transaction = null)
     {
-        if (transaction is null) await EnsureSchemaAsync(ct);
-        var conn = Connection;
+        var conn = await OpenConnectionAsync(ct);
 
         var row = MediaItemRow.FromEntity(item);
         row.WriteRelationCache = writeRelationCache;
@@ -1349,8 +1013,8 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     public async Task<(bool Updated, string? ExternalSource)> SetMediaCoverBlurAsync(
         Guid id, bool? isCoverBlurred, CancellationToken ct = default)
     {
-        await EnsureSchemaAsync(ct);
-        using var cmd = Connection.CreateCommand();
+        var conn = await OpenConnectionAsync(ct);
+        using var cmd = conn.CreateCommand();
         // Metadata and progress writers can hold older item snapshots. Only this preference write
         // updates the stored override, so those writes cannot inadvertently revert it.
         cmd.CommandText = "UPDATE MediaItems SET IsCoverBlurred = @isCoverBlurred WHERE Id = @id RETURNING ExternalSource;";
@@ -1363,8 +1027,8 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
 
     public async Task SetMediaAutoRefreshAsync(MediaItem item, CancellationToken ct = default)
     {
-        await EnsureSchemaAsync(ct);
-        using var cmd = Connection.CreateCommand();
+        var conn = await OpenConnectionAsync(ct);
+        using var cmd = conn.CreateCommand();
         cmd.CommandText = """
             UPDATE MediaItems
             SET AutoRefreshOverrideDays = @overrideDays, AutoRefreshIntervalDays = @intervalDays,
@@ -1382,10 +1046,9 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Deletes a media item row and its dependent rows (seasons, volumes, events, list items).</summary>
     public async Task<int> DeleteMediaItemAsync(Guid id, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
+        // Legacy schemas may lack ON DELETE CASCADE. Keep deleting dependents explicitly.
         var idStr = id.ToString().ToUpperInvariant();
         await conn.ExecuteAsync("DELETE FROM Events WHERE MediaId = @id;", new { id = idStr });
         await conn.ExecuteAsync("DELETE FROM TvSeasons WHERE TvShowId = @id;", new { id = idStr });
@@ -1398,8 +1061,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     public async Task InsertTvSeasonAsync(
         TvSeason season, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
-        if (transaction is null) await EnsureSchemaAsync(ct);
-        var conn = Connection;
+        var conn = await OpenConnectionAsync(ct);
 
         await conn.ExecuteAsync(
             """
@@ -1435,8 +1097,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     public async Task InsertMangaVolumeAsync(
         MangaVolume volume, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
-        if (transaction is null) await EnsureSchemaAsync(ct);
-        var conn = Connection;
+        var conn = await OpenConnectionAsync(ct);
 
         await conn.ExecuteAsync(
             """
@@ -1473,8 +1134,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     public async Task InsertMediaEventAsync(
         MediaEvent evt, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
-        if (transaction is null) await EnsureSchemaAsync(ct);
-        var conn = Connection;
+        var conn = await OpenConnectionAsync(ct);
 
         await InsertMediaEventCoreAsync(conn, evt, transaction);
     }
@@ -1500,9 +1160,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         VideoGame game, string? schema, IReadOnlyList<string> unlocked, CancellationToken ct,
         bool requireUnchangedLinks = false)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
         using var tx = conn.BeginTransaction(deferred: false);
         using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
@@ -1549,9 +1207,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Reads a single setting value by key.</summary>
     public async Task<string?> GetSettingAsync(string key, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT Value FROM Settings WHERE Key = @key;";
@@ -1564,8 +1220,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     public async Task SetSettingAsync(
         string key, string value, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
-        var conn = Connection;
-        if (transaction is null) await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         await conn.ExecuteAsync(
             """
@@ -1578,9 +1233,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Deletes a single setting by key.</summary>
     public async Task<int> DeleteSettingAsync(string key, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         return await conn.ExecuteAsync("DELETE FROM Settings WHERE Key = @key;", new { key });
     }
@@ -1592,9 +1245,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Finds an API token by its hash.</summary>
     public async Task<ApiToken?> GetApiTokenByHashAsync(string tokenHash, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT * FROM ApiTokens WHERE TokenHash = @hash;";
@@ -1606,9 +1257,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Finds an API token by its id.</summary>
     public async Task<ApiToken?> GetApiTokenByIdAsync(Guid id, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT * FROM ApiTokens WHERE Id = @id;";
@@ -1620,9 +1269,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Returns all API tokens.</summary>
     public async Task<List<ApiToken>> GetAllApiTokensAsync(CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT * FROM ApiTokens ORDER BY CreatedAt DESC;";
@@ -1663,9 +1310,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Updates the LastUsedAt of an API token.</summary>
     public async Task UpdateApiTokenLastUsedAsync(Guid id, DateTime? lastUsed, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         await conn.ExecuteAsync(
             "UPDATE ApiTokens SET LastUsedAt = @lastUsed WHERE Id = @id;",
@@ -1675,9 +1320,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Creates a new API token.</summary>
     public async Task CreateApiTokenAsync(ApiToken token, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         await conn.ExecuteAsync(
             """
@@ -1706,8 +1349,8 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         Guid id, string name, bool canRead, bool canWrite, bool canDelete,
         string ruleMode, string scopesJson, CancellationToken ct = default)
     {
-        await EnsureSchemaAsync(ct);
-        using var command = Connection.CreateCommand();
+        var conn = await OpenConnectionAsync(ct);
+        using var command = conn.CreateCommand();
         command.CommandText = """
             UPDATE ApiTokens
             SET Name = @name, CanRead = @read, CanWrite = @write, CanDelete = @delete,
@@ -1729,9 +1372,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Deletes an API token by id.</summary>
     public async Task<int> DeleteApiTokenAsync(Guid id, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         return await conn.ExecuteAsync("DELETE FROM ApiTokens WHERE Id = @id;", new { id = id.ToString().ToUpperInvariant() });
     }
@@ -1743,9 +1384,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Finds a franchise by name (case-insensitive).</summary>
     public async Task<Franchise?> GetFranchiseByNameAsync(string name, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT * FROM Franchises WHERE LOWER(Name) = LOWER(@name);";
@@ -1759,9 +1398,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Returns all franchises.</summary>
     public async Task<List<Franchise>> GetAllFranchisesAsync(CancellationToken ct = default, bool confirmedOnly = false)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = confirmedOnly
@@ -1779,9 +1416,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Creates a new franchise.</summary>
     public async Task CreateFranchiseAsync(Franchise franchise, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         await conn.ExecuteAsync(
             """
@@ -1839,8 +1474,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Returns all custom lists with their items.</summary>
     public async Task<List<CustomList>> GetCustomListsAsync(CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
-        var conn = Connection;
-        if (transaction is null) await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.Transaction = transaction;
@@ -1877,8 +1511,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Returns a single custom list by id.</summary>
     public async Task<CustomList?> GetCustomListAsync(Guid id, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
-        var conn = Connection;
-        if (transaction is null) await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.Transaction = transaction;
@@ -1904,9 +1537,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Returns all items of a custom list ordered by Order.</summary>
     public async Task<List<CustomListItem>> GetCustomListItemsAsync(Guid listId, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT * FROM CustomListItems WHERE ListId = @listId ORDER BY [Order], AddedAt;";
@@ -1936,8 +1567,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Creates a new custom list.</summary>
     public async Task CreateCustomListAsync(CustomList list, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
-        var conn = Connection;
-        if (transaction is null) await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         await conn.ExecuteAsync(
             """
@@ -1960,8 +1590,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Updates a custom list. Returns false if not found.</summary>
     public async Task<bool> UpdateCustomListAsync(CustomList list, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
-        var conn = Connection;
-        if (transaction is null) await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         var result = await conn.ExecuteAsync(
             """
@@ -1985,9 +1614,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Deletes a custom list. Returns false if not found.</summary>
     public async Task<bool> DeleteCustomListAsync(Guid id, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         var result = await conn.ExecuteAsync("DELETE FROM CustomLists WHERE Id = @id;", new { id = id.ToString().ToUpperInvariant() });
         return result > 0;
@@ -1996,9 +1623,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Inserts a custom list item with the entity's own Id, Order and AddedAt (no side effects).</summary>
     public async Task InsertCustomListItemAsync(CustomListItem item, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         await conn.ExecuteAsync(
             """
@@ -2018,8 +1643,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Adds a media item to a custom list. Returns false if already present or list/media missing.</summary>
     public async Task<bool> AddCustomListItemAsync(Guid listId, Guid mediaId, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
-        var conn = Connection;
-        if (transaction is null) await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         var listIdStr = listId.ToString().ToUpperInvariant();
         var mediaIdStr = mediaId.ToString().ToUpperInvariant();
@@ -2071,9 +1695,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Removes a media item from a custom list. Returns false if not present.</summary>
     public async Task<bool> RemoveCustomListItemAsync(Guid listId, Guid mediaId, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         var result = await conn.ExecuteAsync(
             "DELETE FROM CustomListItems WHERE ListId = @listId AND MediaItemId = @mediaId;",
@@ -2090,9 +1712,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Returns non-smart list ids containing the given media item.</summary>
     public async Task<List<Guid>> GetCustomListIdsForMediaAsync(Guid mediaId, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
@@ -2120,9 +1740,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         Guid? mediaId = null, DateTime? start = null, DateTime? end = null, int limit = 500,
         CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         var sb = new System.Text.StringBuilder("SELECT * FROM Events WHERE 1=1");
@@ -2180,9 +1798,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Deletes a single event by id. Returns rows affected.</summary>
     public async Task<int> DeleteMediaEventAsync(Guid id, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         return await conn.ExecuteAsync("DELETE FROM Events WHERE Id = @id;", new { id = id.ToString().ToUpperInvariant() });
     }
@@ -2190,9 +1806,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Deletes all events. Returns rows affected.</summary>
     public async Task<int> DeleteAllMediaEventsAsync(CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         return await conn.ExecuteAsync("DELETE FROM Events;");
     }
@@ -2200,9 +1814,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Resets StartedAt and FinishedAt on all media items. Returns rows affected.</summary>
     public async Task<int> ResetMediaTimestampsAsync(CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         return await conn.ExecuteAsync(
             "UPDATE MediaItems SET StartedAt = NULL, FinishedAt = NULL;");
@@ -2214,9 +1826,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
 
     public async Task<List<Goal>> GetGoalsByYearAsync(int year, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT Id, Title, Description, Icon, Year, TargetCount, Category, SmartQueryJson, CreatedAt FROM Goals WHERE Year = @year ORDER BY CreatedAt;";
@@ -2254,9 +1864,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
 
     public async Task CreateGoalAsync(Goal goal, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         await conn.ExecuteAsync(
             """
@@ -2279,9 +1887,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
 
     public async Task<int> DeleteGoalAsync(Guid id, CancellationToken ct = default)
     {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await EnsureSchemaAsync(ct);
+        var conn = await OpenConnectionAsync(ct);
 
         return await conn.ExecuteAsync(
             "DELETE FROM Goals WHERE Id = @id;",
@@ -2328,228 +1934,13 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
 
 
     // ------------------------------------------------------------------
-    // Schema
+    // Write transactions
     // ------------------------------------------------------------------
 
     internal async Task<SqliteTransaction> BeginWriteTransactionAsync(CancellationToken ct)
     {
-        await EnsureSchemaAsync(ct);
-        ct.ThrowIfCancellationRequested();
+        var conn = await OpenConnectionAsync(ct);
         // Take the write lock before reading any state the mutation is based on.
-        return Connection.BeginTransaction(deferred: false);
+        return conn.BeginTransaction(deferred: false);
     }
-
-    internal async Task EnsureSchemaAsync(CancellationToken ct = default)
-    {
-        var conn = Connection;
-        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        await SqliteSchemaInitializer.InitializeAsync(Connection, ct, foreignKeys: !_foreignKeysSuspended);
-    }
-
-    // ------------------------------------------------------------------
-    // DbSet shim for EF Core compatibility in tests
-    // ------------------------------------------------------------------
-
-    /// <summary>Read-only DbSet shim backed by Dapper. All mutations go through the pending queue.</summary>
-    public sealed class DbSetShim<T> : IEnumerable<T> where T : class
-    {
-        private readonly AppDbContext _db;
-        private readonly Func<CancellationToken, Task<List<T>>> _loader;
-
-        public DbSetShim(AppDbContext db, Func<CancellationToken, Task<List<T>>> loader)
-        {
-            _db = db;
-            _loader = loader;
-        }
-
-        public IEnumerator<T> GetEnumerator()
-        {
-            return _loader(CancellationToken.None).GetAwaiter().GetResult().GetEnumerator();
-        }
-
-        IEnumerator IEnumerable.GetEnumerator()
-        {
-            return GetEnumerator();
-        }
-
-        public void Add(T entity) => _db.Add(entity);
-        public void AddRange(IEnumerable<T> entities)
-        {
-            foreach (var e in entities) _db.Add(e);
-        }
-        public void AddRange(params T[] entities)
-        {
-            foreach (var e in entities) _db.Add(e);
-        }
-        public void Remove(T entity) => _db._pendingRemoves.Add(entity);
-        public void RemoveRange(IEnumerable<T> entities)
-        {
-            foreach (var e in entities) _db._pendingRemoves.Add(e);
-        }
-
-        public Task<List<T>> ToListAsync(CancellationToken ct = default) => _loader(ct);
-        public List<T> ToList() => _loader(CancellationToken.None).GetAwaiter().GetResult();
-
-        public async Task<T?> FirstOrDefaultAsync(Expression<Func<T, bool>>? predicate = null, CancellationToken ct = default)
-        {
-            var all = await _loader(ct);
-            return predicate is null ? all.FirstOrDefault() : all.FirstOrDefault(predicate.Compile());
-        }
-        public T? FirstOrDefault(Expression<Func<T, bool>>? predicate = null)
-        {
-            var all = _loader(CancellationToken.None).GetAwaiter().GetResult();
-            return predicate is null ? all.FirstOrDefault() : all.FirstOrDefault(predicate.Compile());
-        }
-
-        public async Task<T?> SingleOrDefaultAsync(Expression<Func<T, bool>>? predicate = null, CancellationToken ct = default)
-        {
-            var all = await _loader(ct);
-            return predicate is null ? all.SingleOrDefault() : all.SingleOrDefault(predicate.Compile());
-        }
-        public T? SingleOrDefault(Expression<Func<T, bool>>? predicate = null)
-        {
-            var all = _loader(CancellationToken.None).GetAwaiter().GetResult();
-            return predicate is null ? all.SingleOrDefault() : all.SingleOrDefault(predicate.Compile());
-        }
-
-        public async Task<T> SingleAsync(Expression<Func<T, bool>>? predicate = null, CancellationToken ct = default)
-        {
-            var all = await _loader(ct);
-            return predicate is null ? all.Single() : all.Single(predicate.Compile());
-        }
-        public T Single(Expression<Func<T, bool>>? predicate = null)
-        {
-            var all = _loader(CancellationToken.None).GetAwaiter().GetResult();
-            return predicate is null ? all.Single() : all.Single(predicate.Compile());
-        }
-
-        [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage(
-            "Trimming", "IL2090", Justification = "Test-only EF shim; id property lookup never runs under AOT.")]
-        public async Task<T?> FindAsync(object id, CancellationToken ct = default)
-        {
-            var all = await _loader(ct);
-            var idStr = id?.ToString();
-            return all.FirstOrDefault(e =>
-            {
-                var prop = typeof(T).GetProperty("Id") ?? typeof(T).GetProperty("Key");
-                if (prop == null) return false;
-                var val = prop.GetValue(e);
-                return val?.ToString() == idStr;
-            });
-        }
-        public T? Find(Guid id)
-        {
-            var all = _loader(CancellationToken.None).GetAwaiter().GetResult();
-            return all.FirstOrDefault(e => GetId(e) == id);
-        }
-
-        public async Task<bool> AnyAsync(Expression<Func<T, bool>>? predicate = null, CancellationToken ct = default)
-        {
-            var all = await _loader(ct);
-            return predicate is null ? all.Any() : all.Any(predicate.Compile());
-        }
-        public bool Any(Expression<Func<T, bool>>? predicate = null)
-        {
-            var all = _loader(CancellationToken.None).GetAwaiter().GetResult();
-            return predicate is null ? all.Any() : all.Any(predicate.Compile());
-        }
-
-        public async Task<bool> AllAsync(Expression<Func<T, bool>> predicate, CancellationToken ct = default)
-        {
-            var all = await _loader(ct);
-            return all.All(predicate.Compile());
-        }
-        public bool All(Expression<Func<T, bool>> predicate)
-        {
-            var all = _loader(CancellationToken.None).GetAwaiter().GetResult();
-            return all.All(predicate.Compile());
-        }
-
-        public async Task<int> CountAsync(Expression<Func<T, bool>>? predicate = null, CancellationToken ct = default)
-        {
-            var all = await _loader(ct);
-            return predicate is null ? all.Count : all.Count(predicate.Compile());
-        }
-        public int Count(Expression<Func<T, bool>>? predicate = null)
-        {
-            var all = _loader(CancellationToken.None).GetAwaiter().GetResult();
-            return predicate is null ? all.Count : all.Count(predicate.Compile());
-        }
-
-        public DbSetShim<T> Where(Expression<Func<T, bool>> predicate)
-        {
-            var all = _loader(CancellationToken.None).GetAwaiter().GetResult();
-            return new DbSetShim<T>(_db, _ => Task.FromResult(all.Where(predicate.Compile()).ToList()));
-        }
-
-        public DbSetShim<T> AsNoTracking() => this;
-        public DbSetShim<T> Include<TProperty>(Expression<Func<T, TProperty>>? navigationExpression = null) => this;
-
-        [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage(
-            "Trimming", "IL2090", Justification = "Test-only EF shim; id property lookup never runs under AOT.")]
-        private static Guid GetId(T entity)
-        {
-            var prop = typeof(T).GetProperty("Id") ?? typeof(T).GetProperty("Id")!;
-            return (Guid)prop.GetValue(entity)!;
-        }
-    }
-
-    /// <summary>Database facade shim for EF Core compatibility in tests.</summary>
-    public sealed class DatabaseFacadeShim
-    {
-        private readonly AppDbContext _db;
-
-        public DatabaseFacadeShim(AppDbContext db) => _db = db;
-
-        private async Task InitializeAsync(CancellationToken ct)
-        {
-            var conn = _db.Connection;
-            if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-            await _db.EnsureSchemaAsync(ct);
-        }
-
-        public void EnsureCreated() => InitializeAsync(CancellationToken.None).GetAwaiter().GetResult();
-        public Task EnsureCreatedAsync(CancellationToken ct = default) => InitializeAsync(ct);
-        public void Migrate() => InitializeAsync(CancellationToken.None).GetAwaiter().GetResult();
-        public Task MigrateAsync(CancellationToken ct = default) => InitializeAsync(ct);
-
-        public async Task<int> ExecuteSqlRawAsync(string sql, CancellationToken ct = default)
-        {
-            var conn = _db.Connection;
-            if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-            using var cmd = conn.CreateCommand();
-            cmd.CommandText = sql;
-            return await cmd.ExecuteNonQueryAsync(ct);
-        }
-
-        public async Task<DbTransaction> BeginTransactionAsync(CancellationToken ct = default)
-        {
-            var conn = _db.Connection;
-            if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-            return await conn.BeginTransactionAsync(ct);
-        }
-    }
-
-    /// <summary>Change tracker stub for EF Core compatibility in tests.</summary>
-    /// <summary>Change tracker stub for EF Core compatibility in tests.</summary>
-    public sealed class ChangeTrackerShim
-    {
-        private readonly AppDbContext _db;
-        public ChangeTrackerShim(AppDbContext db) => _db = db;
-
-        public IEnumerable<object> Entries<T>() where T : class => Enumerable.Empty<object>();
-
-        public void Clear() { }
-
-        public enum EntityState
-        {
-            Unchanged,
-            Added,
-            Deleted,
-            Modified,
-            Detached
-        }
-    }
-
-    public ChangeTrackerShim ChangeTracker => new(this);
 }

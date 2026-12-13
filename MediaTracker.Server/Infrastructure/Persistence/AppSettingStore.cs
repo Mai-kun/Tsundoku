@@ -16,7 +16,7 @@ public static class AppSettingStore
     internal static async Task SetManyAsync(
         AppDbContext db, Dictionary<string, string> values, CancellationToken ct)
     {
-        await db.EnsureSchemaAsync(ct);
+        await db.OpenConnectionAsync(ct);
         using var transaction = db.Connection.BeginTransaction();
         await WriteAsync(db, transaction, values, ct);
         transaction.Commit();
@@ -36,7 +36,7 @@ public static class AppSettingStore
     internal static async Task<Dictionary<string, string>> ReadManyAsync(
         AppDbContext db, CancellationToken ct, params string[] keys)
     {
-        await db.EnsureSchemaAsync(ct);
+        await db.OpenConnectionAsync(ct);
         using var command = db.Connection.CreateCommand();
         var parameters = new string[keys.Length];
         for (var i = 0; i < keys.Length; i++)

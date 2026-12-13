@@ -29,8 +29,7 @@ public sealed class GetHistoryEventsHandler(AppDbContext db) : IGetHistoryEvents
 
     public async Task<Result<IReadOnlyList<HistoryEventDto>>> HandleAsync(GetHistoryEventsQuery query, CancellationToken ct)
     {
-        var conn = db.Connection;
-        if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
+        var conn = await db.OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         var sb = new global::System.Text.StringBuilder("""

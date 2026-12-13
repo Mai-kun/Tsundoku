@@ -512,9 +512,7 @@ public class GetMediaStatsHandlerTests
     private static AppDbContext CreateContext()
     {
         var dbPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.db");
-        var db = new AppDbContext($"Data Source={dbPath}");
-        db.Database.EnsureCreated();
-        return db;
+        return MediaFixtures.CreateDatabase($"Data Source={dbPath}");
     }
 
     private static GetMediaStatsHandler CreateHandler(AppDbContext db)
@@ -524,7 +522,7 @@ public class GetMediaStatsHandlerTests
     public async Task HandleAsync_ShouldAggregateTotalsAcrossTypes()
     {
         using var db = CreateContext();
-        db.MediaItems.AddRange(
+        await db.SeedMediaAsync(
             new VideoGame { Title = "G1", Platform = "PC", Status = MediaStatus.Completed, HoursPlayed = 20 },
             new VideoGame { Title = "G2", Platform = "PC", Status = MediaStatus.Completed },            // no hours logged
             new Movie { Title = "M1", Status = MediaStatus.Completed, DurationMinutes = 100 },
@@ -537,7 +535,6 @@ public class GetMediaStatsHandlerTests
                 Status = MediaStatus.InProgress,
                 Seasons = [new TvSeason { SeasonNumber = 1, Title = "S1", CurrentEpisode = 5, TotalEpisodes = 10 }],
             });
-        await db.SaveChangesAsync();
 
         var handler = CreateHandler(db);
         var result = await handler.HandleAsync(CancellationToken.None);
@@ -576,10 +573,9 @@ public class GetMediaStatsHandlerTests
     public async Task HandleAdvancedAsync_ShouldCalculateAndCachePerScope()
     {
         using var db = CreateContext();
-        db.MediaItems.AddRange(
+        await db.SeedMediaAsync(
             new Book { Title = "Done", Author = "A", Status = MediaStatus.Completed, TotalPages = 60, Score = 8 },
             new Book { Title = "Planned", Author = "A", Status = MediaStatus.Planned, CurrentPage = 60, Score = 8 });
-        await db.SaveChangesAsync();
 
         var handler = CreateHandler(db);
 
@@ -607,8 +603,7 @@ public class GetMediaStatsHandlerTests
     public async Task HandleTasteProfileAsync_ShouldCalculateAndCachePerScope()
     {
         using var db = CreateContext();
-        db.MediaItems.Add(new Book { Title = "Done", Author = "A", Status = MediaStatus.Completed, TotalPages = 60, Score = 8 });
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(new Book { Title = "Done", Author = "A", Status = MediaStatus.Completed, TotalPages = 60, Score = 8 });
 
         var handler = CreateHandler(db);
 
@@ -629,10 +624,9 @@ public class GetMediaStatsHandlerTests
     public async Task ReadingMinutes_ShouldUseValidSettingsAndFallBackWhenInvalid()
     {
         using var db = CreateContext();
-        db.MediaItems.AddRange(
+        await db.SeedMediaAsync(
             new Book { Title = "B", Author = "A", Status = MediaStatus.Completed, TotalPages = 60, Score = 5 },
             new Manga { Title = "Mg", Status = MediaStatus.Dropped, CurrentChapter = 60, Score = 2 });
-        await db.SaveChangesAsync();
 
         // In-range settings are honored ("all" scope so the dropped manga counts)
         await AppSettingStore.SetAsync(db, GetReadingSettingsHandler.BookPageMinutesKey, "2.5");
@@ -657,8 +651,7 @@ public class GetMediaStatsHandlerTests
     public async Task HandleTasteProfileAsync_ShouldHonourReadingMinutesFromSettings()
     {
         using var db = CreateContext();
-        db.MediaItems.Add(new Book { Title = "B", Author = "A", Status = MediaStatus.Completed, TotalPages = 60, Score = 2 });
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(new Book { Title = "B", Author = "A", Status = MediaStatus.Completed, TotalPages = 60, Score = 2 });
         await AppSettingStore.SetAsync(db, GetReadingSettingsHandler.BookPageMinutesKey, "2.5");
 
         var handler = CreateHandler(db);

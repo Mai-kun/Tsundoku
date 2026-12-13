@@ -849,22 +849,23 @@ public class SettingsJsoncTests : IDisposable
         }.ToString();
 
         // Legacy-ключи, из которых мигрирует settings.jsonc при первом старте.
-        if (seed)
+        using (var db = MediaFixtures.CreateDatabase(connectionString))
         {
-            using var db = new AppDbContext(connectionString);
-            db.Database.EnsureCreated();
-            AppSettingStore.SetAsync(
-                db, "SearchCategoryOrder", JsonSerializer.Serialize(new[] { "book", "manga" })).GetAwaiter().GetResult();
-            if (legacyCloseAction is not null)
+            if (seed)
             {
-                AppSettingStore.SetAsync(db, "App_CloseAction", legacyCloseAction).GetAwaiter().GetResult();
-            }
+                AppSettingStore.SetAsync(
+                    db, "SearchCategoryOrder", JsonSerializer.Serialize(new[] { "book", "manga" })).GetAwaiter().GetResult();
+                if (legacyCloseAction is not null)
+                {
+                    AppSettingStore.SetAsync(db, "App_CloseAction", legacyCloseAction).GetAwaiter().GetResult();
+                }
 
-            AppSettingStore.SetAsync(db, "Reading_BookPageMinutes", "2.5").GetAwaiter().GetResult();
-            AppSettingStore.SetAsync(db, "App_NavigationCategories", JsonSettings.Serialize(new[]
-            {
-                new PromotedSubcategory("comics", "Комиксы", "book", "Book", "format", "comics"),
-            })).GetAwaiter().GetResult();
+                AppSettingStore.SetAsync(db, "Reading_BookPageMinutes", "2.5").GetAwaiter().GetResult();
+                AppSettingStore.SetAsync(db, "App_NavigationCategories", JsonSettings.Serialize(new[]
+                {
+                    new PromotedSubcategory("comics", "Комиксы", "book", "Book", "format", "comics"),
+                })).GetAwaiter().GetResult();
+            }
         }
 
         var appPaths = new AppPaths(dataDir, isDevelopment: false, hasExplicitDataDir: true, mode: appDirectoryMode);

@@ -11,9 +11,18 @@ public class CrudHandlersTests
     private static AppDbContext CreateDbContext()
     {
         var dbPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.db");
-        var db = new AppDbContext($"Data Source={dbPath}");
-        db.Database.EnsureCreated();
-        return db;
+        return MediaFixtures.CreateDatabase($"Data Source={dbPath}");
+    }
+
+    [Fact]
+    public async Task SeedingMedia_ShouldKeepForeignKeysEnforced()
+    {
+        using var db = CreateDbContext();
+        await db.SeedMediaAsync(new Movie { Title = "Seed" });
+
+        var error = await Assert.ThrowsAsync<Microsoft.Data.Sqlite.SqliteException>(() =>
+            db.InsertMediaEventAsync(new MediaEvent { MediaId = Guid.NewGuid(), Type = MediaEventType.Added }));
+        Assert.Equal(787, error.SqliteExtendedErrorCode); // SQLITE_CONSTRAINT_FOREIGNKEY
     }
 
     [Fact]
@@ -21,10 +30,9 @@ public class CrudHandlersTests
     {
         using var db = CreateDbContext();
         var movie = new Movie { Title = "Test Movie", Status = MediaStatus.Planned };
-        db.Movies.Add(movie);
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(movie);
 
-        var created = await db.Movies.FindAsync(movie.Id);
+        var created = await db.LoadMediaItemAsync(movie.Id);
         created.Should().NotBeNull();
         created!.Title.Should().Be("Test Movie");
     }
@@ -34,17 +42,14 @@ public class CrudHandlersTests
     {
         using var db = CreateDbContext();
         var movie = new Movie { Title = "Delete Me" };
-        db.Movies.Add(movie);
-        await db.SaveChangesAsync(); // save to get ID
+        await db.InsertMediaItemAsync(movie);
 
-        db.Events.Add(new MediaEvent { MediaId = movie.Id, Type = MediaEventType.StatusChanged, CreatedAt = DateTime.UtcNow });
-        await db.SaveChangesAsync();
+        await db.InsertMediaEventAsync(new MediaEvent { MediaId = movie.Id, Type = MediaEventType.StatusChanged, CreatedAt = DateTime.UtcNow });
 
-        db.Movies.Remove(movie);
-        await db.SaveChangesAsync();
+        await db.DeleteMediaItemAsync(movie.Id);
 
-        (await db.Movies.FindAsync(movie.Id)).Should().BeNull();
-        (await db.Events.CountAsync()).Should().Be(0);
+        (await db.LoadMediaItemAsync(movie.Id)).Should().BeNull();
+        (await db.GetMediaEventsAsync()).Should().HaveCount(0);
     }
 
     [Fact]
@@ -52,14 +57,13 @@ public class CrudHandlersTests
     {
         using var db = CreateDbContext();
         var movie = new Movie { Title = "Test Movie", Status = MediaStatus.InProgress };
-        db.Movies.Add(movie);
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(movie);
 
         movie.ChangeStatus(MediaStatus.Dropped);
         movie.DropReason = "Bored";
-        await db.SaveChangesAsync();
+        await db.UpdateMediaItemAsync(movie);
 
-        var updated = await db.Movies.FindAsync(movie.Id);
+        var updated = await db.LoadMediaItemAsync(movie.Id);
         updated!.Status.Should().Be(MediaStatus.Dropped);
         updated.DropReason.Should().Be("Bored");
     }
@@ -69,13 +73,12 @@ public class CrudHandlersTests
     {
         using var db = CreateDbContext();
         var book = new Book { Title = "Test Book", Status = MediaStatus.InProgress, Author = "Test" };
-        db.Books.Add(book);
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(book);
 
         book.CurrentPage = 10;
-        await db.SaveChangesAsync();
+        await db.UpdateMediaItemAsync(book);
 
-        var updated = await db.Books.FindAsync(book.Id);
+        var updated = Assert.IsType<Book>(await db.LoadMediaItemAsync(book.Id));
         updated!.CurrentPage.Should().Be(10);
     }
 }

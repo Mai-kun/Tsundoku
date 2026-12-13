@@ -52,8 +52,7 @@ public sealed class GetCreatorSummaryHandler(AppDbContext db) : IGetCreatorSumma
             return new CreatorSummaryDto(name, role, 0, 0, null, []);
         }
 
-        var conn = db.Connection;
-        if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
+        var conn = await db.OpenConnectionAsync(ct);
 
         IEnumerable<MediaItemRow> rows = role switch
         {

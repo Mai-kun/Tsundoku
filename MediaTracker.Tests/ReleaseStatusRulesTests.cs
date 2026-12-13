@@ -89,8 +89,7 @@ public class ReleaseStatusRulesTests
     public async Task Migration_ShouldClearGameChecksFromVersionSeven()
     {
         await using var db = new AppDbContext("Data Source=:memory:");
-        await db.Connection.OpenAsync();
-        await db.Database.EnsureCreatedAsync();
+        await db.EnsureSchemaAsync();
         var date = DateTime.UtcNow.AddDays(2);
         var game = new VideoGame { Title = "Legacy game", Platform = "PC", NextAutoRefreshAt = date };
         var manga = new Manga { Title = "Ongoing manga", ReleaseStatus = "RELEASING", NextAutoRefreshAt = date };
@@ -103,7 +102,7 @@ public class ReleaseStatusRulesTests
         command.CommandText = "UPDATE MediaItems SET NextAutoRefreshAt = @date WHERE MediaType = 'Game'; PRAGMA user_version = 7;";
         command.Parameters.AddWithValue("@date", date);
         await command.ExecuteNonQueryAsync();
-        await db.Database.EnsureCreatedAsync();
+        await db.EnsureSchemaAsync();
 
         command.CommandText = "SELECT MediaType FROM MediaItems WHERE NextAutoRefreshAt IS NOT NULL;";
         Assert.Equal("Manga", await command.ExecuteScalarAsync());
@@ -115,7 +114,7 @@ public class ReleaseStatusRulesTests
     public async Task Migration_ShouldPreserveAdaptiveSchedulesFromVersionEight()
     {
         await using var db = new AppDbContext("Data Source=:memory:");
-        await db.Database.EnsureCreatedAsync();
+        await db.EnsureSchemaAsync();
         var date = new DateTime(2026, 12, 12, 10, 0, 0, DateTimeKind.Utc);
         var item = new Manga
         {
@@ -129,6 +128,7 @@ public class ReleaseStatusRulesTests
         command.CommandText = "ALTER TABLE MediaItems DROP COLUMN AutoRefreshOverrideDays; PRAGMA user_version = 8;";
         await command.ExecuteNonQueryAsync();
 
+        await db.EnsureSchemaAsync();
         var migrated = await db.LoadMediaItemAsync(item.Id);
         migrated.Should().NotBeNull();
         migrated!.AutoRefreshOverrideDays.Should().BeNull();
@@ -143,14 +143,13 @@ public class ReleaseStatusRulesTests
     public async Task Migration_ShouldCanonicalizeLegacyReleasedRows()
     {
         using var db = new AppDbContext($"Data Source={Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db")}");
-        db.Database.EnsureCreated();
+        await db.EnsureSchemaAsync();
 
-        db.MediaItems.AddRange(
+        await db.SeedMediaAsync(
             new TvShow { Title = "Legacy Shikimori", IsAnime = true, ReleaseStatus = "RELEASED", NextAutoRefreshAt = DateTime.UtcNow.AddDays(2) },
             new Manga { Title = "Legacy Finished", ReleaseStatus = "finished", NextAutoRefreshAt = DateTime.UtcNow.AddDays(2) },
             new TvShow { Title = "Legacy Russian", IsAnime = true, ReleaseStatus = "Завершён", NextAutoRefreshAt = DateTime.UtcNow.AddDays(2) },
             new TvShow { Title = "Ongoing Untouched", IsAnime = true, ReleaseStatus = "RELEASING", NextAutoRefreshAt = DateTime.UtcNow.AddDays(2) });
-        await db.SaveChangesAsync();
 
         // Legacy databases carry no schema stamp; migrations now run on that upgrade instead of on
         // every database call, so simulate a pre-versioning file before the next call.
@@ -160,10 +159,9 @@ public class ReleaseStatusRulesTests
             await cmd.ExecuteNonQueryAsync();
         }
 
-        // Any later db call on the un-stamped file runs the startup migration on the saved rows.
-        await db.LoadMediaItemsAsync(null, null, null, null, null, null, CancellationToken.None);
+        await db.EnsureSchemaAsync();
 
-        var rows = db.MediaItems.ToList();
+        var rows = await db.LoadAllMediaItemsAsync();
         rows.Single(m => m.Title == "Legacy Shikimori").ReleaseStatus.Should().Be("FINISHED");
         rows.Single(m => m.Title == "Legacy Shikimori").NextAutoRefreshAt.Should().BeNull();
         rows.Single(m => m.Title == "Legacy Finished").ReleaseStatus.Should().Be("FINISHED");

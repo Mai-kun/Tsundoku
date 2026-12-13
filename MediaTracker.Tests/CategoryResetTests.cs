@@ -32,6 +32,7 @@ public sealed class CategoryResetTests
             var paths = new AppPaths(root, isDevelopment: true, isDevSandbox: false);
             Directory.CreateDirectory(root);
             await using var db = new AppDbContext($"Data Source={Path.Combine(root, "test.db")};Pooling=False");
+            await db.EnsureSchemaAsync();
             var entries = new (string Category, MediaItem Item)[]
             {
                 ("anime", new Movie { Title = "Anime film", IsAnime = true }),
@@ -68,7 +69,7 @@ public sealed class CategoryResetTests
                 ? await handler.HandleAsync(new ResetDataRequest(MediaType: category, ExpectedCount: expectedCount + 1), CancellationToken.None)
                 : await handler.ResetCategoriesAsync(new() { [category] = expectedCount, [additionalCategory] = 2 }, CancellationToken.None);
             stale.Error!.Type.Should().Be(ErrorType.Conflict);
-            (await db.Events.CountAsync()).Should().Be(entries.Length);
+            (await db.GetMediaEventsAsync()).Should().HaveCount(entries.Length);
             (await db.GetCustomListItemsAsync(list.Id, CancellationToken.None)).Should().HaveCount(entries.Length);
             (await handler.GetCategoryCountsAsync(CancellationToken.None))[category].Should().Be(expectedCount);
             foreach (var (_, item) in entries)
@@ -83,7 +84,7 @@ public sealed class CategoryResetTests
             result.IsSuccess.Should().BeTrue();
             options.Value.SteamApiKey.Should().Be("configured");
             var remainingCount = entries.Length - expectedCount - (additionalCategory is null ? 0 : 1);
-            (await db.Events.CountAsync()).Should().Be(remainingCount);
+            (await db.GetMediaEventsAsync()).Should().HaveCount(remainingCount);
             var members = await db.GetCustomListItemsAsync(list.Id, CancellationToken.None);
             members.Should().HaveCount(remainingCount);
             foreach (var (type, item) in entries)

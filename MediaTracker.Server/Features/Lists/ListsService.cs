@@ -44,8 +44,7 @@ public sealed class ListsService(AppDbContext db)
 {
     public async Task<IReadOnlyList<CustomListSummaryDto>> GetListsAsync(CancellationToken ct)
     {
-        var conn = db.Connection;
-        if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
+        var conn = await db.OpenConnectionAsync(ct);
 
         var lists = await db.GetCustomListsAsync(ct);
         if (lists.Count == 0) return [];
@@ -123,8 +122,7 @@ public sealed class ListsService(AppDbContext db)
 
     public async Task<CustomListDetailDto?> GetListDetailAsync(Guid id, CancellationToken ct)
     {
-        var conn = db.Connection;
-        if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
+        var conn = await db.OpenConnectionAsync(ct);
 
         var list = await db.GetCustomListAsync(id, ct);
         if (list is null) return null;

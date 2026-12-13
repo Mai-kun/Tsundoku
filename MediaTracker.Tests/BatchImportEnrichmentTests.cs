@@ -50,9 +50,7 @@ public class BatchImportEnrichmentTests : IDisposable
     private AppDbContext CreateDbContext()
     {
         var dbPath = Path.Combine(_tempDir, $"{Guid.NewGuid():N}.db");
-        var db = new AppDbContext($"Data Source={dbPath}");
-        db.Database.EnsureCreated();
-        return db;
+        return MediaFixtures.CreateDatabase($"Data Source={dbPath}");
     }
 
     [Fact]
@@ -121,7 +119,7 @@ public class BatchImportEnrichmentTests : IDisposable
         requests.Should().Contain(uri => uri.Query.Contains("appid=100") && uri.Query.Contains("key=one-time-key"));
         requests.Should().Contain(uri => uri.Query.Contains("appid=300") && uri.Query.Contains("key=configured-key"));
         options.Value.SteamApiKey.Should().Be("configured-key");
-        (await db.Events.CountAsync()).Should().Be(2);
+        (await db.GetMediaEventsAsync()).Should().HaveCount(2);
     }
 
     [Fact]
@@ -170,7 +168,7 @@ public class BatchImportEnrichmentTests : IDisposable
         var saved = await db.LoadMediaItemAsync(game.Id, CancellationToken.None);
         saved!.AchievementsJson.Should().Contain("First").And.Contain("72.5").And.NotContain("Old schema");
         saved.UnlockedAchievements.Should().Be("""["Manual","First"]""");
-        (await db.Events.CountAsync()).Should().Be(1);
+        (await db.GetMediaEventsAsync()).Should().HaveCount(1);
     }
 
     [Fact]
@@ -199,7 +197,7 @@ public class BatchImportEnrichmentTests : IDisposable
         var current = await db.LoadMediaItemAsync(game.Id, CancellationToken.None);
         current!.AchievementsJson.Should().Be(previousSchema);
         current.UnlockedAchievements.Should().BeNull();
-        (await db.Events.CountAsync()).Should().Be(0);
+        (await db.GetMediaEventsAsync()).Should().HaveCount(0);
     }
 
     [Fact]
@@ -239,8 +237,7 @@ public class BatchImportEnrichmentTests : IDisposable
             ReleaseYear = 2012,
             SyncStatus = SyncStatus.Syncing,
         };
-        db.MediaItems.Add(item);
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(item);
 
         var steam = new StubProvider("steam", "Steam", _ => [], (_, _) => null);
         var igdb = new StubProvider("igdb", "IGDB", title => title == "Dishonored"
@@ -547,8 +544,7 @@ public class BatchImportEnrichmentTests : IDisposable
             SyncStatus = SyncStatus.NeedsReview,
             PendingMatchesJson = "[]",
         };
-        db.MediaItems.Add(item);
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(item);
 
         var pendingHandler = new GetPendingMatchesHandler(db);
         var pending = (await pendingHandler.HandleAsync(CancellationToken.None)).Should().ContainSingle().Subject;
@@ -581,8 +577,7 @@ public class BatchImportEnrichmentTests : IDisposable
             ExternalId = "12345--slug",
             ImportSource = "MangaLib",
         };
-        db.MediaItems.Add(item);
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(item);
 
         var socialLib = new StubProvider(
             "sociallib",
@@ -1074,8 +1069,7 @@ public class BatchImportEnrichmentTests : IDisposable
             TotalChapters = 120,
             ReleaseYear = 2020,
         };
-        db.MediaItems.Add(item);
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(item);
 
         var socialLib = new StubProvider(
             "sociallib",

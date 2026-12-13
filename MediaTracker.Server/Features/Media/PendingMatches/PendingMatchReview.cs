@@ -83,8 +83,7 @@ public sealed class GetPendingMatchesHandler(AppDbContext db) : IGetPendingMatch
 {
     public async Task<IReadOnlyList<PendingMatchReviewDto>> HandleAsync(CancellationToken ct)
     {
-        var conn = db.Connection;
-        if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
+        var conn = await db.OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
@@ -368,8 +367,7 @@ internal static class PendingMatchEnrichment
         AppDbContext db, string rowId, SyncStatus previous, SyncStatus next, CancellationToken ct,
         string? duplicateMarker = null)
     {
-        var conn = db.Connection;
-        if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
+        var conn = await db.OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
@@ -474,8 +472,7 @@ public sealed class ResolveAllByPriorityHandler(
 {
     public async Task<ResolveAllByPriorityResult> HandleAsync(CancellationToken ct)
     {
-        var conn = db.Connection;
-        if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
+        var conn = await db.OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
@@ -582,8 +579,7 @@ public sealed class DismissMatchHandler(AppDbContext db, IJobManager? jobs = nul
 {
     public async Task<bool> HandleAsync(DismissMatchCommand command, CancellationToken ct)
     {
-        var conn = db.Connection;
-        if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
+        var conn = await db.OpenConnectionAsync(ct);
 
         var itemRow = await conn.QueryFirstOrDefaultAsync<MediaItemRow>(
             "SELECT * FROM MediaItems WHERE Id = @id;",
@@ -883,8 +879,7 @@ public sealed class DismissAllMatchesHandler(AppDbContext db, IJobManager? jobs 
 {
     public async Task<int> HandleAsync(CancellationToken ct)
     {
-        var conn = db.Connection;
-        if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
+        var conn = await db.OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """

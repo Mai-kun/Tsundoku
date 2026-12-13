@@ -220,9 +220,7 @@ public sealed class ExternalRelationPipelineTests
 
     private static AppDbContext CreateDb()
     {
-        var db = new AppDbContext("Data Source=:memory:");
-        db.Database.EnsureCreated();
-        return db;
+        return MediaFixtures.CreateDatabase("Data Source=:memory:");
     }
 
     private static GetExternalRelationsHandler CreateHandler(AppDbContext db, IMemoryCache cache, StubClient http)

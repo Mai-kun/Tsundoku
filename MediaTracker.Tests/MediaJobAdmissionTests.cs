@@ -19,7 +19,7 @@ public sealed class MediaJobAdmissionTests
     public async Task RejectedDirectRefreshAndEnrichment_NeverTouchExistingRow()
     {
         await using var db = new AppDbContext("Data Source=:memory:");
-        await db.Database.EnsureCreatedAsync();
+        await db.EnsureSchemaAsync();
         var item = new Movie { Title = "Original", SyncStatus = SyncStatus.Failed };
         await db.InsertMediaItemAsync(item);
         var jobs = new JobManager();
@@ -36,7 +36,7 @@ public sealed class MediaJobAdmissionTests
     public async Task RejectedOptionalEnrichment_LeavesCommittedChangesAndRestoresReview()
     {
         await using var db = new AppDbContext("Data Source=:memory:");
-        await db.Database.EnsureCreatedAsync();
+        await db.EnsureSchemaAsync();
         var row = new Movie { Title = "Committed", SyncStatus = SyncStatus.Syncing, PendingMatchesJson = "[]" };
         await db.InsertMediaItemAsync(row);
         var jobs = new JobManager();
@@ -52,7 +52,7 @@ public sealed class MediaJobAdmissionTests
     public async Task CleanupFailureAfterRejection_DoesNotReportTheCommittedMutationAsFailed()
     {
         await using var db = new AppDbContext("Data Source=:memory:");
-        await db.Database.EnsureCreatedAsync();
+        await db.EnsureSchemaAsync();
         var row = new Movie { Title = "Committed", SyncStatus = SyncStatus.Syncing };
         await db.InsertMediaItemAsync(row);
         using var command = db.Connection.CreateCommand();
@@ -68,7 +68,7 @@ public sealed class MediaJobAdmissionTests
     public async Task CancelledBatch_OnlyReleasesClaimsWithoutAnotherOwner()
     {
         await using var db = new AppDbContext("Data Source=:memory:");
-        await db.Database.EnsureCreatedAsync();
+        await db.EnsureSchemaAsync();
         var a = new Movie { Title = "A", SyncStatus = SyncStatus.Syncing };
         var b = new Movie { Title = "B", SyncStatus = SyncStatus.Syncing };
         var c = new Movie { Title = "C", SyncStatus = SyncStatus.Syncing };

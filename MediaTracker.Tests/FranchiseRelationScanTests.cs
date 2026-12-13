@@ -26,6 +26,7 @@ public sealed class FranchiseRelationScanTests
     public async Task EachItemUsesOneProviderAndOnlySuccessMarksTheCache(bool succeeds)
     {
         await using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
         var item = LinkedManga();
         await db.InsertMediaItemAsync(item);
         var handler = new RelationHandler((_, _) => Task.FromResult(succeeds
@@ -62,6 +63,7 @@ public sealed class FranchiseRelationScanTests
     public async Task BackfillSkipsAtFiveAndLeavesTheItemUnchecked()
     {
         await using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
         var item = LinkedManga();
         await db.InsertMediaItemAsync(item);
         var tracker = new RateLimitTracker();

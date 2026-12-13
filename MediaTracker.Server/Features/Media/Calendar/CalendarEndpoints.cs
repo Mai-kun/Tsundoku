@@ -314,8 +314,7 @@ public static class CalendarEndpoints
     {
         var events = new List<CalendarEventRow>();
 
-        var conn = db.Connection;
-        if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
+        var conn = await db.OpenConnectionAsync(ct);
 
         var windowStart = rangeStart.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var windowEnd = rangeEnd.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
@@ -503,8 +502,7 @@ public static class CalendarEndpoints
     private static async Task<(string Title, int? Progress, int? TotalCount)?> FindFranchiseBlockerAsync(
         AppDbContext db, CalendarEventRow upcoming, CancellationToken ct)
     {
-        var conn = db.Connection;
-        if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
+        var conn = await db.OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT * FROM MediaItems WHERE FranchiseId = @fid;";

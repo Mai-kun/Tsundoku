@@ -20,8 +20,7 @@ public sealed class ClearHistoryHandler(AppDbContext db, IMemoryCache cache) : I
 {
     public async Task<Result> HandleAsync(CancellationToken ct)
     {
-        var conn = db.Connection;
-        if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
+        var conn = await db.OpenConnectionAsync(ct);
 
         await conn.ExecuteAsync("DELETE FROM Events;");
         await conn.ExecuteAsync("UPDATE MediaItems SET StartedAt = NULL, FinishedAt = NULL;");

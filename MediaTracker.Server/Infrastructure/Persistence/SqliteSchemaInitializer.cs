@@ -1,5 +1,4 @@
 using System.Data.Common;
-using System.Threading;
 
 using MediaTracker.Server.Features.Media.GetMediaStats;
 using Microsoft.Data.Sqlite;
@@ -9,15 +8,9 @@ namespace MediaTracker.Server.Infrastructure.Persistence;
 
 internal sealed class UnsupportedSqliteSchemaVersionException(string message) : InvalidOperationException(message);
 
-/// <summary>
-/// Initialises the SQLite schema using Dapper.AOT-compatible raw SQL. Mirrors the
-/// <see cref="MediaTracker.Server.Migrations.InitialCreate"/> migration exactly so the Dapper
-/// path can run without EF Core migrations. Idempotent: safe to run on every connection open.
-/// </summary>
+/// <summary>Configures SQLite connections and upgrades the library at startup.</summary>
 public static class SqliteSchemaInitializer
 {
-    private static int _journalModeApplied;
-
     /// <summary>
     /// Schema revision stored in <c>PRAGMA user_version</c>. MUST be bumped whenever
     /// <see cref="SchemaSql"/> or <see cref="MigrateAsync"/> changes, otherwise databases that are
@@ -34,33 +27,41 @@ public static class SqliteSchemaInitializer
     /// </summary>
     internal const int CurrentSchemaVersion = 9;
 
-    /// <summary>
-    /// Applies PRAGMA settings and creates all tables/indexes if they don't exist.
-    /// <paramref name="connection"/> must already be open.
-    /// </summary>
-    public static async Task InitializeAsync(DbConnection connection, CancellationToken ct = default,
-        bool foreignKeys = true, bool applyJournalMode = true)
+    /// <summary>Initialize an already-open standalone database, including staged backups.</summary>
+    public static Task InitializeAsync(DbConnection connection, CancellationToken ct = default,
+        bool applyJournalMode = true)
     {
-        // Check the database before applying persistent settings or running any migration.
-        var previousVersion = await ReadSupportedSchemaVersionAsync(connection, ct);
+        ct.ThrowIfCancellationRequested();
+        var version = ConfigureOpenConnection(connection);
+        return InitializeSchemaAsync(connection, version, ct, applyJournalMode);
+    }
 
-        // PRAGMA journal_mode = WAL is persistent, so only run once per process.
-        // Other pragmas are per-connection and must be reapplied.
-        // 4 MB page cache + 4 MB mmap: личная база медиатеки весит считанные мегабайты, так что
-        // даже серверный минимум (16 MB cache + 8 MB mmap на каждое соединение пула) — это
-        // 15-20 МБ виртуальной проекции, которые в простое работают впустую.
-        var pragmaScript = applyJournalMode && Interlocked.Exchange(ref _journalModeApplied, 1) == 0
-            ? "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000; PRAGMA cache_size = -4000; PRAGMA mmap_size = 4194304;"
-            : "PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000; PRAGMA cache_size = -4000; PRAGMA mmap_size = 4194304;";
+    // Runs synchronously on the SQLite Open transition, including pooled reopens.
+    // These are connection settings only. WAL is persistent and belongs to startup.
+    internal static int ConfigureOpenConnection(DbConnection connection)
+    {
+        var version = ReadSupportedSchemaVersion(connection);
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            PRAGMA foreign_keys = ON;
+            PRAGMA synchronous = NORMAL;
+            PRAGMA busy_timeout = 5000;
+            PRAGMA cache_size = -4000;
+            PRAGMA mmap_size = 4194304;
+            """;
+        command.ExecuteNonQuery();
+        return version;
+    }
 
-        // Foreign keys are per-connection. The EF-compatibility shim (SaveChangesAsync) suspends
-        // them so test seeds may insert children before parents, matching Microsoft.Data.Sqlite's
-        // default of FK enforcement off.
-        pragmaScript += foreignKeys ? " PRAGMA foreign_keys = ON;" : " PRAGMA foreign_keys = OFF;";
-
-        using var pragmaCmd = connection.CreateCommand();
-        pragmaCmd.CommandText = pragmaScript;
-        await pragmaCmd.ExecuteNonQueryAsync(ct);
+    internal static async Task InitializeSchemaAsync(DbConnection connection, int previousVersion,
+        CancellationToken ct, bool applyJournalMode = true)
+    {
+        if (applyJournalMode)
+        {
+            using var journal = connection.CreateCommand();
+            journal.CommandText = "PRAGMA journal_mode = WAL;";
+            await journal.ExecuteNonQueryAsync(ct);
+        }
 
         // Fast path: the schema revision is stamped into the database file itself, so a matching
         // value proves the tables, columns and indexes are in place. Skips the ~40 DDL statements
@@ -84,13 +85,13 @@ public static class SqliteSchemaInitializer
         await versionCmd.ExecuteNonQueryAsync(ct);
     }
 
-    internal static async Task<int> ReadSupportedSchemaVersionAsync(DbConnection connection, CancellationToken ct)
+    internal static int ReadSupportedSchemaVersion(DbConnection connection)
     {
         using var cmd = connection.CreateCommand();
         cmd.CommandText = "PRAGMA user_version;";
         try
         {
-            return RequireSupportedSchemaVersion(await cmd.ExecuteScalarAsync(ct) is long version ? version : null);
+            return RequireSupportedSchemaVersion(cmd.ExecuteScalar() is long version ? version : null);
         }
         catch (UnsupportedSqliteSchemaVersionException)
         {

@@ -10,13 +10,14 @@ public sealed class CoverBlurPersistenceTests
     public async Task UpgradeFromV6PreservesCoverAndAnUnrelatedWriteCannotRevertTheOverride()
     {
         await using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
         var item = new Movie { Title = "Older media", CoverUrl = "/covers/older" };
         await db.InsertMediaItemAsync(item);
 
         using var command = db.Connection.CreateCommand();
         command.CommandText = "ALTER TABLE MediaItems DROP COLUMN IsCoverBlurred; PRAGMA user_version = 6;";
         await command.ExecuteNonQueryAsync();
-        await db.Database.EnsureCreatedAsync();
+        await db.EnsureSchemaAsync();
 
         var stale = Assert.IsType<Movie>(await db.LoadMediaItemAsync(item.Id));
         Assert.Equal("/covers/older", stale.CoverUrl);

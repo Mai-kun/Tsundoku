@@ -13,18 +13,48 @@ public class GetMediaListHandlerTests
     private static AppDbContext CreateContext()
     {
         var dbPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.db");
-        var db = new AppDbContext($"Data Source={dbPath}");
-        db.Database.EnsureCreated();
-        return db;
+        return MediaFixtures.CreateDatabase($"Data Source={dbPath}");
+    }
+
+    [Theory]
+    [InlineData(" bOoK ", "Книга 2")]
+    [InlineData(" AnImE ", "Книга 4")]
+    public async Task FlatPaging_CountAndRowsUseTheSameNormalizedFilters(string type, string expected)
+    {
+        using var db = CreateContext();
+        await db.SeedMediaAsync(
+            new Book { Title = "Книга 0", Author = "Author", SyncStatus = SyncStatus.NeedsReview, PendingMatchesJson = "{}" },
+            new Book { Title = "Книга 1", Author = "Author" },
+            new Book { Title = "Книга 2", Author = "Author", SyncStatus = SyncStatus.NeedsReview, PendingMatchesJson = "[]" },
+            new Movie { Title = "Книга 3", IsAnime = true },
+            new TvShow { Title = "Книга 4", IsAnime = true },
+            new Movie { Title = "Книга 5" });
+        var query = new GetMediaListQuery(Type: type, Search: "кни", IncludeGroupMembers: true,
+            SortBy: "title", SortOrder: "asc", Limit: 1, Offset: 1);
+
+        var (items, total) = await new GetMediaListHandler(db).HandleWithCountAsync(query, default);
+
+        Assert.Equal(expected, Assert.Single(items).Title);
+        Assert.Equal(2, total);
+    }
+
+    [Fact]
+    public async Task BlankSearch_DoesNotSortOnAnUnboundSearchParameter()
+    {
+        using var db = CreateContext();
+        await db.InsertMediaItemAsync(new Movie { Title = "Test" });
+        var query = new GetMediaListQuery(Search: " ", IncludeGroupMembers: true, SortBy: "searchRelevance");
+        var (items, total) = await new GetMediaListHandler(db).HandleWithCountAsync(query, default);
+        Assert.Equal("Test", Assert.Single(items).Title);
+        Assert.Equal(1, total);
     }
 
     [Fact]
     public async Task LoadMediaItems_ShouldFilterByType()
     {
         using var db = CreateContext();
-        db.MediaItems.Add(new Movie { Title = "Movie" });
-        db.MediaItems.Add(new VideoGame { Title = "Game", Platform = "PC" });
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(new Movie { Title = "Movie" });
+        await db.InsertMediaItemAsync(new VideoGame { Title = "Game", Platform = "PC" });
 
         var results = await db.LoadMediaItemsAsync("Movie", null, null, null, null, null, default);
         results.Should().ContainSingle(i => i is Movie);
@@ -34,9 +64,8 @@ public class GetMediaListHandlerTests
     public async Task LoadMediaItems_ShouldFilterByStatus()
     {
         using var db = CreateContext();
-        db.MediaItems.Add(new Movie { Title = "Done", Status = MediaStatus.Completed });
-        db.MediaItems.Add(new Movie { Title = "New", Status = MediaStatus.Planned });
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(new Movie { Title = "Done", Status = MediaStatus.Completed });
+        await db.InsertMediaItemAsync(new Movie { Title = "New", Status = MediaStatus.Planned });
 
         var results = await db.LoadMediaItemsAsync(null, MediaStatus.Completed, null, null, null, null, default);
         results.Select(i => i.Title).Should().BeEquivalentTo(["Done"]);
@@ -46,10 +75,11 @@ public class GetMediaListHandlerTests
     public async Task LoadMediaItems_ShouldFilterBySearchTerm()
     {
         using var db = CreateContext();
-        db.MediaItems.Add(new Movie { Title = "Dune" });
-        db.MediaItems.Add(new Movie { Title = "Blade Runner" });
-        db.MediaItems.Add(new Book { Title = "Unrelated", Author = "Someone", Franchise = new Franchise { Name = "Dune Universe", IsUserConfirmed = true } });
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(new Movie { Title = "Dune" });
+        await db.InsertMediaItemAsync(new Movie { Title = "Blade Runner" });
+        var franchise = new Franchise { Name = "Dune Universe", IsUserConfirmed = true };
+        await db.CreateFranchiseAsync(franchise);
+        await db.InsertMediaItemAsync(new Book { Title = "Unrelated", Author = "Someone", FranchiseId = franchise.Id });
 
         var results = await db.LoadMediaItemsAsync(null, null, null, "Dune", null, null, default);
         results.Select(i => i.Title).Should().BeEquivalentTo(["Dune", "Unrelated"]);
@@ -59,14 +89,13 @@ public class GetMediaListHandlerTests
     public async Task Handler_FiltersByPrimaryOrLinkedSourceBeforePagingAndCounting()
     {
         using var db = CreateContext();
-        db.MediaItems.AddRange(
+        await db.SeedMediaAsync(
             new Manga { Title = "Hero 1", ExternalSource = "MangaLib" },
             new Manga { Title = "Hero 2", ExternalSource = "AniList", LinkedSourcesJson = """[{"source":"MANGALIB","externalId":"42"}]""" },
             new Manga { Title = "Hero 3", ExternalSource = "HentaiLib" },
             new Manga { Title = "Hero 4", ExternalSource = "AniList", LinkedSourcesJson = """[{"source":"HentaiLib","externalId":"43"}]""" },
             new Manga { Title = "Villain", ExternalSource = "MangaLib" },
             new Book { Title = "Hero Book", Author = "Author", ExternalSource = "MangaLib" });
-        await db.SaveChangesAsync();
 
         var handler = new GetMediaListHandler(db);
         var query = new GetMediaListQuery(Type: "manga", Search: "Hero", Source: "MaNgALib",
@@ -87,7 +116,7 @@ public class GetMediaListHandlerTests
     public async Task Handler_ExposesSearchMetadataOnlyWhenRequested()
     {
         using var db = CreateContext();
-        db.MediaItems.Add(new Manga
+        await db.InsertMediaItemAsync(new Manga
         {
             Title = "Hero",
             OriginalTitle = "Original Hero",
@@ -96,7 +125,6 @@ public class GetMediaListHandlerTests
             ExternalSource = "AniList",
             LinkedSourcesJson = """[{"source":"MangaLib","externalId":"42"}]"""
         });
-        await db.SaveChangesAsync();
 
         var handler = new GetMediaListHandler(db);
         var (regular, _) = await handler.HandleWithCountAsync(new GetMediaListQuery(), default);
@@ -113,11 +141,10 @@ public class GetMediaListHandlerTests
     public async Task Handler_ReturnsMatchedAlternateTitleOnlyForAlternateTitleMatches()
     {
         using var db = CreateContext();
-        db.MediaItems.AddRange(
+        await db.SeedMediaAsync(
             new Movie { Title = "The Long Road", AltTitles = """["\u0414\u043e\u0440\u043e\u0433\u0430"]""" },
             new Movie { Title = "Дорога домой", AltTitles = """["Дорога"]""" },
             new Movie { Title = "Walk", OriginalTitle = "Ночная дорога" });
-        await db.SaveChangesAsync();
 
         var handler = new GetMediaListHandler(db);
         var (items, count) = await handler.HandleWithCountAsync(new GetMediaListQuery(Search: "дорога"), default);
@@ -132,9 +159,8 @@ public class GetMediaListHandlerTests
     public async Task LoadMediaItems_ShouldSortByTitleAscendingAndDescending()
     {
         using var db = CreateContext();
-        db.MediaItems.Add(new Movie { Title = "Bravo" });
-        db.MediaItems.Add(new Movie { Title = "Alpha" });
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(new Movie { Title = "Bravo" });
+        await db.InsertMediaItemAsync(new Movie { Title = "Alpha" });
 
         var asc = await db.LoadMediaItemsAsync(null, null, null, null, "title", "asc", default);
         var desc = await db.LoadMediaItemsAsync(null, null, null, null, "title", "desc", default);
@@ -147,10 +173,9 @@ public class GetMediaListHandlerTests
     public async Task LoadMediaItems_ShouldSortByScore_WithNullsLast()
     {
         using var db = CreateContext();
-        db.MediaItems.Add(new Movie { Title = "NoScore" });
-        db.MediaItems.Add(new Movie { Title = "Low", Score = 3 });
-        db.MediaItems.Add(new Movie { Title = "High", Score = 9 });
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(new Movie { Title = "NoScore" });
+        await db.InsertMediaItemAsync(new Movie { Title = "Low", Score = 3 });
+        await db.InsertMediaItemAsync(new Movie { Title = "High", Score = 9 });
 
         var asc = await db.LoadMediaItemsAsync(null, null, null, null, "score", "asc", default);
         var desc = await db.LoadMediaItemsAsync(null, null, null, null, "score", "desc", default);
@@ -163,12 +188,9 @@ public class GetMediaListHandlerTests
     public async Task LoadMediaItems_ShouldDefaultToCreatedAtDescending()
     {
         using var db = CreateContext();
-        var first = new Movie { Title = "First" };
+        var first = new Movie { Title = "First", CreatedAt = DateTime.UtcNow.AddDays(-1) };
         var second = new Movie { Title = "Second" };
-        db.MediaItems.AddRange(first, second);
-        await db.SaveChangesAsync();
-        first.CreatedAt = DateTime.UtcNow.AddDays(-1);
-        await db.SaveChangesAsync();
+        await db.SeedMediaAsync(first, second);
 
         var results = await db.LoadMediaItemsAsync(null, null, null, null, null, "desc", default);
         results.First().Title.Should().Be("Second");
@@ -183,8 +205,7 @@ public class GetMediaListHandlerTests
         var active = new Manga { Title = "Active Reading", LastActivityAt = new DateTime(2025, 2, 1, 0, 0, 0, DateTimeKind.Utc) };
         var noDateZ = new Manga { Title = "Zeta No Date" };
         var noDateA = new Manga { Title = "Alpha No Date" };
-        db.MediaItems.AddRange(noDateZ, older, active, noDateA, newer);
-        await db.SaveChangesAsync();
+        await db.SeedMediaAsync(noDateZ, older, active, noDateA, newer);
 
         var desc = await db.LoadMediaItemsAsync(null, null, null, null, "completedAt", "desc", default);
         desc.Select(i => i.Title).Should().Equal(
@@ -215,10 +236,9 @@ public class GetMediaListHandlerTests
         var active = new Movie { Title = "Active", Status = MediaStatus.InProgress, LastActivityAt = latestDate.AddDays(1) };
         var undatedA = new Movie { Title = "Unfinished A" };
         var undatedB = new Movie { Title = "Unfinished B" };
-        db.MediaItems.AddRange(first, second, active, undatedA, undatedB,
+        await db.SeedMediaAsync(first, second, active, undatedA, undatedB,
             new Movie { Title = "Solo", Status = MediaStatus.Completed, FinishedAt = middleDate },
             new Movie { Title = "Bravo Undated" });
-        await db.SaveChangesAsync();
 
         var handler = new GetMediaListHandler(db);
         var query = new GetMediaListQuery(SortBy: "completedAt", SortOrder: "asc");

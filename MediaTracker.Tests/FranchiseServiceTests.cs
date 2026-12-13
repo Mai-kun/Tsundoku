@@ -14,9 +14,7 @@ public class FranchiseServiceTests
 {
     private static AppDbContext CreateContext()
     {
-        var db = new AppDbContext($"Data Source={Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db")}");
-        db.Database.EnsureCreated();
-        return db;
+        return MediaFixtures.CreateDatabase($"Data Source={Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db")}");
     }
 
     private static List<ExternalRelationDto> Relations(string relationType, string targetTitle, string type = "manga") =>
@@ -51,7 +49,7 @@ public class FranchiseServiceTests
     public async Task Accept_ShouldGroupSuggestedCrossLanguagePartsInChronologicalOrder()
     {
         using var db = CreateContext();
-        db.MediaItems.AddRange(
+        await db.SeedMediaAsync(
             // A cached sequel link identifies the other season by its romaji title.
             new TvShow
             {
@@ -69,7 +67,6 @@ public class FranchiseServiceTests
                 RomajiTitle = "Noragami Aragoto",
                 ReleaseDate = new DateTime(2015, 10, 5, 0, 0, 0, DateTimeKind.Utc),
             });
-        await db.SaveChangesAsync();
 
         var service = new FranchiseGroupingService(db);
         (await service.ScanAsync(default)).SuggestionsCreated.Should().Be(1);
@@ -79,8 +76,9 @@ public class FranchiseServiceTests
         franchises.Should().ContainSingle(f => f.Name == "Noragami");
         var franchise = franchises.Single();
 
-        var first = db.MediaItems.Single(m => m.Title == "Бездомный бог");
-        var second = db.MediaItems.Single(m => m.Title == "Noragami Aragoto");
+        var saved = await db.LoadAllMediaItemsAsync();
+        var first = saved.Single(m => m.Title == "Бездомный бог");
+        var second = saved.Single(m => m.Title == "Noragami Aragoto");
         first.FranchiseId.Should().Be(franchise.Id);
         second.FranchiseId.Should().Be(franchise.Id);
         first.FranchiseOrder.Should().Be(1);
@@ -91,19 +89,18 @@ public class FranchiseServiceTests
     public async Task Scan_ShouldUseCachedSequelGraphAcrossUnrelatedTitles()
     {
         using var db = CreateContext();
-        db.MediaItems.AddRange(
+        await db.SeedMediaAsync(
             new Manga
             {
                 Title = "Alpha Saga",
                 RelatedMediaJson = MediaJsonCache.Serialize(Relations("SEQUEL", "Beta Saga")),
             },
             new Manga { Title = "Beta Saga" });
-        await db.SaveChangesAsync();
 
         var service = new FranchiseGroupingService(db);
         (await service.ScanAsync(default)).SuggestionsCreated.Should().Be(1);
         (await service.GetSuggestionsAsync(default)).Suggestions.Single().MatchConfidence.Should().Be(100);
-        db.MediaItems.ToList().Should().OnlyContain(item => item.FranchiseId == null);
+        (await db.LoadAllMediaItemsAsync()).Should().OnlyContain(item => item.FranchiseId == null);
     }
 
     [Fact]
@@ -115,14 +112,13 @@ public class FranchiseServiceTests
         await db.CreateFranchiseAsync(splitA);
         await db.CreateFranchiseAsync(splitB);
 
-        db.MediaItems.AddRange(
+        await db.SeedMediaAsync(
             new Manga { Title = "Long Series: Part 1", Author = "Author A", FranchiseId = splitA.Id },
             new Manga { Title = "Long Series: Part 2", Author = "Author A", FranchiseId = splitB.Id });
-        await db.SaveChangesAsync();
 
         (await new FranchiseGroupingService(db).ScanAsync(default)).SuggestionsCreated.Should().Be(0);
 
-        var items = db.MediaItems.ToList();
+        var items = await db.LoadAllMediaItemsAsync();
         items.Select(item => item.FranchiseId).Should().BeEquivalentTo(new Guid?[] { splitA.Id, splitB.Id });
         (await db.GetAllFranchisesAsync()).Should().HaveCount(2);
     }
@@ -137,8 +133,7 @@ public class FranchiseServiceTests
             Author = "Adachitoka",
             ReleaseDate = new DateTime(2014, 1, 5, 0, 0, 0, DateTimeKind.Utc),
         };
-        db.MediaItems.Add(existing);
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(existing);
 
         var newcomer = new Manga { Title = "Noragami: Aragoto", Author = "Adachitoka" };
         await db.InsertMediaItemAsync(newcomer);

@@ -93,10 +93,10 @@ public sealed class OptimizationVerificationTests
     public async Task DbContext_LightweightListAndBatchIds_AndCombinedListInsert_WorkCorrectly()
     {
         await using var db = new AppDbContext("Data Source=:memory:");
-        await db.Database.EnsureCreatedAsync();
+        await db.EnsureSchemaAsync();
 
         var franchise = new Franchise { Name = "Chronicle", Description = "Desc", IsUserConfirmed = true };
-        db.Franchises.Add(franchise);
+        await db.CreateFranchiseAsync(franchise);
 
         var show = new TvShow
         {
@@ -115,11 +115,10 @@ public sealed class OptimizationVerificationTests
             CurrentPage = 0,
             TotalPages = 200,
         };
-        db.MediaItems.AddRange(show, book);
+        await db.SeedMediaAsync(show, book);
 
         var list = new CustomList { Name = "Favorites" };
-        db.CustomLists.Add(list);
-        await db.SaveChangesAsync();
+        await db.CreateCustomListAsync(list);
 
         var addedFirst = await db.AddCustomListItemAsync(list.Id, book.Id);
         var addedDup = await db.AddCustomListItemAsync(list.Id, book.Id);

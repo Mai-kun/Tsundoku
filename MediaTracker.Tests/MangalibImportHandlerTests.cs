@@ -45,9 +45,7 @@ public class MangalibImportHandlerTests : IDisposable
     private AppDbContext CreateDbContext()
     {
         var dbPath = Path.Combine(_tempDir, $"{Guid.NewGuid():N}.db");
-        var db = new AppDbContext($"Data Source={dbPath}");
-        db.Database.EnsureCreated();
-        return db;
+        return MediaFixtures.CreateDatabase($"Data Source={dbPath}");
     }
 
     private static string MakeJwt(string payloadJson)

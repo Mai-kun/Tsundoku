@@ -108,6 +108,7 @@ public sealed class ImportCommitTests
     public async Task StaleExplicitMergeDoesNotRedirectToAnotherExactMatch()
     {
         using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
         var handler = Handler(db);
         await handler.CommitAsync(new([Anime()]), default);
         var selected = Anime() with
@@ -130,6 +131,7 @@ public sealed class ImportCommitTests
     public async Task ImportReleasesSyncFlagsForFullQueueOrCancelledBatch(bool full)
     {
         using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
         var jobs = new JobManager(releaseSync: ids => MediaSyncRecovery.Release(db, ids));
         if (full)
         {
@@ -165,6 +167,7 @@ public sealed class ImportCommitTests
     public async Task RejectedEnrichmentPreservesCommittedItemsWithoutStuckSyncFlag()
     {
         using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
         var jobs = new RejectedJobs();
         var handler = new ImportMediaHandler(db, null!, new ConfigurationBuilder().Build(),
             Options.Create(new ExternalApiOptions()), jobs: jobs);
@@ -182,6 +185,7 @@ public sealed class ImportCommitTests
     public async Task SocialLibFetchHasOneTerminalOutcome(bool cancel)
     {
         using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
         using var cancellation = new CancellationTokenSource();
         var jobs = new RejectedJobs();
         var handler = new ImportMediaHandler(db, new SocialLibStub(cancel ? cancellation : null),

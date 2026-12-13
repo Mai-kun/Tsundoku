@@ -15,9 +15,7 @@ public class FindDuplicatesTests
 {
     private static AppDbContext CreateContext()
     {
-        var db = new AppDbContext($"Data Source={Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db")}");
-        db.Database.EnsureCreated();
-        return db;
+        return MediaFixtures.CreateDatabase($"Data Source={Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db")}");
     }
 
     private static FindDuplicatesQuery Query(string title, string? source = null, string? id = null, string[]? synonyms = null, int? year = null) =>
@@ -28,11 +26,10 @@ public class FindDuplicatesTests
     {
         using var db = CreateContext();
         // The AniList anime already added; the Shikimori row carries the Russian name.
-        db.MediaItems.Add(new TvShow { Title = "Noragami", IsAnime = true });
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(new TvShow { Title = "Noragami", IsAnime = true });
 
         // Shikimori's «Бездомный бог» lists "Noragami" among its alt names.
-        var existing = db.MediaItems.Single();
+        var existing = (await db.LoadAllMediaItemsAsync()).Single();
         existing.AltTitles = "[\"Noragami\",\"Stray God\"]";
 
         var handler = new FindDuplicatesHandler(db, new FranchiseService());
@@ -45,8 +42,7 @@ public class FindDuplicatesTests
     public async Task ShouldFindDuplicateByBaseTitle()
     {
         using var db = CreateContext();
-        db.MediaItems.Add(new Manga { Title = "Noragami: Stray God", ExternalSource = "AniList" });
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(new Manga { Title = "Noragami: Stray God", ExternalSource = "AniList" });
 
         var handler = new FindDuplicatesHandler(db, new FranchiseService());
         var hits = await handler.HandleAsync(Query("Noragami", "AniList", "20447"));
@@ -58,8 +54,7 @@ public class FindDuplicatesTests
     public async Task ShouldFlagSameProviderRecord()
     {
         using var db = CreateContext();
-        db.MediaItems.Add(new TvShow { Title = "Noragami", IsAnime = true, ExternalSource = "AniList", ExternalId = "20447" });
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(new TvShow { Title = "Noragami", IsAnime = true, ExternalSource = "AniList", ExternalId = "20447" });
 
         var handler = new FindDuplicatesHandler(db, new FranchiseService());
         var hits = await handler.HandleAsync(Query("Noragami", "AniList", "20447"));
@@ -71,8 +66,7 @@ public class FindDuplicatesTests
     public async Task ShouldNotFlagSequelAsDuplicate()
     {
         using var db = CreateContext();
-        db.MediaItems.Add(new TvShow { Title = "Noragami", IsAnime = true });
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(new TvShow { Title = "Noragami", IsAnime = true });
 
         // The sequel's base root only prefixes the original's — not a duplicate.
         var handler = new FindDuplicatesHandler(db, new FranchiseService());
@@ -86,8 +80,7 @@ public class FindDuplicatesTests
     {
         using var db = CreateContext();
         // «Бездомный бог» (2014); the sequel «Бездомный бог: Арагото» strips to the same base.
-        db.MediaItems.Add(new TvShow { Title = "Бездомный бог", IsAnime = true, ReleaseYear = 2014 });
-        await db.SaveChangesAsync();
+        await db.InsertMediaItemAsync(new TvShow { Title = "Бездомный бог", IsAnime = true, ReleaseYear = 2014 });
 
         var handler = new FindDuplicatesHandler(db, new FranchiseService());
         var hits = await handler.HandleAsync(Query("Бездомный бог: Арагото", "Shikimori", "20520", null, 2015));

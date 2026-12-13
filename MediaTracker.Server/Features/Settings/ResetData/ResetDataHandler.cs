@@ -45,8 +45,7 @@ public sealed class ResetDataHandler(
 
     public async Task<Dictionary<string, int>> GetCategoryCountsAsync(CancellationToken ct)
     {
-        await db.EnsureSchemaAsync(ct);
-        var conn = db.Connection;
+        var conn = await db.OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = $"SELECT {CategoryExpression} AS Category, COUNT(*) FROM MediaItems GROUP BY Category;";
@@ -137,8 +136,7 @@ public sealed class ResetDataHandler(
             if (!request.KeepApiKeys) await connection.ExecuteAsync("DELETE FROM Settings;", transaction: tx);
         }
 
-        var conn = db.Connection;
-        if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
+        var conn = await db.OpenConnectionAsync(ct);
         SqliteConnection.ClearAllPools();
         await conn.ExecuteAsync("VACUUM;");
         await searchCache.ClearAsync(ct);
@@ -167,8 +165,7 @@ public sealed class ResetDataHandler(
     private async Task<Result> DeleteCategoriesAsync(
         IEnumerable<(string Category, int? ExpectedCount)> categories, CancellationToken ct)
     {
-        await db.EnsureSchemaAsync(ct);
-        var conn = db.Connection;
+        var conn = await db.OpenConnectionAsync(ct);
         using var tx = conn.BeginTransaction();
         using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;

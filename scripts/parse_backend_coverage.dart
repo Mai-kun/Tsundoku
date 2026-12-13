@@ -6,6 +6,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'audit_arguments.dart';
+
 String? findLatestCoverageFile(String baseDir) {
   final dir = Directory(baseDir);
   if (!dir.existsSync()) return null;
@@ -180,9 +182,9 @@ Map<String, Object?> parseBackendCoverage(
   };
 }
 
-Future<void> main(List<String> args) async {
+Future<void> main(List<String> arguments) async {
+  final (:args, :reportsDir) = auditArguments(arguments);
   final rootDir = File(Platform.script.toFilePath()).parent.parent.path;
-  final reportsDir = '$rootDir/reports';
 
   final input = args.isNotEmpty ? args[0] : '$reportsDir/coverage';
   final xmlPath = File(input).existsSync()
@@ -198,7 +200,7 @@ Future<void> main(List<String> args) async {
 
   final summary = parseBackendCoverage(xmlPath, rootDir);
   final outPath = '$reportsDir/backend-coverage.json';
-  Directory('$rootDir/reports').createSync(recursive: true);
+  Directory(reportsDir).createSync(recursive: true);
   File(outPath).writeAsStringSync(
     const JsonEncoder.withIndent('  ').convert(summary),
     encoding: utf8,

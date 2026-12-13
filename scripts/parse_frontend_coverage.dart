@@ -10,6 +10,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'audit_arguments.dart';
+
 const int _threshold = 80;
 
 class _FileCoverage {
@@ -196,9 +198,9 @@ Map<String, Object?> buildSummary(List<_FileCoverage> files, DateTime now) {
   };
 }
 
-Future<void> main(List<String> args) async {
+Future<void> main(List<String> arguments) async {
+  final (:args, :reportsDir) = auditArguments(arguments);
   final rootDir = File(Platform.script.toFilePath()).parent.parent.path;
-  final reportsDir = '$rootDir/reports';
 
   final lcovPath = args.isNotEmpty
       ? args[0]

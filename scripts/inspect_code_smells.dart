@@ -9,6 +9,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'audit_arguments.dart';
+
 /// Порог «слишком длинной» функции (строк в теле), Dart-фронтенд.
 const int _longFunctionLines = 100;
 
@@ -35,7 +37,8 @@ class _InspectionContext {
   }
 }
 
-Future<void> main(List<String> args) async {
+Future<void> main(List<String> arguments) async {
+  final (:args, :reportsDir) = auditArguments(arguments);
   if (args.contains('-h') || args.contains('--help')) {
     _printUsage();
     return;
@@ -49,7 +52,6 @@ Future<void> main(List<String> args) async {
   }
 
   final rootDir = _resolveRootDir();
-  final reportsDir = _path(rootDir, ['reports']);
   if (!Directory(reportsDir).existsSync()) {
     await Directory(reportsDir).create(recursive: true);
   }
@@ -81,13 +83,14 @@ Future<void> main(List<String> args) async {
   // ==========================================
   // 3. WRITE REPORTS AND DISPLAY CONSOLE SUMMARY
   // ==========================================
-  final outputPath = _path(rootDir, ['reports', 'code-smells.json']);
+  final outputPath = _path(reportsDir, ['code-smells.json']);
   await File(outputPath).writeAsString(
     JsonEncoder.withIndent('  ').convert(ctx.findings),
     encoding: utf8,
   );
 
   _printSummary(ctx, csFiles.length, uiFiles.length);
+  stdout.writeln('Evidence: $outputPath');
 }
 
 // ==========================================================
@@ -975,5 +978,4 @@ void _printSummary(_InspectionContext ctx, int csCount, int uiCount) {
   stdout.writeln(
     'Advisory findings: ${ctx.findings.length} in $csCount C# and $uiCount Dart files',
   );
-  stdout.writeln('Evidence: reports/code-smells.json');
 }

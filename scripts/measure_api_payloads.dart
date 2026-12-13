@@ -12,13 +12,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'audit_arguments.dart';
+
 final _http = HttpClient()
   ..connectionTimeout = const Duration(seconds: 15)
   ..autoUncompress = false;
 
 String _kib(int bytes) => (bytes / 1024).toStringAsFixed(2);
-
-String _scriptDir() => File(Platform.script.toFilePath()).parent.path;
 
 Future<HttpClientRequest> _get(
   String url, {
@@ -59,26 +59,8 @@ class _ServerProc {
   _ServerProc(this.process, this.baseUrl, this.dataDir, this.runtime);
 }
 
-Future<_ServerProc> startServer(
-  String rootDir,
-  int port,
-  String? server,
-) async {
-  final candidates = [
-    if (server != null)
-      File(server).absolute.path
-    else ...[
-      '$rootDir/dist/Tsundoku-Portable/Tsundoku${Platform.isWindows ? '.exe' : ''}',
-      if (Platform.isWindows)
-        '$rootDir/MediaTracker.Server/bin/Release/net10.0/win-x64/Tsundoku.dll',
-      '$rootDir/MediaTracker.Server/bin/Release/net10.0/Tsundoku.dll',
-    ],
-  ];
-  final binary = candidates
-      .where((candidate) => File(candidate).existsSync())
-      .firstOrNull;
-  if (binary == null)
-    throw StateError('Build or publish the Release server first');
+Future<_ServerProc> startServer(int port, String? server) async {
+  final binary = releaseServer(server);
   final jit = binary.endsWith('.dll');
   final dataDir = Directory.systemTemp.createTempSync('tsundoku-payload-').path;
   final exe = jit ? 'dotnet' : binary;
@@ -441,10 +423,8 @@ Future<Map<String, Object?>> measureApiPayloads(
   }
 }
 
-Future<void> main(List<String> args) async {
-  final scriptDir = _scriptDir();
-  final rootDir = Directory('$scriptDir/..').absolute.path;
-  final reportsDir = '$rootDir/reports';
+Future<void> main(List<String> arguments) async {
+  final (:args, :reportsDir) = auditArguments(arguments);
   Directory(reportsDir).createSync(recursive: true);
 
   var port = 0;
@@ -470,7 +450,7 @@ Future<void> main(List<String> args) async {
   port = socket.port;
   await socket.close();
   try {
-    final harness = await startServer(rootDir, port, server);
+    final harness = await startServer(port, server);
     final report = await measureApiPayloads(
       reportsDir,
       harness,

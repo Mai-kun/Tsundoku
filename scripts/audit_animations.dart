@@ -6,6 +6,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'audit_arguments.dart';
+
 /* ------------------------------------------------------------------ */
 /* Paths                                                                */
 /* ------------------------------------------------------------------ */
@@ -15,9 +17,6 @@ const String logPrefix = '[audit:animations]';
 final String repoRoot = _detectRepoRoot();
 final String flutterDir = _join(repoRoot, 'tsundoku-flutter');
 final String libDir = _join(flutterDir, 'lib');
-final String reportsDir = _join(repoRoot, 'reports');
-final String jsonReportPath = _join(reportsDir, 'animation-audit.json');
-final String mdReportPath = _join(reportsDir, 'animation-audit.md');
 
 /// Repo root: parent of the parent of this script file (scripts/audit_animations.dart),
 /// validated against the expected layout; falls back to Directory.current.
@@ -1542,11 +1541,15 @@ String _two(int v) => v < 10 ? '0$v' : '$v';
 /* Main                                                                 */
 /* ------------------------------------------------------------------ */
 
-Future<void> main(List<String> args) async {
+Future<void> main(List<String> arguments) async {
+  final (:args, :reportsDir) = auditArguments(arguments);
   if (args.contains('--help') || args.contains('-h')) {
     printUsage();
     return;
   }
+
+  final String jsonReportPath = _join(reportsDir, 'animation-audit.json');
+  final String mdReportPath = _join(reportsDir, 'animation-audit.md');
 
   if (!Directory(reportsDir).existsSync()) {
     await Directory(reportsDir).create(recursive: true);

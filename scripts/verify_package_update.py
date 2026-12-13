@@ -61,8 +61,9 @@ def wait_for(predicate, seconds=30):
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         try:
-            if predicate():
-                return
+            result = predicate()
+            if result:
+                return result
         except (OSError, urllib.error.URLError):
             pass
         time.sleep(0.02)

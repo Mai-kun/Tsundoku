@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Text.Json;
 using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Infrastructure.Jobs;
-using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Features.Media.GetMediaStats;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.Storage;
@@ -38,12 +37,6 @@ public sealed class OfflineDatabaseManager
     private readonly ILogger<OfflineDatabaseManager>? _logger;
     private readonly IServiceScopeFactory? _scopeFactory;
 
-    // Per-database toggles live in the DisabledSources setting as "offline:{fileName}" entries.
-    // The manager cannot depend on ISourcePriorityService (it would close a DI cycle: the priority
-    // service already takes the manager), so the setting is read directly through a scope.
-    private IReadOnlySet<string>? _disabledFilesCache;
-    private DateTimeOffset _disabledFilesCacheUntil;
-
     public OfflineDatabaseManager(
         AppPaths? appPaths = null,
         ILogger<OfflineDatabaseManager>? logger = null,
@@ -56,53 +49,18 @@ public sealed class OfflineDatabaseManager
 
     private static readonly IReadOnlySet<string> EmptySet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>File names of offline databases the user switched off via their own toggle.</summary>
-    private async Task<IReadOnlySet<string>> GetDisabledDatabaseFileNamesAsync(CancellationToken ct)
+    // Resolve only when querying. The priority service itself uses this manager for
+    // availability, while its disabled-source snapshot has no dependency on availability.
+    internal async Task<IReadOnlySet<string>> GetDisabledSourcesAsync(CancellationToken ct)
     {
         if (_scopeFactory is null) return EmptySet;
-
-        if (_disabledFilesCache is not null && DateTimeOffset.UtcNow < _disabledFilesCacheUntil)
-        {
-            return _disabledFilesCache;
-        }
-
-        try
-        {
-            using var scope = _scopeFactory.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var value = await db.GetSettingAsync("DisabledSources", ct);
-            var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            if (value is not null && !string.IsNullOrWhiteSpace(value))
-            {
-                var list = JsonSerializer.Deserialize(value, AppJsonSerializerContext.Default.ListString);
-                foreach (var entry in list ?? [])
-                {
-                    if (entry.StartsWith("offline:", StringComparison.OrdinalIgnoreCase))
-                    {
-                        set.Add(entry["offline:".Length..].Trim());
-                    }
-                }
-            }
-
-            _disabledFilesCache = set;
-            _disabledFilesCacheUntil = DateTimeOffset.UtcNow.AddSeconds(10);
-            return set;
-        }
-        catch (Exception ex)
-        {
-            _logger?.LogDebug(ex, "[Offline] Failed to read per-database toggles");
-            return _disabledFilesCache ?? EmptySet;
-        }
-    }
-
-    public void InvalidateDisabledFilesCache()
-    {
-        _disabledFilesCache = null;
-        _disabledFilesCacheUntil = DateTimeOffset.MinValue;
+        using var scope = _scopeFactory.CreateScope();
+        var priority = scope.ServiceProvider.GetRequiredService<ISourcePriorityService>();
+        return await priority.GetDisabledSourcesAsync(ct);
     }
 
     private static bool IsDisabledFile(string dbPath, IReadOnlySet<string> disabled) =>
-        disabled.Contains(Path.GetFileName(dbPath));
+        disabled.Contains($"offline:{Path.GetFileName(dbPath)}");
 
     // One-time in-process guard: the dictionary cleanup pass runs at most once per launch.
     private int _genresCleanupState;
@@ -371,7 +329,7 @@ public sealed class OfflineDatabaseManager
     {
         var resolvedPath = ResolveDatabasePath(dbFileNameOrPath);
         if (resolvedPath is null) return [];
-        if (IsDisabledFile(resolvedPath, await GetDisabledDatabaseFileNamesAsync(ct))) return [];
+        if (IsDisabledFile(resolvedPath, await GetDisabledSourcesAsync(ct))) return [];
 
         var normalized = query?.Trim();
         if (string.IsNullOrWhiteSpace(normalized)) return [];
@@ -392,7 +350,7 @@ public sealed class OfflineDatabaseManager
     {
         var resolvedPath = ResolveDatabasePath(dbFileNameOrPath);
         if (resolvedPath is null) return null;
-        if (IsDisabledFile(resolvedPath, await GetDisabledDatabaseFileNamesAsync(ct))) return null;
+        if (IsDisabledFile(resolvedPath, await GetDisabledSourcesAsync(ct))) return null;
 
         return await GetDetailsFromDatabaseAsync(resolvedPath, externalId, title, ct);
     }
@@ -404,7 +362,7 @@ public sealed class OfflineDatabaseManager
         CancellationToken ct)
     {
         await EnsureGenresDictionaryCleanupAsync(ct);
-        var disabled = await GetDisabledDatabaseFileNamesAsync(ct);
+        var disabled = await GetDisabledSourcesAsync(ct);
         var dbs = GetExistingDatabases(type)
             .Where(dbPath => !IsDisabledFile(dbPath, disabled))
             .ToList();

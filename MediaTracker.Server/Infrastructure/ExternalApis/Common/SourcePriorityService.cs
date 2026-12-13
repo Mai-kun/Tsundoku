@@ -104,7 +104,6 @@ public sealed class SourcePriorityService(
         var old = Interlocked.Increment(ref _version) - 1;
         cache.Remove((PriorityCacheKey, old));
         cache.Remove(("settings:offline_mode", old));
-        dbManager?.InvalidateDisabledFilesCache();
     }
 
     /// <summary>

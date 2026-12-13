@@ -16,6 +16,7 @@ using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common.Proxy;
+using MediaTracker.Server.Infrastructure.ExternalApis.Offline;
 using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Infrastructure.Security;
 using MediaTracker.Server.Infrastructure.Storage;
@@ -811,6 +812,26 @@ public class SettingsJsoncTests : IDisposable
         (await db.GetSettingAsync("DisabledSources")).Should().Be("[]");
     }
 
+    [Fact]
+    public async Task OfflineToggles_UseTheCommittedPriorityGenerationWithoutASecondCache()
+    {
+        using var harness = CreateStore();
+        await harness.Store.InitializeAsync();
+        var priority = harness.Provider.GetRequiredService<ISourcePriorityService>();
+        var manager = harness.Provider.GetRequiredService<OfflineDatabaseManager>();
+        var toggle = new ToggleSourceHandler(harness.Store);
+        const string id = "offline:anilist.db";
+        var before = await manager.GetDisabledSourcesAsync(default);
+        before.Should().NotContain(id);
+        (await toggle.HandleAsync(new(id, false), default)).IsSuccess.Should().BeTrue();
+        var after = await manager.GetDisabledSourcesAsync(default);
+        after.Should().BeSameAs(await priority.GetDisabledSourcesAsync(default));
+        after.Should().Contain(id);
+        before.Should().NotContain(id);
+        (await toggle.HandleAsync(new(id, true), default)).IsSuccess.Should().BeTrue();
+        (await manager.GetDisabledSourcesAsync(default)).Should().NotContain(id);
+    }
+
     private TestHarness CreateStore(
         string appDirectoryMode = "default",
         string? legacyCloseAction = null,
@@ -855,6 +876,7 @@ public class SettingsJsoncTests : IDisposable
         services.AddSingleton<IEncryptionService, EncryptionService>();
         services.AddSingleton<IProxySettingsService, ProxySettingsService>();
         services.AddSingleton<INavigationCategoriesService, NavigationCategoriesService>();
+        services.AddSingleton<OfflineDatabaseManager>();
         services.AddSingleton<ISourcePriorityService, SourcePriorityService>();
         services.AddSingleton(sp => new SettingsJsoncStore(
             sp.GetRequiredService<AppPaths>(),

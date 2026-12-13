@@ -155,6 +155,9 @@ public sealed class OfflineDatabaseManager
         await using (readCmd)
         {
             await using var reader = await readCmd.ExecuteReaderAsync(ct);
+            // SQLite may complete every read synchronously in one async state machine
+            // invocation. Reuse a single buffer instead of growing the stack per row.
+            var splitBuffer = new Range[24];
             while (await reader.ReadAsync(ct))
             {
                 var id = reader.IsDBNull(idOrdinal) ? null : reader.GetString(idOrdinal);
@@ -162,16 +165,9 @@ public sealed class OfflineDatabaseManager
                 var extraJson = reader.IsDBNull(extraOrdinal) ? null : reader.GetString(extraOrdinal);
                 if (id is null || genres is null) continue;
 
-                // Stackalloc split: this runs per row over whole offline libraries, so the tags
-                // string[] that string.Split allocated per row is avoided. Each surviving tag is
-                // materialized exactly once; classification reuses that same string. Writers cap
-                // the genre list at a handful of entries; a pathological row falls back to the heap.
-                Span<Range> ranges = stackalloc Range[24];
                 var span = genres.AsSpan();
-                if (span.Count(',') >= ranges.Length)
-                {
-                    ranges = new Range[span.Length];
-                }
+                var capacity = span.Count(',') + 1;
+                Span<Range> ranges = capacity <= splitBuffer.Length ? splitBuffer : new Range[capacity];
 
                 var tagCount = span.Split(ranges, ',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
                 var primary = new List<string>(Math.Min(tagCount, 6));

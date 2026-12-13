@@ -88,19 +88,16 @@ class _CapturingAdapter implements HttpClientAdapter {
       );
     }
 
+    if (path == '/api/settings/unified' && options.method == 'PATCH') {
+      return ResponseBody.fromString(
+        jsonEncode(options.data),
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
+    }
     if (path.contains('/api/settings/source-priority')) {
-      if (options.method == 'PUT') {
-        final body = options.data is Map
-            ? options.data as Map
-            : jsonDecode(options.data.toString()) as Map;
-        return ResponseBody.fromString(
-          jsonEncode(body),
-          200,
-          headers: {
-            Headers.contentTypeHeader: ['application/json'],
-          },
-        );
-      }
       return ResponseBody.fromString(
         jsonEncode({
           'anime': includeOfflineInPriority
@@ -353,7 +350,7 @@ void main() {
           'isActive': true,
         },
       ],
-    )..pending['PUT /api/settings/source-priority'] = response;
+    )..pending['PATCH /api/settings/unified'] = response;
     await tester.binding.setSurfaceSize(const Size(1440, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(_buildSubject(adapter: adapter));
@@ -407,15 +404,17 @@ void main() {
       await tester.pumpAndSettle();
       final saved = adapter.requests.singleWhere(
         (request) =>
-            request.method == 'PUT' &&
-            request.path.endsWith('/source-priority'),
+            request.method == 'PATCH' &&
+            request.path.endsWith('/settings/unified'),
       );
-      expect((saved.data as Map)['anime'], [
-        'anilist',
-        'offline',
-        'shikimori',
-        'mal',
-      ]);
+      expect(saved.data, {
+        'sourcesAndSearch': {
+          'sourcePriorities': {
+            'anime': ['anilist', 'offline', 'shikimori', 'mal'],
+          },
+        },
+      });
+      expect(find.byKey(const ValueKey('prio-manga-mangalib')), findsOneWidget);
     },
   );
 
@@ -568,12 +567,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final prioPut = adapter.requests.lastWhere(
-        (r) =>
-            r.path.contains('/api/settings/source-priority') &&
-            r.method == 'PUT',
+      final prioPatch = adapter.requests.lastWhere(
+        (r) => r.path.contains('/api/settings/unified') && r.method == 'PATCH',
       );
-      final prioMap = prioPut.data as Map;
+      final prioMap =
+          (prioPatch.data as Map)['sourcesAndSearch']['sourcePriorities']
+              as Map;
+      expect(prioMap.keys, ['anime']);
       expect((prioMap['anime'] as List)[0], 'anilist');
       expect((prioMap['anime'] as List)[1], 'shikimori');
     },

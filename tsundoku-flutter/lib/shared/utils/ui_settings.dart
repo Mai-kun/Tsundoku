@@ -776,6 +776,31 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     _writeUnifiedAppearance(quotesNotesRatio: next);
   }
 
+  /// Keep the GET endpoint's merged defaults in the page. Only the reordered
+  /// type belongs to this edit, including any hidden offline providers.
+  Future<List<String>?> saveSourcePriority(
+    String mediaType,
+    List<String> providers,
+  ) {
+    final session = _unifiedSession;
+    final ordered = List<String>.of(providers);
+    return _ordered(() async {
+      if (!_current(session)) return null;
+      final api = ref.read(apiClientProvider);
+      final saved = await api.patchUnifiedSettings({
+        'sourcesAndSearch': {
+          'sourcePriorities': {mediaType: ordered},
+        },
+      });
+      if (!_current(session) || saved == null) return null;
+      final sources = _mapOrEmpty(saved['sourcesAndSearch']);
+      final confirmed = _mapOrEmpty(sources['sourcePriorities'])[mediaType];
+      if (confirmed is! List) return null;
+      await _accept(saved, api.dio.options.baseUrl);
+      return _current(session) ? confirmed.cast<String>() : null;
+    });
+  }
+
   void setSearchAliases(Map<String, String> aliases) {
     if (mapEquals(state.searchAliases, aliases)) return;
     state = state.copyWith(searchAliases: Map.unmodifiable(aliases));

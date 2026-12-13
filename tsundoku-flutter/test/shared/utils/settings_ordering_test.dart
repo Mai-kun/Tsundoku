@@ -200,6 +200,23 @@ void main() {
     expect(mirror.content, before);
   });
 
+  test(
+    'priority response cannot install a snapshot into another session',
+    () async {
+      await ctrl.loadUnified();
+      final pending = Completer<_Snapshot?>();
+      api.save = (patch) => pending.future;
+      final save = ctrl.saveSourcePriority('anime', ['offline', 'anilist']);
+      ctrl.resetUnified();
+      api.dio.options.baseUrl = 'https://two.test';
+      await ctrl.loadUnified();
+      pending.complete(api.patches.single);
+      expect(await save, isNull);
+      expect(mirror.saved['_serverUrl'], 'https://two.test');
+      expect(ctrl.unifiedSnapshot(), isNot(contains('sourcesAndSearch')));
+    },
+  );
+
   test('a new session can complete before the old response arrives', () async {
     await ctrl.loadUnified();
     final pending = Completer<_Snapshot?>();

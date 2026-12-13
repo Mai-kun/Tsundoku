@@ -183,6 +183,28 @@ python scripts/verify_native_storage.py reports/native-<rid>/<executable> report
 
 Leave restore enabled on publish so it resolves dependencies for the Release RID. Check for `Generating native code` and the executable in the output directory. In the full audit, the same probe runs in the `native-storage-json` gate using the packaged server or the standalone NativeAOT fallback. The probe creates and deletes its own SQLite fixture. For Dapper dispatch investigations, use `-p:EmitCompilerGeneratedFiles=true -p:CompilerGeneratedFilesOutputPath=<absolute-evidence-path>` on a Release rebuild and inspect the generated `InterceptsLocation` entries. Use `-p:TrimmerSingleWarn=false` on publish when individual dependency warnings are needed.
 
+## Verify settings ownership
+
+Review the [settings matrix](SETTINGS_OWNERSHIP.md) when adding a writer. Keep device preferences, profile credentials, server JSONC and SQLite projections distinct.
+
+Run from the root, with temporary storage inside the registered fixture. Run the Flutter commands from `tsundoku-flutter`.
+
+```sh
+dotnet test MediaTracker.Tests --filter "Category!=LiveExternal&(FullyQualifiedName~Settings|FullyQualifiedName~ApiToken|FullyQualifiedName~StorageLock|FullyQualifiedName~Backup)"
+flutter test --no-pub test/shared/utils/ui_settings_test.dart test/shared/utils/ui_settings_unified_test.dart test/shared/utils/settings_ordering_test.dart test/shared/utils/settings_publication_test.dart test/shared/api/server_connections_test.dart test/features/settings/reading_tab_test.dart test/features/settings/backup_tab_test.dart
+```
+
+Publish on each target OS. Substitute `win-x64` and `Tsundoku.exe` on Windows or `linux-x64` and `Tsundoku` on Linux. Use a fresh evidence path outside the temporary checkout.
+
+```sh
+dotnet publish MediaTracker.Server -c Release -r <rid> -p:TrimmerSingleWarn=false -o reports/native
+python scripts/verify_native_settings.py reports/native/<executable> <evidence-directory>/settings-<rid>
+```
+
+The probe copies just the executable and native libraries and starts loopback servers with private data directories. It checks contention on another port, SQL rejection, simultaneous clients, invalid import, a watcher reload, two independent profiles, restart, backup and restore on the same installation, and SQLite integrity. A successful run must also complete API shutdown with zero exit for each serving process. Keep logs local. The temporary backup, token and encryption key never belong in the repository.
+
+For a client restart check, use a throwaway preferences directory and two isolated servers. Set a device view and a provider preset on A, switch to B, change reading speed and switch back. Restart the client and both servers. Check the device view in both sessions, independent speeds, A's preset only on A, and the URL and profile tags of the mirror. Do not use a normal desktop profile for this check.
+
 ## Verify backup and restore
 
 Publish a Release NativeAOT server on the target OS and run the backup probe. The supplied log directory must be outside any installed profile. The probe creates and deletes its own data, executable copy and archive fixtures.

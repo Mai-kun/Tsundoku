@@ -35,18 +35,23 @@ def copy_server(binary, target):
     return executable
 
 
-@contextmanager
-def serve(executable, data, temporary, log_path):
-    with closing(socket.socket()) as port:
-        port.bind(("127.0.0.1", 0))
-        number = port.getsockname()[1]
-    base_url = f"http://127.0.0.1:{number}"
+def server_environment(temporary):
     env = {key: value for key, value in os.environ.items()
            if not key.upper().startswith("TSUNDOKU_")
            and key.upper() not in {"APPIMAGE", "ASPNETCORE_URLS"}}
     env.update(TEMP=str(temporary), TMP=str(temporary), TMPDIR=str(temporary),
                DOTNET_RUNNING_IN_CONTAINER="false", ASPNETCORE_ENVIRONMENT="Production",
                DOTNET_ENVIRONMENT="Production")
+    return env
+
+
+@contextmanager
+def serve(executable, data, temporary, log_path):
+    with closing(socket.socket()) as port:
+        port.bind(("127.0.0.1", 0))
+        number = port.getsockname()[1]
+    base_url = f"http://127.0.0.1:{number}"
+    env = server_environment(temporary)
 
     def request(route, method="GET", body=None):
         payload = json.dumps(body).encode() if body is not None else None

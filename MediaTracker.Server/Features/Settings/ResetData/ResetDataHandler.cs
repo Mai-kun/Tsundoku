@@ -1,4 +1,6 @@
 using Dapper;
+using MediaTracker.Server.Features.Settings.UnifiedConfig;
+using MediaTracker.Server.Infrastructure.Desktop;
 using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Features.Media.GetMediaStats;
@@ -28,7 +30,8 @@ public sealed class ResetDataHandler(
     IMemoryCache cache,
     SearchCacheService searchCache,
     IImageStorageService imageStorage,
-    ILogger<ResetDataHandler>? logger = null) : IResetDataHandler
+    ILogger<ResetDataHandler>? logger = null,
+    IUnifiedSettingsService? settings = null) : IResetDataHandler
 {
     // Anime occupies Movie and TvShow rows; those two ordinary categories exclude it.
     // Novels and light novels use the same Book discriminator.
@@ -72,56 +75,70 @@ public sealed class ResetDataHandler(
             return Result.Failure(Error.Validation("A category is required when specifying an expected count."));
         }
 
-        var conn = db.Connection;
-        if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
-        using var tx = conn.BeginTransaction();
+        ArgumentNullException.ThrowIfNull(settings);
 
-        try
-        {
-            // A pending local transaction makes Dapper throw unless every command
-            // explicitly joins it (the connection's ambient transaction is not picked up).
-            await conn.ExecuteAsync("DELETE FROM CustomListItems;", transaction: tx);
-            await conn.ExecuteAsync("DELETE FROM CustomLists;", transaction: tx);
-            await conn.ExecuteAsync("DELETE FROM Events;", transaction: tx);
-            await conn.ExecuteAsync("DELETE FROM TvSeasons;", transaction: tx);
-            await conn.ExecuteAsync("DELETE FROM MangaVolumes;", transaction: tx);
-            await conn.ExecuteAsync("DELETE FROM Goals;", transaction: tx);
-            await conn.ExecuteAsync("DELETE FROM UnknownGenreTags;", transaction: tx);
-            await conn.ExecuteAsync("DELETE FROM FranchisePendingSuggestions;", transaction: tx);
-            await conn.ExecuteAsync("DELETE FROM FranchiseSuggestionBlacklist;", transaction: tx);
-            await conn.ExecuteAsync("DELETE FROM MediaItems;", transaction: tx);
-            await conn.ExecuteAsync("DELETE FROM Franchises;", transaction: tx);
-
-            if (request.KeepApiKeys)
-            {
-                await conn.ExecuteAsync(
-                    "DELETE FROM Settings WHERE Key IN ('SourcePriority', 'DisabledSources', 'SearchCategoryOrder');",
-                    transaction: tx);
-            }
-            else
-            {
-                await conn.ExecuteAsync("DELETE FROM Settings;", transaction: tx);
-            }
-
-            tx.Commit();
-        }
-        catch
-        {
-            tx.Rollback();
-            throw;
-        }
-
-        if (!request.KeepApiKeys)
-        {
-            apiOptions.Value.ClearKeys();
-        }
-
+        // Same lock order as backup. A failed publication also rolls back the library reset.
         using (await appPaths.LockMediaAsync(ct))
         {
+            var keys = apiOptions.Value;
+            if (!request.KeepApiKeys) await keys.KeyWrites.WaitAsync(ct);
+            try
+            {
+                var saved = await settings.MutateAsync(config =>
+                {
+                    var sources = config.SourcesAndSearch;
+                    sources.SourcePriorities.Clear();
+                    sources.EnabledSources.Clear();
+                    sources.CategoryOrder = new SourcesAndSearchSettings().CategoryOrder;
+                    if (!request.KeepApiKeys)
+                    {
+                        sources.PromotedSubcategories.Clear();
+                        config.Window.CloseBehavior = "tray";
+                        config.Network.ProxyEnabled = false;
+                        config.Network.ProxyUrl = string.Empty;
+                        config.Network.ProxyUsername = null;
+                        config.Network.ProxiedSources.Clear();
+                        config.ReadingAndPace.BookMinutesPerPage = ReadingSettings.GetReadingSettingsHandler.DefaultBookPageMinutes;
+                        config.ReadingAndPace.MangaMinutesPerChapter = ReadingSettings.GetReadingSettingsHandler.DefaultMangaChapterMinutes;
+                    }
+                    return null;
+                }, ct, new LegacySettingsWrite
+                {
+                    LaunchMode = request.KeepApiKeys ? null : BrowserLauncher.DefaultLaunchMode,
+                    ProxyPassword = request.KeepApiKeys ? null : string.Empty,
+                    ResetRows = ResetRowsAsync,
+                });
+                if (saved.IsFailure) return Result.Failure(saved.Error!);
+                if (!request.KeepApiKeys) keys.ClearKeys();
+            }
+            finally
+            {
+                if (!request.KeepApiKeys) keys.KeyWrites.Release();
+            }
+
             ResetDirectory(appPaths.MediaDirectory);
             ResetDirectory(appPaths.CoversDirectory);
         }
 
+        async Task ResetRowsAsync(SqliteConnection connection, SqliteTransaction tx)
+        {
+            await connection.ExecuteAsync("DELETE FROM CustomListItems;", transaction: tx);
+            await connection.ExecuteAsync("DELETE FROM CustomLists;", transaction: tx);
+            await connection.ExecuteAsync("DELETE FROM Events;", transaction: tx);
+            await connection.ExecuteAsync("DELETE FROM TvSeasons;", transaction: tx);
+            await connection.ExecuteAsync("DELETE FROM MangaVolumes;", transaction: tx);
+            await connection.ExecuteAsync("DELETE FROM Goals;", transaction: tx);
+            await connection.ExecuteAsync("DELETE FROM UnknownGenreTags;", transaction: tx);
+            await connection.ExecuteAsync("DELETE FROM FranchisePendingSuggestions;", transaction: tx);
+            await connection.ExecuteAsync("DELETE FROM FranchiseSuggestionBlacklist;", transaction: tx);
+            await connection.ExecuteAsync("DELETE FROM MediaItems;", transaction: tx);
+            await connection.ExecuteAsync("DELETE FROM Franchises;", transaction: tx);
+
+            if (!request.KeepApiKeys) await connection.ExecuteAsync("DELETE FROM Settings;", transaction: tx);
+        }
+
+        var conn = db.Connection;
+        if (conn.State != global::System.Data.ConnectionState.Open) await conn.OpenAsync(ct);
         SqliteConnection.ClearAllPools();
         await conn.ExecuteAsync("VACUUM;");
         await searchCache.ClearAsync(ct);

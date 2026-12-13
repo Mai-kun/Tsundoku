@@ -1,5 +1,9 @@
 using System.Text.Json;
 using FluentAssertions;
+using MediaTracker.Server.Domain.Entities;
+using MediaTracker.Server.Features.Settings.ResetData;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using MediaTracker.Server.Features.Settings;
 using MediaTracker.Server.Features.Settings.ProxySettings;
 using MediaTracker.Server.Features.Settings.ReadingSettings;
@@ -756,6 +760,55 @@ public class SettingsJsoncTests : IDisposable
 
         (await save.HandleAsync(request with { Password = "" }, default)).IsSuccess.Should().BeTrue();
         (await ProxySettingsStorage.ReadAsync(db, default)).PasswordEncrypted.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LibraryReset_SharesTheCommitBoundaryAndPreservesJsonOnlyFields(bool keepKeys)
+    {
+        using var harness = CreateStore();
+        var store = harness.Store;
+        await store.InitializeAsync();
+        var paths = harness.Provider.GetRequiredService<AppPaths>();
+        var options = Options.Create(new ExternalApiOptions { SteamApiKey = "fixture" });
+        using var db = new AppDbContext(harness.ConnectionString);
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        using var search = new SearchCacheService(paths);
+        using var http = new HttpClient();
+        var reset = new ResetDataHandler(db, paths, options, cache, search,
+            new ImageStorageService(http, paths, NullLogger<ImageStorageService>.Instance), settings: store);
+        await db.CreateCustomListAsync(new CustomList { Name = "fixture library" });
+        var encrypted = harness.Provider.GetRequiredService<IEncryptionService>().Encrypt("fixture");
+        await AppSettingStore.SetAsync(db, "ApiKey_steam", encrypted);
+        var config = store.Current.Clone();
+        config.Window.Width = 1360;
+        config.Network.AuthRequirementMode = "always";
+        config.SourcesAndSearch.EnabledSources["tmdb"] = false;
+        config.ImportPresets["anilist"] = new ProviderImportPreset { SkipDuplicates = false };
+        (await store.SaveAsync(config)).IsSuccess.Should().BeTrue();
+        var proxy = new SaveProxySettingsHandler(store, harness.Provider.GetRequiredService<IProxySettingsService>());
+        (await proxy.HandleAsync(new(true, "http://localhost:9000", null, "fixture", []), default)).IsSuccess.Should().BeTrue();
+
+        var publish = store.Publish;
+        store.Publish = (_, _, _) => throw new IOException("injected replacement failure");
+        (await reset.HandleAsync(new(keepKeys), default)).IsFailure.Should().BeTrue();
+        (await db.GetCustomListsAsync()).Should().ContainSingle();
+        (await db.GetSettingAsync("ApiKey_steam")).Should().Be(encrypted);
+        options.Value.SteamApiKey.Should().Be("fixture");
+        store.Current.SourcesAndSearch.EnabledSources["tmdb"].Should().BeFalse();
+
+        store.Publish = publish;
+        (await reset.HandleAsync(new(keepKeys), default)).IsSuccess.Should().BeTrue();
+        (await db.GetCustomListsAsync()).Should().BeEmpty();
+        (await db.GetSettingAsync("ApiKey_steam")).Should().Be(keepKeys ? encrypted : null);
+        options.Value.SteamApiKey.Should().Be(keepKeys ? "fixture" : "");
+        ((await ProxySettingsStorage.ReadAsync(db, default)).PasswordEncrypted is not null).Should().Be(keepKeys);
+        store.Current.Network.AuthRequirementMode.Should().Be("always");
+        store.Current.ImportPresets["anilist"].SkipDuplicates.Should().BeFalse();
+        store.Current.Window.Width.Should().Be(1360);
+        store.Current.SourcesAndSearch.EnabledSources.Should().BeEmpty();
+        (await db.GetSettingAsync("DisabledSources")).Should().Be("[]");
     }
 
     private TestHarness CreateStore(

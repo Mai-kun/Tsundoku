@@ -157,7 +157,11 @@ public static class SettingsEndpoints
                 {
                     config.Window.CloseBehavior = request.CloseAction == "exit_all" ? "exit" : "tray";
                     return null;
-                }, ct, launchMode: request.LaunchMode, franchiseMode: request.FranchiseCountingMode);
+                }, ct, new LegacySettingsWrite
+                {
+                    LaunchMode = request.LaunchMode,
+                    FranchiseMode = request.FranchiseCountingMode,
+                });
                 if (saved.IsFailure) return Results.BadRequest(new ApiErrorDetail(saved.Error!.Message));
                 return Results.Ok(request with { FranchiseCountingMode = await FranchiseCountingSettings.ReadAsync(db, ct) });
             })

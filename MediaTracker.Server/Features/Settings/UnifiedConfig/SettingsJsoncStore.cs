@@ -21,6 +21,15 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace MediaTracker.Server.Features.Settings.UnifiedConfig;
 
+/// <summary>SQLite-only parts of one legacy route's edit. Never serialized into settings.jsonc.</summary>
+public sealed class LegacySettingsWrite
+{
+    internal string? LaunchMode { get; init; }
+    internal string? FranchiseMode { get; init; }
+    internal string? ProxyPassword { get; init; }
+    internal Func<SqliteConnection, SqliteTransaction, Task>? ResetRows { get; init; }
+}
+
 /// <summary>
 /// Публичный контракт единого хранилища настроек settings.jsonc: живой снимок для
 /// горячей перечитки, валидация, атомарная запись и синхронизация с существующими
@@ -49,7 +58,7 @@ public interface IUnifiedSettingsService
 
     Task<Result<TsundokuSettingsConfig>> MutateAsync(
         Func<TsundokuSettingsConfig, string?> edit, CancellationToken ct,
-        string? launchMode = null, string? franchiseMode = null, string? proxyPassword = null);
+        LegacySettingsWrite? legacy = null);
 
     /// <summary>Разбирает текст JSONC (импорт файла с другого устройства) и сохраняет как <see cref="SaveAsync"/>.</summary>
     Task<Result<TsundokuSettingsConfig>> SaveRawAsync(string rawJsonc, CancellationToken ct = default);
@@ -222,7 +231,7 @@ public sealed class SettingsJsoncStore(
     // Extra SQLite-only fields belong to the same transaction, never to the JSONC.
     public async Task<Result<TsundokuSettingsConfig>> MutateAsync(
         Func<TsundokuSettingsConfig, string?> edit, CancellationToken ct,
-        string? launchMode = null, string? franchiseMode = null, string? proxyPassword = null)
+        LegacySettingsWrite? legacy = null)
     {
         using var lease = await LockSnapshotAsync(ct);
         if (File.Exists(_settingsFilePath))
@@ -234,7 +243,7 @@ public sealed class SettingsJsoncStore(
         var next = _current.Clone();
         var error = edit(next);
         return error is null
-            ? await SaveCoreAsync(next, ct, launchMode, franchiseMode, proxyPassword)
+            ? await SaveCoreAsync(next, ct, legacy)
             : Invalid(error);
     }
 
@@ -554,7 +563,7 @@ public sealed class SettingsJsoncStore(
 
     private async Task<Result<TsundokuSettingsConfig>> SaveCoreAsync(
         TsundokuSettingsConfig config, CancellationToken ct,
-        string? launchMode = null, string? franchiseMode = null, string? proxyPassword = null)
+        LegacySettingsWrite? legacy = null)
     {
         var temp = $"{_settingsFilePath}.{Guid.NewGuid():N}.tmp";
         try
@@ -569,7 +578,7 @@ public sealed class SettingsJsoncStore(
 
             Directory.CreateDirectory(Path.GetDirectoryName(_settingsFilePath)!);
             await File.WriteAllTextAsync(temp, text, Utf8NoBom, ct);
-            var result = await CommitAsync(canonical, text, temp, ct, launchMode, franchiseMode, proxyPassword);
+            var result = await CommitAsync(canonical, text, temp, ct, legacy);
             if (result.IsSuccess) WriteSchemaFile();
             return result;
         }
@@ -799,17 +808,17 @@ public sealed class SettingsJsoncStore(
 
     private async Task<Result<TsundokuSettingsConfig>> CommitAsync(
         TsundokuSettingsConfig config, string text, string? temp, CancellationToken ct,
-        string? launchMode = null, string? franchiseMode = null, string? proxyPassword = null)
+        LegacySettingsWrite? legacy = null)
     {
         using var scope = scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var network = config.Network;
         await db.EnsureSchemaAsync(ct);
-        var password = proxyPassword switch
+        var password = legacy?.ProxyPassword switch
         {
             null => (await ProxySettingsStorage.ReadAsync(db, ct)).PasswordEncrypted,
             "" => null,
-            _ => encryption.Encrypt(proxyPassword),
+            var plain => encryption.Encrypt(plain),
         };
         var proxy = new ProxySettingsBlob(network.ProxyUrl, network.ProxyUsername ?? string.Empty,
             password, network.ProxyEnabled, [.. network.ProxiedSources]);
@@ -843,14 +852,15 @@ public sealed class SettingsJsoncStore(
             [ProxySettingsStorage.SettingsKey] = JsonSettings.Serialize(proxy),
         };
 
-        if (launchMode is not null) values[BrowserLauncher.LaunchModeKey] = launchMode;
-        if (franchiseMode is not null) values[FranchiseCountingSettings.Key] = franchiseMode;
+        if (legacy?.LaunchMode is { } launchMode) values[BrowserLauncher.LaunchModeKey] = launchMode;
+        if (legacy?.FranchiseMode is { } franchiseMode) values[FranchiseCountingSettings.Key] = franchiseMode;
 
         // Stage file bytes and compute every projection before taking the SQLite writer lock.
         // If COMMIT fails after replacement, restore the original file before releasing _ioLock.
         var previous = temp is not null && File.Exists(_settingsFilePath) ? temp + ".rollback" : null;
         using (var transaction = db.Connection.BeginTransaction())
         {
+            if (legacy?.ResetRows is { } reset) await reset(db.Connection, transaction);
             await AppSettingStore.WriteAsync(db, transaction, values, ct);
             ct.ThrowIfCancellationRequested();
             if (temp is not null) Publish(temp, _settingsFilePath, previous);
@@ -869,7 +879,7 @@ public sealed class SettingsJsoncStore(
         if (previous is not null) TryDelete(previous);
         _current = config;
         _appliedText = text;
-        BrowserLauncher.ApplySettings(launchMode ?? BrowserLauncher.LaunchMode, close);
+        BrowserLauncher.ApplySettings(legacy?.LaunchMode ?? BrowserLauncher.LaunchMode, close);
         proxySettings.Update(snapshot);
         navigationCategories.Update(navigation);
         priorityService.InvalidateCache();

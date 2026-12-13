@@ -52,7 +52,10 @@ public sealed class SaveProxySettingsHandler(
             config.Network.ProxyEnabled = snapshot.Enabled;
             config.Network.ProxiedSources = [.. snapshot.ProxiedSources];
             return null;
-        }, ct, proxyPassword: command.Password is null ? null : snapshot.Password ?? string.Empty);
+        }, ct, new LegacySettingsWrite
+        {
+            ProxyPassword = command.Password is null ? null : snapshot.Password ?? string.Empty,
+        });
 
         return saved.IsSuccess
             ? Result<SaveProxySettingsResponse>.Success(new SaveProxySettingsResponse(

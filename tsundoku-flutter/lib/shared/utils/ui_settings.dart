@@ -17,6 +17,7 @@ import '../i18n/generated/legacy_shared.g.dart' as legacy;
 import '../i18n/index.dart' as app_i18n;
 import '../search/search_commands.dart';
 import '../types/enums.dart';
+import '../ui/toast.dart';
 import '../../views/category_model.dart';
 import 'jsonc.dart';
 import 'settings_jsonc_file.dart';
@@ -422,6 +423,12 @@ class UiSettingsController extends Notifier<UiSettingsState> {
   final SettingsJsoncFileStore? _fileStoreOverride;
   final Duration _syncDebounce;
 
+  // The committed snapshot is the only source for export and the disk mirror.
+  final _queuedPatches = <Map<String, dynamic>>[];
+  Map<String, dynamic>? _failedPatch;
+  bool _mirrorFailed = false;
+  int _snapshotRevision = 0;
+  Future<void>? _initialLoad;
   Map<String, dynamic> _unified = <String, dynamic>{};
   Map<String, dynamic> _pendingUnifiedPatch = <String, dynamic>{};
   int _unifiedSession = 0;
@@ -430,7 +437,6 @@ class UiSettingsController extends Notifier<UiSettingsState> {
   int _readingRevision = 0;
   ReadingSettings? _pendingReading;
   ReadingSettings? _readingBeforePreview;
-  Future<ReadingSettings>? _readingWrite;
   Timer? _syncTimer;
   Future<void>? _syncInFlight;
   Future<void>? _mirrorWrite;
@@ -625,7 +631,9 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     }
   }
 
-  Future<void> loadPersisted() async {
+  Future<void> loadPersisted() => _initialLoad ??= _initialize();
+
+  Future<void> _initialize() async {
     final session = _unifiedSession;
     final prefs = await _prefs();
     if (!ref.mounted || session != _unifiedSession) return;
@@ -931,13 +939,16 @@ class UiSettingsController extends Notifier<UiSettingsState> {
   // Server reading settings take precedence over persisted values.
 
   Future<void> load() async {
+    if (_pendingReading != null) return;
     final session = _unifiedSession;
-    final revision = _readingRevision;
+    final revision = ++_readingRevision;
+    final snapshot = _snapshotRevision;
     try {
       final data = await ref.read(apiClientProvider).getReadingSettings();
       if (!ref.mounted ||
           session != _unifiedSession ||
           revision != _readingRevision ||
+          snapshot != _snapshotRevision ||
           _pendingReading != null) {
         return;
       }
@@ -972,23 +983,10 @@ class UiSettingsController extends Notifier<UiSettingsState> {
       mangaChapterMinutes: mangaChapterMinutes,
     );
     final session = _unifiedSession;
-    while (_readingWrite != null) {
-      final inFlight = _readingWrite!;
-      if (_pendingReading == request) return inFlight;
-      try {
-        await inFlight;
-      } catch (_) {
-        // A newer change can still be saved after a rejected request.
-      }
-      if (!ref.mounted || session != _unifiedSession) return request;
-    }
-    final write = _saveReadingSpeed(request, session);
-    _readingWrite = write;
-    try {
-      return await write;
-    } finally {
-      if (identical(_readingWrite, write)) _readingWrite = null;
-    }
+    return _ordered(() async {
+      if (!_current(session)) return request;
+      return _saveReadingSpeed(request, session);
+    });
   }
 
   Future<ReadingSettings> _saveReadingSpeed(
@@ -1034,10 +1032,16 @@ class UiSettingsController extends Notifier<UiSettingsState> {
           mangaChapterMinutes: saved.mangaChapterMinutes,
         );
       }
-      _writeUnifiedReadingAndPace(
-        bookMinutesPerPage: saved.bookPageMinutes,
-        mangaMinutesPerChapter: saved.mangaChapterMinutes,
-      );
+      // The reading PUT already updates the server's unified settings.
+      _unified = _mergeInto(_unified, {
+        'readingAndPace': {
+          'bookMinutesPerPage': saved.bookPageMinutes,
+          'mangaMinutesPerChapter': saved.mangaChapterMinutes,
+        },
+      });
+      if (_unifiedLoaded) {
+        await _mirrorUnified(ref.read(apiClientProvider).dio.options.baseUrl);
+      }
       await _mirrorReadingSpeed(saved, session, revision);
     }
     return saved;
@@ -1084,7 +1088,11 @@ class UiSettingsController extends Notifier<UiSettingsState> {
   void resetUnified() {
     _unifiedSession++;
     _pendingReading = null;
-    _readingWrite = null;
+    _initialLoad = null;
+    _syncInFlight = null;
+    _failedPatch = null;
+    _mirrorFailed = false;
+    _queuedPatches.clear();
     final reading = _readingBeforePreview;
     _readingBeforePreview = null;
     if (reading != null) {
@@ -1126,15 +1134,23 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     if (store.path == null) return Future<void>.value();
     final session = _unifiedSession;
     final connection = ref.read(serverSessionProvider).connection;
-    final content = composeLocalJsonc({
+    final snapshot = <String, dynamic>{
       ..._unified,
       '_serverUrl': baseUrl,
       '_profileId': ?connection?.profileId,
       if (connection?.token != null) '_authenticated': true,
-    });
+    };
     Future<void> persist() async {
       if (!ref.mounted || session != _unifiedSession) return;
-      await store.write(content);
+      try {
+        final saved = await store.write(composeLocalJsonc(snapshot));
+        if (_current(session)) _mirrorFailed = !saved;
+      } catch (_) {
+        if (_current(session)) _mirrorFailed = true;
+      }
+      if (_current(session) && _mirrorFailed) {
+        _reportFailure(local: true);
+      }
     }
 
     final previous = _mirrorWrite;
@@ -1152,6 +1168,8 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     final api = ref.read(apiClientProvider);
     final baseUrl = api.dio.options.baseUrl;
     final connection = ref.read(serverSessionProvider).connection;
+    final revision = _snapshotRevision;
+    final readingRevision = _readingRevision;
     final server = await api.getUnifiedSettings();
     // An authenticated mirror cannot be verified against a credential when
     // the server is unavailable. Use device preferences until it responds.
@@ -1159,30 +1177,36 @@ class UiSettingsController extends Notifier<UiSettingsState> {
         ? await _fileStore.read()
         : null;
     if (!ref.mounted || session != _unifiedSession) return;
+    if (revision != _snapshotRevision) {
+      // A newer PATCH/import has already supplied a complete snapshot.
+      _unifiedLoaded = true;
+      if (_pendingUnifiedPatch.isNotEmpty) _scheduleSync();
+      return;
+    }
     var local = localRaw == null ? null : _tryParseJsoncMap(localRaw);
     final source = local?.remove('_serverUrl');
     final profileId = local?.remove('_profileId');
     final authenticated = local?.remove('_authenticated') == true;
     if (authenticated ||
         source != baseUrl && (source != null || session != 0) ||
-        profileId != connection?.profileId &&
-            (profileId != null || session != 0)) {
+        profileId != connection?.profileId) {
       local = null;
     }
     _deviceSettings ??= state;
-    _unified = _mergeInto(
-      server ?? local ?? _defaultUnified(),
-      _pendingUnifiedPatch,
-    );
+    final reading = _unified['readingAndPace'];
+    _unified = server ?? local ?? _defaultUnified();
+    if (readingRevision != _readingRevision &&
+        reading is Map<String, dynamic>) {
+      _unified = _mergeInto(_unified, {'readingAndPace': reading});
+    }
     _applyUnifiedToState();
-    await _mirrorUnified(baseUrl);
+    if (server != null) await _mirrorUnified(baseUrl);
     if (!ref.mounted || session != _unifiedSession) return;
     _unifiedLoaded = true;
     if (_pendingUnifiedPatch.isNotEmpty) _scheduleSync();
   }
 
-  /// Applies an imported settings file locally and sends it to the server.
-  /// Returns null when parsing fails.
+  /// Only a confirmed server import may replace the active snapshot.
   Future<String?> applyImportedJsonc(String raw) async {
     final parsed = _tryParseJsoncMap(raw);
     if (parsed == null) return ref.read(app_i18n.tProvider).errors.invalidJsonc;
@@ -1191,24 +1215,28 @@ class UiSettingsController extends Notifier<UiSettingsState> {
       return ref.read(app_i18n.tProvider).searchAliases.invalidConfig;
     }
     final session = _unifiedSession;
-    await flushUnifiedSync();
-    if (!ref.mounted || session != _unifiedSession) return null;
-    final api = ref.read(apiClientProvider);
-    _unified = _mergeInto(_unified, parsed);
-    _applyUnifiedToState();
-    await _mirrorUnified(api.dio.options.baseUrl);
-    if (!ref.mounted || session != _unifiedSession) return null;
-    final saved = await api.importUnifiedSettings(raw);
-    if (!ref.mounted || session != _unifiedSession) return null;
-    if (saved != null) {
-      _unified = _mergeInto(saved, _pendingUnifiedPatch);
-      _applyUnifiedToState();
-    }
-    return null;
+    final failure = ref.read(app_i18n.tProvider).toast.descRetry;
+    // Capture pending changes now. Later edits must follow the import.
+    _failedPatch = null;
+    unawaited(flushUnifiedSync());
+    return _ordered(() async {
+      if (!_current(session)) return failure;
+      final api = ref.read(apiClientProvider);
+      Map<String, dynamic>? saved;
+      try {
+        saved = await api.importUnifiedSettings(raw);
+      } catch (_) {
+        return failure;
+      }
+      if (!_current(session) || saved == null) return failure;
+      _failedPatch = null;
+      await _accept(saved, api.dio.options.baseUrl);
+      return _current(session) ? null : failure;
+    });
   }
 
   /// Provides current settings for export when the server is unavailable.
-  Map<String, dynamic> unifiedSnapshot() => Map<String, dynamic>.of(_unified);
+  Map<String, dynamic> unifiedSnapshot() => _mergeInto({}, _unified);
 
   Map<String, dynamic>? _tryParseJsoncMap(String raw) {
     try {
@@ -1242,12 +1270,18 @@ class UiSettingsController extends Notifier<UiSettingsState> {
   /// Hydrates the settings state while retaining saved values for fields
   /// missing from the server.
   void _applyUnifiedToState() {
-    final window = WindowGeometry.fromJson(_unified['window']);
-    final appearance = _mapOrEmpty(_unified['appearance']);
-    final reading = _mapOrEmpty(_unified['readingAndPace']);
-    final library = _mapOrEmpty(_unified['libraryView']);
-    final sources = _mapOrEmpty(_unified['sourcesAndSearch']);
-    final presetsRaw = _unified['importPresets'];
+    var effective = _unified;
+    for (final patch in _queuedPatches) {
+      effective = _mergeInto(effective, patch);
+    }
+    effective = _mergeInto(effective, _pendingUnifiedPatch);
+    final device = _deviceSettings ?? const UiSettingsState();
+    final window = WindowGeometry.fromJson(effective['window']);
+    final appearance = _mapOrEmpty(effective['appearance']);
+    final reading = _mapOrEmpty(effective['readingAndPace']);
+    final library = _mapOrEmpty(effective['libraryView']);
+    final sources = _mapOrEmpty(effective['sourcesAndSearch']);
+    final presetsRaw = effective['importPresets'];
 
     final presets = <String, ImportPreset>{};
     if (presetsRaw is Map<String, dynamic>) {
@@ -1267,8 +1301,8 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     paceFrom(paceKindPage, reading['defaultPagePace']);
 
     final closeBehavior =
-        OnCloseActionPref.tryFromWire(_readCloseBehavior()) ??
-        state.onCloseAction;
+        OnCloseActionPref.tryFromWire(_readCloseBehavior(effective)) ??
+        device.onCloseAction;
     final castSize = _readPeopleSizeMap(appearance['castSizeByCategory']);
     final staffSize = _readPeopleSizeMap(appearance['staffSizeByCategory']);
     final quotesNotesSideBySide = appearance['quotesNotesSideBySide'];
@@ -1280,14 +1314,14 @@ class UiSettingsController extends Notifier<UiSettingsState> {
       castSizeByCategory:
           castSize != null && (castSize.isNotEmpty || _unifiedSession != 0)
           ? castSize
-          : state.castSizeByCategory,
+          : device.castSizeByCategory,
       staffSizeByCategory:
           staffSize != null && (staffSize.isNotEmpty || _unifiedSession != 0)
           ? staffSize
-          : state.staffSizeByCategory,
+          : device.staffSizeByCategory,
       appIcon:
           _readWire(appearance['appIcon'], const {'default', 'alt'}) ??
-          state.appIcon,
+          device.appIcon,
       quotesNotesSideBySide:
           quotesNotesSideBySide is bool && quotesNotesSideBySide,
       quotesNotesRatio: quotesNotesRatio is num && quotesNotesRatio.isFinite
@@ -1296,22 +1330,23 @@ class UiSettingsController extends Notifier<UiSettingsState> {
       searchAliases:
           readSearchAliases(sources['searchAliases']) ?? defaultSearchAliases,
       autoExternalSearch: sources['autoExternalSearch'] != false,
-      theme: _readWire(appearance['theme'], const {'obsidian'}) ?? state.theme,
-      importPresets: presets.isNotEmpty ? presets : state.importPresets,
-      paceByKind: pace.isNotEmpty ? pace : state.paceByKind,
+      theme: _readWire(appearance['theme'], const {'obsidian'}) ?? device.theme,
+      importPresets: presetsRaw is Map ? presets : device.importPresets,
+      paceByKind: pace.isNotEmpty ? pace : device.paceByKind,
       sortOption:
-          _mapServerSort('${library['defaultSort'] ?? ''}') ?? state.sortOption,
+          _mapServerSort('${library['defaultSort'] ?? ''}') ??
+          device.sortOption,
       sortPriorities: library['sortPriorities'] is List
           ? deserializeSortPriorities(library['sortPriorities'])
-          : state.sortPriorities,
+          : device.sortPriorities,
       statusGroupOrder: library['statusGroupOrder'] is List
           ? deserializeStatusGroupOrder(library['statusGroupOrder'])
-          : state.statusGroupOrder,
+          : device.statusGroupOrder,
       groupByType: library['defaultGroupBy'] == 'type'
           ? true
           : library['defaultGroupBy'] == 'status'
           ? false
-          : state.groupByType,
+          : device.groupByType,
       bookPageMinutes:
           _pendingReading?.bookPageMinutes ??
           _positiveDouble(reading['bookMinutesPerPage']) ??
@@ -1336,8 +1371,8 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     }
   }
 
-  String _readCloseBehavior() {
-    final window = _unified['window'];
+  String _readCloseBehavior(Map<String, dynamic> effective) {
+    final window = effective['window'];
     if (window is Map<String, dynamic>) {
       return '${window['closeBehavior'] ?? ''}';
     }
@@ -1385,7 +1420,7 @@ class UiSettingsController extends Notifier<UiSettingsState> {
 
   void _writeUnifiedSection(String name, Map<String, dynamic> changes) {
     final patch = <String, dynamic>{name: changes};
-    _unified = _mergeInto(_unified, patch);
+    _failedPatch = null;
     _pendingUnifiedPatch = _mergeInto(_pendingUnifiedPatch, patch);
     _scheduleSync();
   }
@@ -1438,14 +1473,6 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     'statusGroupOrder': ?statusGroupOrder,
   });
 
-  void _writeUnifiedReadingAndPace({
-    required double bookMinutesPerPage,
-    required double mangaMinutesPerChapter,
-  }) => _writeUnifiedSection('readingAndPace', {
-    'bookMinutesPerPage': bookMinutesPerPage,
-    'mangaMinutesPerChapter': mangaMinutesPerChapter,
-  });
-
   void _writeUnifiedReadingPaceKind(String kind, int value) {
     final field = switch (kind) {
       paceKindEpisode => 'defaultEpisodePace',
@@ -1472,34 +1499,98 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     _syncTimer = Timer(_syncDebounce, () => unawaited(flushUnifiedSync()));
   }
 
-  Future<void> flushUnifiedSync() async {
+  bool _current(int session) => ref.mounted && _unifiedSession == session;
+
+  /// Enqueue only actual operations. A completed future from another clock
+  /// zone must never block a later flush. Failures belong to their caller.
+  Future<T> _ordered<T>(Future<T> Function() operation) {
+    final previous = _syncInFlight;
+    final next = previous == null
+        ? operation()
+        : previous.then((_) => operation());
+    final tail = next.then<void>((_) {}, onError: (Object _) {});
+    _syncInFlight = tail;
+    return next.whenComplete(() {
+      if (identical(_syncInFlight, tail)) _syncInFlight = null;
+    });
+  }
+
+  Future<void> flushUnifiedSync() {
     _syncTimer?.cancel();
     _syncTimer = null;
     final session = _unifiedSession;
-    final previous = _syncInFlight ?? Future<void>.value();
-    final pending = previous.then((_) => _syncNow(session));
-    _syncInFlight = pending;
-    await pending;
-    if (identical(_syncInFlight, pending)) _syncInFlight = null;
+    final patch = _failedPatch ?? _pendingUnifiedPatch;
+    if (patch.isEmpty) {
+      if (_mirrorFailed) {
+        return _ordered(() async {
+          if (_current(session) && _mirrorFailed) {
+            await _mirrorUnified(
+              ref.read(apiClientProvider).dio.options.baseUrl,
+            );
+          }
+        });
+      }
+      return _syncInFlight ?? Future<void>.value();
+    }
+    _failedPatch = null;
+    _pendingUnifiedPatch = <String, dynamic>{};
+    _queuedPatches.add(patch);
+    return _ordered(() async {
+      if (!_current(session)) return;
+      final api = ref.read(apiClientProvider);
+      Map<String, dynamic>? saved;
+      try {
+        saved = await api.patchUnifiedSettings(patch);
+      } catch (_) {
+        // Transport errors and rejected API responses both require rollback.
+      }
+      if (!_current(session)) return;
+      _queuedPatches.remove(patch);
+      if (saved == null) {
+        _applyUnifiedToState();
+        if (_queuedPatches.isEmpty && _pendingUnifiedPatch.isEmpty) {
+          _failedPatch = patch;
+        }
+        _reportFailure(retry: patch);
+        return;
+      }
+      await _accept(saved, api.dio.options.baseUrl);
+    });
   }
 
-  Future<void> _syncNow(int session) async {
-    if (!ref.mounted ||
-        session != _unifiedSession ||
-        _pendingUnifiedPatch.isEmpty) {
-      return;
-    }
-    final patch = _pendingUnifiedPatch;
-    _pendingUnifiedPatch = <String, dynamic>{};
-    final api = ref.read(apiClientProvider);
-    final saved = await api.patchUnifiedSettings(patch);
-    if (!ref.mounted || session != _unifiedSession) return;
-    if (saved == null) {
-      _pendingUnifiedPatch = _mergeInto(patch, _pendingUnifiedPatch);
-    } else {
-      _unified = _mergeInto(saved, _pendingUnifiedPatch);
-    }
-    await _mirrorUnified(api.dio.options.baseUrl);
+  Future<void> _accept(Map<String, dynamic> saved, String baseUrl) async {
+    _snapshotRevision++;
+    _unified = saved;
+    _applyUnifiedToState();
+    await _mirrorUnified(baseUrl);
+  }
+
+  void _reportFailure({bool local = false, Map<String, dynamic>? retry}) {
+    final t = ref.read(app_i18n.tProvider);
+    final session = _unifiedSession;
+    ref
+        .read(toastStoreProvider.notifier)
+        .show(
+          ToastOptions(
+            title: t.toast.actionFailed,
+            description: local
+                ? t.settingsModal.storage.clientLocalSettings
+                : t.toast.descRetry,
+            type: ToastType.error,
+            actions: [
+              if (retry != null && identical(retry, _failedPatch))
+                ToastAction(
+                  id: 'retry-settings',
+                  label: t.common.retry,
+                  onClick: () {
+                    if (_current(session) && identical(retry, _failedPatch)) {
+                      unawaited(flushUnifiedSync());
+                    }
+                  },
+                ),
+            ],
+          ),
+        );
   }
 
   /// Writes the local settings mirror with section headings as JSONC comments.
@@ -1516,7 +1607,7 @@ class UiSettingsController extends Notifier<UiSettingsState> {
       if (title != null) buffer.writeln('    // ─── $title ───');
       final value = const JsonEncoder.withIndent('    ').convert(config[key]);
       final indented = value.split('\n').join('\n    ');
-      buffer.writeln('    "$key": $indented,');
+      buffer.writeln('    ${jsonEncode(key)}: $indented,');
     }
     buffer.writeln('}');
     return buffer.toString();

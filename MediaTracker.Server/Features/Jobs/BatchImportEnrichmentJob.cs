@@ -185,7 +185,7 @@ public static class BatchImportEnrichmentJob
         finally
         {
             // Guarantee that no item from this batch ever remains stuck in Syncing after finish, error, or cancellation.
-            await ResetStuckSyncingAsync(services, allIds);
+            MediaSyncRecovery.Release(services, allIds);
             if (!ct.IsCancellationRequested)
             {
                 using var reviewScope = services.CreateScope();
@@ -194,31 +194,6 @@ public static class BatchImportEnrichmentJob
             }
             EvictStatsCaches(services);
             MediaListCache.Invalidate();
-        }
-    }
-
-    private static async Task ResetStuckSyncingAsync(IServiceProvider services, IReadOnlyList<Guid> mediaIds)
-    {
-        try
-        {
-            using var cleanupScope = services.CreateScope();
-            var cleanupDb = cleanupScope.ServiceProvider.GetRequiredService<AppDbContext>();
-            foreach (var mediaId in mediaIds)
-            {
-                var item = await cleanupDb.LoadMediaItemAsync(mediaId, CancellationToken.None);
-                if (item is not null && item.SyncStatus == SyncStatus.Syncing)
-                {
-                    item.SyncStatus = SyncStatus.Ready;
-                    item.MarkUpdated();
-                    await cleanupDb.UpdateMediaItemAsync(item, CancellationToken.None);
-                }
-            }
-        }
-        catch (Exception cleanupError)
-        {
-            services.GetRequiredService<ILoggerFactory>()
-                .CreateLogger("BatchImportEnrichmentJob")
-                .LogWarning(cleanupError, "Не удалось сбросить SyncStatus после завершения пакетного обогащения");
         }
     }
 

@@ -122,6 +122,7 @@ class JobsClientController extends Notifier<JobsState> {
   int _pendingRefreshedAt = 0;
   int _progressRefreshedAt = 0;
   int _pendingSequence = 0;
+  int _snapshotSequence = 0;
   int _connectionGeneration = 0;
   final Set<void Function(JobProgress job)> _jobSettledListeners =
       <void Function(JobProgress)>{};
@@ -316,6 +317,10 @@ class JobsClientController extends Notifier<JobsState> {
   /// desynced active jobs.
   Future<void> syncJobs() async {
     final generation = _connectionGeneration;
+    final sequence = ++_snapshotSequence;
+    // A snapshot can race both SSE and another poll. Reconcile only the IDs
+    // whose local record has not changed since this request started.
+    final observed = {for (final job in state.jobs) job.jobId: job};
     try {
       final snapshot = await api.requestJson<List<JobProgress>>(
         '/api/jobs',
@@ -323,7 +328,11 @@ class JobsClientController extends Notifier<JobsState> {
             .map((e) => JobProgress.fromJson(e as Map<String, dynamic>))
             .toList(),
       );
-      if (!ref.mounted || generation != _connectionGeneration) return;
+      if (!ref.mounted ||
+          generation != _connectionGeneration ||
+          sequence != _snapshotSequence) {
+        return;
+      }
       final serverJobMap = <String, JobProgress>{
         for (final j in snapshot) j.jobId: j,
       };
@@ -335,6 +344,7 @@ class JobsClientController extends Notifier<JobsState> {
       // or whose progress/step changed.
       for (final serverJob in snapshot) {
         final localJob = localJobMap[serverJob.jobId];
+        if (!identical(localJob, observed[serverJob.jobId])) continue;
         if (localJob == null) {
           if (isActiveJob(serverJob)) {
             applyJson(jsonEncode(serverJob.toJson()));
@@ -346,11 +356,17 @@ class JobsClientController extends Notifier<JobsState> {
             serverJob.completedItems != localJob.completedItems ||
             serverJob.totalItems != localJob.totalItems) {
           applyJson(jsonEncode(serverJob.toJson()));
+        } else if (isActiveJob(localJob)) {
+          // A queue can be healthy without a percentage change for minutes.
+          _armSafetyTimer(localJob);
         }
       }
 
       for (final localJob in List<JobProgress>.from(state.jobs)) {
-        if (!isActiveJob(localJob)) continue;
+        if (!isActiveJob(localJob) ||
+            !identical(localJob, observed[localJob.jobId])) {
+          continue;
+        }
         if (!serverJobMap.containsKey(localJob.jobId)) {
           // Job is no longer on server (already finished/forgotten).
           applyJson(
@@ -559,6 +575,21 @@ class JobsClientController extends Notifier<JobsState> {
     }
   }
 
+  void _armSafetyTimer(JobProgress job) {
+    _safetyTimers[job.jobId]?.cancel();
+    _safetyTimers[job.jobId] = Timer(activeJobTimeout, () {
+      _safetyTimers.remove(job.jobId);
+      applyJson(
+        jsonEncode({
+          ...job.toJson(),
+          'status': 'Failed',
+          'currentStep': ref.read(tProvider).activity.timedOut,
+          'errorMessage': ref.read(tProvider).activity.timeoutError,
+        }),
+      );
+    });
+  }
+
   // Apply an SSE event.
 
   /// Lets tests supply pending matches without a network request. In
@@ -581,6 +612,14 @@ class JobsClientController extends Notifier<JobsState> {
     final wasActiveCount = state.jobs.where(isActiveJob).length;
     final index = state.jobs.indexWhere((entry) => entry.jobId == job.jobId);
     final previous = index == -1 ? null : state.jobs[index];
+    if (previous != null) {
+      // A stream's initial snapshot may arrive after a newer HTTP snapshot.
+      if (!isActiveJob(previous) && isActiveJob(job)) return;
+      if (previous.status == JobStatus.running &&
+          job.status == JobStatus.queued) {
+        return;
+      }
+    }
     List<JobProgress> jobs;
     if (index == -1) {
       jobs = [...state.jobs, job];
@@ -640,19 +679,7 @@ class JobsClientController extends Notifier<JobsState> {
       // A batch job re-checks ambiguous rows as it walks through the import.
       _refreshPendingMatchesThrottled(false);
 
-      // Arm safety timer in case server or SSE stalls indefinitely.
-      _safetyTimers[job.jobId]?.cancel();
-      _safetyTimers[job.jobId] = Timer(activeJobTimeout, () {
-        _safetyTimers.remove(job.jobId);
-        applyJson(
-          jsonEncode({
-            ...job.toJson(),
-            'status': 'Failed',
-            'currentStep': ref.read(tProvider).activity.timedOut,
-            'errorMessage': ref.read(tProvider).activity.timeoutError,
-          }),
-        );
-      });
+      _armSafetyTimer(job);
       return;
     }
 

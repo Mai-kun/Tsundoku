@@ -116,10 +116,13 @@ public sealed class CreateMediaHandler(
 
         if (deferEnrichment)
         {
-            jobs.Enqueue(
+            if (!jobs.TryEnqueueEnrichment(db,
                 item.Id,
                 item.Title,
-                (sp, token, progress) => MediaEnrichmentJob.RunAsync(sp, item.Id, token, progress));
+                (sp, token, progress) => MediaEnrichmentJob.RunAsync(sp, item.Id, token, progress)))
+            {
+                item.SyncStatus = SyncStatus.Ready;
+            }
         }
 
         return Result<MediaDetailDto>.Success(await MediaDetailProjection.ToDetailDtoAsync(db, item, ct));

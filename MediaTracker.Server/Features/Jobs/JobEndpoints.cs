@@ -30,13 +30,7 @@ public static class JobEndpoints
 
             await response.Body.FlushAsync(ct).ConfigureAwait(false);
 
-            // The snapshot goes out first: a client that connects mid-job would otherwise render an
-            // empty Activity Center until the next checkpoint arrived.
-            foreach (var job in jobs.GetSnapshot())
-            {
-                await WriteAsync(response, job, ct).ConfigureAwait(false);
-            }
-
+            // Subscription captures its initial snapshot and registers for live updates atomically.
             await foreach (var job in jobs.SubscribeAsync(ct).ConfigureAwait(false))
             {
                 await WriteAsync(response, job, ct).ConfigureAwait(false);

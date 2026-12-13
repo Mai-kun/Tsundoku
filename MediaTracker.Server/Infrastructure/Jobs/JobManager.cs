@@ -1,31 +1,46 @@
-using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using MediaTracker.Server.Features.Jobs;
 
 namespace MediaTracker.Server.Infrastructure.Jobs;
 
-/// <summary>
-/// The in-memory registry, the SSE bus and the cancellation registry in one object: they all have
-/// to agree on which jobs exist, so splitting them would only add ways to drift out of sync.
-/// </summary>
-public sealed class JobManager : IJobManager
+/// <summary>One lock orders admission, cancellation, terminal state and subscriber publication.
+/// Never run a job body, cancellation callback or subscriber continuation under this lock.</summary>
+public sealed class JobManager(
+    TimeProvider? timeProvider = null,
+    Action<IReadOnlyList<Guid>>? releaseSync = null) : IJobManager
 {
-    /// <summary>How long a finished job lingers so the UI can animate it out instead of blinking.</summary>
     private static readonly TimeSpan CompletedRetention = TimeSpan.FromSeconds(5);
+    private const int SubscriberCapacity = 64;
+    // Leave room in one subscriber buffer for both running jobs and two concurrent live
+    // import requests (the imports limiter). Split the remaining burst budget evenly.
+    public const int QueueCapacity = (SubscriberCapacity - 2 - 2) / 2;
 
-    private readonly Channel<QueuedJob> _highPriorityQueue =
-        Channel.CreateUnbounded<QueuedJob>(new UnboundedChannelOptions { SingleReader = true });
-    private readonly Channel<QueuedJob> _queue =
-        Channel.CreateUnbounded<QueuedJob>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly TimeProvider _clock = timeProvider ?? TimeProvider.System;
+    private readonly object _gate = new();
+    private readonly Lane _high = new();
+    private readonly Lane _normal = new();
+    private readonly Dictionary<Guid, JobProgressDto> _jobs = [];
+    private readonly Dictionary<Guid, Run> _running = [];
+    private readonly Queue<(Guid Id, long Timestamp)> _finished = new();
+    private readonly HashSet<Subscription> _subscribers = [];
+    private bool _stopping;
+    private bool _expiryScheduled;
 
-    private readonly ConcurrentDictionary<Guid, JobProgressDto> _jobs = new();
-    private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _cancellations = new();
-    private readonly ConcurrentDictionary<Guid, Channel<JobProgressDto>> _subscribers = new();
-    private readonly object _enqueueLock = new();
+    // Only the wake-up is coalesced. Keeping the work in a removable FIFO releases the
+    // closure and its slot immediately when the user cancels a queued job.
+    private sealed class Lane
+    {
+        public LinkedList<QueuedJob> Pending { get; } = new();
+        public Channel<bool> Wake { get; } = Channel.CreateBounded<bool>(1);
+    }
 
-    public ChannelReader<QueuedJob> Reader => _queue.Reader;
-    public ChannelReader<QueuedJob> HighPriorityReader => _highPriorityQueue.Reader;
+    private sealed class Run(IReadOnlyList<Guid> syncIds)
+    {
+        public IReadOnlyList<Guid> SyncIds { get; } = syncIds;
+        public CancellationTokenSource Source { get; } = new();
+        public Task? Cancellation { get; set; }
+    }
 
     public Guid Enqueue(
         Guid? mediaId,
@@ -33,17 +48,44 @@ public sealed class JobManager : IJobManager
         Func<IServiceProvider, CancellationToken, IProgress<JobProgressDto>, Task> work,
         bool highPriority = false,
         string initialStep = "В очереди") =>
-        Enqueue(new QueuedJob(Guid.NewGuid(), mediaId, title, DateTime.UtcNow, work), highPriority, initialStep);
+        Enqueue(new QueuedJob(Guid.NewGuid(), mediaId, title, _clock.GetUtcNow().UtcDateTime, work),
+            highPriority, initialStep);
+
+    public Guid EnqueueMedia(
+        Guid? mediaId,
+        string title,
+        Func<IServiceProvider, CancellationToken, IProgress<JobProgressDto>, Task> work,
+        IReadOnlyList<Guid> syncIds,
+        bool highPriority = false,
+        string initialStep = "В очереди") =>
+        Enqueue(new QueuedJob(Guid.NewGuid(), mediaId, title, _clock.GetUtcNow().UtcDateTime, work)
+        {
+            SyncIds = syncIds,
+        }, highPriority, initialStep);
+
+    // Copy references to the remaining batches under the lock. Never walk potentially large
+    // import lists or touch SQLite while blocking admission and progress.
+    internal IReadOnlyList<Guid> Unclaimed(IReadOnlyList<Guid> ids)
+    {
+        IReadOnlyList<Guid>[] claims;
+        lock (_gate)
+        {
+            claims = [.. _running.Values.Select(run => run.SyncIds),
+                .. _high.Pending.Select(j => j.SyncIds), .. _normal.Pending.Select(j => j.SyncIds)];
+        }
+        return claims.Length == 0 ? ids : [.. ids.Except(claims.SelectMany(batch => batch))];
+    }
 
     public Guid EnqueueUnique(
         string kind, string title, int totalItems,
         Func<IServiceProvider, CancellationToken, IProgress<JobProgressDto>, Task> work)
     {
-        lock (_enqueueLock)
+        lock (_gate)
         {
+            if (_stopping) throw new JobQueueFullException();
             var active = _jobs.Values.FirstOrDefault(job =>
                 job.Kind == kind && job.Status is JobStatus.Queued or JobStatus.Running);
-            return active?.JobId ?? Enqueue(new QueuedJob(Guid.NewGuid(), null, title, DateTime.UtcNow, work)
+            return active?.JobId ?? Enqueue(new QueuedJob(Guid.NewGuid(), null, title, _clock.GetUtcNow().UtcDateTime, work)
             {
                 Kind = kind,
                 TotalItems = totalItems,
@@ -53,162 +95,283 @@ public sealed class JobManager : IJobManager
 
     private Guid Enqueue(QueuedJob job, bool highPriority, string initialStep)
     {
-        _cancellations[job.JobId] = new CancellationTokenSource();
-        Publish(job, 0, initialStep, JobStatus.Queued, null);
-
-        var queue = highPriority ? _highPriorityQueue : _queue;
-        if (!queue.Writer.TryWrite(job))
+        lock (_gate)
         {
-            _jobs.TryRemove(job.JobId, out _);
-            _cancellations.TryRemove(job.JobId, out var source);
-            source?.Dispose();
+            var lane = highPriority ? _high : _normal;
+            if (_stopping || lane.Pending.Count >= QueueCapacity) throw new JobQueueFullException();
+            lane.Pending.AddLast(job);
+            Publish(new JobProgressDto(job.JobId, job.MediaId, job.Title, 0,
+                initialStep, JobStatus.Queued, job.StartedAt, null)
+            {
+                Kind = job.Kind,
+                TotalItems = job.TotalItems,
+                CompletedItems = job.TotalItems.HasValue ? 0 : null,
+            });
+            lane.Wake.Writer.TryWrite(true);
+            return job.JobId;
         }
-
-        return job.JobId;
     }
 
-    public IReadOnlyList<JobProgressDto> GetSnapshot() =>
-        [.. _jobs.Values.OrderByDescending(job => job.StartedAt)];
+    internal async ValueTask<(QueuedJob Job, CancellationToken Token)?> TakeAsync(bool highPriority)
+    {
+        var lane = highPriority ? _high : _normal;
+        while (true)
+        {
+            lock (_gate)
+            {
+                if (_stopping) return null;
+                if (lane.Pending.First is { Value: var job })
+                {
+                    lane.Pending.RemoveFirst();
+                    var run = new Run(job.SyncIds);
+                    _running.Add(job.JobId, run);
+                    Publish(_jobs[job.JobId] with { Status = JobStatus.Running, CurrentStep = "Запуск" });
+                    return (job, run.Source.Token);
+                }
+            }
+
+            // Recheck the FIFO even after a stale wake-up from a cancelled job.
+            await lane.Wake.Reader.ReadAsync().ConfigureAwait(false);
+        }
+    }
+
+    public IReadOnlyList<JobProgressDto> GetSnapshot()
+    {
+        lock (_gate)
+        {
+            PruneExpired();
+            return [.. _jobs.Values.OrderByDescending(job => job.StartedAt)];
+        }
+    }
 
     public bool CancelJob(Guid jobId)
     {
-        if (!_cancellations.TryGetValue(jobId, out var source))
+        QueuedJob? cancelled;
+        lock (_gate)
         {
-            return false;
+            if (_running.TryGetValue(jobId, out var run))
+            {
+                // CancelAsync marks the token synchronously, then runs callbacks outside the lock.
+                run.Cancellation ??= run.Source.CancelAsync();
+                return true;
+            }
+
+            cancelled = CancelPending(_high, jobId) ?? CancelPending(_normal, jobId);
         }
 
-        // Cancel is only a request: the job body decides when it actually unwinds, and the worker
-        // publishes the terminal Cancelled state once it does.
-        source.Cancel();
+        if (cancelled is null) return false;
+        if (cancelled.SyncIds.Count > 0) releaseSync?.Invoke(Unclaimed(cancelled.SyncIds));
         return true;
+    }
+
+    private QueuedJob? CancelPending(Lane lane, Guid id)
+    {
+        var job = lane.Pending.FirstOrDefault(item => item.JobId == id);
+        if (job is null) return null;
+        lane.Pending.Remove(job);
+        Publish(_jobs[id] with { Status = JobStatus.Cancelled, CurrentStep = "Отменено" });
+        return job;
+    }
+
+    internal void Stop()
+    {
+        List<IReadOnlyList<Guid>> cancelled = [];
+        lock (_gate)
+        {
+            if (_stopping) return;
+            _stopping = true;
+            foreach (var lane in new[] { _high, _normal })
+            {
+                while (lane.Pending.First is { Value: var job })
+                {
+                    CancelPending(lane, job.JobId);
+                    if (job.SyncIds.Count > 0) cancelled.Add(job.SyncIds);
+                }
+                lane.Wake.Writer.TryWrite(true);
+            }
+
+            foreach (var run in _running.Values)
+                run.Cancellation ??= run.Source.CancelAsync();
+
+            // Include request-owned import progress. Its final callback may arrive after shutdown.
+            foreach (var active in _jobs.Values.Where(j => j.Status == JobStatus.Running).ToArray())
+                Publish(active with { Status = JobStatus.Cancelled, CurrentStep = "Отменено" });
+            foreach (var subscriber in _subscribers) subscriber.Changed.Writer.TryComplete();
+        }
+        foreach (var ids in cancelled) releaseSync?.Invoke(Unclaimed(ids));
+    }
+
+    internal void Checkpoint(Guid id, JobProgressDto progress)
+    {
+        lock (_gate)
+        {
+            if (!_running.ContainsKey(id) || _stopping) return;
+            Publish(WithProgress(_jobs[id], progress) with { Status = JobStatus.Running });
+        }
+    }
+
+    private static JobProgressDto WithProgress(JobProgressDto current, JobProgressDto update) =>
+        current with
+        {
+            Status = update.Status,
+            CurrentStep = update.CurrentStep,
+            ProgressPercent = Math.Clamp(update.ProgressPercent, 0, 100),
+            CompletedItems = update.CompletedItems ?? current.CompletedItems,
+            TotalItems = update.TotalItems ?? current.TotalItems,
+            ErrorMessage = update.ErrorMessage,
+        };
+
+    internal async Task FinishAsync(Guid id, JobProgressDto? result, Exception? failure)
+    {
+        Run run;
+        lock (_gate)
+        {
+            if (!_running.Remove(id, out run!)) return;
+            if (!_stopping)
+            {
+                var current = _jobs[id];
+                Publish(run.Cancellation is not null
+                    ? current with { Status = JobStatus.Cancelled, CurrentStep = "Отменено" }
+                    : failure is not null
+                        ? current with { Status = JobStatus.Failed, CurrentStep = "Ошибка", ErrorMessage = failure.Message }
+                        : result is not null
+                            ? WithProgress(current, result)
+                            : current with { Status = JobStatus.Completed, CurrentStep = "Готово", ProgressPercent = 100 });
+            }
+        }
+
+        using (run.Source)
+        {
+            if (run.SyncIds.Count > 0 && (failure is not null || run.Cancellation is not null))
+                releaseSync?.Invoke(Unclaimed(run.SyncIds));
+            if (run.Cancellation is not null) await run.Cancellation.ConfigureAwait(false);
+        }
+    }
+
+    // A slow consumer needs one complete state per job, not every intermediate percent.
+    // Once distinct jobs outrun this budget, close after a fresh snapshot so the client
+    // reconnects instead of silently consuming an incomplete history.
+    private sealed class Subscription
+    {
+        public Channel<Guid> Changed { get; } = Channel.CreateBounded<Guid>(SubscriberCapacity);
+        public Dictionary<Guid, JobProgressDto> Pending { get; } = [];
+        public bool Overflowed { get; private set; }
+
+        public void Offer(JobProgressDto update)
+        {
+            if (Overflowed) return;
+            if (!Pending.ContainsKey(update.JobId))
+            {
+                if (Pending.Count == SubscriberCapacity || !Changed.Writer.TryWrite(update.JobId))
+                {
+                    Overflowed = true;
+                    Changed.Writer.TryComplete();
+                    return;
+                }
+            }
+            Pending[update.JobId] = update;
+        }
     }
 
     public async IAsyncEnumerable<JobProgressDto> SubscribeAsync(
         [EnumeratorCancellation] CancellationToken ct)
     {
-        var id = Guid.NewGuid();
-        var channel = Channel.CreateBounded<JobProgressDto>(new BoundedChannelOptions(64)
+        ct.ThrowIfCancellationRequested();
+        var subscriber = new Subscription();
+        IReadOnlyList<JobProgressDto> snapshot;
+        lock (_gate)
         {
-            // A slow reader must not stall the worker; the newest state is the one that matters.
-            FullMode = BoundedChannelFullMode.DropOldest,
-            SingleReader = true,
-        });
-        _subscribers[id] = channel;
-
+            snapshot = GetSnapshot();
+            if (_stopping) subscriber.Changed.Writer.TryComplete();
+            else _subscribers.Add(subscriber);
+        }
         try
         {
-            await foreach (var update in channel.Reader.ReadAllAsync(ct).ConfigureAwait(false))
+            foreach (var job in snapshot)
             {
-                yield return update;
+                ct.ThrowIfCancellationRequested();
+                yield return job;
+            }
+
+            await foreach (var id in subscriber.Changed.Reader.ReadAllAsync(ct).ConfigureAwait(false))
+            {
+                ct.ThrowIfCancellationRequested();
+                JobProgressDto? update;
+                lock (_gate)
+                {
+                    if (subscriber.Overflowed) break;
+                    subscriber.Pending.Remove(id, out update);
+                }
+                yield return update!;
+            }
+
+            if (subscriber.Overflowed)
+            {
+                foreach (var current in GetSnapshot())
+                {
+                    ct.ThrowIfCancellationRequested();
+                    yield return current;
+                }
             }
         }
         finally
         {
-            _subscribers.TryRemove(id, out _);
-        }
-    }
-
-    /// <summary>
-    /// Records the new state and fans it out. Every caller funnels through here, so the snapshot and
-    /// the stream can never disagree.
-    /// </summary>
-    public void Publish(
-        QueuedJob job,
-        int percent,
-        string step,
-        JobStatus status,
-        string? error,
-        CancellationToken ct = default,
-        int? completedItems = null,
-        int? totalItems = null)
-    {
-        try
-        {
-            _jobs.TryGetValue(job.JobId, out var previous);
-            var update = new JobProgressDto(
-                job.JobId,
-                job.MediaId,
-                job.Title,
-                Math.Clamp(percent, 0, 100),
-                step,
-                status,
-                job.StartedAt,
-                error)
-            {
-                Kind = job.Kind,
-                TotalItems = totalItems ?? previous?.TotalItems ?? job.TotalItems,
-                CompletedItems = completedItems ?? previous?.CompletedItems ?? (job.TotalItems.HasValue ? 0 : null),
-            };
-
-            _jobs[job.JobId] = update;
-
-            if (status is JobStatus.Completed or JobStatus.Failed or JobStatus.Cancelled)
-            {
-                _ = Task.Delay(CompletedRetention).ContinueWith(_ => Forget(job.JobId), TaskScheduler.Default);
-            }
-
-            foreach (var subscriber in _subscribers.Values)
-            {
-                subscriber.Writer.TryWrite(update);
-            }
-        }
-        catch
-        {
-            // Guaranteed not to crash terminal state publishing
-        }
-    }
-
-    /// <summary>Drops a job from the registry and frees its cancellation source.</summary>
-    public void Forget(Guid jobId)
-    {
-        _jobs.TryRemove(jobId, out _);
-        if (_cancellations.TryRemove(jobId, out var source))
-        {
-            source.Dispose();
+            lock (_gate) _subscribers.Remove(subscriber);
         }
     }
 
     public void ReportProgress(Guid jobId, string title, int percent, string step, JobStatus status, string? error = null)
     {
-        var update = new JobProgressDto(
-            jobId,
-            null,
-            title,
-            Math.Clamp(percent, 0, 100),
-            step,
-            status,
-            DateTime.UtcNow,
-            error);
-
-        _jobs[jobId] = update;
-
-        if (status is JobStatus.Completed or JobStatus.Failed or JobStatus.Cancelled)
+        lock (_gate)
         {
-            _ = Task.Delay(CompletedRetention).ContinueWith(_ => Forget(jobId), TaskScheduler.Default);
-        }
-
-        foreach (var subscriber in _subscribers.Values)
-        {
-            subscriber.Writer.TryWrite(update);
+            if (_stopping || _running.ContainsKey(jobId)) return;
+            if (_jobs.TryGetValue(jobId, out var previous) && previous.Status != JobStatus.Running) return;
+            Publish(new JobProgressDto(jobId, null, title, Math.Clamp(percent, 0, 100),
+                step, status, previous?.StartedAt ?? _clock.GetUtcNow().UtcDateTime, error));
         }
     }
 
-    /// <summary>True when the job is still tracked and has not been cancelled.</summary>
-    public bool IsCancellationRequested(Guid jobId) =>
-        _cancellations.TryGetValue(jobId, out var source) && source.IsCancellationRequested;
-
-    public CancellationTokenSource CreateRunnerToken(Guid jobId, CancellationToken stoppingToken) =>
-        _cancellations.TryGetValue(jobId, out var source)
-            ? CancellationTokenSource.CreateLinkedTokenSource(source.Token, stoppingToken)
-            : CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-
-    /// <summary>
-    /// Waits out the retention window, then forgets the job, so the card in the Activity Center
-    /// can animate away instead of disappearing the instant it hits 100%.
-    /// </summary>
-    public async Task ForgetAfterDelayAsync(Guid jobId)
+    // Only called under _gate. One expiry loop per registry, not two timers per completed job.
+    private void Publish(JobProgressDto update)
     {
-        await Task.Delay(CompletedRetention).ConfigureAwait(false);
-        Forget(jobId);
+        _jobs[update.JobId] = update;
+        if (update.Status is JobStatus.Completed or JobStatus.Failed or JobStatus.Cancelled)
+        {
+            // Bound churn even if clients repeatedly enqueue and cancel without a worker.
+            // One full subscriber budget covers both lanes plus both active import requests.
+            if (_finished.Count == SubscriberCapacity) _jobs.Remove(_finished.Dequeue().Id);
+            _finished.Enqueue((update.JobId, _clock.GetTimestamp()));
+            if (!_expiryScheduled)
+            {
+                _expiryScheduled = true;
+                _ = ExpireAsync();
+            }
+        }
+        foreach (var subscriber in _subscribers) subscriber.Offer(update);
+    }
+
+    private TimeSpan PruneExpired()
+    {
+        while (_finished.TryPeek(out var job))
+        {
+            var remaining = CompletedRetention - _clock.GetElapsedTime(job.Timestamp);
+            if (remaining > TimeSpan.Zero) return remaining;
+            _jobs.Remove(_finished.Dequeue().Id);
+        }
+        return TimeSpan.Zero;
+    }
+
+    private async Task ExpireAsync()
+    {
+        var delay = CompletedRetention;
+        while (delay > TimeSpan.Zero)
+        {
+            await Task.Delay(delay, _clock).ConfigureAwait(false);
+            lock (_gate)
+            {
+                delay = PruneExpired();
+                _expiryScheduled = delay > TimeSpan.Zero;
+            }
+        }
     }
 }

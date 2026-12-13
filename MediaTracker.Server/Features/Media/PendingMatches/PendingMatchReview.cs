@@ -256,7 +256,7 @@ public sealed class ResolveMatchHandler(
         await db.UpdateMediaItemAsync(item, ct);
         MediaListCache.Invalidate();
 
-        jobs?.Enqueue(
+        if (jobs?.TryEnqueueEnrichment(db,
             item.Id,
             item.Title,
             PendingMatchEnrichment.CreateWork(
@@ -266,7 +266,10 @@ public sealed class ResolveMatchHandler(
                 request.Type,
                 request.Title,
                 logger),
-            highPriority: true);
+            highPriority: true) == false)
+        {
+            item.SyncStatus = SyncStatus.Ready;
+        }
 
         return Result<MediaDetailDto>.Success(await MediaDetailProjection.ToDetailDtoAsync(db, item, ct));
     }
@@ -552,11 +555,11 @@ public sealed class ResolveAllByPriorityHandler(
                 var claimed = await PendingMatchEnrichment.UpdatePendingStatusAsync(
                     db, rowId, SyncStatus.NeedsReview, SyncStatus.Syncing, ct);
                 if (claimed == 0) continue;
-                jobs.Enqueue(
+                if (!jobs.TryEnqueueEnrichment(db,
                     item.Id,
                     item.Title,
                     PendingMatchEnrichment.CreateWork(
-                        item.Id, top.ExternalId, top.ExternalSource!, type, top.Title, null, verdict.Candidates));
+                        item.Id, top.ExternalId, top.ExternalSource!, type, top.Title, null, verdict.Candidates))) break;
             }
 
             libraryIndex.RegisterProviderMatches(item, verdict.Candidates);
@@ -602,7 +605,7 @@ public sealed class DismissMatchHandler(AppDbContext db, IJobManager? jobs = nul
             MediaListCache.Invalidate();
 
             var mediaId = mediaItem.Id;
-            jobs.Enqueue(
+            jobs.TryEnqueueEnrichment(db,
                 mediaId,
                 mediaItem.Title,
                 (sp, token, progress) => BatchImportEnrichmentJob.RunAsync(
@@ -703,7 +706,7 @@ public sealed class MergeDuplicateHandler(
             MediaListCache.Invalidate();
 
             var existingId = existing.Id;
-            jobs.Enqueue(
+            if (!jobs.TryEnqueueEnrichment(db,
                 existingId,
                 existing.Title,
                 (sp, token, progress) => BatchImportEnrichmentJob.RunAsync(
@@ -713,7 +716,10 @@ public sealed class MergeDuplicateHandler(
                     progress,
                     mergedIds: [existingId],
                     skipCollisionCheck: true),
-                highPriority: true);
+                highPriority: true))
+            {
+                existing.SyncStatus = SyncStatus.Ready;
+            }
         }
 
         return Result<MediaDetailDto>.Success(await MediaDetailProjection.ToDetailDtoAsync(db, existing, ct));
@@ -916,7 +922,7 @@ public sealed class DismissAllMatchesHandler(AppDbContext db, IJobManager? jobs 
 
         if (idsToEnrich.Count > 0 && jobs is not null)
         {
-            jobs.Enqueue(
+            jobs.TryEnqueueEnrichment(db,
                 null,
                 $"Обогащение уточнённых тайтлов ({idsToEnrich.Count})",
                 (sp, token, progress) => BatchImportEnrichmentJob.RunAsync(
@@ -924,7 +930,8 @@ public sealed class DismissAllMatchesHandler(AppDbContext db, IJobManager? jobs 
                     idsToEnrich,
                     token,
                     progress,
-                    skipCollisionCheck: true));
+                    skipCollisionCheck: true),
+                syncIds: idsToEnrich);
         }
 
         return pending.Count;

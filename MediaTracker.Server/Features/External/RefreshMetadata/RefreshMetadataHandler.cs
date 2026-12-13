@@ -44,10 +44,7 @@ public sealed class RefreshMetadataHandler(
                 Error.NotFound($"Media item '{command.MediaId}' was not found."));
         }
 
-        item.SyncStatus = SyncStatus.Syncing;
-        await db.UpdateMediaItemAsync(item, ct);
-
-        jobs.Enqueue(
+        jobs.EnqueueMedia(
             item.Id,
             item.Title,
             async (sp, token, progress) =>
@@ -64,6 +61,8 @@ public sealed class RefreshMetadataHandler(
 
                 try
                 {
+                    current.SyncStatus = SyncStatus.Syncing;
+                    await scopedDb.UpdateMediaItemAsync(current, token);
                     progress.Report(new JobProgressDto(
                         Guid.Empty, null, string.Empty, 20, "Поиск метаданных", JobStatus.Running, DateTime.MinValue, null));
 
@@ -232,9 +231,12 @@ public sealed class RefreshMetadataHandler(
                     throw;
                 }
             },
+            syncIds: [item.Id],
             highPriority: true,
             initialStep: "В очереди на обновление...");
 
+        // A rejected request must not leave the database showing a job that never ran.
+        item.SyncStatus = SyncStatus.Syncing;
         return Result<MediaDetailDto>.Success(await MediaDetailProjection.ToDetailDtoAsync(db, item, ct));
     }
 

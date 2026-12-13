@@ -332,6 +332,21 @@ Pass `--client /path/to/portable/ui/tsundoku_flutter` to sample a desktop Flutte
 
 The NativeAOT endpoint reports `GC.GetTotalMemory(false)` in MiB separately from working set. It estimates managed allocations without forcing a collection. Windows private commit and handles come from process counters. Linux RSS, descriptors and threads come from `/proc`, and private commit is unavailable in this probe. CPU is cumulative user and kernel time for each measured process. Divide its delta by wall time for the fraction of one logical CPU. Disk counters cover logical fixture file lengths. Inspect the server log for SQLite busy or locked errors and distinguish those observations from SQLite's internal successful lock activity. Job registry size differs from the number of managed tasks. Compare time series after warm-up, report the request rate and contention, and treat a plateau or short window as workload-specific evidence. The run exercises the local cover path and an offline provider. Live provider latency, external preview cache turnover, large collections and repeated client profile operations need separate runs.
 
+### Verify dependencies and analyzer ownership
+
+Use an isolated checkout for each build. Compare the resolved graphs and generated outputs before and after each dependency trial. Keep the same SDK versions and inspect the lockfile diff for unexpected version or source changes.
+
+- **Server.** The server keeps FluentValidation core. `RegistrationGenerator` emits explicit scoped validators, and `AddFeatures` calls `AddGeneratedValidators`. Compare the target-specific compile, analyzer, build, runtime and native entries in `obj/project.assets.json` and the generated provider and validator registrations. Exercise the list endpoint with a blank name and a valid name, then smoke the published Windows and Linux executables.
+- **Flutter.** Use `flutter pub deps --json` from `tsundoku-flutter`. Compare native plugin registrants and the dependency graph in `.flutter-plugins-dependencies` across platforms. The Slang CLI and the legacy generator own localization. Check both through `task gate`. An unused Dart import alone cannot establish that a plugin or bundled font can be removed.
+- **Analyzer policy.** The repository [EditorConfig](../.editorconfig) applies to server, generator and tests. The SDK stage in [Dockerfile](../Dockerfile) copies it before publish. Keep the project-specific settings for nullable diagnostics, NativeAOT, trimming and request-delegate generation. When changing policy, compare effective Roslyn diagnostics for a source file in each project and rehearse the container publish and OpenAPI export.
+
+Run the focused checks from the repository root before the full gate.
+
+```sh
+python -B -m unittest scripts.test_analyzer_policy
+dotnet test MediaTracker.Tests -c Release --filter "FullyQualifiedName~CreateList_ResolvesValidatorAndRejectsBlankNames|FullyQualifiedName~HttpContractTests"
+```
+
 ### NuGet advisories and drift
 
 ```text

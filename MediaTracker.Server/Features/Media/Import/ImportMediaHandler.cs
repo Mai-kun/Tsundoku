@@ -20,6 +20,7 @@ using MediaTracker.Server.Features.Media.GetMediaStats;
 using MediaTracker.Server.Features.Media.PendingMatches;
 using MediaTracker.Server.Infrastructure.Storage;
 using Microsoft.Extensions.Options;
+using Microsoft.Data.Sqlite;
 
 using MediaTracker.Server.Common.Json;
 
@@ -1571,18 +1572,86 @@ public sealed class ImportMediaHandler(
         IReadOnlyList<ParsedMediaItemDto>? preSkippedItems = null,
         SteamImportAchievements? steamAchievements = null)
     {
-        CustomList? list = null;
-        if (!string.IsNullOrWhiteSpace(newListName))
+        // Match outside the SQLite writer lock. Rebuild once if another connection
+        // committed during matching. A second conflict must not apply a stale merge.
+        await db.EnsureSchemaAsync(ct);
+        ImportPlan plan;
+        CustomList? list;
+        for (var attempt = 0; ; attempt++)
         {
-            list = new CustomList { Name = newListName.Trim(), UpdatedAt = DateTime.UtcNow };
-            await db.CreateCustomListAsync(list, ct);
-        }
-        else if (targetListId is { } id)
-        {
-            list = await db.GetCustomListAsync(id, ct)
-                ?? throw new FormatException("The selected list does not exist.");
+            ct.ThrowIfCancellationRequested();
+            var version = await DataVersionAsync(null, ct);
+            plan = Reconcile(await db.LoadAllMediaItemsAsync(ct), parsed, skipDuplicates, createCustomLists,
+                customFolderStatus, customFolderConfigs, totalPreviewCount, preSkippedItems, ct);
+            if (BeforeImportWrite is not null) await BeforeImportWrite();
+            using var transaction = await db.BeginWriteTransactionAsync(ct);
+            if (version != await DataVersionAsync(transaction, ct))
+            {
+                if (attempt == 0) continue;
+                throw new FormatException("The library changed during import. Please retry.");
+            }
+            list = await PersistAsync(plan, targetListId, newListName, steamAchievements?.SteamId64, transaction, ct);
+            ct.ThrowIfCancellationRequested();
+            transaction.Commit();
+            break;
         }
 
+        var (toAdd, healedMatches, _, importedToEnrich, mergedIdsToEnrich, result) = plan;
+        if (toAdd.Concat(healedMatches).Any(item => item is VideoGame { SteamLastPlayedAt: not null }))
+        {
+            MediaListCache.Invalidate();
+        }
+
+        var totalEnrichCount = importedToEnrich.Count + mergedIdsToEnrich.Count;
+        if (totalEnrichCount > 0)
+        {
+            var importedIds = importedToEnrich.Select(item => item.Id).ToList();
+            var mergedIds = mergedIdsToEnrich.Select(item => item.Id).ToList();
+            jobs!.Enqueue(
+                null,
+                $"Обогащение импорта ({totalEnrichCount} тайтлов)",
+                (sp, token, progress) => BatchImportEnrichmentJob.RunAsync(
+                    sp, importedIds, token, progress, mergedIds, steamAchievements: steamAchievements));
+        }
+
+        if (grouping is not null)
+        {
+            await grouping.SuggestForAsync(toAdd.Concat(healedMatches)
+                .Where(item => item.SyncStatus != SyncStatus.NeedsReview)
+                .Select(item => item.Id).Distinct().ToArray(), ct);
+        }
+        return result with { TargetListId = list?.Id, TargetListName = list?.Name };
+    }
+
+    internal Func<Task>? BeforeImportWrite { get; set; }
+
+    private async Task<long> DataVersionAsync(SqliteTransaction? transaction, CancellationToken ct)
+    {
+        using var command = db.Connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "PRAGMA data_version;";
+        return (long)(await command.ExecuteScalarAsync(ct))!;
+    }
+
+    private sealed record ImportPlan(
+        List<MediaItem> Added,
+        List<MediaItem> Updated,
+        List<(string FolderName, MediaItem Item)> Folders,
+        List<MediaItem> NewToEnrich,
+        List<MediaItem> MergedToEnrich,
+        ImportResultDto Result);
+
+    private ImportPlan Reconcile(
+        List<MediaItem> existingLibrary,
+        IReadOnlyList<ParsedMediaItemDto> parsed,
+        bool skipDuplicates,
+        bool createCustomLists,
+        MediaStatus? customFolderStatus,
+        string? customFolderConfigs,
+        int? totalPreviewCount,
+        IReadOnlyList<ParsedMediaItemDto>? preSkippedItems,
+        CancellationToken ct)
+    {
         Dictionary<string, CustomFolderSetting>? folderConfigs = null;
         if (!string.IsNullOrWhiteSpace(customFolderConfigs))
         {
@@ -1595,7 +1664,6 @@ public sealed class ImportMediaHandler(
             }
         }
 
-        var existingLibrary = await db.LoadAllMediaItemsAsync(ct);
         var duplicateIndex = LibraryDuplicateDetector.BuildIndex(existingLibrary);
         var batchIndex = new LibraryDuplicateIndex();
         var toAdd = new List<MediaItem>();
@@ -1611,6 +1679,7 @@ public sealed class ImportMediaHandler(
 
         foreach (var originalDto in parsed)
         {
+            ct.ThrowIfCancellationRequested();
             var dto = originalDto;
             CustomFolderSetting? folderSetting = null;
             if (dto.IsCustomFolder == true && !string.IsNullOrWhiteSpace(dto.FolderName) && folderConfigs != null)
@@ -1646,46 +1715,7 @@ public sealed class ImportMediaHandler(
             var action = dto.ResolutionAction?.Trim();
             if (string.Equals(action, DuplicateResolutionActions.Skip, StringComparison.OrdinalIgnoreCase))
             {
-                var skipDetection = dto.MatchedLibraryItemId is { } preId && duplicateIndex.ByItemId.TryGetValue(preId, out var preTarget)
-                    ? new DuplicateDetectionResult(DuplicateStatusNames.ExactMatch, preTarget.Item, dto.DuplicateConfidence ?? 100, dto.DuplicateMatchReason)
-                    : LibraryDuplicateDetector.FindMatch(dto, duplicateIndex);
-                if (skipDetection.MatchedItem is { } skipMatch)
-                {
-                    if (MergeSkippedDuplicate(skipMatch, dto))
-                    {
-                        healedMatches.Add(skipMatch);
-                    }
-                    resultItems.Add(new ImportResultItemDto(
-                        MediaItemId: skipMatch.Id,
-                        Title: dto.Title,
-                        Type: dto.Type,
-                        ResultKind: ImportResultKinds.SkippedDuplicate,
-                        CoverUrl: dto.CoverUrl ?? skipMatch.CoverUrl,
-                        Author: dto.Author ?? dto.Studio,
-                        SourceListName: dto.SourceListName,
-                        Status: (int)dto.Status,
-                        MatchedLibraryItemId: skipMatch.Id,
-                        MatchedLibraryTitle: skipMatch.Title,
-                        MatchPercentage: skipDetection.Confidence > 0 ? skipDetection.Confidence : (dto.DuplicateConfidence ?? 100)));
-                }
-                else
-                {
-                    resultItems.Add(new ImportResultItemDto(
-                        MediaItemId: dto.MatchedLibraryItemId,
-                        Title: dto.Title,
-                        Type: dto.Type,
-                        ResultKind: ImportResultKinds.SkippedDuplicate,
-                        CoverUrl: dto.CoverUrl,
-                        Author: dto.Author ?? dto.Studio,
-                        SourceListName: dto.SourceListName,
-                        Status: (int)dto.Status,
-                        MatchedLibraryItemId: dto.MatchedLibraryItemId,
-                        MatchedLibraryTitle: dto.MatchedLibraryTitle,
-                        MatchPercentage: dto.DuplicateConfidence));
-                }
-
-                duplicateCount++;
-                skippedTitles.Add(dto.Title);
+                Skip(dto);
                 continue;
             }
 
@@ -1861,47 +1891,8 @@ public sealed class ImportMediaHandler(
         {
             foreach (var skippedDto in preSkippedItems)
             {
-                var skipDetection = skippedDto.MatchedLibraryItemId is { } preId && duplicateIndex.ByItemId.TryGetValue(preId, out var preTarget)
-                    ? new DuplicateDetectionResult(DuplicateStatusNames.ExactMatch, preTarget.Item, skippedDto.DuplicateConfidence ?? 100, skippedDto.DuplicateMatchReason)
-                    : LibraryDuplicateDetector.FindMatch(skippedDto, duplicateIndex);
-
-                if (skipDetection.MatchedItem is { } skipMatch)
-                {
-                    if (MergeSkippedDuplicate(skipMatch, skippedDto))
-                    {
-                        healedMatches.Add(skipMatch);
-                    }
-                    resultItems.Add(new ImportResultItemDto(
-                        MediaItemId: skipMatch.Id,
-                        Title: skippedDto.Title,
-                        Type: skippedDto.Type,
-                        ResultKind: ImportResultKinds.SkippedDuplicate,
-                        CoverUrl: skippedDto.CoverUrl ?? skipMatch.CoverUrl,
-                        Author: skippedDto.Author ?? skippedDto.Studio,
-                        SourceListName: skippedDto.SourceListName,
-                        Status: (int)skippedDto.Status,
-                        MatchedLibraryItemId: skipMatch.Id,
-                        MatchedLibraryTitle: skipMatch.Title,
-                        MatchPercentage: skipDetection.Confidence > 0 ? skipDetection.Confidence : (skippedDto.DuplicateConfidence ?? 100)));
-                }
-                else
-                {
-                    resultItems.Add(new ImportResultItemDto(
-                        MediaItemId: skippedDto.MatchedLibraryItemId,
-                        Title: skippedDto.Title,
-                        Type: skippedDto.Type,
-                        ResultKind: ImportResultKinds.SkippedDuplicate,
-                        CoverUrl: skippedDto.CoverUrl,
-                        Author: skippedDto.Author ?? skippedDto.Studio,
-                        SourceListName: skippedDto.SourceListName,
-                        Status: (int)skippedDto.Status,
-                        MatchedLibraryItemId: skippedDto.MatchedLibraryItemId,
-                        MatchedLibraryTitle: skippedDto.MatchedLibraryTitle,
-                        MatchPercentage: skippedDto.DuplicateConfidence));
-                }
-
-                duplicateCount++;
-                skippedTitles.Add(skippedDto.Title);
+                ct.ThrowIfCancellationRequested();
+                Skip(skippedDto);
             }
         }
 
@@ -1920,114 +1911,131 @@ public sealed class ImportMediaHandler(
             item.SyncStatus = SyncStatus.Syncing;
         }
 
-        foreach (var item in toAdd) await db.InsertMediaItemAsync(item, ct);
-        // SafeMerge / HealExisting mutate matched rows in place; without EF change tracking the writes are explicit.
-        foreach (var healed in healedMatches.DistinctBy(m => m.Id))
+        var totalFound = Math.Max(totalPreviewCount ?? 0, parsed.Count + (preSkippedItems?.Count ?? 0));
+        var result = new ImportResultDto(totalFound, cleanImportedCount, duplicateCount, null, null, skippedTitles,
+            MergedCount: mergedCount, ClarificationCount: clarificationCount, Items: resultItems);
+        return new ImportPlan(toAdd, healedMatches.DistinctBy(item => item.Id).ToList(), customFolderAssignments,
+            importedToEnrich, mergedIdsToEnrich, result);
+
+        void Skip(ParsedMediaItemDto dto)
         {
-            if (healed is TvShow healedShow)
+            var skipDetection = dto.MatchedLibraryItemId is { } preId && duplicateIndex.ByItemId.TryGetValue(preId, out var preTarget)
+                ? new DuplicateDetectionResult(DuplicateStatusNames.ExactMatch, preTarget.Item, dto.DuplicateConfidence ?? 100, dto.DuplicateMatchReason)
+                : LibraryDuplicateDetector.FindMatch(dto, duplicateIndex);
+            if (skipDetection.MatchedItem is { } skipMatch)
             {
-                foreach (var season in healedShow.Seasons)
+                if (MergeSkippedDuplicate(skipMatch, dto))
                 {
-                    await db.InsertTvSeasonAsync(season, ct);
+                    healedMatches.Add(skipMatch);
                 }
+                resultItems.Add(new ImportResultItemDto(
+                    MediaItemId: skipMatch.Id,
+                    Title: dto.Title,
+                    Type: dto.Type,
+                    ResultKind: ImportResultKinds.SkippedDuplicate,
+                    CoverUrl: dto.CoverUrl ?? skipMatch.CoverUrl,
+                    Author: dto.Author ?? dto.Studio,
+                    SourceListName: dto.SourceListName,
+                    Status: (int)dto.Status,
+                    MatchedLibraryItemId: skipMatch.Id,
+                    MatchedLibraryTitle: skipMatch.Title,
+                    MatchPercentage: skipDetection.Confidence > 0 ? skipDetection.Confidence : (dto.DuplicateConfidence ?? 100)));
             }
-            await db.UpdateMediaItemAsync(healed, ct);
+            else
+            {
+                resultItems.Add(new ImportResultItemDto(
+                    MediaItemId: dto.MatchedLibraryItemId,
+                    Title: dto.Title,
+                    Type: dto.Type,
+                    ResultKind: ImportResultKinds.SkippedDuplicate,
+                    CoverUrl: dto.CoverUrl,
+                    Author: dto.Author ?? dto.Studio,
+                    SourceListName: dto.SourceListName,
+                    Status: (int)dto.Status,
+                    MatchedLibraryItemId: dto.MatchedLibraryItemId,
+                    MatchedLibraryTitle: dto.MatchedLibraryTitle,
+                    MatchPercentage: dto.DuplicateConfidence));
+            }
+
+            duplicateCount++;
+            skippedTitles.Add(dto.Title);
         }
-        if (toAdd.Concat(healedMatches).Any(item => item is VideoGame { SteamLastPlayedAt: not null }))
+    }
+
+    private async Task<CustomList?> PersistAsync(
+        ImportPlan plan, Guid? targetListId, string? newListName, string? steamId64,
+        SqliteTransaction transaction, CancellationToken ct)
+    {
+        CustomList? list = null;
+        if (!string.IsNullOrWhiteSpace(newListName))
         {
-            MediaListCache.Invalidate();
+            list = new CustomList { Name = newListName.Trim(), UpdatedAt = DateTime.UtcNow };
+            await db.CreateCustomListAsync(list, ct, transaction);
+        }
+        else if (targetListId is { } id)
+        {
+            list = await db.GetCustomListAsync(id, ct, transaction)
+                ?? throw new FormatException("The selected list does not exist.");
+        }
+
+        foreach (var item in plan.Added)
+        {
+            ct.ThrowIfCancellationRequested();
+            await db.InsertMediaItemAsync(item, ct, transaction);
+            await SaveSeasonsAsync(item);
+        }
+        foreach (var item in plan.Updated)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (await db.UpdateMediaItemAsync(item, ct, transaction: transaction) != 1)
+                throw new InvalidOperationException("The imported row was no longer present.");
+            await SaveSeasonsAsync(item);
         }
         if (list is not null)
         {
-            var existingItems = await db.GetCustomListItemsAsync(list.Id, ct);
-            var order = existingItems.Count > 0 ? existingItems.Max(i => i.Order) : -1;
-            foreach (var item in toAdd)
-            {
-                await db.AddCustomListItemAsync(list.Id, item.Id, ct);
-            }
-            list.UpdatedAt = DateTime.UtcNow;
-            await db.UpdateCustomListAsync(list, ct);
+            foreach (var item in plan.Added)
+                await AddToListAsync(list, item);
+            if (plan.Added.Count == 0) await db.UpdateCustomListAsync(list, ct, transaction);
         }
 
-        if (customFolderAssignments.Count > 0)
+        if (plan.Folders.Count > 0)
         {
-            var uniqueFolderNames = customFolderAssignments
-                .Select(x => x.FolderName)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
-            var existingLists = (await db.GetCustomListsAsync(ct))
-                .Where(l => uniqueFolderNames.Contains(l.Name))
-                .ToList();
-
-            var listMap = existingLists.ToDictionary(l => l.Name, StringComparer.OrdinalIgnoreCase);
-
-            foreach (var folderName in uniqueFolderNames)
+            // Existing list lookup is case-insensitive, just like the assignment groups.
+            var lists = (await db.GetCustomListsAsync(ct, transaction))
+                .GroupBy(l => l.Name, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            foreach (var group in plan.Folders.GroupBy(x => x.FolderName, StringComparer.OrdinalIgnoreCase))
             {
-                if (!listMap.TryGetValue(folderName, out var customList))
+                if (!lists.TryGetValue(group.Key, out var customList))
                 {
-                    customList = new CustomList { Name = folderName, UpdatedAt = DateTime.UtcNow };
-                    await db.CreateCustomListAsync(customList, ct);
-                    listMap[folderName] = customList;
+                    customList = new CustomList { Name = group.Key, UpdatedAt = DateTime.UtcNow };
+                    await db.CreateCustomListAsync(customList, ct, transaction);
                 }
+                foreach (var item in group.Select(x => x.Item).DistinctBy(x => x.Id))
+                    await AddToListAsync(customList, item);
             }
+        }
 
-            foreach (var group in customFolderAssignments.GroupBy(x => x.FolderName, StringComparer.OrdinalIgnoreCase))
+        if (steamId64 is not null)
+            await AppSettingStore.WriteAsync(db, transaction, new() { ["Steam_SteamId64"] = steamId64 }, ct);
+        return list;
+
+        async Task SaveSeasonsAsync(MediaItem item)
+        {
+            if (item is not TvShow show) return;
+            foreach (var season in show.Seasons)
             {
-                var customList = listMap[group.Key];
-                var existingItemIds = new HashSet<Guid>(customList.Items.Select(ci => ci.MediaItemId));
-                var maxOrder = customList.Items.Count > 0 ? customList.Items.Max(ci => ci.Order) : -1;
-
-                var distinctItems = group.Select(x => x.Item).DistinctBy(x => x.Id).ToList();
-                foreach (var mediaItem in distinctItems)
-                {
-                    if (existingItemIds.Contains(mediaItem.Id)) continue;
-
-                    await db.AddCustomListItemAsync(customList.Id, mediaItem.Id, ct);
-                    existingItemIds.Add(mediaItem.Id);
-                }
-                customList.UpdatedAt = DateTime.UtcNow;
+                ct.ThrowIfCancellationRequested();
+                await db.InsertTvSeasonAsync(season, ct, transaction);
             }
         }
 
-        // Import parsers study hand-maintained lists, so new rows arrive with names and progress but
-        // no poster, synopsis or genres. Mark those and hand the whole batch to one queued job: a
-        // single throttled walk through the aggregator instead of N parallel providers calls. The
-        // null check is just for the self-check harness, which builds the handler without the queue.
-        if (steamAchievements?.SteamId64 is { } steamId64)
+        async Task AddToListAsync(CustomList target, MediaItem item)
         {
-            await AppSettingStore.SetAsync(db, "Steam_SteamId64", steamId64, ct);
+            ct.ThrowIfCancellationRequested();
+            if (!await db.AddCustomListItemAsync(target.Id, item.Id, ct, transaction))
+                throw new InvalidOperationException("The imported list membership could not be saved.");
         }
-
-        var totalEnrichCount = importedToEnrich.Count + mergedIdsToEnrich.Count;
-        if (totalEnrichCount > 0)
-        {
-            var importedIds = importedToEnrich.Select(item => item.Id).ToList();
-            var mergedIds = mergedIdsToEnrich.Select(item => item.Id).ToList();
-            jobs!.Enqueue(
-                null,
-                $"Обогащение импорта ({totalEnrichCount} тайтлов)",
-                (sp, token, progress) => BatchImportEnrichmentJob.RunAsync(
-                    sp, importedIds, token, progress, mergedIds, steamAchievements: steamAchievements));
-        }
-
-        var totalFound = Math.Max(totalPreviewCount ?? 0, parsed.Count + (preSkippedItems?.Count ?? 0));
-        if (grouping is not null)
-        {
-            await grouping.SuggestForAsync(toAdd.Concat(healedMatches)
-                .Where(item => item.SyncStatus != SyncStatus.NeedsReview)
-                .Select(item => item.Id).Distinct().ToArray(), ct);
-        }
-        return new ImportResultDto(
-            totalFound,
-            cleanImportedCount,
-            duplicateCount,
-            list?.Id,
-            list?.Name,
-            skippedTitles,
-            MergedCount: mergedCount,
-            ClarificationCount: clarificationCount,
-            Items: resultItems);
     }
 
     private static void ApplyCustomFolderStatus(

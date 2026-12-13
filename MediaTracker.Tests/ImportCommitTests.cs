@@ -1,0 +1,103 @@
+using MediaTracker.Server.Domain.Entities;
+using MediaTracker.Server.Features.Media.Import;
+using MediaTracker.Server.Infrastructure.ExternalApis.Common;
+using MediaTracker.Server.Infrastructure.Persistence;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
+using Xunit;
+
+namespace MediaTracker.Tests;
+
+public sealed class ImportCommitTests
+{
+    private static ImportMediaHandler Handler(AppDbContext db) =>
+        new(db, null!, new ConfigurationBuilder().Build(), Options.Create(new ExternalApiOptions()));
+
+    private static ParsedMediaItemDto Anime() =>
+        new("Test show", "anime", MediaStatus.InProgress, CurrentProgress: 3, TotalCount: 12,
+            ExternalSource: "mal", ExternalId: "123", IsCustomFolder: true, FolderName: "Watch later");
+
+    [Theory]
+    [InlineData("TvSeasons")]
+    [InlineData("CustomListItems")]
+    public async Task FailureRollsBackParentSeasonAndListsAndAllowsRetry(string table)
+    {
+        using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
+        using var cmd = db.Connection.CreateCommand();
+        cmd.CommandText = $"CREATE TRIGGER reject_insert BEFORE INSERT ON {table} BEGIN SELECT RAISE(ABORT, 'fixture'); END;";
+        await cmd.ExecuteNonQueryAsync();
+
+        var request = new ImportCommitRequest([Anime()], NewListName: "Selected", CreateCustomLists: true);
+        var handler = Handler(db);
+        await Assert.ThrowsAsync<SqliteException>(() => handler.CommitAsync(request, default));
+        Assert.Empty(await db.GetCustomListsAsync());
+        Assert.Empty(await db.LoadAllMediaItemsAsync());
+
+        cmd.CommandText = "DROP TRIGGER reject_insert;";
+        await cmd.ExecuteNonQueryAsync();
+        var result = await handler.CommitAsync(request, default);
+        Assert.Equal(1, result.ImportedCount);
+        var saved = Assert.IsType<TvShow>(Assert.Single(await db.LoadAllMediaItemsAsync()));
+        var season = Assert.Single(saved.Seasons);
+        Assert.Equal(3, season.CurrentEpisode);
+        Assert.Equal(12, season.TotalEpisodes);
+        var lists = await db.GetCustomListsAsync();
+        Assert.Equal(2, lists.Count);
+        foreach (var list in lists)
+            Assert.Equal(saved.Id, Assert.Single(await db.GetCustomListItemsAsync(list.Id)).MediaItemId);
+        var repeated = await handler.CommitAsync(request with { NewListName = null }, default);
+        Assert.Equal(1, repeated.SkippedDuplicates);
+        Assert.Single(await db.LoadAllMediaItemsAsync());
+        cmd.CommandText = "PRAGMA integrity_check;";
+        Assert.Equal("ok", await cmd.ExecuteScalarAsync());
+        cmd.CommandText = "PRAGMA foreign_key_check;";
+        Assert.Null(await cmd.ExecuteScalarAsync());
+    }
+
+    [Fact]
+    public async Task CancellationAtWriteBoundaryRollsBackWholeSelection()
+    {
+        using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
+        using var source = new CancellationTokenSource();
+        db.Connection.CreateFunction("stop_import", () => { source.Cancel(); return 1; });
+        using var cmd = db.Connection.CreateCommand();
+        cmd.CommandText = "CREATE TRIGGER stop AFTER INSERT ON MediaItems BEGIN SELECT stop_import(); END;";
+        await cmd.ExecuteNonQueryAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Handler(db).CommitAsync(new([Anime()], NewListName: "Selected"), source.Token));
+        Assert.Empty(await db.LoadAllMediaItemsAsync());
+        Assert.Empty(await db.GetCustomListsAsync());
+    }
+
+    [Fact]
+    public async Task CompetingCommitBeforeWriterLockReconcilesAgainstFreshLibrary()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"tsundoku_import_{Guid.NewGuid():N}.db");
+        var connection = $"Data Source={path};Pooling=False";
+        try
+        {
+            using var db = new AppDbContext(connection);
+            using var other = new AppDbContext(connection);
+            await db.EnsureSchemaAsync();
+            var handler = Handler(db);
+            int attempts = 0;
+            handler.BeforeImportWrite = async () =>
+            {
+                if (++attempts == 1)
+                    await Handler(other).CommitAsync(new([Anime()]), default);
+            };
+
+            var result = await handler.CommitAsync(new([Anime()]), default);
+            Assert.Equal(2, attempts);
+            Assert.Equal(1, result.SkippedDuplicates);
+            Assert.Single(await db.LoadAllMediaItemsAsync());
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+}

@@ -10,13 +10,8 @@ namespace MediaTracker.Server.Common.Http;
 /// </summary>
 public static class HttpResultMapper
 {
-    public const string NotFoundTitle = ProblemDetailsFactory.NotFoundTitle;
-
     public static IResult ToHttpResult<T>(this Result<T> result) =>
         result is { IsSuccess: true } ? Results.Ok(result.Value) : result.Problem();
-
-    public static IResult ToHttpResult<T>(this Result<T> result, string createdAtRoute) =>
-        result is { IsSuccess: true } ? Results.Created(createdAtRoute, result.Value) : result.Problem();
 
     public static IResult ToHttpResult(this Result result) =>
         result is { IsSuccess: true } ? Results.NoContent() : result.Problem();

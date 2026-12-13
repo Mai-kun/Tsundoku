@@ -2,9 +2,70 @@
 
 The checked-in [engineering baseline and closure](AUDIT_REPORT.md) records an actual audit. Generated per-run evidence is written to `reports/`, outside version control.
 
+## Windows native crash triage
+
+Record local time with offset, build and whether startup, tray use, an import, update or exit was in progress. Keep the server (`Tsundoku.exe`) and Flutter (`tsundoku_flutter.exe`) separate. Run this read-only collector locally soon after a failure. Omit either optional file argument unless the matching executable or an explicitly selected session is available.
+
+```powershell
+powershell -NoProfile -File scripts/collect_windows_crash.ps1 -Days 7
+powershell -NoProfile -File scripts/collect_windows_crash.ps1 -Days 7 -Executable $binary -SessionLog $session
+powershell -NoProfile -File scripts/test_windows_crash.ps1
+```
+
+The collector selects Application Error 1000, WER 1001 and .NET Runtime 1026 metadata. It omits free text, paths and dump contents. The optional PE version, architecture and SHA-256 describe the supplied file. Verify it was the failing build. Session markers cover the last 5,000 lines in local time. Correlate with UTC events, Reliability Monitor and any existing local WER or CrashDumps metadata. An empty result leaves the failure unresolved.
+
+Keep matching symbols and dumps private. With an existing matching dump, use WinDbg locally (`!analyze -v`, `.ecxr`, `k`, `lmvm <module>`). Record the exception, first parameter for [fast fail](https://learn.microsoft.com/en-us/cpp/intrinsics/fastfail?view=msvc-170), thread, module version and offset, and sanitized frames. Do not copy raw output, secrets, process arguments, library contents or dumps into source control or external services. If evidence is insufficient, obtain explicit user approval **before** changing WER. Limit [LocalDumps](https://learn.microsoft.com/en-us/windows/win32/wer/collecting-user-mode-dumps) to the exact executable, a restricted local folder, a low count and DumpType 1. Save previous per-app values first, restore them after the attempt and leave global collection and Windows protections unchanged.
+
+### Reproduce on a disposable Windows x64 checkout
+
+Use a private test desktop, loopback and fresh temporary storage. Keep both TEMP and TMP outside user profiles containing application data. Run from an isolated checkout with an interactive shell for the tray fixture. Finish publishing before running `task gate` because both can write the same intermediate DLL. Set `$out` to an absolute, new evidence directory **outside** this checkout. Use the current VERSION and a fresh output directory for each run.
+
+```powershell
+$v = (Get-Content VERSION -Raw).Trim()
+dotnet publish MediaTracker.Server -c Release -r win-x64 "-p:Version=$v" -p:TrimmerSingleWarn=false -o reports/native
+$binary = (Resolve-Path reports/native/Tsundoku.exe).Path
+dotnet publish scripts/fixtures/WindowsTray -c Release -o reports/tray
+& reports/tray/TrayFixture.exe
+python scripts/verify_native_offline_genres.py $binary "$out/genres.log"
+python scripts/verify_native_storage.py $binary "$out/storage.log"
+python scripts/verify_native_media_transactions.py $binary "$out/transactions"
+python scripts/verify_native_sqlite_schema.py $binary "$out/schema"
+python scripts/verify_native_backup.py $binary "$out/backup"
+python scripts/verify_package_update.py $binary "$out/package" --release-tag "v$v"
+```
+
+Check each exit code. The offline fixture exercises 65,537 synthetic rows and the long genre list fallback. The tray fixture posts messages only to its own window. For artifact smoke, add the matching release UI and OpenAPI export to a **copy** of the package, then run `dart run scripts/smoke_test_artifact.dart <copied-exe>`. Use the signed desktop fixture below for graceful handoff and failed startup. Verify distinct server and window PIDs and restored data. For an intermittent failure, repeat duplicate launches, minimize/restore, tray actions, simultaneous cover uploads, import cancellation and shutdown during import. Test physical suspend only on a dedicated host. Stop if a new crash occurs and collect metadata before retrying.
+
+## Workspace lifecycle
+
+Run `scripts/workspace_lifecycle.py` from the primary `dev` checkout. Each run owns one ignored `reports/<phase>/<run-id>/` directory. Register the orchestrator's integration worktree and each agent separately, with unique agent IDs and `task/...` branches. The following PowerShell example uses a sibling path and an initially unused branch.
+
+```powershell
+$run = 'reports/phase-example/run-001'
+$tool = 'scripts/workspace_lifecycle.py'
+$path = Join-Path (Split-Path (Get-Location).Path -Parent) 'tsu-example-agent-a'
+python $tool --run $run create --task example --agent a --owner agent-a --path $path --branch task/example-a --base dev
+```
+
+The tool saves a planned record before checkout and binds it to Git registration, a unique marker and filesystem identity. Use `bind --agent a --head <full-sha>` only to recover a previously recorded, verified, unbound checkout. Never adopt a directory based on its name. Record any other temporary roots, installations, private profiles and distributions before creation with the same ownership fields in a separate manifest under the run. Isolate all build outputs. Record child PIDs with launch time and image, stop only matching fixtures and wait for handles to close in `finally`, including on cancellation or failure.
+
+Review agent diffs, focused tests and exact SHAs in the integration checkout. Merge with ancestry preserved. Verify the combination, then fast-forward `dev` after checking user changes. Confirm owners stopped and check processes, open handles, Git status including ignored files and evidence retention. Archive unique outputs before removing proven disposable builds. Only then attest the facts below for each resource.
+
+```powershell
+$head = git -C $path rev-parse HEAD
+python $tool --run $run complete --agent a --head $head --owner-stopped --tests-passed --integration-passed --evidence-retained --idle
+python $tool --run $run sweep
+python $tool --run $run sweep --apply
+git worktree list --porcelain
+```
+
+Wrap orchestration with `python scripts/workspace_lifecycle.py --run <run> guard --apply -- <program> <args>` for a final sweep on normal exit, failure or recoverable interruption. After a forced stop, reconcile the manifest, check owners again and start with a dry sweep. Inspect every `cleanup-*.json` outcome. Only complete, owned, integrated and clean worktrees qualify. Ignored files, active processes, inaccessible handles, changes or conflicting records can block removal. The tool does not delete arbitrary directories, kill processes or unregister WSL. Keep ambiguous resources pending explicit user approval. Verify exact task ownership, stopped state and retained evidence before retiring any disposable distribution.
+
+Retain audit reports, test and build logs, fault injection results, sanitized crash metadata, measurements, commit lists and cleanup decisions under the run directory. Verify copies by hash before releasing temporary storage. Keep unique evidence and recovery snapshots until reviewed and explicitly released. Never expire them solely by age or phase completion.
+
 ## Run the baseline
 
-1. Create a clean detached Git worktree with a short path. On Windows, use a short path outside `%TEMP%` for the desktop package build. Keep the existing app profile, installed artifact and offline databases outside that checkout.
+1. Create a clean registered task worktree with a short path. On Windows, use a short path outside `%TEMP%` for the desktop package build. Keep the existing app profile, installed artifact and offline databases outside that checkout.
 2. Install the SDKs recorded in the baseline and Python 3 for the engineering script tests. Restore the locked Flutter dependencies (`flutter pub get` in `tsundoku-flutter`) and .NET dependencies. `dotnet tool restore` restores the pinned EventPipe utilities from `dotnet-tools.json` when the profiling checks are selected.
 3. Run `task gate` for the deterministic checks or `task audit` for the broader baseline. The shared inventory runs the Release JIT build and OpenAPI export, deterministic backend tests with Debug PDBs, the full Flutter suite, coverage, architecture guards, format and analyzer checks, localization checks and engineering script tests. The broader baseline adds separately reported live provider tests, dependency advisories and source heuristics. Use `task audit -- --full` to add the NativeAOT portable release build, artifact smoke, published NativeAOT storage verification, benchmarks, a 500-row stress run and synthetic server measurements. A package failure triggers a standalone publish to help diagnose server toolchain failures. In PowerShell, set `TSUNDOKU_BASH` to the actual Git Bash executable if `bash` resolves to the WSL launcher. Use a disposable checkout for the full run because `build.sh` installs generated files into that checkout's `dist/`.
 4. Open `reports/baseline-*/AUDIT_REPORT.md` for the current invocation. `results.json` and the adjacent logs preserve command outcomes and exit codes. A failed gate returns a nonzero exit code after independent checks finish. Missing prerequisites are recorded as `NOT RUN` where applicable. Profile traces and component JSON are under `reports/`. Preserve those files with the run's manifest before repeating measurements.

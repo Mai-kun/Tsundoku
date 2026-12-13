@@ -57,7 +57,7 @@ public sealed class ImportMediaHandler(
 
         var filtered = FilterItemsBySelection(items, request.StatusIds, null);
         return Result<ImportPreviewResponseDto>.Success(
-            await BuildPreviewResponseAsync(provider, filtered, null, null, request.StatusIds, null, ct));
+            await BuildPreviewResponseAsync(provider, filtered, ct));
     }
 
     private static async Task<string> ReadImportFileAsync(IFormFile file, string provider, CancellationToken ct)
@@ -99,8 +99,6 @@ public sealed class ImportMediaHandler(
     {
         var provider = NormalizeProvider(request.Provider);
         IReadOnlyList<ParsedMediaItemDto> items;
-        string? dumpUrl = null;
-        string? dumpFileName = null;
         string? steamId64 = null;
 
         if (!string.IsNullOrWhiteSpace(request.Content))
@@ -133,12 +131,10 @@ public sealed class ImportMediaHandler(
                             StatusIds: request.StatusIds,
                             IncludeCustomFolders: request.IncludeCustomFolders,
                             Category: request.Category);
-                        var fetched = await FetchSocialLibProfileAsync(mlReq, request.SelectedLists, request.SaveDump, ct);
+                        var fetched = await FetchSocialLibProfileAsync(mlReq, request.SelectedLists, ct);
                         if (!fetched.TryGetValue(out var mlResult))
                             return Result<ImportPreviewResponseDto>.Failure(fetched.Error!);
-                        items = mlResult.Items;
-                        dumpUrl = mlResult.DumpUrl;
-                        dumpFileName = mlResult.DumpFileName;
+                        items = mlResult;
                         break;
                     }
                 case "steam":
@@ -181,8 +177,16 @@ public sealed class ImportMediaHandler(
             items = FilterItemsBySelection(items, request.StatusIds, request.SelectedLists);
         }
 
-        var preview = await BuildPreviewResponseAsync(provider, items, dumpUrl, dumpFileName, request.StatusIds, request.SelectedLists, ct);
-        return Result<ImportPreviewResponseDto>.Success(preview with { SteamId64 = steamId64 });
+        var preview = await BuildPreviewResponseAsync(provider, items, ct);
+        var dump = provider == "mangalib" && request.SaveDump && string.IsNullOrWhiteSpace(request.Content)
+            ? SaveBookmarks(items, ct)
+            : null;
+        return Result<ImportPreviewResponseDto>.Success(preview with
+        {
+            SteamId64 = steamId64,
+            DumpUrl = dump?.Url,
+            DumpFileName = dump?.Name,
+        });
     }
 
     public Task<ImportResultDto> CommitAsync(ImportCommitRequest request, CancellationToken ct)
@@ -257,10 +261,6 @@ public sealed class ImportMediaHandler(
     private async Task<ImportPreviewResponseDto> BuildPreviewResponseAsync(
         string provider,
         IReadOnlyList<ParsedMediaItemDto> rawItems,
-        string? dumpUrl,
-        string? dumpFileName,
-        int[]? statusIds,
-        string[]? selectedLists,
         CancellationToken ct)
     {
         var existingLibrary = await db.LoadAllMediaItemsAsync(ct);
@@ -330,8 +330,6 @@ public sealed class ImportMediaHandler(
             ExistingCount: existingCount,
             CountsByList: countsByList,
             CountsBySite: countsBySite,
-            DumpUrl: dumpUrl,
-            DumpFileName: dumpFileName,
             ProbableDuplicateCount: probableDuplicateCount);
     }
 
@@ -526,27 +524,6 @@ public sealed class ImportMediaHandler(
             request.CustomFolderStatus,
             request.CreateCustomLists);
 
-        string? dumpUrl = null;
-        string? dumpFileName = null;
-        if (provider == "mangalib" && items.Count > 0)
-        {
-            try
-            {
-                var dataDir = appPaths?.DataDirectory ?? Path.Combine(AppPaths.GetAppDirectory(), "data");
-                var importsDir = Path.Combine(dataDir, "imports");
-                Directory.CreateDirectory(importsDir);
-                dumpFileName = $"tsundoku-sociallib-{DateTime.UtcNow:yyyyMMdd-HHmmss}.json";
-                var dumpPath = Path.Combine(importsDir, dumpFileName);
-                await File.WriteAllTextAsync(dumpPath, content, ct);
-                dumpUrl = $"/api/media/import/dump/{dumpFileName}";
-                Console.WriteLine($"[SocialLib] Сохранён дамп закладок из файла: {dumpPath}");
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"[SocialLib] Ошибка при сохранении дампа: {ex.Message}");
-            }
-        }
-
         var result = await ImportAsync(
             items,
             request.SkipDuplicates,
@@ -557,7 +534,8 @@ public sealed class ImportMediaHandler(
             provider == "anixart" ? null : request.CustomFolderStatus,
             request.CustomFolderConfigs);
 
-        return result with { DumpUrl = dumpUrl, DumpFileName = dumpFileName };
+        var dump = provider == "mangalib" ? SaveBookmarks(items, ct) : null;
+        return result with { DumpUrl = dump?.Url, DumpFileName = dump?.Name };
     }
 
     public async Task<ImportResultDto> ImportSteamAsync(SteamImportRequest request, CancellationToken ct)
@@ -886,10 +864,12 @@ public sealed class ImportMediaHandler(
         return null;
     }
 
-    private sealed record SocialLibFetchResult(
-        IReadOnlyList<ParsedMediaItemDto> Items,
-        string? DumpUrl,
-        string? DumpFileName);
+    private (string Url, string Name)? SaveBookmarks(IReadOnlyList<ParsedMediaItemDto> items, CancellationToken ct)
+    {
+        if (appPaths is null) return null;
+        var name = SocialLibDumps.Save(appPaths.DataDirectory, items, ct);
+        return name is null ? null : ($"/api/media/import/dump/{name}", name);
+    }
 
     /// <summary>
     /// Direct SocialLib ecosystem import (MangaLib, AnimeLib, RanobeLib, SlashLib, HentaiLib).
@@ -897,18 +877,18 @@ public sealed class ImportMediaHandler(
     /// </summary>
     public async Task<Result<ImportResultDto>> ImportMangaLibProfileAsync(MangaLibProfileRequest request, CancellationToken ct)
     {
-        var fetched = await FetchSocialLibProfileAsync(request, selectedLists: null, saveDump: true, ct);
+        var fetched = await FetchSocialLibProfileAsync(request, selectedLists: null, ct);
         if (!fetched.TryGetValue(out var payload))
             return Result<ImportResultDto>.Failure(fetched.Error!);
 
-        var importResult = await ImportAsync(payload.Items, request.SkipDuplicates, request.TargetListId, request.NewListName, ct);
-        return Result<ImportResultDto>.Success(importResult with { DumpUrl = payload.DumpUrl, DumpFileName = payload.DumpFileName });
+        var importResult = await ImportAsync(payload, request.SkipDuplicates, request.TargetListId, request.NewListName, ct);
+        var dump = SaveBookmarks(payload, ct);
+        return Result<ImportResultDto>.Success(importResult with { DumpUrl = dump?.Url, DumpFileName = dump?.Name });
     }
 
-    private async Task<Result<SocialLibFetchResult>> FetchSocialLibProfileAsync(
+    private async Task<Result<IReadOnlyList<ParsedMediaItemDto>>> FetchSocialLibProfileAsync(
         MangaLibProfileRequest request,
         string[]? selectedLists,
-        bool saveDump,
         CancellationToken ct)
     {
         var client = clients.CreateClient("Import");
@@ -933,7 +913,7 @@ public sealed class ImportMediaHandler(
             var msg = string.IsNullOrWhiteSpace(rawInput) || rawInput == "0"
                 ? "Укажите ссылку на профиль или числовой ID пользователя SocialLib."
                 : "Не удалось определить ID пользователя из указанной ссылки.";
-            return Result<SocialLibFetchResult>.Failure(Error.Validation(msg));
+            return Result<IReadOnlyList<ParsedMediaItemDto>>.Failure(Error.Validation(msg));
         }
 
         var siteIds = request.SiteIds is { Length: > 0 } ? request.SiteIds : [1, 5, 3, 2, 4];
@@ -944,7 +924,7 @@ public sealed class ImportMediaHandler(
         }
         if (siteIds.Length == 0)
         {
-            return Result<SocialLibFetchResult>.Failure(Error.Validation("Выберите хотя бы один сайт SocialLib для импорта."));
+            return Result<IReadOnlyList<ParsedMediaItemDto>>.Failure(Error.Validation("Выберите хотя бы один сайт SocialLib для импорта."));
         }
 
         var jobId = Guid.NewGuid();
@@ -952,11 +932,11 @@ public sealed class ImportMediaHandler(
 
         try
         {
-            var result = await FetchSocialLibSitesAsync(client, request, siteIds, selectedLists, saveDump,
+            var result = await FetchSocialLibSitesAsync(client, request, siteIds, selectedLists,
                 bearerToken, userId, jobId, ct);
             if (result.TryGetValue(out var payload))
                 jobs?.ReportProgress(jobId, "Импорт SocialLib", 100,
-                    $"Загрузка закладок SocialLib... Загружено {payload.Items.Count} тайтлов", JobStatus.Completed);
+                    $"Загрузка закладок SocialLib... Загружено {payload.Count} тайтлов", JobStatus.Completed);
             else
                 jobs?.ReportProgress(jobId, "Импорт SocialLib", 0, "Загрузка не выполнена", JobStatus.Failed);
             return result;
@@ -973,14 +953,14 @@ public sealed class ImportMediaHandler(
         }
     }
 
-    private async Task<Result<SocialLibFetchResult>> FetchSocialLibSitesAsync(
+    private async Task<Result<IReadOnlyList<ParsedMediaItemDto>>> FetchSocialLibSitesAsync(
         HttpClient client, MangaLibProfileRequest request, int[] siteIds, string[]? selectedLists,
-        bool saveDump, string? bearerToken, string userId, Guid jobId, CancellationToken ct)
+        string? bearerToken, string userId, Guid jobId, CancellationToken ct)
     {
-        var siteResults = new (List<ParsedMediaItemDto> Items, List<JsonElement> RawElements, bool HadAuthError)[siteIds.Length];
+        var siteResults = new (List<ParsedMediaItemDto> Items, bool HadAuthError)[siteIds.Length];
         for (var i = 0; i < siteResults.Length; i++)
         {
-            siteResults[i] = ([], [], false);
+            siteResults[i] = ([], false);
         }
         var loadedCount = 0;
 
@@ -995,7 +975,6 @@ public sealed class ImportMediaHandler(
             {
                 var siteId = siteIds[siteIndex];
                 var siteItems = new List<ParsedMediaItemDto>();
-                var siteRaw = new List<JsonElement>();
                 var siteAuthErrors = 0;
 
                 try
@@ -1080,7 +1059,6 @@ public sealed class ImportMediaHandler(
                                 folderCount++;
                             }
 
-                            TryCollectRawElements(json, siteRaw);
                             var currentTotal = Interlocked.Add(ref loadedCount, addedOnPage);
 
                             jobs?.ReportProgress(
@@ -1108,18 +1086,16 @@ public sealed class ImportMediaHandler(
                     Console.WriteLine($"[SocialLib] Ошибка при загрузке site_id={siteId}: {ex.GetType().Name}");
                 }
 
-                siteResults[siteIndex] = (siteItems, siteRaw, siteAuthErrors > 0 && siteItems.Count == 0);
+                siteResults[siteIndex] = (siteItems, siteAuthErrors > 0 && siteItems.Count == 0);
             });
 
         var allItems = new List<ParsedMediaItemDto>();
-        var rawElements = new List<JsonElement>();
         var totalSitesQueried = siteIds.Length;
         var authErrorCount = 0;
 
         foreach (var result in siteResults)
         {
             allItems.AddRange(result.Items);
-            rawElements.AddRange(result.RawElements);
             if (result.HadAuthError) authErrorCount++;
         }
 
@@ -1128,46 +1104,14 @@ public sealed class ImportMediaHandler(
         {
             if (totalSitesQueried > 0 && authErrorCount == totalSitesQueried)
             {
-                return Result<SocialLibFetchResult>.Failure(Error.Validation(
+                return Result<IReadOnlyList<ParsedMediaItemDto>>.Failure(Error.Validation(
                     "Соединение с SocialLib отклонено или профиль приватный. Подключите аккаунт либо загрузите файл с закладками."));
             }
 
-            return Result<SocialLibFetchResult>.Failure(Error.Validation($"У пользователя {userId} не найдено закладок на выбранных сайтах SocialLib."));
+            return Result<IReadOnlyList<ParsedMediaItemDto>>.Failure(Error.Validation($"У пользователя {userId} не найдено закладок на выбранных сайтах SocialLib."));
         }
 
-        string? dumpUrl = null;
-        string? dumpFileName = null;
-        if (saveDump)
-        {
-            try
-            {
-                var dataDir = appPaths?.DataDirectory ?? Path.Combine(AppPaths.GetAppDirectory(), "data");
-                var importsDir = Path.Combine(dataDir, "imports");
-                Directory.CreateDirectory(importsDir);
-                dumpFileName = $"tsundoku-sociallib-{DateTime.UtcNow:yyyyMMdd-HHmmss}.json";
-                var dumpPath = Path.Combine(importsDir, dumpFileName);
-
-                using (var stream = File.Create(dumpPath))
-                using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
-                {
-                    writer.WriteStartArray();
-                    foreach (var elem in rawElements)
-                    {
-                        elem.WriteTo(writer);
-                    }
-                    writer.WriteEndArray();
-                }
-
-                dumpUrl = $"/api/media/import/dump/{dumpFileName}";
-                Console.WriteLine($"[SocialLib] Сохранён полный дамп закладок: {dumpPath}");
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"[SocialLib] Ошибка при автосохранении дампа закладок: {ex.Message}");
-            }
-        }
-
-        return Result<SocialLibFetchResult>.Success(new SocialLibFetchResult(allItems, dumpUrl, dumpFileName));
+        return Result<IReadOnlyList<ParsedMediaItemDto>>.Success(allItems);
     }
 
     private async Task<string?> ResolveSocialLibBearerTokenAsync(string? requestToken, CancellationToken ct)
@@ -1261,50 +1205,6 @@ public sealed class ImportMediaHandler(
         }
 
         return (false, null, false, false);
-    }
-
-    private static void TryCollectRawElements(string json, List<JsonElement> target)
-    {
-        try
-        {
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-            if (root.ValueKind == JsonValueKind.Object)
-            {
-                foreach (var wrapper in new[] { "data", "items", "list", "entries" })
-                {
-                    if (root.TryGetProperty(wrapper, out var nested) && nested.ValueKind == JsonValueKind.Array)
-                    {
-                        root = nested;
-                        break;
-                    }
-                }
-            }
-
-            if (root.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var elem in root.EnumerateArray())
-                {
-                    if (elem.ValueKind != JsonValueKind.Object) continue;
-                    var hasMedia = elem.TryGetProperty("media", out var media) && media.ValueKind == JsonValueKind.Object;
-                    var hasTitleFields = elem.TryGetProperty("slug_url", out _)
-                        || elem.TryGetProperty("chap_count", out _)
-                        || elem.TryGetProperty("rus_name", out _)
-                        || elem.TryGetProperty("eng_name", out _)
-                        || elem.TryGetProperty("site_id", out _)
-                        || elem.TryGetProperty("target_id", out _)
-                        || elem.TryGetProperty("target_title_ru", out _);
-
-                    if (hasMedia || hasTitleFields)
-                    {
-                        target.Add(elem.Clone());
-                    }
-                }
-            }
-        }
-        catch
-        {
-        }
     }
 
     internal static string? ExtractSocialLibUserId(string? input)

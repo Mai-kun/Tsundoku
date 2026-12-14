@@ -65,6 +65,74 @@ public sealed class MediaJobAdmissionTests
     }
 
     [Fact]
+    public async Task CancelledJob_CannotReleaseAClaimAcquiredWhileCleanupWasPaused()
+    {
+        var connectionString = $"Data Source={Guid.NewGuid():N};Mode=Memory;Cache=Shared;Pooling=False";
+        await using var firstDb = new AppDbContext(connectionString);
+        await using var secondDb = new AppDbContext(connectionString);
+        await firstDb.EnsureSchemaAsync();
+        var item = new Movie { Title = "First", SyncStatus = SyncStatus.Syncing };
+        await firstDb.InsertMediaItemAsync(item);
+
+        var paused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var resume = new ManualResetEventSlim();
+        var jobs = new JobManager(releaseSync: (manager, ids) =>
+        {
+            Assert.Contains(item.Id, ids);
+            paused.TrySetResult();
+            Assert.True(resume.Wait(TimeSpan.FromSeconds(20)));
+            MediaSyncRecovery.Release(firstDb, manager, ids);
+        });
+        var first = jobs.EnqueueMedia(item.Id, item.Title, NeverRun, [item.Id]);
+        var cleanup = Task.Run(() => jobs.CancelJob(first));
+        Guid second;
+        try
+        {
+            await paused.Task.WaitAsync(TimeSpan.FromSeconds(20));
+            second = jobs.EnqueueMedia(item.Id, "Second", NeverRun, [item.Id], highPriority: true);
+            item.Title = "Second";
+            item.SyncStatus = SyncStatus.Syncing;
+            await secondDb.UpdateMediaItemAsync(item);
+        }
+        finally
+        {
+            resume.Set();
+            Assert.True(await cleanup);
+        }
+
+        var after = await secondDb.LoadMediaItemAsync(item.Id);
+        Assert.Equal("Second", after!.Title);
+        Assert.Equal(SyncStatus.Syncing, after.SyncStatus);
+        Assert.True(jobs.CancelJob(second));
+        Assert.Equal(SyncStatus.Ready, (await secondDb.LoadMediaItemAsync(item.Id))!.SyncStatus);
+        using var integrity = firstDb.Connection.CreateCommand();
+        integrity.CommandText = "PRAGMA integrity_check;";
+        Assert.Equal("ok", integrity.ExecuteScalar());
+    }
+
+    [Fact]
+    public async Task OverlappingBatches_LastOwnerCanReleaseBeforeEitherWorkerReturns()
+    {
+        await using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
+        var row = new Movie { Title = "Merged", SyncStatus = SyncStatus.Syncing, PendingMatchesJson = "[]" };
+        await db.InsertMediaItemAsync(row);
+        var jobs = new JobManager();
+        var first = jobs.EnqueueMedia(null, "First", NeverRun, [row.Id]);
+        var second = jobs.EnqueueMedia(null, "Second", NeverRun, [row.Id], highPriority: true);
+        var (_, firstToken) = (await jobs.TakeAsync(highPriority: false))!.Value;
+        var (_, secondToken) = (await jobs.TakeAsync(highPriority: true))!.Value;
+
+        MediaSyncRecovery.Release(db, jobs, [row.Id], firstToken, finalBatch: true);
+        Assert.Equal(SyncStatus.Syncing, (await db.LoadMediaItemAsync(row.Id))!.SyncStatus);
+        MediaSyncRecovery.Release(db, jobs, [row.Id], secondToken, finalBatch: true);
+        Assert.Equal(SyncStatus.NeedsReview, (await db.LoadMediaItemAsync(row.Id))!.SyncStatus);
+
+        await jobs.FinishAsync(first, null, null);
+        await jobs.FinishAsync(second, null, null);
+    }
+
+    [Fact]
     public async Task CancelledBatch_OnlyReleasesClaimsWithoutAnotherOwner()
     {
         await using var db = new AppDbContext("Data Source=:memory:");
@@ -75,7 +143,7 @@ public sealed class MediaJobAdmissionTests
         await db.InsertMediaItemAsync(a);
         await db.InsertMediaItemAsync(b);
         await db.InsertMediaItemAsync(c);
-        var jobs = new JobManager(releaseSync: ids => MediaSyncRecovery.Release(db, ids));
+        var jobs = new JobManager(releaseSync: (manager, ids) => MediaSyncRecovery.Release(db, manager, ids));
         var first = jobs.EnqueueMedia(null, "first", NeverRun, [a.Id, b.Id, c.Id]);
         var second = jobs.EnqueueMedia(b.Id, "second", NeverRun, [b.Id], highPriority: true);
         a.Title = "Updated after admission";

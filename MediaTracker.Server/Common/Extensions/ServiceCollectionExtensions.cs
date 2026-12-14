@@ -66,8 +66,8 @@ public static class ServiceCollectionExtensions
 
         // Singleton on both halves: the manager owns the queue the worker drains and the registry
         // both read, so a second instance would strand jobs in a channel nobody listens to.
-        services.AddSingleton(sp => new JobManager(releaseSync: ids =>
-            Features.Jobs.MediaSyncRecovery.Release(sp, ids)));
+        services.AddSingleton(sp => new JobManager(releaseSync: (manager, ids) =>
+            Features.Jobs.MediaSyncRecovery.Release(sp, ids, manager: manager)));
         services.AddSingleton<IJobManager>(services => services.GetRequiredService<JobManager>());
         services.AddHostedService<JobWorkerService>();
         services.AddHostedService<Features.Jobs.AutoRefreshWorker>();

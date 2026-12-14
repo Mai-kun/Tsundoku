@@ -340,24 +340,8 @@ internal static class PendingMatchEnrichment
             }
             catch (Exception ex)
             {
-                try
-                {
-                    if (providerMatches is not null)
-                    {
-                        await UpdatePendingStatusAsync(scopedDb, mediaId.ToString().ToUpperInvariant(),
-                            SyncStatus.Syncing, SyncStatus.NeedsReview, CancellationToken.None);
-                    }
-                    else if (current is not null)
-                    {
-                        current.SyncStatus = SyncStatus.Failed;
-                        current.MarkUpdated();
-                        await scopedDb.UpdateMediaItemAsync(current, CancellationToken.None);
-                    }
-                    MediaListCache.Invalidate();
-                }
-                catch
-                {
-                }
+                if (providerMatches is not null || current is not null)
+                    MediaSyncRecovery.Release(sp, [mediaId], token, providerMatches is null ? SyncStatus.Failed : null);
                 logger?.LogWarning(ex, "Enrichment for media {MediaId} failed", mediaId);
                 throw;
             }

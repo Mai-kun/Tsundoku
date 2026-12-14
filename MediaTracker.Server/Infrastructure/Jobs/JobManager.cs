@@ -8,7 +8,7 @@ namespace MediaTracker.Server.Infrastructure.Jobs;
 /// Never run a job body, cancellation callback or subscriber continuation under this lock.</summary>
 public sealed class JobManager(
     TimeProvider? timeProvider = null,
-    Action<IReadOnlyList<Guid>>? releaseSync = null) : IJobManager
+    Action<JobManager, IReadOnlyList<Guid>>? releaseSync = null) : IJobManager
 {
     private static readonly TimeSpan CompletedRetention = TimeSpan.FromSeconds(5);
     private const int SubscriberCapacity = 64;
@@ -40,6 +40,7 @@ public sealed class JobManager(
         public IReadOnlyList<Guid> SyncIds { get; } = syncIds;
         public CancellationTokenSource Source { get; } = new();
         public Task? Cancellation { get; set; }
+        public bool BatchReleased { get; set; }
     }
 
     public Guid Enqueue(
@@ -65,12 +66,17 @@ public sealed class JobManager(
 
     // Copy references to the remaining batches under the lock. Never walk potentially large
     // import lists or touch SQLite while blocking admission and progress.
-    internal IReadOnlyList<Guid> Unclaimed(IReadOnlyList<Guid> ids)
+    internal IReadOnlyList<Guid> Unclaimed(IReadOnlyList<Guid> ids, CancellationToken owner, bool finalBatch)
     {
         IReadOnlyList<Guid>[] claims;
         lock (_gate)
         {
-            claims = [.. _running.Values.Select(run => run.SyncIds),
+            // The worker token identifies a run even when cancelled. Retire a finished batch
+            // here so overlapping batches cannot both skip each other in their finally blocks.
+            if (finalBatch && _running.Values.FirstOrDefault(run => run.Source.Token == owner) is { } finished)
+                finished.BatchReleased = true;
+
+            claims = [.. _running.Values.Where(run => !run.BatchReleased && run.Source.Token != owner).Select(run => run.SyncIds),
                 .. _high.Pending.Select(j => j.SyncIds), .. _normal.Pending.Select(j => j.SyncIds)];
         }
         return claims.Length == 0 ? ids : [.. ids.Except(claims.SelectMany(batch => batch))];
@@ -160,7 +166,7 @@ public sealed class JobManager(
         }
 
         if (cancelled is null) return false;
-        if (cancelled.SyncIds.Count > 0) releaseSync?.Invoke(Unclaimed(cancelled.SyncIds));
+        if (cancelled.SyncIds.Count > 0) releaseSync?.Invoke(this, cancelled.SyncIds);
         return true;
     }
 
@@ -198,7 +204,7 @@ public sealed class JobManager(
                 Publish(active with { Status = JobStatus.Cancelled, CurrentStep = "Отменено" });
             foreach (var subscriber in _subscribers) subscriber.Changed.Writer.TryComplete();
         }
-        foreach (var ids in cancelled) releaseSync?.Invoke(Unclaimed(ids));
+        foreach (var ids in cancelled) releaseSync?.Invoke(this, ids);
     }
 
     internal void Checkpoint(Guid id, JobProgressDto progress)
@@ -243,7 +249,7 @@ public sealed class JobManager(
         using (run.Source)
         {
             if (run.SyncIds.Count > 0 && (failure is not null || run.Cancellation is not null))
-                releaseSync?.Invoke(Unclaimed(run.SyncIds));
+                releaseSync?.Invoke(this, run.SyncIds);
             if (run.Cancellation is not null) await run.Cancellation.ConfigureAwait(false);
         }
     }

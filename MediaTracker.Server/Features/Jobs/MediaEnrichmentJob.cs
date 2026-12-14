@@ -39,12 +39,11 @@ public static class MediaEnrichmentJob
         using var jobCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         jobCts.CancelAfter(JobTimeout);
 
-        AppDbContext? db = null;
         MediaItem? item = null;
 
         try
         {
-            db = services.GetRequiredService<AppDbContext>();
+            var db = services.GetRequiredService<AppDbContext>();
 
             // Loaded without the job token on purpose: a single-row lookup that always completes is what
             // lets the catch below mark the item even when the cancellation landed on this very call.
@@ -162,42 +161,15 @@ public static class MediaEnrichmentJob
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            if (db is not null && item is not null)
-            {
-                await MarkFailedAsync(db, item).ConfigureAwait(false);
-            }
+            if (item is not null) MediaSyncRecovery.Release(services, [item.Id], ct, SyncStatus.Failed);
             Report(progress, 0, "Отменено", JobStatus.Cancelled);
             throw;
         }
         catch (Exception ex)
         {
-            if (db is not null && item is not null)
-            {
-                await MarkFailedAsync(db, item).ConfigureAwait(false);
-            }
+            if (item is not null) MediaSyncRecovery.Release(services, [item.Id], ct, SyncStatus.Failed);
             Report(progress, 0, "Ошибка", JobStatus.Failed, ex.Message);
             throw;
-        }
-        finally
-        {
-            if (db is not null && item is not null && item.SyncStatus == SyncStatus.Syncing)
-            {
-                await MarkReadyIfStillSyncingAsync(db, item).ConfigureAwait(false);
-            }
-        }
-    }
-
-    private static async Task MarkReadyIfStillSyncingAsync(AppDbContext db, MediaItem item)
-    {
-        try
-        {
-            item.SyncStatus = SyncStatus.Ready;
-            item.MarkUpdated();
-            await db.UpdateMediaItemAsync(item, CancellationToken.None).ConfigureAwait(false);
-            MediaListCache.Invalidate();
-        }
-        catch
-        {
         }
     }
 
@@ -245,24 +217,6 @@ public static class MediaEnrichmentJob
                 : null,
             respectSafetyReserve: true).ConfigureAwait(false);
         return merged.SourceContributions is { Count: > 0 } ? merged : null;
-    }
-
-    /// <summary>
-    /// Best effort: the point is only to stop the card spinning forever, so a failure to record it
-    /// (a context already disposed on shutdown) must not mask the error that got us here.
-    /// </summary>
-    private static async Task MarkFailedAsync(AppDbContext db, MediaItem item)
-    {
-        try
-        {
-            item.SyncStatus = SyncStatus.Failed;
-            item.MarkUpdated();
-            await db.UpdateMediaItemAsync(item, CancellationToken.None).ConfigureAwait(false);
-            MediaListCache.Invalidate();
-        }
-        catch
-        {
-        }
     }
 
     /// <summary>

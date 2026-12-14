@@ -122,7 +122,9 @@ class JobsClientController extends Notifier<JobsState> {
   int _pendingRefreshedAt = 0;
   int _progressRefreshedAt = 0;
   int _pendingSequence = 0;
-  int _snapshotSequence = 0;
+  // One set per outstanding poll, in request order. SSE and local changes
+  // take precedence over snapshots already in flight for those jobs.
+  final _pendingSnapshots = <Set<String>>[];
   int _connectionGeneration = 0;
   final Set<void Function(JobProgress job)> _jobSettledListeners =
       <void Function(JobProgress)>{};
@@ -266,6 +268,7 @@ class JobsClientController extends Notifier<JobsState> {
   void disconnect() {
     _connected = false;
     _connectionGeneration++;
+    _pendingSnapshots.clear();
     _pendingSequence++;
     _pendingRefreshedAt = 0;
     _progressRefreshedAt = 0;
@@ -317,10 +320,8 @@ class JobsClientController extends Notifier<JobsState> {
   /// desynced active jobs.
   Future<void> syncJobs() async {
     final generation = _connectionGeneration;
-    final sequence = ++_snapshotSequence;
-    // A snapshot can race both SSE and another poll. Reconcile only the IDs
-    // whose local record has not changed since this request started.
-    final observed = {for (final job in state.jobs) job.jobId: job};
+    final changed = <String>{};
+    _pendingSnapshots.add(changed);
     try {
       final snapshot = await api.requestJson<List<JobProgress>>(
         '/api/jobs',
@@ -328,11 +329,12 @@ class JobsClientController extends Notifier<JobsState> {
             .map((e) => JobProgress.fromJson(e as Map<String, dynamic>))
             .toList(),
       );
-      if (!ref.mounted ||
-          generation != _connectionGeneration ||
-          sequence != _snapshotSequence) {
-        return;
-      }
+      if (!ref.mounted || generation != _connectionGeneration) return;
+      // Only a successful response supersedes earlier requests. Polls can
+      // take longer than the interval even when the queue is healthy.
+      final index = _pendingSnapshots.indexOf(changed);
+      if (index < 0) return;
+      _pendingSnapshots.removeRange(0, index);
       final serverJobMap = <String, JobProgress>{
         for (final j in snapshot) j.jobId: j,
       };
@@ -344,10 +346,10 @@ class JobsClientController extends Notifier<JobsState> {
       // or whose progress/step changed.
       for (final serverJob in snapshot) {
         final localJob = localJobMap[serverJob.jobId];
-        if (!identical(localJob, observed[serverJob.jobId])) continue;
+        if (changed.contains(serverJob.jobId)) continue;
         if (localJob == null) {
           if (isActiveJob(serverJob)) {
-            applyJson(jsonEncode(serverJob.toJson()));
+            _applyJob(serverJob);
           }
         } else if (serverJob.status != localJob.status ||
             serverJob.progressPercent != localJob.progressPercent ||
@@ -355,7 +357,7 @@ class JobsClientController extends Notifier<JobsState> {
             serverJob.kind != localJob.kind ||
             serverJob.completedItems != localJob.completedItems ||
             serverJob.totalItems != localJob.totalItems) {
-          applyJson(jsonEncode(serverJob.toJson()));
+          _applyJob(serverJob);
         } else if (isActiveJob(localJob)) {
           // A queue can be healthy without a percentage change for minutes.
           _armSafetyTimer(localJob);
@@ -363,14 +365,13 @@ class JobsClientController extends Notifier<JobsState> {
       }
 
       for (final localJob in List<JobProgress>.from(state.jobs)) {
-        if (!isActiveJob(localJob) ||
-            !identical(localJob, observed[localJob.jobId])) {
+        if (!isActiveJob(localJob) || changed.contains(localJob.jobId)) {
           continue;
         }
         if (!serverJobMap.containsKey(localJob.jobId)) {
           // Job is no longer on server (already finished/forgotten).
-          applyJson(
-            jsonEncode({
+          _applyJob(
+            JobProgress.fromJson({
               ...localJob.toJson(),
               'status': 'Completed',
               'progressPercent': 100,
@@ -385,6 +386,8 @@ class JobsClientController extends Notifier<JobsState> {
       }
     } catch (_) {
       // Ignore a polling error so the next refresh can retry.
+    } finally {
+      _pendingSnapshots.remove(changed);
     }
   }
 
@@ -397,14 +400,13 @@ class JobsClientController extends Notifier<JobsState> {
     unawaited(refreshPendingMatches());
 
     _pollWhileActiveTimer?.cancel();
-    final generation = _connectionGeneration;
-    _pollWhileActiveTimer = Timer.periodic(activePollInterval, (_) async {
+    _pollWhileActiveTimer = Timer.periodic(activePollInterval, (timer) async {
       await syncJobs();
-      if (!ref.mounted || generation != _connectionGeneration) return;
+      if (!timer.isActive) return;
       await refreshPendingMatches();
-      if (!ref.mounted || generation != _connectionGeneration) return;
+      if (!timer.isActive) return;
       if (activeCount == 0) {
-        _pollWhileActiveTimer?.cancel();
+        timer.cancel();
         _pollWhileActiveTimer = null;
         _finalCheckTimer?.cancel();
         _finalCheckTimer = Timer(const Duration(seconds: 1), () {
@@ -609,6 +611,16 @@ class JobsClientController extends Notifier<JobsState> {
       return;
     }
 
+    _applyJob(job, fromEvent: true);
+  }
+
+  void _protectFromSnapshots(String id) {
+    for (final changed in _pendingSnapshots) {
+      changed.add(id);
+    }
+  }
+
+  void _applyJob(JobProgress job, {bool fromEvent = false}) {
     final wasActiveCount = state.jobs.where(isActiveJob).length;
     final index = state.jobs.indexWhere((entry) => entry.jobId == job.jobId);
     final previous = index == -1 ? null : state.jobs[index];
@@ -620,6 +632,7 @@ class JobsClientController extends Notifier<JobsState> {
         return;
       }
     }
+    if (fromEvent) _protectFromSnapshots(job.jobId);
     List<JobProgress> jobs;
     if (index == -1) {
       jobs = [...state.jobs, job];
@@ -695,6 +708,7 @@ class JobsClientController extends Notifier<JobsState> {
     _evictionTimers[job.jobId]?.cancel();
     _evictionTimers[job.jobId] = Timer(completedTtl, () {
       _evictionTimers.remove(job.jobId);
+      _protectFromSnapshots(job.jobId);
       final prevActive = state.jobs.where(isActiveJob).length;
       final remaining = state.jobs
           .where((entry) => entry.jobId != job.jobId)

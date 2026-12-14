@@ -779,6 +779,188 @@ void main() {
     expect(container.read(jobsClientProvider).jobs, isEmpty);
   });
 
+  List<Completer<ResponseBody>> blockSnapshots() {
+    final requests = <Completer<ResponseBody>>[];
+    api.dio.httpClientAdapter = StubAdapter((options) {
+      if (options.path == '/api/franchises/suggestions') {
+        return jsonBody({'suggestions': []});
+      }
+      if (options.path != '/api/jobs') return jsonBody([]);
+      final gate = Completer<ResponseBody>();
+      requests.add(gate);
+      return gate.future;
+    });
+    return requests;
+  }
+
+  test('sustained overlapping successful polls keep a quiet job alive', () {
+    fakeAsync((clock) {
+      final requests = blockSnapshots();
+      final running = job('slow');
+      client.applyJson(jsonEncode(running.toJson()));
+      client.startActivePolling();
+      // Each request succeeds in three seconds. The next one has already
+      // started by the time we release its predecessor.
+      clock.elapse(const Duration(seconds: 3));
+      for (var i = 0; i < 35; i++) {
+        expect(requests, hasLength(i + 2));
+        requests[i].complete(jsonBody([running.toJson()]));
+        clock.elapse(Duration.zero);
+        if (i < 34) clock.elapse(activePollInterval);
+      }
+      requests.last.complete(jsonBody([running.toJson()]));
+      clock.elapse(Duration.zero);
+
+      expect(clock.elapsed, greaterThan(activeJobTimeout));
+      expect(
+        container.read(jobsClientProvider).jobs.single.status,
+        JobStatus.running,
+        reason: 'All ${requests.length} snapshots succeeded during quiet SSE',
+      );
+      client.disconnect();
+    });
+  });
+
+  test('ordered overlapping polls can advance then settle the same job', () {
+    fakeAsync((clock) {
+      final requests = blockSnapshots();
+      client.applyJson(jsonEncode(job('a').toJson()));
+      unawaited(client.syncJobs());
+      unawaited(client.syncJobs());
+      clock.elapse(Duration.zero);
+
+      requests.first.complete(jsonBody([job('a', progress: 50).toJson()]));
+      clock.elapse(Duration.zero);
+      expect(client.activeJobs.single.progressPercent, 50);
+
+      requests.last.complete(
+        jsonBody([job('a', status: 'Completed').toJson()]),
+      );
+      clock.elapse(Duration.zero);
+      expect(
+        container.read(jobsClientProvider).jobs.single.status,
+        JobStatus.completed,
+      );
+    });
+  });
+
+  test('a failed poll does not supersede a success or prevent retry', () {
+    fakeAsync((clock) {
+      final requests = blockSnapshots();
+      unawaited(client.syncJobs());
+      unawaited(client.syncJobs());
+      clock.elapse(Duration.zero);
+      requests.last.complete(jsonBody(null, 500));
+      clock.elapse(Duration.zero);
+      requests.first.complete(jsonBody([job('a').toJson()]));
+      clock.elapse(Duration.zero);
+      expect(client.activeJobs.single.jobId, 'a');
+
+      unawaited(client.syncJobs());
+      clock.elapse(Duration.zero);
+      requests.last.complete(jsonBody([job('a', progress: 75).toJson()]));
+      clock.elapse(Duration.zero);
+      expect(client.activeJobs.single.progressPercent, 75);
+    });
+  });
+
+  test('a previous profile cannot publish jobs after reset', () {
+    fakeAsync((clock) {
+      final requests = blockSnapshots();
+      unawaited(client.syncJobs());
+      clock.elapse(Duration.zero);
+      client.reset();
+      unawaited(client.syncJobs());
+      clock.elapse(Duration.zero);
+
+      requests.first.complete(jsonBody([job('old').toJson()]));
+      clock.elapse(Duration.zero);
+      expect(client.activeJobs, isEmpty);
+      requests.last.complete(jsonBody([job('new').toJson()]));
+      clock.elapse(Duration.zero);
+      expect(client.activeJobs.single.jobId, 'new');
+    });
+  });
+
+  test('a rejected queued SSE event cannot hide a valid poll', () {
+    fakeAsync((clock) {
+      final requests = blockSnapshots();
+      client.applyJson(jsonEncode(job('a').toJson()));
+      unawaited(client.syncJobs());
+      clock.elapse(Duration.zero);
+      client.applyJson(jsonEncode(job('a', status: 'Queued').toJson()));
+      requests.single.complete(jsonBody([job('a', progress: 80).toJson()]));
+      clock.elapse(Duration.zero);
+      expect(client.activeJobs.single.progressPercent, 80);
+    });
+  });
+
+  test('polling cannot revive an SSE job after terminal eviction', () {
+    fakeAsync((clock) {
+      final requests = blockSnapshots();
+      unawaited(client.syncJobs());
+      clock.elapse(Duration.zero);
+      client.applyJson(jsonEncode(job('a').toJson()));
+      client.applyJson(jsonEncode(job('a', status: 'Cancelled').toJson()));
+      unawaited(client.syncJobs());
+      clock.elapse(completedTtl);
+      expect(requests, hasLength(2));
+      expect(container.read(jobsClientProvider).jobs, isEmpty);
+
+      for (final request in requests) {
+        request.complete(jsonBody([job('a').toJson()]));
+        clock.elapse(Duration.zero);
+        expect(container.read(jobsClientProvider).jobs, isEmpty);
+      }
+    });
+  });
+
+  test('a cancelled timer cannot stop a replacement polling cycle', () {
+    fakeAsync((clock) {
+      final requests = blockSnapshots();
+      client.startActivePolling();
+      clock.elapse(activePollInterval);
+      client.startActivePolling();
+      clock.elapse(Duration.zero);
+
+      // The old timer had already started a request before cancellation.
+      requests[1].complete(jsonBody([]));
+      clock.elapse(const Duration(seconds: 1));
+      expect(requests, hasLength(3), reason: 'No old final check');
+      requests[2].complete(jsonBody([job('new').toJson()]));
+      clock.elapse(const Duration(seconds: 1));
+      expect(requests, hasLength(4), reason: 'New timer is still active');
+
+      client.disconnect();
+      requests.first.complete(jsonBody([]));
+      requests.last.complete(jsonBody([]));
+      clock.elapse(syncInterval);
+      expect(client.activeJobs.single.jobId, 'new');
+      expect(requests, hasLength(4));
+    });
+  });
+
+  test('active polling ends after the terminal snapshot and final check', () {
+    fakeAsync((clock) {
+      final requests = blockSnapshots();
+      client.applyJson(jsonEncode(job('a').toJson()));
+      client.startActivePolling();
+      clock.elapse(activePollInterval);
+      expect(requests, hasLength(2));
+      requests.last.complete(
+        jsonBody([job('a', status: 'Cancelled').toJson()]),
+      );
+      clock.elapse(const Duration(seconds: 1));
+      expect(requests, hasLength(3));
+      requests.last.complete(jsonBody([]));
+      clock.elapse(completedTtl);
+      requests.first.complete(jsonBody([job('a').toJson()]));
+      clock.elapse(syncInterval);
+      expect(container.read(jobsClientProvider).jobs, isEmpty);
+      expect(requests, hasLength(3));
+    });
+  });
+
   test(
     'successful polls of unchanged queued work refresh the safety timeout',
     () {

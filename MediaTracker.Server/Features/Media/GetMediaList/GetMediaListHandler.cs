@@ -111,8 +111,7 @@ public sealed class GetMediaListHandler(
         if (cache is not null && cache.TryGetValue(key, out (IReadOnlyList<MediaListDto>, int)? cached))
             return cached;
 
-        var resolved = ResolveSubcategory(query);
-        var page = await db.LoadCardPageAsync(query, resolved.Type, resolved.Include, resolved.Exclude, ct);
+        var page = await ReadCardPageAsync(query, version, ct);
         if (page is null)
         {
             // No confirmed franchises. Keep the ordinary SQL paging and sorting semantics.
@@ -136,6 +135,45 @@ public sealed class GetMediaListHandler(
         (IReadOnlyList<MediaListDto>, int) result = (items, page.Total);
         cache?.Set(key, result, TimeSpan.FromMinutes(10));
         return result;
+    }
+
+    private async Task<AppDbContext.CardPage?> ReadCardPageAsync(
+        GetMediaListQuery query, int version, CancellationToken ct)
+    {
+        var connection = await db.OpenConnectionAsync(ct);
+        // Keep key selection, count and member/season hydration on the same WAL snapshot.
+        using var transaction = connection.BeginTransaction(deferred: true);
+        if (!await AppDbContext.HasConfirmedFranchisesAsync(connection, transaction, ct)) return null;
+
+        var limit = query.Limit is > 0 ? Math.Min(query.Limit.Value, 2000) : 500;
+        var offset = Math.Max(0, query.Offset ?? 0);
+        // The client indexes the library in aligned 500-card pages. Avoid sorting it again
+        // for every page. Bound lookahead to 16 pages of IDs, never rows, seasons or DTOs.
+        var indexPass = cache is not null && query.IncludeSearchFields && query.Limit == 500 && offset % limit == 0;
+        var size = indexPass ? 16 * limit : limit;
+        var start = indexPass ? offset / size * size : offset;
+        var key = (version, query with { Offset = start, Limit = size }, "order");
+        if (indexPass && version == MediaListCache.Version &&
+            cache!.TryGetValue(key, out AppDbContext.CardWindow? window) && window is not null)
+        {
+            var cached = await AppDbContext.HydrateCardsAsync(connection, transaction, query, window, offset - start, limit, ct);
+            // A write can commit just before its cache invalidation. If a key has ceased to
+            // exist, rebuild the window on this read snapshot instead of returning a short page.
+            var expected = cached.Keys.Select(card => (Guid.Parse(card.Id), card.IsGroup)).ToHashSet();
+            if (expected.SetEquals(cached.Items.Select(item => (item.FranchiseId ?? item.Id, item.FranchiseId.HasValue))))
+            {
+                transaction.Commit();
+                return cached;
+            }
+        }
+
+        var resolved = ResolveSubcategory(query);
+        var order = await AppDbContext.SelectCardKeysAsync(
+            connection, transaction, query, size, start, resolved.Type, resolved.Include, resolved.Exclude, ct);
+        var page = await AppDbContext.HydrateCardsAsync(connection, transaction, query, order, offset - start, limit, ct);
+        transaction.Commit();
+        if (indexPass) cache!.Set(key, order, TimeSpan.FromMinutes(10));
+        return page;
     }
 
     private static MediaListDto ToListResult(MediaItem item, IReadOnlyList<string> blurredSources, string? search, bool includeSearchFields)

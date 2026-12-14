@@ -204,6 +204,52 @@ public sealed class LogicalCardPagingTests
     }
 
     [Fact]
+    public async Task SearchIndexWindowsHydrateOnlyTheRequestedPageAndRespectInvalidation()
+    {
+        using var db = MediaFixtures.CreateDatabase("Data Source=:memory:");
+        var group = Guid.NewGuid();
+        await db.CreateFranchiseAsync(new Franchise { Id = group, Name = "First", IsUserConfirmed = true });
+        await db.SeedMediaAsync(
+            new Book { Title = "A", Author = "", CreatedAt = Day(0), FranchiseId = group },
+            new Book { Title = "B", Author = "", CreatedAt = Day(3), FranchiseId = group });
+        var movies = Enumerable.Range(1, 1002)
+            .Select(i => new Movie { Title = $"Film {i}", CreatedAt = Day(i) }).ToArray();
+        await db.SeedMediaAsync(movies);
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var query = new GetMediaListQuery(Limit: 500, SortOrder: "asc", IncludeSearchFields: true);
+        var handler = new GetMediaListHandler(db, cache);
+        await db.ExecuteFixtureSqlAsync("UPDATE MediaItems SET ReleaseDate = 'unreadable' WHERE Title = 'Film 700'");
+        var (first, count) = await handler.HandleWithCountAsync(query, default);
+        Assert.Equal(1003, count);
+        Assert.Equal(500, first.Count);
+        Assert.Equal(group, first[0].Id);
+        Assert.Equal(movies[498].Id, first[^1].Id);
+        var next = new GetMediaListHandler(db, cache);
+        var (last, lastCount) = await next.HandleWithCountAsync(query with { Offset = 1000 }, default);
+        Assert.Equal(count, lastCount);
+        Assert.Equal(movies.Skip(999).Select(m => m.Id), last.Select(item => item.Id));
+
+        // Simulate a reader arriving after a delete has committed but before cache invalidation.
+        await db.DeleteMediaItemAsync(movies[699].Id);
+        var middle = await next.HandleWithCountAsync(query with { Offset = 500 }, default);
+        Assert.Equal(1002, middle.TotalCount);
+        Assert.Equal(500, middle.Items.Count);
+        Assert.Equal(movies[499].Id, middle.Items[0].Id);
+        Assert.Equal(movies[999].Id, middle.Items[^1].Id);
+
+        await db.InsertMediaItemAsync(new Movie { Title = "New first", CreatedAt = Day(-1) });
+        MediaListCache.Invalidate();
+        var refreshed = await handler.HandleWithCountAsync(query with { Offset = 500 }, default);
+        Assert.Equal(1003, refreshed.TotalCount);
+        Assert.Equal(movies[498].Id, refreshed.Items[0].Id);
+        var arbitrary = await handler.HandleWithCountAsync(query with { Offset = 501 }, default);
+        Assert.Equal(movies[499].Id, arbitrary.Items[0].Id);
+        var beyond = await handler.HandleWithCountAsync(query with { Offset = 8000 }, default);
+        Assert.Empty(beyond.Items);
+        Assert.Equal(1003, beyond.TotalCount);
+    }
+
+    [Fact]
     public async Task InvalidationRefreshesPageAndTotalAfterLibraryChanges()
     {
         using var db = MediaFixtures.CreateDatabase("Data Source=:memory:");

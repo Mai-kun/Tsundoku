@@ -35,23 +35,12 @@ public sealed partial class AppDbContext
     internal sealed record CardPage(
         IReadOnlyList<CardKey> Keys, int Total, List<MediaItem> Items, Dictionary<string, Franchise> Franchises);
 
-    internal async Task<CardPage?> LoadCardPageAsync(
-        GetMediaListQuery query, string? type, PromotedSubcategory? include, IReadOnlyList<PromotedSubcategory>? exclude,
-        CancellationToken ct)
-    {
-        var connection = await OpenConnectionAsync(ct);
-        // Keep key selection, count and member/season hydration on the same WAL snapshot.
-        using var transaction = connection.BeginTransaction(deferred: true);
-        if (!await HasConfirmedFranchisesAsync(connection, transaction, ct)) return null;
-        var (keys, total) = await SelectCardKeysAsync(connection, transaction, query, type, include, exclude, ct);
-        var page = await HydrateCardsAsync(connection, transaction, query, keys, total, ct);
-        transaction.Commit();
-        return page;
-    }
+    internal sealed record CardWindow(List<CardKey> Keys, int Total);
 
-    private static async Task<(List<CardKey> Keys, int Total)> SelectCardKeysAsync(
+    internal static async Task<CardWindow> SelectCardKeysAsync(
         SqliteConnection connection, SqliteTransaction transaction, GetMediaListQuery query,
-        string? type, PromotedSubcategory? include, IReadOnlyList<PromotedSubcategory>? exclude, CancellationToken ct)
+        int limit, int offset, string? type, PromotedSubcategory? include,
+        IReadOnlyList<PromotedSubcategory>? exclude, CancellationToken ct)
     {
         // Use the reader's invariant DateTime interpretation for mixed SQLite and round-trip date strings.
         connection.CreateFunction("media_ticks", (string? value) =>
@@ -94,8 +83,6 @@ public sealed partial class AppDbContext
                 HAVING 1 = 1{selected}{groupStatus}
             )
             """;
-        var limit = query.Limit is > 0 ? Math.Min(query.Limit.Value, 2000) : 500;
-        var offset = Math.Max(0, query.Offset ?? 0);
         command.Parameters.AddWithValue("@limit", limit);
         command.Parameters.AddWithValue("@offset", offset);
         command.CommandText = $"""
@@ -119,7 +106,7 @@ public sealed partial class AppDbContext
             command.CommandText = $"{cards} SELECT COUNT(*) FROM cards";
             total = Convert.ToInt32(await command.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture);
         }
-        return (keys, total);
+        return new(keys, total);
     }
 
     private static (string Single, string Group, string Order) CardSort(GetMediaListQuery query)
@@ -185,10 +172,11 @@ public sealed partial class AppDbContext
         END, 0))
         """;
 
-    private static async Task<CardPage> HydrateCardsAsync(
+    internal static async Task<CardPage> HydrateCardsAsync(
         SqliteConnection connection, SqliteTransaction transaction, GetMediaListQuery query,
-        List<CardKey> keys, int total, CancellationToken ct)
+        CardWindow window, int skip, int limit, CancellationToken ct)
     {
+        var keys = window.Keys.Skip(skip).Take(limit).ToList();
         var franchises = new Dictionary<string, Franchise>(StringComparer.Ordinal);
         var rows = new List<MediaItemRow>(keys.Count);
         var titles = query.IncludeSearchFields || !string.IsNullOrWhiteSpace(query.Search);
@@ -246,7 +234,7 @@ public sealed partial class AppDbContext
             var franchise = row.FranchiseId is null ? null : franchises.GetValueOrDefault(row.FranchiseId);
             items.Add(ToLibraryEntity(row, franchise, seasons.GetValueOrDefault(row.Id)));
         }
-        return new(keys, total, items, franchises);
+        return new(keys, window.Total, items, franchises);
     }
 
     private static string BindIds(SqliteCommand command, IEnumerable<string> ids)

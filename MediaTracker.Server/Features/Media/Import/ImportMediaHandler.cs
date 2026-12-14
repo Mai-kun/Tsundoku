@@ -1427,12 +1427,17 @@ public sealed class ImportMediaHandler(
         await db.OpenConnectionAsync(ct);
         ImportPlan plan;
         CustomList? list;
+        List<Guid> importedIds, mergedIds;
+        using var handoff = new JobManager.SyncHandoff(jobs);
         for (var attempt = 0; ; attempt++)
         {
             ct.ThrowIfCancellationRequested();
             var version = await DataVersionAsync(null, ct);
             plan = Reconcile(await db.LoadAllMediaItemsAsync(ct), parsed, skipDuplicates, createCustomLists,
                 customFolderStatus, customFolderConfigs, totalPreviewCount, preSkippedItems, ct);
+            importedIds = plan.NewToEnrich.Select(item => item.Id).ToList();
+            mergedIds = plan.MergedToEnrich.Select(item => item.Id).ToList();
+            IReadOnlyList<Guid> syncIds = [.. importedIds, .. mergedIds];
             if (BeforeImportWrite is not null) await BeforeImportWrite();
             using var transaction = await db.BeginWriteTransactionAsync(ct);
             if (version != await DataVersionAsync(transaction, ct))
@@ -1442,27 +1447,28 @@ public sealed class ImportMediaHandler(
             }
             list = await PersistAsync(plan, targetListId, newListName, steamAchievements?.SteamId64, transaction, ct);
             ct.ThrowIfCancellationRequested();
+            // Transfer protection from the SQLite writer to the queue before commit.
+            // On failure the transaction is disposed before the handoff.
+            handoff.Prepare(syncIds);
             transaction.Commit();
             break;
         }
 
-        var (toAdd, healedMatches, _, importedToEnrich, mergedIdsToEnrich, result) = plan;
+        var (toAdd, healedMatches, _, _, _, result) = plan;
         if (toAdd.Concat(healedMatches).Any(item => item is VideoGame { SteamLastPlayedAt: not null }))
         {
             MediaListCache.Invalidate();
         }
 
-        var totalEnrichCount = importedToEnrich.Count + mergedIdsToEnrich.Count;
+        var totalEnrichCount = handoff.Ids.Count;
         if (totalEnrichCount > 0)
         {
-            var importedIds = importedToEnrich.Select(item => item.Id).ToList();
-            var mergedIds = mergedIdsToEnrich.Select(item => item.Id).ToList();
             jobs!.TryEnqueueEnrichment(
                 db, null,
                 $"Обогащение импорта ({totalEnrichCount} тайтлов)",
                 (sp, token, progress) => BatchImportEnrichmentJob.RunAsync(
                     sp, importedIds, token, progress, mergedIds, steamAchievements: steamAchievements),
-                syncIds: [.. importedIds, .. mergedIds]);
+                syncIds: handoff.Ids);
         }
 
         if (grouping is not null)

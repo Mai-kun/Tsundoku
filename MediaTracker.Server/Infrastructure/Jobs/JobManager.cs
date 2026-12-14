@@ -22,6 +22,7 @@ public sealed class JobManager(
     private readonly Lane _normal = new();
     private readonly Dictionary<Guid, JobProgressDto> _jobs = [];
     private readonly Dictionary<Guid, Run> _running = [];
+    private readonly HashSet<IReadOnlyList<Guid>> _preparing = new(ReferenceEqualityComparer.Instance);
     private readonly Queue<(Guid Id, long Timestamp)> _finished = new();
     private readonly HashSet<Subscription> _subscribers = [];
     private bool _stopping;
@@ -64,6 +65,38 @@ public sealed class JobManager(
             SyncIds = syncIds,
         }, highPriority, initialStep);
 
+    // Optional enrichment persists Syncing before admission. The immutable ID list is
+    // also the handoff token. Concurrent requests for the same rows have distinct lists.
+    internal sealed class SyncHandoff(IJobManager? jobs) : IDisposable
+    {
+        public IReadOnlyList<Guid> Ids { get; private set; } = [];
+
+        public SyncHandoff(IJobManager? jobs, IReadOnlyList<Guid> ids) : this(jobs) => Prepare(ids);
+
+        public void Prepare(IReadOnlyList<Guid> ids)
+        {
+            if (Ids.Count != 0) throw new InvalidOperationException("Synchronization already prepared.");
+            if (jobs is JobManager manager && ids.Count > 0)
+            {
+                lock (manager._gate) manager._preparing.Add(ids);
+            }
+            Ids = ids;
+        }
+
+        public void Dispose() => (jobs as JobManager)?.Abandon(Ids);
+    }
+
+    private void Abandon(IReadOnlyList<Guid> ids)
+    {
+        // A failed request may have prevented an older cancellation from releasing
+        // its rows, or persisted only part of a batch.
+        lock (_gate)
+        {
+            if (!_preparing.Remove(ids)) return;
+        }
+        releaseSync?.Invoke(this, ids);
+    }
+
     // Copy references to the remaining batches under the lock. Never walk potentially large
     // import lists or touch SQLite while blocking admission and progress.
     internal IReadOnlyList<Guid> Unclaimed(IReadOnlyList<Guid> ids, CancellationToken owner, bool finalBatch)
@@ -76,8 +109,13 @@ public sealed class JobManager(
             if (finalBatch && _running.Values.FirstOrDefault(run => run.Source.Token == owner) is { } finished)
                 finished.BatchReleased = true;
 
-            claims = [.. _running.Values.Where(run => !run.BatchReleased && run.Source.Token != owner).Select(run => run.SyncIds),
-                .. _high.Pending.Select(j => j.SyncIds), .. _normal.Pending.Select(j => j.SyncIds)];
+            claims =
+            [
+                .. _preparing,
+                .. _running.Values.Where(run => !run.BatchReleased && run.Source.Token != owner).Select(run => run.SyncIds),
+                .. _high.Pending.Select(j => j.SyncIds),
+                .. _normal.Pending.Select(j => j.SyncIds),
+            ];
         }
         return claims.Length == 0 ? ids : [.. ids.Except(claims.SelectMany(batch => batch))];
     }
@@ -104,6 +142,8 @@ public sealed class JobManager(
         lock (_gate)
         {
             var lane = highPriority ? _high : _normal;
+            // Transfer to the queue under the same lock, or withdraw before rejection cleanup.
+            if (job.SyncIds.Count > 0) _preparing.Remove(job.SyncIds);
             if (_stopping || lane.Pending.Count >= QueueCapacity) throw new JobQueueFullException();
             lane.Pending.AddLast(job);
             Publish(new JobProgressDto(job.JobId, job.MediaId, job.Title, 0,

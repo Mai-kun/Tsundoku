@@ -252,6 +252,7 @@ public sealed class ResolveMatchHandler(
         item.SyncStatus = SyncStatus.Syncing;
         item.PendingMatchesJson = null;
         item.MarkUpdated();
+        using var handoff = new JobManager.SyncHandoff(jobs, [item.Id]);
         await db.UpdateMediaItemAsync(item, ct);
         MediaListCache.Invalidate();
 
@@ -265,7 +266,7 @@ public sealed class ResolveMatchHandler(
                 request.Type,
                 request.Title,
                 logger),
-            highPriority: true) == false)
+            highPriority: true, syncIds: handoff.Ids) == false)
         {
             item.SyncStatus = SyncStatus.Ready;
         }
@@ -533,6 +534,7 @@ public sealed class ResolveAllByPriorityHandler(
             else
             {
                 // Claim the row while leaving its binding and candidates available for recovery.
+                using var handoff = new JobManager.SyncHandoff(jobs, [item.Id]);
                 var claimed = await PendingMatchEnrichment.UpdatePendingStatusAsync(
                     db, rowId, SyncStatus.NeedsReview, SyncStatus.Syncing, ct);
                 if (claimed == 0) continue;
@@ -540,7 +542,8 @@ public sealed class ResolveAllByPriorityHandler(
                     item.Id,
                     item.Title,
                     PendingMatchEnrichment.CreateWork(
-                        item.Id, top.ExternalId, top.ExternalSource!, type, top.Title, null, verdict.Candidates))) break;
+                        item.Id, top.ExternalId, top.ExternalSource!, type, top.Title, null, verdict.Candidates),
+                    syncIds: handoff.Ids)) break;
             }
 
             libraryIndex.RegisterProviderMatches(item, verdict.Candidates);
@@ -581,6 +584,7 @@ public sealed class DismissMatchHandler(AppDbContext db, IJobManager? jobs = nul
             mediaItem.PendingMatchesJson = null;
             mediaItem.SyncStatus = SyncStatus.Syncing;
             mediaItem.MarkUpdated();
+            using var handoff = new JobManager.SyncHandoff(jobs, [mediaItem.Id]);
             await db.UpdateMediaItemAsync(mediaItem, ct);
             MediaListCache.Invalidate();
 
@@ -594,7 +598,7 @@ public sealed class DismissMatchHandler(AppDbContext db, IJobManager? jobs = nul
                     token,
                     progress,
                     skipCollisionCheck: true),
-                highPriority: true);
+                highPriority: true, syncIds: handoff.Ids);
             return true;
         }
 
@@ -682,6 +686,7 @@ public sealed class MergeDuplicateHandler(
         {
             existing.SyncStatus = SyncStatus.Syncing;
             existing.MarkUpdated();
+            using var handoff = new JobManager.SyncHandoff(jobs, [existing.Id]);
             await db.UpdateMediaItemAsync(existing, ct);
             MediaListCache.Invalidate();
 
@@ -696,7 +701,7 @@ public sealed class MergeDuplicateHandler(
                     progress,
                     mergedIds: [existingId],
                     skipCollisionCheck: true),
-                highPriority: true))
+                highPriority: true, syncIds: handoff.Ids))
             {
                 existing.SyncStatus = SyncStatus.Ready;
             }
@@ -878,17 +883,18 @@ public sealed class DismissAllMatchesHandler(AppDbContext db, IJobManager? jobs 
             pending.Add(AppDbContext.ReadMediaItemRow(reader).ToEntity());
         }
 
-        var idsToEnrich = new List<Guid>();
+        bool NeedsEnrichment(MediaItem item) =>
+            jobs is not null && item.PendingMatchesJson?.TrimStart().StartsWith('{') is true;
+        using var handoff = new JobManager.SyncHandoff(jobs, [.. pending.Where(NeedsEnrichment).Select(item => item.Id)]);
+        var idsToEnrich = handoff.Ids;
         foreach (var item in pending)
         {
-            var wasDuplicateConflict = item.PendingMatchesJson?.TrimStart().StartsWith('{') is true;
-            if (wasDuplicateConflict && jobs is not null)
+            if (NeedsEnrichment(item))
             {
                 item.PendingMatchesJson = null;
                 item.SyncStatus = SyncStatus.Syncing;
                 item.MarkUpdated();
                 await db.UpdateMediaItemAsync(item, ct);
-                idsToEnrich.Add(item.Id);
             }
             else
             {

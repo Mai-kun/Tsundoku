@@ -281,7 +281,8 @@ try
     builder.Services.AddSingleton(appPaths);
     builder.Services.AddSingleton(fileLockGuard);
     builder.Services.AddSingleton<UpdateProgressTracker>();
-    builder.Services.AddScoped<IUpdateService, UpdateService>();
+    builder.Services.AddScoped<UpdateService>();
+    builder.Services.AddScoped<IUpdateService>(sp => sp.GetRequiredService<UpdateService>());
 
     var connectionString = isContainer
         ? builder.Configuration.GetConnectionString("DefaultConnection")

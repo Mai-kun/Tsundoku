@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart' show CancelToken;
+import 'package:flutter/foundation.dart' show protected;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/api.dart';
@@ -7,33 +9,55 @@ import '../api/server_session.dart';
 import '../types/models.dart';
 
 typedef OmniLibraryMatch = ({MediaItem item, String? alternateTitle});
-typedef OmniLibraryState = ({OmniLibraryIndex? snapshot, bool isCurrent});
+typedef OmniLibraryState = ({
+  OmniLibraryIndex? snapshot,
+  bool isCurrent,
+  List<MediaItem>? preview,
+});
 
 final omniLibraryProvider = NotifierProvider<OmniLibrary, OmniLibraryState>(
   OmniLibrary.new,
 );
 
+/// One pass belongs to a single library revision. Only a retry can continue
+/// from its last successful offset. Home and search share the same future.
+class _LibraryPass {
+  _LibraryPass(this.serverRevision);
+
+  final int serverRevision;
+  final token = CancelToken();
+  final pending = <String, MediaItem>{};
+  int offset = 0;
+  int nextPreview = TsundokuApi.libraryPageSize;
+  Future<List<MediaItem>>? request;
+  void Function()? retryIndex;
+}
+
 /// The application refreshes this snapshot on startup and library changes.
 /// Reading it from a search field never starts a request.
 class OmniLibrary extends Notifier<OmniLibraryState> {
   Timer? _timer;
-  int _revision = 0;
-  Future<List<MediaItem>>? _cardRequest;
+  late _LibraryPass _pass;
 
   @override
   OmniLibraryState build() {
-    ref.watch(serverDataRevisionProvider);
-    _revision++;
-    _cardRequest = null;
-    ref.onDispose(() => _timer?.cancel());
-    return (snapshot: null, isCurrent: false);
+    _pass = _LibraryPass(ref.watch(serverDataRevisionProvider));
+    ref.onDispose(() {
+      _timer?.cancel();
+      _pass.token.cancel();
+    });
+    return (snapshot: null, isCurrent: false, preview: null);
   }
 
   void refresh({bool clear = false, bool immediate = false}) {
-    ++_revision;
-    _cardRequest = null;
+    _pass.token.cancel();
+    _pass = _LibraryPass(ref.read(serverDataRevisionProvider));
     _timer?.cancel();
-    state = (snapshot: clear ? null : state.snapshot, isCurrent: false);
+    state = (
+      snapshot: clear ? null : state.snapshot,
+      isCurrent: false,
+      preview: null,
+    );
     if (immediate) {
       loadCards().ignore();
     } else {
@@ -46,58 +70,130 @@ class OmniLibrary extends Notifier<OmniLibraryState> {
 
   Future<List<MediaItem>> loadCards() {
     _timer?.cancel();
-    return _cardRequest ??= _loadCards(_revision);
+    final pass = _pass;
+    if (pass.retryIndex case final retry?) {
+      pass.retryIndex = null;
+      scheduleMicrotask(() {
+        if (pass == _pass && _sameServer(pass)) retry();
+      });
+    }
+    return pass.request ??= _loadCards(pass);
   }
 
-  Future<List<MediaItem>> _loadCards(int revision) async {
+  void _preview(_LibraryPass pass) {
+    state = (
+      snapshot: state.snapshot,
+      isCurrent: false,
+      preview: List.unmodifiable(pass.pending.values),
+    );
+  }
+
+  bool _sameServer(_LibraryPass pass) =>
+      ref.mounted &&
+      pass.serverRevision == ref.read(serverDataRevisionProvider);
+
+  // The card and member passes run consecutively so they can reuse the same
+  // accumulator. A failed page leaves both the offset and its prefix intact.
+  Future<List<MediaItem>> _readPages(
+    _LibraryPass pass, {
+    required bool members,
+  }) async {
     final api = ref.read(apiClientProvider);
-    final serverRevision = ref.read(serverDataRevisionProvider);
-    bool isCurrentServer() =>
-        ref.mounted && serverRevision == ref.read(serverDataRevisionProvider);
+    while (true) {
+      final page = await api.getMediaPage(
+        MediaFilters(limit: TsundokuApi.libraryPageSize, offset: pass.offset),
+        includeGroupMembers: members,
+        includeSearchFields: true,
+        cancelToken: pass.token,
+      );
+      if (pass != _pass || !_sameServer(pass)) return const [];
+      for (final item in page.items) {
+        pass.pending[item.id] = item;
+      }
+      final next = page.nextOffset(pass.offset);
+      if (next == null) break;
+      pass.offset = next;
+      // Show page one immediately. Doubling the interval bounds total
+      // copying and avoids sorting an ever larger snapshot on every page.
+      if (!members && next >= pass.nextPreview && pass.pending.isNotEmpty) {
+        _preview(pass);
+        pass.nextPreview = next * 2;
+      }
+    }
+    final items = pass.pending.values.toList();
+    pass.pending.clear();
+    pass.offset = 0;
+    return items;
+  }
+
+  Future<List<MediaItem>> _loadCards(_LibraryPass pass) async {
     final List<MediaItem> cards;
     try {
-      cards = await api.getAllLibraryCards(includeSearchFields: true);
+      cards = await _readPages(pass, members: false);
     } catch (_) {
-      if (isCurrentServer()) {
-        if (revision != _revision) return loadCards();
-        _cardRequest = null;
+      if (_sameServer(pass)) {
+        if (pass != _pass) return loadCards();
+        pass.request = null;
+        if (pass.pending.isNotEmpty) _preview(pass);
       }
       rethrow;
     }
-    if (!isCurrentServer()) return cards;
-    if (revision != _revision) return loadCards();
+    if (!_sameServer(pass)) return const [];
+    if (pass != _pass) return loadCards();
     final groups = cards.where((item) => item.isGroup).toList();
-    state = (
-      snapshot: OmniLibraryIndex(
-        cards.where((item) => !item.isGroup),
-        groups: groups,
-      ),
-      isCurrent: groups.isEmpty,
+    _publishIndex(
+      pass,
+      cards.where((item) => !item.isGroup),
+      groups,
+      complete: groups.isEmpty,
     );
     if (groups.isNotEmpty) {
-      unawaited(_loadMembers(api, groups, revision, serverRevision));
+      unawaited(_loadMembers(groups, pass));
     }
     return cards;
   }
 
-  Future<void> _loadMembers(
-    TsundokuApi api,
+  @protected
+  OmniLibraryIndex buildIndex(
+    Iterable<MediaItem> items,
     List<MediaItem> groups,
-    int revision,
-    int serverRevision,
-  ) async {
+  ) => OmniLibraryIndex(items, groups: groups);
+
+  void _publishIndex(
+    _LibraryPass pass,
+    Iterable<MediaItem> items,
+    List<MediaItem> groups, {
+    required bool complete,
+  }) {
+    OmniLibraryIndex? index;
     try {
-      final items = await api.getAllMediaMembers(includeSearchFields: true);
-      if (ref.mounted &&
-          revision == _revision &&
-          serverRevision == ref.read(serverDataRevisionProvider)) {
-        state = (
-          snapshot: OmniLibraryIndex(items, groups: groups),
-          isCurrent: true,
-        );
+      index = buildIndex(items, groups);
+    } catch (_) {
+      // The card response remains valid. A full member pass supersedes a
+      // provisional index. Otherwise retry indexing from already loaded rows.
+      if (complete) {
+        pass.retryIndex = () =>
+            _publishIndex(pass, items, groups, complete: true);
+      }
+    }
+    state = (
+      snapshot: index ?? state.snapshot,
+      isCurrent: complete && index != null,
+      preview: null,
+    );
+  }
+
+  Future<void> _loadMembers(List<MediaItem> groups, _LibraryPass pass) async {
+    try {
+      final items = await _readPages(pass, members: true);
+      if (pass == _pass && _sameServer(pass)) {
+        _publishIndex(pass, items, groups, complete: true);
       }
     } catch (_) {
-      // Keep the last snapshot usable without treating it as proof of a miss.
+      // Keep the usable cards. The next reader retries only the member suffix.
+      if (ref.mounted && pass == _pass) {
+        pass.retryIndex = () => unawaited(_loadMembers(groups, pass));
+      }
     }
   }
 }

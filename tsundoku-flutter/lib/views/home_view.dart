@@ -19,6 +19,7 @@ import '../shared/api/franchise_counting.dart';
 import '../shared/api/jobs_client.dart';
 import '../shared/api/navigation_categories.dart';
 import '../shared/i18n/index.dart';
+import '../shared/search/omni_library.dart';
 import '../shared/search/search_command_field.dart';
 import '../shared/search/search_commands.dart';
 import '../shared/theme/tsundoku_tokens.dart';
@@ -84,6 +85,8 @@ class _HomeViewState extends ConsumerState<HomeView>
   late final _homeCache = ref.read(homeCacheProvider);
   late List<MediaItem> _items = _homeCache.peek(homeKey) ?? const [];
   late bool _loading = _homeCache.peek(homeKey) == null;
+  bool _partial = false;
+  final _previewEdits = <String, MediaItem?>{};
   Object? _loadError;
   Set<String>? _searchIds;
   String _search = '';
@@ -121,6 +124,7 @@ class _HomeViewState extends ConsumerState<HomeView>
   @override
   void didUpdateWidget(HomeView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.refreshKey != oldWidget.refreshKey) _previewEdits.clear();
     if (widget.active &&
         (!oldWidget.active || widget.refreshKey != oldWidget.refreshKey)) {
       _refresh();
@@ -149,24 +153,34 @@ class _HomeViewState extends ConsumerState<HomeView>
     required bool Function() current,
   }) async {
     final api = ref.read(apiClientProvider);
-    const pageSize = 500;
     final items = <String, MediaItem>{};
-    for (var offset = 0; current(); offset += pageSize) {
+    int? offset = 0;
+    while (current() && offset != null) {
       final page = await api.getMediaWithCount(
-        filters.copyWithFields(search: search, limit: pageSize, offset: offset),
+        filters.copyWithFields(
+          search: search,
+          limit: TsundokuApi.libraryPageSize,
+          offset: offset,
+        ),
       );
       for (final item in page.items) {
         items[item.id] = item;
       }
-      if (page.items.length < pageSize ||
-          page.hasTotalCount && offset + pageSize >= page.totalCount) {
-        break;
-      }
+      offset = page.nextOffset(offset);
     }
     return items.values.toList();
   }
 
   Future<void> _refresh() async {
+    if (widget.loadLibraryCards != null) {
+      // Replaying a preview on activation can reconcile optimistic progress,
+      // which must happen outside the widget lifecycle callback.
+      scheduleMicrotask(() {
+        if (isCurrentServerData && widget.active) {
+          _showPreview(ref.read(omniLibraryProvider).preview);
+        }
+      });
+    }
     if (_refreshing) {
       _refreshQueued = true;
       return;
@@ -186,6 +200,12 @@ class _HomeViewState extends ConsumerState<HomeView>
   Future<void> _loadLibrary() async {
     if (_hasSearch) unawaited(_loadSearch());
     bool current() => isCurrentServerData && widget.active;
+    if (_loadError != null) {
+      setState(() {
+        _loadError = null;
+        _loading = true;
+      });
+    }
     try {
       final items =
           await (widget.loadLibraryCards?.call() ??
@@ -193,10 +213,12 @@ class _HomeViewState extends ConsumerState<HomeView>
       if (!mounted || !isCurrentServerData || !widget.active) return;
       final reconciled = reconcileListProgress(
         ProviderScope.containerOf(context, listen: false),
-        items,
+        _withPreviewEdits(items),
       );
       setState(() {
         _items = reconciled;
+        _partial = false;
+        _previewEdits.clear();
         _loading = false;
         _loadError = null;
         _homeCache.set(homeKey, reconciled);
@@ -211,11 +233,44 @@ class _HomeViewState extends ConsumerState<HomeView>
     }
   }
 
+  // A complete cached library stays visible during a refresh. On first load,
+  // a preview can be opened or edited before the next page arrives.
+  void _showPreview(List<MediaItem>? items) {
+    if (items == null ||
+        !isCurrentServerData ||
+        !widget.active ||
+        (!_partial && _items.isNotEmpty)) {
+      return;
+    }
+    final reconciled = reconcileListProgress(
+      ProviderScope.containerOf(context, listen: false),
+      _withPreviewEdits(items),
+    );
+    setState(() {
+      _partial = true;
+      _loading = true;
+      _loadError = null;
+      _items = reconciled;
+    });
+  }
+
+  List<MediaItem> _withPreviewEdits(List<MediaItem> items) {
+    if (_previewEdits.isEmpty) return items;
+    return [
+      for (final item in items)
+        if (_previewEdits.containsKey(item.id))
+          ?_previewEdits[item.id]
+        else
+          item,
+    ];
+  }
+
   Future<void> _loadGroupScope() async {
     final sequence = ++_groupScopeSequence;
     final selected = widget.selectedCategory;
     final promoted = ref.read(navigationCategoriesProvider);
-    if (selected == null ||
+    if (_partial ||
+        selected == null ||
         !_items.any((item) => item.isGroup) ||
         !promoted.any(
           (category) =>
@@ -333,6 +388,12 @@ class _HomeViewState extends ConsumerState<HomeView>
 
   @override
   Widget build(BuildContext context) {
+    if (widget.loadLibraryCards != null) {
+      ref.listen(
+        omniLibraryProvider.select((state) => state.preview),
+        (_, preview) => _showPreview(preview),
+      );
+    }
     ref.listen(navigationCategoriesProvider, (_, _) {
       if (widget.active) unawaited(_loadGroupScope());
     });
@@ -378,6 +439,7 @@ class _HomeViewState extends ConsumerState<HomeView>
     final limit = compact ? columns * _compactRows : null;
     final viewKey = (
       _items,
+      _partial,
       _search,
       _searchType,
       _searchSource,
@@ -419,9 +481,11 @@ class _HomeViewState extends ConsumerState<HomeView>
             search: _search,
             groupBy: group,
             sortPriorities: settings.sortPriorities,
-            counts: _counts,
-            totalCount: _counts[const StatusFilter.all()] ?? 0,
-            shownCount: _shown,
+            counts: _partial ? const {} : _counts,
+            totalCount: _partial
+                ? null
+                : _counts[const StatusFilter.all()] ?? 0,
+            shownCount: _partial ? null : _shown,
             onStatusChange: (value) => unawaited(
               ref
                   .read(uiSettingsProvider.notifier)
@@ -444,8 +508,29 @@ class _HomeViewState extends ConsumerState<HomeView>
             footer: _tools(t, th, compact),
           ),
         ),
+        if (_partial && _loading)
+          SliverToBoxAdapter(
+            child: LinearProgressIndicator(
+              minHeight: 2,
+              semanticsLabel: t.common.loading,
+            ),
+          ),
+        if (_loadError != null && _sections.isNotEmpty)
+          SliverToBoxAdapter(
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(errorMessage(_loadError!, ref.watch(i18nProvider))),
+                TextButton(
+                  key: const ValueKey('library-retry'),
+                  onPressed: _refresh,
+                  child: Text(t.common.retry),
+                ),
+              ],
+            ),
+          ),
         const SliverToBoxAdapter(child: SizedBox(height: 16)),
-        if (_timeBudget != null && _fits > 0) ...[
+        if (!_partial && _timeBudget != null && _fits > 0) ...[
           SliverToBoxAdapter(
             child: _TimeBudgetSummary(
               t: t,
@@ -461,7 +546,7 @@ class _HomeViewState extends ConsumerState<HomeView>
           items: const [],
           sections: _sections,
           loading: _loading,
-          error: _items.isEmpty ? _loadError : null,
+          error: _loadError,
           emptyContent: _timeBudget == null
               ? null
               : _TimeBudgetEmpty(
@@ -653,19 +738,21 @@ class _HomeViewState extends ConsumerState<HomeView>
                 ),
               ),
             ),
-            const SizedBox(width: 8),
-            Badge(
-              backgroundColor: th.bgCard,
-              textColor: th.textMuted,
-              label: Text(
-                '${countMembers && status.isAll && group == groupByStatus ? items.length : visibleCount(items)}',
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontFeatures: [FontFeature.tabularFigures()],
+            if (!_partial) ...[
+              const SizedBox(width: 8),
+              Badge(
+                backgroundColor: th.bgCard,
+                textColor: th.textMuted,
+                label: Text(
+                  '${countMembers && status.isAll && group == groupByStatus ? items.length : visibleCount(items)}',
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
-            ),
-            if (stale > 0 && widget.onOpenStaleBacklog != null)
+            ],
+            if (!_partial && stale > 0 && widget.onOpenStaleBacklog != null)
               Flexible(
                 child: Padding(
                   padding: const EdgeInsets.only(left: 12),
@@ -812,7 +899,7 @@ class _HomeViewState extends ConsumerState<HomeView>
         tooltip: t.home.randomPick,
         icon: LucideIcons.dices,
         th: th,
-        onPressed: _pickRandomTitle,
+        onPressed: _partial ? null : _pickRandomTitle,
       ),
       _PanelIconButton(
         key: const ValueKey('library-row-limit'),
@@ -851,7 +938,11 @@ class _HomeViewState extends ConsumerState<HomeView>
         for (final item in _items)
           if (item.id != id) item else ?updated,
       ];
-      _homeCache.set(homeKey, _items);
+      if (_partial) {
+        _previewEdits[id] = updated;
+      } else {
+        _homeCache.set(homeKey, _items);
+      }
     });
   }
 
@@ -876,7 +967,11 @@ class _HomeViewState extends ConsumerState<HomeView>
       if (!_items.any((current) => current.id == item.id)) {
         setState(() {
           _items = [..._items, item];
-          _homeCache.set(homeKey, _items);
+          if (_partial) {
+            _previewEdits.remove(item.id);
+          } else {
+            _homeCache.set(homeKey, _items);
+          }
         });
       }
       showToast(
@@ -891,6 +986,7 @@ class _HomeViewState extends ConsumerState<HomeView>
   }
 
   void _pickRandomTitle() {
+    if (_partial) return;
     final t = ref.read(tProvider);
     final active = _randomPool
         .where(

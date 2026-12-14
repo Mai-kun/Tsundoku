@@ -104,6 +104,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(notes, findsOneWidget);
     expect(tester.takeException(), isNull);
+
+    await tester.drag(splitter, const Offset(450, 0));
+    await tester.pumpAndSettle();
+    expect(collapsedNotes, findsOneWidget);
+    await tester.tap(splitter);
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tap(splitter);
+    await tester.pumpAndSettle();
+    expect(container.read(uiSettingsProvider).quotesNotesRatio, 0.5);
+    expect(tester.getSize(quotes).width, tester.getSize(notes).width);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      'Draft note',
+    );
   });
 
   testWidgets('keeps form controls within both minimum-width panes', (

@@ -66,6 +66,12 @@ class _DetailRecordsLayoutState extends ConsumerState<DetailRecordsLayout> {
     _saveRatio(_lastOpenRatio.clamp(minimumRatio, 1 - minimumRatio));
   }
 
+  void _resetRatio() {
+    final ratio = const UiSettingsState().quotesNotesRatio;
+    _lastOpenRatio = ratio;
+    _saveRatio(ratio);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
@@ -159,6 +165,7 @@ class _DetailRecordsLayoutState extends ConsumerState<DetailRecordsLayout> {
                         width,
                       ),
                       onDragEnd: () => _finishDrag(width),
+                      onReset: _resetRatio,
                       onNudge: (delta) =>
                           _commitRatio((left + delta) / width, width),
                     ),
@@ -261,6 +268,7 @@ class _RecordSplitter extends StatelessWidget {
     required this.onDragStart,
     required this.onDragUpdate,
     required this.onDragEnd,
+    required this.onReset,
     required this.onNudge,
   });
 
@@ -268,6 +276,7 @@ class _RecordSplitter extends StatelessWidget {
   final VoidCallback onDragStart;
   final ValueChanged<double> onDragUpdate;
   final VoidCallback onDragEnd;
+  final VoidCallback onReset;
   final ValueChanged<double> onNudge;
 
   @override
@@ -283,6 +292,7 @@ class _RecordSplitter extends StatelessWidget {
         child: GestureDetector(
           key: const ValueKey('quotes-notes-splitter'),
           behavior: HitTestBehavior.opaque,
+          onDoubleTap: onReset,
           onHorizontalDragStart: (_) => onDragStart(),
           onHorizontalDragUpdate: (details) =>
               onDragUpdate(details.delta.dx * direction),

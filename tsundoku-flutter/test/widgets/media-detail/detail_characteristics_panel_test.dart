@@ -8,7 +8,7 @@ import 'package:tsundoku_flutter/widgets/media-detail/detail_types.dart';
 
 void main() {
   testWidgets(
-    'genre chips use outlines and the facts divider has breathing room',
+    'genre chips use padded outlines and the facts divider has breathing room',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
 
@@ -38,6 +38,10 @@ void main() {
         final decoration = box.decoration! as BoxDecoration;
         expect(decoration.border, isNotNull);
         expect(decoration.color, isNull);
+        expect(
+          box.padding,
+          const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        );
       }
 
       final wrap = find.ancestor(of: chips.first, matching: find.byType(Wrap));

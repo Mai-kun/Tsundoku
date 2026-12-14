@@ -138,6 +138,10 @@ class _DetailCharacteristicsPanelState
                               tone: BadgeTone.neutral,
                               size: BadgeSize.sm,
                               filled: false,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
                               child: Text(genreLabel(genre, t, locale)),
                             ),
                         ],

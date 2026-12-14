@@ -2,6 +2,17 @@
 
 The checked-in [engineering baseline and closure](AUDIT_REPORT.md) records an actual audit. Generated per-run evidence is written to `reports/`, outside version control.
 
+## Large-library regression checks
+
+Follow the [Phase 5.1 protocol](LARGE_LIBRARY_PERFORMANCE.md#reproducing-the-comparison) on registered synthetic data roots. Retain the raw run directory separately from disposable worktrees. Run the deterministic gate and dependency audit before interpreting timings. On the local Windows builder use the shared queue for each command. Set `$evidenceDir` to a new registered evidence directory.
+
+```powershell
+C:/Users/Admin/AppData/Local/BuildMgr/buildmgr.exe run --agent codex task gate
+C:/Users/Admin/AppData/Local/BuildMgr/buildmgr.exe run --agent codex dart run scripts/security_audit.dart --reports-dir="$evidenceDir"
+```
+
+Compare complete payloads and total headers for every sort, filter and page slice. Exercise both franchise counting modes. Include a deep grouped page after a warm first page, the first 500-card page and a complete client sweep. Track elapsed time to terminal job success independently of progress markers. Use controlled barriers for later-page failures and profile switches. Keep published timings separate from instrumented handler, widget and SQL replay tests.
+
 ## Windows native crash triage
 
 Record local time with offset, build and whether startup, tray use, an import, update or exit was in progress. Keep the server (`Tsundoku.exe`) and Flutter (`tsundoku_flutter.exe`) separate. Run this read-only collector locally soon after a failure. Omit either optional file argument unless the matching executable or an explicitly selected session is available.

@@ -15,6 +15,14 @@ Keep media, seasons, progress and history in their existing transactions. See [i
 
 Flat library pages and totals share `AppendMediaFilters` for type, anime flags, status, promoted categories, Unicode search, linked sources and duplicate review. Keep ordering, limits and offsets on the row query only. A matching filter does not provide a snapshot across two statements if a writer commits between them.
 
+### Card selection and basic statistics
+
+A grouped page counts and orders logical cards before applying the offset. A matching member qualifies a confirmed franchise. Hydration includes its visible members across filters so member counts, status and other summaries describe the whole group. Unconfirmed franchises remain ordinary items. The no-confirmed-group path falls back to flat pages. The grouped reader binds selection, total and member and season reads to one deferred transaction. An out-of-range page can require its own count.
+
+Cache entries use the media-list version captured before reading. Member pages share a filtered total across offsets. For aligned 500-card search-field requests the grouped reader can reuse up to 8,000 ordered keys per window for ten minutes. It hydrates only the requested page. Missing cached keys trigger selection again. Invalidate the version when list-visible data changes. Separate requests do not share a transaction.
+
+Basic statistics aggregate logical status and completion counts in SQLite when confirmed groups count as one. Existing member order determines the representative type. Book eligibility honors promoted subcategories. Page, chapter, hour and episode progress retain their physical scopes. See the [query measurements and tradeoffs](LARGE_LIBRARY_PERFORMANCE.md).
+
 ## Test fixtures
 
 Use `MediaFixtures.CreateDatabase` or explicitly initialize a fresh context. Insert franchises before members and parents before events, seasons, volumes and list memberships. `SeedMediaAsync` handles a title and its seasons or volumes. Read the stored result with the same repository operations used by the server. Keep foreign keys on and test invalid children by asserting rejection. Use synthetic temporary storage for [verification](TESTS_AND_AUDIT_GUIDE.md#verify-sqlite-ownership-and-paging).

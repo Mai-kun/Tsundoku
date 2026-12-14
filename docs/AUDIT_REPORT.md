@@ -1,5 +1,7 @@
 # Tsundoku engineering baseline | Phase 0
 
+For the subsequent [Phase 5.1 large-library comparison](LARGE_LIBRARY_PERFORMANCE.md), see the paired Windows and Linux NativeAOT results, Flutter measurements, import timings and known regressions. The Phase 0 record below remains historical.
+
 Recorded on 12 December 2026 (Europe/Moscow) from Tsundoku **0.9.0**, base commit `4a458428504ca095bd5e2853e0c075562047e704` on `dev`. Before runs used the committed source. After runs applied the Phase 0 engineering and test changes in detached verification worktrees. Pre-existing unrelated edits in the primary worktree were outside this baseline. The Windows package used a second, short-path checkout. All server runs used disposable fixtures and loopback. No production profile or `Databases/` directory was accessed.
 
 **Host** Windows 11 Pro x64, build 26300, AMD Ryzen 5 2600 with 12 logical processors, 15.93 GiB RAM. .NET SDK 10.0.404, runtime 10.0.15, MSBuild 18.9.15, Flutter 3.50.1, Dart 3.14.0, Task 3.54.0. Platform versions describe this execution host. See the [runbook](TESTS_AND_AUDIT_GUIDE.md) for reproduction and raw evidence locations.

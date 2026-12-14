@@ -69,6 +69,14 @@ flowchart TD
 | Enrichment | `BatchImportEnrichmentJob` and the normal lane | Only schedule after commit. On rejection or cancellation release affected syncing flags without rewriting unrelated media fields. The worker can fail without invalidating the earlier commit. The in-memory claim check and conditional SQL update are separate operations. Startup recovery can reconcile remaining syncing flags if cleanup fails. |
 | Diagnostic copy | `SocialLibDumps` after successful preview or direct import | Its availability never decides whether media are committed. |
 
+### Matching and completion
+
+A preview or reconciliation attempt owns its own candidate snapshot. Load compatible categories, including shared book and manga provider identities and both anime storage types. Include explicitly selected and pre-skipped targets during reconciliation. Only the update path loads complete writable entities. Discard the snapshot and rebuild after a data-version conflict.
+
+Seeded suggestions retain all potential partners in the seed categories, including unseeded bridges. Structural identities and marked title roots narrow the pairs passed to the existing evidence rules. The enrichment worker indexes sources when collision checking is needed. A merged-only batch can omit that snapshot.
+
+The running count tracks processed titles. The final 99% update precedes release of claims, suggestions and cache invalidation. The 100% summary follows that work on success. Use the job manager's terminal state for completion because subscribers can miss intermediate events. See the [stage measurements](LARGE_LIBRARY_PERFORMANCE.md).
+
 ### Input and diagnostic limits
 
 Enforce 25 MiB on declared and actual uploaded bytes, decompressed MAL gzip bytes and UTF-8 inline content. Read compressed input through the bounded decoder. CSV caps field references and the header-by-row expansion at 25 MiB divided by eight. Import clients bound buffered provider responses to 25 MiB or a tighter existing limit. SocialLib folders share a site export budget. Limits apply per input and site. Parsed objects and indexes still require memory. Some synchronous document parsers observe cancellation only at stage boundaries.

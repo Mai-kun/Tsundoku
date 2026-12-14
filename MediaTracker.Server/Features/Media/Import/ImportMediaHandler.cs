@@ -190,7 +190,7 @@ public sealed class ImportMediaHandler(
         IReadOnlyList<ParsedMediaItemDto> rawItems,
         CancellationToken ct)
     {
-        var existingLibrary = await db.LoadAllMediaItemsAsync(ct);
+        var existingLibrary = await LibraryDuplicateDetector.LoadCandidatesAsync(db, rawItems, forUpdate: false, ct);
         var duplicateIndex = LibraryDuplicateDetector.BuildIndex(existingLibrary, ct);
 
         var occurrenceMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -1433,7 +1433,9 @@ public sealed class ImportMediaHandler(
         {
             ct.ThrowIfCancellationRequested();
             var version = await DataVersionAsync(null, ct);
-            plan = Reconcile(await db.LoadAllMediaItemsAsync(ct), parsed, skipDuplicates, createCustomLists,
+            var existing = await LibraryDuplicateDetector.LoadCandidatesAsync(
+                db, parsed.Concat(preSkippedItems ?? []), forUpdate: true, ct);
+            plan = Reconcile(existing, parsed, skipDuplicates, createCustomLists,
                 customFolderStatus, customFolderConfigs, totalPreviewCount, preSkippedItems, ct);
             importedIds = plan.NewToEnrich.Select(item => item.Id).ToList();
             mergedIds = plan.MergedToEnrich.Select(item => item.Id).ToList();

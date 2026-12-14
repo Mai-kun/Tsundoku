@@ -37,7 +37,7 @@ public sealed class FranchiseGroupingService(
         if (ids.Count == 0) return;
         try
         {
-            var library = await db.LoadAllMediaItemsAsync(ct);
+            var library = await db.LoadMatchingMediaAsync(ct, suggestionSeeds: ids);
             await PersistSuggestionsAsync(library, ids.ToHashSet(), ct);
         }
         catch (SqliteException error)
@@ -55,7 +55,7 @@ public sealed class FranchiseGroupingService(
     {
         await db.OpenConnectionAsync(ct);
         var blacklist = await LoadBlacklistAsync();
-        var candidates = new FranchiseMatcher(library, blacklist).Find(seeds).ToArray();
+        var candidates = new FranchiseMatcher(library, blacklist).Find(seeds, ct).ToArray();
         if (candidates.Length == 0) return 0;
 
         await using var tx = Connection.BeginTransaction(deferred: false);

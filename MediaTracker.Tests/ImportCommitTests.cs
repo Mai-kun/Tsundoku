@@ -1,5 +1,6 @@
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
+using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.Jobs;
 using MediaTracker.Server.Infrastructure.Jobs;
 using MediaTracker.Server.Features.Media.Import;
@@ -20,6 +21,130 @@ public sealed class ImportCommitTests
     private static ParsedMediaItemDto Anime() =>
         new("Test show", "anime", MediaStatus.InProgress, CurrentProgress: 3, TotalCount: 12,
             ExternalSource: "mal", ExternalId: "123", IsCustomFolder: true, FolderName: "Watch later");
+
+    [Theory]
+    [InlineData("anilist", "anilist", false)]
+    [InlineData("mal", "shikimori", false)]
+    [InlineData("goodreads", "mal", true)]
+    public async Task BookImportResolvesSharedMangaSourcesAndKeepsExistingDetail(
+        string source, string linkedSource, bool useMalId)
+    {
+        await using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
+        var manga = new Manga
+        {
+            Title = "Manga record", Author = "Author", Notes = "Library notes",
+            Description = "Original description", QuotesJson = "[]",
+            ExternalSource = "mangadex", ExternalId = "local",
+            LinkedSourcesJson = LinkedSourceCatalog.Serialize([
+                new("mangadex", "local", null, true, null, null),
+                new(linkedSource, "123", null, false, null, null)]),
+        };
+        await db.InsertMediaItemAsync(manga);
+        var incoming = new ParsedMediaItemDto("Different translated novel", "book", MediaStatus.Planned,
+            ExternalSource: source, ExternalId: useMalId ? "999" : "123", MalId: useMalId ? "123" : null);
+
+        var result = await Handler(db).CommitAsync(new([incoming]), default);
+
+        Assert.Equal(1, result.SkippedDuplicates);
+        Assert.Equal(manga.Id, Assert.Single(result.Items!).MatchedLibraryItemId);
+        var saved = Assert.IsType<Manga>(Assert.Single(await db.LoadAllMediaItemsAsync()));
+        Assert.Equal(manga.Notes, saved.Notes);
+        Assert.Equal(manga.Description, saved.Description);
+        Assert.Equal(manga.QuotesJson, saved.QuotesJson);
+    }
+
+    [Fact]
+    public async Task MatchingSnapshotUsesCompatibleTypesAndRefreshesForEachRequest()
+    {
+        await using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
+        var book = new Book { Title = "Novel", Author = "Author A", Notes = "Only needed for writes" };
+        var manga = new Manga { Title = "Comic", Author = "Author B" };
+        var animeShow = new TvShow { Title = "Show", IsAnime = true };
+        var animeFilm = new Movie { Title = "Film", IsAnime = true };
+        var show = new TvShow { Title = "Ordinary show" };
+        foreach (var item in new MediaItem[] { book, manga, animeShow, animeFilm, show })
+            await db.InsertMediaItemAsync(item);
+        using var legacy = db.Connection.CreateCommand();
+        legacy.CommandText = """
+            UPDATE MediaItems SET MediaType = char(9) || lower(MediaType) || char(160)
+            WHERE MediaType IN ('Movie', 'TvShow', 'Book');
+            """;
+        await legacy.ExecuteNonQueryAsync();
+        var ordinaryBook = new ParsedMediaItemDto("New", "book", MediaStatus.Planned, ExternalSource: "goodreads");
+
+        var preview = await LibraryDuplicateDetector.LoadCandidatesAsync(db, [ordinaryBook], forUpdate: false, default);
+        var first = Assert.Single(preview);
+        Assert.Equal(book.Id, first.Id);
+        Assert.Null(first.Notes);
+        var sameInput = await LibraryDuplicateDetector.LoadCandidatesAsync(db, [ordinaryBook], forUpdate: true, default);
+        Assert.Equal(book.Notes, Assert.Single(sameInput).Notes);
+        var mixed = await LibraryDuplicateDetector.LoadCandidatesAsync(db,
+            [ordinaryBook with { ExternalSource = "AniList" }, Anime()], forUpdate: false, default);
+        Assert.Equal(new[] { book.Id, manga.Id, animeFilm.Id, animeShow.Id }.Order(), mixed.Select(row => row.Id).Order());
+
+        var later = new Book { Title = "Added after preview", Author = "Author C" };
+        await db.InsertMediaItemAsync(later);
+        var fresh = await LibraryDuplicateDetector.LoadCandidatesAsync(db, [ordinaryBook], forUpdate: true, default);
+        Assert.Equal(new[] { book.Id, later.Id }.Order(), fresh.Select(row => row.Id).Order());
+    }
+
+    [Fact]
+    public async Task ExplicitAndSkippedTargetsOutsideInferredCategoryRetainTheirOwnIdentities()
+    {
+        await using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
+        var first = new Movie { Title = "Previously selected" };
+        var second = new Book { Title = "Skipped by user", Author = "Author" };
+        await db.InsertMediaItemAsync(first);
+        await db.InsertMediaItemAsync(second);
+        var merge = Anime() with { MatchedLibraryItemId = first.Id, ResolutionAction = DuplicateResolutionActions.Merge };
+        var skipped = Anime() with { MatchedLibraryItemId = second.Id, ExternalId = "456" };
+
+        var result = await Handler(db).CommitAsync(new([merge], SkippedItems: [skipped]), default);
+
+        Assert.Equal(1, result.MergedCount);
+        Assert.Equal(1, result.SkippedDuplicates);
+        Assert.Equal(new Guid?[] { first.Id, second.Id }, result.Items!.Select(row => row.MatchedLibraryItemId));
+        Assert.Equal(2, (await db.LoadAllMediaItemsAsync()).Count);
+    }
+
+    [Fact]
+    public async Task PreviewPreservesAliasScoringAndCreatedOrderExcludingConflictRows()
+    {
+        await using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
+        var created = DateTime.UnixEpoch;
+        var target = new Book
+        {
+            Title = "First visible copy", Author = "Elena Kirk", CreatedAt = created.AddDays(1),
+            TotalPages = 250, Score = 9, AltTitles = MediaMetadataApplier.SerializeAltTitles(["Cloud Harbour"]),
+        };
+        await db.InsertMediaItemAsync(target);
+        await db.InsertMediaItemAsync(new Book
+        {
+            Title = "Earlier visible copy", Author = target.Author, CreatedAt = created,
+            TotalPages = 250, AltTitles = target.AltTitles,
+        });
+        await db.InsertMediaItemAsync(new Book
+        {
+            Title = "Hidden conflict", Author = target.Author, CreatedAt = created.AddDays(2),
+            ExternalSource = "goodreads", ExternalId = "982", SyncStatus = SyncStatus.NeedsReview,
+            PendingMatchesJson = "{}",
+        });
+        var request = new ImportPreviewRequest("goodreads", FileName: "titles.csv",
+            Content: "Book Id,Title,Author,Number of Pages\n982,Cloud Harbour,Elena Kirk,250\n");
+
+        var response = await Handler(db).PreviewAsync(request, default);
+
+        var row = Assert.Single(response.Value.Items);
+        Assert.Equal(DuplicateStatusNames.ExactMatch, row.DuplicateStatus);
+        Assert.Equal(target.Id, row.MatchedLibraryItemId);
+        Assert.Equal(target.Title, row.MatchedLibraryTitle);
+        Assert.Equal(target.Score, row.MatchedLibraryScore);
+        Assert.Equal(target.TotalPages, row.MatchedLibraryTotalCount);
+    }
 
     [Theory]
     [InlineData("TvSeasons")]

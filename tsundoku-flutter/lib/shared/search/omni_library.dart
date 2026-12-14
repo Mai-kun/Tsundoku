@@ -108,11 +108,7 @@ class OmniLibraryIndex {
     Iterable<MediaItem> groups = const [],
   }) : _titles = items.map(_IndexedTitle.new).toList(),
        _groups = groups.map(_IndexedTitle.new).toList(),
-       recent =
-           ([...groups, ...items]
-                 ..sort((a, b) => _activity(b).compareTo(_activity(a))))
-               .take(5)
-               .toList();
+       recent = _recent<MediaItem>(groups.followedBy(items), (item) => item);
 
   final List<_IndexedTitle> _titles;
   final List<_IndexedTitle> _groups;
@@ -136,6 +132,16 @@ class OmniLibraryIndex {
         item.lastActivityAt ?? item.updatedAt ?? item.createdAt,
       ) ??
       DateTime.fromMillisecondsSinceEpoch(0);
+
+  // Parse each timestamp once. Keep the same input order and descending
+  // comparator, including equal timestamps and sub-millisecond differences.
+  static List<T> _recent<T>(Iterable<T> entries, MediaItem Function(T) itemOf) {
+    final ranked = [
+      for (final entry in entries)
+        (entry: entry, date: _activity(itemOf(entry))),
+    ]..sort((a, b) => b.date.compareTo(a.date));
+    return [for (final value in ranked.take(5)) value.entry];
+  }
 
   String? addedId(String type, String externalId, String title) =>
       _idByExternalId[(type, externalId)] ?? _idByTitle[title.toLowerCase()];
@@ -174,8 +180,7 @@ class OmniLibraryIndex {
       for (final hit in hits) hit.match,
     ];
     if (needle.isEmpty) {
-      matches.sort((a, b) => _activity(b.item).compareTo(_activity(a.item)));
-      return matches.take(5).toList();
+      return _recent(matches, (match) => match.item);
     }
     return matches.take(30).toList();
   }

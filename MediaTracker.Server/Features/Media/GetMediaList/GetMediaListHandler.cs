@@ -13,7 +13,7 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace MediaTracker.Server.Features.Media.GetMediaList;
 
-/// <summary>The library screen: one projected SQL read per request.</summary>
+/// <summary>The library screen: logical pagination before card hydration.</summary>
 public interface IGetMediaListHandler
 {
     /// <summary>Returns the mapped DTO list directly; retrieving it from memory takes 0.001ms.</summary>
@@ -33,8 +33,9 @@ public static class MediaListCache
     private static int _version = 1;
     public static int Version => Volatile.Read(ref _version);
     public static void Invalidate() => Interlocked.Increment(ref _version);
-    public static string BuildKey(GetMediaListQuery q) =>
-        $"media:list:v{Version}:{q.IncludeGroupMembers}:{q.IncludeSearchFields}:{q.Type}:{q.Status}:{q.IsAnime}:{q.SubId}:{q.Source}:{q.SortBy}:{q.SortOrder}:{q.Limit}:{q.Offset}:{q.Search}";
+    public static string BuildKey(GetMediaListQuery q) => BuildKey(q, Version);
+    internal static string BuildKey(GetMediaListQuery q, int version) =>
+        $"media:list:v{version}:{q.IncludeGroupMembers}:{q.IncludeSearchFields}:{q.Type}:{q.Status}:{q.IsAnime}:{q.SubId}:{q.Source}:{q.SortBy}:{q.SortOrder}:{q.Limit}:{q.Offset}:{q.Search}";
 }
 
 /// <summary>
@@ -69,14 +70,12 @@ public sealed class GetMediaListHandler(
     {
         var includeMembers = query.IncludeGroupMembers ??
             (!string.IsNullOrWhiteSpace(query.Search) || !string.IsNullOrWhiteSpace(query.Source));
-        if (!includeMembers && await LoadGroupedLibraryAsync(query, ct) is { } cards)
-        {
-            var limit = query.Limit is > 0 ? Math.Min(query.Limit.Value, 2000) : 500;
-            return (cards.Skip(query.Offset ?? 0).Take(limit).ToArray(), cards.Count);
-        }
+        var version = MediaListCache.Version;
+        if (!includeMembers && await LoadGroupedLibraryAsync(query, version, ct) is { } cards)
+            return cards;
 
         var resolved = ResolveSubcategory(query);
-        var key = MediaListCache.BuildKey(query);
+        var key = MediaListCache.BuildKey(query, version);
         if (cache is null || !cache.TryGetValue(key, out IReadOnlyList<MediaListDto>? items) || items is null)
         {
             var rows = await db.LoadMediaItemsAsync(
@@ -89,7 +88,9 @@ public sealed class GetMediaListHandler(
         }
         if (!includeCount) return (items, items.Count);
 
-        var countKey = $"{key}:total";
+        // Every offset of a filtered member pass shares its count. Capture the version
+        // before any reads so a writer cannot publish an old total under its new version.
+        var countKey = (version, query.Type, query.Status, query.IsAnime, query.SubId, query.Source, query.Search);
         if (cache is not null
             && cache.TryGetValue(countKey, out int cachedTotal))
         {
@@ -103,57 +104,38 @@ public sealed class GetMediaListHandler(
         return (items, total);
     }
 
-    private async Task<IReadOnlyList<MediaListDto>?> LoadGroupedLibraryAsync(
-        GetMediaListQuery query, CancellationToken ct)
+    private async Task<(IReadOnlyList<MediaListDto> Items, int TotalCount)?> LoadGroupedLibraryAsync(
+        GetMediaListQuery query, int version, CancellationToken ct)
     {
-        var key = $"{MediaListCache.BuildKey(query with { Limit = null, Offset = null })}:grouped";
-        if (cache is not null && cache.TryGetValue(key, out IReadOnlyList<MediaListDto>? cached))
+        var key = (version, query);
+        if (cache is not null && cache.TryGetValue(key, out (IReadOnlyList<MediaListDto>, int)? cached))
             return cached;
 
-        var franchises = await db.GetAllFranchisesAsync(ct, confirmedOnly: true);
-        if (franchises.Count == 0)
+        var resolved = ResolveSubcategory(query);
+        var page = await db.LoadCardPageAsync(query, resolved.Type, resolved.Include, resolved.Exclude, ct);
+        if (page is null)
         {
-            // A cached null keeps the ordinary library on the SQL paging path.
-            cache?.Set<IReadOnlyList<MediaListDto>?>(key, null, TimeSpan.FromMinutes(10));
+            // No confirmed franchises. Keep the ordinary SQL paging and sorting semantics.
+            cache?.Set<(IReadOnlyList<MediaListDto>, int)?>(key, null, TimeSpan.FromMinutes(10));
             return null;
         }
 
-        var resolved = ResolveSubcategory(query);
-        var candidates = await db.LoadMediaItemsAsync(
-            resolved.Type, null, query.IsAnime, query.Search, null, null, ct,
-            includeSubcategory: resolved.Include, excludeSubcategories: resolved.Exclude,
-            includeDetailBlobs: false, unbounded: true, source: query.Source, includeSearchFields: query.IncludeSearchFields);
-        var confirmedIds = franchises.Select(franchise => franchise.Id).ToHashSet();
-        var relevantFranchiseIds = new HashSet<Guid>();
-        var cards = new List<MediaListDto>();
         var blurredSources = await CoverBlurSettings.ReadAsync(db, ct);
-        foreach (var item in candidates)
+        var singles = page.Items.Where(item => item.FranchiseId is null).ToDictionary(item => item.Id);
+        var members = page.Items.ToLookup(item => item.FranchiseId);
+        var items = new MediaListDto[page.Keys.Count];
+        for (var index = 0; index < page.Keys.Count; index++)
         {
-            if (item.FranchiseId is { } id && confirmedIds.Contains(id))
-                relevantFranchiseIds.Add(id);
-            else
-                cards.Add(ToListResult(item, blurredSources, query.Search, query.IncludeSearchFields));
-        }
-        if (relevantFranchiseIds.Count > 0)
-        {
-            // Category filters choose which groups appear. The card still summarizes all of its members.
-            var members = resolved.Type is null && query.IsAnime is null
-                && string.IsNullOrWhiteSpace(query.Search) && string.IsNullOrWhiteSpace(query.Source)
-                ? candidates
-                : await db.LoadAllMediaItemsAsync(ct, includeDetailBlobs: false);
-            var byFranchise = members.ToLookup(item => item.FranchiseId);
-            foreach (var franchise in franchises.Where(group => relevantFranchiseIds.Contains(group.Id)))
-            {
-                var groupMembers = byFranchise[franchise.Id].ToArray();
-                if (groupMembers.Length > 0) cards.Add(ToFranchiseCard(franchise, groupMembers, blurredSources, query.IncludeSearchFields));
-            }
+            var card = page.Keys[index];
+            var id = Guid.Parse(card.Id);
+            items[index] = card.IsGroup
+                ? ToFranchiseCard(page.Franchises[card.Id], members[id].ToArray(), blurredSources, query.IncludeSearchFields)
+                : ToListResult(singles[id], blurredSources, query.Search, query.IncludeSearchFields);
         }
 
-        var visible = cards.Where(item => query.Status is null || item.Status == query.Status);
-        var sorted = SortCards(visible, query.SortBy, query.Search,
-            string.Equals(query.SortOrder, "asc", StringComparison.OrdinalIgnoreCase)).ToArray();
-        cache?.Set(key, sorted, TimeSpan.FromMinutes(10));
-        return sorted;
+        (IReadOnlyList<MediaListDto>, int) result = (items, page.Total);
+        cache?.Set(key, result, TimeSpan.FromMinutes(10));
+        return result;
     }
 
     private static MediaListDto ToListResult(MediaItem item, IReadOnlyList<string> blurredSources, string? search, bool includeSearchFields)
@@ -242,36 +224,6 @@ public sealed class GetMediaListHandler(
                 ? members.OfType<TvShow>().Sum(member => member.TotalEpisodesWatched)
                 : null,
         };
-    }
-
-    private static IOrderedEnumerable<MediaListDto> SortCards(IEnumerable<MediaListDto> cards, string? sortBy, string? search, bool asc)
-    {
-        return sortBy?.Trim().ToLowerInvariant() switch
-        {
-            "searchrelevance" when !string.IsNullOrWhiteSpace(search) => cards
-                .OrderByDescending(item => item.IsGroup)
-                .ThenBy(item => string.Equals(item.Title, search, StringComparison.OrdinalIgnoreCase) ? 0
-                    : item.Title.Contains(search, StringComparison.OrdinalIgnoreCase) ? 1 : 2)
-                .ThenByDescending(item => item.CreatedAt).ThenBy(item => item.Id),
-            "completedat" or "finishedat" => Order(cards,
-                item => item.CompletionSortDate ?? item.FinishedAt ?? item.SteamLastPlayedAt, asc),
-            "score" or "userrating" => Order(cards, item => item.UserRating ?? item.Score, asc),
-            "releaseyear" => Order(cards, item => item.ReleaseYear is > 0 ? item.ReleaseYear : null, asc),
-            "progress" => Order(cards, item => item.SumCurrent ?? item.CurrentChapter ?? item.CurrentPage ??
-                item.HoursPlayed ?? item.TotalEpisodesWatched ?? 0, asc),
-            "title" => Order(cards, item => item.Title, asc),
-            "updatedat" or "sortactivitydate" => Order(cards,
-                item => item.SortActivityDate ?? item.LastActivityAt ?? item.FinishedAt ?? item.UpdatedAt, asc),
-            _ => Order(cards, item => item.CreatedAt, asc),
-        };
-    }
-
-    private static IOrderedEnumerable<MediaListDto> Order<TKey>(
-        IEnumerable<MediaListDto> cards, Func<MediaListDto, TKey> key, bool asc)
-    {
-        var nonNullFirst = cards.OrderBy(item => key(item) is null);
-        var ordered = asc ? nonNullFirst.ThenBy(key) : nonNullFirst.ThenByDescending(key);
-        return ordered.ThenBy(item => item.Title, StringComparer.Ordinal).ThenBy(item => item.Id);
     }
 
     /// <summary>

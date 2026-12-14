@@ -10,7 +10,7 @@ using Microsoft.Data.Sqlite;
 
 namespace MediaTracker.Server.Infrastructure.Persistence;
 
-public sealed class AppDbContext : IDisposable, IAsyncDisposable
+public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
 {
     // Group cards use the member's UpdatedAt to sort live progress activity.
     internal const string ProgressActivityColumns =
@@ -34,6 +34,8 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
                 throw;
             }
         };
+
+        _connection.CreateFunction("media_type", (string type) => NormalizeMediaType(type), isDeterministic: true);
 
         // SQLite's built-in LIKE and LOWER() are ASCII-only, so a Cyrillic query
         // ("норагами") never matched "Норагами". contains_ci does a Unicode-aware
@@ -168,6 +170,11 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         m.Movie_IsAnime, m.Movie_Studio, m.Movie_RomajiTitle, m.Network, m.TvShow_IsAnime, m.TvShow_Studio,
         m.TvShow_RomajiTitle, m.TvShow_EpisodeDurationMinutes, m.Platform, m.HoursPlayed, m.SteamLastPlayedAt, m.Studio
         """;
+
+    private static string ListProjection(bool includeSearchTitles, bool includeSearchFields) =>
+        ListMediaItemColumns
+        + (includeSearchTitles ? ", m.AltTitles" : "")
+        + (includeSearchFields ? ", m.LinkedSourcesJson, substr(m.Description, 1, 420) AS Description" : "");
 
     private static int OptionalOrdinal(DbDataReader reader, string name, bool include) =>
         include ? reader.GetOrdinal(name) : -1;
@@ -518,10 +525,7 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
 
         using var cmd = conn.CreateCommand();
         var includeSearchTitles = includeSearchFields || !string.IsNullOrWhiteSpace(search);
-        var selectCols = includeDetailBlobs ? "m.*" : ListMediaItemColumns
-            + (includeSearchTitles ? ", m.AltTitles" : "")
-            + (includeSearchFields ? ", m.LinkedSourcesJson" : "")
-            + (includeSearchFields && !includeDetailBlobs ? ", substr(m.Description, 1, 420) AS Description" : "");
+        var selectCols = includeDetailBlobs ? "m.*" : ListProjection(includeSearchTitles, includeSearchFields);
         var sb = new System.Text.StringBuilder($"""
             SELECT {selectCols}, COALESCE(f.CustomTitle, f.Name) as FranchiseName, f.Description as FranchiseDescription, COALESCE(f.CustomCoverUrl, f.CoverUrl) as FranchiseCoverUrl
             """);
@@ -731,22 +735,36 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
         var conn = await OpenConnectionAsync(ct);
         using var cmd = conn.CreateCommand();
         var sb = new System.Text.StringBuilder("SELECT COUNT(*)");
-        AppendMediaFilters(sb, cmd, mediaType, status, isAnime, search, includeSubcategory, excludeSubcategories, source);
+        AppendMediaFilters(sb, cmd, mediaType, status, isAnime, search, includeSubcategory, excludeSubcategories, source,
+            needFranchise: !string.IsNullOrWhiteSpace(search));
         cmd.CommandText = sb.ToString();
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
     }
 
+    // Only object-shaped NeedsReview markers are duplicate conflicts. Arrays belong to visible imports.
+    internal const string VisibleMediaPredicate =
+        "NOT (m.SyncStatus = @needsReview AND substr(COALESCE(m.PendingMatchesJson, ''), 1, 1) = '{')";
+
+    private const string ConfirmedFranchiseJoin =
+        " JOIN Franchises f ON m.FranchiseId = f.Id AND f.IsUserConfirmed = 1";
+
     private static void AppendMediaFilters(
+        System.Text.StringBuilder sb, SqliteCommand cmd, string? mediaType, MediaStatus? status, bool? isAnime,
+        string? search, PromotedSubcategory? includeSubcategory,
+        IReadOnlyList<PromotedSubcategory>? excludeSubcategories, string? source, bool needFranchise = true)
+    {
+        sb.Append(" FROM MediaItems m");
+        if (needFranchise) sb.Append(" LEFT").Append(ConfirmedFranchiseJoin);
+        sb.Append(" WHERE ").Append(VisibleMediaPredicate);
+        cmd.Parameters.AddWithValue("@needsReview", (int)SyncStatus.NeedsReview);
+        AppendCandidateFilters(sb, cmd, mediaType, status, isAnime, search, includeSubcategory, excludeSubcategories, source);
+    }
+
+    private static void AppendCandidateFilters(
         System.Text.StringBuilder sb, SqliteCommand cmd, string? mediaType, MediaStatus? status, bool? isAnime,
         string? search, PromotedSubcategory? includeSubcategory,
         IReadOnlyList<PromotedSubcategory>? excludeSubcategories, string? source)
     {
-        sb.AppendLine().Append("""
-            FROM MediaItems m
-            LEFT JOIN Franchises f ON m.FranchiseId = f.Id AND f.IsUserConfirmed = 1
-            WHERE 1=1
-            """);
-
         // Anime is a flag on movies and shows, never a stored MediaType.
         if (string.Equals(mediaType?.Trim(), "anime", StringComparison.OrdinalIgnoreCase))
         {
@@ -821,14 +839,6 @@ public sealed class AppDbContext : IDisposable, IAsyncDisposable
             sb.Append(" AND matches_media_source(m.ExternalSource, m.LinkedSourcesJson, @mediaSource) = 1");
             cmd.Parameters.Add(new SqliteParameter("@mediaSource", MediaMerger.NormalizeSourceIdentity(source)));
         }
-
-        // A duplicate-conflict row is a phantom awaiting its review verdict (merge into the existing
-        // title or keep as separate), not a library card: it sits in NeedsReview carrying an
-        // object-shaped marker. Import rows keep the candidate array shape there, so the first
-        // character is what tells the two kinds apart.
-        sb.Append(" AND NOT (m.SyncStatus = @needsReview"
-            + " AND substr(COALESCE(m.PendingMatchesJson, ''), 1, 1) = '{')");
-        cmd.Parameters.Add(new SqliteParameter("@needsReview", (int)SyncStatus.NeedsReview));
     }
 
     /// <summary>Loads seasons for many TV shows in one batched query, chunked to stay inside

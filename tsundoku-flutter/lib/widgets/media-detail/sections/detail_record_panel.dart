@@ -111,6 +111,7 @@ class DetailRecordIconButton extends StatelessWidget {
     required this.tooltip,
     required this.icon,
     required this.onPressed,
+    this.backgroundColor,
     this.primary = false,
     this.loading = false,
   });
@@ -118,6 +119,7 @@ class DetailRecordIconButton extends StatelessWidget {
   final String tooltip;
   final IconData icon;
   final VoidCallback? onPressed;
+  final Color? backgroundColor;
   final bool primary;
   final bool loading;
 
@@ -132,7 +134,8 @@ class DetailRecordIconButton extends StatelessWidget {
         padding: EdgeInsets.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-        backgroundColor: primary ? theme.accent : theme.bgElevated,
+        backgroundColor:
+            backgroundColor ?? (primary ? theme.accent : theme.bgElevated),
         foregroundColor: primary ? theme.textPrimary : theme.textMuted,
         disabledForegroundColor: theme.textMuted.withValues(alpha: .6),
         splashFactory: NoSplash.splashFactory,

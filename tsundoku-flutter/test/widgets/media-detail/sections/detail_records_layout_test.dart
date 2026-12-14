@@ -126,6 +126,10 @@ void main() {
       findsOneWidget,
     );
     for (final (panel, action) in [(quotes, addQuote), (notes, editNote)]) {
+      final button = tester.widget<IconButton>(
+        find.ancestor(of: action, matching: find.byType(IconButton)),
+      );
+      expect(button.style!.backgroundColor!.resolve({}), Colors.transparent);
       final title = tester.widget<Text>(
         find.descendant(of: panel, matching: find.byType(Text)).first,
       );

@@ -74,6 +74,7 @@ class DetailNotesPanel extends ConsumerWidget {
           : DetailRecordIconButton(
               tooltip: editAction ? t.detailModal.edit : t.common.add,
               icon: editAction ? LucideIcons.pencil : LucideIcons.plus,
+              backgroundColor: Colors.transparent,
               onPressed: onAction,
             ),
       child: child,

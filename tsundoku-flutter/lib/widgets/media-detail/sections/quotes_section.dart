@@ -216,6 +216,7 @@ class DetailQuotePanel extends ConsumerWidget {
           : DetailRecordIconButton(
               tooltip: t.detail.quotesAdd,
               icon: LucideIcons.plus,
+              backgroundColor: Colors.transparent,
               onPressed: onAdd,
             ),
       child: child,

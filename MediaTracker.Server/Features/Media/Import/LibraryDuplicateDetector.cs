@@ -4,6 +4,7 @@ using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.Media.PendingMatches;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
+using MediaTracker.Server.Infrastructure.Persistence;
 
 namespace MediaTracker.Server.Features.Media.Import;
 
@@ -109,6 +110,28 @@ public sealed class LibraryDuplicateIndex
     internal void RefreshSources(MediaItem item)
     {
         if (ByItemId.TryGetValue(item.Id, out var indexed)) RegisterSources(indexed);
+    }
+
+    // The enrichment worker checks exact provider ownership only. Keep the
+    // original snapshot order and complete conflict metadata, without building
+    // phonetic, author and title indexes the worker never queries.
+    internal static LibraryDuplicateIndex ForSourceCollisions(IEnumerable<MediaItem> items, CancellationToken ct)
+    {
+        var index = new LibraryDuplicateIndex();
+        foreach (var item in items)
+        {
+            ct.ThrowIfCancellationRequested();
+            var indexed = new IndexedItem
+            {
+                Item = item,
+                Type = GetMediaType(item),
+                Titles = [],
+                AuthorTokens = [],
+                TitleStructure = default,
+            };
+            if (index.ByItemId.TryAdd(item.Id, indexed)) index.RegisterSources(indexed);
+        }
+        return index;
     }
 
     private void RegisterSources(IndexedItem indexed)
@@ -286,6 +309,31 @@ public static class LibraryDuplicateDetector
             IncomingAuthor: GetItemAuthor(incoming),
             IncomingReleaseYear: incoming.ReleaseYear,
             IncomingTotalCount: GetItemPrimaryCount(incoming));
+
+    // Lifetime is one preview or one reconciliation attempt. A version retry
+    // must read a new snapshot, including explicit targets and pre-skipped rows.
+    internal static Task<List<MediaItem>> LoadCandidatesAsync(
+        AppDbContext db, IEnumerable<ParsedMediaItemDto> incoming, bool forUpdate, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var categories = new HashSet<string>(StringComparer.Ordinal);
+        var targets = new HashSet<Guid>();
+        foreach (var candidate in incoming)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (forUpdate && candidate.MatchedLibraryItemId is { } id) targets.Add(id);
+            if (candidate.Type?.ToLowerInvariant() is not { } type) continue;
+            categories.Add(type);
+            if (type is not ("book" or "manga")) continue;
+            // AniList/MAL/Shikimori share the book and manga identity space.
+            // A MAL cross-reference can also occur on another provider's row.
+            var other = type == "book" ? "manga" : "book";
+            if (!string.IsNullOrWhiteSpace(candidate.MalId) || IsTypeCompatibleForSource(type, other, GetCandidateSource(candidate)))
+                categories.Add(other);
+        }
+        if (categories.Count == 0 && targets.Count == 0) return Task.FromResult<List<MediaItem>>([]);
+        return db.LoadMatchingMediaAsync(ct, [.. categories], [.. targets], forUpdate);
+    }
 
     public static LibraryDuplicateIndex BuildIndex(IEnumerable<MediaItem> items, CancellationToken ct = default)
     {

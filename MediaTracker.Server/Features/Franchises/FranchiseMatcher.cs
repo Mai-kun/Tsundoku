@@ -163,15 +163,16 @@ internal sealed partial class FranchiseMatcher
         }
     }
 
-    public IEnumerable<FranchiseCandidate> Find(IReadOnlySet<Guid>? seeds) =>
-        FindCandidates(_facts.Values, seeds);
+    public IEnumerable<FranchiseCandidate> Find(IReadOnlySet<Guid>? seeds, CancellationToken ct = default) =>
+        FindCandidates(_facts.Values, seeds, ct);
 
     internal bool SupportsProposal(Guid? targetId, string category, IReadOnlyCollection<Guid> ids) =>
         FindCandidates(ids.Distinct().Select(id => _facts.GetValueOrDefault(id)).OfType<Facts>().ToArray(), null)
             .Any(candidate => candidate.TargetFranchiseId == targetId &&
                 candidate.MediaType == category && candidate.MemberIds.Count == ids.Count);
 
-    private IEnumerable<FranchiseCandidate> FindCandidates(IReadOnlyCollection<Facts> cohort, IReadOnlySet<Guid>? seeds)
+    private IEnumerable<FranchiseCandidate> FindCandidates(
+        IReadOnlyCollection<Facts> cohort, IReadOnlySet<Guid>? seeds, CancellationToken ct = default)
     {
         var seededCategories = seeds is null
             ? null
@@ -191,23 +192,14 @@ internal sealed partial class FranchiseMatcher
             foreach (var facts in items.Where(facts => facts.Item.FranchiseId is null))
                 byMember.Add(facts.Item.Id, new Cluster(facts));
 
-            var matches = new List<(Guid First, Guid Second, Evidence Evidence)>();
-            for (var i = 0; i < items.Length; i++)
-                for (var j = i + 1; j < items.Length; j++)
-                {
-                    var first = items[i];
-                    var second = items[j];
-                    if (first.Item.FranchiseId is not null && second.Item.FranchiseId is not null) continue;
-                    if (Match(first, second) is { } evidence)
-                        matches.Add((first.Item.Id, second.Item.Id, evidence));
-                }
-
             // With equal evidence, extend an existing group before pairing its candidates
             // separately. Otherwise UUID order can let a rejected neighbor claim a valid member.
-            foreach (var edge in matches.OrderByDescending(match => match.Evidence.Confidence)
+            foreach (var edge in FindMatches(items, ct).OrderByDescending(match => match.Evidence.Confidence)
                          .ThenByDescending(match => _facts[match.First].Item.FranchiseId.HasValue ||
-                             _facts[match.Second].Item.FranchiseId.HasValue))
+                             _facts[match.Second].Item.FranchiseId.HasValue)
+                         .ThenBy(match => match.First).ThenBy(match => match.Second))
             {
+                ct.ThrowIfCancellationRequested();
                 var first = byMember[edge.First];
                 var second = byMember[edge.Second];
                 if (ReferenceEquals(first, second) || (first.FranchiseId is not null && second.FranchiseId is not null))
@@ -226,6 +218,70 @@ internal sealed partial class FranchiseMatcher
                 var members = cluster.Members.Select(facts => facts.Item.Id).Order().ToArray();
                 if (seeds is not null && !members.Any(seeds.Contains)) continue;
                 yield return new FranchiseCandidate(cluster.FranchiseId, category.Key, members, match.Confidence, match.Summary);
+            }
+        }
+    }
+
+    // Preserve all edges of a seeded category. An incoming relation or an unseeded
+    // bridge can change which group wins. Match still validates each possible pair.
+    private IEnumerable<(Guid First, Guid Second, Evidence Evidence)> FindMatches(
+        Facts[] items, CancellationToken ct)
+    {
+        var cohort = items.Select(facts => facts.Item.Id).ToHashSet();
+        var matches = new Dictionary<(Guid First, Guid Second), Evidence>();
+        var marked = new Dictionary<(string Root, string? Author), List<Facts>>();
+        foreach (var facts in items)
+        {
+            ct.ThrowIfCancellationRequested();
+            foreach (var relation in facts.Relations)
+            {
+                if (relation is { Source.Length: > 0, Id.Length: > 0 } &&
+                    _knownIdentities.TryGetValue((facts.Category, relation.Source, relation.Id), out var bound))
+                {
+                    if (bound is { } id && cohort.Contains(id)) Check(facts, _facts[id]);
+                    continue;
+                }
+                foreach (var name in relation.Names)
+                {
+                    var target = _uniqueNames.GetValueOrDefault((facts.Category, name));
+                    if (cohort.Contains(target)) Check(facts, _facts[target]);
+                }
+            }
+
+            foreach (var key in Keys(facts, markedOnly: true))
+            {
+                if (!marked.TryGetValue(key, out var group)) marked[key] = group = [];
+                group.Add(facts);
+            }
+        }
+
+        foreach (var facts in items)
+        {
+            ct.ThrowIfCancellationRequested();
+            foreach (var key in Keys(facts, markedOnly: false))
+                if (marked.TryGetValue(key, out var group))
+                    foreach (var partner in group) Check(facts, partner);
+        }
+
+        return matches.Select(entry => (entry.Key.First, entry.Key.Second, entry.Value));
+
+        void Check(Facts first, Facts second)
+        {
+            if (ReferenceEquals(first, second) || first.Item.FranchiseId.HasValue && second.Item.FranchiseId.HasValue) return;
+            if (first.Item.Id.CompareTo(second.Item.Id) > 0) (first, second) = (second, first);
+            var key = (first.Item.Id, second.Item.Id);
+            if (!matches.ContainsKey(key) && Match(first, second) is { } evidence) matches.Add(key, evidence);
+        }
+
+        // A non-provider match requires a marked root on one side and either
+        // the same author or an exact series title equal to that root on both.
+        static IEnumerable<(string Root, string? Author)> Keys(Facts item, bool markedOnly)
+        {
+            foreach (var (root, isMarked) in item.Roots)
+            {
+                if (markedOnly && !isMarked) continue;
+                if (item.Author is { Length: > 0 }) yield return (root, item.Author);
+                if (item.SeriesTitle == root) yield return (root, null);
             }
         }
     }

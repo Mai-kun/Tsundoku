@@ -16,6 +16,33 @@ namespace MediaTracker.Tests;
 public sealed class FranchiseGroupingTests
 {
     [Fact]
+    public async Task SeededSuggestionsKeepUnseededBridgesAndAnimeAcrossStorageTypes()
+    {
+        await using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
+        var first = new Book { Title = "First Road", Author = "Author A", SeriesTitle = "Northern Cycle, Volume 1" };
+        var second = new Book { Title = "Last Road", Author = "Author B", SeriesTitle = "Northern Cycle, Volume 2" };
+        var show = new TvShow { Title = "Beginning", IsAnime = true, ExternalId = "44", ExternalSource = "anilist" };
+        var bridge = new Movie { Title = "Interlude", IsAnime = true, ExternalId = "45", ExternalSource = "anilist" };
+        var film = new Movie { Title = "Resolution", IsAnime = true, ExternalId = "46", ExternalSource = "anilist" };
+        show.RelatedMediaJson = RelatedMediaCache.Serialize([
+            new("SEQUEL", new ExternalMediaDto { Title = bridge.Title, Type = "anime", ExternalId = "45", ExternalSource = "anilist" })]);
+        bridge.RelatedMediaJson = RelatedMediaCache.Serialize([
+            new("SEQUEL", new ExternalMediaDto { Title = film.Title, Type = "anime", ExternalId = "46", ExternalSource = "anilist" })]);
+        foreach (var item in new MediaItem[] { first, second, show, bridge, film }) await db.InsertMediaItemAsync(item);
+        var service = new FranchiseGroupingService(db);
+
+        await service.SuggestForAsync([film.Id], default);
+        var anime = Assert.Single((await service.GetSuggestionsAsync(default)).Suggestions);
+        Assert.Equal("anime", anime.MediaType);
+        Assert.Equal(new[] { show.Id, bridge.Id, film.Id }.Order(), anime.MemberItemIds);
+
+        await service.SuggestForAsync([Guid.NewGuid(), second.Id], default);
+        var book = Assert.Single((await service.GetSuggestionsAsync(default)).Suggestions, row => row.MediaType == "book");
+        Assert.Equal(new[] { first.Id, second.Id }.Order(), book.MemberItemIds);
+    }
+
+    [Fact]
     public async Task ScanSuggestsThirteenBooksAndLeavesMembershipForExplicitAcceptance()
     {
         await using var db = new AppDbContext("Data Source=:memory:");

@@ -10,6 +10,7 @@ using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.External.EnrichMetadata;
 using MediaTracker.Server.Features.External.GetGameAchievements;
 using MediaTracker.Server.Features.External.RefreshMetadata;
+using MediaTracker.Server.Features.Franchises;
 using MediaTracker.Server.Features.Jobs;
 using MediaTracker.Server.Features.Media.DeleteMedia;
 using MediaTracker.Server.Features.Media.Import;
@@ -123,6 +124,82 @@ public class BatchImportEnrichmentTests : IDisposable
         {
             if (value.Status == JobStatus.Running) cancel();
         }
+    }
+
+    private sealed class RecordingProgress(Action<JobProgressDto> report) : IProgress<JobProgressDto>
+    {
+        public void Report(JobProgressDto value) => report(value);
+    }
+
+    [Fact]
+    public async Task SourceOnlyIndexRetainsConflictIdentityAndEpisodeTotals()
+    {
+        await using var db = CreateDbContext();
+        var existing = new TvShow
+        {
+            Title = "Library series", OriginalTitle = "Original", Studio = "Studio", Score = 7,
+            ReleaseYear = 2021, IsAnime = true, ExternalSource = "kitsu", ExternalId = "456",
+            LinkedSourcesJson = LinkedSourceCatalog.Serialize([
+                new("kitsu", "456", null, true, null, null),
+                new("shikimori", "123", null, false, null, null)]),
+        };
+        await db.InsertMediaItemAsync(existing);
+        foreach (var number in new[] { 1, 2 })
+            await db.InsertTvSeasonAsync(new TvSeason
+            {
+                TvShowId = existing.Id, Title = $"Season {number}", SeasonNumber = number, TotalEpisodes = 12,
+            });
+        var incoming = new Movie { Title = "Incoming", IsAnime = true, ExternalSource = "mal", ExternalId = "123" };
+        DuplicateConflictDto Conflict(LibraryDuplicateIndex index)
+        {
+            var collision = LibraryDuplicateDetector.FindLinkedSourceCollision(incoming, index);
+            Assert.NotNull(collision);
+            return LibraryDuplicateDetector.CreateDuplicateConflict(
+                collision.MatchedItem!, incoming, collision.Confidence, collision.MatchReason);
+        }
+
+        var expected = Conflict(LibraryDuplicateDetector.BuildIndex(await db.LoadAllMediaItemsAsync()));
+        var actual = Conflict(LibraryDuplicateIndex.ForSourceCollisions(await db.LoadMatchingMediaAsync(default), default));
+        Assert.Equal(24, expected.ExistingTotalCount);
+        Assert.Equal(expected, actual);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OfflineMergedTitleOnlyReportsCompletionAfterClaimReleaseAndSuggestions(bool cancel)
+    {
+        await using var db = CreateDbContext();
+        await AppSettingStore.SetAsync(db, AppSettingStore.OfflineModeKey, "true", default);
+        var first = new Book { Title = "Northern Cycle, Volume 1", Author = "Author A" };
+        var last = new Book { Title = "Northern Cycle, Volume 2", Author = "Author A", SyncStatus = SyncStatus.Syncing };
+        await db.InsertMediaItemAsync(first);
+        await db.InsertMediaItemAsync(last);
+        using var services = BuildServiceProvider(db, [], null, [], null,
+            new OfflineDatabaseManager(new AppPaths(_tempDir, isDevelopment: true)), registerGrouping: true);
+        using var cancellation = new CancellationTokenSource();
+        var percentages = new List<int>();
+        var progress = new RecordingProgress(update =>
+        {
+            percentages.Add(update.ProgressPercent);
+            if (cancel && update.ProgressPercent == 99) cancellation.Cancel();
+            if (update.ProgressPercent != 100) return;
+            using var command = db.Connection.CreateCommand();
+            command.CommandText = "SELECT SyncStatus FROM MediaItems WHERE Id = @id";
+            command.Parameters.AddWithValue("@id", last.Id.ToString().ToUpperInvariant());
+            Assert.Equal((long)SyncStatus.Ready, command.ExecuteScalar());
+            command.CommandText = "SELECT COUNT(*) FROM FranchisePendingSuggestions";
+            Assert.Equal(1L, command.ExecuteScalar());
+        });
+
+        var task = BatchImportEnrichmentJob.RunAsync(services, [], cancellation.Token, progress, mergedIds: [last.Id]);
+        if (cancel) await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+        else await task;
+
+        Assert.Contains(99, percentages);
+        Assert.Equal(percentages.Order(), percentages);
+        Assert.Equal(cancel ? 0 : 1, percentages.Count(value => value == 100));
+        Assert.Equal(SyncStatus.Ready, (await db.LoadMediaItemAsync(last.Id))!.SyncStatus);
     }
 
     [Fact]
@@ -1483,10 +1560,12 @@ public class BatchImportEnrichmentTests : IDisposable
         StubProvider[] providers,
         RawgGameService? gameService,
         OfflineDatabaseManager? offline = null,
-        JobManager? jobs = null)
+        JobManager? jobs = null,
+        bool registerGrouping = false)
     {
         var services = new ServiceCollection();
         if (jobs is not null) services.AddSingleton(jobs);
+        if (registerGrouping) services.AddScoped<FranchiseGroupingService>();
         services.AddSingleton(db);
         if (offline is not null) services.AddSingleton(offline);
         services.AddMemoryCache();

@@ -181,7 +181,7 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
 
     /// <summary>Pre-cached column ordinals for MediaItems rows.</summary>
     internal readonly struct MediaItemOrdinals(DbDataReader reader, bool includeDetailBlobs = true,
-        bool includeSearchTitles = false, bool includeSearchFields = false)
+        bool includeSearchTitles = false, bool includeSearchFields = false, bool includeMatching = false)
     {
         public readonly int Id = reader.GetOrdinal("Id");
         public readonly int Title = reader.GetOrdinal("Title");
@@ -213,7 +213,7 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
         public readonly int ImportSource = reader.GetOrdinal("ImportSource");
         public readonly int ExternalRating = reader.GetOrdinal("ExternalRating");
         public readonly int ExternalRatingVotes = reader.GetOrdinal("ExternalRatingVotes");
-        public readonly int ExternalRatingsJson = OptionalOrdinal(reader, "ExternalRatingsJson", includeDetailBlobs);
+        public readonly int ExternalRatingsJson = OptionalOrdinal(reader, "ExternalRatingsJson", includeDetailBlobs || includeMatching);
         public readonly int NextAutoRefreshAt = reader.GetOrdinal("NextAutoRefreshAt");
         public readonly int AutoRefreshIntervalDays = reader.GetOrdinal("AutoRefreshIntervalDays");
         public readonly int AutoRefreshOverrideDays = reader.GetOrdinal("AutoRefreshOverrideDays");
@@ -228,7 +228,7 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
         public readonly int OriginalTitle = reader.GetOrdinal("OriginalTitle");
         public readonly int AltTitles = OptionalOrdinal(reader, "AltTitles", includeDetailBlobs || includeSearchTitles);
         public readonly int Book_Format = reader.GetOrdinal("Book_Format");
-        public readonly int Book_SeriesTitle = OptionalOrdinal(reader, "Book_SeriesTitle", includeDetailBlobs);
+        public readonly int Book_SeriesTitle = OptionalOrdinal(reader, "Book_SeriesTitle", includeDetailBlobs || includeMatching);
         public readonly int Isbn = OptionalOrdinal(reader, "Isbn", includeDetailBlobs);
         public readonly int CastJson = OptionalOrdinal(reader, "CastJson", includeDetailBlobs);
         public readonly int StaffJson = OptionalOrdinal(reader, "StaffJson", includeDetailBlobs);
@@ -238,8 +238,8 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
         public readonly int Tags = reader.GetOrdinal("Tags");
         public readonly int UnlockedAchievements = OptionalOrdinal(reader, "UnlockedAchievements", includeDetailBlobs);
         public readonly int UserPlatform = reader.GetOrdinal("UserPlatform");
-        public readonly int RelatedMediaJson = OptionalOrdinal(reader, "RelatedMediaJson", includeDetailBlobs);
-        public readonly int LinkedSourcesJson = OptionalOrdinal(reader, "LinkedSourcesJson", includeDetailBlobs || includeSearchFields);
+        public readonly int RelatedMediaJson = OptionalOrdinal(reader, "RelatedMediaJson", includeDetailBlobs || includeMatching);
+        public readonly int LinkedSourcesJson = OptionalOrdinal(reader, "LinkedSourcesJson", includeDetailBlobs || includeSearchFields || includeMatching);
         public readonly int PendingMatchesJson = reader.GetOrdinal("PendingMatchesJson");
         public readonly int RelatedSource = reader.GetOrdinal("RelatedSource");
         public readonly int RelationsCheckedAt = reader.GetOrdinal("RelationsCheckedAt");
@@ -563,11 +563,18 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
         sb.Append(';');
 
         cmd.CommandText = sb.ToString();
+        return await ReadMediaListAsync(cmd, includeDetailBlobs, includeSearchTitles, includeSearchFields, ct);
+    }
+
+    private static async Task<List<MediaItem>> ReadMediaListAsync(
+        SqliteCommand cmd, bool includeDetailBlobs, bool includeSearchTitles, bool includeSearchFields,
+        CancellationToken ct, bool includeMatching = false, bool includeSeasons = true)
+    {
         using var reader = await cmd.ExecuteReaderAsync(ct);
 
         var rows = new List<MediaItemRow>();
         var franchises = new Dictionary<string, Franchise>(StringComparer.OrdinalIgnoreCase);
-        var ordinals = new MediaItemOrdinals(reader, includeDetailBlobs, includeSearchTitles, includeSearchFields);
+        var ordinals = new MediaItemOrdinals(reader, includeDetailBlobs, includeSearchTitles, includeSearchFields, includeMatching);
         var franNameOrd = reader.GetOrdinal("FranchiseName");
         var franDescOrd = reader.GetOrdinal("FranchiseDescription");
         var franCoverOrd = reader.GetOrdinal("FranchiseCoverUrl");
@@ -602,7 +609,7 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
         List<string>? showIds = null;
         foreach (var row in rows)
         {
-            if (row.MediaType == SqliteSchemaInitializer.MediaTypes.TvShow)
+            if (includeSeasons && row.MediaType == SqliteSchemaInitializer.MediaTypes.TvShow)
             {
                 showIds ??= [];
                 showIds.Add(row.Id.ToUpperInvariant());
@@ -610,7 +617,7 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
         }
         if (showIds is { Count: > 0 })
         {
-            seasonMap = await LoadTvSeasonsBatch(conn, showIds, ct);
+            seasonMap = await LoadTvSeasonsBatch(cmd.Connection!, showIds, ct);
         }
 
         var items = new List<MediaItem>(rows.Count);

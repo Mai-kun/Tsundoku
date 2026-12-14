@@ -10,6 +10,73 @@ namespace MediaTracker.Tests;
 public sealed class FranchiseMatcherTests
 {
     [Fact]
+    public void SeedRetainsTransitiveIncomingRelationsAndUnmarkedSeriesBase()
+    {
+        var first = new Book { Title = "Northern Cycle", Author = "Author A" };
+        var bridge = new Book
+        {
+            Title = "Separate Voyage",
+            Author = "Author A",
+            AltTitles = MediaMetadataApplier.SerializeAltTitles(["Northern Cycle, Volume 2"]),
+        };
+        var seed = new Book { Title = "Clouds over Snow", Author = "Author C", ExternalSource = "goodreads", ExternalId = "10" };
+        bridge.RelatedMediaJson = RelatedMediaCache.Serialize([Edge("SEQUEL", seed, "book")]);
+        var unrelated = new Book { Title = "Northern Cycle, Volume 3", Author = "Author B" };
+        var matcher = new FranchiseMatcher([bridge, unrelated, seed, first], []);
+
+        var candidate = Assert.Single(matcher.Find(new HashSet<Guid> { seed.Id }));
+        Assert.Equal(new[] { first.Id, bridge.Id, seed.Id }.Order(), candidate.MemberIds);
+        Assert.Equal(93, candidate.Confidence);
+        Assert.Empty(matcher.Find(new HashSet<Guid> { unrelated.Id }));
+        Assert.False(matcher.SupportsProposal(null, "book", [seed.Id, first.Id]));
+    }
+
+    [Fact]
+    public void TitleFallbackNeedsUniqueCategoryNameAndUnknownProviderId()
+    {
+        var source = new Movie { Title = "Departure", ExternalSource = "tmdb", ExternalId = "2" };
+        var target = new Movie { Title = "Return" };
+        var alias = new Movie { Title = "Return" };
+        var otherType = new Book { Title = target.Title, Author = "Author A" };
+        source.RelatedMediaJson = RelatedMediaCache.Serialize(
+        [
+            new("SEQUEL", new ExternalMediaDto
+            {
+                ExternalId = "77", ExternalSource = "tmdb", Title = target.Title, Type = "movie",
+            }),
+        ]);
+
+        Assert.Single(new FranchiseMatcher([source, target, otherType], []).Find(null));
+        Assert.Empty(new FranchiseMatcher([source, target, alias], []).Find(null));
+
+        var duplicateIdentity = new Movie { Title = "Third", ExternalSource = "tmdb", ExternalId = "77" };
+        alias.Title = "Fourth";
+        alias.ExternalSource = "tmdb";
+        alias.ExternalId = "77";
+        Assert.Empty(new FranchiseMatcher([source, target, alias, duplicateIdentity], []).Find(null));
+    }
+
+    [Fact]
+    public void EqualEvidenceKeepsGuidTieOrderWithCompetingEstablishedGroups()
+    {
+        static Book Part(int number) => new()
+        {
+            Id = new Guid(number, 0, 0, new byte[8]),
+            Title = $"North Wind, Volume {number}",
+            Author = "Author A",
+            FranchiseId = number == 3 ? null : Guid.NewGuid(),
+        };
+        var first = Part(1);
+        var second = Part(2);
+        var seed = Part(3);
+        var matcher = new FranchiseMatcher([seed, second, first], []);
+
+        var candidate = Assert.Single(matcher.Find(new HashSet<Guid> { seed.Id }));
+        Assert.Equal(first.FranchiseId, candidate.TargetFranchiseId);
+        Assert.Equal(new[] { first.Id, seed.Id }, candidate.MemberIds);
+    }
+
+    [Fact]
     public void UnrelatedManhwaDoNotGroupThroughVillainTermsOrNonStructuralRelations()
     {
         var first = VillainManhwa("Соблазнить отца злодея", "Злодей: Отец", "11");

@@ -505,13 +505,20 @@ The preload shim is a test fixture and is excluded from distributed packages.
 
 Review the [queue and import contracts](JOBS_AND_IMPORT.md) before changing an admission caller, parser, merge rule or dump writer. Use a clean registered checkout with its own temporary directory. Never run these probes against an installed profile or point them at a user dump.
 
-Run focused tests from the root, then switch to `tsundoku-flutter` for client tests.
+Run focused tests from the root, then switch to `tsundoku-flutter` for client tests. On local Windows with BuildMgr, prefix each build, test, publish or gate command in PowerShell with `& "$env:LOCALAPPDATA/BuildMgr/buildmgr.exe" run --agent codex` in the relevant project directory. Keep setup separate and launch the gate once through the manager.
 
 ```sh
 dotnet test MediaTracker.Tests --filter "Category!=LiveExternal&(FullyQualifiedName~Job|FullyQualifiedName~Import|FullyQualifiedName~Parser|FullyQualifiedName~SocialLibDump|FullyQualifiedName~Backup)"
+dotnet test MediaTracker.Tests --filter "Category!=LiveExternal&(FullyQualifiedName~PendingMatchesTests|FullyQualifiedName~UpdateServiceTests)"
 cd tsundoku-flutter
 flutter test --no-pub test/shared/api/jobs_client_test.dart test/widgets/layout/activity_dropdown_test.dart test/widgets/layout/background_jobs_modal_test.dart test/features/import-media test/features/settings/import_tab_test.dart test/shared/api/server_connections_test.dart test/views/server_session_views_test.dart
 ```
+
+Check these orderings when reviewing failures. The tests use controlled completions so increasing a timeout cannot repair a lost update.
+
+- In `jobs_client_test.dart`, keep SSE quiet and complete each HTTP snapshot after the next two-second tick. The job must still be running beyond its 70-second safety timeout. Also check reversed completion, newer SSE events, failure and retry, profile reset, terminal eviction and cancellation of the periodic timer.
+- In `MediaJobAdmissionTests`, pause the first cancellation before database cleanup. Admit the same ID in the other lane and write its new title and `Syncing` on a second SQLite connection. Resume cleanup. Both fields must survive until the final owner releases the row. `BatchImportEnrichmentTests` also cancels inside the job bodies. In `PendingMatchesTests`, use the admission clock to cancel an older job after the new choice commits and before it enters the queue. Verify that rejection and an interrupted enqueue both release the claim without erasing the choice.
+- In `UpdateServiceTests`, cancel before reservation, block scope creation and issue a duplicate, then release the barrier into each injected failure. Await the tracked operation. Verify a reported failure, a fresh reservation on retry and exactly one new transfer attempt. These tests use an ephemeral key and a fake HTTP handler. They stop before package installation.
 
 Check a published Release server on each OS. Use `win-x64` and `Tsundoku.exe` on Windows, `linux-x64` and `Tsundoku` on Linux. Use a fresh directory per check outside the checkout for evidence.
 
@@ -523,7 +530,7 @@ python scripts/verify_native_media_transactions.py reports/native/<executable> <
 python scripts/verify_native_settings.py reports/native/<executable> <evidence-directory>/settings-<rid>
 ```
 
-The jobs and import probe starts a private loopback server and enables offline mode. It holds an exclusive lock on a synthetic offline provider database while the library remains writable. One manual job runs, 30 wait and the next request must return 429. Cancelling a queued job frees a slot. The probe checks live and late SSE subscribers, running cancellation, completion and release of syncing flags.
+The jobs and import probe starts a private loopback server and enables offline mode. It holds an exclusive lock on a synthetic offline provider database while the library remains writable. One manual job runs, 30 wait and the next request must return 429. Cancelling a queued job frees a slot. Queue and cancel the running title three more times. Check that the row stays `Syncing` after each cancellation. Match terminal SSE events by job ID as well as media ID and verify no syncing flags remain after the final owner finishes.
 
 A synthetic Goodreads preview selects one book. A temporary SQLite trigger rejects list membership and the probe checks that no media or list survived. It drops the trigger, retries, verifies duplicate handling and cancels a second queued enrichment without losing its committed book. It restarts the server and checks SQLite integrity, foreign keys and shutdown. The optional `--before` argument is for the original `1f3e2421` binary only. It expects unbounded admission and a partial import after the injected failure.
 

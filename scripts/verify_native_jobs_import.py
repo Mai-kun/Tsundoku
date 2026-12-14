@@ -78,14 +78,31 @@ def exercise_jobs(request, url, data, before):
         for job in snapshot():
             if job["status"] == "Queued" and job["jobId"] != cancelled and job["mediaId"] != titles[2]:
                 assert request(f"/api/jobs/{job['jobId']}/cancel", "POST")[0] == 204
+        if not before:
+            # The first owner is still inside the blocked provider. Each subsequent
+            # cancellation for that title must leave the running owner's row alone.
+            def sync_status():
+                return rows(data / "tracker.db", "SELECT SyncStatus FROM MediaItems WHERE Id=?",
+                            titles[0].upper())
+
+            until(sync_status, lambda state: state == [(1,)])
+            for _ in range(3):
+                assert schedule(0) == 200
+                queued, = [j["jobId"] for j in snapshot()
+                           if j["mediaId"] == titles[0] and j["status"] == "Queued"]
+                assert request(f"/api/jobs/{queued}/cancel", "POST")[0] == 204
+                assert sync_status() == [(1,)]
+            print("PASS repeated queued cancellations preserve the running owner's Syncing state")
         assert request(f"/api/jobs/{first['jobId']}/cancel", "POST")[0] == 204
         lock.rollback()
         if not before:
-            expected = {titles[0]: "Cancelled", titles[1]: "Cancelled", titles[2]: "Completed"}
+            third = next(j["jobId"] for j in pending if j["mediaId"] == titles[2])
+            expected = {first["jobId"]: (titles[0], "Cancelled"), cancelled: (titles[1], "Cancelled"),
+                        third: (titles[2], "Completed")}
             for update in updates:
-                media = update.get("mediaId")
-                if media in expected and update["status"] in ("Cancelled", "Completed", "Failed"):
-                    assert update["status"] == expected.pop(media), update
+                job_id = update["jobId"]
+                if job_id in expected and update["status"] in ("Cancelled", "Completed", "Failed"):
+                    assert (update["mediaId"], update["status"]) == expected.pop(job_id), update
                 if not expected:
                     break
             assert not expected

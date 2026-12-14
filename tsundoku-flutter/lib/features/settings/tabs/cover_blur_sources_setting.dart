@@ -10,7 +10,6 @@ import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/dtos.dart';
 import '../../../shared/ui/button.dart';
 import '../../../shared/ui/toast.dart';
-import '../settings_layout.dart';
 
 class CoverBlurSourcesSetting extends ConsumerStatefulWidget {
   const CoverBlurSourcesSetting({super.key});
@@ -73,38 +72,36 @@ class _CoverBlurSourcesSettingState
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final theme = TsundokuTheme.of(context);
-    return SettingsCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 8,
-        children: [
-          Text(
-            t.settingsModal.appearance.blurredCoverSources,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: theme.textPrimary,
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        Text(
+          t.settingsModal.appearance.blurredCoverSources,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: theme.textPrimary,
           ),
-          Text(
-            t.settingsModal.appearance.blurredCoverSourcesDescription,
-            style: TextStyle(fontSize: 12, color: theme.textMuted),
+        ),
+        Text(
+          t.settingsModal.appearance.blurredCoverSourcesDescription,
+          style: TextStyle(fontSize: 12, color: theme.textMuted),
+        ),
+        TsundokuButton(
+          size: ButtonSize.sm,
+          loading: _busy,
+          onPressed: () => _editSources(t),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
+            children: [
+              const Icon(LucideIcons.eyeOff, size: 14),
+              Text(t.settingsModal.appearance.editBlurredCoverSources),
+            ],
           ),
-          TsundokuButton(
-            size: ButtonSize.sm,
-            loading: _busy,
-            onPressed: () => _editSources(t),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 6,
-              children: [
-                const Icon(LucideIcons.eyeOff, size: 14),
-                Text(t.settingsModal.appearance.editBlurredCoverSources),
-              ],
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

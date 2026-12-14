@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../features/settings/settings_layout.dart';
 import '../features/settings/tabs/api_tokens_tab.dart';
 import '../features/settings/tabs/appearance_tab.dart';
 import '../features/settings/tabs/backup_tab.dart';
@@ -716,13 +715,11 @@ class SettingsViewState extends ConsumerState<SettingsView>
     ],
     SettingsTab.storage => [const StorageTab(embedded: true)],
     SettingsTab.importTab => [
-      SettingsCard(
-        child: ImportTab(
-          embedded: true,
-          onImportCompleted: widget.onImportCompleted,
-          onNavigateToList: widget.onNavigateToList,
-          onNavigateToMedia: widget.onNavigateToMedia,
-        ),
+      ImportTab(
+        embedded: true,
+        onImportCompleted: widget.onImportCompleted,
+        onNavigateToList: widget.onNavigateToList,
+        onNavigateToMedia: widget.onNavigateToMedia,
       ),
     ],
     SettingsTab.backup => [const BackupTab(embedded: true)],

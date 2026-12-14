@@ -137,8 +137,14 @@ public class BatchImportEnrichmentTests : IDisposable
         await using var db = CreateDbContext();
         var existing = new TvShow
         {
-            Title = "Library series", OriginalTitle = "Original", Studio = "Studio", Score = 7,
-            ReleaseYear = 2021, IsAnime = true, ExternalSource = "kitsu", ExternalId = "456",
+            Title = "Library series",
+            OriginalTitle = "Original",
+            Studio = "Studio",
+            Score = 7,
+            ReleaseYear = 2021,
+            IsAnime = true,
+            ExternalSource = "kitsu",
+            ExternalId = "456",
             LinkedSourcesJson = LinkedSourceCatalog.Serialize([
                 new("kitsu", "456", null, true, null, null),
                 new("shikimori", "123", null, false, null, null)]),
@@ -147,7 +153,10 @@ public class BatchImportEnrichmentTests : IDisposable
         foreach (var number in new[] { 1, 2 })
             await db.InsertTvSeasonAsync(new TvSeason
             {
-                TvShowId = existing.Id, Title = $"Season {number}", SeasonNumber = number, TotalEpisodes = 12,
+                TvShowId = existing.Id,
+                Title = $"Season {number}",
+                SeasonNumber = number,
+                TotalEpisodes = 12,
             });
         var incoming = new Movie { Title = "Incoming", IsAnime = true, ExternalSource = "mal", ExternalId = "123" };
         DuplicateConflictDto Conflict(LibraryDuplicateIndex index)

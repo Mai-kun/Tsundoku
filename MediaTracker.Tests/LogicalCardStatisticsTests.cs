@@ -73,33 +73,57 @@ public sealed class LogicalCardStatisticsTests
             new Movie { Title = "Film", CreatedAt = day, FranchiseId = group, Status = completed },
             new Book
             {
-                Title = "Comic", Format = "comics", Author = "Author", CurrentPage = 7,
-                CreatedAt = day.AddDays(2), Status = completed, FranchiseId = group,
+                Title = "Comic",
+                Format = "comics",
+                Author = "Author",
+                CurrentPage = 7,
+                CreatedAt = day.AddDays(2),
+                Status = completed,
+                FranchiseId = group,
             },
             new Book
             {
-                Title = "Novel", Author = "Author", CurrentChapter = 5, CurrentPage = 4,
-                CreatedAt = day.AddDays(1), Status = completed, FranchiseId = group,
+                Title = "Novel",
+                Author = "Author",
+                CurrentChapter = 5,
+                CurrentPage = 4,
+                CreatedAt = day.AddDays(1),
+                Status = completed,
+                FranchiseId = group,
             },
             new Book { Title = "Stand-alone comic", Format = "comics", Author = "Author", Status = completed },
             new VideoGame { Title = "Game", Platform = "PC", HoursPlayed = 8, Status = completed, FranchiseId = proposal },
             new Manga { Title = "Manga", CurrentChapter = 6, Status = MediaStatus.OnHold, FranchiseId = proposal },
             new TvShow
             {
-                Title = "Episodes", Status = completed, FranchiseId = group, CreatedAt = day,
+                Title = "Episodes",
+                Status = completed,
+                FranchiseId = group,
+                CreatedAt = day,
                 Seasons = [new TvSeason { Title = "First", CurrentEpisode = 8, TotalEpisodes = 8 }],
             },
             new Book
             {
-                Title = "Hidden conflict", Author = "Author", CurrentPage = 3, Status = MediaStatus.Planned,
-                SyncStatus = SyncStatus.NeedsReview, PendingMatchesJson = "{}", FranchiseId = group,
+                Title = "Hidden conflict",
+                Author = "Author",
+                CurrentPage = 3,
+                Status = MediaStatus.Planned,
+                SyncStatus = SyncStatus.NeedsReview,
+                PendingMatchesJson = "{}",
+                FranchiseId = group,
             });
 
         var expected = new MediaStatsDto
         {
-            TotalItems = 4, CompletedItems = 3, OnHoldItems = 1, CompletedBooksCount = 1,
-            CompletedGamesCount = 1, TotalPagesRead = 14, TotalChaptersRead = 11,
-            TotalHoursPlayed = 8, TotalEpisodesWatched = 8,
+            TotalItems = 4,
+            CompletedItems = 3,
+            OnHoldItems = 1,
+            CompletedBooksCount = 1,
+            CompletedGamesCount = 1,
+            TotalPagesRead = 14,
+            TotalChaptersRead = 11,
+            TotalHoursPlayed = 8,
+            TotalEpisodesWatched = 8,
         };
         Assert.Equal(expected, (await handler.HandleAsync(default)).Value);
 
@@ -109,7 +133,10 @@ public sealed class LogicalCardStatisticsTests
         await AppSettingStore.SetAsync(db, FranchiseCountingSettings.Key, FranchiseCountingSettings.GroupAsOne);
         await db.SeedMediaAsync(new Movie
         {
-            Title = "Newest", Status = completed, CreatedAt = day.AddDays(3), FranchiseId = group,
+            Title = "Newest",
+            Status = completed,
+            CreatedAt = day.AddDays(3),
+            FranchiseId = group,
         });
         Assert.Equal(expected with { CompletedBooksCount = 0, CompletedMoviesCount = 1 },
             (await handler.HandleAsync(default)).Value);

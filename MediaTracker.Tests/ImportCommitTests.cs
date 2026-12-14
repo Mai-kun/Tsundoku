@@ -33,9 +33,13 @@ public sealed class ImportCommitTests
         await db.EnsureSchemaAsync();
         var manga = new Manga
         {
-            Title = "Manga record", Author = "Author", Notes = "Library notes",
-            Description = "Original description", QuotesJson = "[]",
-            ExternalSource = "mangadex", ExternalId = "local",
+            Title = "Manga record",
+            Author = "Author",
+            Notes = "Library notes",
+            Description = "Original description",
+            QuotesJson = "[]",
+            ExternalSource = "mangadex",
+            ExternalId = "local",
             LinkedSourcesJson = LinkedSourceCatalog.Serialize([
                 new("mangadex", "local", null, true, null, null),
                 new(linkedSource, "123", null, false, null, null)]),
@@ -118,19 +122,30 @@ public sealed class ImportCommitTests
         var created = DateTime.UnixEpoch;
         var target = new Book
         {
-            Title = "First visible copy", Author = "Elena Kirk", CreatedAt = created.AddDays(1),
-            TotalPages = 250, Score = 9, AltTitles = MediaMetadataApplier.SerializeAltTitles(["Cloud Harbour"]),
+            Title = "First visible copy",
+            Author = "Elena Kirk",
+            CreatedAt = created.AddDays(1),
+            TotalPages = 250,
+            Score = 9,
+            AltTitles = MediaMetadataApplier.SerializeAltTitles(["Cloud Harbour"]),
         };
         await db.InsertMediaItemAsync(target);
         await db.InsertMediaItemAsync(new Book
         {
-            Title = "Earlier visible copy", Author = target.Author, CreatedAt = created,
-            TotalPages = 250, AltTitles = target.AltTitles,
+            Title = "Earlier visible copy",
+            Author = target.Author,
+            CreatedAt = created,
+            TotalPages = 250,
+            AltTitles = target.AltTitles,
         });
         await db.InsertMediaItemAsync(new Book
         {
-            Title = "Hidden conflict", Author = target.Author, CreatedAt = created.AddDays(2),
-            ExternalSource = "goodreads", ExternalId = "982", SyncStatus = SyncStatus.NeedsReview,
+            Title = "Hidden conflict",
+            Author = target.Author,
+            CreatedAt = created.AddDays(2),
+            ExternalSource = "goodreads",
+            ExternalId = "982",
+            SyncStatus = SyncStatus.NeedsReview,
             PendingMatchesJson = "{}",
         });
         var request = new ImportPreviewRequest("goodreads", FileName: "titles.csv",

@@ -16,8 +16,12 @@ public sealed class LogicalCardPagingTests
     {
         var group = new Franchise
         {
-            Id = Guid.NewGuid(), Name = "Saga", CustomTitle = "  Beta  ", MediaType = "anime",
-            Description = new string('b', 500), IsUserConfirmed = true,
+            Id = Guid.NewGuid(),
+            Name = "Saga",
+            CustomTitle = "  Beta  ",
+            MediaType = "anime",
+            Description = new string('b', 500),
+            IsUserConfirmed = true,
         };
         var proposed = new Franchise { Id = Guid.NewGuid(), Name = "Proposal" };
         await db.CreateFranchiseAsync(group);
@@ -25,38 +29,78 @@ public sealed class LogicalCardPagingTests
         await db.SeedMediaAsync(
             new Book
             {
-                Title = "Novel", Author = "Author", Format = "comics", FranchiseId = group.Id,
-                OriginalTitle = "Книга", Score = 5, ReleaseYear = 2023, TotalPages = 12, Status = MediaStatus.Completed,
-                CreatedAt = Day(1), UpdatedAt = Day(20), FinishedAt = Day(4), CoverUrl = "/covers/b.png",
+                Title = "Novel",
+                Author = "Author",
+                Format = "comics",
+                FranchiseId = group.Id,
+                OriginalTitle = "Книга",
+                Score = 5,
+                ReleaseYear = 2023,
+                TotalPages = 12,
+                Status = MediaStatus.Completed,
+                CreatedAt = Day(1),
+                UpdatedAt = Day(20),
+                FinishedAt = Day(4),
+                CoverUrl = "/covers/b.png",
             },
             new TvShow
             {
-                Title = "Volume", FranchiseId = group.Id, CreatedAt = Day(5), UpdatedAt = Day(3), IsAnime = true,
-                Score = 8, ReleaseYear = 2021, LastActivityAt = Day(18), Status = MediaStatus.Planned,
+                Title = "Volume",
+                FranchiseId = group.Id,
+                CreatedAt = Day(5),
+                UpdatedAt = Day(3),
+                IsAnime = true,
+                Score = 8,
+                ReleaseYear = 2021,
+                LastActivityAt = Day(18),
+                Status = MediaStatus.Planned,
                 LinkedSourcesJson = """[{"source":"MANGALIB","externalId":"42"}]""",
                 AltTitles = """["Поиск"]""",
                 Seasons = [new TvSeason { Title = "First", SeasonNumber = 1, CurrentEpisode = 1, TotalEpisodes = 8 }],
             },
             new Movie
             {
-                Title = "Hidden", FranchiseId = group.Id, CreatedAt = Day(0), Status = MediaStatus.OnHold,
-                SyncStatus = SyncStatus.NeedsReview, PendingMatchesJson = "{}",
+                Title = "Hidden",
+                FranchiseId = group.Id,
+                CreatedAt = Day(0),
+                Status = MediaStatus.OnHold,
+                SyncStatus = SyncStatus.NeedsReview,
+                PendingMatchesJson = "{}",
             },
             new Book
             {
-                Title = "Alpha", Author = "Author", FranchiseId = proposed.Id, OriginalTitle = "Поиск",
-                AltTitles = """["Мир"]""", CurrentPage = 30, CurrentChapter = 6, ReleaseYear = 2022,
-                CreatedAt = Day(3), UpdatedAt = Day(15), LastActivityAt = Day(2),
+                Title = "Alpha",
+                Author = "Author",
+                FranchiseId = proposed.Id,
+                OriginalTitle = "Поиск",
+                AltTitles = """["Мир"]""",
+                CurrentPage = 30,
+                CurrentChapter = 6,
+                ReleaseYear = 2022,
+                CreatedAt = Day(3),
+                UpdatedAt = Day(15),
+                LastActivityAt = Day(2),
             },
             new VideoGame
             {
-                Title = "Delta", Platform = "PC", Score = 7, HoursPlayed = 27,
-                CreatedAt = Day(2), UpdatedAt = Day(5), SteamLastPlayedAt = Day(3), ReleaseYear = 0,
+                Title = "Delta",
+                Platform = "PC",
+                Score = 7,
+                HoursPlayed = 27,
+                CreatedAt = Day(2),
+                UpdatedAt = Day(5),
+                SteamLastPlayedAt = Day(3),
+                ReleaseYear = 0,
             },
             new TvShow
             {
-                Title = "Gamma", Score = 6, CreatedAt = Day(4), UpdatedAt = Day(8), FinishedAt = Day(7),
-                SyncStatus = SyncStatus.NeedsReview, PendingMatchesJson = "[]",
+                Title = "Gamma",
+                Score = 6,
+                CreatedAt = Day(4),
+                UpdatedAt = Day(8),
+                FinishedAt = Day(7),
+                SyncStatus = SyncStatus.NeedsReview,
+                PendingMatchesJson = "[]",
                 Seasons = [new TvSeason { Title = "Final", SeasonNumber = 2, CurrentEpisode = 8, TotalEpisodes = 18 }],
             });
     }
@@ -142,11 +186,17 @@ public sealed class LogicalCardPagingTests
         var group = Guid.Parse("01000000-0000-0000-0000-000000000000");
         await db.CreateFranchiseAsync(new Franchise
         {
-            Id = group, Name = "Tie", IsUserConfirmed = true, UserRatingOverride = 4,
+            Id = group,
+            Name = "Tie",
+            IsUserConfirmed = true,
+            UserRatingOverride = 4,
         });
         var single = new Movie
         {
-            Title = "Tie", Id = Guid.Parse("02000000-0000-0000-0000-000000000000"), CreatedAt = Day(1), Score = 4,
+            Title = "Tie",
+            Id = Guid.Parse("02000000-0000-0000-0000-000000000000"),
+            CreatedAt = Day(1),
+            Score = 4,
         };
         var first = new Movie { Title = "AAA", CreatedAt = Day(1), Score = 4 };
         await db.SeedMediaAsync(
@@ -192,7 +242,9 @@ public sealed class LogicalCardPagingTests
             new Movie { Title = "Movie", FranchiseId = id, Status = complete },
             new TvShow
             {
-                Title = "Show", FranchiseId = id, Status = complete,
+                Title = "Show",
+                FranchiseId = id,
+                Status = complete,
                 Seasons = [new TvSeason { Title = "Season", SeasonNumber = 1, TotalEpisodes = 5 }],
             },
             new Manga { Title = "Below", CurrentChapter = 21 },

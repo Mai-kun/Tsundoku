@@ -1,4 +1,3 @@
-using Dapper;
 using System.Data;
 using System.Globalization;
 using System.IO;
@@ -40,36 +39,8 @@ public sealed class GetMediaStatsHandler(
         // комиксов — тоже прочитанные страницы.
         var bookSubcategories = navigationCategories?.ActiveForParent("Book")
             ?? Array.Empty<PromotedSubcategory>();
-        var totals = await ReadTotalsAsync(conn, bookSubcategories, ct);
-
-        var totalEpisodesWatched = await conn.ExecuteScalarAsync<int?>(
-            "SELECT COALESCE(SUM(CurrentEpisode), 0) FROM TvSeasons");
-
-        if (await FranchiseCountingSettings.ReadAsync(db, ct) == FranchiseCountingSettings.GroupAsOne
-            && await db.GetAllFranchisesAsync(ct, confirmedOnly: true) is { Count: > 0 } franchises)
-        {
-            var items = await db.LoadAllMediaItemsAsync(ct, includeDetailBlobs: false);
-            var titles = FranchiseStatistics.ProjectTitles(items, franchises);
-            var completed = titles.Where(item => item.Status == MediaStatus.Completed).ToArray();
-            HashSet<Guid>? visibleBooks = null;
-            if (bookSubcategories.Count > 0)
-            {
-                var matchingBooks = await db.LoadMediaItemsAsync("book", null, null, null, null, null, ct,
-                    excludeSubcategories: bookSubcategories, includeDetailBlobs: false, unbounded: true);
-                visibleBooks = matchingBooks.Select(item => item.FranchiseId ?? item.Id).ToHashSet();
-            }
-
-            totals ??= new MediaStatsRow();
-            totals.Total = titles.Count;
-            totals.Completed = completed.Length;
-            totals.InProgress = titles.Count(item => item.Status == MediaStatus.InProgress);
-            totals.Planned = titles.Count(item => item.Status == MediaStatus.Planned);
-            totals.CompletedGames = completed.Count(item => item is VideoGame);
-            totals.CompletedBooks = completed.Count(item => item is Book && (visibleBooks?.Contains(item.Id) ?? true));
-            totals.CompletedMovies = completed.Count(item => item is Movie);
-            totals.OnHold = titles.Count(item => item.Status == MediaStatus.OnHold);
-            totals.Dropped = titles.Count(item => item.Status == MediaStatus.Dropped);
-        }
+        var groupAsOne = await FranchiseCountingSettings.ReadAsync(db, ct) == FranchiseCountingSettings.GroupAsOne;
+        var totals = await ReadTotalsAsync(conn, bookSubcategories, groupAsOne, ct);
 
         var stats = new MediaStatsDto
         {
@@ -85,35 +56,76 @@ public sealed class GetMediaStatsHandler(
             TotalHoursPlayed = totals?.TotalHoursPlayed is { } h ? (int)h : 0,
             TotalPagesRead = totals?.TotalPagesRead ?? 0,
             TotalChaptersRead = totals?.TotalChaptersRead ?? 0,
-            TotalEpisodesWatched = totalEpisodesWatched ?? 0,
+            TotalEpisodesWatched = totals?.TotalEpisodesWatched ?? 0,
         };
 
         return Result<MediaStatsDto>.Success(stats);
     }
 
     private static async Task<MediaStatsRow?> ReadTotalsAsync(
-        SqliteConnection connection, IReadOnlyList<PromotedSubcategory> bookSubcategories, CancellationToken ct)
+        SqliteConnection connection, IReadOnlyList<PromotedSubcategory> bookSubcategories,
+        bool groupAsOne, CancellationToken ct)
     {
-        var bookExclusion = PromotedSubcategorySql.ExclusionClause(bookSubcategories, string.Empty);
+        using var transaction = connection.BeginTransaction(deferred: true);
+        var grouped = groupAsOne && await AppDbContext.HasConfirmedFranchisesAsync(connection, transaction, ct);
+        var bookExclusion = PromotedSubcategorySql.ExclusionClause(bookSubcategories, grouped ? "m." : "");
+        var completedBookFilter = grouped ? " AND VisibleBook" : bookExclusion;
+        var counts = $"""
+            COUNT(*) as Total,
+            SUM(CASE WHEN Status = 2 THEN 1 ELSE 0 END) as Completed,
+            SUM(CASE WHEN Status = 1 THEN 1 ELSE 0 END) as InProgress,
+            SUM(CASE WHEN Status = 0 THEN 1 ELSE 0 END) as Planned,
+            SUM(CASE WHEN Status = 3 THEN 1 ELSE 0 END) as OnHold,
+            SUM(CASE WHEN Status = 4 THEN 1 ELSE 0 END) as Dropped,
+            SUM(CASE WHEN Status = 2 AND MediaType = 'Game' THEN 1 ELSE 0 END) as CompletedGames,
+            SUM(CASE WHEN Status = 2 AND MediaType = 'Book'{completedBookFilter} THEN 1 ELSE 0 END) as CompletedBooks,
+            SUM(CASE WHEN Status = 2 AND MediaType = 'Movie' THEN 1 ELSE 0 END) as CompletedMovies
+            """;
+        const string progress = """
+            SUM(CASE WHEN MediaType = 'Game' THEN COALESCE(HoursPlayed, 0) ELSE 0 END) as TotalHoursPlayed,
+            SUM(CASE WHEN MediaType = 'Book' THEN COALESCE(CurrentPage, 0) ELSE 0 END) as TotalPagesRead,
+            SUM(CASE WHEN MediaType IN ('Manga', 'Book') THEN COALESCE(CurrentChapter, 0) ELSE 0 END) as TotalChaptersRead,
+            (SELECT SUM(CurrentEpisode) FROM TvSeasons) as TotalEpisodesWatched
+            """;
+
         // The promoted categories determine the parameter names at runtime. Dapper.AOT
         // cannot intercept DynamicParameters, so bind and read this aggregate directly.
         using var command = connection.CreateCommand();
-        command.CommandText = $"""
-            SELECT
-                COUNT(*) as Total,
-                SUM(CASE WHEN Status = 2 THEN 1 ELSE 0 END) as Completed,
-                SUM(CASE WHEN Status = 1 THEN 1 ELSE 0 END) as InProgress,
-                SUM(CASE WHEN Status = 0 THEN 1 ELSE 0 END) as Planned,
-                SUM(CASE WHEN Status = 3 THEN 1 ELSE 0 END) as OnHold,
-                SUM(CASE WHEN Status = 4 THEN 1 ELSE 0 END) as Dropped,
-                SUM(CASE WHEN Status = 2 AND MediaType = 'Game' THEN 1 ELSE 0 END) as CompletedGames,
-                SUM(CASE WHEN Status = 2 AND MediaType = 'Book'{bookExclusion} THEN 1 ELSE 0 END) as CompletedBooks,
-                SUM(CASE WHEN Status = 2 AND MediaType = 'Movie' THEN 1 ELSE 0 END) as CompletedMovies,
-                SUM(CASE WHEN MediaType = 'Game' THEN COALESCE(HoursPlayed, 0) ELSE 0 END) as TotalHoursPlayed,
-                SUM(CASE WHEN MediaType = 'Book' THEN COALESCE(CurrentPage, 0) ELSE 0 END) as TotalPagesRead,
-                SUM(CASE WHEN MediaType IN ('Manga', 'Book') THEN COALESCE(CurrentChapter, 0) ELSE 0 END) as TotalChaptersRead
-            FROM MediaItems
-            """;
+        command.Transaction = transaction;
+        if (grouped)
+        {
+            // FranchiseStatistics.ProjectTitles takes the first member in library order
+            // for the title's type, but *any* non-promoted book makes that group eligible.
+            // Raw progress continues to include every member, including hidden review rows.
+            var eligible = bookExclusion.Length == 0 ? "1" : $"m.MediaType = 'Book'{bookExclusion}";
+            command.Parameters.AddWithValue("@needsReview", (int)SyncStatus.NeedsReview);
+            command.CommandText = $"""
+                WITH visible AS (
+                    SELECT m.Id, m.CreatedAt, m.Status, m.MediaType, f.Id AS GroupId, ({eligible}) AS VisibleBook
+                    FROM MediaItems m
+                    LEFT JOIN Franchises f ON f.Id = m.FranchiseId AND f.IsUserConfirmed = 1
+                    WHERE {AppDbContext.VisibleMediaPredicate}
+                ), ranked AS (
+                    SELECT *, ROW_NUMBER() OVER (PARTITION BY GroupId ORDER BY CreatedAt DESC, Id) AS Position
+                    FROM visible WHERE GroupId IS NOT NULL
+                ), titles(Status, MediaType, VisibleBook) AS (
+                    SELECT Status, MediaType, VisibleBook FROM visible WHERE GroupId IS NULL
+                    UNION ALL
+                    SELECT {AppDbContext.GroupStatusSql}, MAX(CASE WHEN Position = 1 THEN MediaType END),
+                           MAX(VisibleBook)
+                    FROM ranked m GROUP BY GroupId
+                )
+                SELECT * FROM (SELECT {counts} FROM (
+                    SELECT Status, CASE WHEN Status = 2 THEN media_type(MediaType) END AS MediaType, VisibleBook
+                    FROM titles
+                ))
+                CROSS JOIN (SELECT {progress} FROM MediaItems)
+                """;
+        }
+        else
+        {
+            command.CommandText = $"SELECT {counts}, {progress} FROM MediaItems";
+        }
         PromotedSubcategorySql.BindParameters(command, bookSubcategories);
         using var reader = await command.ExecuteReaderAsync(CommandBehavior.SingleRow, ct);
         if (!await reader.ReadAsync(ct)) return null;
@@ -139,6 +151,7 @@ public sealed class GetMediaStatsHandler(
             TotalHoursPlayed = reader.IsDBNull(hours) ? null : reader.GetDouble(hours),
             TotalPagesRead = ReadIntSum(nameof(MediaStatsRow.TotalPagesRead)),
             TotalChaptersRead = ReadIntSum(nameof(MediaStatsRow.TotalChaptersRead)),
+            TotalEpisodesWatched = ReadIntSum(nameof(MediaStatsRow.TotalEpisodesWatched)),
         };
     }
 
@@ -327,4 +340,5 @@ public sealed class MediaStatsRow
     public double? TotalHoursPlayed { get; set; }
     public int? TotalPagesRead { get; set; }
     public int? TotalChaptersRead { get; set; }
+    public int? TotalEpisodesWatched { get; set; }
 }

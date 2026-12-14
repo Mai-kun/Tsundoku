@@ -117,6 +117,35 @@ void main() {
   );
 
   group('getMediaWithCount (X-Total-Count + query-построение)', () {
+    test(
+      'null is empty and a successful non-list payload is rejected',
+      () async {
+        api = makeApi((_) => jsonBody(null));
+        final empty = await api.getMediaWithCount();
+        expect(empty.items, isEmpty);
+        expect(empty.nextOffset(0), isNull);
+        api = makeApi((_) => jsonBody({'items': []}));
+        await expectLater(api.getMediaWithCount(), throwsA(isA<TypeError>()));
+      },
+    );
+
+    test('manually constructed pages advance from their item count', () {
+      final page = MediaListPage(
+        items: [
+          MediaItem.fromJson({
+            'id': 'book',
+            'type': 'book',
+            'title': 'Existing book',
+            'status': 0,
+            'createdAt': '',
+          }),
+        ],
+        totalCount: 2,
+      );
+      expect(page.nextOffset(0, limit: 1), 1);
+      expect(page.nextOffset(1, limit: 1), isNull);
+    });
+
     test('a new media type does not hide supported titles', () async {
       api = makeApi(
         (_) => jsonBody([

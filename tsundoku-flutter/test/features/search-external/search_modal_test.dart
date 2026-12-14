@@ -204,7 +204,8 @@ class _SearchLibraryFixture extends OmniLibrary {
   final OmniLibraryIndex index;
   final bool ready;
   @override
-  OmniLibraryState build() => (snapshot: index, isCurrent: ready);
+  OmniLibraryState build() =>
+      (snapshot: index, isCurrent: ready, preview: null);
 }
 
 Finder _searchSelectFinder(String filter) => find.byWidgetPredicate(

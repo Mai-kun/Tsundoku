@@ -168,11 +168,24 @@ class MediaListPage {
   final List<MediaItem> items;
   final int totalCount;
   final bool hasTotalCount;
+  final int? _wireLength;
   const MediaListPage({
     required this.items,
     required this.totalCount,
     this.hasTotalCount = true,
+    this._wireLength,
   });
+
+  // Unknown media types are filtered during decoding. Advance using the
+  // number of records on the wire, independent of filtering and ID overlap.
+  int? nextOffset(int offset, {int limit = TsundokuApi.libraryPageSize}) {
+    final received = _wireLength ?? items.length;
+    final next = offset + received;
+    if (limit <= 0 || received < limit || hasTotalCount && next >= totalCount) {
+      return null;
+    }
+    return next;
+  }
 }
 
 class MangalibDetectResult {
@@ -793,7 +806,7 @@ class TsundokuApi {
   Future<List<MediaItem>> getMedia([
     MediaFilters filters = const MediaFilters(),
   ]) async {
-    final page = await _getMediaPage(filters, includeGroupMembers: true);
+    final page = await getMediaPage(filters, includeGroupMembers: true);
     return page.items;
   }
 
@@ -815,30 +828,31 @@ class TsundokuApi {
     required bool includeGroupMembers,
     bool includeSearchFields = false,
   }) async {
-    const pageSize = 500;
     final members = <MediaItem>[];
-    for (var offset = 0; ; offset += pageSize) {
-      final page = await _getMediaPage(
-        MediaFilters(limit: pageSize, offset: offset),
+    int? offset = 0;
+    while (offset != null) {
+      final page = await getMediaPage(
+        MediaFilters(limit: libraryPageSize, offset: offset),
         includeGroupMembers: includeGroupMembers,
         includeSearchFields: includeSearchFields,
       );
       members.addAll(page.items);
-      if (page.items.length < pageSize ||
-          page.hasTotalCount && members.length >= page.totalCount) {
-        return members;
-      }
+      offset = page.nextOffset(offset);
     }
+    return members;
   }
+
+  static const libraryPageSize = 500;
 
   Future<MediaListPage> getMediaWithCount([
     MediaFilters filters = const MediaFilters(),
-  ]) => _getMediaPage(filters);
+  ]) => getMediaPage(filters);
 
-  Future<MediaListPage> _getMediaPage(
+  Future<MediaListPage> getMediaPage(
     MediaFilters filters, {
     bool includeGroupMembers = false,
     bool includeSearchFields = false,
+    CancelToken? cancelToken,
   }) async {
     final query = <String, dynamic>{
       'sortBy': SortBy.createdAt.wire,
@@ -848,11 +862,14 @@ class TsundokuApi {
       ...filters.toQueryParameters(),
     };
     query.removeWhere((_, v) => v == null || v == '');
-    final response = await _fetch<dynamic>(_opts(mediaEndpoint, query: query));
+    final response = await _fetch<dynamic>(
+      _opts(mediaEndpoint, query: query, cancelToken: cancelToken),
+    );
     if (!_isOk(response)) {
       await _throwApiError(response);
     }
-    final items = MediaItem.listFromJson(response.data);
+    final rows = response.data as List<Object?>?;
+    final items = MediaItem.listFromJson(rows);
     // X-Total-Count: True DB-side total behind the server's limit window.
     final rawHeader = response.headers.value('x-total-count');
     final header = int.tryParse(rawHeader ?? '') ?? 0;
@@ -860,6 +877,7 @@ class TsundokuApi {
       items: items,
       totalCount: header > 0 ? header : items.length,
       hasTotalCount: header > 0,
+      wireLength: rows?.length,
     );
   }
 

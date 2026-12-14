@@ -38,7 +38,11 @@ public sealed class UpdateProgressTracker
         }
     }
 
-    public bool TryBegin(long? totalBytes)
+    internal Task BackgroundTask { get; private set; } = Task.CompletedTask;
+
+    public bool TryBegin(long? totalBytes) => TryBegin(totalBytes, null);
+
+    internal bool TryBegin(long? totalBytes, Func<Task>? start)
     {
         lock (_lock)
         {
@@ -48,6 +52,8 @@ public sealed class UpdateProgressTracker
             }
 
             _state = new UpdateInstallProgressDto("downloading", 0, totalBytes, 0, null);
+            // Publish the task with its reservation, even when activation fails immediately.
+            if (start is not null) BackgroundTask = start();
             return true;
         }
     }
@@ -322,8 +328,9 @@ public sealed class UpdateService(
         return null;
     }
 
-    public async Task StartUpdateAsync(CancellationToken ct)
+    private async Task<UpdateCheckResultDto> RequireUpdateAsync(CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var check = await CheckForUpdatesAsync(ct);
         if (!check.IsUpdateAvailable || !check.CanSelfUpdate || check.Signature is null || string.IsNullOrWhiteSpace(check.DownloadUrl))
         {
@@ -331,54 +338,65 @@ public sealed class UpdateService(
                 check.SelfUpdateUnavailableReason ?? "No compatible update asset found for the current OS.");
         }
 
-        if (!_progress.TryBegin(check.AssetSizeBytes))
-        {
-            // An update is already in progress; keep returning 202 so the UI can resume polling.
-            return;
-        }
+        ct.ThrowIfCancellationRequested();
+        return check;
+    }
 
-        if (scopeFactory is not null)
+    public async Task StartUpdateAsync(CancellationToken ct)
+    {
+        var check = await RequireUpdateAsync(ct);
+        // Duplicates keep returning 202. An accepted operation outlives the HTTP request.
+        _progress.TryBegin(check.AssetSizeBytes, () => RunBackgroundAsync(check));
+    }
+
+    internal Func<Func<Task>, Task> Schedule { get; init; } = Task.Run;
+
+    private async Task RunBackgroundAsync(UpdateCheckResultDto check)
+    {
+        var activated = false;
+        var handedOff = false;
+        try
         {
-            _ = Task.Run(async () =>
+            await Schedule(async () =>
             {
+                if (scopeFactory is null)
+                {
+                    activated = true;
+                    await ExecuteValidatedUpdateAsync(check, CancellationToken.None);
+                    return;
+                }
+
                 await using var scope = scopeFactory.CreateAsyncScope();
-                var scopedService = (UpdateService)scope.ServiceProvider.GetRequiredService<IUpdateService>();
-                await scopedService.ExecuteValidatedUpdateSafeAsync(check, CancellationToken.None);
-            }, CancellationToken.None);
+                var worker = scope.ServiceProvider.GetRequiredService<UpdateService>();
+                if (!ReferenceEquals(worker._progress, _progress))
+                    throw new InvalidOperationException("The update worker must share the reserved progress tracker.");
+
+                activated = true;
+                await worker.ExecuteValidatedUpdateAsync(check, CancellationToken.None);
+                handedOff = true;
+            });
         }
-        else
+        catch (Exception ex)
         {
-            _ = Task.Run(() => ExecuteValidatedUpdateSafeAsync(check, CancellationToken.None), CancellationToken.None);
+            // Release only after the scope unwinds. Disposal after a successful handoff
+            // must never reopen admission while the package worker owns the restart.
+            if (!handedOff) _progress.SetFailed(activated ? ex.Message : "Could not start the update installation.");
+            logger.LogError(ex, "[Update] Background update installation or cleanup failed");
         }
     }
 
     public async Task ApplyUpdateAsync(CancellationToken ct)
     {
-        var check = await CheckForUpdatesAsync(ct);
-        if (!check.IsUpdateAvailable || !check.CanSelfUpdate || check.Signature is null || string.IsNullOrWhiteSpace(check.DownloadUrl))
-        {
-            throw new InvalidOperationException(
-                check.SelfUpdateUnavailableReason ?? "No compatible update asset found for the current OS.");
-        }
-
-        if (!_progress.TryBegin(check.AssetSizeBytes))
-        {
-            return;
-        }
-
-        await ExecuteValidatedUpdateAsync(check, ct);
-    }
-
-    private async Task ExecuteValidatedUpdateSafeAsync(UpdateCheckResultDto check, CancellationToken ct)
-    {
+        var check = await RequireUpdateAsync(ct);
+        if (!_progress.TryBegin(check.AssetSizeBytes)) return;
         try
         {
             await ExecuteValidatedUpdateAsync(check, ct);
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "[Update] Background update installation failed");
             _progress.SetFailed(ex.Message);
+            throw;
         }
     }
 
@@ -397,80 +415,72 @@ public sealed class UpdateService(
             : remoteName.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase) || remoteName.EndsWith(".tgz", StringComparison.OrdinalIgnoreCase)
                 ? "update.tar.gz"
                 : "update.zip";
-        try
+        using var transfer = UpdateTransferWorkspace.Open(appPaths.DataDirectory);
+        var workDir = transfer.ActivePath;
+        var downloadPath = Path.Combine(workDir, archiveName);
+        var (bytesReceived, totalBytes) = await DownloadAssetAsync(
+            check.DownloadUrl!,
+            downloadPath,
+            check.AssetSizeBytes,
+            ct);
+        var signatureFile = Path.Combine(workDir, "release.sig");
+        await DownloadAssetAsync(signature.SignatureUri.AbsoluteUri, signatureFile, null, ct, maxBytes: 4096);
+        await using (var verifiedAsset = File.OpenRead(downloadPath))
         {
-            using var transfer = UpdateTransferWorkspace.Open(appPaths.DataDirectory);
-            var workDir = transfer.ActivePath;
-            var downloadPath = Path.Combine(workDir, archiveName);
-            var (bytesReceived, totalBytes) = await DownloadAssetAsync(
-                check.DownloadUrl!,
-                downloadPath,
-                check.AssetSizeBytes,
-                ct);
-            var signatureFile = Path.Combine(workDir, "release.sig");
-            await DownloadAssetAsync(signature.SignatureUri.AbsoluteUri, signatureFile, null, ct, maxBytes: 4096);
-            await using (var verifiedAsset = File.OpenRead(downloadPath))
+            var hash = await SHA256.HashDataAsync(verifiedAsset, ct);
+            if (!signature.Verify(hash, await File.ReadAllBytesAsync(signatureFile, ct)))
             {
-                var hash = await SHA256.HashDataAsync(verifiedAsset, ct);
-                if (!signature.Verify(hash, await File.ReadAllBytesAsync(signatureFile, ct)))
-                {
-                    throw new InvalidDataException("Release signature verification failed.");
-                }
+                throw new InvalidDataException("Release signature verification failed.");
             }
-            await CreatePreUpdateBackupAsync(ct);
+        }
+        await CreatePreUpdateBackupAsync(ct);
 
-            if (isAppImageUpdate)
-            {
-                var imageTransaction = PackageUpdateTransaction.ForAppImage(AppPaths.GetExecutablePath());
-                var imageRestartArgs = AppRestartService.StripInternalHandoffArgs(Environment.GetCommandLineArgs().Skip(1));
-                var imagePlan = imageTransaction.PrepareAppImage(downloadPath, appPaths.DataDirectory, imageRestartArgs.ToArray(), ct, signature.Tag);
-                transfer.Dispose();
-                imageTransaction.StartWorker(imagePlan.Id);
-                _progress.SetRestarting(bytesReceived, totalBytes);
-                SchedulePackageShutdown();
-                return;
-            }
-
-            _progress.SetExtracting(bytesReceived, totalBytes);
-            var stagingDir = Path.Combine(workDir, "staging");
-            var payloadRoot = UpdatePayloadApplier.ExtractAndSanitizeArchive(
-                downloadPath,
-                stagingDir,
-                isWindows: OperatingSystem.IsWindows());
-
-            var appDir = AppPaths.GetAppDirectory();
-            if (OperatingSystem.IsWindows())
-            {
-                var uiPid = BrowserLauncher.GetWindowPidForHandoff();
-                EnsureNoOtherUiIsUsingBundle(appDir, uiPid);
-            }
-            var transaction = new PackageUpdateTransaction(appDir);
-            var restartArgs = AppRestartService.StripInternalHandoffArgs(Environment.GetCommandLineArgs().Skip(1));
-            var plan = transaction.Prepare(payloadRoot, appPaths.DataDirectory, restartArgs.ToArray(), ct, signature.Tag);
+        if (isAppImageUpdate)
+        {
+            var imageTransaction = PackageUpdateTransaction.ForAppImage(AppPaths.GetExecutablePath());
+            var imageRestartArgs = AppRestartService.StripInternalHandoffArgs(Environment.GetCommandLineArgs().Skip(1));
+            var imagePlan = imageTransaction.PrepareAppImage(downloadPath, appPaths.DataDirectory, imageRestartArgs.ToArray(), ct, signature.Tag);
             transfer.Dispose();
+            imageTransaction.StartWorker(imagePlan.Id);
             _progress.SetRestarting(bytesReceived, totalBytes);
-            if (OperatingSystem.IsWindows())
-            {
-                try
-                {
-                    await BrowserLauncher.CloseWindowsClientForUpdateAsync(ct);
-                }
-                catch (Exception error)
-                {
-                    transaction.CancelUnstarted(plan.Id, error.Message);
-                    throw;
-                }
-            }
-            transaction.StartWorker(plan.Id);
-            logger.LogInformation("[Update] Staged release {Version} for verified package handoff", check.LatestVersion);
-
             SchedulePackageShutdown();
+            return;
         }
-        catch (Exception ex)
+
+        _progress.SetExtracting(bytesReceived, totalBytes);
+        var stagingDir = Path.Combine(workDir, "staging");
+        var payloadRoot = UpdatePayloadApplier.ExtractAndSanitizeArchive(
+            downloadPath,
+            stagingDir,
+            isWindows: OperatingSystem.IsWindows());
+
+        var appDir = AppPaths.GetAppDirectory();
+        if (OperatingSystem.IsWindows())
         {
-            _progress.SetFailed(ex.Message);
-            throw;
+            var uiPid = BrowserLauncher.GetWindowPidForHandoff();
+            EnsureNoOtherUiIsUsingBundle(appDir, uiPid);
         }
+        var transaction = new PackageUpdateTransaction(appDir);
+        var restartArgs = AppRestartService.StripInternalHandoffArgs(Environment.GetCommandLineArgs().Skip(1));
+        var plan = transaction.Prepare(payloadRoot, appPaths.DataDirectory, restartArgs.ToArray(), ct, signature.Tag);
+        transfer.Dispose();
+        _progress.SetRestarting(bytesReceived, totalBytes);
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                await BrowserLauncher.CloseWindowsClientForUpdateAsync(ct);
+            }
+            catch (Exception error)
+            {
+                transaction.CancelUnstarted(plan.Id, error.Message);
+                throw;
+            }
+        }
+        transaction.StartWorker(plan.Id);
+        logger.LogInformation("[Update] Staged release {Version} for verified package handoff", check.LatestVersion);
+
+        SchedulePackageShutdown();
     }
 
     private void SchedulePackageShutdown() => _ = Task.Run(async () =>

@@ -7,6 +7,7 @@ using MediaTracker.Server.Features.System.Updates;
 using MediaTracker.Server.Infrastructure.Desktop;
 using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Infrastructure.Storage;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
@@ -457,6 +458,152 @@ public sealed class UpdateServiceTests
         Assert.Contains("rmdir /S /Q \"%STAGING_DIR%\"", script, StringComparison.Ordinal);
         Assert.Contains("start \"\" /D \"%APP_DIR%\" \"%APP_DIR%\\Tsundoku.exe\" \"--port\" \"5050\"", script, StringComparison.Ordinal);
         Assert.Contains("del /F /Q \"%~f0\"", script, StringComparison.Ordinal);
+    }
+
+    private sealed class ActivationProbe(UpdateProgressTracker tracker) : IServiceScopeFactory, IServiceScope, IServiceProvider
+    {
+        public required UpdateService Worker { get; set; }
+        public string? StageOnDispose { get; private set; }
+        public string? Failure { get; set; }
+        public int Attempts { get; private set; }
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Continue { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public IServiceProvider ServiceProvider => this;
+
+        public IServiceScope CreateScope()
+        {
+            Attempts++;
+            Entered.TrySetResult();
+            if (!Continue.Task.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException();
+            if (Failure == "scope") throw new InvalidOperationException("scope unavailable");
+            return this;
+        }
+
+        public object? GetService(Type serviceType) => serviceType != typeof(UpdateService) ? null : Failure switch
+        {
+            "missing" => null,
+            "type" => new object(),
+            "activation" => throw new InvalidOperationException("activation failed"),
+            _ => Worker,
+        };
+
+        public void Dispose()
+        {
+            StageOnDispose = tracker.GetSnapshot().Stage;
+            if (Failure == "dispose") throw new InvalidOperationException("scope disposal failed");
+        }
+    }
+
+    [Theory]
+    [InlineData("scheduler")]
+    [InlineData("tracker")]
+    [InlineData("dispose")]
+    [InlineData("scope")]
+    [InlineData("missing")]
+    [InlineData("type")]
+    [InlineData("activation")]
+    [InlineData("download")]
+    public async Task StartUpdateAsync_ActivationFailureSettlesAndAllowsRetry(string boundary)
+    {
+        var installation = Directory.CreateTempSubdirectory("update-activation-");
+        using var key = RSA.Create(3072);
+        var variables = new Dictionary<string, string?>
+        {
+            ["TSUNDOKU_ENABLE_SIGNED_SELF_UPDATE"] = "1",
+            ["TSUNDOKU_UPDATE_PUBLIC_KEY"] = key.ExportSubjectPublicKeyInfoPem(),
+            ["TSUNDOKU_UPDATE_PUBLIC_KEY_FILE"] = null,
+            ["TSUNDOKU_GITHUB_REPO"] = "mai-kun/tsundoku",
+            ["TSUNDOKU_GITHUB_API_BASE"] = "https://api.github.com",
+            ["DOTNET_RUNNING_IN_CONTAINER"] = null,
+            ["APPIMAGE"] = null,
+        };
+        var previous = variables.Keys.ToDictionary(name => name, Environment.GetEnvironmentVariable);
+        try
+        {
+            foreach (var (name, value) in variables) Environment.SetEnvironmentVariable(name, value);
+            using var paths = new AppPaths(installation.FullName, isDevelopment: true, isDevSandbox: false);
+            using var db = new AppDbContext("Data Source=:memory:");
+            var asset = OperatingSystem.IsWindows() ? "Tsundoku-Windows-x64.zip" : "Tsundoku-Linux-x64.zip";
+            var url = $"https://github.com/mai-kun/tsundoku/releases/download/v99.1.0/{asset}";
+            var release = $$"""
+                {"tag_name":"v99.1.0","assets":[
+                  {"name":"{{asset}}","browser_download_url":"{{url}}"},
+                  {"name":"{{asset}}.sig","browser_download_url":"{{url}}.sig"}]}
+                """;
+            var downloads = 0;
+            using var handler = new StubHttpMessageHandler(request =>
+            {
+                if (request.RequestUri!.AbsoluteUri == url)
+                {
+                    Interlocked.Increment(ref downloads);
+                    throw new IOException("fixture download stopped");
+                }
+                var json = request.RequestUri.AbsolutePath.EndsWith("/latest", StringComparison.Ordinal) ? release : "[]";
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+            });
+            var tracker = new UpdateProgressTracker();
+            UpdateService Worker(UpdateProgressTracker progress) =>
+                new(new StubHttpClientFactory(handler), paths, db, new StubHostLifetime(),
+                    NullLogger<UpdateService>.Instance, progress);
+            var probe = new ActivationProbe(tracker)
+            {
+                Failure = boundary,
+                Worker = Worker(boundary == "tracker" ? new UpdateProgressTracker() : tracker),
+            };
+            var service = new UpdateService(new StubHttpClientFactory(handler), paths, db,
+                new StubHostLifetime(), NullLogger<UpdateService>.Instance, tracker, probe)
+            {
+                Schedule = work => probe.Failure == "scheduler"
+                    ? throw new InvalidOperationException("fixture scheduler rejected")
+                    : Task.Run(work),
+            };
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.StartUpdateAsync(new CancellationToken(true)));
+            Assert.Equal("idle", tracker.GetSnapshot().Stage);
+            using var request = new CancellationTokenSource();
+            await service.StartUpdateAsync(request.Token);
+            var attempt = tracker.BackgroundTask;
+            try
+            {
+                if (boundary != "scheduler")
+                {
+                    await probe.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15));
+                    request.Cancel();
+                    Assert.Equal("downloading", tracker.GetSnapshot().Stage);
+                    await service.StartUpdateAsync(default);
+                    Assert.Same(attempt, tracker.BackgroundTask);
+                    Assert.Equal(1, probe.Attempts);
+                }
+            }
+            finally
+            {
+                probe.Continue.TrySetResult();
+            }
+
+            await attempt.WaitAsync(TimeSpan.FromSeconds(15));
+            Assert.Equal("failed", tracker.GetSnapshot().Stage);
+            Assert.NotNull(tracker.GetSnapshot().ErrorMessage);
+            if (boundary is not ("scheduler" or "scope"))
+                Assert.Equal("downloading", probe.StageOnDispose);
+            var reachedTransfer = boundary is "download" or "dispose";
+            Assert.Equal(reachedTransfer ? 1 : 0, downloads);
+
+            // Retry activates successfully, then the fake HTTP transport stops the transfer.
+            probe.Failure = null;
+            probe.Worker = Worker(tracker);
+            await service.StartUpdateAsync(default);
+            await tracker.BackgroundTask.WaitAsync(TimeSpan.FromSeconds(15));
+            Assert.Equal(boundary == "scheduler" ? 1 : 2, probe.Attempts);
+            Assert.Equal(reachedTransfer ? 2 : 1, downloads);
+            Assert.Equal("failed", tracker.GetSnapshot().Stage);
+            Assert.Equal("fixture download stopped", tracker.GetSnapshot().ErrorMessage);
+            Assert.False(Directory.Exists(Path.Combine(installation.FullName, ".tsundoku-update-transfer", "active")));
+        }
+        finally
+        {
+            foreach (var (name, value) in previous) Environment.SetEnvironmentVariable(name, value);
+            installation.Delete(recursive: true);
+        }
     }
 
     [Fact]

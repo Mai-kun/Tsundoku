@@ -902,19 +902,40 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
         return KeyEventResult.ignored;
       },
       child: TsundokuScrollBarrier(
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: GestureDetector(
-                onSecondaryTap: () {}, // Prevent the page's context menu from opening through the backdrop.
-                child: Container(color: const Color(0xCC0D0F14)),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0.0, end: 1.0),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          builder: (context, progress, content) => Stack(
+            fit: StackFit.expand,
+            children: [
+              GestureDetector(
+                // Prevent context menus from opening through the backdrop.
+                onSecondaryTap: () {},
+                child: ColoredBox(
+                  color: const Color(0xFF0D0F14)
+                      .withValues(alpha: .8 * progress),
+                ),
               ),
-            ),
-            if (desktop) ..._buildDesktop(t, th, size),
-            if (!desktop) ..._buildMobile(t, th),
-            // Floating control bar.
-            _buildControlBar(t, th),
-          ],
+              Opacity(
+                key: const ValueKey('edit-workspace-entrance'),
+                opacity: progress,
+                child: Transform.scale(
+                  scale: .96 + .04 * progress,
+                  child: content,
+                ),
+              ),
+            ],
+          ),
+          child: Stack(
+            children: [
+              if (desktop) ..._buildDesktop(t, th, size),
+              if (!desktop) ..._buildMobile(t, th),
+              _buildControlBar(t, th),
+            ],
+          ),
         ),
       ),
     );

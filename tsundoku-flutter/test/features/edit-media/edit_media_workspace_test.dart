@@ -81,6 +81,7 @@ MediaItem _gameItem() => MediaItem.fromJson(<String, dynamic>{
 Future<void> pumpWorkspace(
   WidgetTester tester, {
   MediaItem? editingItem,
+  bool settle = true,
   required void Function(MediaItem) onCreated,
   required void Function() onClose,
 }) async {
@@ -105,12 +106,34 @@ Future<void> pumpWorkspace(
       ),
     ),
   );
-  for (var i = 0; i < 8; i++) {
+  for (var i = 0; settle && i < 8; i++) {
     await tester.pump(const Duration(milliseconds: 50));
   }
 }
 
 void main() {
+  testWidgets('the editor windows fade in when opening an existing title', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await pumpWorkspace(
+      tester,
+      editingItem: _gameItem(),
+      settle: false,
+      onCreated: (_) {},
+      onClose: () {},
+    );
+
+    final workspace = find.byKey(const ValueKey('edit-workspace-entrance'));
+    double opacity() => tester.widget<Opacity>(workspace).opacity;
+    expect(find.byType(WorkspaceWindow), findsWidgets);
+    expect(opacity(), 0);
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(opacity(), inExclusiveRange(0, 1));
+    await tester.pump(const Duration(milliseconds: 160));
+    expect(opacity(), 1);
+  });
+
   testWidgets('loads saved layout on open and clamps it after a resize', (
     tester,
   ) async {

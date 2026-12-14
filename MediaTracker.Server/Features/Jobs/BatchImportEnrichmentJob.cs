@@ -167,15 +167,7 @@ public static class BatchImportEnrichmentJob
                 catch (Exception error)
                 {
                     // One broken title must not sink the batch: mark it and keep draining.
-                    try
-                    {
-                        item.SyncStatus = SyncStatus.Failed;
-                        item.MarkUpdated();
-                        await db.UpdateMediaItemAsync(item, CancellationToken.None);
-                    }
-                    catch
-                    {
-                    }
+                    MediaSyncRecovery.Release(services, [item.Id], ct, SyncStatus.Failed);
                     services.GetRequiredService<ILoggerFactory>()
                         .CreateLogger("BatchImportEnrichmentJob")
                         .LogWarning(error, "[BatchImportEnrichment] '{Title}' failed: {Message}", item.Title, error.Message);
@@ -194,8 +186,8 @@ public static class BatchImportEnrichmentJob
         }
         finally
         {
-            // Guarantee that no item from this batch ever remains stuck in Syncing after finish, error, or cancellation.
-            MediaSyncRecovery.Release(services, allIds);
+            // Unprocessed and offline merged items may still be Syncing.
+            MediaSyncRecovery.Release(services, allIds, ct, finalBatch: true);
             if (!ct.IsCancellationRequested)
             {
                 using var reviewScope = services.CreateScope();

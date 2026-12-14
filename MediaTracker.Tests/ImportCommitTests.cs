@@ -132,7 +132,7 @@ public sealed class ImportCommitTests
     {
         using var db = new AppDbContext("Data Source=:memory:");
         await db.EnsureSchemaAsync();
-        var jobs = new JobManager(releaseSync: ids => MediaSyncRecovery.Release(db, ids));
+        var jobs = new JobManager(releaseSync: (manager, ids) => MediaSyncRecovery.Release(db, manager, ids));
         if (full)
         {
             for (var i = 0; i < JobManager.QueueCapacity; i++)

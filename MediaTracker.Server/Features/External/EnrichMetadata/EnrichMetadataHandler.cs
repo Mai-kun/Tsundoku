@@ -173,15 +173,7 @@ public sealed class EnrichMetadataHandler(
                 }
                 catch (Exception ex)
                 {
-                    try
-                    {
-                        current.SyncStatus = SyncStatus.Ready;
-                        await scopedDb.UpdateMediaItemAsync(current, CancellationToken.None);
-                        MediaListCache.Invalidate();
-                    }
-                    catch
-                    {
-                    }
+                    MediaSyncRecovery.Release(sp, [current.Id], token, SyncStatus.Ready);
                     logger.LogWarning(ex, "Enrichment for media {MediaId} failed", command.MediaId);
                     throw;
                 }

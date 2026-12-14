@@ -218,16 +218,7 @@ public sealed class RefreshMetadataHandler(
                 }
                 catch
                 {
-                    try
-                    {
-                        current.SyncStatus = SyncStatus.Failed;
-                        current.MarkUpdated();
-                        await scopedDb.UpdateMediaItemAsync(current, CancellationToken.None);
-                        MediaListCache.Invalidate();
-                    }
-                    catch
-                    {
-                    }
+                    MediaSyncRecovery.Release(sp, [current.Id], token, SyncStatus.Failed);
                     throw;
                 }
             },

@@ -9,6 +9,7 @@ using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.External.EnrichMetadata;
 using MediaTracker.Server.Features.External.GetGameAchievements;
+using MediaTracker.Server.Features.External.RefreshMetadata;
 using MediaTracker.Server.Features.Jobs;
 using MediaTracker.Server.Features.Media.DeleteMedia;
 using MediaTracker.Server.Features.Media.Import;
@@ -51,6 +52,77 @@ public class BatchImportEnrichmentTests : IDisposable
     {
         var dbPath = Path.Combine(_tempDir, $"{Guid.NewGuid():N}.db");
         return MediaFixtures.CreateDatabase($"Data Source={dbPath}");
+    }
+
+    [Theory]
+    [InlineData("refresh")]
+    [InlineData("enrich")]
+    [InlineData("create")]
+    [InlineData("pending")]
+    [InlineData("batch")]
+    public async Task CancelledBody_CannotReleaseAnotherLanesClaim(string work)
+    {
+        await using var db = CreateDbContext();
+        await using var other = new AppDbContext(db.Connection.ConnectionString);
+        await other.OpenConnectionAsync(default);
+        var item = new Movie { Title = "Original", SyncStatus = SyncStatus.Syncing };
+        await db.InsertMediaItemAsync(item);
+        var jobs = new JobManager(releaseSync: (manager, ids) => MediaSyncRecovery.Release(db, manager, ids));
+        using var services = BuildServiceProvider(db, [], null, [], null, jobs: jobs);
+
+        switch (work)
+        {
+            case "refresh":
+                await new RefreshMetadataHandler(db, jobs).HandleAsync(new(item.Id), default);
+                break;
+            case "enrich":
+                await new EnrichMetadataHandler(db, jobs, NullLogger<EnrichMetadataHandler>.Instance)
+                    .HandleAsync(new(item.Id), default);
+                break;
+            case "create":
+                jobs.EnqueueMedia(item.Id, item.Title, (sp, token, progress) =>
+                    MediaEnrichmentJob.RunAsync(sp, item.Id, token, progress), [item.Id], highPriority: true);
+                break;
+            case "pending":
+                jobs.EnqueueMedia(item.Id, item.Title,
+                    PendingMatchEnrichment.CreateWork(item.Id, "1", "tmdb", null, item.Title, null),
+                    [item.Id], highPriority: true);
+                break;
+            case "batch":
+                jobs.EnqueueMedia(null, "Batch", (sp, token, progress) =>
+                    BatchImportEnrichmentJob.RunAsync(sp, [item.Id], token, progress), [item.Id], highPriority: true);
+                break;
+        }
+
+        Assert.Single(jobs.GetSnapshot());
+        var (job, token) = (await jobs.TakeAsync(highPriority: true))!.Value;
+        var progress = new CancelAtFirstReport(() =>
+        {
+            Assert.True(jobs.CancelJob(job.JobId));
+            jobs.EnqueueMedia(item.Id, "Next", (_, _, _) => Task.CompletedTask, [item.Id]);
+            using var cmd = other.Connection.CreateCommand();
+            cmd.CommandText = "UPDATE MediaItems SET Title = 'Newer', SyncStatus = @syncing WHERE Id = @id";
+            cmd.Parameters.AddWithValue("@syncing", (int)SyncStatus.Syncing);
+            cmd.Parameters.AddWithValue("@id", item.Id.ToString().ToUpperInvariant());
+            Assert.Equal(1, cmd.ExecuteNonQuery());
+            token.ThrowIfCancellationRequested();
+        });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => job.Work(services, token, progress));
+        await jobs.FinishAsync(job.JobId, null, null);
+
+        var stored = await other.LoadMediaItemAsync(item.Id);
+        Assert.Equal(SyncStatus.Syncing, stored!.SyncStatus);
+        Assert.Equal("Newer", stored.Title);
+        jobs.Stop();
+        Assert.Equal(SyncStatus.Ready, (await other.LoadMediaItemAsync(item.Id))!.SyncStatus);
+    }
+
+    private sealed class CancelAtFirstReport(Action cancel) : IProgress<JobProgressDto>
+    {
+        public void Report(JobProgressDto value)
+        {
+            if (value.Status == JobStatus.Running) cancel();
+        }
     }
 
     [Fact]
@@ -1410,9 +1482,11 @@ public class BatchImportEnrichmentTests : IDisposable
         IImageStorageService? imageStorage,
         StubProvider[] providers,
         RawgGameService? gameService,
-        OfflineDatabaseManager? offline = null)
+        OfflineDatabaseManager? offline = null,
+        JobManager? jobs = null)
     {
         var services = new ServiceCollection();
+        if (jobs is not null) services.AddSingleton(jobs);
         services.AddSingleton(db);
         if (offline is not null) services.AddSingleton(offline);
         services.AddMemoryCache();

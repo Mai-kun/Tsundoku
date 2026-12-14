@@ -2,10 +2,12 @@ using FluentAssertions;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Domain.Enums;
+using MediaTracker.Server.Features.Jobs;
 using MediaTracker.Server.Features.Media.MediaContract;
 using MediaTracker.Server.Features.Media.PendingMatches;
 using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
+using MediaTracker.Server.Infrastructure.Jobs;
 using MediaTracker.Server.Infrastructure.Persistence;
 using Xunit;
 
@@ -25,6 +27,82 @@ public class PendingMatchesTests
         Type = "movie",
         ExternalSource = source,
     };
+
+    [Fact]
+    public async Task OptionalHandoff_ResolveMatchSurvivesOlderCancellationAfterCommitBeforeAdmission()
+    {
+        var connectionString = $"Data Source={Guid.NewGuid():N};Mode=Memory;Cache=Shared;Pooling=False";
+        await using var db = new AppDbContext(connectionString);
+        await using var cleanup = new AppDbContext(connectionString);
+        await db.EnsureSchemaAsync();
+        await cleanup.OpenConnectionAsync(default);
+        var row = new Movie { Title = "Original", SyncStatus = SyncStatus.Syncing };
+        await db.InsertMediaItemAsync(row);
+        var clock = new AdmissionClock();
+        var jobs = new JobManager(clock, (manager, ids) => MediaSyncRecovery.Release(cleanup, manager, ids));
+        var old = jobs.EnqueueMedia(row.Id, "Older", (_, _, _) => Task.CompletedTask, [row.Id]);
+
+        // EnqueueMedia reads the clock when constructing the job, before acquiring the queue lock.
+        var cancelled = false;
+        clock.BeforeAdmission = () =>
+        {
+            using var check = cleanup.Connection.CreateCommand();
+            check.CommandText = "SELECT SyncStatus FROM MediaItems WHERE ExternalId = 'choice'";
+            Assert.Equal((long)SyncStatus.Syncing, check.ExecuteScalar());
+            cancelled = jobs.CancelJob(old);
+        };
+        var handler = new ResolveMatchHandler(db, jobs);
+        await handler.HandleAsync(new(row.Id, new ResolveMatchRequest("choice", "TMDb")), default);
+        Assert.True(cancelled);
+        Assert.Equal(SyncStatus.Syncing, (await db.LoadMediaItemAsync(row.Id))!.SyncStatus);
+        jobs.Stop();
+        var after = await db.LoadMediaItemAsync(row.Id);
+        Assert.Equal("choice", after!.ExternalId);
+        Assert.Equal(SyncStatus.Ready, after.SyncStatus);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OptionalHandoff_WithdrawsOnRejectionOrInterruptedAdmission(bool full)
+    {
+        await using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
+        var row = new Movie { Title = "Chosen", SyncStatus = SyncStatus.NeedsReview, PendingMatchesJson = "[]" };
+        await db.InsertMediaItemAsync(row);
+        var clock = new AdmissionClock();
+        var jobs = new JobManager(clock, (manager, ids) => MediaSyncRecovery.Release(db, manager, ids));
+        var handler = new ResolveMatchHandler(db, jobs);
+        var request = new ResolveMatchCommand(row.Id, new ResolveMatchRequest("choice", "TMDb"));
+        if (full)
+        {
+            for (var i = 0; i < JobManager.QueueCapacity; i++)
+                jobs.Enqueue(null, "unrelated", (_, _, _) => Task.CompletedTask, highPriority: true);
+            await handler.HandleAsync(request, default);
+        }
+        else
+        {
+            clock.BeforeAdmission = () => throw new InvalidOperationException("interrupted");
+            await Assert.ThrowsAsync<InvalidOperationException>(() => handler.HandleAsync(request, default));
+        }
+        var after = await db.LoadMediaItemAsync(row.Id);
+        Assert.Equal("choice", after!.ExternalId);
+        Assert.Equal(SyncStatus.Ready, after.SyncStatus);
+        jobs.Stop();
+    }
+
+    private sealed class AdmissionClock : TimeProvider
+    {
+        public Action? BeforeAdmission { get; set; }
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            var action = BeforeAdmission;
+            BeforeAdmission = null;
+            action?.Invoke();
+            return base.GetUtcNow();
+        }
+    }
 
     [Fact]
     public async Task GetPendingMatches_ShouldMapNeedsReviewRows()

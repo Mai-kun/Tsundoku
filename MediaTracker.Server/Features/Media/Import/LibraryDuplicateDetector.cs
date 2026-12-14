@@ -112,6 +112,28 @@ public sealed class LibraryDuplicateIndex
         if (ByItemId.TryGetValue(item.Id, out var indexed)) RegisterSources(indexed);
     }
 
+    // The enrichment worker checks exact provider ownership only. Keep the
+    // original snapshot order and complete conflict metadata, without building
+    // phonetic, author and title indexes the worker never queries.
+    internal static LibraryDuplicateIndex ForSourceCollisions(IEnumerable<MediaItem> items, CancellationToken ct)
+    {
+        var index = new LibraryDuplicateIndex();
+        foreach (var item in items)
+        {
+            ct.ThrowIfCancellationRequested();
+            var indexed = new IndexedItem
+            {
+                Item = item,
+                Type = GetMediaType(item),
+                Titles = [],
+                AuthorTokens = [],
+                TitleStructure = default,
+            };
+            if (index.ByItemId.TryAdd(item.Id, indexed)) index.RegisterSources(indexed);
+        }
+        return index;
+    }
+
     private void RegisterSources(IndexedItem indexed)
     {
         RegisterSourceAndId(indexed, indexed.Item.ExternalSource, indexed.Item.ExternalId, null);

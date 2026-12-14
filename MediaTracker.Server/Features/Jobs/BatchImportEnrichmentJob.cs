@@ -68,7 +68,10 @@ public static class BatchImportEnrichmentJob
 
         try
         {
-            var libraryIndex = LibraryDuplicateDetector.BuildIndex(await db.LoadAllMediaItemsAsync(ct));
+            var candidates = skipCollisionCheck || mergedSet.Count == allIds.Count
+                ? new List<MediaItem>()
+                : await db.LoadMatchingMediaAsync(ct);
+            var libraryIndex = LibraryDuplicateIndex.ForSourceCollisions(candidates, ct);
 
             foreach (var mediaId in allIds)
             {
@@ -84,10 +87,11 @@ public static class BatchImportEnrichmentJob
                 var offline = string.Equals(mode, "true", StringComparison.OrdinalIgnoreCase)
                     ? services.GetRequiredService<OfflineDatabaseManager>()
                     : null;
+                var completedPercent = (int)(processed * 100L / allIds.Count);
                 await WaitForConstrainedProvidersAsync(
                     offline is null ? rateLimiter : null,
                     progress,
-                    processed * 100 / allIds.Count,
+                    completedPercent,
                     ct);
 
                 var item = await LoadAsync(db, mediaId, ct);
@@ -102,7 +106,7 @@ public static class BatchImportEnrichmentJob
                     Guid.Empty,
                     item.Id,
                     item.Title,
-                    processed * 100 / allIds.Count,
+                    completedPercent,
                     $"[{processed}/{allIds.Count}] {item.Title}",
                     JobStatus.Running,
                     DateTime.MinValue,
@@ -132,7 +136,7 @@ public static class BatchImportEnrichmentJob
                                 await WaitForConstrainedProvidersAsync(
                                     rateLimiter,
                                     progress,
-                                    processed * 100 / allIds.Count,
+                                    completedPercent,
                                     ct);
                             }
                             else
@@ -143,7 +147,7 @@ public static class BatchImportEnrichmentJob
                                     Guid.Empty,
                                     item.Id,
                                     item.Title,
-                                    processed * 100 / allIds.Count,
+                                    completedPercent,
                                     $"Ожидание сброса лимита API ({resetSeconds} сек)...",
                                     JobStatus.Running,
                                     DateTime.MinValue,
@@ -178,8 +182,8 @@ public static class BatchImportEnrichmentJob
                 Guid.Empty,
                 null,
                 string.Empty,
-                100,
-                $"Готово (авто: {autoCount}, спорных: {reviewCount})",
+                99,
+                $"[{processed}/{allIds.Count}] …",
                 JobStatus.Running,
                 DateTime.MinValue,
                 null));
@@ -188,15 +192,33 @@ public static class BatchImportEnrichmentJob
         {
             // Unprocessed and offline merged items may still be Syncing.
             MediaSyncRecovery.Release(services, allIds, ct, finalBatch: true);
-            if (!ct.IsCancellationRequested)
+            try
             {
-                using var reviewScope = services.CreateScope();
-                if (reviewScope.ServiceProvider.GetService<MediaTracker.Server.Features.Franchises.FranchiseGroupingService>() is { } grouping)
-                    await grouping.SuggestForAsync(allIds, ct);
+                if (!ct.IsCancellationRequested)
+                {
+                    using var reviewScope = services.CreateScope();
+                    if (reviewScope.ServiceProvider.GetService<MediaTracker.Server.Features.Franchises.FranchiseGroupingService>() is { } grouping)
+                        await grouping.SuggestForAsync(allIds, ct);
+                }
             }
-            EvictStatsCaches(services);
-            MediaListCache.Invalidate();
+            finally
+            {
+                // A cancellation during suggestion matching cannot undo committed writes.
+                EvictStatsCaches(services);
+                MediaListCache.Invalidate();
+            }
         }
+
+        ct.ThrowIfCancellationRequested();
+        progress.Report(new JobProgressDto(
+            Guid.Empty,
+            null,
+            string.Empty,
+            100,
+            $"Готово (авто: {autoCount}, спорных: {reviewCount})",
+            JobStatus.Running,
+            DateTime.MinValue,
+            null));
     }
 
     private static async Task WaitForConstrainedProvidersAsync(

@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using MediaTracker.Server.Common.Middleware;
 using MediaTracker.Server.Features.Jobs;
 using MediaTracker.Server.Infrastructure.Jobs;
@@ -163,6 +164,58 @@ public sealed class JobLifecycleTests : IDisposable
         clock.Seconds = 5;
         Assert.Equal(active, Assert.Single(jobs.GetSnapshot()).JobId);
         Assert.False(jobs.CancelJob(done));
+    }
+
+    [Fact]
+    public async Task StaggeredExpiry_WaitsForFractionalRemainderAndHandlesANewBurst()
+    {
+        var clock = new ExpiryClock();
+        var jobs = new JobManager(clock);
+        void Complete() => jobs.ReportProgress(Guid.NewGuid(), "done", 100, "done", JobStatus.Completed);
+
+        Complete();
+        clock.Microseconds = 500;
+        Complete();
+        clock.Microseconds = 30_000;
+        Complete();
+        var first = await clock.Timers.Reader.ReadAsync(_timeout.Token);
+        Assert.Equal(TimeSpan.FromSeconds(5), first.Delay);
+
+        clock.Microseconds = 5_000_000;
+        first.Fire();
+        var retry = await clock.Timers.Reader.ReadAsync(_timeout.Token);
+        // Inspect the expired head and the next deadline once each. A zero delay
+        // would keep taking the registry lock until the clock reached 5,000,500.
+        Assert.Equal(5_000_002, clock.Microseconds);
+        Assert.Equal(TimeSpan.FromMilliseconds(1), retry.Delay);
+        Assert.Equal(2, jobs.GetSnapshot().Count);
+
+        // A snapshot can empty the registry before the pending callback runs.
+        clock.Microseconds = 5_030_000;
+        Assert.Empty(jobs.GetSnapshot());
+        Complete();
+        Assert.False(clock.Timers.Reader.TryRead(out _));
+        retry.Fire();
+        var next = await clock.Timers.Reader.ReadAsync(_timeout.Token);
+        Assert.Equal(TimeSpan.FromSeconds(5), next.Delay);
+        Assert.Single(jobs.GetSnapshot());
+        clock.Microseconds = 10_031_000;
+        next.Fire();
+        Assert.Empty(jobs.GetSnapshot());
+    }
+
+    private sealed class ExpiryClock : TimeProvider
+    {
+        public long Microseconds { get; set; }
+        public override long TimestampFrequency => 1_000_000;
+        public override long GetTimestamp() => Microseconds++;
+        public Channel<(TimeSpan Delay, Action Fire)> Timers { get; } = Channel.CreateUnbounded<(TimeSpan, Action)>();
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            Timers.Writer.TryWrite((dueTime, () => callback(state)));
+            return base.CreateTimer(callback, state, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        }
     }
 
     [Fact]

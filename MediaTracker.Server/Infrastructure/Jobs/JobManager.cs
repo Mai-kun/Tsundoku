@@ -412,7 +412,10 @@ public sealed class JobManager(
         var delay = CompletedRetention;
         while (delay > TimeSpan.Zero)
         {
-            await Task.Delay(delay, _clock).ConfigureAwait(false);
+            // Task.Delay truncates fractional milliseconds. Round up so an early wake
+            // cannot spin on the registry lock just before the next record expires.
+            var wait = TimeSpan.FromMilliseconds(Math.Ceiling(delay.TotalMilliseconds));
+            await Task.Delay(wait, _clock).ConfigureAwait(false);
             lock (_gate)
             {
                 delay = PruneExpired();

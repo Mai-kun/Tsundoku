@@ -170,12 +170,23 @@ class JobsClientController extends Notifier<JobsState> {
     _openStream();
     unawaited(syncJobs());
     unawaited(refreshPendingMatches());
+    _updateSyncInterval();
+  }
 
-    _syncInterval ??= Timer.periodic(syncInterval, (_) {
-      if (activeCount > 0) {
-        unawaited(syncJobs());
-      }
-    });
+  // SSE and the initial snapshot discover new work. Only known active jobs
+  // need reconciliation, and fast polling already requests the same snapshot.
+  void _updateSyncInterval() {
+    if (!_connected ||
+        _pollWhileActiveTimer != null ||
+        !state.jobs.any(isActiveJob)) {
+      _syncInterval?.cancel();
+      _syncInterval = null;
+      return;
+    }
+    _syncInterval ??= Timer.periodic(
+      syncInterval,
+      (_) => unawaited(syncJobs()),
+    );
   }
 
   void _openStream() {
@@ -284,8 +295,7 @@ class JobsClientController extends Notifier<JobsState> {
       ),
     );
     _streamSub = null;
-    _syncInterval?.cancel();
-    _syncInterval = null;
+    _updateSyncInterval();
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
     _pollWhileActiveTimer?.cancel();
@@ -424,6 +434,7 @@ class JobsClientController extends Notifier<JobsState> {
         });
       }
     });
+    _updateSyncInterval();
   }
 
   // Background jobs dialog state.
@@ -679,6 +690,9 @@ class JobsClientController extends Notifier<JobsState> {
           : state.settledVersion,
       progressVersion: nextProgressVersion,
     );
+    if (activeCleared || (wasActiveCount == 0 && nowActiveCount > 0)) {
+      _updateSyncInterval();
+    }
 
     if (jobSettled) {
       if (job.isFranchiseRelations) {

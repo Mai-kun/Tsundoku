@@ -272,9 +272,17 @@ class JobsClientController extends Notifier<JobsState> {
     _pendingSequence++;
     _pendingRefreshedAt = 0;
     _progressRefreshedAt = 0;
-    _streamRequest?.cancel();
+    final request = _streamRequest;
     _streamRequest = null;
-    _streamSub?.cancel();
+    request?.cancel();
+    // Dio can deliver the same cancellation through the SSE parser while
+    // its subscription is closing. Only consume this request's own error.
+    unawaited(
+      _streamSub?.cancel().onError<DioException>(
+        (_, _) {},
+        test: (error) => identical(error, request?.cancelError),
+      ),
+    );
     _streamSub = null;
     _syncInterval?.cancel();
     _syncInterval = null;

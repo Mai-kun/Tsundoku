@@ -141,7 +141,11 @@ class _ActivityDropdownState extends ConsumerState<ActivityDropdown> {
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
-    final jobs = ref.watch(jobsClientProvider);
+    final (activeCount, pendingCount) = ref.watch(
+      jobsClientProvider.select(
+        (s) => (s.jobs.where(isActiveJob).length, s.clarificationCount),
+      ),
+    );
 
     return OverlayPortal(
       controller: _portal,
@@ -161,7 +165,7 @@ class _ActivityDropdownState extends ConsumerState<ActivityDropdown> {
             onExit: (_) {
               if (_portal.isShowing) _scheduleHoverClose();
             },
-            child: _Popover(state: this, t: t, th: th, jobs: jobs),
+            child: _Popover(state: this, t: t, th: th),
           ),
         );
       },
@@ -174,9 +178,8 @@ class _ActivityDropdownState extends ConsumerState<ActivityDropdown> {
           key: _buttonKey,
           t: t,
           th: th,
-          activeCount: jobs.jobs.where(isActiveJob).length,
-          pendingCount: jobs.clarificationCount,
-          spinning: jobs.jobs.where(isActiveJob).isNotEmpty,
+          activeCount: activeCount,
+          pendingCount: pendingCount,
           onPressed: _toggle,
         ),
       ),
@@ -189,7 +192,6 @@ class _ActivityButton extends StatefulWidget {
   final TsundokuTheme th;
   final int activeCount;
   final int pendingCount;
-  final bool spinning;
   final VoidCallback onPressed;
 
   const _ActivityButton({
@@ -198,9 +200,10 @@ class _ActivityButton extends StatefulWidget {
     required this.th,
     required this.activeCount,
     required this.pendingCount,
-    required this.spinning,
     required this.onPressed,
   });
+
+  bool get spinning => activeCount > 0;
 
   @override
   State<_ActivityButton> createState() => _ActivityButtonState();
@@ -211,7 +214,24 @@ class _ActivityButtonState extends State<_ActivityButton>
   late final AnimationController _spin = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 3), // animate-[spin_3s_linear_infinite]
-  )..repeat();
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.spinning) _spin.repeat();
+  }
+
+  @override
+  void didUpdateWidget(_ActivityButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.spinning == oldWidget.spinning) return;
+    if (widget.spinning) {
+      _spin.repeat();
+    } else {
+      _spin.stop();
+    }
+  }
 
   @override
   void dispose() {
@@ -303,24 +323,19 @@ class _ActivityButtonState extends State<_ActivityButton>
   }
 }
 
-class _Popover extends StatelessWidget {
+class _Popover extends ConsumerWidget {
   final _ActivityDropdownState state;
   final Translations t;
   final TsundokuTheme th;
-  final JobsState jobs;
 
-  const _Popover({
-    required this.state,
-    required this.t,
-    required this.th,
-    required this.jobs,
-  });
+  const _Popover({required this.state, required this.t, required this.th});
 
   String _statusLabel(JobProgress job) => state._statusLabel(job, t);
   bool _isCancellable(JobProgress job) => state._isCancellable(job);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final jobs = ref.watch(jobsClientProvider);
     final activeCount = jobs.jobs.where(isActiveJob).length;
     final pendingCount = jobs.clarificationCount;
     return Material(

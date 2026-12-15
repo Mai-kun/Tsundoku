@@ -18,6 +18,9 @@ import 'package:tsundoku_flutter/widgets/layout/header.dart';
 class _NoopJobs extends JobsClientController {
   @override
   void connect() {}
+
+  @override
+  Future<void> refreshPendingMatches() async {}
 }
 
 /// Widget-тесты `Header.svelte`: заголовок, центральный поиск (шторка sm),
@@ -121,6 +124,68 @@ void main() {
     container.read(jobsClientProvider.notifier).disconnect();
     await tester.pump(const Duration(seconds: 70));
   });
+
+  for (final terminal in ['Completed', 'Failed', 'Cancelled']) {
+    testWidgets('header handles progress and settles after $terminal', (
+      tester,
+    ) async {
+      final jobs = container.read(jobsClientProvider.notifier);
+      void publish(String status, int progress) {
+        jobs.applyJson(
+          jsonEncode({
+            'jobId': 'activity',
+            'title': 'T',
+            'progressPercent': progress,
+            'currentStep': 'step',
+            'status': status,
+            'startedAt': '2024-01-01T00:00:00Z',
+          }),
+        );
+      }
+
+      if (terminal == 'Completed') publish('Running', 10);
+      await pumpHeader(tester);
+      if (terminal != 'Completed') {
+        publish('Running', 10);
+        await tester.pump();
+      }
+      await tester.pump(const Duration(seconds: 1));
+      var title = tester.widget(find.text('Аниме'));
+      var icon = tester.widget(find.byIcon(LucideIcons.activity));
+      final spin = tester.widget<RotationTransition>(
+        find.ancestor(
+          of: find.byIcon(LucideIcons.activity),
+          matching: find.byType(RotationTransition),
+        ),
+      );
+      final turns = spin.turns.value;
+      var titleUpdates = 0;
+      var iconUpdates = 0;
+      for (final progress in [20, 40, 60]) {
+        publish('Running', progress);
+        await tester.pump(const Duration(milliseconds: 100));
+        final nextTitle = tester.widget(find.text('Аниме'));
+        final nextIcon = tester.widget(find.byIcon(LucideIcons.activity));
+        if (nextTitle != title) titleUpdates++;
+        if (nextIcon != icon) iconUpdates++;
+        title = nextTitle;
+        icon = nextIcon;
+      }
+      expect(spin.turns.value, isNot(turns));
+      publish(terminal, 100);
+      await tester.pump();
+      // Start the outgoing switcher ticker, then advance beyond its fade.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      jobs.disconnect();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(
+        (titleUpdates, iconUpdates, tester.binding.transientCallbackCount),
+        (0, 0, 0),
+      );
+    });
+  }
 
   testWidgets('rapid network activity changes finish with the indicator idle', (
     tester,

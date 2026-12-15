@@ -41,7 +41,7 @@ class Header extends ConsumerWidget {
     final isOffline = ref.watch(offlineModeProvider).isOffline;
     final isUpdating =
         ref.watch(networkActivityLoadingProvider) ||
-        ref.watch(jobsClientProvider).jobs.where(isActiveJob).isNotEmpty;
+        ref.watch(jobsClientProvider.select((s) => s.jobs.any(isActiveJob)));
 
     final localeOptions = <PopoverOption<Locale>>[
       for (final l in Locale.values)

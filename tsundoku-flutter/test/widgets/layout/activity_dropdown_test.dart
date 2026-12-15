@@ -142,6 +142,10 @@ void main() {
     expect(find.text('ФОНОВЫЕ ПРОЦЕССЫ'), findsOneWidget);
     expect(find.text('Обновление метаданных'), findsOneWidget);
     expect(find.text('45%'), findsOneWidget);
+    seedJob(tester, percent: 60);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('60%'), findsOneWidget);
     // Кнопка отмены для Running.
     expect(find.byIcon(LucideIcons.x), findsOneWidget);
     // Отмена → DELETE /api/jobs/j1.

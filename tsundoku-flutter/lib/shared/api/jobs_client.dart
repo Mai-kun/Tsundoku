@@ -170,12 +170,23 @@ class JobsClientController extends Notifier<JobsState> {
     _openStream();
     unawaited(syncJobs());
     unawaited(refreshPendingMatches());
+    _updateSyncInterval();
+  }
 
-    _syncInterval ??= Timer.periodic(syncInterval, (_) {
-      if (activeCount > 0) {
-        unawaited(syncJobs());
-      }
-    });
+  // SSE and the initial snapshot discover new work. Only known active jobs
+  // need reconciliation, and fast polling already requests the same snapshot.
+  void _updateSyncInterval() {
+    if (!_connected ||
+        _pollWhileActiveTimer != null ||
+        !state.jobs.any(isActiveJob)) {
+      _syncInterval?.cancel();
+      _syncInterval = null;
+      return;
+    }
+    _syncInterval ??= Timer.periodic(
+      syncInterval,
+      (_) => unawaited(syncJobs()),
+    );
   }
 
   void _openStream() {
@@ -272,12 +283,19 @@ class JobsClientController extends Notifier<JobsState> {
     _pendingSequence++;
     _pendingRefreshedAt = 0;
     _progressRefreshedAt = 0;
-    _streamRequest?.cancel();
+    final request = _streamRequest;
     _streamRequest = null;
-    _streamSub?.cancel();
+    request?.cancel();
+    // Dio can deliver the same cancellation through the SSE parser while
+    // its subscription is closing. Only consume this request's own error.
+    unawaited(
+      _streamSub?.cancel().onError<DioException>(
+        (_, _) {},
+        test: (error) => identical(error, request?.cancelError),
+      ),
+    );
     _streamSub = null;
-    _syncInterval?.cancel();
-    _syncInterval = null;
+    _updateSyncInterval();
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
     _pollWhileActiveTimer?.cancel();
@@ -416,6 +434,7 @@ class JobsClientController extends Notifier<JobsState> {
         });
       }
     });
+    _updateSyncInterval();
   }
 
   // Background jobs dialog state.
@@ -671,6 +690,9 @@ class JobsClientController extends Notifier<JobsState> {
           : state.settledVersion,
       progressVersion: nextProgressVersion,
     );
+    if (activeCleared || (wasActiveCount == 0 && nowActiveCount > 0)) {
+      _updateSyncInterval();
+    }
 
     if (jobSettled) {
       if (job.isFranchiseRelations) {

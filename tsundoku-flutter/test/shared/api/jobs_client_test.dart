@@ -779,6 +779,161 @@ void main() {
     expect(container.read(jobsClientProvider).jobs, isEmpty);
   });
 
+  StreamController<Uint8List> connectStream(List<JobProgress> snapshot) {
+    final stream = StreamController<Uint8List>();
+    adapter = StubAdapter((options) {
+      switch (options.path) {
+        case '/api/jobs/stream':
+          return ResponseBody(stream.stream, 200);
+        case '/api/jobs':
+          return jsonBody(snapshot.map((job) => job.toJson()).toList());
+        case '/api/franchises/suggestions':
+          return jsonBody({'suggestions': []});
+        default:
+          return jsonBody([]);
+      }
+    });
+    api.dio.httpClientAdapter = adapter;
+    client.connect();
+    return stream;
+  }
+
+  test('a broken idle stream reconnects once and stops on disconnect', () {
+    fakeAsync((clock) {
+      final stream = connectStream([]);
+      clock.elapse(Duration.zero);
+      expect(stream.hasListener, isTrue);
+      final replacement = StreamController<Uint8List>();
+      api.dio.httpClientAdapter = StubAdapter((options) {
+        if (options.path == '/api/jobs/stream') {
+          return ResponseBody(replacement.stream, 200);
+        }
+        return jsonBody([]);
+      });
+      unawaited(stream.close());
+      clock.elapse(sseReconnectDelay);
+      expect(replacement.hasListener, isTrue);
+      client.disconnect();
+      clock.elapse(sseReconnectDelay);
+      expect(replacement.hasListener, isFalse);
+      unawaited(replacement.close());
+    });
+  });
+
+  test('reset cancels a pending SSE request without reopening it', () {
+    fakeAsync((clock) {
+      final headers = Completer<ResponseBody>();
+      adapter = StubAdapter((options) {
+        if (options.path == '/api/jobs/stream') return headers.future;
+        return jsonBody([]);
+      });
+      api.dio.httpClientAdapter = adapter;
+      client.connect();
+      clock.elapse(Duration.zero);
+      final streams = adapter.seen.where((o) => o.path == '/api/jobs/stream');
+      final token = streams.single.cancelToken!;
+      expect(token.isCancelled, isFalse);
+      client.reset();
+      expect(token.isCancelled, isTrue);
+      headers.complete(ResponseBody.fromBytes([], 200));
+      clock.elapse(sseReconnectDelay);
+      expect(streams, hasLength(1));
+    });
+  });
+
+  int snapshotRequests() =>
+      adapter.seen.where((request) => request.path == '/api/jobs').length;
+
+  test('idle SSE has no periodic ticks and resumes checks on work', () {
+    fakeAsync((clock) {
+      final snapshot = <JobProgress>[];
+      final stream = connectStream(snapshot);
+      clock.elapse(const Duration(minutes: 1));
+      expect(stream.hasListener, isTrue);
+      expect(snapshotRequests(), 1);
+      expect([
+        for (final timer in clock.pendingTimers)
+          if (timer.isPeriodic) timer.tick,
+      ], isEmpty);
+
+      void emit(JobProgress item) {
+        stream.add(utf8.encode('data: ${jsonEncode(item.toJson())}\n\n'));
+        clock.elapse(Duration.zero);
+      }
+
+      snapshot.addAll([job('a'), job('b')]);
+      for (final item in snapshot) {
+        emit(item);
+      }
+      expect(client.activeCount, 2);
+      expect(clock.periodicTimerCount, 1);
+      clock.elapse(syncInterval);
+      expect(snapshotRequests(), 2);
+
+      emit(job('a', status: 'Completed'));
+      expect(clock.periodicTimerCount, 1);
+      emit(job('b', status: 'Cancelled'));
+      expect(clock.periodicTimerCount, 0);
+      clock.elapse(const Duration(minutes: 1));
+      expect(snapshotRequests(), 2);
+      expect(stream.hasListener, isTrue);
+
+      // Even if a slow tick fails, the next one reconciles a missed event.
+      snapshot.clear();
+      emit(job('c'));
+      final healthy = adapter;
+      api.dio.httpClientAdapter = StubAdapter((_) => jsonBody(null, 503));
+      clock.elapse(syncInterval);
+      expect(client.activeCount, 1);
+      expect(clock.periodicTimerCount, 1);
+      api.dio.httpClientAdapter = healthy;
+      clock.elapse(syncInterval);
+      expect(snapshotRequests(), 3);
+      expect(client.activeCount, 0);
+      expect(clock.periodicTimerCount, 0);
+      client.disconnect();
+      clock.elapse(Duration.zero);
+      expect(stream.hasListener, isFalse);
+      unawaited(stream.close());
+    });
+  });
+
+  test('fast polling replaces slow reconciliation until its final check', () {
+    fakeAsync((clock) {
+      final snapshot = [job('a')];
+      final stream = connectStream(snapshot);
+      clock.elapse(Duration.zero);
+      expect(client.activeCount, 1);
+      expect(clock.periodicTimerCount, 1);
+
+      client.startActivePolling();
+      clock.elapse(Duration.zero);
+      final initial = snapshotRequests();
+      clock.elapse(const Duration(minutes: 1));
+      expect(snapshotRequests() - initial, 30);
+      expect(clock.periodicTimerCount, 1);
+      expect(client.activeCount, 1);
+      snapshot.clear();
+      clock.elapse(activePollInterval);
+      expect(clock.periodicTimerCount, 0);
+
+      // A new job found on the one-shot final check needs slow polling.
+      snapshot.add(job('b', status: 'Queued'));
+      clock.elapse(const Duration(seconds: 1));
+      expect(client.activeJobs.single.jobId, 'b');
+      expect(clock.periodicTimerCount, 1);
+      final beforeSlow = snapshotRequests();
+      clock.elapse(syncInterval);
+      expect(snapshotRequests(), beforeSlow + 1);
+      client.reset();
+      clock.elapse(syncInterval);
+      expect(snapshotRequests(), beforeSlow + 1);
+      expect(clock.periodicTimerCount, 0);
+      expect(stream.hasListener, isFalse);
+      unawaited(stream.close());
+    });
+  });
+
   List<Completer<ResponseBody>> blockSnapshots() {
     final requests = <Completer<ResponseBody>>[];
     api.dio.httpClientAdapter = StubAdapter((options) {

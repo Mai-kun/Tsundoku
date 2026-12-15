@@ -137,6 +137,12 @@ public sealed class GetMediaListHandler(
         return result;
     }
 
+    // Keep only the most recent order for each workload. Filters, offsets and
+    // invalidated versions compete for the same two slots, never for DTO storage.
+    private static readonly object BrowseOrder = new();
+    private static readonly object SearchIndexOrder = new();
+    private sealed record CachedOrder(int Version, GetMediaListQuery Query, AppDbContext.CardWindow Window);
+
     private async Task<AppDbContext.CardPage?> ReadCardPageAsync(
         GetMediaListQuery query, int version, CancellationToken ct)
     {
@@ -147,16 +153,23 @@ public sealed class GetMediaListHandler(
 
         var limit = query.Limit is > 0 ? Math.Min(query.Limit.Value, 2000) : 500;
         var offset = Math.Max(0, query.Offset ?? 0);
-        // The client indexes the library in aligned 500-card pages. Avoid sorting it again
-        // for every page. Bound lookahead to 16 pages of IDs, never rows, seasons or DTOs.
-        var indexPass = cache is not null && query.IncludeSearchFields && query.Limit == 500 && offset % limit == 0;
-        var size = indexPass ? 16 * limit : limit;
-        var start = indexPass ? offset / size * size : offset;
-        var key = (version, query with { Offset = start, Limit = size }, "order");
-        if (indexPass && version == MediaListCache.Version &&
-            cache!.TryGetValue(key, out AppDbContext.CardWindow? window) && window is not null)
+        // Bound lookahead to 16 pages of IDs. A request crossing an aligned
+        // boundary starts its own window so the whole page is always available.
+        var slot = cache is null ? null : query switch
         {
-            var cached = await AppDbContext.HydrateCardsAsync(connection, transaction, query, window, offset - start, limit, ct);
+            { Limit: 50 } => BrowseOrder,
+            { Limit: 500, IncludeSearchFields: true } => SearchIndexOrder,
+            _ => null,
+        };
+        var size = slot is null ? limit : 16 * limit;
+        var start = offset / size * size;
+        if (offset - start + limit > size) start = offset;
+        var key = slot is null ? query : query with { Offset = start, Limit = size };
+        if (slot is not null && version == MediaListCache.Version &&
+            cache!.TryGetValue(slot, out CachedOrder? entry) && entry is not null &&
+            entry.Version == version && entry.Query == key)
+        {
+            var cached = await AppDbContext.HydrateCardsAsync(connection, transaction, query, entry.Window, offset - start, limit, ct);
             // A write can commit just before its cache invalidation. If a key has ceased to
             // exist, rebuild the window on this read snapshot instead of returning a short page.
             var expected = cached.Keys.Select(card => (Guid.Parse(card.Id), card.IsGroup)).ToHashSet();
@@ -172,7 +185,8 @@ public sealed class GetMediaListHandler(
             connection, transaction, query, size, start, resolved.Type, resolved.Include, resolved.Exclude, ct);
         var page = await AppDbContext.HydrateCardsAsync(connection, transaction, query, order, offset - start, limit, ct);
         transaction.Commit();
-        if (indexPass) cache!.Set(key, order, TimeSpan.FromMinutes(10));
+        if (slot is not null && version == MediaListCache.Version)
+            cache!.Set(slot, new CachedOrder(version, key, order), TimeSpan.FromMinutes(10));
         return page;
     }
 

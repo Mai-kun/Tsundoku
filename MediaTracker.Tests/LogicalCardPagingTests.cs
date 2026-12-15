@@ -259,8 +259,10 @@ public sealed class LogicalCardPagingTests
         Assert.Equal(22L, items[1].SumCurrent);
     }
 
-    [Fact]
-    public async Task SearchIndexWindowsHydrateOnlyTheRequestedPageAndRespectInvalidation()
+    [Theory]
+    [InlineData(50, false)]
+    [InlineData(500, true)]
+    public async Task OrderWindowsHydrateOnlyTheRequestedPageAndRespectInvalidation(int limit, bool searchFields)
     {
         using var db = MediaFixtures.CreateDatabase("Data Source=:memory:");
         var group = Guid.NewGuid();
@@ -268,41 +270,70 @@ public sealed class LogicalCardPagingTests
         await db.SeedMediaAsync(
             new Book { Title = "A", Author = "", CreatedAt = Day(0), FranchiseId = group },
             new Book { Title = "B", Author = "", CreatedAt = Day(3), FranchiseId = group });
-        var movies = Enumerable.Range(1, 1002)
+        var movies = Enumerable.Range(1, 2 * limit + 2)
             .Select(i => new Movie { Title = $"Film {i}", CreatedAt = Day(i) }).ToArray();
         await db.SeedMediaAsync(movies);
         using var cache = new MemoryCache(new MemoryCacheOptions());
-        var query = new GetMediaListQuery(Limit: 500, SortOrder: "asc", IncludeSearchFields: true);
+        var query = new GetMediaListQuery(Limit: limit, SortOrder: "asc", IncludeSearchFields: searchFields);
         var handler = new GetMediaListHandler(db, cache);
-        await db.ExecuteFixtureSqlAsync("UPDATE MediaItems SET ReleaseDate = 'unreadable' WHERE Title = 'Film 700'");
+        var unreadable = limit + 1;
+        await db.ExecuteFixtureSqlAsync($"UPDATE MediaItems SET ReleaseDate = 'unreadable' WHERE Title = 'Film {unreadable}'");
         var (first, count) = await handler.HandleWithCountAsync(query, default);
-        Assert.Equal(1003, count);
-        Assert.Equal(500, first.Count);
+        Assert.Equal(movies.Length + 1, count);
+        Assert.Equal(limit, first.Count);
         Assert.Equal(group, first[0].Id);
-        Assert.Equal(movies[498].Id, first[^1].Id);
+        Assert.Equal(movies[limit - 2].Id, first[^1].Id);
         var next = new GetMediaListHandler(db, cache);
-        var (last, lastCount) = await next.HandleWithCountAsync(query with { Offset = 1000 }, default);
+        var (last, lastCount) = await next.HandleWithCountAsync(query with { Offset = 2 * limit }, default);
         Assert.Equal(count, lastCount);
-        Assert.Equal(movies.Skip(999).Select(m => m.Id), last.Select(item => item.Id));
+        Assert.Equal(movies.Skip(2 * limit - 1).Select(m => m.Id), last.Select(item => item.Id));
 
         // Simulate a reader arriving after a delete has committed but before cache invalidation.
-        await db.DeleteMediaItemAsync(movies[699].Id);
-        var middle = await next.HandleWithCountAsync(query with { Offset = 500 }, default);
-        Assert.Equal(1002, middle.TotalCount);
-        Assert.Equal(500, middle.Items.Count);
-        Assert.Equal(movies[499].Id, middle.Items[0].Id);
-        Assert.Equal(movies[999].Id, middle.Items[^1].Id);
+        await db.DeleteMediaItemAsync(movies[unreadable - 1].Id);
+        var middle = await next.HandleWithCountAsync(query with { Offset = limit }, default);
+        Assert.Equal(count - 1, middle.TotalCount);
+        Assert.Equal(limit, middle.Items.Count);
+        Assert.Equal(movies[limit - 1].Id, middle.Items[0].Id);
+        Assert.Equal(movies[2 * limit - 1].Id, middle.Items[^1].Id);
 
         await db.InsertMediaItemAsync(new Movie { Title = "New first", CreatedAt = Day(-1) });
         MediaListCache.Invalidate();
-        var refreshed = await handler.HandleWithCountAsync(query with { Offset = 500 }, default);
-        Assert.Equal(1003, refreshed.TotalCount);
-        Assert.Equal(movies[498].Id, refreshed.Items[0].Id);
-        var arbitrary = await handler.HandleWithCountAsync(query with { Offset = 501 }, default);
-        Assert.Equal(movies[499].Id, arbitrary.Items[0].Id);
-        var beyond = await handler.HandleWithCountAsync(query with { Offset = 8000 }, default);
+        var refreshed = await handler.HandleWithCountAsync(query with { Offset = limit }, default);
+        Assert.Equal(count, refreshed.TotalCount);
+        Assert.Equal(movies[limit - 2].Id, refreshed.Items[0].Id);
+        var arbitrary = await handler.HandleWithCountAsync(query with { Offset = limit + 1 }, default);
+        Assert.Equal(movies[limit - 1].Id, arbitrary.Items[0].Id);
+        var beyond = await handler.HandleWithCountAsync(query with { Offset = 16 * limit }, default);
         Assert.Empty(beyond.Items);
-        Assert.Equal(1003, beyond.TotalCount);
+        Assert.Equal(count, beyond.TotalCount);
+    }
+
+    [Fact]
+    public async Task BrowseWindowHandlesUnalignedBoundariesAndReplacesEarlierOrders()
+    {
+        using var db = MediaFixtures.CreateDatabase("Data Source=:memory:");
+        await db.CreateFranchiseAsync(new Franchise { Id = Guid.NewGuid(), Name = "Saga", IsUserConfirmed = true });
+        var movies = Enumerable.Range(1, 860)
+            .Select(i => new Movie { Title = $"Film {i}", CreatedAt = Day(i) }).ToArray();
+        await db.SeedMediaAsync(movies);
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var handler = new GetMediaListHandler(db, cache);
+        var query = new GetMediaListQuery(SortBy: null, Limit: 50);
+        foreach (var direction in new[] { "asc", "desc" })
+        {
+            var ordered = direction == "asc" ? movies : movies.Reverse().ToArray();
+            foreach (var offset in new[] { 0, 50, 799, 800, 837, int.MaxValue })
+            {
+                var page = await handler.HandleWithCountAsync(query with { Offset = offset, SortOrder = direction }, default);
+                Assert.Equal(movies.Length, page.TotalCount);
+                Assert.Equal(ordered.Skip(offset).Take(50).Select(m => m.Id), page.Items.Select(m => m.Id));
+            }
+        }
+
+        Assert.Equal(13, cache.Count); // 12 pages plus one browse order, regardless of filter or window count.
+        MediaListCache.Invalidate();
+        await handler.HandleWithCountAsync(query, default);
+        Assert.Equal(14, cache.Count); // New version reuses the same order slot.
     }
 
     [Fact]

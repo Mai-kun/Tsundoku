@@ -204,6 +204,10 @@ void main() {
       await tester.pump(Duration.zero);
       expect((await retry).single.id, 'b999');
       expect(pages.offsets, [0, 0, 500, 500]);
+      // A completed or failed request must not root the next page through
+      // Dio's cancellation listeners, including retries at the same offset.
+      final tokens = pages.requests.map((request) => request.cancelToken!);
+      expect(tokens.toSet(), hasLength(4));
       pages.responses.last.complete(_body([_book(500)], total: 501));
       await tester.pumpAndSettle();
       final state = container.read(omniLibraryProvider);
@@ -355,6 +359,7 @@ void main() {
       expect(container.read(omniLibraryProvider).isCurrent, isFalse);
       library.refresh(immediate: true);
       await home(tester, revision: 1);
+      expect(pages.requests.first.cancelToken!.isCancelled, isFalse);
       expect(pages.requests[1].cancelToken!.isCancelled, isTrue);
       pages.responses[2].complete(_body([_book(999)], total: 1));
       await tester.pumpAndSettle();
@@ -384,6 +389,7 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await home(tester);
       expect(pages.offsets, [0, 500, 0]);
+      expect(pages.requests.first.cancelToken!.isCancelled, isFalse);
       expect(pages.requests[1].cancelToken!.isCancelled, isTrue);
       pages.responses[2].complete(_body([_book(999)], total: 1));
       await tester.pumpAndSettle();
@@ -400,6 +406,25 @@ void main() {
         container.read(omniLibraryProvider).snapshot!.itemById('b0'),
         isNull,
       );
+    },
+  );
+
+  testWidgets(
+    'refresh from a preview listener stops the old pass between pages',
+    (tester) async {
+      container.listen(omniLibraryProvider, (_, next) {
+        if (next.preview != null) library.refresh(immediate: true);
+      });
+      final original = library.loadCards();
+      await tester.pump(Duration.zero);
+      pages.responses.single.complete(_body(first, total: 501));
+      await tester.pump(Duration.zero);
+      expect(pages.offsets, [0, 0]);
+      pages.responses.last.complete(_body([_book(999)], total: 1));
+      await tester.pump(Duration.zero);
+      expect((await original).single.id, 'b999');
+      expect(container.read(omniLibraryProvider).isCurrent, isTrue);
+      expect(pages.offsets, [0, 0]);
     },
   );
 

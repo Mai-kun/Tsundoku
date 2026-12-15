@@ -2,6 +2,15 @@
 
 The checked-in [engineering baseline and closure](AUDIT_REPORT.md) records an actual audit. Generated per-run evidence is written to `reports/`, outside version control.
 
+## Phase 5.3 replay
+
+See [Flutter rendering and artwork](FLUTTER_RENDERING.md). The external evidence directory is `H:/Projects/tsu53-d1ac-01`. Use a new registered run with its own exports and profiles. Adjust the probe allowlists to match those roots. Never point the observer at an existing profile. Observe the shared BuildMgr Balanced queue for local builds, tests and workloads, including WSL. Exclude queue waits in each agent's `schedule.jsonl`.
+
+1. Use the header and grid widget tests with the original implementation to verify that the controlled transitions actually expose repeat work. Repeat on the integrated revision. The image test binds a temporary loopback server and checks detached decoded images and live widgets. The external traffic probe expands this to 16 thumbnails.
+2. Export `tsundoku-flutter` from each revision. Resolve the committed lockfile offline. Build Windows Release first. In a disposable export apply `i/prepare.py` with the supplied template for Profile only. Its alternate entry point is `lib/frame_probe.dart`. Save both bundles and verify the source hashes before the next build. Never ship this instrumentation.
+3. Generate matching 1k and 10k synthetic responses and WebP files with `i/fixture.py`. Use `i/desktop.py` with `i/run.py` to isolate the Windows desktop, redirect known folders and serve only loopback fixtures. Confirm the two scroll offsets, item-specific refresh, search results and job completion. Keep the Profile and Release series separate. Compare three launches per arm after warm-up, alternating order. Use `i/metrics.py` to summarize JSONL records. Retain invalid runs with reasons. Report ranges and medians.
+4. For integration run `task gate` once on the combined tree with no live service on the optional test port 5000. Check the raw suite and the allowed golden pairs separately. Build Linux Release and exercise the focused widget cases on Linux. VM and engine traces cannot certify physical presentation.
+
 ## Phase 5.2 replay
 
 Start with the [revision and fixture matrix](PAGINATION_MEMORY_STARTUP.md). The reference evidence is external at `H:/Projects/tsu52-f581-01`. Use a fresh registered root, allowlist and output tags. Keep the original evidence read-only. Register each fixture and profile before creation. On Windows run each build, test and measurement separately through `C:/Users/Admin/AppData/Local/BuildMgr/buildmgr.exe run --agent codex` from its project directory. Keep setup separate. Serialize the WSL jobs in the same queue.

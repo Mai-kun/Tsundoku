@@ -2,6 +2,8 @@
 
 The three changes cover logical pagination, the lifetime of decoded Flutter responses and the server's one-time startup callback. They preserve the offset API, media and statistics definitions, persistent schema, retry offsets, session invalidation and image-cache settings. The [Phase 5.1 report](LARGE_LIBRARY_PERFORMANCE.md) remains the historical comparison.
 
+The [Phase 5.3 follow-up](FLUTTER_RENDERING.md) records engine timing, scroll work, post-job idle CPU and image cache behavior.
+
 ## Published builds and protocol
 
 | Implementation | Git revision |

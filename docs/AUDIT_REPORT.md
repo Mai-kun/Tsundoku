@@ -1,5 +1,7 @@
 # Tsundoku engineering baseline | Phase 0
 
+The [Phase 5.3 Flutter review](FLUTTER_RENDERING.md) covers virtualized card reuse, job animation lifetime and targeted image invalidation. The integrated gate passed under the existing golden policy. Three historical differences remain byte-identical to Phase 5.2. The Windows Release idle CPU reduction was reproducible. Display presentation and GPU speed remain unverified.
+
 The [Phase 5.2 performance review](PAGINATION_MEMORY_STARTUP.md) covers the bounded grouped-page order cache, per-request Dio cancellation and startup memory behavior. The integrated gate passed. Strict golden verification still reports three known differences, all byte-identical to the previous run. Linux separately passed both AppImage tests skipped on Windows.
 
 For the subsequent [Phase 5.1 large-library comparison](LARGE_LIBRARY_PERFORMANCE.md), see the paired Windows and Linux NativeAOT results, Flutter measurements, import timings and known regressions. The Phase 0 record below remains historical.

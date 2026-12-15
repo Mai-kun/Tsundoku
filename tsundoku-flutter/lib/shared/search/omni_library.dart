@@ -25,7 +25,9 @@ class _LibraryPass {
   _LibraryPass(this.serverRevision);
 
   final int serverRevision;
-  final token = CancelToken();
+  // Dio's cancellation listeners can retain decoded responses. Only the
+  // in-flight page needs to be reachable from this long-lived pass.
+  CancelToken? activeRequest;
   final pending = <String, MediaItem>{};
   int offset = 0;
   int nextPreview = TsundokuApi.libraryPageSize;
@@ -44,13 +46,13 @@ class OmniLibrary extends Notifier<OmniLibraryState> {
     _pass = _LibraryPass(ref.watch(serverDataRevisionProvider));
     ref.onDispose(() {
       _timer?.cancel();
-      _pass.token.cancel();
+      _pass.activeRequest?.cancel();
     });
     return (snapshot: null, isCurrent: false, preview: null);
   }
 
   void refresh({bool clear = false, bool immediate = false}) {
-    _pass.token.cancel();
+    _pass.activeRequest?.cancel();
     _pass = _LibraryPass(ref.read(serverDataRevisionProvider));
     _timer?.cancel();
     state = (
@@ -100,12 +102,20 @@ class OmniLibrary extends Notifier<OmniLibraryState> {
   }) async {
     final api = ref.read(apiClientProvider);
     while (true) {
-      final page = await api.getMediaPage(
-        MediaFilters(limit: TsundokuApi.libraryPageSize, offset: pass.offset),
-        includeGroupMembers: members,
-        includeSearchFields: true,
-        cancelToken: pass.token,
-      );
+      // A listener can refresh synchronously when we publish a preview.
+      if (pass != _pass || !_sameServer(pass)) return const [];
+      final token = pass.activeRequest = CancelToken();
+      final MediaListPage page;
+      try {
+        page = await api.getMediaPage(
+          MediaFilters(limit: TsundokuApi.libraryPageSize, offset: pass.offset),
+          includeGroupMembers: members,
+          includeSearchFields: true,
+          cancelToken: token,
+        );
+      } finally {
+        pass.activeRequest = null;
+      }
       if (pass != _pass || !_sameServer(pass)) return const [];
       for (final item in page.items) {
         pass.pending[item.id] = item;

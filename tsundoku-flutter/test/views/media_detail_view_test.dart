@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -11,12 +12,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/features/drop-reason/drop_reason_prompt.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 import 'package:tsundoku_flutter/shared/ui/toast.dart';
+import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
 import 'package:tsundoku_flutter/views/media_detail_view.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_characteristics_panel.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_header.dart';
@@ -28,6 +31,22 @@ import 'package:tsundoku_flutter/widgets/media-detail/sections/quotes_section.da
 import 'package:tsundoku_flutter/widgets/media-detail/tabs/overview_tab.dart';
 
 import '../support/series_progress_server.dart';
+
+class _LoopbackOverrides extends HttpOverrides {}
+
+class _ArtworkApi extends TsundokuApi {
+  _ArtworkApi(this.detail)
+    : super(Dio()..httpClientAdapter = StubAdapter((_) => jsonBody([])));
+
+  final MediaDetail detail;
+  final reads = <String>[];
+
+  @override
+  Future<MediaDetail> getMediaItem(String id) async {
+    reads.add(id);
+    return detail;
+  }
+}
 
 class StubAdapter implements HttpClientAdapter {
   final FutureOr<ResponseBody> Function(RequestOptions options) handler;
@@ -135,6 +154,141 @@ void main() {
     }
     return container;
   }
+
+  for (final batch in [false, true]) {
+    testWidgets('detail refresh preserves other cached covers (batch $batch)', (
+      tester,
+    ) async {
+      final bytes = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      );
+      final gets = <String>[];
+      final server = (await tester.runAsync(() async {
+        final http = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        http.listen((request) {
+          gets.add(request.uri.path);
+          request.response.add(bytes);
+          unawaited(request.response.close());
+        });
+        return http;
+      }))!;
+      final client = _LoopbackOverrides().createHttpClient(null)
+        ..findProxy = (_) => 'DIRECT';
+      debugNetworkImageHttpClientProvider = () => client;
+      addTearDown(() async {
+        debugNetworkImageHttpClientProvider = null;
+        client.close(force: true);
+        await server.close(force: true);
+      });
+      final origin = 'http://127.0.0.1:${server.port}';
+      var updates = 0;
+      final api = _ArtworkApi(
+        MediaDetail.fromJson(mediaPayload({'syncStatus': batch ? 1 : 0})),
+      );
+      final container = ProviderContainer.test(
+        overrides: [
+          apiBaseUrlProvider.overrideWith(() => ApiBaseUrlController(origin)),
+          apiClientProvider.overrideWithValue(api),
+        ],
+      );
+      const paths = [
+        '/media-assets/m1/cover/thumb.webp',
+        '/media-assets/m10/cover/thumb.webp',
+      ];
+      Future<void> readGrid() async {
+        for (final src in paths) {
+          await precacheTestImage(
+            ResizeImage(NetworkImage('$origin$src'), width: 360),
+          );
+        }
+      }
+
+      await readGrid();
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: TsundokuImage(src: paths.first, cacheWidth: 360),
+          ),
+        ),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpView(
+        tester,
+        existingContainer: container,
+        onUpdate: () => updates++,
+      );
+      expect(find.byType(DetailSidebar), findsOneWidget);
+      expect(api.reads, batch ? ['m1', 'm1'] : ['m1']);
+      expect(gets, paths);
+      gets.clear();
+      final jobs = container.read(jobsClientProvider.notifier);
+      jobs.applyJson(
+        jsonEncode({
+          'jobId': 'refresh',
+          'mediaId': batch ? 'other' : 'm1',
+          'title': 'Refresh',
+          'progressPercent': 100,
+          'currentStep': 'Done',
+          'status': 'Completed',
+          'startedAt': '2026-01-01T00:00:00Z',
+        }),
+      );
+      expect(container.read(jobsClientProvider).settledVersion, 1);
+      await tester.pump(Duration.zero);
+      expect(api.reads.last, 'm1');
+      expect(api.reads, hasLength(batch ? 3 : 2));
+      expect(updates, 1);
+      await readGrid();
+      jobs.disconnect();
+      await flushTimers(tester);
+      expect(gets, [paths.first]);
+    });
+  }
+
+  testWidgets('a terminal snapshot refreshes the mounted poster once', (
+    tester,
+  ) async {
+    const cover = '/legacy.jpg';
+    final bitmap = (await tester.runAsync(() => createTestImage()))!;
+    PaintingBinding.instance.imageCache.putIfAbsent(
+      const NetworkImage(cover),
+      () =>
+          OneFrameImageStreamCompleter(Future.value(ImageInfo(image: bitmap))),
+    );
+    final container = await pumpView(
+      tester,
+      handler: (request) => request.uri.path == '/api/media/m1'
+          ? jsonBody(mediaPayload({'coverUrl': cover}))
+          : jsonBody([]),
+    );
+    final jobs = container.read(jobsClientProvider.notifier);
+    final image = find.byWidgetPredicate(
+      (w) => w is TsundokuImage && w.src == cover,
+    );
+    int trigger() => tester.widget<TsundokuImage>(image).reloadTrigger;
+    expect(trigger(), 0);
+    void complete(String id) => jobs.applyJson(
+      jsonEncode({
+        'jobId': 'refresh-$id',
+        'mediaId': id,
+        'title': 'Refresh',
+        'progressPercent': 100,
+        'currentStep': 'Done',
+        'status': 'Completed',
+        'startedAt': '2026-01-01T00:00:00Z',
+      }),
+    );
+    complete('other');
+    await tester.pump();
+    expect(trigger(), 0);
+    complete('m1');
+    complete('other2');
+    await tester.pump();
+    expect(trigger(), 1);
+    jobs.disconnect();
+    await flushTimers(tester);
+  });
 
   OverviewTab overview(WidgetTester tester) =>
       tester.widget<OverviewTab>(find.byType(OverviewTab));

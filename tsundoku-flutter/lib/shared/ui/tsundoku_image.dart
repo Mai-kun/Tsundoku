@@ -74,9 +74,65 @@ void evictTsundokuImageCache(
   final network = _imageProvider(url, headers);
   PaintingBinding.instance.imageCache.evict(network);
   if (cacheWidth != null && cacheWidth > 0) {
-    PaintingBinding.instance.imageCache.evict(
-      ResizeImage(network, width: cacheWidth),
-    );
+    _evictResized(network, cacheWidth);
+  }
+}
+
+// ResizeImage caches a ResizeImageKey, not the provider. Our network providers
+// return synchronous keys, so removal happens before the next build.
+void _evictResized(ImageProvider network, int width) {
+  final image = ResizeImage(network, width: width);
+  unawaited(
+    image.obtainKey(ImageConfiguration.empty).then<void>((key) {
+      PaintingBinding.instance.imageCache.evict(key);
+    }),
+  );
+}
+
+// ImageCache has no URL enumeration. Remember only the decode widths and
+// retry/reload suffixes in use, never URLs, credentials or image objects.
+const _maxImageVariants = 64;
+final _imageVariants = <(int?, int, int)>{};
+
+Map<String, String> _imageHeaders(String base, String url, String? token) =>
+    serverUrlAllowsToken(base) && _isServerImageOrigin(Uri.tryParse(url), base)
+    ? TsundokuApi.authHeadersForToken(token)
+    : const <String, String>{};
+
+/// Drop all decoded sizes of changed artwork for the current server session.
+void evictTsundokuImages(WidgetRef ref, Iterable<String?> sources) {
+  final cache = PaintingBinding.instance.imageCache;
+  if (_imageVariants.length > _maxImageVariants) {
+    // Unknown combinations may exist. Preserve the old fallback in this case.
+    cache.clear();
+    if (cache.liveImageCount == 0) _imageVariants.clear();
+    return;
+  }
+  final base = ref.read(apiBaseUrlProvider);
+  final token = ref.read(apiTokenProvider);
+  final urls = {for (final src in sources) resolveTsundokuImageUrl(src, base)};
+  for (final url in urls) {
+    if (url.isEmpty) continue;
+    final headers = _imageHeaders(base, url, token);
+    final network = _imageProvider(url, headers);
+    cache.evict(network);
+    for (final (width, retry, epoch) in _imageVariants) {
+      final provider = retry == 0 && epoch == 0
+          ? network
+          : _imageProvider(
+              buildCacheBustedImageUrl(
+                url,
+                retryAttempt: retry,
+                reloadEpoch: epoch,
+              ),
+              headers,
+            );
+      if (width != null) {
+        _evictResized(provider, width);
+      } else if (!identical(provider, network)) {
+        cache.evict(provider);
+      }
+    }
   }
 }
 
@@ -442,12 +498,11 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
 
     final cw = _resolveCacheWidth(context);
     final apiToken = ref.watch(apiTokenProvider);
-    final authHeaders =
-        serverUrlAllowsToken(baseUrl) &&
-            _isServerImageOrigin(Uri.tryParse(resolvedUrl), baseUrl)
-        ? TsundokuApi.authHeadersForToken(apiToken)
-        : const <String, String>{};
+    final authHeaders = _imageHeaders(baseUrl, resolvedUrl, apiToken);
     final headers = authHeaders.isEmpty ? null : authHeaders;
+    if (_imageVariants.length <= _maxImageVariants) {
+      _imageVariants.add((cw, _retryAttempt, _reloadEpoch));
+    }
     final requestUrl = buildCacheBustedImageUrl(
       resolvedUrl,
       retryAttempt: _retryAttempt,

@@ -1,5 +1,7 @@
 # Phase 5.1 large-library performance
 
+See [Phase 5.2 measurements](PAGINATION_MEMORY_STARTUP.md) for the follow-up on grouped paging, Flutter response retention and the startup timer. The 5.1 findings and roadmap below record the earlier state.
+
 Measured on 14 December 2026 against `e64221257a01c6e55ce3eccc03f1c62b3ae0ea03`. The integrated implementation is `bceb9962e38d1b4aae76aa5e70d34719f844a1d9`. The comparison targets initial useful content, exact card order, statistics, preview and successful completion of offline jobs. It retains the existing HTTP, schema, queue, authentication, offline and profile contracts.
 
 ## Main findings

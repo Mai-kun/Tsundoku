@@ -2,6 +2,16 @@
 
 The checked-in [engineering baseline and closure](AUDIT_REPORT.md) records an actual audit. Generated per-run evidence is written to `reports/`, outside version control.
 
+## Phase 5.2 replay
+
+Start with the [revision and fixture matrix](PAGINATION_MEMORY_STARTUP.md). The reference evidence is external at `H:/Projects/tsu52-f581-01`. Use a fresh registered root, allowlist and output tags. Keep the original evidence read-only. Register each fixture and profile before creation. On Windows run each build, test and measurement separately through `C:/Users/Admin/AppData/Local/BuildMgr/buildmgr.exe run --agent codex` from its project directory. Keep setup separate. Serialize the WSL jobs in the same queue.
+
+1. Export the recorded revisions with `archive52.py`. Publish Release win-x64 and linux-x64 servers to distinct locations. Build Windows Flutter Release with the enforced lockfile. Use `bootstrap.py` and `seed.py` against the isolated blank 5.1 server. Verify copied hashes, counts and foreign keys before measuring. Use `stage.py` for the Linux copies.
+2. Run `equivalence.py` for base then final and `race.py` on those separate 1k copies after capturing the oracle. Compare the full payloads, ordering and total headers. Check that concurrent reads match a complete version and reads after a write return fresh data.
+3. Replay `batch52.py` jobs `win`, `linux` and `scale` separately. Use one fresh process per arm per trial. Preserve trial zero as warm-up. Measure the first page, exact repeat, next page, deep jump, deep repeat, nearby and random offsets, filter changes, all 500-card search-field pages and invalidation. In a separate process compare a warm page before and after the three-second timer. Record host load, failed trials, queue waits and application durations separately.
+4. Use `client.py` for the Windows Release launch series. Keep the private desktop, redirected known folders, loopback-only observer, profile lifetime and idle interval identical. Record first cover demand separately from frame timing. Use the Profile replay in `b/REPORT.md` for object ownership and navigation. The SQL and startup experiments in `a/REPORT.md` and `c/REPORT.md` run on disposable exports.
+5. Check every fixture with `validate.py`. Recompute `aggregate.py` and `uimetrics.py` with the exclusion records. Review both distributions and individual pairs. Use the strict golden command separately from the policy gate. Retain all comparisons before cleanup. Apply the registered workspace release procedure only after integration and owner shutdown.
+
 ## Large-library regression checks
 
 Follow the [Phase 5.1 protocol](LARGE_LIBRARY_PERFORMANCE.md#reproducing-the-comparison) on registered synthetic data roots. Retain the raw run directory separately from disposable worktrees. Run the deterministic gate and dependency audit before interpreting timings. On the local Windows builder use the shared queue for each command. Set `$evidenceDir` to a new registered evidence directory.

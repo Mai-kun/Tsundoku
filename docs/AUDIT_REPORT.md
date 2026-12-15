@@ -1,5 +1,7 @@
 # Tsundoku engineering baseline | Phase 0
 
+The [Phase 5.2 performance review](PAGINATION_MEMORY_STARTUP.md) covers the bounded grouped-page order cache, per-request Dio cancellation and startup memory behavior. The integrated gate passed. Strict golden verification still reports three known differences, all byte-identical to the previous run. Linux separately passed both AppImage tests skipped on Windows.
+
 For the subsequent [Phase 5.1 large-library comparison](LARGE_LIBRARY_PERFORMANCE.md), see the paired Windows and Linux NativeAOT results, Flutter measurements, import timings and known regressions. The Phase 0 record below remains historical.
 
 Recorded on 12 December 2026 (Europe/Moscow) from Tsundoku **0.9.0**, base commit `4a458428504ca095bd5e2853e0c075562047e704` on `dev`. Before runs used the committed source. After runs applied the Phase 0 engineering and test changes in detached verification worktrees. Pre-existing unrelated edits in the primary worktree were outside this baseline. The Windows package used a second, short-path checkout. All server runs used disposable fixtures and loopback. No production profile or `Databases/` directory was accessed.

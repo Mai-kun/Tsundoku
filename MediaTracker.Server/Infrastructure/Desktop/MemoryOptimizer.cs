@@ -71,6 +71,14 @@ public static partial class MemoryOptimizer
         }
     }
 
+    internal static void CompactManagedHeap()
+    {
+        // The second pass can reclaim objects released by pending finalizers.
+        GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        GC.WaitForPendingFinalizers();
+        GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+    }
+
     public static void TrimMemory(IMemoryCache? cache = null, string? sqliteConnectionString = null)
     {
         // 1. Сброс кэшей памяти приложения.
@@ -100,12 +108,8 @@ public static partial class MemoryOptimizer
             // База ещё не создана или пулы уже мертвы — чистить нечего.
         }
 
-        // 3. Агрессивная сборка мусора .NET с компактизацией кучи: две проходки нужны, чтобы
-        //    объекты, дожившие до второй генерации после первой, тоже освободились и куча
-        //    действительно сжалась, а не осталась фрагментированной.
-        GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
-        GC.WaitForPendingFinalizers();
-        GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        // 3. Компактизация управляемой кучи.
+        CompactManagedHeap();
 
         // 4. Возврат физических страниц ядру операционной системы.
         try

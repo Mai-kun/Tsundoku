@@ -643,9 +643,9 @@ try
 
     // Headless Kestrel service: kick off the backfill concurrently instead of blocking startup.
     StartBackgroundOfflineDatabaseImports(app);
-    // Разовый старт-трим: старт тратит ~20 МБ на регистрацию DI, инициализацию Kestrel и чтение
-    // схемы БД. Через 3 секунды после запуска (когда UI уже открыт и прогрет) этот буфер
-    // возвращается системе и не висит в Cold Idle.
+
+    // Reclaim startup allocations without evicting live library pages or clearing
+    // SQLite pools. Home may already be loading when the timer fires.
     app.Lifetime.ApplicationStarted.Register(() =>
     {
         _ = Task.Run(async () =>
@@ -653,7 +653,7 @@ try
             try
             {
                 await Task.Delay(3000);
-                MemoryOptimizer.TrimMemory(app.Services.GetService<Microsoft.Extensions.Caching.Memory.IMemoryCache>());
+                MemoryOptimizer.CompactManagedHeap();
                 Log.Information("[Memory] Post-startup baseline trim complete.");
             }
             catch (Exception ex)

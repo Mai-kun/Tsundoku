@@ -210,6 +210,10 @@ public sealed class LogicalCardPagingTests
             var (items, count) = await handler.HandleWithCountAsync(new(SortBy: sort, Limit: 3), default);
             Assert.Equal(4, count);
             Assert.Equal(new[] { first.Id, group, single.Id }, items.Select(card => card.Id));
+
+            var deep = await handler.HandleWithCountAsync(new(SortBy: sort, Offset: 1, Limit: 2), default);
+            Assert.Equal(count, deep.TotalCount);
+            Assert.Equal(new[] { group, single.Id }, deep.Items.Select(card => card.Id));
         }
     }
 

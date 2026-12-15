@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
+using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Features.Media.GetMediaList;
@@ -85,9 +87,17 @@ public sealed partial class AppDbContext
             """;
         command.Parameters.AddWithValue("@limit", limit);
         command.Parameters.AddWithValue("@offset", offset);
+        // On deep creation-date pages let SQLite sort once before counting. A separate
+        // LIMIT sort would retain OFFSET + LIMIT rows in its priority queue. The full
+        // frame preserves the exact total on every row, including tied sort keys.
+        var createdOrder = string.IsNullOrWhiteSpace(query.SortBy)
+            || string.Equals(query.SortBy.Trim(), "createdAt", StringComparison.OrdinalIgnoreCase);
+        var frame = offset > 0 && createdOrder
+            ? $"ORDER BY {order} ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING"
+            : "";
         command.CommandText = $"""
             {cards}
-            SELECT Id, IsGroup, COUNT(*) OVER () FROM cards
+            SELECT Id, IsGroup, COUNT(*) OVER ({frame}) FROM cards
             ORDER BY {order} LIMIT @limit OFFSET @offset
             """;
         var keys = new List<CardKey>();
@@ -239,13 +249,10 @@ public sealed partial class AppDbContext
 
     private static string BindIds(SqliteCommand command, IEnumerable<string> ids)
     {
-        var names = new List<string>();
-        foreach (var id in ids)
-        {
-            var name = $"@id{command.Parameters.Count}";
-            command.Parameters.AddWithValue(name, id);
-            names.Add(name);
-        }
-        return string.Join(",", names);
+        var values = ids.ToArray();
+        if (values.Length == 0) return "";
+        var name = $"@ids{command.Parameters.Count}";
+        command.Parameters.AddWithValue(name, JsonSerializer.Serialize(values, AppJsonSerializerContext.Default.StringArray));
+        return $"SELECT value FROM json_each({name})";
     }
 }

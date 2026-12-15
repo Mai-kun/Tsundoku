@@ -147,6 +147,10 @@ class MediaGrid extends ConsumerWidget {
     final slivers = <Widget>[];
     final columnsCount = columnsForWidth(MediaQuery.sizeOf(context).width);
     if (sections case final sections?) {
+      // Keep the builder stable across scroll offsets, but replace it whenever
+      // the parent supplies new callbacks, settings or localized labels.
+      Widget buildCard(MediaItem item) => _card(item, t, locale, ref);
+
       slivers.add(
         SliverLayoutBuilder(
           builder: (context, constraints) => AnimatedMediaGrid(
@@ -158,7 +162,7 @@ class MediaGrid extends ConsumerWidget {
                 constraints.scrollOffset +
                 constraints.cacheOrigin +
                 constraints.remainingCacheExtent,
-            cardBuilder: (item) => _card(item, t, locale, ref),
+            cardBuilder: buildCard,
           ),
         ),
       );

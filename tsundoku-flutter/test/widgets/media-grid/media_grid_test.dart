@@ -7,6 +7,7 @@ import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_scroll.dart';
 import 'package:tsundoku_flutter/widgets/media-card/base_card.dart';
 import 'package:tsundoku_flutter/widgets/media-card/card_progress_controls.dart';
+import 'package:tsundoku_flutter/widgets/media-card/media_card.dart';
 import 'package:tsundoku_flutter/widgets/media-grid/media_grid.dart';
 
 /// Widget-тесты `MediaGrid.svelte`: состояния (loading/error/empty),
@@ -39,6 +40,63 @@ void main() {
     );
     await tester.pump();
   }
+
+  testWidgets('scroll keeps only overlapping section cards between layouts', (
+    tester,
+  ) async {
+    final rows = items(1000);
+    rows[0] = MediaItem.fromJson({
+      'id': 'group',
+      'title': 'Group',
+      'type': 'book',
+      'status': 1,
+      'createdAt': '2024-01-01T00:00:00Z',
+      'isGroup': true,
+      'memberCount': 3,
+    });
+    final sections = [(key: null, heading: null, items: rows)];
+    var builds = 0;
+    MediaGrid grid() => MediaGrid(
+      items: const [],
+      sections: sections,
+      getTimeHint: (_) {
+        builds++;
+        return null;
+      },
+    );
+
+    await pumpSlivers(tester, grid());
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position;
+    final cards = find.byType(MediaCard, skipOffstage: false);
+    final first = tester.widget<MediaCard>(cards.first);
+    expect(first.props.item.isGroup, isTrue);
+    final initial = cards.evaluate().length;
+    builds = 0;
+    for (final offset in [1.0, 2.0, 3.0]) {
+      position.jumpTo(offset);
+      await tester.pump();
+      expect(cards, findsNWidgets(initial));
+    }
+    expect(builds, 0);
+    expect(tester.widget(cards.first), same(first));
+
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pump();
+    expect(builds, cards.evaluate().length);
+    expect(builds, lessThan(rows.length));
+    builds = 0;
+    position.jumpTo(0);
+    await tester.pump();
+    expect(builds, initial);
+    expect(tester.widget(cards.first), isNot(same(first)));
+
+    // The parent can supply new callbacks even for unchanged sections.
+    builds = 0;
+    await pumpSlivers(tester, grid());
+    expect(builds, initial);
+  });
 
   testWidgets('loading → min-h-60 placeholder', (tester) async {
     await pumpSlivers(

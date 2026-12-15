@@ -143,7 +143,10 @@ class _AnimatedMediaGridState extends State<AnimatedMediaGrid>
               child: RepaintBoundary(
                 child: tile.item == null
                     ? tile.heading!
-                    : widget.cardBuilder(tile.item!),
+                    : _WindowCard(
+                        item: tile.item!,
+                        builder: widget.cardBuilder,
+                      ),
               ),
               builder: (context, child) {
                 if (_controller.isCompleted &&
@@ -177,6 +180,34 @@ class _AnimatedMediaGridState extends State<AnimatedMediaGrid>
       ),
     ),
   );
+}
+
+/// Keep only the cards mounted by the current window and its transition.
+/// Descendant state and inherited dependencies still rebuild independently.
+class _WindowCard extends StatefulWidget {
+  const _WindowCard({required this.item, required this.builder});
+
+  final MediaItem item;
+  final Widget Function(MediaItem) builder;
+
+  @override
+  State<_WindowCard> createState() => _WindowCardState();
+}
+
+class _WindowCardState extends State<_WindowCard> {
+  late Widget _card = widget.builder(widget.item);
+
+  @override
+  void didUpdateWidget(_WindowCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(widget.item, oldWidget.item) ||
+        !identical(widget.builder, oldWidget.builder)) {
+      _card = widget.builder(widget.item);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _card;
 }
 
 class _GridTile {

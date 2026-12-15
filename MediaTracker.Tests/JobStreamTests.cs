@@ -1,5 +1,10 @@
+using System.Data;
+using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Features.Jobs;
 using MediaTracker.Server.Infrastructure.Jobs;
+using MediaTracker.Server.Infrastructure.Persistence;
+using MediaTracker.Server.Infrastructure.Security;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
@@ -14,6 +19,53 @@ public sealed class JobStreamTests : IDisposable
     private Guid Queue() => _jobs.Enqueue(null, "queued", (_, _, _) => Task.CompletedTask);
 
     private IAsyncEnumerator<JobProgressDto> Subscribe() => _jobs.SubscribeAsync(_timeout.Token).GetAsyncEnumerator();
+
+    [Theory]
+    [InlineData("/api/jobs/stream", "jobs", StatusCodes.Status200OK, ConnectionState.Closed)]
+    [InlineData("/API/JOBS/STREAM/", "jobs", StatusCodes.Status200OK, ConnectionState.Closed)]
+    [InlineData("/api/jobs/stream", "media", StatusCodes.Status403Forbidden, ConnectionState.Closed)]
+    [InlineData("/api/jobs", "jobs", StatusCodes.Status200OK, ConnectionState.Open)]
+    public async Task AuthenticatedStream_ReleasesOnlyItsLookupConnection(
+        string path, string scope, int expected, ConnectionState connectionState)
+    {
+        var connectionString = $"Data Source={Guid.NewGuid():N};Mode=Memory;Cache=Shared;Pooling=False";
+        await using var fixture = new AppDbContext(connectionString);
+        await fixture.EnsureSchemaAsync();
+        var token = Guid.NewGuid().ToString("N");
+        await fixture.CreateApiTokenAsync(new ApiToken
+        {
+            Name = "subscriber",
+            TokenHash = ApiTokenHelper.ComputeHash(token),
+            TokenPrefix = token[..8],
+            EndpointRuleMode = EndpointRuleModes.AllowList,
+            EndpointScopesJson = ApiEndpointScopes.SerializeScopes([scope]),
+            LastUsedAt = DateTime.UtcNow,
+        });
+
+        var lookups = new List<AppDbContext>();
+        using var services = new ServiceCollection().AddScoped(_ =>
+        {
+            var db = new AppDbContext(connectionString);
+            lookups.Add(db);
+            return db;
+        }).BuildServiceProvider();
+        using var request = services.CreateScope();
+        var context = new DefaultHttpContext { RequestServices = request.ServiceProvider };
+        context.Request.Path = path;
+        context.Request.Method = HttpMethods.Get;
+        context.Request.Headers.Authorization = $"Bearer {token}";
+        var entered = false;
+        var auth = new ApiKeyAuthMiddleware(_ =>
+        {
+            entered = true;
+            Assert.Equal(connectionState, Assert.Single(lookups).Connection.State);
+            return Task.CompletedTask;
+        });
+        await auth.InvokeAsync(context);
+        Assert.Equal(expected, context.Response.StatusCode);
+        Assert.Equal(expected == StatusCodes.Status200OK, entered);
+        Assert.Equal(connectionState, Assert.Single(lookups).Connection.State);
+    }
 
     [Fact]
     public async Task InitialSnapshotAlreadyListensForUpdates_AndSlowSubscriberKeepsTerminalState()

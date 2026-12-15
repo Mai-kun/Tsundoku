@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using MediaTracker.Server.Common.Json;
+using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Features.Settings.UnifiedConfig;
 using MediaTracker.Server.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
@@ -76,8 +77,16 @@ public sealed class ApiKeyAuthMiddleware(RequestDelegate next)
         }
 
         var tokenHash = ApiTokenHelper.ComputeHash(token);
-        var db = context.RequestServices.GetRequiredService<AppDbContext>();
-        var apiToken = await db.GetApiTokenByHashAsync(tokenHash, context.RequestAborted);
+        // A job stream can stay open for hours. Release its SQLite lease after
+        // authentication while ordinary requests keep sharing their scoped context.
+        ApiToken? apiToken;
+        using (var lookup = context.Request.Path.StartsWithSegments("/api/jobs/stream")
+            ? context.RequestServices.CreateScope()
+            : null)
+        {
+            var db = (lookup?.ServiceProvider ?? context.RequestServices).GetRequiredService<AppDbContext>();
+            apiToken = await db.GetApiTokenByHashAsync(tokenHash, context.RequestAborted);
+        }
 
         if (apiToken is null || apiToken.ExpiresAt is { } exp && exp <= DateTime.UtcNow)
         {

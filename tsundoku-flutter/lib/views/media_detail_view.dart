@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../entities/media/model/cover_url.dart';
 import '../entities/media/model/progress_rules.dart';
 import '../entities/media/model/series_step.dart';
 import '../features/drop-reason/drop_reason_prompt.dart';
@@ -28,6 +29,7 @@ import '../shared/theme/tsundoku_theme.dart';
 import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/ui/modal.dart';
 import '../shared/ui/toast.dart';
+import '../shared/ui/tsundoku_image.dart';
 import '../shared/ui/tsundoku_scroll.dart';
 import '../shared/utils/prefetch_cache.dart';
 import '../shared/utils/progress_debounce.dart';
@@ -3605,6 +3607,35 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     return items;
   }
 
+  // Metadata jobs can overwrite the fixed paths even when another variant is
+  // selected. Also invalidate the active URL (including its original query).
+  void _evictJobArtwork(String id) {
+    final media = _media;
+    evictTsundokuImages(ref, {
+      for (final folder in ['cover', 'creator'])
+        for (final file in ['thumb', 'original'])
+          '/media-assets/$id/$folder/$file.webp',
+      if (media != null && media.id == id) ...{
+        media.creatorImageUrl,
+        media.coverUrl,
+        if (media.coverUrl case final cover?) fullSizeCoverUrl(cover),
+      },
+    });
+  }
+
+  void _evictChangedArtwork(MediaDetail loaded) {
+    final cover = loaded.coverUrl;
+    final creator = loaded.creatorImageUrl;
+    if (cover == _media?.coverUrl && creator == _media?.creatorImageUrl) return;
+    evictTsundokuImages(ref, {
+      if (cover != null && cover != _media?.coverUrl) ...{
+        cover,
+        fullSizeCoverUrl(cover),
+      },
+      if (creator != _media?.creatorImageUrl) creator,
+    });
+  }
+
   void _selectSubTab(SubTab tab) {
     final from = _tabOrder.indexOf(_activeSubTab);
     final to = _tabOrder.indexOf(tab);
@@ -3644,11 +3675,12 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
         if ((settledChanged || progressChanged) &&
             _media?.syncStatus == SyncStatus.syncing) {
           ref.read(mediaDetailCacheProvider).invalidate(mediaId);
-          PaintingBinding.instance.imageCache.clear();
+          _evictJobArtwork(mediaId);
           unawaited(
             _refreshMediaDetail(_container, mediaId)
                 .then((loaded) {
                   if (loaded.id != mediaId || !isCurrentServerData) return;
+                  _evictChangedArtwork(loaded);
                   setState(() {
                     _media = loaded;
                     _syncFrom(loaded);
@@ -3689,11 +3721,12 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       if (job.jobId == _settledJobId) return;
 
       _settledJobId = job.jobId;
-      PaintingBinding.instance.imageCache.clear();
+      _evictJobArtwork(mediaId);
       unawaited(
         _refreshMediaDetail(_container, mediaId)
             .then((loaded) async {
               if (loaded.id != mediaId || !isCurrentServerData) return;
+              _evictChangedArtwork(loaded);
               setState(() {
                 _media = loaded;
                 _syncFrom(loaded);

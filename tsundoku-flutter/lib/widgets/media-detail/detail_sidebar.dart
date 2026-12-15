@@ -532,13 +532,20 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
   }
 
   Widget _buildPoster(Translations t, TsundokuTheme th) {
-    ref.listen<int>(jobsClientProvider.select((s) => s.settledVersion), (
-      previous,
-      next,
-    ) {
-      if (previous != null &&
-          previous != next &&
-          (_imgError || widget.syncing)) {
+    ref.listen<JobsState>(jobsClientProvider, (previous, next) {
+      if (previous == null || previous.settledVersion == next.settledVersion) {
+        return;
+      }
+      // The first event after reconnect can already be terminal. Eviction
+      // alone won't re-resolve an unchanged URL in a mounted Image.
+      final job = ref.read(jobsClientProvider.notifier).jobFor(widget.media.id);
+      final completed =
+          job != null &&
+          job.status == JobStatus.completed &&
+          !previous.jobs.any(
+            (old) => old.jobId == job.jobId && old.status == job.status,
+          );
+      if (_imgError || widget.syncing || completed) {
         _resetAndReloadCover();
       }
     });

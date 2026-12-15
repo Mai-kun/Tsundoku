@@ -250,6 +250,70 @@ void main() {
   });
 
   group('TsundokuImage Widget', () {
+    testWidgets('eviction matches DPR, reload suffix and active credentials', (
+      tester,
+    ) async {
+      const base = 'https://covers.invalid';
+      const src = '/media-assets/m1/cover/thumb.webp?rev=9';
+      final cache = PaintingBinding.instance.imageCache;
+      final bitmap = (await tester.runAsync(() => createTestImage()))!;
+      addTearDown(bitmap.dispose);
+      Future<Object> seed(String token, String suffix) async {
+        final provider = ResizeImage(
+          AuthenticatedCoverImage(
+            '$base$src$suffix',
+            TsundokuApi.authHeadersForToken(token),
+          ),
+          width: 147,
+        );
+        final key = await provider.obtainKey(ImageConfiguration.empty);
+        cache.putIfAbsent(
+          key,
+          () => OneFrameImageStreamCompleter(
+            Future.value(ImageInfo(image: bitmap.clone())),
+          ),
+        );
+        return key;
+      }
+
+      final initial = await seed('a', '');
+      final reload = await seed('a', '&v=1');
+      final other = await seed('b', '&v=1');
+      final container = ProviderContainer.test(
+        overrides: [
+          apiBaseUrlProvider.overrideWith(() => ApiBaseUrlController(base)),
+          apiTokenProvider.overrideWith(() => ApiTokenController('a')),
+        ],
+      );
+      late WidgetRef current;
+      Future<void> pump(int trigger) => tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MediaQuery(
+            data: const MediaQueryData(devicePixelRatio: 2),
+            child: Consumer(
+              builder: (_, ref, _) {
+                current = ref;
+                return TsundokuImage(
+                  src: src,
+                  width: 73.5,
+                  reloadTrigger: trigger,
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await pump(0);
+      expect(cache.statusForKey(initial).live, isTrue);
+      await pump(1);
+      expect(cache.containsKey(initial), isFalse);
+      expect(cache.statusForKey(reload).live, isTrue);
+      evictTsundokuImages(current, [src]);
+      expect(cache.containsKey(reload), isFalse);
+      expect(cache.containsKey(other), isTrue);
+    });
+
     test(
       'authenticated covers reject redirects at the selected origin',
       () => HttpOverrides.runWithHttpOverrides(() async {

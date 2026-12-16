@@ -1,5 +1,7 @@
 # Tsundoku engineering baseline | Phase 0
 
+The [Phase 5.4 idle resource review](IDLE_RUNTIME.md) records the empty refresh check, authenticated stream leases, job expiry and Flutter reconciliation. Three 10k trials reduced process reads from 11,481,088 to 4,096 bytes during the first scheduled check. Median combined Home CPU time was unchanged. The integrated gate passed under the existing golden policy. All three known differences matched Phase 5.3. The pre-existing director summary error, shell tray click and native Linux display remain open.
+
 The [Phase 5.3 Flutter review](FLUTTER_RENDERING.md) covers virtualized card reuse, job animation lifetime and targeted image invalidation. The integrated gate passed under the existing golden policy. Three historical differences remain byte-identical to Phase 5.2. The Windows Release idle CPU reduction was reproducible. Display presentation and GPU speed remain unverified.
 
 The [Phase 5.2 performance review](PAGINATION_MEMORY_STARTUP.md) covers the bounded grouped-page order cache, per-request Dio cancellation and startup memory behavior. The integrated gate passed. Strict golden verification still reports three known differences, all byte-identical to the previous run. Linux separately passed both AppImage tests skipped on Windows.

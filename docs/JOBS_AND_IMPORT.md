@@ -57,7 +57,8 @@ flowchart TD
     T -->|Second conflict| X[Reject and ask for retry]
     T -->|Stable| W[Persist media, children and lists]
     W -->|Failure or cancellation| Z[Rollback]
-    W -->|Commit| E[Schedule enrichment and grouping]
+    W -->|Commit| I[Invalidate affected library and statistics projections]
+    I --> E[Schedule enrichment and grouping]
 ```
 
 | Stage | Owner and dependencies | Consistency boundary |
@@ -75,7 +76,9 @@ A preview or reconciliation attempt owns its own candidate snapshot. Load compat
 
 Seeded suggestions retain all potential partners in the seed categories, including unseeded bridges. Structural identities and marked title roots narrow the pairs passed to the existing evidence rules. The enrichment worker indexes sources when collision checking is needed. A merged-only batch can omit that snapshot.
 
-The running count tracks processed titles. The final 99% update precedes release of claims, suggestions and cache invalidation. The 100% summary follows that work on success. Use the job manager's terminal state for completion because subscribers can miss intermediate events. See the [stage measurements](LARGE_LIBRARY_PERFORMANCE.md).
+The import handler advances the library version and invalidates advanced and taste statistics immediately after committing added or updated media. This covers explicit merges even when the row count stays the same. A rollback or import without media changes leaves these entries intact. The new list version covers search, filtered totals and grouped order windows. Basic statistics read SQLite directly. Advanced and taste entries use the generation of their shared cache when reading data. A result finishing after invalidation cannot satisfy a later request in the new generation. The fixed scope keys and five-minute expiry remain in place.
+
+Enrichment can be delayed, rejected or cancelled after commit. Its later changes have their own invalidation. The running count tracks processed titles. The final 99% update precedes release of claims, suggestions and cache invalidation. The 100% summary follows that work on success. Use the job manager's terminal state for completion because subscribers can miss intermediate events. See the [stage measurements](LARGE_LIBRARY_PERFORMANCE.md).
 
 ### Input and diagnostic limits
 

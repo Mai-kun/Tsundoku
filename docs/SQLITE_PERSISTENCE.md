@@ -17,6 +17,14 @@ Flat library pages and totals share `AppendMediaFilters` for type, anime flags, 
 
 An overlapping request can finish on the earlier snapshot. An invalidation makes that version inaccessible to subsequent requests. OFFSET paging across requests remains live and can shift after an intervening write. Clients refresh their library revision after mutations. This contract assumes writers use the server's invalidation paths.
 
+### Deletion and files
+
+`DeleteMediaHandler` calls `DeleteMediaWithCoverAsync` on the scoped context. `DeleteMediaItemAsync` delegates to that same operation for callers needing a row count. Within a single SQLite write transaction, delete history, seasons (including episode data), manga volumes and list memberships, then delete the parent and obtain its actual cover via RETURNING. Linked sources and match data stored on the parent disappear with it. A missing parent, error or cancellation before commit rolls back the operation. Category reset retains one transaction for the entire selection, including its expected-count checks.
+
+Both paths clear a deleted preferred franchise member and retire pending suggestions containing deleted IDs before commit. Neither reference has a cascading foreign key. Keep dismissed decisions and surviving franchise records. A late metadata UPDATE matches zero rows and enforced foreign keys reject an orphan season. Job claims still belong to the job manager. The deletion boundary excludes prior edits to another title during an explicit duplicate merge.
+
+After commit, invalidate the list and both statistics projections before optional file cleanup. Check surviving local references once per batch when cleanup candidates exist. Preserve shared legacy covers and per-title folders referenced by another cover or gallery. A failed reference query leaves candidates in place. File operations run outside SQLite. Interruption, sharing or an I/O failure can leave unused files. A reference created after the check or an in-flight download can race cleanup. There is no filesystem rollback or automatic orphan sweep.
+
 ### Card selection and basic statistics
 
 A grouped page counts and orders logical cards before applying the offset. A matching member qualifies a confirmed franchise. Hydration includes its visible members across filters so member counts, status and other summaries describe the whole group. Unconfirmed franchises remain ordinary items. The no-confirmed-group path falls back to flat pages. The grouped reader binds selection, total and member and season reads to one deferred transaction. An out-of-range page can require its own count.

@@ -2,6 +2,20 @@
 
 The checked-in [engineering baseline and closure](AUDIT_REPORT.md) records an actual audit. Generated per-run evidence is written to `reports/`, outside version control.
 
+## Phase 6.1 data integrity
+
+Use the registered integration checkout and fresh disposable libraries. Run the following focused tests through BuildMgr on Windows. The ordinary gate already includes them.
+
+```powershell
+buildmgr.exe run --agent codex dotnet test MediaTracker.Tests/MediaTracker.Tests.csproj -c Release --filter "FullyQualifiedName~MediaDeletionIntegrityTests|FullyQualifiedName~ImportCacheVisibilityTests|FullyQualifiedName~StatsPublicationTests|FullyQualifiedName~FlatPageSnapshotTests"
+```
+
+Abort the parent DELETE with a fixture-only trigger. Check the original rows, files, cache and franchise preference from another connection. Repeat without the trigger, release the stale worker, reopen and run integrity and foreign-key checks. Assert pending proposal IDs separately because foreign_key_check cannot see JSON references.
+
+Warm grouped pages, member counts, search, advanced statistics and taste data before a non-Steam import. Keep enrichment queued, reject it or cancel it. Verify the commit immediately, including a status-only merge. Also fail a list insertion and verify rollback. Interrupt a statistics calculation at cache publication. In a separate WAL fixture, commit a deletion from a search function while the list SELECT is active. The response must have the original row and total, then the next request must have neither.
+
+For published probes see the external Phase 6.1 evidence at `H:/Projects/tsu61-2e40-01/i`. Register fresh paths before adapting the guarded staging and probe scripts. Run only on isolated offline profiles. Two deliberately triggered HTTP failures exercise rollback for single and bulk deletion. A count mismatch must reject the reset. Check persisted rows, list memberships and history before the successful retries, after restart and after shutdown.
+
 ## Phase 5.5 replay
 
 [Stability and resource ownership](STABILITY.md) records the integrated run. The scripts, manifests, paired counts and samples live at `H:/Projects/tsu55-b446-01`. Use a new registered root and adapt its path guards and manifests first. Keep the originals read-only.

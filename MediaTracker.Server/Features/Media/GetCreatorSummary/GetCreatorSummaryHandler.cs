@@ -57,7 +57,7 @@ public sealed class GetCreatorSummaryHandler(AppDbContext db) : IGetCreatorSumma
         IEnumerable<MediaItemRow> rows = role switch
         {
             "director" => await conn.QueryAsync<MediaItemRow>(
-                "SELECT * FROM MediaItems WHERE Movie_Director = @name", new { name }),
+                "SELECT * FROM MediaItems WHERE MediaType = 'Movie' AND Director = @name", new { name }),
             "author" => await conn.QueryAsync<MediaItemRow>(
                 "SELECT * FROM MediaItems WHERE (MediaType = 'Book' AND Author = @name) OR (MediaType = 'Manga' AND Manga_Author = @name)", new { name }),
             "studio" => await conn.QueryAsync<MediaItemRow>(

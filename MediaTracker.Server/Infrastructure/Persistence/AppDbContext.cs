@@ -516,7 +516,8 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
         bool includeDetailBlobs = true,
         bool unbounded = false,
         string? source = null,
-        bool includeSearchFields = false)
+        bool includeSearchFields = false,
+        SqliteTransaction? transaction = null)
     {
         // Server-side safety default: cap payloads so a missing client limit can never
         // serialize a multi-hundred-megabyte JSON string that blows past V8's string limit.
@@ -526,6 +527,7 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
         var conn = await OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
+        cmd.Transaction = transaction;
         var includeSearchTitles = includeSearchFields || !string.IsNullOrWhiteSpace(search);
         var selectCols = includeDetailBlobs ? "m.*" : ListProjection(includeSearchTitles, includeSearchFields);
         var sb = new System.Text.StringBuilder($"""
@@ -619,7 +621,7 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
         }
         if (showIds is { Count: > 0 })
         {
-            seasonMap = await LoadTvSeasonsBatch(cmd.Connection!, showIds, ct);
+            seasonMap = await LoadTvSeasonsBatch(cmd.Connection!, showIds, ct, cmd.Transaction);
         }
 
         var items = new List<MediaItem>(rows.Count);
@@ -739,10 +741,12 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
         CancellationToken ct = default,
         PromotedSubcategory? includeSubcategory = null,
         IReadOnlyList<PromotedSubcategory>? excludeSubcategories = null,
-        string? source = null)
+        string? source = null,
+        SqliteTransaction? transaction = null)
     {
         var conn = await OpenConnectionAsync(ct);
         using var cmd = conn.CreateCommand();
+        cmd.Transaction = transaction;
         var sb = new System.Text.StringBuilder("SELECT COUNT(*)");
         AppendMediaFilters(sb, cmd, mediaType, status, isAnime, search, includeSubcategory, excludeSubcategories, source,
             needFranchise: !string.IsNullOrWhiteSpace(search));
@@ -853,12 +857,13 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
     /// <summary>Loads seasons for many TV shows in one batched query, chunked to stay inside
     /// SQLite's parameter limit.</summary>
     private static async Task<Dictionary<string, List<TvSeason>>> LoadTvSeasonsBatch(
-        DbConnection conn, IReadOnlyList<string> tvShowIds, CancellationToken ct)
+        DbConnection conn, IReadOnlyList<string> tvShowIds, CancellationToken ct, DbTransaction? transaction = null)
     {
         var result = new Dictionary<string, List<TvSeason>>(StringComparer.OrdinalIgnoreCase);
         foreach (var chunk in tvShowIds.Chunk(500))
         {
             using var cmd = conn.CreateCommand();
+            cmd.Transaction = transaction;
             cmd.CommandText = $"SELECT * FROM TvSeasons WHERE TvShowId IN ({string.Join(",", chunk.Select((_, i) => $"@sid{i}"))}) ORDER BY TvShowId, SeasonNumber;";
             for (var i = 0; i < chunk.Length; i++)
                 cmd.Parameters.Add(new SqliteParameter($"@sid{i}", chunk[i]));

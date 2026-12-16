@@ -13,7 +13,9 @@ The server registers one scoped `AppDbContext` per unit of work. It owns and dis
 
 Keep media, seasons, progress and history in their existing transactions. See [import reconciliation](JOBS_AND_IMPORT.md#import-ownership) and [settings ownership](SETTINGS_OWNERSHIP.md) for cross-store operations. Continue explicit deletion of dependent rows for historical libraries whose foreign keys may lack cascading actions. The Dapper.AOT module attribute and explicit value conversions remain required.
 
-Flat library pages and totals share `AppendMediaFilters` for type, anime flags, status, promoted categories, Unicode search, linked sources and duplicate review. Keep ordering, limits and offsets on the row query only. A matching filter does not provide a snapshot across two statements if a writer commits between them.
+Flat library pages and totals share `AppendMediaFilters` for type, anime flags, status, promoted categories, Unicode search, linked sources and duplicate review. Keep ordering, limits and offsets on the row query only. The HTTP client uses `X-Total-Count` to decide when to stop. A cold read binds rows, TV seasons and count to the same deferred SQLite transaction. If a count expires independently, read the page and count together again. A warm filtered total can serve other offsets in the same list version. If that version changes while loading a page, count within the open snapshot. Finish the transaction before loading cover preferences and mapping DTOs.
+
+An overlapping request can finish on the earlier snapshot. An invalidation makes that version inaccessible to subsequent requests. OFFSET paging across requests remains live and can shift after an intervening write. Clients refresh their library revision after mutations. This contract assumes writers use the server's invalidation paths.
 
 ### Card selection and basic statistics
 

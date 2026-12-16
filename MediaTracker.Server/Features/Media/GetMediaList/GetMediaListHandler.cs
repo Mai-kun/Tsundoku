@@ -74,34 +74,39 @@ public sealed class GetMediaListHandler(
         if (!includeMembers && await LoadGroupedLibraryAsync(query, version, ct) is { } cards)
             return cards;
 
-        var resolved = ResolveSubcategory(query);
         var key = MediaListCache.BuildKey(query, version);
-        if (cache is null || !cache.TryGetValue(key, out IReadOnlyList<MediaListDto>? items) || items is null)
-        {
-            var rows = await db.LoadMediaItemsAsync(
-                resolved.Type, query.Status, query.IsAnime, query.Search, query.SortBy, query.SortOrder,
-                ct, query.Limit, query.Offset, resolved.Include, resolved.Exclude, includeDetailBlobs: false,
-                source: query.Source, includeSearchFields: query.IncludeSearchFields);
-            var blurredSources = await CoverBlurSettings.ReadAsync(db, ct);
-            items = rows.Select(item => ToListResult(item, blurredSources, query.Search, query.IncludeSearchFields)).ToArray();
-            cache?.Set(key, items, TimeSpan.FromMinutes(10));
-        }
-        if (!includeCount) return (items, items.Count);
-
-        // Every offset of a filtered member pass shares its count. Capture the version
-        // before any reads so a writer cannot publish an old total under its new version.
         var countKey = (version, query.Type, query.Status, query.IsAnime, query.SubId, query.Source, query.Search);
-        if (cache is not null
-            && cache.TryGetValue(countKey, out int cachedTotal))
-        {
-            return (items, cachedTotal);
-        }
+        var total = 0;
+        var hasTotal = includeCount && cache is not null && cache.TryGetValue(countKey, out total);
+        if ((!includeCount || hasTotal) && cache is not null &&
+            cache.TryGetValue(key, out IReadOnlyList<MediaListDto>? cached) && cached is not null)
+            return (cached, includeCount ? total : cached.Count);
 
-        var total = await db.GetMediaTotalCountAsync(
-            resolved.Type, query.Status, query.IsAnime, query.Search, ct, resolved.Include, resolved.Exclude,
-            source: query.Source);
-        cache?.Set(countKey, total, TimeSpan.FromMinutes(10));
-        return (items, total);
+        // A missing total (including independent expiry) needs the page from the same
+        // snapshot. Reuse a filtered total across offsets only within its library version.
+        var resolved = ResolveSubcategory(query);
+        var connection = await db.OpenConnectionAsync(ct);
+        using var transaction = connection.BeginTransaction(deferred: true);
+        var rows = await db.LoadMediaItemsAsync(
+            resolved.Type, query.Status, query.IsAnime, query.Search, query.SortBy, query.SortOrder,
+            ct, query.Limit, query.Offset, resolved.Include, resolved.Exclude, includeDetailBlobs: false,
+            source: query.Source, includeSearchFields: query.IncludeSearchFields, transaction: transaction);
+        var readTotal = includeCount && (!hasTotal || version != MediaListCache.Version);
+        if (readTotal)
+            total = await db.GetMediaTotalCountAsync(
+                resolved.Type, query.Status, query.IsAnime, query.Search, ct, resolved.Include, resolved.Exclude,
+                source: query.Source, transaction: transaction);
+        transaction.Commit();
+
+        var blurredSources = await CoverBlurSettings.ReadAsync(db, ct);
+        IReadOnlyList<MediaListDto> items = rows.Select(item =>
+            ToListResult(item, blurredSources, query.Search, query.IncludeSearchFields)).ToArray();
+        if (cache is not null && version == MediaListCache.Version)
+        {
+            cache.Set(key, items, TimeSpan.FromMinutes(10));
+            if (readTotal) cache.Set(countKey, total, TimeSpan.FromMinutes(10));
+        }
+        return (items, includeCount ? total : items.Count);
     }
 
     private async Task<(IReadOnlyList<MediaListDto> Items, int TotalCount)?> LoadGroupedLibraryAsync(

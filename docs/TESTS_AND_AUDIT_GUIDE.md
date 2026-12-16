@@ -2,6 +2,16 @@
 
 The checked-in [engineering baseline and closure](AUDIT_REPORT.md) records an actual audit. Generated per-run evidence is written to `reports/`, outside version control.
 
+## Phase 5.5 replay
+
+[Stability and resource ownership](STABILITY.md) records the integrated run. The scripts, manifests, paired counts and samples live at `H:/Projects/tsu55-b446-01`. Use a new registered root and adapt its path guards and manifests first. Keep the originals read-only.
+
+1. See `a/REPORT.md` and `b/REPORT.md` for focused red/green tests, adapter and fake-clock controls. Publish the servers and clients from the recorded SHAs using the first lines of `i/winpub.log`, `win-release.log`, `linux.log` and `linux-flutter.log`. Use BuildMgr Balanced for compilation and heavy tests. Preserve the Linux worker limits. Verify the Release hashes before introducing the Profile-only entry point into a separate export.
+2. Use `i/setupseed.py` with a disposable blank database, then `python -B seed.py 10000` from the external script directory. Record the new database hash and use copies of that same seed for both platforms. `stage_linux.py` verifies the archive and database. Do not copy real profiles or credentials. All servers use isolated paths, loopback and offline imports.
+3. On Windows run `python -B desktop.py run.py MODE` using absolute script paths. The wrapper creates a separate desktop. Use `control1` through `control3` and `after1` through `after3` for the six Release probes. `diag` and `diag2` require the diagnostic build. Use `win` once for 30 cycles at 118 seconds. Under WSL2 as the disposable non-root owner, `python3 -B linux.py fixture` runs 20 cycles at 90 seconds. Serialize the two heavy workloads with builds. Preserve incomplete runs and isolate replacement fixtures.
+4. Read `win.csv` and `linux-fixture.csv` with their JSONL events. Run `python -B summary.py linux-fixture win`, `python -B counts.py diff linux-fixture win` and `python -B matched.py` on copies. The raw pair CPU resets on client changes. Use the summary's PID-adjusted CPU. Match cycles before closing the client and separate guest monotonic from wall time.
+5. Run the existing `task gate` once on integration. Preserve all logs and raw golden comparisons. Keep `CLEANUP.md` and evidence outside disposable roots and retire only verified resources through the workspace lifecycle.
+
 ## Phase 5.4 replay
 
 See [Idle runtime resources](IDLE_RUNTIME.md). Evidence for this run lives at `H:/Projects/tsu54-ba0c-01`. Use a fresh registered root, disposable profiles and loopback ports. Adapt the allowlists in the scripts first. Keep previous evidence read-only. Replaying a script in its original location can overwrite results. Route compilation and heavy checks through BuildMgr Balanced, serialize batches and record admission separately. Use the existing gate for full coverage.

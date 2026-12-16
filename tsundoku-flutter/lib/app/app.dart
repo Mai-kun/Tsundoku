@@ -1029,7 +1029,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
                   .loadCards,
               invalidateLibraryCards: ref
                   .read(omniLibraryProvider.notifier)
-                  .refresh,
+                  .invalidate,
               onOpen: openDetail,
               onGroupCreated: _openNewFranchise,
               onMediaChanged: mediaChanged,

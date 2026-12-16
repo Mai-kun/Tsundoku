@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/features/filter-and-sort/filter_bar.dart';
 import 'package:tsundoku_flutter/features/update-progress/optimistic_progress.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/search/omni_library.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
@@ -119,7 +120,7 @@ void main() {
                   selectedCategory: category,
                   refreshKey: revision,
                   loadLibraryCards: library.loadCards,
-                  invalidateLibraryCards: library.refresh,
+                  invalidateLibraryCards: library.invalidate,
                   onOpen: (item) => open?.call(item.id),
                   onMediaChanged: () {},
                 ),
@@ -132,6 +133,143 @@ void main() {
     // Flush Dio's queued zero-duration work, leaving network gates closed.
     await tester.pump(Duration.zero);
   }
+
+  void job(String status) {
+    final jobs = container.read(jobsClientProvider.notifier);
+    jobs.applyJson(
+      jsonEncode({
+        'jobId': 'import',
+        'title': 'Offline',
+        'currentStep': status,
+        'status': status,
+        'startedAt': '2026-01-01T00:00:00Z',
+        'progressPercent': status == 'Completed' ? 100 : 10,
+      }),
+    );
+  }
+
+  Future<void> startHiddenJob(WidgetTester tester) async {
+    await home(tester);
+    pages.responses.single.complete(_body([_book(1)]));
+    await tester.pumpAndSettle();
+    final lifecycle = tester.binding.handleAppLifecycleStateChanged;
+    lifecycle(AppLifecycleState.resumed);
+    lifecycle(AppLifecycleState.inactive);
+    lifecycle(AppLifecycleState.hidden);
+    job('Running');
+    await tester.pump(const Duration(milliseconds: 201));
+    expect(pages.offsets, [0]);
+    final index = container.read(omniLibraryProvider);
+    expect(index.isCurrent, isFalse);
+    expect(index.snapshot!.itemById('b1'), isNotNull);
+  }
+
+  void show(WidgetTester tester) {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  }
+
+  for (final terminal in ['Completed', 'Cancelled']) {
+    testWidgets('hidden $terminal refreshes Home and search once', (
+      tester,
+    ) async {
+      await startHiddenJob(tester);
+      job(terminal);
+      await tester.pump(Duration.zero);
+      expect(pages.offsets, [0, 0]);
+      pages.responses.last.complete(_body([_book(2)]));
+      await tester.pumpAndSettle();
+      expect(container.read(omniLibraryProvider).isCurrent, isTrue);
+      show(tester);
+      await tester.pumpAndSettle();
+      expect(pages.offsets, [0, 0]);
+      expect(find.text('Book 2'), findsOneWidget);
+      final snapshot = container.read(omniLibraryProvider).snapshot!;
+      expect(snapshot.itemById('b1'), isNull);
+      expect(snapshot.itemById('b2'), isNotNull);
+      container.read(jobsClientProvider.notifier).disconnect();
+    });
+  }
+
+  testWidgets('restoring an active job reloads and a newer edit wins', (
+    tester,
+  ) async {
+    await startHiddenJob(tester);
+    show(tester);
+    await tester.pump(Duration.zero);
+    expect(pages.offsets, [0, 0]);
+    library.refresh(immediate: true);
+    await home(tester, revision: 1);
+    expect(pages.requests[1].cancelToken!.isCancelled, isTrue);
+    pages.responses.last.complete(_body([_book(3)]));
+    await tester.pump(Duration.zero);
+    pages.responses[1].complete(_body([_book(2)]));
+    await tester.pumpAndSettle();
+    expect(pages.offsets, [0, 0, 0]);
+    expect(find.text('Book 3'), findsOneWidget);
+    expect(
+      container.read(omniLibraryProvider).snapshot!.itemById('b2'),
+      isNull,
+    );
+    container.read(jobsClientProvider.notifier).disconnect();
+  });
+
+  testWidgets('a stale hidden profile cannot reload on show', (tester) async {
+    await startHiddenJob(tester);
+    container.read(serverSessionProvider.notifier).activate((
+      profileId: 'other',
+      url: 'http://127.0.0.1:5150',
+      token: null,
+    ));
+    // The old Home can receive onShow before the first frame of the new session.
+    show(tester);
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(pages.offsets, [0]);
+    await home(tester);
+    pages.responses.last.complete(_body([_book(4)]));
+    await tester.pumpAndSettle();
+    expect(pages.offsets, [0, 0]);
+    expect(find.text('Book 4'), findsOneWidget);
+    container.read(jobsClientProvider.notifier).disconnect();
+  });
+
+  testWidgets('a hidden mutation is visible without another request on show', (
+    tester,
+  ) async {
+    await startHiddenJob(tester);
+    library.refresh();
+    // In a hidden app the shell's 200 ms debounce runs without a widget frame.
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(pages.offsets, [0, 0]);
+    show(tester);
+    await home(tester, revision: 1);
+    expect(pages.offsets, [0, 0]);
+    pages.responses.last.complete(_body([_book(5)]));
+    await tester.pumpAndSettle();
+    expect(pages.offsets, [0, 0]);
+    expect(find.text('Book 5'), findsOneWidget);
+    expect(
+      container.read(omniLibraryProvider).snapshot!.itemById('b5'),
+      isNotNull,
+    );
+    container.read(jobsClientProvider.notifier).disconnect();
+  });
+
+  testWidgets('visible progress still refreshes Home immediately', (
+    tester,
+  ) async {
+    await home(tester);
+    pages.responses.single.complete(_body([_book(1)]));
+    await tester.pumpAndSettle();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    job('Running');
+    await tester.pump(Duration.zero);
+    expect(pages.offsets, [0, 0]);
+    pages.responses.last.complete(_body([_book(6)]));
+    await tester.pumpAndSettle();
+    expect(find.text('Book 6'), findsOneWidget);
+    container.read(jobsClientProvider.notifier).disconnect();
+  });
 
   testWidgets(
     'a blocked second page leaves usable cards, no final counts and no complete cache',

@@ -101,6 +101,7 @@ class _HomeViewState extends ConsumerState<HomeView>
   int _searchSequence = 0;
   int _groupScopeSequence = 0;
   ({String category, Set<String> ids})? _groupScope;
+  AppLifecycleListener? _pendingJobRefresh;
   Timer? _stuckReloadTimer;
   (int, int)? _stuckRevision;
   List<MediaItem> _randomPool = const [];
@@ -138,6 +139,7 @@ class _HomeViewState extends ConsumerState<HomeView>
 
   @override
   void dispose() {
+    _pendingJobRefresh?.dispose();
     homeRandomPickSignal.removeListener(_pickRandomTitle);
     homeSearchSignal.removeListener(_useSearchSignal);
     _stuckReloadTimer?.cancel();
@@ -364,6 +366,12 @@ class _HomeViewState extends ConsumerState<HomeView>
     }
   }
 
+  void _refreshForJob() {
+    _pendingJobRefresh?.dispose();
+    _pendingJobRefresh = null;
+    if (isCurrentServerData && widget.active) unawaited(_refresh());
+  }
+
   void _checkStuckReload(JobsState jobs) {
     if (jobs.jobs.any(isActiveJob) ||
         !_items.any((item) => item.syncStatus == SyncStatus.syncing)) {
@@ -398,7 +406,7 @@ class _HomeViewState extends ConsumerState<HomeView>
       if (widget.active) unawaited(_loadGroupScope());
     });
     ref.listen<JobsState>(jobsClientProvider, (previous, next) {
-      if (!widget.active || previous == null) return;
+      if (!widget.active || previous == null || !isCurrentServerData) return;
       final settled = previous.settledVersion != next.settledVersion;
       final finished =
           previous.jobs.any(isActiveJob) && !next.jobs.any(isActiveJob);
@@ -411,7 +419,17 @@ class _HomeViewState extends ConsumerState<HomeView>
         }
         ref.read(mediaDetailCacheProvider).clear();
         widget.invalidateLibraryCards?.call();
-        unawaited(_refresh());
+        final lifecycle = WidgetsBinding.instance.lifecycleState;
+        if (!settled &&
+            !finished &&
+            (lifecycle == AppLifecycleState.hidden ||
+                lifecycle == AppLifecycleState.paused)) {
+          // A terminal event supersedes intermediate progress. If the window
+          // returns first, load the latest state even if the job is still active.
+          _pendingJobRefresh ??= AppLifecycleListener(onShow: _refreshForJob);
+        } else {
+          _refreshForJob();
+        }
       }
     });
     if (!widget.active) {

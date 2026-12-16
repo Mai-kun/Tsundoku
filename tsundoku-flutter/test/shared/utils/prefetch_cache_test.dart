@@ -1,11 +1,62 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsundoku_flutter/shared/utils/prefetch_cache.dart';
 
 /// Полный цикл prefetchCache: кэш → in-flight дедупликация → TTL-протухание →
 /// invalidate; ошибки не кэшируются.
 void main() {
+  test(
+    'distinct new details release expired entries without a revisit',
+    () async {
+      var now = DateTime.utc(2026, 1, 1);
+      await withClock(Clock(() => now), () async {
+        final cache = createPrefetchCache<String>(300000);
+        for (var batch = 0; batch < 6; batch++) {
+          for (var i = 0; i < 100; i++) {
+            final id = '$batch-$i';
+            if (i.isEven) {
+              await cache.load(id, () async => id);
+            } else {
+              cache.set(id, id);
+            }
+          }
+          expect(cache.retainedEntryCount, 100);
+          now = now.add(const Duration(minutes: 6));
+        }
+      });
+    },
+  );
+
+  test(
+    'sweeping keeps fresh details, pending requests and patch deadlines',
+    () async {
+      var now = DateTime.utc(2026, 1, 1);
+      await withClock(Clock(() => now), () async {
+        final cache = createPrefetchCache<String>(1000);
+        cache.set('old', 'old');
+        final next = Completer<String>();
+        final pending = cache.load('next', () => next.future);
+        now = now.add(const Duration(milliseconds: 500));
+        cache.set('fresh', 'first');
+        cache.set('old', 'patch');
+        now = now.add(const Duration(milliseconds: 500));
+        expect(cache.peek('old'), 'patch');
+        now = now.add(const Duration(milliseconds: 1));
+        cache.set('old', 'expired patch');
+        cache.set('new', 'new');
+        expect(cache.retainedEntryCount, 2);
+        expect(cache.peek('old'), isNull);
+        expect(cache.peek('fresh'), 'first');
+        expect(cache.load('next', () async => 'duplicate'), same(pending));
+        next.complete('result');
+        expect(await pending, 'result');
+        expect(cache.peek('next'), 'result');
+      });
+    },
+  );
+
   test('clear detaches an in-flight request from the next session', () async {
     final cache = createPrefetchCache<String>(60000);
     final previous = Completer<String>();

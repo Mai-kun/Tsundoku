@@ -15,6 +15,7 @@ public static class TasteProfileCalculator
     public static void InvalidateCache(Microsoft.Extensions.Caching.Memory.IMemoryCache? cache)
     {
         if (cache is null) return;
+        GetMediaStatsHandler.InvalidateInFlight(cache);
         cache.Remove(CacheKey);
         cache.Remove(CacheKeyCompleted);
         cache.Remove(CacheKeyAll);

@@ -46,7 +46,10 @@ public sealed class MediaDeletionIntegrityTests : IDisposable
         };
         var franchise = new Franchise
         {
-            Id = Guid.NewGuid(), Name = "Saga", IsUserConfirmed = true, PrimaryCoverMediaId = show.Id,
+            Id = Guid.NewGuid(),
+            Name = "Saga",
+            IsUserConfirmed = true,
+            PrimaryCoverMediaId = show.Id,
         };
         show.FranchiseId = franchise.Id;
         await db.CreateFranchiseAsync(franchise);

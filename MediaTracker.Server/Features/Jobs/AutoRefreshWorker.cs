@@ -24,6 +24,21 @@ public sealed class AutoRefreshWorker(
 
     private const int BatchSize = 5;
 
+    // Probe the schedule index once in the same snapshot. Otherwise SQLite can
+    // walk both media-type indexes for the OR even when no title is due.
+    internal const string DueQuery = """
+        SELECT Id FROM MediaItems
+        WHERE EXISTS (SELECT 1 FROM MediaItems WHERE NextAutoRefreshAt <= @now)
+          AND NextAutoRefreshAt IS NOT NULL
+          AND NextAutoRefreshAt <= @now
+          AND AutoRefreshOverrideDays IS NOT 0
+          AND (MediaType IN ('Manga', 'TvShow') OR (MediaType = 'Movie' AND Movie_IsAnime = 1))
+          AND ReleaseStatus IS NOT @finished
+          AND Status != @dropped
+        ORDER BY NextAutoRefreshAt
+        LIMIT @batchSize;
+        """;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         try
@@ -70,17 +85,7 @@ public sealed class AutoRefreshWorker(
         var conn = await db.OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            SELECT Id FROM MediaItems
-            WHERE NextAutoRefreshAt IS NOT NULL
-              AND NextAutoRefreshAt <= @now
-              AND AutoRefreshOverrideDays IS NOT 0
-              AND (MediaType IN ('Manga', 'TvShow') OR (MediaType = 'Movie' AND Movie_IsAnime = 1))
-              AND ReleaseStatus IS NOT @finished
-              AND Status != @dropped
-            ORDER BY NextAutoRefreshAt
-            LIMIT @batchSize;
-            """;
+        cmd.CommandText = DueQuery;
         cmd.Parameters.Add(new Microsoft.Data.Sqlite.SqliteParameter("@now", DateTime.UtcNow));
         cmd.Parameters.Add(new Microsoft.Data.Sqlite.SqliteParameter("@finished", ReleaseStatusRules.Finished));
         cmd.Parameters.Add(new Microsoft.Data.Sqlite.SqliteParameter("@dropped", (int)MediaStatus.Dropped));

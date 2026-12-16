@@ -17,6 +17,7 @@ using MediaTracker.Server.Infrastructure.Security;
 using MediaTracker.Server.Features.Media.GetMediaStats;
 using MediaTracker.Server.Features.Media.PendingMatches;
 using MediaTracker.Server.Infrastructure.Storage;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using Microsoft.Data.Sqlite;
 
@@ -39,7 +40,8 @@ public sealed class ImportMediaHandler(
     IEncryptionService? encryption = null,
     IJobManager? jobs = null,
     AppPaths? appPaths = null,
-    FranchiseGroupingService? grouping = null)
+    FranchiseGroupingService? grouping = null,
+    IMemoryCache? cache = null)
 {
     private HttpClient CreateImportClient(string name = "Import")
     {
@@ -1457,9 +1459,12 @@ public sealed class ImportMediaHandler(
         }
 
         var (toAdd, healedMatches, _, _, _, result) = plan;
-        if (toAdd.Concat(healedMatches).Any(item => item is VideoGame { SteamLastPlayedAt: not null }))
+        // The committed library is visible even if enrichment is delayed, rejected or cancelled.
+        if (toAdd.Count != 0 || healedMatches.Count != 0)
         {
             MediaListCache.Invalidate();
+            AdvancedStatsCalculator.InvalidateCache(cache);
+            TasteProfileCalculator.InvalidateCache(cache);
         }
 
         var totalEnrichCount = handoff.Ids.Count;

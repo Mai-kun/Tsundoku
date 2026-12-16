@@ -159,6 +159,7 @@ public sealed class GetMediaStatsHandler(
     {
         public readonly Channel<bool> Completed = CreateGate();
         public readonly Channel<bool> All = CreateGate();
+        public long Version;
 
         private static Channel<bool> CreateGate()
         {
@@ -170,6 +171,19 @@ public sealed class GetMediaStatsHandler(
     }
 
     private static readonly ConditionalWeakTable<IMemoryCache, ScopeGates> _gatesByCache = new();
+
+    // Both projections are computed together. A mutation can evict their entries while
+    // that computation is in flight. Tag the values, keeping the same fixed set of keys.
+    internal static void InvalidateInFlight(IMemoryCache cache)
+    {
+        if (_gatesByCache.TryGetValue(cache, out var gates))
+            Interlocked.Increment(ref gates.Version);
+    }
+
+    private T? ReadProjection<T>(string key, long version) where T : class =>
+        cache.TryGetValue(key, out (long Version, T Value) entry) && entry.Version == version
+            ? entry.Value
+            : null;
 
     public async Task<Result<AdvancedStatsDto>> HandleAdvancedAsync(string? scope = "completed", CancellationToken ct = default)
     {
@@ -199,25 +213,28 @@ public sealed class GetMediaStatsHandler(
             tpKey += ":members";
         }
 
-        if (cache.TryGetValue(advKey, out AdvancedStatsDto? cachedStats) && cachedStats is not null)
+        var gates = _gatesByCache.GetOrCreateValue(cache);
+        var version = Volatile.Read(ref gates.Version);
+        var cachedStats = ReadProjection<AdvancedStatsDto>(advKey, version);
+        if (cachedStats is not null)
         {
             if (!needTasteProfile) return (cachedStats, null);
-            if (cache.TryGetValue(tpKey, out TasteProfileDto? cachedProfile) && cachedProfile is not null)
+            if (ReadProjection<TasteProfileDto>(tpKey, version) is { } cachedProfile)
             {
                 return (cachedStats, cachedProfile);
             }
         }
 
-        var gates = _gatesByCache.GetOrCreateValue(cache);
         var gate = onlyCompleted ? gates.Completed : gates.All;
         await gate.Reader.ReadAsync(ct);
         try
         {
-            var hasStats = cache.TryGetValue(advKey, out cachedStats) && cachedStats is not null;
-            var hasProfile = cache.TryGetValue(tpKey, out TasteProfileDto? cachedProfile) && cachedProfile is not null;
-            if (hasStats && (!needTasteProfile || hasProfile))
+            version = Volatile.Read(ref gates.Version);
+            cachedStats = ReadProjection<AdvancedStatsDto>(advKey, version);
+            var cachedProfile = ReadProjection<TasteProfileDto>(tpKey, version);
+            if (cachedStats is not null && (!needTasteProfile || cachedProfile is not null))
             {
-                return (cachedStats!, needTasteProfile ? cachedProfile : null);
+                return (cachedStats, needTasteProfile ? cachedProfile : null);
             }
 
             // Compute both AdvancedStats and TasteProfile from a single 5000+ item DB load so
@@ -228,7 +245,7 @@ public sealed class GetMediaStatsHandler(
                 : items;
             var (bookMinutes, mangaMinutes) = await ReadReadingMinutesAsync(db, ct);
 
-            if (!hasStats)
+            if (cachedStats is null)
             {
                 var activityStart = DateTime.UtcNow.AddDays(-364);
                 var events = await LoadRecentEventsAsync(db, activityStart, ct);
@@ -239,22 +256,22 @@ public sealed class GetMediaStatsHandler(
                     mangaChapterMinutes: mangaMinutes,
                     onlyCompleted: onlyCompleted,
                     countedTitles: counted);
-                cache.Set(advKey, cachedStats, TimeSpan.FromMinutes(5));
+                cache.Set(advKey, (version, cachedStats), TimeSpan.FromMinutes(5));
             }
 
-            if (!hasProfile)
+            if (cachedProfile is null)
             {
                 cachedProfile = TasteProfileCalculator.Calculate(
                     items,
-                    cachedStats!,
+                    cachedStats,
                     bookMinutes,
                     mangaMinutes,
                     onlyCompleted: onlyCompleted,
                     countedTitles: counted);
-                cache.Set(tpKey, cachedProfile, TimeSpan.FromMinutes(5));
+                cache.Set(tpKey, (version, cachedProfile), TimeSpan.FromMinutes(5));
             }
 
-            return (cachedStats!, needTasteProfile ? cachedProfile : null);
+            return (cachedStats, needTasteProfile ? cachedProfile : null);
         }
         finally
         {

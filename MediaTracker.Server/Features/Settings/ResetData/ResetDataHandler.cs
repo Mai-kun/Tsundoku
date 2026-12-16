@@ -2,6 +2,7 @@ using Dapper;
 using MediaTracker.Server.Features.Settings.UnifiedConfig;
 using MediaTracker.Server.Infrastructure.Desktop;
 using MediaTracker.Server.Domain.Common;
+using MediaTracker.Server.Features.Media.DeleteMedia;
 using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Features.Media.GetMediaStats;
 using MediaTracker.Server.Infrastructure.ExternalApis;
@@ -204,28 +205,18 @@ public sealed class ResetDataHandler(
             cmd.CommandText = $"DELETE FROM MediaItems WHERE ({CategoryExpression}) = @category;";
             await cmd.ExecuteNonQueryAsync(ct);
         }
-        tx.Commit();
+        await db.RemoveDeletedFranchiseReferencesAsync(items.Select(item => item.Id), tx, ct);
+        await tx.CommitAsync(ct);
 
         MediaListCache.Invalidate();
         AdvancedStatsCalculator.InvalidateCache(cache);
         TasteProfileCalculator.InvalidateCache(cache);
-        foreach (var (id, cover) in items)
+        await DeletedMediaAssets.CleanupAsync(db, items, imageStorage, appPaths, logger);
+        foreach (var (_, cover) in items)
         {
-            try
+            if (Uri.TryCreate(cover, UriKind.Absolute, out var remoteCover) && remoteCover.Scheme is "http" or "https")
             {
-                imageStorage.DeleteMediaFolder(id);
-                if (cover?.StartsWith("/covers/", StringComparison.OrdinalIgnoreCase) == true)
-                {
-                    imageStorage.DeleteCover(cover);
-                }
-                else if (Uri.TryCreate(cover, UriKind.Absolute, out var remoteCover) && remoteCover.Scheme is "http" or "https")
-                {
-                    searchCache.RemoveImage(cover.Trim());
-                }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                logger?.LogWarning(ex, "Failed to clean up cover files for deleted media {Id}", id);
+                searchCache.RemoveImage(cover!.Trim());
             }
         }
         return Result.Success();

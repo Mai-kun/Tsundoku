@@ -1,5 +1,4 @@
 using MediaTracker.Server.Domain.Common;
-using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Features.Media.GetMediaStats;
 using MediaTracker.Server.Infrastructure.Persistence;
@@ -18,24 +17,22 @@ public interface IDeleteMediaHandler
 public sealed class DeleteMediaHandler(
     AppDbContext db,
     IImageStorageService imageStorage,
-    IMemoryCache cache) : IDeleteMediaHandler
+    IMemoryCache cache,
+    ILogger<DeleteMediaHandler>? logger = null,
+    AppPaths? paths = null) : IDeleteMediaHandler
 {
     public async Task<Result> HandleAsync(DeleteMediaCommand command, CancellationToken ct)
     {
-        var item = await db.LoadMediaItemAsync(command.Id, ct);
-
-        if (item is null)
+        var (deleted, cover) = await db.DeleteMediaWithCoverAsync(command.Id, ct);
+        if (!deleted)
         {
             return Result.Failure(Error.NotFound($"Media item '{command.Id}' was not found."));
         }
 
-        imageStorage.DeleteCover(item.CoverUrl);
-        imageStorage.DeleteMediaFolder(item.Id);
-
-        await db.DeleteMediaItemAsync(command.Id, ct);
         AdvancedStatsCalculator.InvalidateCache(cache);
         TasteProfileCalculator.InvalidateCache(cache);
         MediaListCache.Invalidate();
+        await DeletedMediaAssets.CleanupAsync(db, [(command.Id, cover)], imageStorage, paths, logger);
 
         return Result.Success();
     }

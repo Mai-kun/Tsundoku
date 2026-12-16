@@ -1,5 +1,7 @@
 using System.Data.Common;
+using System.Text.Json;
 using Dapper;
+using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Domain.Rules;
@@ -1061,17 +1063,51 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
     }
 
     /// <summary>Deletes a media item row and its dependent rows (seasons, volumes, events, list items).</summary>
-    public async Task<int> DeleteMediaItemAsync(Guid id, CancellationToken ct = default)
-    {
-        var conn = await OpenConnectionAsync(ct);
+    public async Task<int> DeleteMediaItemAsync(Guid id, CancellationToken ct = default) =>
+        (await DeleteMediaWithCoverAsync(id, ct)).Deleted ? 1 : 0;
 
-        // Legacy schemas may lack ON DELETE CASCADE. Keep deleting dependents explicitly.
-        var idStr = id.ToString().ToUpperInvariant();
-        await conn.ExecuteAsync("DELETE FROM Events WHERE MediaId = @id;", new { id = idStr });
-        await conn.ExecuteAsync("DELETE FROM TvSeasons WHERE TvShowId = @id;", new { id = idStr });
-        await conn.ExecuteAsync("DELETE FROM MangaVolumes WHERE MangaId = @id;", new { id = idStr });
-        await conn.ExecuteAsync("DELETE FROM CustomListItems WHERE MediaItemId = @id;", new { id = idStr });
-        return await conn.ExecuteAsync("DELETE FROM MediaItems WHERE Id = @id;", new { id = idStr });
+    internal async Task<(bool Deleted, string? Cover)> DeleteMediaWithCoverAsync(Guid id, CancellationToken ct)
+    {
+        using var tx = await BeginWriteTransactionAsync(ct);
+        using var cmd = Connection.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.Parameters.AddWithValue("@id", id.ToString().ToUpperInvariant());
+        // Historical databases may lack cascading actions. A missing parent also rolls back
+        // these statements. Obtain the cover from the row actually deleted, not a prior read.
+        cmd.CommandText = """
+            DELETE FROM Events WHERE MediaId = @id;
+            DELETE FROM TvSeasons WHERE TvShowId = @id;
+            DELETE FROM MangaVolumes WHERE MangaId = @id;
+            DELETE FROM CustomListItems WHERE MediaItemId = @id;
+            """;
+        await cmd.ExecuteNonQueryAsync(ct);
+        cmd.CommandText = "DELETE FROM MediaItems WHERE Id = @id RETURNING CoverUrl;";
+        var cover = await cmd.ExecuteScalarAsync(ct);
+        if (cover is null) return (false, null);
+        await RemoveDeletedFranchiseReferencesAsync([id], tx, ct);
+        await tx.CommitAsync(ct);
+        return (true, cover as string);
+    }
+
+    // Neither the preferred cover member nor the pending proposal JSON has a media FK.
+    // Dismissed proposals are historical decisions, not actionable membership.
+    internal async Task RemoveDeletedFranchiseReferencesAsync(
+        IEnumerable<Guid> ids, SqliteTransaction tx, CancellationToken ct)
+    {
+        using var cmd = Connection.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.Parameters.AddWithValue("@deleted", JsonSerializer.Serialize(
+            ids.Select(id => id.ToString().ToUpperInvariant()).ToArray(), AppJsonSerializerContext.Default.StringArray));
+        cmd.CommandText = """
+            UPDATE Franchises SET PrimaryCoverMediaId = NULL
+            WHERE upper(PrimaryCoverMediaId) IN (SELECT value FROM json_each(@deleted));
+            DELETE FROM FranchisePendingSuggestions
+            WHERE Status = 'Pending' AND EXISTS (
+                SELECT 1 FROM json_each(CASE WHEN json_valid(MemberItemIdsJson) THEN MemberItemIdsJson END) member
+                WHERE upper(member.value) IN (SELECT value FROM json_each(@deleted))
+            );
+            """;
+        await cmd.ExecuteNonQueryAsync(ct);
     }
 
     /// <summary>Inserts or updates a TV season.</summary>

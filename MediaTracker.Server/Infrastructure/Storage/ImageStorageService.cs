@@ -506,16 +506,9 @@ public sealed class ImageStorageService(
     /// </summary>
     public void DeleteMediaFolder(Guid mediaId)
     {
-        var root = Path.GetFullPath(appPaths.MediaDirectory);
-        var folder = Path.GetFullPath(Path.Combine(root, mediaId.ToString()));
-
-        if (!folder.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
         using var storage = appPaths.LockMedia();
-        if (Directory.Exists(folder))
+        var folder = StoragePathGuard.ResolveExisting(appPaths.MediaDirectory, mediaId.ToString());
+        if (folder is not null && Directory.Exists(folder))
         {
             Directory.Delete(folder, recursive: true);
         }

@@ -51,7 +51,9 @@ class OmniLibrary extends Notifier<OmniLibraryState> {
     return (snapshot: null, isCurrent: false, preview: null);
   }
 
-  void refresh({bool clear = false, bool immediate = false}) {
+  /// Mark the index stale immediately. Home can wait for visibility before
+  /// requesting cards, while an incomplete search must not trigger remote lookup.
+  void invalidate({bool clear = false}) {
     _pass.activeRequest?.cancel();
     _pass = _LibraryPass(ref.read(serverDataRevisionProvider));
     _timer?.cancel();
@@ -60,6 +62,10 @@ class OmniLibrary extends Notifier<OmniLibraryState> {
       isCurrent: false,
       preview: null,
     );
+  }
+
+  void refresh({bool clear = false, bool immediate = false}) {
+    invalidate(clear: clear);
     if (immediate) {
       loadCards().ignore();
     } else {

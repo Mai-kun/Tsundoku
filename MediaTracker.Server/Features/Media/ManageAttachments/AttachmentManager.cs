@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Domain.Entities;
+using MediaTracker.Server.Features.Media.DeleteMedia;
 using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Features.Media.MediaContract;
 using MediaTracker.Server.Infrastructure.Persistence;
@@ -255,8 +256,9 @@ public sealed class AttachmentManager(
 
         gallery.Remove(removed);
         item.GalleryJson = MediaAttachmentCollection.SerializeGallery(gallery);
-        imageStorage.DeleteGalleryImage(mediaId, removed.Id);
         await SaveAsync(item);
+        await DeletedMediaAssets.CleanupImageAsync(db, $"/media-assets/{mediaId}/gallery/{removed.Id}/",
+            () => imageStorage.DeleteGalleryImage(mediaId, removed.Id), logger);
 
         return Result<MediaDetailDto>.Success(await MediaDetailProjection.ToDetailDtoAsync(db, item, ct));
     }

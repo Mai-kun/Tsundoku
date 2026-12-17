@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Domain.Entities;
+using MediaTracker.Server.Features.Media.DeleteMedia;
 using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Features.Media.MediaContract;
 using MediaTracker.Server.Infrastructure.ExternalApis;
@@ -40,7 +41,8 @@ public interface ICoverManager
 public sealed class CoverManager(
     AppDbContext db,
     IImageStorageService imageStorage,
-    IHttpClientFactory httpClientFactory) : ICoverManager
+    IHttpClientFactory httpClientFactory,
+    ILogger<CoverManager>? logger = null) : ICoverManager
 {
     public async Task<Result<MediaDetailDto>> AddByUrlAsync(AddCoverByUrlCommand command, CancellationToken ct)
     {
@@ -108,7 +110,6 @@ public sealed class CoverManager(
 
         covers.Remove(removed);
         item.CoversJson = MediaCoverCollection.Serialize(covers);
-        DeleteCoverFiles(item, removed);
 
         // The active poster must never dangle: fall through to the next variant, or to none at all
         // when the gallery just went empty.
@@ -122,6 +123,7 @@ public sealed class CoverManager(
         item.MarkUpdated();
         await db.UpdateMediaItemAsync(item, ct);
         MediaListCache.Invalidate();
+        await DeleteCoverFilesAsync(item.Id, removed);
 
         return Result<MediaDetailDto>.Success(await MediaDetailProjection.ToDetailDtoAsync(db, item, ct));
     }
@@ -248,18 +250,30 @@ public sealed class CoverManager(
         return Result<MediaDetailDto>.Success(await MediaDetailProjection.ToDetailDtoAsync(db, item, ct));
     }
 
-    private void DeleteCoverFiles(Domain.Entities.MediaItem item, MediaCoverItemDto removed)
+    private Task DeleteCoverFilesAsync(Guid mediaId, MediaCoverItemDto removed)
     {
-        // The pre-gallery entry has no per-variant folder; its two files live in the shared "cover"
-        // folder and are removed by URL, exactly the way the old single-cover delete worked.
-        if (removed.Id == MediaCoverCollection.LegacyCoverId)
+        if (removed.Id != MediaCoverCollection.LegacyCoverId)
+            return DeletedMediaAssets.CleanupImageAsync(db, $"/media-assets/{mediaId}/covers/{removed.Id}/",
+                () => imageStorage.DeleteCoverVariant(mediaId, removed.Id), logger);
+
+        // A legacy entry stores URLs rather than a variant ID. Only delete the owner's
+        // own rendition pair or an unshared, flat legacy raster.
+        var prefix = $"/media-assets/{mediaId}/cover/";
+        var thumb = removed.ThumbUrl?.Split('?', '#')[0];
+        var original = removed.OriginalUrl?.Split('?', '#')[0];
+        if (thumb == prefix + "thumb.webp" && original == prefix + "original.webp")
         {
-            imageStorage.DeleteCover(removed.ThumbUrl);
-            imageStorage.DeleteCover(removed.OriginalUrl);
-            return;
+            return DeletedMediaAssets.CleanupImageAsync(db, prefix, () =>
+            {
+                imageStorage.DeleteCover(thumb);
+                imageStorage.DeleteCover(original);
+            }, logger);
         }
 
-        imageStorage.DeleteCoverVariant(item.Id, removed.Id);
+        if (thumb is not null && thumb == original && DeletedMediaAssets.IsFlatCover(thumb))
+            return DeletedMediaAssets.CleanupImageAsync(db, thumb, () => imageStorage.DeleteCover(thumb), logger);
+
+        return Task.CompletedTask;
     }
 
     private static Result<MediaDetailDto> NotFound(Guid mediaId) =>

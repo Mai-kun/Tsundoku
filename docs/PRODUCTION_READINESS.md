@@ -9,6 +9,8 @@ The server can enforce a TLS-only public hostname with mandatory tokens and can 
 - The [container guide](docker-and-migration.md) documents the unprivileged user, read-only root, named volume, temporary storage, health, privileges and log limits. The base image indexes are pinned by digest. apt repository content remains variable.
 - The packaging script now verifies pinned AppImage tool and runtime digests before running the build tool. The pins are maintained with the version and must be reviewed together. They provide deterministic expected inputs. Artifact signing provides the separate authenticity guarantee for an installed release. [AppImage tooling](https://github.com/AppImage/appimagetool/releases/tag/1.9.1), [Runtime release](https://github.com/AppImage/type2-runtime/releases/tag/20251108)
 
+See the [release qualification runbook](RELEASE_RUNBOOK.md) for package validation, operator checks and authorization boundaries.
+
 ## Resource budgets
 
 | Surface | Phase 3 control | Verification and remaining boundary |

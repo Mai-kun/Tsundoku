@@ -17,6 +17,42 @@ public sealed class MediaAssetDeletionTests : IDisposable
     public void Dispose() => root.Delete(true);
 
     [Fact]
+    public async Task CleanupDoesNotQueueStaleDecisionsBehindBackup()
+    {
+        using var paths = new AppPaths(root.FullName, isDevelopment: true, isDevSandbox: false);
+        using var http = new HttpClient();
+        var storage = new ImageStorageService(http, paths, NullLogger<ImageStorageService>.Instance);
+        var owner = Guid.NewGuid();
+        var folder = Directory.CreateDirectory(Path.Combine(paths.MediaDirectory, owner.ToString(), "covers", "abc"));
+        var poster = Path.Combine(folder.FullName, "thumb.webp");
+        var legacy = Path.Combine(paths.CoversDirectory, "shared.webp");
+        await File.WriteAllTextAsync(poster, "poster");
+        await File.WriteAllTextAsync(legacy, "legacy");
+
+        // A backup holds the lease while a writer can assign new references.
+        // Cleanup must finish while the lease is still held, without queuing a deletion.
+        var backup = await paths.LockMediaAsync(default);
+        var cleanup = Task.Run(() =>
+        {
+            storage.DeleteCoverVariant(owner, "abc");
+            storage.DeleteCover("/covers/shared.webp");
+            storage.DeleteMediaFolder(owner);
+        });
+        try
+        {
+            await cleanup.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        finally
+        {
+            backup.Dispose();
+            await cleanup.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+
+        Assert.True(File.Exists(poster));
+        Assert.True(File.Exists(legacy));
+    }
+
+    [Fact]
     public void VariantDeletionDoesNotTraverseLinkedParent()
     {
         using var paths = new AppPaths(root.FullName, isDevelopment: true, isDevSandbox: false);

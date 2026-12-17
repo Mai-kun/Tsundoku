@@ -84,11 +84,9 @@ public sealed class AppPaths : IDisposable
         return new MediaLease(_mediaWrites);
     }
 
-    internal IDisposable LockMedia()
-    {
-        _mediaWrites.Wait();
-        return new MediaLease(_mediaWrites);
-    }
+    // A reference check can become stale while a backup or upload owns the lease.
+    // Optional cleanup skips busy storage. Required operations still use LockMediaAsync.
+    internal IDisposable? TryLockMedia() => _mediaWrites.Wait(0) ? new MediaLease(_mediaWrites) : null;
 
     private sealed class MediaLease(SemaphoreSlim semaphore) : IDisposable
     {

@@ -357,7 +357,9 @@ public sealed class ImageStorageService(
             return;
         }
 
-        using var storage = appPaths.LockMedia();
+        using var storage = appPaths.TryLockMedia();
+        if (storage is null) return;
+
         var folder = StoragePathGuard.ResolveExisting(
             appPaths.MediaDirectory, Path.Combine(itemId.ToString(), subfolder, folderId));
         if (folder is not null && Directory.Exists(folder))
@@ -466,7 +468,9 @@ public sealed class ImageStorageService(
             return;
         }
 
-        using var storage = appPaths.LockMedia();
+        using var storage = appPaths.TryLockMedia();
+        if (storage is null) return;
+
         var legacy = localCoverUrl.StartsWith(CoversRoutePrefix, StringComparison.OrdinalIgnoreCase);
         var current = localCoverUrl.StartsWith(MediaAssetsRoutePrefix, StringComparison.OrdinalIgnoreCase);
 
@@ -500,7 +504,9 @@ public sealed class ImageStorageService(
     /// </summary>
     public void DeleteMediaFolder(Guid mediaId)
     {
-        using var storage = appPaths.LockMedia();
+        using var storage = appPaths.TryLockMedia();
+        if (storage is null) return;
+
         var folder = StoragePathGuard.ResolveExisting(appPaths.MediaDirectory, mediaId.ToString());
         if (folder is not null && Directory.Exists(folder))
         {

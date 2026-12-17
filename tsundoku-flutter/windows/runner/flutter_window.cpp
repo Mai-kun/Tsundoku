@@ -1,13 +1,18 @@
 #include "flutter_window.h"
 
 #include <optional>
+#include <utility>
 
 #include "flutter/generated_plugin_registrant.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
 
-FlutterWindow::~FlutterWindow() {}
+FlutterWindow::~FlutterWindow() {
+  // WM_QUIT can end the loop without WM_DESTROY. Release the view while
+  // dispatch can still reach this class's OnDestroy.
+  Destroy();
+}
 
 bool FlutterWindow::OnCreate() {
   if (!Win32Window::OnCreate()) {
@@ -18,17 +23,26 @@ bool FlutterWindow::OnCreate() {
 
   // The size here must match the window dimensions to avoid unnecessary surface
   // creation / destruction in the startup path.
-  flutter_controller_ = std::make_unique<flutter::FlutterViewController>(
+  auto controller = std::make_unique<flutter::FlutterViewController>(
       frame.right - frame.left, frame.bottom - frame.top, project_);
-  // Ensure that basic setup of the controller was successful.
-  if (!flutter_controller_->engine() || !flutter_controller_->view()) {
+  // A failed controller has no view and cannot dispatch window messages.
+  if (!controller->engine() || !controller->view() || !GetHandle()) {
     return false;
   }
+  flutter_controller_ = std::move(controller);
   RegisterPlugins(flutter_controller_->engine());
+  if (!flutter_controller_) {
+    return false;
+  }
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
+  if (!flutter_controller_) {
+    return false;
+  }
 
-  flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
+  flutter_controller_->engine()->SetNextFrameCallback([this]() {
+    if (flutter_controller_ && GetHandle()) {
+      Show();
+    }
   });
 
   // Flutter can complete the first frame before the "show window" callback is
@@ -40,9 +54,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
-  if (flutter_controller_) {
-    flutter_controller_ = nullptr;
-  }
+  flutter_controller_.reset();
 
   Win32Window::OnDestroy();
 }
@@ -61,10 +73,9 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     }
   }
 
-  switch (message) {
-    case WM_FONTCHANGE:
-      flutter_controller_->engine()->ReloadSystemFonts();
-      break;
+  // Broadcasts can arrive before OnCreate or during controller teardown.
+  if (message == WM_FONTCHANGE && flutter_controller_) {
+    flutter_controller_->engine()->ReloadSystemFonts();
   }
 
   return Win32Window::MessageHandler(hwnd, message, wparam, lparam);

@@ -5,18 +5,9 @@
 #include "flutter_window.h"
 #include "utils.h"
 
-int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
-                      _In_ wchar_t *command_line, _In_ int show_command) {
-  // Attach to console when present (e.g., 'flutter run') or create a
-  // new console when running with a debugger.
-  if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent()) {
-    CreateAndAttachConsole();
-  }
+namespace {
 
-  // Initialize COM, so that it is available for use in the library and/or
-  // plugins.
-  ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-
+int RunWindow() {
   flutter::DartProject project(L"data");
 
   std::vector<std::string> command_line_arguments =
@@ -33,11 +24,31 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   window.SetQuitOnClose(true);
 
   ::MSG msg;
-  while (::GetMessage(&msg, nullptr, 0, 0)) {
+  while (true) {
+    const int status = ::GetMessage(&msg, nullptr, 0, 0);
+    if (status <= 0) {
+      return status == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+    }
     ::TranslateMessage(&msg);
     ::DispatchMessage(&msg);
   }
+}
 
-  ::CoUninitialize();
-  return EXIT_SUCCESS;
+}  // namespace
+
+int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
+                      _In_ wchar_t *command_line, _In_ int show_command) {
+  // Attach to console when present (e.g., 'flutter run') or create a
+  // new console when running with a debugger.
+  if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent()) {
+    CreateAndAttachConsole();
+  }
+
+  // Keep COM available through controller and plugin destruction.
+  const HRESULT initialized = ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+  const int result = RunWindow();
+  if (SUCCEEDED(initialized)) {
+    ::CoUninitialize();
+  }
+  return result;
 }

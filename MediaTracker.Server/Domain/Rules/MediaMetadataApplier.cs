@@ -248,7 +248,8 @@ public static class MediaMetadataApplier
                     var wasActive = existing is not null && MatchesActiveCover(item.CoverUrl, existing);
                     if (existing is not null && existing.Id != MediaCoverCollection.LegacyCoverId)
                     {
-                        imageStorage.DeleteCoverVariant(item.Id, existing.Id);
+                        // Only stage the gallery change. The caller has yet to commit the row,
+                        // and the stored row or another title may still reference these files.
                         covers.Remove(existing);
                     }
 

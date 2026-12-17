@@ -4,6 +4,7 @@ using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.Media.MediaContract;
 using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
+using Microsoft.Data.Sqlite;
 using Xunit;
 
 namespace MediaTracker.Tests;
@@ -304,6 +305,7 @@ public class MediaMetadataApplierTests
     private sealed class StubImageStorage : MediaTracker.Server.Infrastructure.Storage.IImageStorageService
     {
         public List<string> SavedUrls = [];
+        public List<(Guid ItemId, string CoverId)> DeletedVariants = [];
 
         public Task<string?> SaveCoverAsync(string externalUrl, Guid itemId, CancellationToken ct = default, string folder = "cover")
         {
@@ -332,7 +334,7 @@ public class MediaMetadataApplierTests
                 source,
                 DateTime.UtcNow));
 
-        public void DeleteCoverVariant(Guid itemId, string coverId) { }
+        public void DeleteCoverVariant(Guid itemId, string coverId) => DeletedVariants.Add((itemId, coverId));
 
         public void DeleteCover(string? localCoverUrl) { }
 
@@ -429,6 +431,47 @@ public class MediaMetadataApplierTests
         manga.Score.Should().Be(9);
         manga.Status.Should().Be(MediaStatus.Completed);
         manga.ExternalRating.Should().Be(6.1);
+    }
+
+    [Fact]
+    public async Task ApplyOverwrite_FailedWritePreservesPersistedCoverVariant()
+    {
+        using var db = MediaFixtures.CreateDatabase("Data Source=:memory:");
+        var movie = new Movie { Title = "Old" };
+        var variant = new MediaCoverItemDto(
+            "abc1234567",
+            $"/media-assets/{movie.Id}/covers/abc1234567/thumb.webp",
+            $"/media-assets/{movie.Id}/covers/abc1234567/original.webp",
+            "TMDb", DateTime.UtcNow, "https://cdn/old.jpg");
+        movie.CoverUrl = variant.ThumbUrl;
+        movie.CoversJson = MediaCoverCollection.Serialize([variant]);
+        await db.InsertMediaItemAsync(movie);
+        await db.ExecuteFixtureSqlAsync("""
+            CREATE TRIGGER reject_refresh BEFORE UPDATE ON MediaItems
+            BEGIN SELECT RAISE(ABORT, 'fixture refresh failed'); END;
+            """);
+
+        var storage = new StubImageStorage();
+        var external = new ExternalMediaDto
+        {
+            ExternalId = "e",
+            Title = "New",
+            Type = "movie",
+            ExternalSource = "TMDb",
+            CoverUrl = "https://cdn/new.jpg",
+        };
+        await MediaMetadataApplier.ApplyOverwriteAsync(
+            movie, external, storage, CancellationToken.None, fillMissing: false, updateMainCover: false);
+
+        movie.CoverUrl.Should().Be($"/media-assets/{movie.Id}/cover/thumb.webp");
+        MediaCoverCollection.Parse(movie.CoversJson).Should().ContainSingle().Which.SourceUrl.Should().Be(external.CoverUrl);
+        var failure = await Assert.ThrowsAsync<SqliteException>(() => db.UpdateMediaItemAsync(movie));
+        failure.Message.Should().Contain("fixture refresh failed");
+
+        var stored = await db.LoadMediaItemAsync(movie.Id);
+        stored!.CoverUrl.Should().Be(variant.ThumbUrl);
+        MediaCoverCollection.Parse(stored.CoversJson).Should().ContainSingle().Which.Id.Should().Be(variant.Id);
+        storage.DeletedVariants.Should().BeEmpty();
     }
 
     [Fact]

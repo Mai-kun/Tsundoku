@@ -55,6 +55,7 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
   flutter_controller_.reset();
+  explicitly_hidden_ = false;
 
   Win32Window::OnDestroy();
 }
@@ -78,5 +79,25 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     flutter_controller_->engine()->ReloadSystemFonts();
   }
 
-  return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
+  const LRESULT result = Win32Window::MessageHandler(hwnd, message, wparam, lparam);
+  if (!flutter_controller_) {
+    return result;
+  }
+
+  // Flutter tracks the host and its child HWND separately. SW_HIDE can leave
+  // the child at full size, and a later resize can mark it visible again.
+  // Reconcile after DefWindowProc has dispatched any nested WM_SIZE.
+  const auto* position = message == WM_WINDOWPOSCHANGED
+                             ? reinterpret_cast<const WINDOWPOS*>(lparam)
+                             : nullptr;
+  if ((position && (position->flags & (SWP_HIDEWINDOW | SWP_SHOWWINDOW))) ||
+      (message == WM_SIZE && explicitly_hidden_)) {
+    explicitly_hidden_ = !IsWindowVisible(hwnd);
+    const bool visible = !explicitly_hidden_ && !IsIconic(hwnd);
+    auto* engine = flutter_controller_->engine();
+    const HWND child = flutter_controller_->view()->GetNativeWindow();
+    engine->ProcessExternalWindowMessage(hwnd, WM_SHOWWINDOW, visible, 0);
+    engine->ProcessExternalWindowMessage(child, WM_SHOWWINDOW, visible, 0);
+  }
+  return result;
 }

@@ -175,14 +175,6 @@ jobs:
           # Запуск сквозного смоук-теста (упавший тест красит билд и блокирует релиз)
           dart run scripts/smoke_test_artifact.dart dist/Tsundoku-Portable/Tsundoku
 
-      - name: Upload OpenAPI schema (release asset)
-        if: matrix.rid == 'linux-x64'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: tsundoku-openapi-schema
-          path: dist/Tsundoku-Portable/openapi.json
-          if-no-files-found: error
-
       # Git Bash on windows-latest has no zip; PowerShell's Compress-Archive is built in.
       - name: Zip Tsundoku (Windows)
         if: matrix.rid == 'win-x64'
@@ -194,6 +186,36 @@ jobs:
         run: |
           cd dist/Tsundoku-Portable
           zip -r ../../${{ matrix.zip }} .
+
+      - name: Record package checksums
+        shell: bash
+        env:
+          RID: ${{ matrix.rid }}
+        run: |
+          set -euo pipefail
+          case "$RID" in
+            win-x64) sha256sum --binary -- Tsundoku-Windows-x64.zip ;;
+            linux-x64)
+              sha256sum --binary -- Tsundoku-Linux-x64.zip
+              (cd dist && sha256sum --binary -- Tsundoku.AppImage)
+              (cd dist/Tsundoku-Portable && sha256sum --binary -- openapi.json)
+              ;;
+            *) exit 1 ;;
+          esac > build.sha256
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: checksums-${{ matrix.rid }}
+          path: build.sha256
+          if-no-files-found: error
+
+      - name: Upload OpenAPI schema (release asset)
+        if: matrix.rid == 'linux-x64'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: tsundoku-openapi-schema
+          path: dist/Tsundoku-Portable/openapi.json
+          if-no-files-found: error
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -238,6 +260,22 @@ jobs:
           pattern: tsundoku-*
           merge-multiple: true
           path: release-assets
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: checksums-*
+          merge-multiple: false
+          path: build-receipts
+
+      - name: Check downloaded package checksums
+        run: |
+          set -euo pipefail
+          cd release-assets
+          # Compare complete receipts without interpreting filenames from downloads.
+          sha256sum --binary -- Tsundoku-Windows-x64.zip |
+            cmp -- ../build-receipts/checksums-win-x64/build.sha256 -
+          sha256sum --binary -- Tsundoku-Linux-x64.zip Tsundoku.AppImage openapi.json |
+            cmp -- ../build-receipts/checksums-linux-x64/build.sha256 -
 
       - name: Verify release package contents before signing
         env:

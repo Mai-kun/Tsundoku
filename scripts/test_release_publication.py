@@ -19,6 +19,63 @@ SIGNATURES = [name + ".sig" for name in PACKAGES]
 RSA = "RSA -pkeyopt rsa_keygen_bits:3072"
 
 
+def workflow_script(name):
+    workflow = WORKFLOW.read_text(encoding="utf-8")
+    step = workflow.split(f"      - name: {name}\n", 1)[1].split("\n      - ", 1)[0]
+    return textwrap.dedent(step.split("        run: |\n", 1)[1])
+
+
+class TransferTests(unittest.TestCase):
+    def run_step(self, name, **env):
+        return subprocess.run(
+            [BASH, "-c", BASH_PATH + workflow_script(name)],
+            cwd=self.root, capture_output=True, text=True, env=dict(os.environ, **env),
+        )
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        assets = self.root / "release-assets"
+        assets.mkdir()
+        portable = self.root / "dist/Tsundoku-Portable"
+        portable.mkdir(parents=True)
+        self.files = []
+        for path in (self.root / PACKAGES[0], self.root / PACKAGES[1],
+                     self.root / "dist/Tsundoku.AppImage", portable / "openapi.json"):
+            path.write_bytes(path.name.encode() + b"\x00\r\n")
+            destination = assets / path.name
+            shutil.copyfile(path, destination)
+            self.files.append(destination)
+        self.receipts = []
+        for rid in ("linux-x64", "win-x64"):
+            result = self.run_step("Record package checksums", RID=rid)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            target = self.root / "build-receipts" / ("checksums-" + rid)
+            target.mkdir(parents=True)
+            self.receipts.append((self.root / "build.sha256").rename(target / "build.sha256"))
+
+    def test_exact_transfers_only(self):
+        # The Windows producer must match GNU sha256sum on the Linux release host.
+        windows = self.files[1]
+        digest = hashlib.sha256(windows.read_bytes()).hexdigest()
+        self.assertEqual(self.receipts[1].read_bytes(), f"{digest} *{windows.name}\n".encode())
+        step = "Check downloaded package checksums"
+        result = self.run_step(step)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for path in self.files + self.receipts:
+            with self.subTest(path=path):
+                original = path.read_bytes()
+                path.write_bytes(original + b"changed")
+                self.assertNotEqual(self.run_step(step).returncode, 0)
+                path.unlink()
+                self.assertNotEqual(self.run_step(step).returncode, 0)
+                path.write_bytes(original)
+        self.receipts[0].write_bytes(self.receipts[1].read_bytes())
+        self.assertNotEqual(self.run_step(step).returncode, 0)
+        self.assertNotEqual(self.run_step("Record package checksums", RID="other").returncode, 0)
+
+
 class PublicationTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -29,10 +86,7 @@ class PublicationTests(unittest.TestCase):
 
     def sign(self, algorithm):
         (self.root / "result").unlink(missing_ok=True)
-        step = WORKFLOW.read_text(encoding="utf-8").split(
-            "- name: Sign release packages when a release key is provisioned\n", 1)[1]
-        script = textwrap.dedent(step.split("run: |\n", 1)[1].split(
-            "\n      - name: Create release with all validated assets", 1)[0])
+        script = workflow_script("Sign release packages when a release key is provisioned")
         # Only disposable keys generated inside this test shell enter the signing step.
         setup = 'set -eu\n' + BASH_PATH
         if algorithm:
@@ -53,7 +107,10 @@ class PublicationTests(unittest.TestCase):
     def test_asset_validation_precedes_signing(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         validation = workflow.index('run: python3 scripts/validate_release_assets.py release-assets "$VERSION"')
-        self.assertLess(workflow.index("path: release-assets"), validation)
+        transfer = workflow.index("- name: Check downloaded package checksums")
+        self.assertLess(workflow.index("path: release-assets"), transfer)
+        self.assertLess(workflow.index("path: build-receipts"), transfer)
+        self.assertLess(transfer, validation)
         self.assertLess(validation, workflow.index("SIGNING_KEY:"))
 
     def test_incompatible_keys_are_rejected(self):
@@ -87,9 +144,7 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(self.outputs()["signed"], "false")
 
     def publish(self, signed, *, existing="", failure=0):
-        step = WORKFLOW.read_text(encoding="utf-8").split(
-            "- name: Create release with all validated assets\n", 1)[1]
-        script = textwrap.dedent(step.split("run: |\n", 1)[1])
+        script = workflow_script("Create release with all validated assets")
         result = subprocess.run(
             [BASH, "-c", BASH_PATH + 'git() { echo "$EXISTING"; }\n'
              'gh() { printf "%s\\n" "$@" > arguments; return "$FAILURE"; }\n' + script],

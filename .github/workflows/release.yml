@@ -254,14 +254,26 @@ jobs:
           fi
           umask 077
           key="$(mktemp)"
-          trap 'rm -f -- "$key"' EXIT
+          trap 'rm -f -- "$key" "$key.pub" "$key.message"' EXIT
           printf '%s\n' "$SIGNING_KEY" > "$key"
+          unset SIGNING_KEY
+          # Match ReleaseSignature.ReadTrustedKey and Verify before marking a build signed.
+          openssl rsa -in "$key" -passin pass: -pubout -out "$key.pub"
+          bits="$(openssl pkey -pubin -in "$key.pub" -text -noout |
+            sed -nE 's/^Public-Key: \(([0-9]+) bit\)[[:space:]]*$/\1/p')"
+          if [[ ! "$bits" =~ ^[0-9]+$ || "$bits" -lt 3072 ]]; then
+            echo "::error::Release signing requires an RSA key of at least 3072 bits."
+            exit 1
+          fi
           repository="${GITHUB_REPOSITORY,,}"
           for asset in Tsundoku-Windows-x64.zip Tsundoku-Linux-x64.zip Tsundoku.AppImage; do
             digest="$(sha256sum -- "$asset" | cut -d ' ' -f1)"
             printf 'tsundoku-release-v1\n%s\n%s\n%s\n%s\n' \
-              "$repository" "$RELEASE_TAG" "$asset" "$digest" |
-              openssl dgst -sha256 -sign "$key" -out "$asset.sig"
+              "$repository" "$RELEASE_TAG" "$asset" "$digest" > "$key.message"
+            openssl dgst -sha256 -sign "$key" -sigopt rsa_padding_mode:pkcs1 \
+              -out "$asset.sig" "$key.message"
+            openssl dgst -sha256 -verify "$key.pub" -sigopt rsa_padding_mode:pkcs1 \
+              -signature "$asset.sig" "$key.message"
           done
           echo "signed=true" >> "$GITHUB_OUTPUT"
 

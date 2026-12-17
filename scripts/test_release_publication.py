@@ -16,6 +16,7 @@ BASH = (Path(shutil.which("git")).parents[1] / "bin/bash.exe"
 BASH_PATH = 'export PATH="/mingw64/bin:/usr/bin:$PATH"\n' if os.name == "nt" else ""
 PACKAGES = ["Tsundoku-Linux-x64.zip", "Tsundoku-Windows-x64.zip", "Tsundoku.AppImage"]
 SIGNATURES = [name + ".sig" for name in PACKAGES]
+RSA = "RSA -pkeyopt rsa_keygen_bits:3072"
 
 
 class PublicationTests(unittest.TestCase):
@@ -27,6 +28,7 @@ class PublicationTests(unittest.TestCase):
             (self.root / name).write_bytes(b"fixture")
 
     def sign(self, algorithm):
+        (self.root / "result").unlink(missing_ok=True)
         step = WORKFLOW.read_text(encoding="utf-8").split(
             "- name: Sign release packages when a release key is provisioned\n", 1)[1]
         script = textwrap.dedent(step.split("run: |\n", 1)[1].split(
@@ -45,6 +47,15 @@ class PublicationTests(unittest.TestCase):
             self.assertTrue((self.root / "fixture.pub").is_file(), result.stderr)
         return result
 
+    def outputs(self):
+        return dict(line.split("=", 1) for line in (self.root / "result").read_text().splitlines())
+
+    def test_asset_validation_precedes_signing(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        validation = workflow.index('run: python3 scripts/validate_release_assets.py release-assets "$VERSION"')
+        self.assertLess(workflow.index("path: release-assets"), validation)
+        self.assertLess(validation, workflow.index("SIGNING_KEY:"))
+
     def test_incompatible_keys_are_rejected(self):
         for algorithm in (
             "RSA -pkeyopt rsa_keygen_bits:2048",
@@ -58,9 +69,9 @@ class PublicationTests(unittest.TestCase):
                 self.assertFalse((self.root / "result").exists())
 
     def test_signing_covers_every_package(self):
-        result = self.sign("RSA -pkeyopt rsa_keygen_bits:3072")
+        result = self.sign(RSA)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual((self.root / "result").read_text(), "signed=true\n")
+        self.assertEqual(self.outputs()["signed"], "true")
         for name in PACKAGES:
             digest = hashlib.sha256((self.root / name).read_bytes()).hexdigest()
             message = f"tsundoku-release-v1\nexample/tsundoku\nv1.2.3\n{name}\n{digest}\n"
@@ -73,42 +84,62 @@ class PublicationTests(unittest.TestCase):
     def test_missing_key_still_reports_unsigned(self):
         result = self.sign("")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual((self.root / "result").read_text(), "signed=false\n")
+        self.assertEqual(self.outputs()["signed"], "false")
 
     def publish(self, signed, *, existing="", failure=0):
         step = WORKFLOW.read_text(encoding="utf-8").split(
             "- name: Create release with all validated assets\n", 1)[1]
         script = textwrap.dedent(step.split("run: |\n", 1)[1])
         result = subprocess.run(
-            [BASH, "-c", 'git() { echo "$EXISTING"; }\n'
+            [BASH, "-c", BASH_PATH + 'git() { echo "$EXISTING"; }\n'
              'gh() { printf "%s\\n" "$@" > arguments; return "$FAILURE"; }\n' + script],
             cwd=self.root, capture_output=True, text=True,
             env=dict(os.environ, SIGNED=signed, EXISTING=existing, FAILURE=str(failure),
+                     EXPECTED_CHECKSUM=self.outputs().get("checksum", ""),
                      RELEASE_TAG="v1.2.3", GITHUB_SHA="abc123", RUNNER_TEMP="."),
         )
         args = self.root / "arguments"
         if args.exists():
             self.assertEqual(result.returncode, failure, result.stderr)
-            return args.read_text().splitlines()
+            arguments = args.read_text().splitlines()
+            args.unlink()
+            return arguments
         self.assertNotEqual(result.returncode, 0)
         return []
 
     def test_only_complete_asset_sets_are_submitted(self):
         for signed, signatures in [("true", SIGNATURES), ("false", [])]:
             with self.subTest(signed=signed):
+                result = self.sign(RSA if signatures else "")
+                self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(self.publish(signed), [
                     "release", "create", "v1.2.3", "--target", "abc123",
                     "--title", "Tsundoku v1.2.3", "--notes-file", "./tsundoku-release-notes.md",
                     *PACKAGES, *signatures, "openapi.json",
                 ])
 
+    def test_asset_changes_after_signing_never_reach_github(self):
+        for signed, signatures in [("true", SIGNATURES), ("false", [])]:
+            result = self.sign(RSA if signatures else "")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for name in PACKAGES + signatures + ["openapi.json"]:
+                with self.subTest(signed=signed, asset=name):
+                    path = self.root / name
+                    original = path.read_bytes()
+                    path.write_bytes(b"modified")
+                    self.assertFalse(self.publish(signed))
+                    path.write_bytes(original)
+
     def test_incomplete_or_existing_release_never_reaches_github(self):
+        self.assertEqual(self.sign(RSA).returncode, 0)
         self.assertFalse(self.publish("true", existing="v1.2.3"))
         self.assertFalse(self.publish(""))
         (self.root / SIGNATURES[0]).unlink()
         self.assertFalse(self.publish("true"))
+        self.assertEqual(self.sign("").returncode, 0)
         (self.root / "openapi.json").write_bytes(b"")
         self.assertFalse(self.publish("false"))
 
     def test_failed_upload_fails_the_job(self):
+        self.assertEqual(self.sign(RSA).returncode, 0)
         self.assertTrue(self.publish("true", failure=17))

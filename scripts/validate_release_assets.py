@@ -57,6 +57,20 @@ def check_appimage(path):
         raise ValueError("Missing or truncated AppImage filesystem")
 
 
+def unsafe_path(name, parts):
+    # BackupArchive.ValidateName counts UTF-16 code units on both desktop platforms.
+    if len(name.encode("utf-16-le")) > 2 * 1024 or re.search(r'[\x00-\x1f\x7f-\x9f\\:*?"<>|]', name):
+        return True
+    for part in parts:
+        if not part or len(part.encode("utf-16-le")) > 2 * 255 or part.endswith((".", " ")):
+            return True
+        stem = part.partition(".")[0].upper()
+        if stem in {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"} or re.fullmatch(
+                r"(?:COM|LPT)[0-9¹²³]", stem):
+            return True
+    return False
+
+
 def check_entries(archive):
     # Keep within UpdatePayloadApplier extraction limits and reject profile data.
     entries = archive.infolist()
@@ -69,8 +83,8 @@ def check_entries(archive):
         kind = stat.S_IFMT(item.external_attr >> 16)
         if (kind not in (0, stat.S_IFDIR if item.is_dir() else stat.S_IFREG)
                 or item.external_attr & stat.FILE_ATTRIBUTE_REPARSE_POINT
-                or name.casefold() in seen or "\0" in name or "\\" in name or ":" in name
-                or any(not part or part.endswith((".", " ")) for part in parts)):
+                or (item.is_dir() and item.file_size != 0)
+                or name.casefold() in seen or unsafe_path(name, parts)):
             raise ValueError(f"Duplicate or unsafe entry: {name!r}")
         seen.add(name.casefold())
         leaf = parts[-1].casefold()

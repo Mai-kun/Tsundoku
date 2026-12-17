@@ -94,6 +94,15 @@ class ReleaseAssetTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     validate(self.root, "1.2.3")
 
+    def test_rejects_paths_and_directory_payloads_incompatible_with_installer(self):
+        for suffix in ("CON.png", "aUx.txt", "conout$/item", "COM0", "lpt².bin", "a?b", "a\x85b",
+                       "x" * 256, "\U0001f600" * 128, ("x" * 250 + "/") * 4 + "x", "directory/"):
+            with self.subTest(suffix=suffix):
+                name = "ui/data/flutter_assets/" + suffix
+                self.package("Windows", {**self.windows, name: b"bad"})
+                with self.assertRaisesRegex(ValueError, "unsafe entry"):
+                    validate(self.root, "1.2.3")
+
     def test_missing_execute_permission_and_links(self):
         for mode in (0o644, 0o120777):
             self.package("Linux", self.linux, mode=mode)

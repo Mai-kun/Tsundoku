@@ -3238,7 +3238,7 @@ public static class RefactorSelfCheck
 
     // The per-type GetMethod probes below still need reflection metadata. NativeAOT trims it even
     // for rooted types (virtual dispatch needs none), so the structural probe only runs on JIT.
-#pragma warning disable IL2026, IL2075
+#pragma warning disable IL2075
     private static void CheckProviderConnectionTestIsNotShadowed(List<string> failures)
     {
         if (!System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported)
@@ -3270,6 +3270,7 @@ public static class RefactorSelfCheck
             }
         }
     }
+#pragma warning restore IL2075
 
     /// <summary>MangaDex's vocabulary has to land on the same relation types the tab groups on.</summary>
     private static void CheckMangaDexRelationTypes(List<string> failures)

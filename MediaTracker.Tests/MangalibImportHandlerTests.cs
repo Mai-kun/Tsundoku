@@ -60,11 +60,52 @@ public class MangalibImportHandlerTests : IDisposable
     [Fact]
     public void ExtractSocialLibUserId_RejectsZeroAndNegativeValues()
     {
-        ImportMediaHandler.ExtractSocialLibUserId("0").Should().BeNull();
-        ImportMediaHandler.ExtractSocialLibUserId("https://mangalib.me/ru/users/0").Should().BeNull();
-        ImportMediaHandler.ExtractSocialLibUserId("").Should().BeNull();
-        ImportMediaHandler.ExtractSocialLibUserId("123456").Should().Be("123456");
-        ImportMediaHandler.ExtractSocialLibUserId("https://mangalib.me/ru/users/654321").Should().Be("654321");
+        SocialLibAcquisition.ExtractSocialLibUserId("0").Should().BeNull();
+        SocialLibAcquisition.ExtractSocialLibUserId("https://mangalib.me/ru/users/0").Should().BeNull();
+        SocialLibAcquisition.ExtractSocialLibUserId("").Should().BeNull();
+        SocialLibAcquisition.ExtractSocialLibUserId("123456").Should().Be("123456");
+        SocialLibAcquisition.ExtractSocialLibUserId("https://mangalib.me/ru/users/654321").Should().Be("654321");
+    }
+
+    [Fact]
+    public async Task AcquisitionUsesSelectedFolderAndRequestScopedAuthorization()
+    {
+        var requests = new List<(string? Authorization, string Query)>();
+        using var client = new HttpClient(new StubMessageHandler(req =>
+        {
+            var url = req.RequestUri!;
+            requests.Add((req.Headers.Authorization?.ToString(), url.Query));
+            var body = url.AbsolutePath.Contains("/bookmarks/folder/")
+                ? """{"data":[{"id":1,"name":"Reading","count":1},{"id":4,"name":"Completed","count":1}]}"""
+                : """{"data":[{"rus_name":"Sample","slug_url":"sample","site_id":1,"status":1}],"meta":{"next_page_url":null}}""";
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) };
+        }));
+
+        var request = new MangaLibProfileRequest(ProfileUrlOrId: "123", SiteIds: [1]);
+        var result = await SocialLibAcquisition.FetchAsync(
+            client, request, ["Reading"], "Bearer test-only", null, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value!.Should().ContainSingle().Which.SourceListName.Should().Be("Reading");
+        requests.Should().HaveCount(2);
+        requests.Should().OnlyContain(r => r.Authorization == "Bearer test-only");
+        requests[1].Query.Should().Contain("status=1");
+        client.DefaultRequestHeaders.Authorization.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task AcquisitionPropagatesCancellationDuringFolderDiscovery()
+    {
+        using var cancellation = new CancellationTokenSource();
+        using var client = new HttpClient(new StubMessageHandler(_ =>
+        {
+            cancellation.Cancel();
+            throw new OperationCanceledException(cancellation.Token);
+        }));
+
+        var request = new MangaLibProfileRequest(ProfileUrlOrId: "123", SiteIds: [1]);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            SocialLibAcquisition.FetchAsync(client, request, null, null, null, cancellation.Token));
     }
 
     [Fact]

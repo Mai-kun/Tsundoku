@@ -1,5 +1,31 @@
 # Tsundoku engineering baseline | Phase 0
 
+## Phase 6 maintenance and reliability
+
+17 December 2026. Base `634f1389`, verified integration `4edc7d8b`. [Replay guide](TESTS_AND_AUDIT_GUIDE.md#maintenance-verification) and external evidence at `H:/Projects/tsu-m634-01`.
+
+- Eight failing cases showed that individual image deletion could lose files on rollback, remove shared assets or follow a linked parent. Two further reproductions showed cleanup waiting behind a backup lease and metadata staging unlinking a variant still named by a rolled-back row. [File ownership](SQLITE_PERSISTENCE.md#deletion-and-files) now separates required writes and optional cleanup. The focused set passed 90 tests. A late new reference can still race an unlink.
+- [Import and jobs](JOBS_AND_IMPORT.md) separate SocialLib acquisition from persistence and bind typed dependencies for batch matching. Worker scope ownership and admission remain unchanged. Flutter accepts a legacy string `error` when `detail` and `title` are absent. Existing validation priority and server responses remain intact.
+- A native test reproduced unsafe `WM_FONTCHANGE` before controller creation. The runner guards dispatch and destroys the controller before COM shutdown. Managed Windows shutdown requests a flush before the bounded child fallback. Tray exit no longer forces server exit after 150 ms. A blocked client can still miss a final write. The original Windows system dialog remains unexplained.
+- The [release workflow](PRODUCTION_READINESS.md#trust-and-deployment) accepted RSA-2048 and EC keys incompatible with the updater. Six local tests now cover key compatibility, package signatures and publication checks. No production trust anchor or hosted enforcement was tested.
+
+Windows Release on a private desktop, three 10k runs per series. The Flutter tree built at `8ef801f1` matches the integrated tree. Counts include aborted requests. Historical numbers are from [Phase 5.5](STABILITY.md).
+
+| Window and workload | 5.5 pages, median [range] | Maintenance pages, median [range] |
+|---|---|---|
+| Direct hide, completion | 62 [60–62] | 36 [36–36] |
+| Direct hide, cancellation | 51 [51–52] | 37 [37–37] |
+| Minimize, completion | 36 [36–36] | 36 [36–36] |
+| Minimize, cancellation | 37 [37–37] | 37 [37–37] |
+
+The runner reconciles visibility of the host and embedded view. Each trial restored both states, received job events and stopped both processes via the API with exit 0. A separate tray attempt could not create the notification icon on the isolated desktop. Physical interaction remains unverified.
+
+Windows and WSL2 Linux x64 NativeAOT each matched 89 HTTP expectations, including four trigger-induced 500 responses. Each passed eight SQLite integrity and foreign-key checks and two shutdowns. Serilog IL2104 and FluentValidation IL3053 remain visible. The JIT reflection suppression is local to one method.
+
+**Integrated gate passed 20/20.** Backend 1,038 passed, two Linux-only skips. Flutter analysis clean. Raw Flutter exit 1 comprised 1,536 passes, one skip and the three existing exceptions `media_detail_view`, `09_settings_import`, `10_media_detail_view`. All 12 comparison images matched Phase 6.1. Keep exceptions pending visual approval. Twelve architecture guards and 56 Python tests passed. Separate NuGet and Pub advisory checks and secret heuristics passed. No dependency change.
+
+Retain the deterministic gate for routine changes. Use targeted Release qualification for affected paths. Keep hosted signing and recovery, Docker runtime, Android devices, native Linux graphics and the Windows tray on the release checklist. Defer xUnit migration until discovery, platform skips and coverage can be compared. Retain the Android plugin compatibility bridges and legacy installer fallbacks.
+
 ## Phase 6.1 data integrity and cache consistency
 
 On `2e4034b8`, aborting a single parent deletion left the TV parent without its season, event, list membership, cover or attachment. Category reset already rolled back as a unit. Both paths could remove shared files and leave non-FK franchise references. Commit `a53579cb` makes the database deletion atomic, retires affected pending proposals and clears stale preferred members. Files are checked after commit. See [SQLite ownership](SQLITE_PERSISTENCE.md#deletion-and-files) for remaining filesystem races.

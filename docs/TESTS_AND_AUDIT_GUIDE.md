@@ -2,6 +2,16 @@
 
 The checked-in [engineering baseline and closure](AUDIT_REPORT.md) records an actual audit. Generated per-run evidence is written to `reports/`, outside version control.
 
+## Maintenance verification
+
+Follow [centralized verification](../AGENTS.md#verify-and-integrate). Only the lead submits builds, restores, compiling tests, heavy checks and the integrated gate. Run lightweight checks and ordinary probes on prebuilt artifacts directly. Keep each run registered and retain logs externally. The local maintenance scripts and command inventory are in `H:/Projects/tsu-m634-01/i`. Register fresh roots and update every path guard before replay.
+
+- Run `MediaAssetDeletionTests`, `MediaDeletionIntegrityTests`, `MediaMetadataApplierTests` and backup tests. Abort UPDATE on a disposable title. Verify the persisted references and both renditions, then retry. Exercise a second WAL writer, shared URLs, linked parents, malformed gallery JSON and a held backup lease. On Windows the link fixture requires symbolic link creation rights.
+- Include `BatchImportScopeTests`, `MangalibImportHandlerTests`, job lifecycle and stream tests. Verify scope disposal on failed activation, cancellation and authorization with fake HTTP. On both published servers use `probe.py` to check validation, legacy errors, uploads, rollback, import visibility, deletion, restart and integrity.
+- From the Flutter project run the API, Windows close and progressive library tests. After `flutter build windows --release --no-pub`, explicitly build `cmake --build build/windows/x64 --config Release --target runner_lifecycle_test`. Run `build/windows/x64/runner/tests/Release/runner_lifecycle_test.exe` with `windows/flutter/ephemeral` on the process DLL path. It checks font notifications before and during teardown and stays outside the release bundle.
+- Use an isolated Windows desktop and the deterministic 10k seed. Check direct hide and minimize separately, complete and cancel offline work with SSE consumers, restore and stop via the API. Check both exit codes. A desktop without a working notification area cannot verify the tray exit action.
+- Run `python -B -m unittest -v scripts.test_release_publication` with Git Bash and OpenSSL on Windows. The test generates temporary keys and substitutes the publisher locally. Run the separate `scripts/security_audit.dart` for current advisory data. Neither live providers nor production credentials are required.
+
 ## Phase 6.1 data integrity
 
 Use the registered integration checkout and fresh disposable libraries. Run the following focused tests through BuildMgr on Windows. The ordinary gate already includes them.
@@ -48,7 +58,7 @@ See [Flutter rendering and artwork](FLUTTER_RENDERING.md). The external evidence
 
 ## Phase 5.2 replay
 
-Start with the [revision and fixture matrix](PAGINATION_MEMORY_STARTUP.md). The reference evidence is external at `H:/Projects/tsu52-f581-01`. Use a fresh registered root, allowlist and output tags. Keep the original evidence read-only. Register each fixture and profile before creation. On Windows run each build, test and measurement separately through `C:/Users/Admin/AppData/Local/BuildMgr/buildmgr.exe run --agent codex` from its project directory. Keep setup separate. Serialize the WSL jobs in the same queue.
+Start with the [revision and fixture matrix](PAGINATION_MEMORY_STARTUP.md). The reference evidence is external at `H:/Projects/tsu52-f581-01`. Use a fresh registered root, allowlist and output tags. Keep the original evidence read-only. Register each fixture and profile before creation. Use the [current centralized execution policy](../AGENTS.md#verify-and-integrate) for builds, tests and measurements. Keep setup separate. Serialize the WSL jobs in the same queue.
 
 1. Export the recorded revisions with `archive52.py`. Publish Release win-x64 and linux-x64 servers to distinct locations. Build Windows Flutter Release with the enforced lockfile. Use `bootstrap.py` and `seed.py` against the isolated blank 5.1 server. Verify copied hashes, counts and foreign keys before measuring. Use `stage.py` for the Linux copies.
 2. Run `equivalence.py` for base then final and `race.py` on those separate 1k copies after capturing the oracle. Compare the full payloads, ordering and total headers. Check that concurrent reads match a complete version and reads after a write return fresh data.

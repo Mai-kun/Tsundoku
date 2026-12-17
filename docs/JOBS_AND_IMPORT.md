@@ -2,7 +2,7 @@
 
 ## Job ownership
 
-`JobManager` owns admission, state transitions, cancellation and subscriptions. A hosted worker consumes each lane. The worker creates a scope only for a job it has claimed. Neither queue nor progress survives process replacement.
+`JobManager` owns admission, state transitions, cancellation and subscriptions. A hosted worker consumes each lane. The worker creates a scope only for a job it has claimed and awaits disposal before settlement. After the empty-batch check, `BatchImportEnrichmentJob.RunAsync` supplies typed metadata dependencies to the matching routines. Conditional provider, priority and logging services are resolved on demand within that scope. Other queued callbacks retain their scoped provider. Neither queue nor progress survives process replacement.
 
 ```mermaid
 stateDiagram-v2
@@ -63,11 +63,11 @@ flowchart TD
 
 | Stage | Owner and dependencies | Consistency boundary |
 |---|---|---|
-| Acquisition | `ImportInput` for files and inline data, provider clients in `ImportMediaHandler` for remote data | Provider-specific credentials and parsing remain at the provider boundary. |
+| Acquisition | `ImportInput` handles files and inline data. `SocialLibAcquisition` fetches and parses remote profiles for preview and direct import. | `ImportMediaHandler` owns the bounded client lifetime, credential lookup, optional dump and persistence. |
 | Preview | `ImportMediaHandler` and `LibraryDuplicateDetector` | Preview IDs belong to one response. Preview reads the library and returns the selection model without committing media. |
 | Reconciliation | Import handler and existing match rules | Rebuild the index from the current library. Preserve provider identity, exact and probable match rules, skipped items and selected custom folders. Keep costly matching outside the writer transaction. If an explicitly selected merge target has disappeared, refresh the preview. Never redirect that explicit selection to a heuristic match. |
 | Persistence | `AppDbContext` and `AppSettingStore` using one connection | Compare SQLite `data_version` before matching and under the writer lock. Retry reconciliation once on a concurrent commit. Write parents, seasons, merged fields, list membership and any Steam identifier together. |
-| Enrichment | `BatchImportEnrichmentJob` and the normal lane | Only schedule after commit. On rejection or cancellation release affected syncing flags without rewriting unrelated media fields. The worker can fail without invalidating the earlier commit. The in-memory claim check and conditional SQL update are separate operations. Startup recovery can reconcile remaining syncing flags if cleanup fails. |
+| Enrichment | `BatchImportEnrichmentJob` and the normal lane | Only schedule after commit. On rejection or cancellation release affected syncing flags without rewriting unrelated media fields. The worker can fail without invalidating the earlier commit. Recovery takes the SQLite writer before sampling ownership, then conditionally updates syncing rows outside the manager lock. Startup recovery can reconcile remaining syncing flags if cleanup fails. |
 | Diagnostic copy | `SocialLibDumps` after successful preview or direct import | Its availability never decides whether media are committed. |
 
 ### Matching and completion

@@ -15,6 +15,7 @@ using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.ExternalApis.Offline;
 using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Infrastructure.Storage;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 
 namespace MediaTracker.Server.Features.Jobs;
@@ -32,6 +33,16 @@ public static class BatchImportEnrichmentJob
 
     /// <summary>Per-provider timeout during batch fallback search so one slow/blocked source never stalls 200+ titles.</summary>
     private static readonly TimeSpan FallbackProviderTimeout = TimeSpan.FromSeconds(4);
+
+    // Only the batch entry point receives the worker's scope. Keep conditional
+    // lookups lazy so an offline title never activates a remote provider.
+    private sealed record BatchMetadata(
+        MetadataAggregatorService Aggregator,
+        IImageStorageService Images,
+        RateLimitTracker? RateLimiter,
+        Func<IMetadataProviderResolver> Providers,
+        Func<ISourcePriorityService> Priorities,
+        Func<ILogger> Logger);
 
     public static async Task RunAsync(
         IServiceProvider services,
@@ -60,9 +71,14 @@ public static class BatchImportEnrichmentJob
         }
 
         var db = services.GetRequiredService<AppDbContext>();
-        var aggregator = services.GetRequiredService<MetadataAggregatorService>();
-        var imageStorage = services.GetRequiredService<IImageStorageService>();
-        var rateLimiter = services.GetService<RateLimitTracker>();
+        var metadata = new BatchMetadata(
+            services.GetRequiredService<MetadataAggregatorService>(),
+            services.GetRequiredService<IImageStorageService>(),
+            services.GetService<RateLimitTracker>(),
+            () => services.GetRequiredService<IMetadataProviderResolver>(),
+            () => services.GetRequiredService<ISourcePriorityService>(),
+            () => services.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(BatchImportEnrichmentJob)));
+        var rateLimiter = metadata.RateLimiter;
 
         int processed = 0, autoCount = 0, reviewCount = 0;
 
@@ -124,11 +140,11 @@ public static class BatchImportEnrichmentJob
                         try
                         {
                             verdict = isMerged
-                                ? await EnrichMergedAsync(services, db, aggregator, imageStorage, rateLimiter, item, ct)
-                                : await EnrichOneAsync(services, db, aggregator, imageStorage, rateLimiter, libraryIndex, item, skipCollisionCheck, offline, ct);
+                                ? await EnrichMergedAsync(db, metadata, item, ct)
+                                : await EnrichOneAsync(db, metadata, libraryIndex, item, skipCollisionCheck, offline, ct);
                             break;
                         }
-                        catch (Exception ex) when (Is429Error(ex, services))
+                        catch (Exception ex) when (Is429Error(ex, rateLimiter))
                         {
                             var constrained = rateLimiter?.GetConstrainedProviders(RateLimitTracker.DefaultSafetyReserve);
                             if (constrained is { Count: > 0 })
@@ -172,8 +188,7 @@ public static class BatchImportEnrichmentJob
                 {
                     // One broken title must not sink the batch: mark it and keep draining.
                     MediaSyncRecovery.Release(services, [item.Id], ct, SyncStatus.Failed);
-                    services.GetRequiredService<ILoggerFactory>()
-                        .CreateLogger("BatchImportEnrichmentJob")
+                    metadata.Logger()
                         .LogWarning(error, "[BatchImportEnrichment] '{Title}' failed: {Message}", item.Title, error.Message);
                 }
             }
@@ -204,7 +219,7 @@ public static class BatchImportEnrichmentJob
             finally
             {
                 // A cancellation during suggestion matching cannot undo committed writes.
-                EvictStatsCaches(services);
+                EvictStatsCaches(services.GetService<IMemoryCache>());
                 MediaListCache.Invalidate();
             }
         }
@@ -254,16 +269,13 @@ public static class BatchImportEnrichmentJob
     /// missing Staff/Cast/Genres/Ratings) without overwriting user fields or custom metadata.
     /// </summary>
     private static async Task<MatchVerdictKind> EnrichMergedAsync(
-        IServiceProvider services,
         AppDbContext db,
-        MetadataAggregatorService aggregator,
-        IImageStorageService imageStorage,
-        RateLimitTracker? rateLimiter,
+        BatchMetadata metadata,
         MediaItem item,
         CancellationToken ct)
     {
         var type = AggregatorTypes.Resolve(item);
-        var resolver = services.GetRequiredService<IMetadataProviderResolver>();
+        var resolver = metadata.Providers();
         var linkedSources = LinkedSourceCatalog.GetFor(item);
         var missingPeopleOrMeta = string.IsNullOrWhiteSpace(item.StaffJson)
             || string.IsNullOrWhiteSpace(item.CastJson)
@@ -294,16 +306,16 @@ public static class BatchImportEnrichmentJob
             try
             {
                 var normKey = MediaMerger.NormalizeSourceKey(linked.Source);
-                if (rateLimiter is not null)
+                if (metadata.RateLimiter is not null)
                 {
-                    await rateLimiter.WaitForReserveAsync(normKey, ct);
+                    await metadata.RateLimiter.WaitForReserveAsync(normKey, ct);
                 }
 
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 cts.CancelAfter(TimeSpan.FromSeconds(15));
                 var details = await ExternalApiRetry.RunAsync(
                     token => provider.GetDetailsAsync(linked.ExternalId, item.Title, token),
-                    rateLimiter,
+                    metadata.RateLimiter,
                     linked.Source,
                     cts.Token);
 
@@ -324,21 +336,20 @@ public static class BatchImportEnrichmentJob
             {
                 throw;
             }
-            catch (Exception ex) when (Is429Error(ex, services))
+            catch (Exception ex) when (Is429Error(ex, metadata.RateLimiter))
             {
                 throw;
             }
             catch (Exception ex)
             {
-                services.GetRequiredService<ILoggerFactory>()
-                    .CreateLogger("BatchImportEnrichmentJob")
+                metadata.Logger()
                     .LogDebug(ex, "[BatchImportEnrichment] Merged source '{Source}' fetch failed for '{Title}': {Message}",
                         linked.Source, item.Title, ex.Message);
             }
         }
 
         // Fill any remaining gaps (ratings, staff, cast, genres) across unlinked priority sources.
-        var enriched = await aggregator.EnrichItemAsync(
+        var enriched = await metadata.Aggregator.EnrichItemAsync(
             item,
             null,
             ct,
@@ -346,7 +357,7 @@ public static class BatchImportEnrichmentJob
             respectSafetyReserve: true,
             skipAlreadyLinkedSources: true);
 
-        await EnsureLocalCoverAsync(item, enriched?.CoverUrl, imageStorage, ct);
+        await EnsureLocalCoverAsync(item, enriched?.CoverUrl, metadata.Images, ct);
 
         if (item is TvShow show)
         {
@@ -378,11 +389,8 @@ public static class BatchImportEnrichmentJob
     }
 
     private static async Task<MatchVerdictKind> EnrichOneAsync(
-        IServiceProvider services,
         AppDbContext db,
-        MetadataAggregatorService aggregator,
-        IImageStorageService imageStorage,
-        RateLimitTracker? rateLimiter,
+        BatchMetadata metadata,
         LibraryDuplicateIndex libraryIndex,
         MediaItem item,
         bool skipCollisionCheck,
@@ -405,14 +413,14 @@ public static class BatchImportEnrichmentJob
         var directSource = primary?.Source ?? item.ExternalSource;
         if (offline is null && !string.IsNullOrWhiteSpace(directSource))
         {
-            var directProvider = services.GetRequiredService<IMetadataProviderResolver>().Resolve(type, directSource);
+            var directProvider = metadata.Providers().Resolve(type, directSource);
             if (directProvider is not null)
             {
                 try
                 {
-                    if (rateLimiter is not null)
+                    if (metadata.RateLimiter is not null)
                     {
-                        await rateLimiter.WaitForReserveAsync(directSource, ct);
+                        await metadata.RateLimiter.WaitForReserveAsync(directSource, ct);
                     }
 
                     using var directCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -423,10 +431,10 @@ public static class BatchImportEnrichmentJob
                         directCts.Token);
 
                     if (directDetails is not null
-                        && await PendingMatchApplier.ApplyAsync(db, item, directDetails, imageStorage, ct, _ => { }))
+                        && await PendingMatchApplier.ApplyAsync(db, item, directDetails, metadata.Images, ct, _ => { }))
                     {
                         // Phase 2: cross-provider enrichment using the newly populated titles, author, and year.
-                        var enriched = await aggregator.EnrichItemAsync(
+                        var enriched = await metadata.Aggregator.EnrichItemAsync(
                             item,
                             directDetails,
                             ct,
@@ -434,7 +442,7 @@ public static class BatchImportEnrichmentJob
                             respectSafetyReserve: true,
                             skipAlreadyLinkedSources: true);
 
-                        await EnsureLocalCoverAsync(item, enriched?.CoverUrl, imageStorage, ct);
+                        await EnsureLocalCoverAsync(item, enriched?.CoverUrl, metadata.Images, ct);
 
                         if (!skipCollisionCheck && await MarkCollisionIfDetectedAsync(db, item, libraryIndex, ct))
                         {
@@ -457,8 +465,7 @@ public static class BatchImportEnrichmentJob
                 }
                 catch (Exception ex)
                 {
-                    services.GetRequiredService<ILoggerFactory>()
-                        .CreateLogger("BatchImportEnrichmentJob")
+                    metadata.Logger()
                         .LogDebug(ex, "[BatchImportEnrichment] Direct lookup failed for '{Title}' ({Source}), falling back to search",
                             item.Title, item.ExternalSource);
                 }
@@ -466,17 +473,18 @@ public static class BatchImportEnrichmentJob
         }
 
         // 2. Fallback fan-out across configured providers.
-        var priorities = await services.GetRequiredService<ISourcePriorityService>().GetPrioritiesAsync(type, ct);
-        var candidates = await FindCandidatesAsync(aggregator, rateLimiter, item, steamTitle, type, priorities, offline, ct);
+        var priorities = await metadata.Priorities().GetPrioritiesAsync(type, ct);
+        var candidates = await FindCandidatesAsync(
+            metadata.Aggregator, metadata.RateLimiter, item, steamTitle, type, priorities, offline, ct);
         var verdict = ImportMatchScorer.EvaluateProviderCandidates(item, candidates, priorities);
 
         switch (verdict.Kind)
         {
             case MatchVerdictKind.Confident when await ApplyWinnerAsync(
-                services, db, aggregator, imageStorage, item, verdict.Winner!, verdict.Candidates,
+                db, metadata, item, verdict.Winner!, verdict.Candidates,
                 type, isSteamGame && hasPrimaryId ? primary : null, offline is not null, ct):
                 if (offline is null)
-                    await CollectStrictCandidateCoversAsync(item, verdict.Candidates, verdict.Winner!, imageStorage, db, ct);
+                    await CollectStrictCandidateCoversAsync(item, verdict.Candidates, verdict.Winner!, metadata.Images, db, ct);
                 if (!skipCollisionCheck && await MarkCollisionIfDetectedAsync(db, item, libraryIndex, ct))
                 {
                     return MatchVerdictKind.Ambiguous;
@@ -513,7 +521,7 @@ public static class BatchImportEnrichmentJob
             var covers = MediaCoverCollection.EnsureLegacyCoverRegistered(item);
             if (MediaCoverCollection.FindExisting(covers, item.ExternalSource, item.CoverUrl) is null)
             {
-                var variant = await imageStorage.SaveCoverVariantAsync(item.CoverUrl!, item.Id, item.ExternalSource, ct);
+                var variant = await metadata.Images.SaveCoverVariantAsync(item.CoverUrl!, item.Id, item.ExternalSource, ct);
                 if (variant is not null)
                 {
                     covers.Add(variant);
@@ -572,10 +580,8 @@ public static class BatchImportEnrichmentJob
     }
 
     private static async Task<bool> ApplyWinnerAsync(
-        IServiceProvider services,
         AppDbContext db,
-        MetadataAggregatorService aggregator,
-        IImageStorageService imageStorage,
+        BatchMetadata metadata,
         MediaItem item,
         ExternalMediaDto winner,
         IReadOnlyList<ExternalMediaDto> providerMatches,
@@ -591,11 +597,11 @@ public static class BatchImportEnrichmentJob
             : null;
         if (full is null && !string.IsNullOrWhiteSpace(winner.ExternalSource))
         {
-            var winnerProvider = services.GetRequiredService<IMetadataProviderResolver>().Resolve(type, winner.ExternalSource);
+            var winnerProvider = metadata.Providers().Resolve(type, winner.ExternalSource);
             if (winnerProvider is { SearchReturnsFullDetails: true })
             {
                 // GraphQL search already returned all fields: enrich cross-providers directly without a duplicate GetDetailsAsync call.
-                full = await aggregator.EnrichAsync(
+                full = await metadata.Aggregator.EnrichAsync(
                     winner,
                     type,
                     ct,
@@ -610,7 +616,7 @@ public static class BatchImportEnrichmentJob
             }
         }
 
-        full ??= await aggregator.GetDetailsAsync(
+        full ??= await metadata.Aggregator.GetDetailsAsync(
             type,
             winner.ExternalId,
             winner.Title,
@@ -645,7 +651,7 @@ public static class BatchImportEnrichmentJob
             };
         }
 
-        return await PendingMatchApplier.ApplyAsync(db, item, full, imageStorage, ct, _ => { }, selectedProvider: true);
+        return await PendingMatchApplier.ApplyAsync(db, item, full, metadata.Images, ct, _ => { }, selectedProvider: true);
     }
 
     private static async Task CollectStrictCandidateCoversAsync(
@@ -983,7 +989,7 @@ public static class BatchImportEnrichmentJob
         }
     }
 
-    private static bool Is429Error(Exception ex, IServiceProvider services)
+    private static bool Is429Error(Exception ex, RateLimitTracker? rateLimiter)
     {
         if (ex is SourceUnavailableException sue &&
             (sue.SourceId.Equals("anilist", StringComparison.OrdinalIgnoreCase) || sue.Message.Contains("429")))
@@ -996,7 +1002,6 @@ public static class BatchImportEnrichmentJob
             return true;
         }
 
-        var rateLimiter = services.GetService<RateLimitTracker>();
         var status = rateLimiter?.GetStatus("anilist");
         if (status is not null && status.Remaining <= 0 && status.ResetSecondsRemaining > 0)
         {
@@ -1009,9 +1014,8 @@ public static class BatchImportEnrichmentJob
     private static Task<MediaItem?> LoadAsync(AppDbContext db, Guid mediaId, CancellationToken ct) =>
         db.LoadMediaItemAsync(mediaId, ct);
 
-    private static void EvictStatsCaches(IServiceProvider services)
+    private static void EvictStatsCaches(IMemoryCache? cache)
     {
-        var cache = services.GetService<Microsoft.Extensions.Caching.Memory.IMemoryCache>();
         AdvancedStatsCalculator.InvalidateCache(cache);
         TasteProfileCalculator.InvalidateCache(cache);
     }

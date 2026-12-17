@@ -51,28 +51,14 @@ public sealed class TrayBackgroundService(
         void Exit()
         {
             Serilog.Log.Information("Tray: exit requested");
-            // Close the app window first (kills the spawned Chromium tree), then remove the
-            // Windows tray icon instead of leaving it until the next hover.
             if (OperatingSystem.IsWindows())
             {
                 WindowsTray.Shutdown();
             }
             BrowserLauncher.CloseBrowser();
-            AppPaths.RemoveServerInstance(Environment.ProcessId, [appPaths.ServerInstanceFilePath]);
-            lifetime.StopApplication(); // releases the ports and disposes the data lock
-            // Graceful shutdown can stall on in-flight requests (SSE, background jobs):
-            // force process exit shortly after, so "Выход" is always instant.
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    await Task.Delay(150);
-                }
-                finally
-                {
-                    Environment.Exit(0);
-                }
-            });
+            // Keep the API available for the client's final writes above. The host
+            // owns the bounded shutdown of workers, SSE and the server instance file.
+            lifetime.StopApplication();
         }
 
         try

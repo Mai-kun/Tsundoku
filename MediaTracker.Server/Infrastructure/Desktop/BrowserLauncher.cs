@@ -530,7 +530,7 @@ public static class BrowserLauncher
                 }
                 else
                 {
-                    using var request = new FileStream(requestPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+                    CreateCloseMarker(requestPath);
                 }
 
                 await observed.WaitForExitAsync(ct).WaitAsync(TimeSpan.FromSeconds(12), ct);
@@ -610,6 +610,31 @@ public static class BrowserLauncher
         throw new IOException("The updated Windows client did not show a window before startup verification timed out.");
     }
 
+    private static void CreateCloseMarker(string path)
+    {
+        using var request = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+    }
+
+    internal static bool RequestClientClose(string? closeDirectory, Func<bool> closeMainWindow)
+    {
+        // WM_CLOSE can open a confirmation dialog. A managed Windows client already
+        // watches this private marker to flush progress and settings before closing.
+        if (closeDirectory is not null)
+        {
+            try
+            {
+                CreateCloseMarker(Path.Combine(closeDirectory, WindowsUpdateCloseMarker));
+                return true;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Serilog.Log.Warning(error, "Could not signal the managed UI, requesting a window close");
+            }
+        }
+
+        return closeMainWindow();
+    }
+
     /// <summary>Closes the UI window opened by this server, if it is still running.</summary>
     public static void CloseBrowser()
     {
@@ -632,20 +657,15 @@ public static class BrowserLauncher
         {
             if (!process.HasExited)
             {
-                if (!process.CloseMainWindow())
-                {
-                    process.Kill(entireProcessTree: true);
-                }
-                else if (!process.WaitForExit(milliseconds: 1500))
-                {
-                    process.Kill(entireProcessTree: true);
-                }
+                var requested = RequestClientClose(updateCloseDirectory, process.CloseMainWindow);
+                if (requested && process.WaitForExit(milliseconds: 1500)) return;
 
                 if (!process.HasExited)
                 {
+                    Serilog.Log.Warning("The UI did not close gracefully, stopping the child process");
                     process.Kill(entireProcessTree: true);
+                    process.WaitForExit(milliseconds: 3000);
                 }
-                process.WaitForExit(milliseconds: 3000);
             }
         }
         catch (Exception error)

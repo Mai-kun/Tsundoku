@@ -38,3 +38,13 @@ target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)
+
+# Explicit test target only. Keep the executable outside the release bundle.
+add_executable(runner_lifecycle_test EXCLUDE_FROM_ALL
+  "lifecycle_test.cpp" "flutter_window.cpp" "win32_window.cpp")
+apply_standard_settings(runner_lifecycle_test)
+target_compile_definitions(runner_lifecycle_test PRIVATE NOMINMAX)
+target_include_directories(runner_lifecycle_test PRIVATE "${CMAKE_SOURCE_DIR}")
+target_link_libraries(runner_lifecycle_test PRIVATE flutter flutter_wrapper_app dwmapi.lib)
+set_target_properties(runner_lifecycle_test PROPERTIES
+  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/tests")

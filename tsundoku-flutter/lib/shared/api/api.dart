@@ -156,8 +156,11 @@ ProblemDetails readProblemDetails(Object? value) {
       }
     });
   }
+  // Legacy ApiErrorMessage responses carry only a string named "error".
+  final legacy = value['title'] == null ? value['error'] : null;
+  final detail = value['detail'] ?? legacy;
   return ProblemDetails(
-    detail: value['detail'] is String ? value['detail'] as String : null,
+    detail: detail is String ? detail : null,
     title: value['title'] is String ? value['title'] as String : null,
     errors: errors,
   );

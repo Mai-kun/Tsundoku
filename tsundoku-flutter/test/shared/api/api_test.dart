@@ -243,6 +243,31 @@ void main() {
   });
 
   group('ApiError / ProblemDetails / errorMessage', () {
+    test('shows legacy error text when a media path is missing', () async {
+      const message = 'Application data path not found.';
+      api = makeApi((_) => jsonBody({'error': message}, status: 404));
+      await expectLater(
+        api.revealInExplorer('media/missing'),
+        throwsA(
+          isA<ApiError>()
+              .having((e) => e.status, 'status', 404)
+              .having((e) => errorMessage(e, Locale.en), 'message', message),
+        ),
+      );
+    });
+
+    test('keeps problem details ahead of legacy error text', () {
+      expect(
+        readProblemDetails({'detail': 'Invalid', 'error': 'legacy'}).detail,
+        'Invalid',
+      );
+      expect(
+        readProblemDetails({'title': 'Conflict', 'error': 'legacy'}).detail,
+        isNull,
+      );
+      expect(readProblemDetails({'error': 42}).detail, isNull);
+    });
+
     test('reads problem details when a binary export fails', () async {
       api = makeApi((_) => jsonBody({'detail': 'Export denied'}, status: 403));
       await expectLater(

@@ -4,6 +4,7 @@ import argparse
 import json
 import mmap
 from pathlib import Path
+import re
 import stat
 import zipfile
 
@@ -85,7 +86,8 @@ def check_entries(archive):
 def check_portable(path, schema, windows):
     binaries = WINDOWS if windows else LINUX
     extra = ("ui/data/app.so",) if windows else (*INSTALLERS, "icon.png", "Tsundoku.desktop")
-    required = {*binaries, *extra, "ui/data/icudtl.dat", "openapi.json"}
+    required = {*binaries, *extra, "ui/data/icudtl.dat", "ui/data/flutter_assets/AssetManifest.bin",
+                "openapi.json"}
     with zipfile.ZipFile(path) as archive:
         check_entries(archive)
         names = set(archive.namelist())
@@ -99,7 +101,7 @@ def check_portable(path, schema, windows):
                 continue
             if windows and name.lower().endswith(".dll") and name.rpartition("/")[0] in ("", "ui"):
                 continue
-            if not windows and name.startswith(("lib/", "ui/lib/")) and ".so" in name:
+            if not windows and re.fullmatch(r"(?:ui/)?lib/[^/]+\.so(?:\.[0-9]+)*", name):
                 continue
             raise ValueError(f"{path.name} unexpected file: {name!r}")
         for name in binaries:

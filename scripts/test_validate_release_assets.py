@@ -27,6 +27,7 @@ class ReleaseAssetTests(unittest.TestCase):
         self.image = self.root / "Tsundoku.AppImage"
         self.image.write_bytes(RUNTIME + SQUASH)
         shared = {"openapi.json": document, "ui/data/icudtl.dat": b"icu",
+                  "ui/data/flutter_assets/AssetManifest.bin": b"manifest",
                   "ui/data/flutter_assets/assets/images/default.png": b"asset"}
         self.windows = {
             **shared, "Tsundoku.exe": PE, "Tsundoku.pdb": b"symbols", "e_sqlite3.dll": PE,
@@ -35,6 +36,7 @@ class ReleaseAssetTests(unittest.TestCase):
         }
         self.linux = {
             **shared, "Tsundoku": ELF, "Tsundoku.dbg": b"symbols", "lib/libe_sqlite3.so": ELF,
+            "lib/libcodec.so.1.2": ELF, "ui/lib/libplugin.so": ELF,
             "ui/tsundoku_flutter": ELF, "ui/lib/libflutter_linux_gtk.so": ELF, "ui/lib/libapp.so": ELF,
             "install-linux.sh": b"script", "uninstall-linux.sh": b"script",
             "Tsundoku.desktop": b"desktop", "icon.png": b"icon",
@@ -53,6 +55,23 @@ class ReleaseAssetTests(unittest.TestCase):
 
     def test_complete_portable_packages_and_appimage(self):
         validate(self.root, "1.2.3")
+
+    def test_missing_flutter_assets_or_empty_manifest(self):
+        for platform, files in (("Windows", self.windows), ("Linux", self.linux)):
+            without_assets = {k: v for k, v in files.items() if not k.startswith("ui/data/flutter_assets/")}
+            for package in (without_assets, {**files, "ui/data/flutter_assets/AssetManifest.bin": b""}):
+                with self.subTest(platform=platform, files=len(package)):
+                    self.package(platform, package)
+                    with self.assertRaisesRegex(ValueError, "AssetManifest"):
+                        validate(self.root, "1.2.3")
+            self.package(platform, files)
+
+    def test_linux_non_library_suffixes(self):
+        for name in ("lib/file.source", "ui/lib/foo.so.txt", "lib/foo.so/data"):
+            with self.subTest(name=name):
+                self.package("Linux", {**self.linux, name: b"bad"})
+                with self.assertRaisesRegex(ValueError, "unexpected file"):
+                    validate(self.root, "1.2.3")
 
     def test_mislabelled_and_incomplete_packages(self):
         for files in (self.linux, {**self.windows, "Tsundoku.exe": ELF},

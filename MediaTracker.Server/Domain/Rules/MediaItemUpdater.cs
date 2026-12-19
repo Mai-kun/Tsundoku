@@ -28,8 +28,8 @@ public static class MediaItemUpdater
         item.Notes = request.Notes ?? item.Notes;
         item.QuotesJson = request.QuotesJson ?? item.QuotesJson;
         item.CoverUrl = request.CoverUrl ?? item.CoverUrl;
-        item.StartedAt = request.StartedAt ?? item.StartedAt;
-        item.FinishedAt = request.FinishedAt ?? item.FinishedAt;
+        item.StartedAt = request.ClearStartedAt ? null : request.StartedAt ?? item.StartedAt;
+        item.FinishedAt = request.ClearFinishedAt ? null : request.FinishedAt ?? item.FinishedAt;
         if (request.LastActivityAt is { } lastActivity)
         {
             item.LastActivityAt = lastActivity;
@@ -131,6 +131,8 @@ public static class MediaItemUpdater
         || (request.Score is { } score && score != before.Score)
         || (request.ClearScore && before.Score is not null)
         || (request.Notes is { Length: > 0 } notes && notes != before.Notes)
+        || (request.ClearStartedAt && before.StartedAt is not null)
+        || (request.ClearFinishedAt && before.FinishedAt is not null)
         || (request.StartedAt is { } startedAt && startedAt != before.StartedAt)
         || (request.FinishedAt is { } finishedAt && finishedAt != before.FinishedAt);
 
@@ -139,8 +141,23 @@ public static class MediaItemUpdater
         switch (item)
         {
             case VideoGame game:
+                game.HoursPlayed = request.ClearHoursPlayed ? null : request.HoursPlayed ?? game.HoursPlayed;
                 game.Platform = request.Platform ?? game.Platform;
                 game.UserPlatform = request.UserPlatform ?? game.UserPlatform;
+                break;
+            case Movie movie:
+                var originalMovie = (movie.DurationMinutes, movie.Studio, movie.IsAnime);
+                movie.DurationMinutes = request.DurationMinutes ?? movie.DurationMinutes;
+                movie.Studio = request.Studio ?? movie.Studio;
+                movie.IsAnime = request.IsAnime ?? movie.IsAnime;
+                movie.IsCustomEdited |= originalMovie != (movie.DurationMinutes, movie.Studio, movie.IsAnime);
+                break;
+            case TvShow show:
+                var originalShow = (show.Studio, show.Network, show.IsAnime);
+                show.Studio = request.Studio ?? show.Studio;
+                show.Network = request.Network ?? show.Network;
+                show.IsAnime = request.IsAnime ?? show.IsAnime;
+                show.IsCustomEdited |= originalShow != (show.Studio, show.Network, show.IsAnime);
                 break;
             case Book book:
                 book.Author = request.Author ?? book.Author;
@@ -149,16 +166,16 @@ public static class MediaItemUpdater
                 book.CurrentPage = request.CurrentPage ?? book.CurrentPage;
                 book.Format = request.Format ?? book.Format;
                 book.CurrentChapter = request.CurrentChapter ?? book.CurrentChapter;
-                book.TotalChapters = request.TotalChapters ?? book.TotalChapters;
+                book.TotalChapters = request.ClearTotalChapters ? null : request.TotalChapters ?? book.TotalChapters;
                 book.CurrentVolume = request.CurrentVolume ?? book.CurrentVolume;
-                book.TotalVolumes = request.TotalVolumes ?? book.TotalVolumes;
+                book.TotalVolumes = request.ClearTotalVolumes ? null : request.TotalVolumes ?? book.TotalVolumes;
                 break;
             case Manga manga:
                 manga.Author = request.Author ?? manga.Author;
                 manga.RomajiTitle = request.RomajiTitle ?? manga.RomajiTitle;
-                manga.TotalVolumes = request.TotalVolumes ?? manga.TotalVolumes;
+                manga.TotalVolumes = request.ClearTotalVolumes ? null : request.TotalVolumes ?? manga.TotalVolumes;
                 manga.CurrentVolume = request.CurrentVolume ?? manga.CurrentVolume;
-                manga.TotalChapters = request.TotalChapters ?? manga.TotalChapters;
+                manga.TotalChapters = request.ClearTotalChapters ? null : request.TotalChapters ?? manga.TotalChapters;
                 manga.CurrentChapter = request.CurrentChapter ?? manga.CurrentChapter;
                 break;
         }

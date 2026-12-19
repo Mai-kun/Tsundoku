@@ -108,7 +108,7 @@ class ListPickerState extends ConsumerState<ListPicker> {
   }
 
   Future<void> _toggle(CustomListSummary list) async {
-    if (_busyIds.contains(list.id)) return;
+    if (list.isSmart || _busyIds.contains(list.id)) return;
     final t = ref.read(tProvider);
     final locale = ref.read(i18nProvider);
     final api = ref.read(apiClientProvider);
@@ -241,6 +241,14 @@ class ListPickerState extends ConsumerState<ListPicker> {
                 ),
               ],
             ),
+            if (!_loading && _lists.any((list) => list.isSmart))
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  t.views.smartMembershipHint,
+                  style: TextStyle(fontSize: 13, color: th.textMuted),
+                ),
+              ),
             if (_loading)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 32), // py-8
@@ -262,7 +270,7 @@ class ListPickerState extends ConsumerState<ListPicker> {
                   style: TextStyle(fontSize: 14, color: th.textMuted),
                 ),
               )
-            else
+            else if (_lists.any((list) => !list.isSmart))
               Flexible(
                 child: Container(
                   margin: const EdgeInsets.only(top: 16), // mt-4
@@ -272,7 +280,7 @@ class ListPickerState extends ConsumerState<ListPicker> {
                   child: TsundokuSmoothScrollView(
                     child: Column(
                       children: [
-                        for (final list in _lists)
+                        for (final list in _lists.where((l) => !l.isSmart))
                           _ListRow(
                             list: list,
                             included: _included.contains(list.id),

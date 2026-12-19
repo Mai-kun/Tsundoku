@@ -17,6 +17,20 @@ import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/ui/context_menu_controller.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
+import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
+
+class _SmartDestinationSettings extends UiSettingsController {
+  @override
+  UiSettingsState build() => const UiSettingsState(
+    importPresets: {
+      'anilist': ImportPreset(
+        lastUsername: 'reader',
+        addToList: true,
+        targetListId: 'l2',
+      ),
+    },
+  );
+}
 
 class _CapturingAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
@@ -63,8 +77,20 @@ class _CapturingAdapter implements HttpClientAdapter {
     if (path.contains('/api/lists')) {
       return ResponseBody.fromString(
         jsonEncode([
-          {'id': 'l1', 'name': 'Избранное', 'itemCount': 5},
-          {'id': 'l2', 'name': 'Очередь', 'itemCount': 10},
+          {
+            'id': 'l1',
+            'name': 'Избранное',
+            'itemsCount': 5,
+            'updatedAt': '2024-01-01T00:00:00Z',
+            'isSmart': false,
+          },
+          {
+            'id': 'l2',
+            'name': 'Films by rule',
+            'itemsCount': 10,
+            'updatedAt': '2024-01-01T00:00:00Z',
+            'isSmart': true,
+          },
         ]),
         200,
         headers: {
@@ -507,6 +533,52 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Название нового списка'), findsOneWidget);
+  });
+
+  testWidgets('F06a only manual lists are import destinations', (tester) async {
+    await _pumpSubject(tester);
+    await tester.tap(find.text('Добавить импортированные тайтлы в список'));
+    await tester.pumpAndSettle();
+    final existing = find.text('В существующий список');
+    await tester.ensureVisible(existing);
+    await tester.tap(existing);
+    await tester.pumpAndSettle();
+    final dropdown = find.byType(DropdownButtonFormField<String>);
+    final choices = tester.widgetList<DropdownMenuItem<String>>(
+      find.descendant(
+        of: dropdown,
+        matching: find.byType(DropdownMenuItem<String>, skipOffstage: false),
+        skipOffstage: false,
+      ),
+    );
+    expect(choices.map((item) => item.value), ['l1']);
+  });
+
+  testWidgets('F06a preset pointing to a smart list needs a new choice', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final adapter = _CapturingAdapter();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          uiSettingsProvider.overrideWith(_SmartDestinationSettings.new),
+        ],
+        child: _buildSubject(adapter: adapter),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('reader'), findsOneWidget);
+    expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+    final start = find.text('Начать импорт');
+    await tester.ensureVisible(start);
+    await tester.tap(start);
+    await tester.pumpAndSettle();
+    expect(find.text('Выберите список.'), findsOneWidget);
+    expect(adapter.lastPreviewRequest, isNull);
+    expect(adapter.lastCommitRequest, isNull);
   });
 
   testWidgets('switches across all active providers and modes without errors', (

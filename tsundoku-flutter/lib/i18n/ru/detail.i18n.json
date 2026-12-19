@@ -1,4 +1,6 @@
 {
+  "confirmProgressReset": "Изменить статус «{title}»?",
+  "progressResetWarning": "Весь прогресс будет обнулён. Сейчас отмечено {progress}.",
   "actionsMore": "Другие действия",
   "actionsTitle": "Действия",
   "activity": "Активность",

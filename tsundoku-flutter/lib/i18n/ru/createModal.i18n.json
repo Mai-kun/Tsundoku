@@ -1,4 +1,5 @@
 {
+  "detailLoadFailed": "Не удалось загрузить данные для редактирования.",
   "actions": {
     "@cancel": "Cancel button on the create/edit media modal",
     "cancel": "Отмена",

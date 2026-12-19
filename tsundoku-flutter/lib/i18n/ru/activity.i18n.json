@@ -1,4 +1,5 @@
 {
+  "unknownOutcome": "Итог неизвестен. Обновите библиотеку.",
   "cancel": "Отменить задачу",
   "@cancelAria": "Accessibility label for button cancelling sync of {title}",
   "cancelAria": "Отменить синхронизацию «{title: String}»",

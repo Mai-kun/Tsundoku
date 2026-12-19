@@ -1,4 +1,6 @@
 {
+  "storageCheckAgain": "Check again",
+  "storageUnconfirmed": "Settings accepted. The server has not confirmed the selected folder yet.",
   "storageApplying": "Restarting the server...",
   "storageConfirm": "Start",
   "storageCustom": "Custom path",

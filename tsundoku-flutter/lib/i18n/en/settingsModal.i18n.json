@@ -134,7 +134,7 @@
     "dangerZone": "Danger Zone",
     "exportButton": "Download Backup",
     "exportCsvButton": "Download CSV",
-    "exportDataDescription": "Dumps every title into a clean, human-readable JSON or CSV file — no covers or service data. The file can be re-imported any time via Import → Custom.",
+    "exportDataDescription": "Export titles to JSON or CSV and load them again via Import → Custom. Series progress is a single episode count. Use a ZIP backup to keep seasons, covers and attachments.",
     "exportDataTitle": "Data Table Export",
     "exportDescription": "Creates a complete standalone archive of your media library: SQLite database and all downloaded covers in original quality.",
     "exportJsonButton": "Download JSON",

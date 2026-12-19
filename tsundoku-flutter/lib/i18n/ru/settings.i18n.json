@@ -1,4 +1,6 @@
 {
+  "storageCheckAgain": "Проверить снова",
+  "storageUnconfirmed": "Настройки приняты. Сервер ещё не подтвердил выбранную папку.",
   "storageApplying": "Перезапуск сервера...",
   "storageConfirm": "Начать",
   "storageCustom": "Свой путь",

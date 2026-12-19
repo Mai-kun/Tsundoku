@@ -1,4 +1,6 @@
 {
+  "confirmProgressReset": "Change the status of “{title}”?",
+  "progressResetWarning": "All tracked progress will be reset to zero. Current progress is {progress}.",
   "actionsMore": "More actions",
   "actionsTitle": "Actions",
   "activity": "Activity",

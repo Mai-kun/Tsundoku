@@ -1,4 +1,5 @@
 {
+  "detailLoadFailed": "Could not load the details for editing.",
   "actions": {
     "@cancel": "Cancel button on the create/edit media modal",
     "cancel": "Cancel",

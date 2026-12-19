@@ -343,6 +343,7 @@ class MediaItem {
   final String? matchedAlternativeTitle;
   final List<String> searchTitles;
   final List<String> searchSources;
+  final List<LinkedSource> searchLinks;
   final String? searchSynopsis;
   final MediaStatus status;
 
@@ -440,6 +441,7 @@ class MediaItem {
     this.matchedAlternativeTitle,
     this.searchTitles = const [],
     this.searchSources = const [],
+    this.searchLinks = const [],
     this.searchSynopsis,
     required this.status,
     required this.syncStatus,
@@ -592,6 +594,7 @@ class MediaItem {
       matchedAlternativeTitle: matchedAlternativeTitle,
       searchTitles: searchTitles,
       searchSources: searchSources,
+      searchLinks: searchLinks,
       searchSynopsis: searchSynopsis,
       status: status ?? this.status,
       syncStatus: syncStatus ?? this.syncStatus,
@@ -687,6 +690,9 @@ class MediaItem {
     matchedAlternativeTitle: _str(json['matchedAlternativeTitle']),
     searchTitles: _strOrList(json['searchTitles']) ?? const [],
     searchSources: _strOrList(json['searchSources']) ?? const [],
+    searchLinks: json['searchLinks'] == null
+        ? const []
+        : LinkedSource.listFromJson(json['searchLinks']),
     searchSynopsis: _str(json['searchSynopsis']),
     status: MediaStatus.fromValue((json['status'] as num).toInt()),
     syncStatus: json['syncStatus'] == null
@@ -779,6 +785,11 @@ class MediaItem {
       'matchedAlternativeTitle': matchedAlternativeTitle,
     if (searchTitles.isNotEmpty) 'searchTitles': searchTitles,
     if (searchSources.isNotEmpty) 'searchSources': searchSources,
+    if (searchLinks.isNotEmpty)
+      'searchLinks': [
+        for (final link in searchLinks)
+          {'source': link.source, 'externalId': link.externalId},
+      ],
     if (searchSynopsis != null) 'searchSynopsis': searchSynopsis,
     'status': status.value,
     'syncStatus': syncStatus?.value,
@@ -2424,7 +2435,7 @@ class ExternalMedia {
   });
 
   factory ExternalMedia.fromJson(Map<String, dynamic> json) => ExternalMedia(
-    externalId: json['externalId'] as String,
+    externalId: _str(json['externalId']) ?? '',
     externalSource: _str(json['externalSource']),
     title: json['title'] as String,
     originalTitle: _str(json['originalTitle']),

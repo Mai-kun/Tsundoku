@@ -162,7 +162,6 @@ class SearchModal extends ConsumerStatefulWidget {
   final bool initialExternal;
   final VoidCallback onClose;
   final void Function(MediaItem media) onMediaAdded;
-  final void Function(String id)? onMediaRemoved;
   final void Function(String id)? onNavigateToMedia;
   final ValueChanged<MediaItem>? onOpenLibraryItem;
   final Map<String, String> appSections;
@@ -182,7 +181,6 @@ class SearchModal extends ConsumerStatefulWidget {
     this.initialExternal = false,
     required this.onClose,
     required this.onMediaAdded,
-    this.onMediaRemoved,
     this.onNavigateToMedia,
     this.onOpenLibraryItem,
     this.appSections = const {},
@@ -223,8 +221,8 @@ class SearchModalState extends ConsumerState<SearchModal>
   bool _searching = false;
   Object? _searchError;
   Object? _addError;
-  String _addingKey = '';
-  final Map<String, String?> _addedOverrides = {};
+  Object? _addingKey;
+  final _pendingAdds = <Object, String>{};
 
   ExternalMedia? _previewItem;
   List<String> _categoryOrder = [
@@ -409,10 +407,13 @@ class SearchModalState extends ConsumerState<SearchModal>
     return _activeType != 'all' ? _activeType : 'tvshow';
   }
 
-  String _resultKey(ExternalMedia result, [int? index]) {
-    final base =
-        '${result.type}:${result.externalId.isNotEmpty ? result.externalId : result.title}';
-    return index != null ? '$base:$index' : base;
+  Object _resultKey(ExternalMedia result) {
+    final source = result.externalSource?.trim().toLowerCase();
+    final id = result.externalId.trim();
+    if (source == null || source.isEmpty || id.isEmpty || result.type.isEmpty) {
+      return ObjectKey(result);
+    }
+    return (result.type, source, id, result.releaseYear);
   }
 
   String _labelForCategory(String category, Translations t) {
@@ -1149,11 +1150,8 @@ class SearchModalState extends ConsumerState<SearchModal>
         for (final item in found) {
           final itemCat = item.type.isNotEmpty ? item.type : cat;
           updated.putIfAbsent(itemCat, () => []);
-          if (!updated[itemCat]!.any(
-            (r) =>
-                r.externalId == item.externalId &&
-                r.externalSource == item.externalSource,
-          )) {
+          final key = _resultKey(item);
+          if (!updated[itemCat]!.any((r) => _resultKey(r) == key)) {
             updated[itemCat]!.add(item);
           }
         }
@@ -1297,37 +1295,33 @@ class SearchModalState extends ConsumerState<SearchModal>
   }
 
   String? _addedId(ExternalMedia result) {
-    final key = _resultKey(result);
-    if (_addedOverrides.containsKey(key)) return _addedOverrides[key];
-    return ref
-        .read(omniLibraryProvider)
-        .snapshot
-        ?.addedId(_effectiveType(result), result.externalId, result.title);
+    final library = ref.read(omniLibraryProvider);
+    return _pendingAdds[_resultKey(result)] ??
+        (library.isCurrent ? library.snapshot?.addedId(result) : null);
+  }
+
+  void _openAdded(ExternalMedia result, String expectedId) {
+    if (!isCurrentServerData) return;
+    if (_addedId(result) != expectedId) {
+      _openPreview(result);
+      return;
+    }
+    final item = ref.read(omniLibraryProvider).snapshot?.itemById(expectedId);
+    if (item != null) {
+      _openLibraryItem(item);
+    } else {
+      widget.onClose();
+      widget.onNavigateToMedia?.call(expectedId);
+    }
   }
 
   Future<void> _addResult(ExternalMedia result) async {
+    if (!isCurrentServerData || _addingKey != null) return;
     final key = _resultKey(result);
-    if (_addingKey.isNotEmpty) return;
-
     final api = ref.read(apiClientProvider);
     final t = ref.read(tProvider);
-
-    // Toggle: if already in library, remove it
-    final existingId = _addedId(result);
-    if (existingId != null) {
-      setState(() => _addedOverrides[key] = null);
-
-      try {
-        await api.deleteMedia(existingId);
-        if (isCurrentServerData) widget.onMediaRemoved?.call(existingId);
-      } catch (e) {
-        if (isCurrentServerData) {
-          setState(() {
-            _addedOverrides[key] = existingId;
-            _addError = e;
-          });
-        }
-      }
+    if (_addedId(result) case final id?) {
+      _openAdded(result, id);
       return;
     }
 
@@ -1361,11 +1355,15 @@ class SearchModalState extends ConsumerState<SearchModal>
       }
 
       if (!isCurrentServerData) return;
+      if (_addedId(result) case final id?) {
+        _openAdded(result, id);
+        return;
+      }
       final payload = _buildPayload(targetResult, t);
       final created = await api.createMedia(payload);
 
       if (!isCurrentServerData) return;
-      setState(() => _addedOverrides[key] = created.id);
+      setState(() => _pendingAdds[key] = created.id);
 
       widget.onMediaAdded(created);
       ref.read(jobsClientProvider.notifier).refreshPendingMatches();
@@ -1384,7 +1382,7 @@ class SearchModalState extends ConsumerState<SearchModal>
       }
     } finally {
       if (isCurrentServerData) {
-        setState(() => _addingKey = '');
+        setState(() => _addingKey = null);
       }
     }
   }
@@ -1407,7 +1405,11 @@ class SearchModalState extends ConsumerState<SearchModal>
     final theme = TsundokuTheme.of(context);
     final aliases = ref.watch(searchAliasesProvider);
     final library = ref.watch(omniLibraryProvider);
-    ref.listen(omniLibraryProvider, (_, _) => _scheduleAutomatic());
+    ref.listen(omniLibraryProvider, (_, next) {
+      // Keep newly created IDs only until the refreshed index is authoritative.
+      if (next.isCurrent) _pendingAdds.clear();
+      _scheduleAutomatic();
+    });
     ref.listen(
       uiSettingsProvider.select(
         (state) => (state.autoExternalSearch, state.isLoaded),
@@ -2149,7 +2151,7 @@ class SearchModalState extends ConsumerState<SearchModal>
               backgroundColor: const Color(0x1A10B981),
               side: const BorderSide(color: Color(0x3310B981)),
             ),
-            onPressed: isAdding ? null : () => _addResult(item),
+            onPressed: isAdding ? null : () => _openAdded(item, targetId),
             icon: isAdding
                 ? const SizedBox(
                     width: 14,
@@ -2181,10 +2183,7 @@ class SearchModalState extends ConsumerState<SearchModal>
               backgroundColor: const Color(0x0AFFFFFF),
               side: const BorderSide(color: Color(0x1AFFFFFF)),
             ),
-            onPressed: () {
-              setState(() => _previewItem = null);
-              widget.onNavigateToMedia?.call(targetId);
-            },
+            onPressed: () => _openAdded(item, targetId),
             icon: const Icon(
               LucideIcons.arrowRight,
               size: 14,
@@ -2513,11 +2512,8 @@ class SearchModalState extends ConsumerState<SearchModal>
       activate: () {
         if (mediaId == null) {
           _openPreview(item);
-        } else if (owned != null) {
-          _openLibraryItem(owned);
         } else {
-          widget.onClose();
-          widget.onNavigateToMedia?.call(mediaId);
+          _openAdded(item, mediaId);
         }
       },
       build: (selected) => Column(
@@ -2539,7 +2535,7 @@ class SearchModalState extends ConsumerState<SearchModal>
     bool selected,
   ) {
     final key = _resultKey(result);
-    final isAdded = _addedId(result) != null;
+    final targetId = _addedId(result);
     final isAdding = _addingKey == key;
     final isNovel =
         result.type == 'book' &&
@@ -2637,7 +2633,7 @@ class SearchModalState extends ConsumerState<SearchModal>
                       const SizedBox(width: 8),
 
                       // Add / Added buttons
-                      if (isAdded) ...[
+                      if (targetId != null) ...[
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -2659,7 +2655,7 @@ class SearchModalState extends ConsumerState<SearchModal>
                               tooltip: t.searchModal.added,
                               onPressed: isAdding
                                   ? null
-                                  : () => _addResult(result),
+                                  : () => _openAdded(result, targetId),
                               icon: isAdding
                                   ? const SizedBox(
                                       width: 12,
@@ -2691,13 +2687,7 @@ class SearchModalState extends ConsumerState<SearchModal>
                                 ),
                               ),
                               tooltip: t.searchModal.goToTitle,
-                              onPressed: () {
-                                final targetId = _addedId(result);
-                                if (targetId != null) {
-                                  widget.onClose();
-                                  widget.onNavigateToMedia?.call(targetId);
-                                }
-                              },
+                              onPressed: () => _openAdded(result, targetId),
                               icon: const Icon(
                                 LucideIcons.arrowRight,
                                 color: Color(0xFFA78BFA),

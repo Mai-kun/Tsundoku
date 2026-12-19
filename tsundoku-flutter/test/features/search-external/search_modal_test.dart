@@ -144,7 +144,6 @@ Widget _buildSubject({
   String initialQuery = '',
   _FakeSearchAdapter? adapter,
   void Function(MediaItem)? onMediaAdded,
-  void Function(String)? onMediaRemoved,
   void Function(String)? onNavigateToMedia,
   ValueChanged<MediaItem>? onOpenLibraryItem,
   ValueChanged<String>? onOpenSettings,
@@ -186,7 +185,6 @@ Widget _buildSubject({
           initialQuery: initialQuery,
           onClose: onClose ?? () {},
           onMediaAdded: onMediaAdded ?? (_) {},
-          onMediaRemoved: onMediaRemoved,
           onNavigateToMedia: onNavigateToMedia,
           onOpenLibraryItem: onOpenLibraryItem,
           onOpenSettings: onOpenSettings,
@@ -206,7 +204,22 @@ class _SearchLibraryFixture extends OmniLibrary {
   @override
   OmniLibraryState build() =>
       (snapshot: index, isCurrent: ready, preview: null);
+
+  void replace(List<Map<String, dynamic>> rows) {
+    state = (
+      snapshot: OmniLibraryIndex(rows.map(MediaItem.fromJson)),
+      isCurrent: true,
+      preview: null,
+    );
+  }
 }
+
+_SearchLibraryFixture _library(WidgetTester tester) =>
+    ProviderScope.containerOf(
+          tester.element(find.byType(SearchModal)),
+          listen: false,
+        ).read(omniLibraryProvider.notifier)
+        as _SearchLibraryFixture;
 
 Finder _searchSelectFinder(String filter) => find.byWidgetPredicate(
   (widget) =>
@@ -663,6 +676,7 @@ void main() {
           ..._libraryItem('owned', 'Result g2'),
           'type': 'game',
           'externalId': 'g2',
+          'externalSource': 'steam',
         },
       ],
     );
@@ -1075,6 +1089,163 @@ void main() {
       expect(opened, 'reading');
     },
   );
+
+  group('external result identity', () {
+    const hit = {
+      'externalId': '123',
+      'externalSource': 'rawg',
+      'type': 'game',
+      'title': 'Elden Ring',
+      'releaseYear': 2022,
+    };
+    final owned = {
+      ..._libraryItem('owned', 'Other name'),
+      'type': 'game',
+      'externalSource': 'RAWG',
+      'externalId': '123',
+      'releaseYear': 2022,
+      'searchTitles': ['Elden Ring'],
+    };
+
+    for (final (label, items) in [
+      ('same title across categories', [_libraryItem('other', 'Elden Ring')]),
+      ('remake', [
+        {...owned, 'externalId': '888', 'title': 'Elden Ring', 'releaseYear': 2025},
+      ]),
+      ('conflicting years', [
+        {...owned, 'releaseYear': 2025},
+      ]),
+      ('reused title with a different id', [
+        {...owned, 'externalId': '888', 'title': 'Elden Ring'},
+      ]),
+      ('same id from another source', [
+        {...owned, 'externalSource': 'steam'},
+      ]),
+      ('unknown source', [
+        {...owned, 'externalSource': null},
+      ]),
+      ('missing identifier', [
+        {...owned, 'externalId': null, 'title': 'Elden Ring'},
+      ]),
+      ('ambiguous identity', [
+        owned,
+        {...owned, 'id': 'second'},
+      ]),
+    ]) {
+      testWidgets('$label is not proof of ownership', (tester) async {
+        final adapter = _FakeSearchAdapter(
+          searchResults: [hit],
+          librarySearchResults: items,
+        );
+        await tester.pumpWidget(
+          _buildSubject(
+            adapter: adapter,
+            initialQuery: 'Elden',
+            initialType: 'game',
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byIcon(LucideIcons.check), findsNothing);
+        expect(find.byIcon(LucideIcons.plus), findsOneWidget);
+      });
+    }
+
+    for (final (label, item) in [
+      ('primary source with alternative title', owned),
+      ('linked source', {
+        ...owned,
+        'externalId': '567',
+        'externalSource': 'steam',
+        'searchLinks': [
+          {'source': 'steam', 'externalId': '567'},
+          {'source': 'rawg', 'externalId': '123'},
+        ],
+      }),
+    ]) {
+      testWidgets('Added opens $label without a mutation', (tester) async {
+        String? opened;
+        final adapter = _FakeSearchAdapter(
+          searchResults: [hit],
+          librarySearchResults: [item],
+        );
+        await tester.pumpWidget(
+          _buildSubject(
+            adapter: adapter,
+            initialQuery: 'Elden',
+            initialType: 'game',
+            onNavigateToMedia: (id) => opened = id,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(LucideIcons.check));
+        await tester.pumpAndSettle();
+        expect(adapter.requests.map((r) => r.method), everyElement('GET'));
+        expect(opened, 'owned');
+      });
+    }
+
+    testWidgets('rechecks identity after edits, rebinds and deletion', (
+      tester,
+    ) async {
+      String? opened;
+      final adapter = _FakeSearchAdapter(
+        searchResults: [hit],
+        librarySearchResults: [owned],
+      );
+      await tester.pumpWidget(
+        _buildSubject(
+          adapter: adapter,
+          initialQuery: 'Elden',
+          initialType: 'game',
+          onNavigateToMedia: (id) => opened = id,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final library = _library(tester);
+      final check = find.byIcon(LucideIcons.check);
+      library.replace([{...owned, 'title': 'Edited'}]);
+      await tester.pumpAndSettle();
+      expect(check, findsOneWidget);
+      final previous = tester.widget<IconButton>(
+        find.ancestor(of: check, matching: find.byType(IconButton)),
+      );
+      library.replace([{...owned, 'externalId': '456'}]);
+      await tester.pumpAndSettle();
+      expect(check, findsNothing);
+      library.replace([{...owned, 'id': 'new'}]);
+      await tester.pumpAndSettle();
+      expect(check, findsOneWidget);
+      library.replace([]);
+      await tester.pumpAndSettle();
+      expect(check, findsNothing);
+      previous.onPressed!();
+      await tester.pumpAndSettle();
+      expect(opened, isNull);
+      expect(adapter.requests.map((r) => r.method), everyElement('GET'));
+    });
+
+    testWidgets('temporary Added state is scoped to the provider', (tester) async {
+      final adapter = _FakeSearchAdapter(
+        searchResults: [hit, {...hit, 'externalSource': 'steam'}],
+      );
+      await tester.pumpWidget(
+        _buildSubject(
+          adapter: adapter,
+          initialQuery: 'Elden',
+          initialType: 'game',
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(LucideIcons.plus).first);
+      await tester.pumpAndSettle();
+      expect(find.byIcon(LucideIcons.check), findsOneWidget);
+      expect(find.byIcon(LucideIcons.plus), findsOneWidget);
+      _library(tester).replace([]);
+      await tester.pumpAndSettle();
+      expect(find.byIcon(LucideIcons.check), findsNothing);
+      expect(find.byIcon(LucideIcons.plus), findsNWidgets(2));
+    });
+  });
 
   testWidgets('clicking Add creates media and shows Added button', (
     tester,

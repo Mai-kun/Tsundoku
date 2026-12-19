@@ -129,6 +129,44 @@ public class ListsServiceTests
     }
 
     [Fact]
+    public async Task SmartListsRejectManualChangesWithoutWritingHiddenMembership()
+    {
+        await using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
+        var service = new ListsService(db);
+        var book = new Book { Title = "Novel", Author = "Author" };
+        var movie = new Movie { Title = "Movie" };
+        await db.SeedMediaAsync(book, movie);
+        var smart = await service.CreateAsync(new("Films", null, null, null, """{"categories":["movie"]}"""), default);
+        var before = await db.GetCustomListAsync(smart);
+
+        Assert.False(await service.AddMediaAsync(smart, book.Id, default));
+        Assert.False(await service.AddMediaAsync(smart, movie.Id, default));
+        Assert.Empty(await db.GetCustomListItemsAsync(smart));
+        Assert.Equal(before!.UpdatedAt, (await db.GetCustomListAsync(smart))!.UpdatedAt);
+        var detail = await service.GetListDetailAsync(smart, default);
+        Assert.True(detail!.IsSmart);
+        Assert.Equal(movie.Id, Assert.Single(detail.Items).Id);
+        Assert.Empty(await service.GetListsForMediaAsync(book.Id, default));
+    }
+
+    [Fact]
+    public async Task ListConvertedToSmartRejectsStalePickerActions()
+    {
+        await using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
+        var service = new ListsService(db);
+        var (listId, movieId) = await SeedListAndMediaAsync((service, db));
+        Assert.True(await service.AddMediaAsync(listId, movieId, default));
+        Assert.True(await service.UpdateAsync(listId, new("Test", null, null, null, "{}"), default));
+
+        Assert.False(await service.AddMediaAsync(listId, movieId, default));
+        Assert.False(await service.RemoveMediaAsync(listId, movieId, default));
+        Assert.Empty(await service.GetListsForMediaAsync(movieId, default));
+        Assert.Equal(movieId, Assert.Single(await db.GetCustomListItemsAsync(listId)).MediaItemId);
+    }
+
+    [Fact]
     public async Task GetListsForMediaAsync_ShouldReturnOnlyPlainLists()
     {
         var ctx = CreateService();

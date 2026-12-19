@@ -285,6 +285,7 @@ void main() {
   testWidgets('статус-пункт подменю → onStatusChange(item, completed)', (
     tester,
   ) async {
+    var commits = 0;
     final item = bookItem().copyWithFields(status: MediaStatus.inProgress);
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -294,6 +295,7 @@ void main() {
             child: BaseCard(
               props: MediaCardProps(
                 item: item,
+                onProgressCommitted: () => commits++,
                 onStatusChange: (i, s) => statusCalls.add(s),
               ),
               hover: null,
@@ -313,7 +315,10 @@ void main() {
       (c) => c.id == 'status-completed',
     );
     completed.action!();
-    await tester.pump();
+    // The optimistic callback is synchronous. Dio schedules the adapter and
+    // the success callback on subsequent turns of the fake event loop.
+    await tester.pumpAndSettle();
+    expect(commits, 1);
     expect(statusCalls, [MediaStatus.completed]);
     final update = adapter.seen.singleWhere((r) => r.method == 'PUT');
     expect(update.path, '/api/media/m1/status');

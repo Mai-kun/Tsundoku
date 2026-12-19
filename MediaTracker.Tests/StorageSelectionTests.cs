@@ -11,6 +11,34 @@ namespace MediaTracker.Tests;
 public sealed class StorageSelectionTests
 {
     [Fact]
+    public void StoragePreparationRejectsReadOnlyDatabaseInWritableDirectory()
+    {
+        var temp = Directory.CreateTempSubdirectory("tsundoku-readonly-");
+        try
+        {
+            var target = AppPaths.ResolveLayout(temp.FullName, mode: "custom", isDevSandbox: false);
+            var file = new FileInfo(target.DatabaseFilePath);
+            File.WriteAllText(file.FullName, "untouched");
+            file.IsReadOnly = true;
+            try
+            {
+                SettingsEndpoints.TryPrepareStorage(target).Should().BeFalse();
+                file.Refresh();
+                file.IsReadOnly.Should().BeTrue();
+                File.ReadAllText(file.FullName).Should().Be("untouched");
+            }
+            finally
+            {
+                file.IsReadOnly = false;
+            }
+        }
+        finally
+        {
+            temp.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void StoragePreparationChecksNewAndExistingTargetsWithoutReplacingFiles()
     {
         var temp = Directory.CreateTempSubdirectory("tsundoku-storage-");
@@ -24,6 +52,12 @@ public sealed class StorageSelectionTests
             File.WriteAllText(target.DatabaseFilePath, "keep");
             SettingsEndpoints.TryPrepareStorage(target).Should().BeTrue();
             File.ReadAllText(target.DatabaseFilePath).Should().Be("keep");
+            if (OperatingSystem.IsWindows())
+            {
+                using var active = File.Open(target.DatabaseFilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.Read);
+                SettingsEndpoints.TryPrepareStorage(target).Should().BeFalse();
+                SettingsEndpoints.TryPrepareStorage(target, isCurrentRoot: true).Should().BeTrue();
+            }
             Directory.GetFiles(temp.FullName, "*", SearchOption.AllDirectories).Should().Equal(target.DatabaseFilePath);
 
             var blocked = AppPaths.ResolveLayout(target.DatabaseFilePath, isDevSandbox: false);

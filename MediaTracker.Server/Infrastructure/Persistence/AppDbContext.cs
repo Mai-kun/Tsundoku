@@ -1698,11 +1698,15 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
             });
     }
 
-    /// <summary>Adds a media item to a custom list. Returns false if already present or list/media missing.</summary>
+    /// <summary>Idempotently adds a media item to a manual list. Returns false for smart lists or missing records.</summary>
     public async Task<bool> AddCustomListItemAsync(Guid listId, Guid mediaId, CancellationToken ct = default, SqliteTransaction? transaction = null)
     {
         var conn = await OpenConnectionAsync(ct);
 
+        // A list can acquire rules while the picker is open. Keep the check and write
+        // together, reusing the import transaction when supplied.
+        using var owned = transaction is null ? conn.BeginTransaction(deferred: false) : null;
+        transaction ??= owned;
         var listIdStr = listId.ToString().ToUpperInvariant();
         var mediaIdStr = mediaId.ToString().ToUpperInvariant();
 
@@ -1710,7 +1714,7 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
         checkCmd.Transaction = transaction;
         checkCmd.CommandText = """
             SELECT
-                EXISTS(SELECT 1 FROM CustomLists WHERE Id = @listId),
+                EXISTS(SELECT 1 FROM CustomLists WHERE Id = @listId AND SmartQueryJson IS NULL),
                 EXISTS(SELECT 1 FROM MediaItems WHERE Id = @mediaId),
                 EXISTS(SELECT 1 FROM CustomListItems WHERE ListId = @listId AND MediaItemId = @mediaId),
                 (SELECT COALESCE(MAX([Order]), -1) FROM CustomListItems WHERE ListId = @listId);
@@ -1730,6 +1734,7 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
         if (alreadyPresent) return true;
 
         var order = (reader.IsDBNull(3) ? -1 : reader.GetInt32(3)) + 1;
+        reader.Close();
         var nowStr = DateTime.UtcNow.ToString("o");
 
         await conn.ExecuteAsync(
@@ -1747,6 +1752,8 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
                 AddedAt = nowStr,
             }, transaction);
 
+        ct.ThrowIfCancellationRequested();
+        owned?.Commit();
         return true;
     }
 
@@ -1756,7 +1763,10 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
         var conn = await OpenConnectionAsync(ct);
 
         var result = await conn.ExecuteAsync(
-            "DELETE FROM CustomListItems WHERE ListId = @listId AND MediaItemId = @mediaId;",
+            """
+            DELETE FROM CustomListItems WHERE ListId = @listId AND MediaItemId = @mediaId
+                AND EXISTS(SELECT 1 FROM CustomLists WHERE Id = @listId AND SmartQueryJson IS NULL);
+            """,
             new { listId = listId.ToString().ToUpperInvariant(), mediaId = mediaId.ToString().ToUpperInvariant() });
         if (result > 0)
         {

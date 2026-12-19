@@ -34,6 +34,12 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal>
   StorageMode _mode = StorageMode.defaultMode;
   late final TextEditingController _customPathController;
   StorageSettings? _settings;
+  StorageRequest? _pending;
+  String? _error;
+  int _generation = 0;
+
+  bool _active(int generation) =>
+      isCurrentServerData && widget.isOpen && generation == _generation;
 
   @override
   void initState() {
@@ -49,6 +55,7 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal>
     super.didUpdateWidget(oldWidget);
     if (!oldWidget.isOpen && widget.isOpen) {
       _saving = false;
+      _pending = null;
       _loadSettings();
     }
   }
@@ -60,69 +67,120 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal>
   }
 
   Future<void> _loadSettings() async {
-    setState(() => _loading = true);
+    if (_saving) return;
+    final generation = ++_generation;
+    setState(() {
+      _loading = true;
+      _settings = null;
+      _error = null;
+    });
     try {
-      final api = ref.read(apiClientProvider);
-      final res = await api.getStorageSettings();
-      if (isCurrentServerData) {
-        setState(() {
-          _settings = res;
-          _mode = res.mode;
-          if (res.customPath != null && res.customPath!.isNotEmpty) {
-            _customPathController.text = res.customPath!;
-          }
-        });
+      final res = await ref.read(apiClientProvider).getStorageSettings();
+      if (!_active(generation)) return;
+      if (!res.isFirstRunSetupRequired || res.isDevSandbox) {
+        _settings = res;
+        widget.onSaved?.call();
+        return;
       }
-    } catch (_) {
-      // Ignored: first-run can proceed with defaults
+      _settings = res;
+      _mode = res.mode;
+      _customPathController.text = res.customPath ?? '';
+    } catch (e) {
+      if (_active(generation)) {
+        _error = errorMessage(e, ref.read(i18nProvider));
+      }
     } finally {
-      if (isCurrentServerData) {
-        setState(() => _loading = false);
-      }
+      if (_active(generation)) setState(() => _loading = false);
     }
   }
 
-  Future<void> _handleSave() async {
-    if (_saving) return;
-    final customPath = _customPathController.text.trim();
-    if (_mode == StorageMode.custom && customPath.isEmpty) return;
+  bool _usingTarget(StorageSettings current, StorageRequest request) {
+    if (current.isFirstRunSetupRequired || current.mode != request.mode) {
+      return false;
+    }
+    // During shutdown the old process may already report the new storage.json.
+    // Only the active root proves the selected directory is actually in use.
+    final actual = current.dataDirectory ?? current.currentPaths?.rootDirectory;
+    if (actual == null || actual.isEmpty) return false;
+    if (request.mode == StorageMode.custom) {
+      final path = request.customPath;
+      final windows = RegExp(r'^[A-Za-z]:[\\/]|^\\\\').hasMatch(path);
+      if (windows || path.startsWith('/')) {
+        String canonical(String input) {
+          final normalized = Uri.file(input, windows: windows)
+              .normalizePath()
+              .toString()
+              .replaceFirst(RegExp(r'/+$'), '');
+          return windows ? normalized.toLowerCase() : normalized;
+        }
 
-    setState(() => _saving = true);
+        if (canonical(path) != canonical(actual)) return false;
+      }
+    }
+    final expected = switch (request.mode) {
+      StorageMode.defaultMode => _settings!.defaultDirectory,
+      StorageMode.portable => _settings!.portableDirectory,
+      // Relative paths are resolved by the server, not the client.
+      StorageMode.custom => current.customPath,
+    };
+    return expected == actual;
+  }
+
+  Future<void> _handleSave() async {
+    final generation = _generation;
+    if (!_active(generation) || _saving || _loading || _settings == null) return;
+    final customPath = _customPathController.text.trim();
+    if (_pending == null && _mode == StorageMode.custom && customPath.isEmpty) return;
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final api = ref.read(apiClientProvider);
     try {
-      final api = ref.read(apiClientProvider);
-      final reportRestart = ref.read(serverRestartProvider.notifier).reporter;
-      final restartScheduled = await api.saveStorageSettings(
-        StorageRequest(
+      if (_pending == null) {
+        final request = StorageRequest(
           mode: _mode,
           customPath: _mode == StorageMode.custom ? customPath : '',
           migrateExistingData: false,
-        ),
-      );
-
-      if (!isCurrentServerData) return;
-      await waitForBackendRestart(
-        api,
-        restartScheduled,
-        onRestartingChange: reportRestart,
-      );
-
-      if (isCurrentServerData) {
-        setState(() => _saving = false);
-        widget.onSaved?.call();
+        );
+        final reportRestart = ref.read(serverRestartProvider.notifier).reporter;
+        final restartScheduled = await api.saveStorageSettings(request);
+        if (!_active(generation)) return;
         if (restartScheduled) {
-          ref.read(serverConnectionsProvider.notifier).clearAllInMemoryCaches();
+          _pending = request;
+          await waitForBackendRestart(
+            api,
+            true,
+            onRestartingChange: reportRestart,
+          );
+          if (!_active(generation)) return;
         }
       }
-    } catch (_) {
-      if (isCurrentServerData) {
-        setState(() => _saving = false);
+
+      if (_pending case final request?) {
+        final current = await api.getStorageSettings();
+        if (!_active(generation) || !_usingTarget(current, request)) return;
       }
+    } catch (e) {
+      if (_active(generation) && _pending == null) {
+        _error = errorMessage(e, ref.read(i18nProvider));
+      }
+      return;
+    } finally {
+      if (_active(generation)) setState(() => _saving = false);
+    }
+    widget.onSaved?.call();
+    if (_pending != null && isCurrentServerData) {
+      ref.read(serverConnectionsProvider.notifier).clearAllInMemoryCaches();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.isOpen || (_settings?.isDevSandbox ?? false)) {
+    if (!widget.isOpen ||
+        (_settings?.isDevSandbox ?? false) ||
+        _settings?.isFirstRunSetupRequired == false) {
       return const SizedBox.shrink();
     }
 
@@ -186,8 +244,10 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal>
             const SizedBox(height: 20),
 
             // Content
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 180),
+            Flexible(
+              child: SingleChildScrollView(
+                child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
               switchInCurve: Curves.easeOutCubic,
               switchOutCurve: Curves.easeInCubic,
               child: _saving
@@ -231,6 +291,49 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal>
                           ),
                         ),
                       ),
+                    )
+                  : _pending != null
+                  ? Column(
+                      key: const ValueKey('storage-check'),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(t.settings.storageUnconfirmed),
+                        ),
+                        const SizedBox(height: 16),
+                        Wrap(
+                          spacing: 12,
+                          children: [
+                            TextButton(
+                              onPressed: () {
+                                if (!_saving) setState(() => _pending = null);
+                              },
+                              child: Text(t.common.back),
+                            ),
+                            ElevatedButton(
+                              onPressed: () async {
+                                if (_pending != null) await _handleSave();
+                              },
+                              child: Text(t.settings.storageCheckAgain),
+                            ),
+                          ],
+                        ),
+                      ],
+                    )
+                  : _settings == null
+                  ? Column(
+                      key: const ValueKey('storage-load-error'),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_error case final message?)
+                          Semantics(liveRegion: true, child: Text(message)),
+                        const SizedBox(height: 16),
+                        ElevatedButton(
+                          onPressed: _loadSettings,
+                          child: Text(t.common.retry),
+                        ),
+                      ],
                     )
                   : Column(
                       key: const ValueKey('storage-options'),
@@ -296,6 +399,10 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal>
                             ),
                           ],
                         ),
+                        if (_error case final message?) ...[
+                          const SizedBox(height: 12),
+                          Semantics(liveRegion: true, child: Text(message)),
+                        ],
                         const SizedBox(height: 24),
 
                         // Action button
@@ -334,6 +441,8 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal>
                         ),
                       ],
                     ),
+                ),
+              ),
             ),
           ],
         ),

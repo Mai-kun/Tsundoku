@@ -678,7 +678,12 @@ class JobsClientController extends Notifier<JobsState> {
     final nowTerminal = !isActiveJob(job);
     final nowActiveCount = jobs.where(isActiveJob).length;
     final activeCleared = wasActiveCount > 0 && nowActiveCount == 0;
-    final jobSettled = nowTerminal && !wasTerminal;
+    // The local timeout may have preceded the commit. Reconcile again on
+    // confirmed success, but not on a replay of that same terminal event.
+    final lateCompletion =
+        previous?.status == JobStatus.unknown &&
+        job.status == JobStatus.completed;
+    final jobSettled = (nowTerminal && !wasTerminal) || lateCompletion;
 
     var nextProgressVersion = state.progressVersion;
     if (isActiveJob(job) &&
@@ -718,8 +723,6 @@ class JobsClientController extends Notifier<JobsState> {
       }
     }
 
-    final settled =
-        previous != null && isActiveJob(previous) != isActiveJob(job);
     if (isActiveJob(job)) {
       _evictionTimers.remove(job.jobId)?.cancel();
       // A batch job re-checks ambiguous rows as it walks through the import.
@@ -732,7 +735,7 @@ class JobsClientController extends Notifier<JobsState> {
     // Job is now terminal: clear safety timer.
     _safetyTimers.remove(job.jobId)?.cancel();
 
-    if (settled || (jobSettled && job.isFranchiseRelations)) {
+    if (jobSettled && (previous != null || job.isFranchiseRelations)) {
       // Completed / failed / cancelled jobs can leave newly parked rows
       // behind.
       _refreshPendingMatchesThrottled(true);

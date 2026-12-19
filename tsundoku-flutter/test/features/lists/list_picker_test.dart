@@ -80,6 +80,13 @@ void main() {
           },
           {
             'id': 'l2',
+            'name': 'Films by rule',
+            'itemsCount': 3,
+            'updatedAt': '2024-01-01T00:00:00Z',
+            'isSmart': true,
+          },
+          {
+            'id': 'l3',
             'name': 'Брошено',
             'itemsCount': 2,
             'updatedAt': '2024-01-01T00:00:00Z',
@@ -110,6 +117,7 @@ void main() {
     expect(find.text('Добавить в списки'), findsOneWidget);
     expect(find.text('Читаю'), findsOneWidget);
     expect(find.text('Брошено'), findsOneWidget);
+    expect(find.text('Films by rule'), findsNothing);
     expect(find.textContaining('5'), findsOneWidget); // listTitles(5)
     // Чекбокс l1 включён (accent-indigo).
     expect(find.byIcon(LucideIcons.check), findsOneWidget);

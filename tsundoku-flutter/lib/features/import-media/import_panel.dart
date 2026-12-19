@@ -159,6 +159,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
 
   // State
   List<CustomListSummary> _lists = const <CustomListSummary>[];
+  bool _hasSmartLists = false;
   bool _listsLoading = false;
   bool _listsFailed = false;
   DateTime? _listsCheckedAt;
@@ -375,6 +376,14 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     }
   }
 
+  // A stored destination may have been deleted or converted to a smart list.
+  bool get _invalidListTarget =>
+      _addToList &&
+      _listMode == 'existing' &&
+      (_listsLoading ||
+          _listsFailed ||
+          !_lists.any((list) => list.id == _targetListId));
+
   Future<void> _ensureLists() async {
     if (_listsLoading || _isFresh(_listsCheckedAt)) return;
     final api = ref.read(apiClientProvider);
@@ -386,9 +395,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       final lists = await api.getLists();
       if (!mounted || !identical(api, ref.read(apiClientProvider))) return;
       setState(() {
-        _lists = lists;
+        _lists = lists.where((list) => !list.isSmart).toList();
+        _hasSmartLists = lists.length != _lists.length;
         _listsCheckedAt = DateTime.now();
-        if (!lists.any((list) => list.id == _targetListId)) {
+        if (!_lists.any((list) => list.id == _targetListId)) {
           _targetListId = null;
         }
       });
@@ -712,7 +722,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       }
     }
 
-    if (_addToList && _listMode == 'existing' && _targetListId == null) {
+    if (_invalidListTarget) {
       setState(() => _error = t.importModal.chooseListError);
       return;
     }
@@ -839,6 +849,9 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     List<ParsedMediaItemDto>? skippedItems,
   }) async {
     final api = ref.read(apiClientProvider);
+    if (_invalidListTarget) {
+      throw Exception(ref.read(tProvider).importModal.chooseListError);
+    }
     final steamId64 = _preview?.steamId64;
     final steamApiKey = steamId64 == null
         ? ''
@@ -923,6 +936,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     ref.listen(apiClientProvider, (_, _) {
       setState(() {
         _lists = const [];
+        _hasSmartLists = false;
         _listsCheckedAt = null;
         _steamSourceCheckedAt = null;
         _listsLoading = _listsFailed = false;
@@ -2865,6 +2879,11 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                     ),
                   ),
                   const SizedBox(height: 6),
+                  if (_hasSmartLists)
+                    Text(
+                      t.views.smartMembershipHint,
+                      style: TextStyle(fontSize: 12, color: theme.textSecondary),
+                    ),
                   if (_listsLoading)
                     const LinearProgressIndicator(minHeight: 2),
                   if (_listsFailed)

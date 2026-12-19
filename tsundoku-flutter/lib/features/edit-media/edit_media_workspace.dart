@@ -6,7 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,6 +26,7 @@ import 'package:tsundoku_flutter/features/edit-media/workspace_threads.dart';
 import 'package:tsundoku_flutter/features/edit-media/workspace_window.dart';
 import 'package:tsundoku_flutter/features/prefetch-details/media_detail_prefetch.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
@@ -54,7 +55,7 @@ class EditMediaWorkspace extends ConsumerStatefulWidget {
 }
 
 class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, ServerDataState<EditMediaWorkspace> {
   // -------------------------------------------------------------------------
   // The workspace owns field state and passes it into reusable modules.
   // -------------------------------------------------------------------------
@@ -70,6 +71,10 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   List<QuoteDraft> _quotes = <QuoteDraft>[];
   List<MediaCoverItem> _covers = <MediaCoverItem>[];
   CategoryDraft _category = CategoryDraft.empty();
+  int _editorGeneration = 0;
+  MediaDetail? _loadedDetail;
+  bool _detailFailed = false;
+  bool get _ready => widget.editingItem == null || _loadedDetail != null;
   bool _submitting = false;
   Object? _submitError;
   String _validationError = '';
@@ -110,22 +115,42 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   }
 
   void _loadEditableItem() {
+    ++_editorGeneration;
     _quotesDirty = false;
+    _loadedDetail = null;
+    _detailFailed = false;
+    _submitting = false;
     final item = widget.editingItem;
     if (!widget.isOpen || item == null) return;
     _applyEditableFields(item);
-    loadMediaDetail(
-          ref.read(mediaDetailCacheProvider),
-          ref.read(apiClientProvider),
-          item.id,
-        )
-        .then((detail) {
-          if (!mounted || !widget.isOpen || widget.editingItem?.id != item.id) {
-            return;
-          }
-          _applyEditableFields(detail);
-        })
-        .catchError((_) {});
+    unawaited(_loadDetail(item));
+  }
+
+  bool _isCurrent(int generation) =>
+      isCurrentServerData && widget.isOpen && generation == _editorGeneration;
+
+  Future<void> _loadDetail(MediaItem item) async {
+    if (!isCurrentServerData) return;
+    final generation = _editorGeneration;
+    final cache = ref.read(mediaDetailCacheProvider);
+    try {
+      final detail = await loadMediaDetail(
+        cache,
+        ref.read(apiClientProvider),
+        item.id,
+      );
+      if (!_isCurrent(generation)) return;
+      final current = identical(cache.peek(item.id), detail);
+      if (!current || detail.id != item.id || detail.type != item.type) {
+        if (current) cache.invalidate(item.id);
+        setState(() => _detailFailed = true);
+        return;
+      }
+      _applyEditableFields(detail, initial: item);
+      _loadedDetail = detail;
+    } catch (_) {
+      if (_isCurrent(generation)) setState(() => _detailFailed = true);
+    }
   }
 
   Ticker? _threadTicker;
@@ -387,26 +412,27 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
 
   // -------------------------------------------------------------------------
   // -------------------------------------------------------------------------
-  void _applyEditableFields(MediaItem item) {
+  String _dateInput(String? value) =>
+      value?.substring(0, math.min(16, value.length)) ?? '';
+
+  void _applyEditableFields(MediaItem item, {MediaItem? initial}) {
     setState(() {
+      // Only the basic fields are editable while fetching a grid item's
+      // details. Preserve changes made since the original preview.
       _type = item.type.wire;
-      _title = item.title;
+      if (initial == null || _title == initial.title) _title = item.title;
       _coverUrl = item.coverUrl ?? '';
       _notes = item is MediaDetail ? (item.notes ?? '') : '';
-      _score = item.score?.toString() ?? '';
-      _startedAt =
-          item.startedAt?.substring(
-            0,
-            math.min(16, item.startedAt?.length ?? 0),
-          ) ??
-          '';
-      _finishedAt =
-          item.finishedAt?.substring(
-            0,
-            math.min(16, item.finishedAt?.length ?? 0),
-          ) ??
-          '';
-      _status = item.status;
+      if (initial == null || _score == (initial.score?.toString() ?? '')) {
+        _score = item.score?.toString() ?? '';
+      }
+      if (initial == null || _startedAt == _dateInput(initial.startedAt)) {
+        _startedAt = _dateInput(item.startedAt);
+      }
+      if (initial == null || _finishedAt == _dateInput(initial.finishedAt)) {
+        _finishedAt = _dateInput(item.finishedAt);
+      }
+      if (initial == null || _status == initial.status) _status = item.status;
 
       // Reset category draft fields when applying a new item so previous types cannot leak values.
       _category = CategoryDraft.empty();
@@ -731,7 +757,8 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   }
 
   Future<void> _submit() async {
-    if (_submitting) return;
+    if (!isCurrentServerData || !widget.isOpen || !_ready || _submitting) return;
+    final generation = _editorGeneration;
     final focus = FocusManager.instance;
     focus.primaryFocus?.unfocus();
     focus.applyFocusChangesIfNeeded();
@@ -769,20 +796,22 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           _category.bookFormat == 'web_novel';
       final MediaItem saved;
       if (editing != null) {
+        final detail = _loadedDetail!;
         saved = await ref
             .read(apiClientProvider)
             .updateMedia(
               editing.id,
               UpdateMediaPayload(
                 title: _title.trim(),
-                // Send an explicit list, including an empty one, to replace the saved value.
-                altTitles: _altTitles
-                    .map((value) => value.trim())
-                    .where((v) => v.isNotEmpty)
-                    .toList(),
+                // Omit unchanged values. Empty replacements explicitly clear.
+                altTitles: listEquals(_altTitles, detail.altTitles ?? const [])
+                    ? null
+                    : _altTitles
+                          .map((value) => value.trim())
+                          .where((v) => v.isNotEmpty)
+                          .toList(),
                 score: _numberOrNull(_score),
-                // Send an empty string to clear the field; null preserves the saved value.
-                notes: _notes.trim(),
+                notes: _notes == (detail.notes ?? '') ? null : _notes.trim(),
                 quotesJson: !_quotesDirty
                     ? null
                     : jsonEncode(
@@ -831,12 +860,13 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       } else {
         saved = await ref.read(apiClientProvider).createMedia(_buildPayload());
       }
+      if (!_isCurrent(generation)) return;
       widget.onCreated(saved);
       widget.onClose();
     } catch (error) {
-      if (mounted) setState(() => _submitError = error);
+      if (_isCurrent(generation)) setState(() => _submitError = error);
     } finally {
-      if (mounted) setState(() => _submitting = false);
+      if (_isCurrent(generation)) setState(() => _submitting = false);
     }
   }
 
@@ -1043,7 +1073,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                   const SizedBox(width: 8),
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: _submitting ? null : _submit,
+                    onTap: !_ready || _submitting ? null : _submit,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
@@ -1051,7 +1081,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                       ), // px-4 py-1.5
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(999),
-                        color: _submitting
+                        color: !_ready || _submitting
                             ? th.accent.withAlpha(178) // disabled:opacity-70
                             : th.accent,
                       ),
@@ -1090,6 +1120,28 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                 ],
               ),
             ),
+            if (!_ready)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      _detailFailed
+                          ? t.createModal.detailLoadFailed
+                          : t.common.loading,
+                      style: TextStyle(color: th.textPrimary),
+                    ),
+                  ),
+                  if (_detailFailed)
+                    TextButton(
+                      onPressed: () {
+                        setState(() => _detailFailed = false);
+                        unawaited(_loadDetail(widget.editingItem!));
+                      },
+                      child: Text(t.common.retry),
+                    ),
+                ],
+              ),
             if (_validationError.isNotEmpty || _submitError != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8), // mt-2
@@ -1292,70 +1344,10 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                 constraints: const BoxConstraints(maxWidth: 576), // max-w-xl
                 child: Column(
                   children: [
-                    section(
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          BaseMediaModule(
-                            idPrefix: 'create',
-                            type: MediaType.fromWire(_type),
-                            title: _title,
-                            titleFocusNode: _titleFocus,
-                            score: _score,
-                            status: _status,
-                            startedAt: _startedAt,
-                            finishedAt: _finishedAt,
-                            onTypeChange: (v) => setState(() => _type = v.wire),
-                            onTitleChange: (v) => setState(() => _title = v),
-                            onScoreChange: (v) => setState(() => _score = v),
-                            onStatusChange: (v) => setState(() => _status = v),
-                            onStartedAtChange: (v) =>
-                                setState(() => _startedAt = v),
-                            onFinishedAtChange: (v) =>
-                                setState(() => _finishedAt = v),
-                          ),
-                          const SizedBox(height: 12), // space-y-3
-                          CategoryFieldsModule(
-                            type: _type,
-                            category: _category,
-                            onCategoryChange: (next) =>
-                                setState(() => _category = next),
-                            isEditing: widget.editingItem != null,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16), // gap-4
-                    section(
-                      AltTitlesModule(
-                        altTitles: _altTitles,
-                        onChange: (next) => setState(() => _altTitles = next),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    section(
-                      NotesModule(
-                        notes: _notes,
-                        onNotesChange: (v) => setState(() => _notes = v),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    section(
-                      QuotesModule(quotes: _quotes, onChange: _setQuotes),
-                    ),
-                    const SizedBox(height: 16),
-                    section(
-                      ImagesModule(
-                        mediaId: widget.editingItem?.id,
-                        coverUrl: _coverUrl,
-                        coverBlurred:
-                            widget.editingItem?.isCoverBlurred ?? false,
-                        onCoverUrlChange: (v) => setState(() => _coverUrl = v),
-                        title: _title,
-                        covers: _covers,
-                        onCoversChange: _handleCoversChange,
-                      ),
-                    ),
+                    for (final id in const ['main', 'alt', 'notes', 'quotes', 'images']) ...[
+                      if (id != 'main') const SizedBox(height: 16),
+                      section(_buildWindowBody(t, id, flat: false, showLabel: true)),
+                    ],
                   ],
                 ),
               ),
@@ -1372,6 +1364,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     required bool flat,
     required bool showLabel,
   }) {
+    if (!_ready && winId != 'main') return const SizedBox.shrink();
     switch (winId) {
       case 'main':
         return Column(
@@ -1394,13 +1387,19 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
               onStartedAtChange: (v) => setState(() => _startedAt = v),
               onFinishedAtChange: (v) => setState(() => _finishedAt = v),
             ),
-            const SizedBox(height: 16), // space-y-4
-            CategoryFieldsModule(
-              flat: flat,
-              type: _type,
-              category: _category,
-              onCategoryChange: (next) => setState(() => _category = next),
-              isEditing: widget.editingItem != null,
+            SizedBox(height: flat ? 16 : 12),
+            ExcludeFocus(
+              excluding: !_ready,
+              child: AbsorbPointer(
+                absorbing: !_ready,
+                child: CategoryFieldsModule(
+                  flat: flat,
+                  type: _type,
+                  category: _category,
+                  onCategoryChange: (next) => setState(() => _category = next),
+                  isEditing: widget.editingItem != null,
+                ),
+              ),
             ),
           ],
         );

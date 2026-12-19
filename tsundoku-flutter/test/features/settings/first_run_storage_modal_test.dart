@@ -12,6 +12,13 @@ import 'package:tsundoku_flutter/shared/api/api.dart';
 
 class _FakeStorageAdapter implements HttpClientAdapter {
   Map<String, dynamic>? lastPostBody;
+  bool reject = false;
+  bool loadFailed = false;
+  String? activeCustom;
+  bool restart = false;
+  bool switched = false;
+  int posts = 0;
+  bool wentDown = false;
 
   @override
   Future<ResponseBody> fetch(
@@ -21,13 +28,20 @@ class _FakeStorageAdapter implements HttpClientAdapter {
   ) async {
     if (options.path.contains('/api/settings/storage') &&
         options.method == 'GET') {
+      if (loadFailed) return ResponseBody.fromString('', 503);
+      if (restart && posts > 0 && !wentDown) {
+        wentDown = true;
+        return ResponseBody.fromString('', 503);
+      }
       return ResponseBody.fromString(
         jsonEncode({
-          'mode': 'default',
+          'mode': lastPostBody?['mode'] ?? 'default',
+          'dataDirectory': activeCustom ??
+              (switched ? '/app/data' : '/home/user/.local/share/Tsundoku'),
           'defaultDirectory': '/home/user/.local/share/Tsundoku',
           'portableDirectory': '/app/data',
-          'customPath': null,
-          'isFirstRunSetupRequired': true,
+          'customPath': activeCustom,
+          'isFirstRunSetupRequired': posts == 0,
         }),
         200,
         headers: {
@@ -38,12 +52,13 @@ class _FakeStorageAdapter implements HttpClientAdapter {
 
     if (options.path.contains('/api/settings/storage') &&
         options.method == 'POST') {
+      posts++;
       lastPostBody = options.data is Map<String, dynamic>
           ? options.data as Map<String, dynamic>
           : <String, dynamic>{};
       return ResponseBody.fromString(
-        jsonEncode({'restartScheduled': false}),
-        200,
+        jsonEncode(reject ? {'detail': 'Folder is not writable'} : {'restartScheduled': restart}),
+        reject ? 400 : 200,
         headers: {
           Headers.contentTypeHeader: [Headers.jsonContentType],
         },
@@ -174,5 +189,84 @@ void main() {
     expect(find.textContaining('По умолчанию'), findsOneWidget);
     expect(find.textContaining('Рядом с программой'), findsOneWidget);
     expect(find.textContaining('Свой путь'), findsOneWidget);
+  });
+
+  testWidgets('F18b failed initial read cannot submit guessed defaults', (
+    tester,
+  ) async {
+    final adapter = _FakeStorageAdapter()..loadFailed = true;
+    await tester.pumpWidget(_buildSubject(adapter: adapter));
+    await tester.pumpAndSettle();
+    expect(find.text('Начать'), findsNothing);
+    adapter.loadFailed = false;
+    await tester.tap(find.text('Повторить'));
+    await tester.pumpAndSettle();
+    expect(find.text('Начать'), findsOneWidget);
+    expect(adapter.posts, 0);
+  });
+
+  testWidgets('F18b custom target must match the submitted folder', (
+    tester,
+  ) async {
+    final adapter = _FakeStorageAdapter()
+      ..restart = true
+      ..activeCustom = '/previous';
+    var saves = 0;
+    await tester.pumpWidget(_buildSubject(adapter: adapter, onSaved: () => saves++));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Свой путь'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '/chosen');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(ElevatedButton));
+    await tester.pumpAndSettle();
+    expect(saves, 0);
+    adapter.loadFailed = true;
+    await tester.tap(find.text('Проверить снова'));
+    await tester.pumpAndSettle();
+    expect(saves, 0);
+    await tester.tap(find.text('Назад'));
+    await tester.pumpAndSettle();
+    expect(find.text('/chosen'), findsOneWidget);
+    expect(adapter.posts, 1);
+  });
+
+  testWidgets('F18b rejected folder is explained and can be corrected', (
+    tester,
+  ) async {
+    final adapter = _FakeStorageAdapter()..reject = true;
+    var saves = 0;
+    await tester.pumpWidget(_buildSubject(adapter: adapter, onSaved: () => saves++));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Свой путь'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '/unwritable');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(ElevatedButton));
+    await tester.pumpAndSettle();
+    expect(saves, 0);
+    expect(find.text('/unwritable'), findsOneWidget);
+    expect(find.textContaining('Folder is not writable'), findsOneWidget);
+  });
+
+  testWidgets('F18b rechecks actual root without resubmitting a slow restart', (
+    tester,
+  ) async {
+    final adapter = _FakeStorageAdapter()..restart = true;
+    var saves = 0;
+    await tester.pumpWidget(_buildSubject(adapter: adapter, onSaved: () => saves++));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Рядом с программой'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(ElevatedButton));
+    await tester.pumpAndSettle();
+    expect(adapter.wentDown, isTrue);
+    expect(saves, 0);
+    expect(find.text('Проверить снова'), findsOneWidget);
+    adapter.switched = true;
+    await tester.tap(find.text('Проверить снова'));
+    await tester.pumpAndSettle();
+    expect(saves, 1);
+    expect(adapter.posts, 1);
   });
 }

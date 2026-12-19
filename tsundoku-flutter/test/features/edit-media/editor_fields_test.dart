@@ -1,0 +1,275 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tsundoku_flutter/features/edit-media/base_media_module.dart';
+import 'package:tsundoku_flutter/features/edit-media/category_fields_module.dart';
+import 'package:tsundoku_flutter/features/edit-media/edit_media_workspace.dart';
+import 'package:tsundoku_flutter/features/edit-media/module_types.dart';
+import 'package:tsundoku_flutter/features/edit-media/quotes_module.dart';
+import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
+import 'package:tsundoku_flutter/shared/types/dtos.dart';
+import 'package:tsundoku_flutter/shared/types/enums.dart';
+import 'package:tsundoku_flutter/shared/types/models.dart';
+import 'package:tsundoku_flutter/shared/ui/confirm_dialog.dart';
+import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
+
+class _Recorder extends TsundokuApi {
+  _Recorder(MediaType type, MediaStatus status)
+    : detail = MediaDetail.fromJson({
+        'id': 'demo',
+        'type': type.wire,
+        'title': 'Demo',
+        'status': status.value,
+        'score': 5,
+        'createdAt': '2024-01-01T00:00:00Z',
+        'startedAt': '2024-01-02T03:04:05Z',
+        'finishedAt': DateTime(2024, 3, 5).toUtc().toIso8601String(),
+        'totalVolumes': 10,
+        'totalChapters': 33,
+        'currentVolume': 7,
+        'hoursPlayed': 9,
+        'durationMinutes': 87,
+        'isAnime': true,
+      }),
+      super(Dio());
+
+  final MediaDetail detail;
+  final writes = <Map<String, dynamic>>[];
+
+  @override
+  Future<MediaDetail> getMediaItem(String id) async => detail;
+
+  @override
+  Future<MediaDetail> createMedia(CreateMediaBase payload) async {
+    writes.add(payload.toJson());
+    return detail;
+  }
+
+  @override
+  Future<MediaDetail> updateMedia(String id, UpdateMediaPayload payload) async {
+    writes.add(payload.toJson());
+    return detail;
+  }
+}
+
+Future<_Recorder> _open(
+  WidgetTester tester,
+  MediaType type, {
+  bool editing = false,
+  MediaStatus status = MediaStatus.inProgress,
+}) async {
+  SharedPreferences.setMockInitialValues({});
+  tester.view.physicalSize = const Size(1600, 900);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final api = _Recorder(type, status);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [apiClientProvider.overrideWithValue(api)],
+      child: MaterialApp(
+        theme: buildTsundokuTheme(),
+        home: Material(
+          child: EditMediaWorkspace(
+            isOpen: true,
+            onClose: () {},
+            onCreated: (_) {},
+            editingItem: editing ? api.detail : null,
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  return api;
+}
+
+void main() {
+  for (final type in MediaType.values) {
+    testWidgets('F04b ${type.wire} submits common fields in one create', (
+      tester,
+    ) async {
+      final api = await _open(tester, type);
+      final form = tester.widget<BaseMediaModule>(find.byType(BaseMediaModule));
+      form.onTypeChange!(type);
+      form.onTitleChange!('Demo');
+      form.onScoreChange!('8');
+      form.onStatusChange!(MediaStatus.completed);
+      form.onStartedAtChange!('2024-03-01T10:00');
+      form.onFinishedAtChange!('2024-03-05T11:00');
+      final section = tester.widget<CategoryFieldsModule>(
+        find.byType(CategoryFieldsModule),
+      );
+      section.onCategoryChange!(section.category.copyWith(
+        platform: 'PC',
+        hoursPlayed: '0',
+        durationMinutes: '93',
+        isAnime: true,
+        currentVolume: '0',
+        studio: 'Demo studio',
+        network: 'Demo network',
+        author: 'Writer',
+        seasons: const [
+          SeasonDraft(seasonNumber: '1', title: 'Season', totalEpisodes: '20'),
+        ],
+      ));
+      tester.widget<QuotesModule>(find.byType(QuotesModule)).onChange!(const [
+        MediaQuote(
+          id: 'quote',
+          text: 'Example',
+          pageOrContext: 'p. 10',
+          createdAt: '2024-03-02T10:00:00Z',
+        ),
+      ]);
+      await tester.pump();
+      await tester.tap(find.text('Добавить'));
+      await tester.pump();
+      final body = api.writes.single;
+      expect(body['type'], type.wire);
+      expect(body['status'], MediaStatus.completed.value);
+      expect(body['score'], 8);
+      switch (type) {
+        case MediaType.game:
+          expect(body['platform'], 'PC');
+          expect(body['hoursPlayed'], 0);
+        case MediaType.book:
+          expect(body['author'], 'Writer');
+        case MediaType.manga:
+          expect(body['currentVolume'], 0);
+        case MediaType.movie:
+          expect(body['durationMinutes'], 93);
+        case MediaType.tvshow:
+          expect(body['network'], 'Demo network');
+          expect(body['seasons'], hasLength(1));
+      }
+      expect(body['startedAt'], DateTime(2024, 3, 1, 10).toUtc().toIso8601String());
+      expect(body['finishedAt'], DateTime(2024, 3, 5, 11).toUtc().toIso8601String());
+      expect(jsonDecode(body['quotesJson'] as String), [
+        {
+          'id': 'quote',
+          'text': 'Example',
+          'pageOrContext': 'p. 10',
+          'createdAt': '2024-03-02T10:00:00Z',
+        },
+      ]);
+    });
+
+    testWidgets('F04c ${type.wire} retains edits and explicit zero', (tester) async {
+      final api = await _open(tester, type, editing: true);
+      final form = tester.widget<BaseMediaModule>(find.byType(BaseMediaModule));
+      final section = tester.widget<CategoryFieldsModule>(
+        find.byType(CategoryFieldsModule),
+      );
+      form.onScoreChange!('');
+      section.onCategoryChange!(section.category.copyWith(
+        hoursPlayed: '0',
+        durationMinutes: '0',
+        isAnime: false,
+        currentVolume: '0',
+        studio: 'Edited',
+        network: 'New network',
+        author: 'Writer',
+      ));
+      await tester.pump();
+      await tester.tap(find.text('Сохранить'));
+      await tester.pump();
+      final body = api.writes.single;
+      final expected = switch (type) {
+        MediaType.game => {'hoursPlayed': 0},
+        MediaType.book => {'author': 'Writer'},
+        MediaType.manga => {'currentVolume': 0, 'author': 'Writer'},
+        MediaType.movie => {'isAnime': false, 'studio': 'Edited', 'durationMinutes': 0},
+        MediaType.tvshow => {'isAnime': false, 'studio': 'Edited', 'network': 'New network'},
+      };
+      for (final field in expected.entries) {
+        expect(body[field.key], field.value, reason: field.key);
+      }
+      expect(body['clearScore'], isTrue);
+      expect(body['startedAt'], isNull, reason: 'Unchanged timestamp keeps full precision');
+      expect(form.onTypeChange, isNull);
+      final select = tester.widget<TsundokuSelect<String>>(
+        find.byWidgetPredicate(
+          (w) => w is TsundokuSelect<String> && w.id == 'create-type',
+        ),
+      );
+      expect(select.disabled, isTrue);
+    });
+  }
+
+  testWidgets('F04b invalid score prevents a silent unscored save', (
+    tester,
+  ) async {
+    final api = await _open(tester, MediaType.movie);
+    final form = tester.widget<BaseMediaModule>(find.byType(BaseMediaModule));
+    form.onTypeChange!(MediaType.movie);
+    form.onTitleChange!('Demo');
+    form.onScoreChange!('11');
+    await tester.pump();
+    await tester.tap(find.text('Добавить'));
+    await tester.pump();
+    expect(api.writes, isEmpty);
+  });
+
+  testWidgets('F04c local calendar days and explicitly cleared fields', (
+    tester,
+  ) async {
+    final api = await _open(tester, MediaType.manga, editing: true);
+    final form = tester.widget<BaseMediaModule>(find.byType(BaseMediaModule));
+    expect(form.finishedAt, '2024-03-05');
+    form.onStartedAtChange!('');
+    form.onFinishedAtChange!('2024-04-02');
+    final fields = tester.widget<CategoryFieldsModule>(
+      find.byType(CategoryFieldsModule),
+    );
+    fields.onCategoryChange!(fields.category.copyWith(
+      totalChapters: '',
+      totalPages: '',
+    ));
+    await tester.pump();
+    await tester.tap(find.text('Сохранить'));
+    await tester.pump();
+    final body = api.writes.single;
+    expect(body['clearStartedAt'], isTrue);
+    expect(body['finishedAt'], DateTime(2024, 4, 2).toUtc().toIso8601String());
+    expect(body['clearTotalVolumes'], isTrue);
+    expect(body['clearTotalChapters'], isTrue);
+    expect(body['currentVolume'], isNull);
+  });
+
+  testWidgets('F04c leaving Completed confirms before saving the editor', (
+    tester,
+  ) async {
+    final api = await _open(
+      tester,
+      MediaType.game,
+      editing: true,
+      status: MediaStatus.completed,
+    );
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(EditMediaWorkspace)),
+      listen: false,
+    );
+    final form = tester.widget<BaseMediaModule>(find.byType(BaseMediaModule));
+    form.onStatusChange!(MediaStatus.planned);
+    await tester.pump();
+    for (final accept in [false, true]) {
+      await tester.tap(find.text('Сохранить'));
+      await tester.pump();
+      expect(api.writes, isEmpty);
+      expect(scope.read(confirmDialogProvider).current, isNotNull);
+      await scope.read(confirmDialogProvider.notifier).settle(
+        accept,
+        ConfirmRemember.none,
+      );
+      await tester.pump();
+      if (!accept) expect(api.writes, isEmpty);
+    }
+    expect(api.writes.single['status'], MediaStatus.planned.value);
+    expect(api.writes.single['hoursPlayed'], isNull);
+  });
+}

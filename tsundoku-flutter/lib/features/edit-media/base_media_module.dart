@@ -183,6 +183,7 @@ class _BaseMediaModuleState extends ConsumerState<BaseMediaModule> {
                           )
                           .toList(),
                       value: widget.type.wire,
+                      disabled: widget.onTypeChange == null,
                       onChange: (next) =>
                           widget.onTypeChange?.call(MediaType.fromWire(next)),
                     ),

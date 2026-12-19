@@ -599,7 +599,7 @@ public static class SettingsEndpoints
                         "Каталог назначения занят или уже содержит данные Tsundoku. Выберите пустой каталог."));
                 }
 
-                if (destinationLock is { HasDataLock: false } || !TryPrepareStorage(targetLayout))
+                if (destinationLock is { HasDataLock: false } || !TryPrepareStorage(targetLayout, isCurrentRoot: !needsRestart))
                     return InvalidStoragePath();
 
                 if (moving)
@@ -874,14 +874,15 @@ public static class SettingsEndpoints
         ["customPath"] = ["Проверьте путь и права на запись. Убедитесь, что папку не использует другой сервер."]
     });
 
-    internal static bool TryPrepareStorage(AppPaths.ResolvedStorageLayout target)
+    internal static bool TryPrepareStorage(AppPaths.ResolvedStorageLayout target, bool isCurrentRoot = false)
     {
         // Recovery uses the absence of media and cover directories to detect interrupted moves.
         var journal = Path.Combine(target.RootDirectory, ".restore-" + Path.GetFileName(target.DatabaseFilePath));
-        if (Path.Exists(Path.Combine(journal, "pending")) || Directory.Exists(target.DatabaseFilePath)) return false;
+        if (Path.Exists(Path.Combine(journal, "pending"))) return false;
 
         try
         {
+            if (!CanUseDatabase(target.DatabaseFilePath, isCurrentRoot)) return false;
             foreach (var directory in new[] { target.RootDirectory, target.MediaDirectory, target.CoversDirectory, target.LogsDirectory })
             {
                 Directory.CreateDirectory(directory);
@@ -895,6 +896,32 @@ public static class SettingsEndpoints
         {
             return false;
         }
+    }
+
+    private static bool CanUseDatabase(string path, bool isCurrentRoot)
+    {
+        FileAttributes attributes;
+        try
+        {
+            attributes = File.GetAttributes(path);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // A new library only needs the directory write probes.
+            return true;
+        }
+
+        const FileAttributes unsupported = FileAttributes.Directory | FileAttributes.Device |
+            FileAttributes.ReparsePoint | FileAttributes.ReadOnly;
+        if ((attributes & unsupported) != 0) return false;
+
+        // Check Windows ACLs without writing bytes or opening an active SQLite file.
+        // On Unix, closing another descriptor can release process-wide SQLite locks.
+        if (OperatingSystem.IsWindows() && !isCurrentRoot)
+        {
+            using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+        }
+        return true;
     }
 
     private static bool HasMigrationData(AppPaths source, AppPaths.ResolvedStorageLayout target)

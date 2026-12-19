@@ -52,6 +52,13 @@ bool isValidServerUrl(String raw) {
       uri.userInfo.isEmpty;
 }
 
+/// Origin comparison for credentials, independent of the API base path.
+bool sameServerOrigin(String first, String second) {
+  if (!isValidServerUrl(first) || !isValidServerUrl(second)) return false;
+  return Uri.parse(normalizeServerUrl(first)).origin ==
+      Uri.parse(normalizeServerUrl(second)).origin;
+}
+
 String defaultProfileNameForUrl(String url) {
   final labels = t.serverConnect;
   final uri = Uri.tryParse(normalizeServerUrl(url));
@@ -452,6 +459,7 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
   final ServerConnectionsStorage? _storageOverride;
   final ServerPinger? _pingerOverride;
   Future<void> _profileOperations = Future<void>.value();
+  int _validation = 0;
   static int _idCounter = 0;
 
   ServerConnectionsController({
@@ -505,15 +513,6 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
           ? token
           : null,
     );
-  }
-
-  String _origin(String url) {
-    final uri = Uri.tryParse(url);
-    return uri != null &&
-            uri.hasAuthority &&
-            (uri.scheme == 'http' || uri.scheme == 'https')
-        ? uri.origin
-        : url;
   }
 
   bool _isConnectionChange(ServerConnection next) {
@@ -589,7 +588,7 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
               ? prev.name
               : ref.read(tProvider).serverConnect.localServer,
           url: normalized,
-          apiToken: _origin(prev.url) == _origin(normalized)
+          apiToken: sameServerOrigin(prev.url, normalized)
               ? prev.apiToken
               : null,
           isLocalAuto: isLocal,
@@ -723,24 +722,39 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
     String? name,
     String? apiToken,
     String? editingProfileId,
+    String? tokenUrl,
+    bool Function()? stillEditing,
     bool skipPing = false,
-  }) => _editProfiles(
-    () => _connectAndSaveProfile(
-      url: url,
-      name: name,
-      apiToken: apiToken,
-      editingProfileId: editingProfileId,
-      skipPing: skipPing,
-    ),
-  );
+  }) {
+    final request = ++_validation;
+    final epoch = ref.read(serverSessionEpochProvider);
+    return _editProfiles(
+      () => _connectAndSaveProfile(
+        url: url,
+        name: name,
+        apiToken: apiToken,
+        editingProfileId: editingProfileId,
+        tokenUrl: tokenUrl,
+        skipPing: skipPing,
+        isCurrent: () =>
+            request == _validation &&
+            isCurrentEpoch(epoch) &&
+            (stillEditing?.call() ?? true),
+      ),
+    );
+  }
 
   Future<ServerPingResult> _connectAndSaveProfile({
     required String url,
     String? name,
     String? apiToken,
     String? editingProfileId,
+    required String? tokenUrl,
     required bool skipPing,
+    required bool Function() isCurrent,
   }) async {
+    const cancelled = ServerPingResult(ServerPingStatus.offline);
+    if (!isCurrent()) return cancelled;
     final normalized = normalizeServerUrl(url);
     if (!isValidServerUrl(normalized)) {
       return ServerPingResult(
@@ -749,18 +763,37 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
       );
     }
 
-    final cleanToken = (apiToken == null || apiToken.trim().isEmpty)
+    final editIdx = editingProfileId == null
+        ? -1
+        : state.profiles.indexWhere((p) => p.id == editingProfileId);
+    if (editingProfileId != null && editIdx < 0) return cancelled;
+    final previous = editIdx < 0 ? null : state.profiles[editIdx];
+    final token = apiToken?.trim();
+
+    // A prefilled token belongs to the saved endpoint. A newly typed token
+    // belongs to the address shown at entry, even if the URL changes again.
+    final boundUrl = tokenUrl ??
+        (previous?.apiToken?.trim() == token ? previous?.url : null);
+    final cleanToken = token == null ||
+            token.isEmpty ||
+            (boundUrl != null && !sameServerOrigin(boundUrl, normalized))
         ? null
-        : apiToken.trim();
+        : token;
     if (cleanToken != null && !serverUrlAllowsToken(normalized)) {
       return ServerPingResult(
         ServerPingStatus.unauthorized,
         ref.read(tProvider).serverConnect.insecureToken,
       );
     }
-    final ping = skipPing
+    final canSkip = skipPing &&
+        previous != null &&
+        previous.id == state.activeProfileId &&
+        previous.url == normalized &&
+        previous.apiToken == cleanToken;
+    final ping = canSkip
         ? const ServerPingResult(ServerPingStatus.online)
         : await _pinger(normalized, apiToken: cleanToken);
+    if (!isCurrent()) return cancelled;
     if (!ping.isOnline) {
       state = state.copyWith(lastConnectionError: ping.errorMessage);
       return ping;
@@ -772,9 +805,6 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
 
     final list = List<ServerProfile>.from(state.profiles);
     final ServerProfile saved;
-    final editIdx = editingProfileId == null
-        ? -1
-        : list.indexWhere((p) => p.id == editingProfileId);
     if (editIdx >= 0) {
       saved = list[editIdx].copyWith(
         name: cleanName,
@@ -808,6 +838,7 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
     if (_isConnectionChange(_connectionFor(saved))) {
       await flushPendingProgressWrites();
     }
+    if (!isCurrent()) return cancelled;
     await _persist(list, saved.id);
     _activate(saved);
 
@@ -821,8 +852,11 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
     return ping;
   }
 
-  Future<void> switchToProfile(String profileId) =>
-      _editProfiles(() => _switchToProfile(profileId));
+  Future<void> switchToProfile(String profileId) {
+    // Supersede an in-flight form probe before waiting for its queue slot.
+    _validation++;
+    return _editProfiles(() => _switchToProfile(profileId));
+  }
 
   Future<void> _switchToProfile(String profileId) async {
     ServerProfile? target;
@@ -880,8 +914,10 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
     state = state.copyWith(profiles: nextProfiles);
   }
 
-  Future<void> deleteProfile(String profileId) =>
-      _editProfiles(() => _deleteProfile(profileId));
+  Future<void> deleteProfile(String profileId) {
+    _validation++;
+    return _editProfiles(() => _deleteProfile(profileId));
+  }
 
   Future<void> _deleteProfile(String profileId) async {
     final nextProfiles = state.profiles
@@ -918,9 +954,9 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
       // Re-probe the existing local profile even when two saved profiles share the origin.
       final localIdx = list.indexWhere((p) => p.isLocalAuto);
       final sameOrigin =
-          localIdx >= 0 && _origin(list[localIdx].url) == _origin(candidate)
+          localIdx >= 0 && sameServerOrigin(list[localIdx].url, candidate)
           ? localIdx
-          : list.indexWhere((p) => _origin(p.url) == _origin(candidate));
+          : list.indexWhere((p) => sameServerOrigin(p.url, candidate));
       final idx = sameOrigin >= 0 ? sameOrigin : localIdx;
       final token = sameOrigin < 0
           ? null
@@ -932,7 +968,7 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
           final previous = list[idx];
           localProfile = previous.copyWith(
             url: candidate,
-            apiToken: _origin(previous.url) == _origin(candidate)
+            apiToken: sameServerOrigin(previous.url, candidate)
                 ? previous.apiToken
                 : null,
             isLocalAuto: true,
@@ -975,13 +1011,16 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
     state = state.copyWith(needsServerSelection: true);
   });
 
-  Future<void> closeServerSelector() => _editProfiles(() async {
-    final profile = state.activeProfile;
-    if (profile != null) {
-      _activate(profile);
-      state = state.copyWith(needsServerSelection: false);
-    }
-  });
+  Future<void> closeServerSelector() {
+    _validation++;
+    return _editProfiles(() async {
+      final profile = state.activeProfile;
+      if (profile != null) {
+        _activate(profile);
+        state = state.copyWith(needsServerSelection: false);
+      }
+    });
+  }
 }
 
 final serverConnectionsProvider =

@@ -31,6 +31,8 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
   final Map<String, ServerPingResult?> _statuses =
       <String, ServerPingResult?>{};
   String? _editingProfileId;
+  String _tokenUrl = '';
+  int _statusRequest = 0;
   String? _errorMessage;
   bool _isSubmitting = false;
   bool _isDiscovering = false;
@@ -62,6 +64,7 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
   }
 
   Future<void> _refreshStatuses() async {
+    final request = ++_statusRequest;
     final profiles = ref.read(serverConnectionsProvider).profiles;
     if (profiles.isEmpty) return;
 
@@ -75,13 +78,18 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
     await Future.wait(
       profiles.map((profile) async {
         final result = await ctrl.pingProfile(profile);
-        if (!mounted) return;
+        if (!mounted ||
+            request != _statusRequest ||
+            !ref.read(serverConnectionsProvider).profiles.contains(profile)) {
+          return;
+        }
         setState(() => _statuses[profile.id] = result);
       }),
     );
   }
 
   Future<void> _handleConnectForm() async {
+    if (_isSubmitting || _isDiscovering) return;
     final rawUrl = _urlController.text.trim();
     if (rawUrl.isEmpty) {
       setState(
@@ -95,23 +103,31 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
       _errorMessage = null;
     });
 
-    final result = await ref
-        .read(serverConnectionsProvider.notifier)
-        .connectAndSaveProfile(
-          url: rawUrl,
-          name: _nameController.text.trim(),
-          apiToken: _tokenController.text.trim(),
-          editingProfileId: _editingProfileId,
-        );
-
-    if (!mounted) return;
-    setState(() => _isSubmitting = false);
-    if (!result.isOnline) {
-      setState(() {
-        _errorMessage =
-            result.errorMessage ??
-            ref.read(tProvider).serverConnect.unavailable;
-      });
+    final editing = _editingProfileId;
+    bool stillEditing() => mounted && editing == _editingProfileId;
+    try {
+      final result = await ref
+          .read(serverConnectionsProvider.notifier)
+          .connectAndSaveProfile(
+            url: rawUrl,
+            name: _nameController.text.trim(),
+            apiToken: _tokenController.text.trim(),
+            tokenUrl: _tokenUrl,
+            editingProfileId: editing,
+            stillEditing: stillEditing,
+          );
+      if (stillEditing() && !result.isOnline) {
+        setState(() {
+          _errorMessage = result.errorMessage ??
+              ref.read(tProvider).serverConnect.unavailable;
+        });
+      }
+    } catch (_) {
+      if (stillEditing()) {
+        setState(() => _errorMessage = ref.read(tProvider).errors.connectionError);
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
@@ -122,8 +138,14 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
     });
 
     final ctrl = ref.read(serverConnectionsProvider.notifier);
+    final epoch = ref.read(serverSessionEpochProvider);
     final ping = await ctrl.pingProfile(profile);
     if (!mounted) return;
+    if (!ctrl.isCurrentEpoch(epoch) ||
+        !ref.read(serverConnectionsProvider).profiles.contains(profile)) {
+      setState(() => _isSubmitting = false);
+      return;
+    }
 
     if (!ping.isOnline) {
       setState(() {
@@ -168,6 +190,7 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
       _editingProfileId = profile.id;
       _nameController.text = profile.name;
       _urlController.text = profile.url;
+      _tokenUrl = profile.url;
       _tokenController.text = profile.apiToken ?? '';
       if (clearError) _errorMessage = null;
     });
@@ -178,6 +201,7 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
       _editingProfileId = null;
       _nameController.clear();
       _urlController.clear();
+      _tokenUrl = '';
       _tokenController.clear();
       _errorMessage = null;
     });
@@ -361,6 +385,7 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                         const SizedBox(height: 6),
                         TsundokuTextField(
                           controller: _nameController,
+                          enabled: !_isSubmitting && !_isDiscovering,
                           placeholder: labels.nameExample,
                         ),
                         const SizedBox(height: 14),
@@ -375,6 +400,12 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                         const SizedBox(height: 6),
                         TsundokuTextField(
                           controller: _urlController,
+                          enabled: !_isSubmitting && !_isDiscovering,
+                          onChanged: (value) {
+                            if (!sameServerOrigin(_tokenUrl, value)) {
+                              _tokenController.clear();
+                            }
+                          },
                           placeholder: t.serverConnect.remoteUrlPlaceholder,
                           onSubmitted: (_) => _handleConnectForm(),
                         ),
@@ -390,6 +421,8 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                         const SizedBox(height: 6),
                         TsundokuTextField(
                           controller: _tokenController,
+                          enabled: !_isSubmitting && !_isDiscovering,
+                          onChanged: (_) => _tokenUrl = _urlController.text,
                           obscureText: _obscureToken,
                           placeholder: t.serverConnect.tokenPlaceholder,
                           suffix: GestureDetector(

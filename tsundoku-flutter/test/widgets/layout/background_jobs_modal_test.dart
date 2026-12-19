@@ -296,6 +296,34 @@ void main() {
       expect(adapter.seen.any((o) => o.path.contains('/api/jobs/j1')), isTrue);
     });
 
+    testWidgets('F16b missing job shows last progress and refresh guidance', (
+      tester,
+    ) async {
+      setupApi();
+      handler = (options) => jsonBody([]);
+      final controller = container.read(jobsClientProvider.notifier);
+      controller.applyJson(
+        jsonEncode({
+          'jobId': 'missing',
+          'title': 'Import',
+          'progressPercent': 45,
+          'currentStep': 'Fetching episodes',
+          'status': 'Running',
+          'startedAt': '2024-01-01T00:00:00Z',
+        }),
+      );
+      final sync = controller.syncJobs();
+      await pumpModal(tester);
+      await tester.pumpAndSettle();
+
+      await sync;
+      expect(find.text('Итог неизвестен. Обновите библиотеку.'), findsOneWidget);
+      expect(find.text('45%'), findsOneWidget);
+      expect(find.text('Отменить задачу'), findsNothing);
+      expect(find.text('Готово'), findsNothing);
+      controller.reset();
+    });
+
     testWidgets('shows localized franchise counts and allows cancellation', (
       tester,
     ) async {

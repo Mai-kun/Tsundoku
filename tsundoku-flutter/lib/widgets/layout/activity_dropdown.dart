@@ -120,6 +120,8 @@ class _ActivityDropdownState extends ConsumerState<ActivityDropdown> {
         return t.activity.completed;
       case JobStatus.failed:
         return t.activity.failed;
+      case JobStatus.unknown:
+        return t.activity.unknownOutcome;
       case JobStatus.cancelled:
         return t.activity.cancelled;
       default:
@@ -626,7 +628,7 @@ class _JobCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   job.errorMessage ?? statusLabel,
-                  maxLines: 1,
+                  maxLines: job.status == JobStatus.unknown ? 3 : 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 11, // text-[11px]

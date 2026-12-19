@@ -27,13 +27,14 @@ enum SyncStatus {
       (throw ArgumentError.value(value, 'SyncStatus', 'unknown value'));
 }
 
-/// Mirrors JobStatus on the server, which serialises the enum by name.
+/// Server job statuses plus a client-only outcome when observation ends.
 enum JobStatus {
   queued('Queued'),
   running('Running'),
   completed('Completed'),
   failed('Failed'),
-  cancelled('Cancelled');
+  cancelled('Cancelled'),
+  unknown('Unknown');
 
   final String wire;
   const JobStatus(this.wire);

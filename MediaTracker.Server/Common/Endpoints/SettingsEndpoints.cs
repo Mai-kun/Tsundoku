@@ -547,40 +547,39 @@ public static class SettingsEndpoints
             [FromServices] AppDbContext dbContext,
             [FromServices] IHostApplicationLifetime hostLifetime, CancellationToken ct) =>
             {
-                if (currentPaths.IsDevSandboxEnabled)
-                {
-                    var isSystemMode = string.Equals(request.Mode, "default", StringComparison.OrdinalIgnoreCase);
-                    var isCustomMode = string.Equals(request.Mode, "custom", StringComparison.OrdinalIgnoreCase);
-                    var isDisallowedCustom = isCustomMode
-                        && (string.IsNullOrWhiteSpace(request.CustomPath)
-                            || AppPaths.IsPathInsideSystemDataRoot(request.CustomPath)
-                            || !AppPaths.IsAllowedDevSandboxPath(request.CustomPath));
+                var mode = request.Mode?.ToLowerInvariant();
+                if (mode is not ("custom" or "default" or "portable"))
+                    return Results.BadRequest(new ApiErrorDetail("Укажите режим хранения данных."));
 
-                    if (isSystemMode || isDisallowedCustom)
-                    {
-                        return Results.BadRequest(new ApiErrorDetail(
-                            "В режиме Dev Sandbox запись в системную папку пользователя заблокирована (разрешены только data-dev или временная папка)."));
-                    }
+                if (mode == "custom" && string.IsNullOrWhiteSpace(request.CustomPath)) return InvalidStoragePath();
+                if (currentPaths.IsDevSandboxEnabled &&
+                    (mode == "default" || (mode == "custom" && !AppPaths.IsAllowedDevSandboxPath(request.CustomPath ?? ""))))
+                {
+                    return Results.BadRequest(new ApiErrorDetail(
+                        "В режиме Dev Sandbox запись в системную папку пользователя заблокирована (разрешены только data-dev или временная папка)."));
                 }
 
-                var configPath = AppPaths.GetWritableStorageConfigPath(request.Mode, currentPaths.IsDevSandboxEnabled);
-
-                string targetDataDir = request.Mode switch
+                string targetDataDir;
+                try
                 {
-                    "portable" => currentPaths.IsDevSandboxEnabled
-                        ? AppPaths.GetDevSandboxRoot()
-                        : AppPaths.GetPortableDataRoot(),
-                    "custom" => !string.IsNullOrWhiteSpace(request.CustomPath)
-                        ? request.CustomPath
-                        : throw new ArgumentException("CustomPath required for custom mode"),
-                    _ => AppPaths.GetSystemDataRoot()
-                };
+                    targetDataDir = mode switch
+                    {
+                        "portable" => currentPaths.IsDevSandboxEnabled
+                            ? AppPaths.GetDevSandboxRoot()
+                            : AppPaths.GetPortableDataRoot(),
+                        "custom" => Path.GetFullPath(request.CustomPath ?? ""),
+                        _ => AppPaths.GetSystemDataRoot()
+                    };
+                }
+                catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException)
+                {
+                    return InvalidStoragePath();
+                }
 
-                targetDataDir = Path.GetFullPath(targetDataDir);
                 var targetLayout = AppPaths.ResolveLayout(
                     targetDataDir,
                     currentPaths.IsDevelopment,
-                    request.Mode,
+                    mode,
                     currentPaths.IsDevSandboxEnabled);
 
                 using var media = await currentPaths.LockMediaAsync(ct);
@@ -589,20 +588,22 @@ public static class SettingsEndpoints
                     return Results.Conflict(new ApiErrorDetail("Перезапустите сервер, чтобы завершить восстановление перед переносом данных."));
                 }
 
-                var moving = request.MigrateExistingData && !BackupService.IsManagedPath(targetDataDir, currentPaths.DataDirectory);
-                using var destinationLock = moving ? new FileLockGuard(targetLayout.RootDirectory) : null;
+                var needsRestart = !BackupService.IsManagedPath(
+                    Path.TrimEndingDirectorySeparator(targetDataDir),
+                    Path.TrimEndingDirectorySeparator(currentPaths.DataDirectory));
+                var moving = request.MigrateExistingData && needsRestart;
+                using var destinationLock = needsRestart ? new FileLockGuard(targetLayout.RootDirectory) : null;
+                if (moving && (destinationLock?.HasDataLock != true || HasMigrationData(currentPaths, targetLayout)))
+                {
+                    return Results.Conflict(new ApiErrorDetail(
+                        "Каталог назначения занят или уже содержит данные Tsundoku. Выберите пустой каталог."));
+                }
+
+                if (destinationLock is { HasDataLock: false } || !TryPrepareStorage(targetLayout))
+                    return InvalidStoragePath();
+
                 if (moving)
                 {
-                    if (destinationLock?.HasDataLock != true || HasMigrationData(currentPaths, targetLayout))
-                    {
-                        return Results.Conflict(new ApiErrorDetail(
-                            "Каталог назначения занят или уже содержит данные Tsundoku. Выберите пустой каталог."));
-                    }
-
-                    Directory.CreateDirectory(targetLayout.MediaDirectory);
-                    Directory.CreateDirectory(targetLayout.CoversDirectory);
-                    Directory.CreateDirectory(targetLayout.LogsDirectory);
-
                     using (await settings.LockSnapshotAsync(ct))
                     {
                         if (File.Exists(currentPaths.DatabaseFilePath))
@@ -647,13 +648,10 @@ public static class SettingsEndpoints
                         Path.Combine(targetDataDir, Path.GetFileName(currentPaths.SearchImageCacheDirectory)));
                 }
 
-                var normalizedCustomPath = string.Equals(request.Mode, "custom", StringComparison.OrdinalIgnoreCase)
-                    ? targetDataDir
-                    : request.CustomPath;
-                var config = new StorageConfig { Mode = request.Mode, CustomPath = normalizedCustomPath };
+                ct.ThrowIfCancellationRequested();
+                var configPath = AppPaths.GetWritableStorageConfigPath(mode, currentPaths.IsDevSandboxEnabled);
+                var config = new StorageConfig { Mode = mode, CustomPath = mode == "custom" ? targetDataDir : request.CustomPath };
                 currentPaths.SaveStorageConfig(configPath, config);
-
-                var needsRestart = !string.Equals(targetDataDir, currentPaths.DataDirectory, StringComparison.OrdinalIgnoreCase);
 
                 if (needsRestart)
                 {
@@ -869,6 +867,34 @@ public static class SettingsEndpoints
             .WithSummary("Импортировать содержимое settings.jsonc (перенос настроек с другого устройства)");
 
         return app;
+    }
+
+    private static IResult InvalidStoragePath() => Results.ValidationProblem(new Dictionary<string, string[]>
+    {
+        ["customPath"] = ["Проверьте путь и права на запись. Убедитесь, что папку не использует другой сервер."]
+    });
+
+    internal static bool TryPrepareStorage(AppPaths.ResolvedStorageLayout target)
+    {
+        // Recovery uses the absence of media and cover directories to detect interrupted moves.
+        var journal = Path.Combine(target.RootDirectory, ".restore-" + Path.GetFileName(target.DatabaseFilePath));
+        if (Path.Exists(Path.Combine(journal, "pending")) || Directory.Exists(target.DatabaseFilePath)) return false;
+
+        try
+        {
+            foreach (var directory in new[] { target.RootDirectory, target.MediaDirectory, target.CoversDirectory, target.LogsDirectory })
+            {
+                Directory.CreateDirectory(directory);
+                var probe = Path.Combine(directory, ".storage-probe-" + Guid.NewGuid().ToString("N"));
+                using var stream = new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+                stream.WriteByte(0);
+            }
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
     }
 
     private static bool HasMigrationData(AppPaths source, AppPaths.ResolvedStorageLayout target)

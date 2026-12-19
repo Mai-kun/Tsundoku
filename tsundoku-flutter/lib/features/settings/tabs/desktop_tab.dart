@@ -172,6 +172,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
     final nameCtrl = TextEditingController(text: editing?.name ?? '');
     final urlCtrl = TextEditingController(text: editing?.url ?? '');
     final tokenCtrl = TextEditingController(text: editing?.apiToken ?? '');
+    var tokenUrl = urlCtrl.text;
     final theme = TsundokuTheme.of(context);
     final t = ref.read(tProvider);
     final navigator = Navigator.of(context, rootNavigator: true);
@@ -228,6 +229,8 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                     url: url,
                     name: name,
                     apiToken: token,
+                    tokenUrl: tokenUrl,
+                    stillEditing: () => mounted && context.mounted,
                     editingProfileId: editing?.id,
                     skipPing: sameConnection,
                   );
@@ -240,11 +243,11 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                   errorMsg = res.errorMessage ?? t.errors.connectionError;
                 });
               }
-            } catch (error) {
+            } catch (_) {
               if (context.mounted) {
                 setDialogState(() {
                   isSubmitting = false;
-                  errorMsg = errorMessage(error, t.locale);
+                  errorMsg = t.errors.connectionError;
                 });
               }
             }
@@ -326,7 +329,10 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                       controller: urlCtrl,
                       autofocus: editing == null,
                       enabled: !isSubmitting,
-                      onChanged: clearError,
+                      onChanged: (value) {
+                        if (!sameServerOrigin(tokenUrl, value)) tokenCtrl.clear();
+                        clearError(value);
+                      },
                       textInputAction: TextInputAction.next,
                       placeholder: t.serverConnect.localUrlPlaceholder,
                     ),
@@ -343,7 +349,10 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                     TsundokuTextField(
                       controller: tokenCtrl,
                       enabled: !isSubmitting,
-                      onChanged: clearError,
+                      onChanged: (value) {
+                        tokenUrl = urlCtrl.text;
+                        clearError(value);
+                      },
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => submit(),
                       obscureText: obscureToken,

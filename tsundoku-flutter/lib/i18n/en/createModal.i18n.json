@@ -1,4 +1,5 @@
 {
+  "invalidScore": "Enter a score from 1 to 10 or leave it blank.",
   "detailLoadFailed": "Could not load the details for editing.",
   "actions": {
     "@cancel": "Cancel button on the create/edit media modal",

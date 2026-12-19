@@ -1313,6 +1313,9 @@ class CreateMediaBase {
   final int? score;
   final String? coverUrl;
   final String? notes;
+  final String? startedAt;
+  final String? finishedAt;
+  final String? quotesJson;
   final String? description;
   final String? trailerVideoId;
   final String? franchiseId;
@@ -1340,6 +1343,9 @@ class CreateMediaBase {
     required this.score,
     required this.coverUrl,
     required this.notes,
+    this.startedAt,
+    this.finishedAt,
+    this.quotesJson,
     required this.description,
     required this.trailerVideoId,
     required this.franchiseId,
@@ -1392,6 +1398,9 @@ class CreateMediaBase {
     'score': _cleanScore(score),
     'coverUrl': _cleanStr(coverUrl),
     'notes': _cleanStr(notes),
+    if (startedAt != null) 'startedAt': startedAt,
+    if (finishedAt != null) 'finishedAt': finishedAt,
+    if (quotesJson != null) 'quotesJson': quotesJson,
     'description': _cleanStr(description),
     'trailerVideoId': _cleanStr(trailerVideoId),
     'franchiseId': _cleanGuid(franchiseId),
@@ -1428,6 +1437,9 @@ class CreateGamePayload extends CreateMediaBase {
     required super.score,
     required super.coverUrl,
     required super.notes,
+    super.startedAt,
+    super.finishedAt,
+    super.quotesJson,
     required super.description,
     required super.trailerVideoId,
     required super.franchiseId,
@@ -1490,6 +1502,9 @@ class CreateBookPayload extends CreateMediaBase {
     required super.score,
     required super.coverUrl,
     required super.notes,
+    super.startedAt,
+    super.finishedAt,
+    super.quotesJson,
     required super.description,
     required super.trailerVideoId,
     required super.franchiseId,
@@ -1649,6 +1664,9 @@ class CreateMangaPayload extends CreateMediaBase {
     required super.score,
     required super.coverUrl,
     required super.notes,
+    super.startedAt,
+    super.finishedAt,
+    super.quotesJson,
     required super.description,
     required super.trailerVideoId,
     required super.franchiseId,
@@ -1708,6 +1726,9 @@ class CreateMoviePayload extends CreateMediaBase {
     required super.score,
     required super.coverUrl,
     required super.notes,
+    super.startedAt,
+    super.finishedAt,
+    super.quotesJson,
     required super.description,
     required super.trailerVideoId,
     required super.franchiseId,
@@ -1813,6 +1834,9 @@ class CreateTvShowPayload extends CreateMediaBase {
     required super.score,
     required super.coverUrl,
     required super.notes,
+    super.startedAt,
+    super.finishedAt,
+    super.quotesJson,
     required super.description,
     required super.trailerVideoId,
     required super.franchiseId,

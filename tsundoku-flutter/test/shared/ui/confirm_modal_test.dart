@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +27,46 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     container = ProviderContainer();
     addTearDown(container.dispose);
+  });
+
+  testWidgets('F14a Enter starts on Cancel for a destructive action', (
+    tester,
+  ) async {
+    final result = container.read(confirmDialogProvider.notifier).request(
+      const ConfirmRequest(
+        key: 'delete',
+        title: 'Delete?',
+        danger: true,
+        allowRemember: false,
+      ),
+    );
+    await pumpModal(tester);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(container.read(confirmDialogProvider).current, isNull);
+    expect(await result, isFalse);
+  });
+
+  testWidgets('Tab then Enter confirms an explicitly selected action', (
+    tester,
+  ) async {
+    final result = container.read(confirmDialogProvider.notifier).request(
+      const ConfirmRequest(
+        key: 'delete',
+        title: 'Delete?',
+        danger: true,
+        allowRemember: false,
+      ),
+    );
+    await pumpModal(tester);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(container.read(confirmDialogProvider).current, isNull);
+    expect(await result, isTrue);
   });
 
   testWidgets('danger-запрос: иконка Trash2, дефолт-описание «необратимо»', (

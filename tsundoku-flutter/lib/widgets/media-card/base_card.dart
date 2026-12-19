@@ -53,6 +53,22 @@ class BaseCard extends ConsumerStatefulWidget {
     this.hoverBuilder,
   });
 
+  static void changeStatus(
+    BuildContext context,
+    MediaCardProps props,
+    MediaStatus next,
+  ) {
+    final status = createCardStatus(
+      CardStatusOptions(
+        getItem: () => props.item,
+        getOnStatusChange: () => props.onStatusChange,
+        getOnProgressCommitted: () => props.onProgressCommitted ?? () {},
+        ref: ProviderScope.containerOf(context, listen: false),
+      ),
+    );
+    unawaited(status.changeStatus(next));
+  }
+
   @override
   ConsumerState<BaseCard> createState() => _BaseCardState();
 }
@@ -115,19 +131,6 @@ class _BaseCardState extends ConsumerState<BaseCard>
     if (hovered) {
       _schedulePrefetch();
     }
-  }
-
-  CardStatusState _buildStatus() {
-    final props = widget.props;
-    // Progress controllers need the Riverpod container for their callbacks.
-    return createCardStatus(
-      CardStatusOptions(
-        getItem: () => props.item,
-        getOnStatusChange: () => props.onStatusChange,
-        getOnProgressCommitted: () => props.onProgressCommitted ?? () {},
-        ref: ProviderScope.containerOf(context),
-      ),
-    );
   }
 
   KeyEventResult _handleKeydown(FocusNode node, KeyEvent event) {
@@ -193,7 +196,15 @@ class _BaseCardState extends ConsumerState<BaseCard>
             MenuItem(
               id: 'status-${status.name}',
               label: statusLabel(status, t),
-              action: () => widget.props.onStatusChange?.call(item, status),
+              disabled: widget.props.onStatusChange == null,
+              action: () {
+                if (!mounted ||
+                    widget.props.item.id != item.id ||
+                    widget.props.onStatusChange == null) {
+                  return;
+                }
+                BaseCard.changeStatus(context, widget.props, status);
+              },
             ),
         ],
       ),
@@ -564,7 +575,7 @@ class _BaseCardState extends ConsumerState<BaseCard>
                         id: 'status-${item.id}',
                         status: item.status,
                         onSelect: (next) =>
-                            unawaited(_buildStatus().changeStatus(next)),
+                            BaseCard.changeStatus(context, props, next),
                       ),
                       MediaScoreBadge(score: cardRating),
                     ],

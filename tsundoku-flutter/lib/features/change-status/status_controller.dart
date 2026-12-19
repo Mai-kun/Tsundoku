@@ -14,8 +14,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../entities/media/model/progress_rules.dart';
 import '../../shared/api/api.dart';
 import '../../shared/api/server_session.dart';
+import '../../shared/i18n/index.dart';
 import '../../shared/types/enums.dart';
 import '../../shared/types/models.dart';
+import '../../shared/ui/confirm_dialog.dart';
 import '../drop-reason/drop_reason_prompt.dart';
 import '../prefetch-details/media_detail_prefetch.dart';
 import '../update-progress/optimistic_progress.dart';
@@ -43,6 +45,45 @@ class CardStatusState {
   const CardStatusState({required this.changeStatus});
 }
 
+/// Manual status changes that apply the server's Completed reset require a
+/// fresh decision for this title. Automatic progress promotions use their own
+/// Undo and Keep Status flow.
+Future<bool> confirmProgressReset(
+  ProviderContainer container,
+  MediaItem item,
+  MediaStatus next,
+) async {
+  if (item.status != MediaStatus.completed ||
+      next == MediaStatus.completed ||
+      item.type == MediaType.movie) {
+    return true;
+  }
+  final t = container.read(tProvider);
+  final progress = [
+    if ((item.currentPage ?? 0) > 0) t.detail.factsPages(count: item.currentPage!),
+    if ((item.currentChapter ?? 0) > 0)
+      t.detail.factsChapters(count: item.currentChapter!),
+    if ((item.currentVolume ?? 0) > 0)
+      t.detail.factsVolumes(count: item.currentVolume!),
+    if ((item.hoursPlayed ?? 0) > 0)
+      t.progress.durationH(hours: item.hoursPlayed!),
+    // Season statuses are reset even if no episode is currently watched.
+    if (item.type == MediaType.tvshow)
+      t.detail.factsEpisodes(count: item.totalEpisodesWatched ?? 0),
+  ];
+  if (progress.isEmpty) return true;
+  if (container.read(confirmDialogProvider).current != null) return false;
+  return container.read(confirmDialogProvider.notifier).request(
+    ConfirmRequest(
+      key: 'reset-completed-progress',
+      title: t.detail.confirmProgressReset(title: item.title),
+      description: t.detail.progressResetWarning(progress: progress.join(', ')),
+      danger: true,
+      allowRemember: false,
+    ),
+  );
+}
+
 CardStatusState createCardStatus(CardStatusOptions options) {
   final ref = options.ref;
   final optimistic = ref.read(optimisticProgressProvider.notifier);
@@ -59,6 +100,10 @@ CardStatusState createCardStatus(CardStatusOptions options) {
     final leavesCompleted =
         prevStatus == MediaStatus.completed &&
         newStatus != MediaStatus.completed;
+    if (leavesCompleted && item.type != MediaType.movie) {
+      final confirmed = await confirmProgressReset(ref, item, newStatus);
+      if (!confirmed || !isCurrent()) return;
+    }
     final progressBeforeReset = leavesCompleted ? readCardProgress(item) : null;
     var current = item.copyWithFields(status: newStatus);
     if (newStatus != MediaStatus.dropped) {

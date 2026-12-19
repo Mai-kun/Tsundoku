@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tsundoku_flutter/features/change-status/status_controller.dart';
 import 'package:tsundoku_flutter/features/drop-reason/drop_reason_prompt.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
@@ -17,6 +18,7 @@ import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
+import 'package:tsundoku_flutter/shared/ui/confirm_dialog.dart';
 import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 import 'package:tsundoku_flutter/shared/ui/toast.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
@@ -25,9 +27,11 @@ import 'package:tsundoku_flutter/widgets/media-detail/detail_characteristics_pan
 import 'package:tsundoku_flutter/widgets/media-detail/detail_header.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_sidebar.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_tabs.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/detail_types.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/linked_sources_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/notes_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/quotes_section.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/tabs/episodes_tab.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/tabs/overview_tab.dart';
 
 import '../support/series_progress_server.dart';
@@ -551,6 +555,80 @@ void main() {
       await flushTimers(tester);
     },
   );
+
+  for (final fromCard in [true, false]) {
+    testWidgets('F05a confirm before clearing seasons from card=$fromCard', (
+      tester,
+    ) async {
+      final server = SeriesProgressServer(status: MediaStatus.completed)
+        ..episodes.setAll(0, [1, 2]);
+      final container = await pumpView(tester, api: server.api);
+      final card = createCardStatus(
+        CardStatusOptions(
+          getItem: () => server.detail,
+          getOnStatusChange: null,
+          getOnProgressCommitted: () => () {},
+          ref: container,
+        ),
+      );
+      Future<void> change() => fromCard
+          ? card.changeStatus(MediaStatus.onHold)
+          : tester
+                .widget<DetailSidebar>(find.byType(DetailSidebar))
+                .onChangeStatus(MediaStatus.onHold);
+
+      final cancelled = change();
+      await tester.pump();
+      expect(server.writes, isEmpty);
+      final prompt = container.read(confirmDialogProvider).current!.request;
+      expect(prompt.description, contains('3'));
+      expect(prompt.danger, isTrue);
+      expect(prompt.allowRemember, isFalse);
+      container.read(confirmDialogProvider.notifier).cancel();
+      await cancelled;
+      expect(server.episodes, [1, 2]);
+      expect(server.status, MediaStatus.completed);
+      expect(overview(tester).media.status, MediaStatus.completed);
+
+      final accepted = change();
+      await tester.pump();
+      await container.read(confirmDialogProvider.notifier).settle(
+        true,
+        ConfirmRemember.none,
+      );
+      await tester.pumpAndSettle();
+      await accepted;
+      expect(server.writes, [('status', MediaStatus.onHold.value)]);
+      expect(server.episodes, [0, 0]);
+      await flushTimers(tester);
+    });
+  }
+
+  testWidgets('F05b absolute season selection differs from unwatching', (
+    tester,
+  ) async {
+    final server = SeriesProgressServer(
+      status: MediaStatus.inProgress,
+      seasonLengths: [12, 49],
+    )..episodes.setAll(0, [10, 0]);
+    await pumpView(tester, api: server.api);
+    tester.widget<DetailTabs>(find.byType(DetailTabs)).onSelect(SubTab.episodes);
+    await tester.pumpAndSettle();
+    EpisodesTab tab() => tester.widget<EpisodesTab>(find.byType(EpisodesTab));
+    for (final count in [5, 0, 1, 12]) {
+      final update = tab().onSetSeasonProgressOf('s1', count);
+      await tester.pumpAndSettle();
+      await update;
+      expect(server.writes.last, ('s1', count));
+      expect(tab().seriesEpisodes.current, count);
+    }
+    final toggle = tab().onToggleEpisodeOf('s1', 5);
+    await tester.pumpAndSettle();
+    await toggle;
+    expect(server.writes.last, ('s1', 4));
+    expect(tab().seriesEpisodes.current, 4);
+    await flushTimers(tester);
+  });
 
   testWidgets('series counter and explicit status follow the pending step', (
     tester,

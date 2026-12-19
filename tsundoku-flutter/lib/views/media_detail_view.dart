@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import '../entities/media/model/cover_url.dart';
 import '../entities/media/model/progress_rules.dart';
 import '../entities/media/model/series_step.dart';
+import '../features/change-status/status_controller.dart';
 import '../features/drop-reason/drop_reason_prompt.dart';
 import '../features/franchises/franchise_dialogs.dart';
 import '../features/prefetch-details/media_detail_prefetch.dart';
@@ -2111,11 +2112,21 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     _stepProgress(delta);
   }
 
-  Future<void> _setSeasonProgressOf(String seasonId, int number) async {
-    final target = _seasons
-        .where((season) => season.id == seasonId)
-        .firstOrNull;
-    if (target != null) await _setEpisodeProgress(target, number);
+  Future<void> _setSeasonProgressOf(
+    String seasonId,
+    int number, {
+    bool toggle = false,
+  }) async {
+    final target = _media;
+    if (target == null || _episodeBusy.isNotEmpty) return;
+    final season = _seasons.where((s) => s.id == seasonId).firstOrNull;
+    if (season == null) return;
+    // The season bar and “mark through” supply an absolute count. Only
+    // unchecking an episode moves back to the one before it.
+    final count = toggle && number <= season.currentEpisode ? number - 1 : number;
+    await _writeDetailSeries(target, [
+      SeriesEpisodeStep(seasonId: season.id, currentEpisode: count),
+    ], busy: season.id);
   }
 
   /// Marks every season of the series fully watched in one optimistic sweep.
@@ -2275,6 +2286,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     final previousPendingSnapshot = _pendingSnapshot;
     final leavesCompleted =
         previous == MediaStatus.completed && value != MediaStatus.completed;
+    if (leavesCompleted && target.type != MediaType.movie) {
+      final confirmed = await confirmProgressReset(_container, target, value);
+      if (!confirmed || !showsTarget() || !identical(_media, target)) return;
+    }
     final progressBeforeReset = leavesCompleted
         ? readCardProgress(target)
         : null;
@@ -2666,18 +2681,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     }
   }
 
-  /// Clicking a watched episode unwatches back to the one before it.
-  Future<void> _setEpisodeProgress(TvSeason season, int number) async {
-    final target = _media;
-    if (target == null || _episodeBusy.isNotEmpty) return;
-    final next = number <= season.currentEpisode ? number - 1 : number;
-    await _writeDetailSeries(target, [
-      SeriesEpisodeStep(seasonId: season.id, currentEpisode: next),
-    ], busy: season.id);
-  }
-
   Future<void> _toggleEpisodeOf(String seasonId, int number) =>
-      _setSeasonProgressOf(seasonId, number);
+      _setSeasonProgressOf(seasonId, number, toggle: true);
 
   /// The banner's main action marks the series-wide next episode as watched.
   Future<void> _watchNextUp(NextUp target) =>

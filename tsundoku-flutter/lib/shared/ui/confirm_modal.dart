@@ -1,6 +1,6 @@
 /// Confirmation modal for destructive or warning actions. It supports
 /// mutually exclusive remember options, keyboard shortcuts, and retains the
-/// last request during exit animation.
+/// active question while the user moves focus between choices.
 library;
 
 import 'package:flutter/services.dart';
@@ -56,32 +56,11 @@ class ConfirmModal extends ConsumerStatefulWidget {
 }
 
 class _ConfirmModalState extends ConsumerState<ConfirmModal> {
-  /// The question must stay visible while the exit animation plays out, so
-  /// the last request is kept as a snapshot after the store has settled.
-  ConfirmRequest? _rendered;
+  PendingConfirm? _pending;
 
   /// The two memory checkboxes are mutually exclusive: ticking one unticks
   /// the other, and re-ticking the active one clears both.
   ConfirmRemember _remember = ConfirmRemember.none;
-
-  final FocusNode _dialogBody = FocusNode();
-
-  @override
-  void initState() {
-    super.initState();
-    // Move focus to the dialog body after mounting.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && ref.read(confirmDialogProvider).current != null) {
-        _dialogBody.requestFocus();
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _dialogBody.dispose();
-    super.dispose();
-  }
 
   void _toggleRemember(ConfirmRemember which) {
     setState(() {
@@ -90,6 +69,7 @@ class _ConfirmModalState extends ConsumerState<ConfirmModal> {
   }
 
   void _choose(bool confirmed) {
+    if (ref.read(confirmDialogProvider).current != _pending) return;
     ref.read(confirmDialogProvider.notifier).settle(confirmed, _remember);
   }
 
@@ -98,43 +78,26 @@ class _ConfirmModalState extends ConsumerState<ConfirmModal> {
     final t = ref.watch(tProvider);
     final pending = ref.watch(confirmDialogProvider).current;
 
-    // Snapshot the new request and reset remembered-choice controls.
-    if (pending != null && pending.request != _rendered) {
-      _rendered = pending.request;
+    if (_pending != pending) {
+      _pending = pending;
       _remember = ConfirmRemember.none;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _dialogBody.requestFocus();
-      });
     }
 
-    final rendered = _rendered;
-
-    return KeyboardListener(
-      focusNode: _dialogBody,
-      onKeyEvent: (event) {
-        // svelte:window onkeydown: Enter → confirm.
-        if (pending == null) return;
-        if (event is KeyDownEvent &&
-            event.logicalKey == LogicalKeyboardKey.enter) {
-          _choose(true);
-        }
-      },
-      child: TsundokuModal(
-        isOpen: pending != null,
-        onClose: () => ref.read(confirmDialogProvider.notifier).cancel(),
-        size: ModalSize.md,
-        contentPadding: EdgeInsets.zero,
-        child: rendered == null
-            ? const SizedBox.shrink()
-            : _ConfirmBody(
-                request: rendered,
-                remember: _remember,
-                t: t,
-                onToggleRemember: _toggleRemember,
-                onChoose: _choose,
-                focusNode: _dialogBody,
-              ),
-      ),
+    return TsundokuModal(
+      isOpen: pending != null,
+      onClose: () => ref.read(confirmDialogProvider.notifier).cancel(),
+      size: ModalSize.md,
+      contentPadding: EdgeInsets.zero,
+      child: pending == null
+          ? const SizedBox.shrink()
+          : _ConfirmBody(
+              key: ObjectKey(pending),
+              request: pending.request,
+              remember: _remember,
+              t: t,
+              onToggleRemember: _toggleRemember,
+              onChoose: _choose,
+            ),
     );
   }
 }
@@ -145,7 +108,6 @@ class _ConfirmBody extends ConsumerWidget {
   final Translations t;
   final void Function(ConfirmRemember which) onToggleRemember;
   final void Function(bool confirmed) onChoose;
-  final FocusNode focusNode;
 
   const _ConfirmBody({
     required this.request,
@@ -153,7 +115,7 @@ class _ConfirmBody extends ConsumerWidget {
     required this.t,
     required this.onToggleRemember,
     required this.onChoose,
-    required this.focusNode,
+    super.key,
   });
 
   @override
@@ -161,7 +123,6 @@ class _ConfirmBody extends ConsumerWidget {
     final th = TsundokuTheme.of(context);
     final style = _ConfirmStyle.of(request.danger, th);
 
-    // The parent keyboard listener owns the focus node.
     return Container(
       padding: const EdgeInsets.all(24), // p-6
       child: Column(
@@ -254,20 +215,20 @@ class _ConfirmBody extends ConsumerWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                TsundokuButton(
+                _Choice(
+                  autofocus: request.danger,
                   variant: ButtonVariant.secondary,
-                  size: ButtonSize.lg,
                   onPressed: () => onChoose(false),
-                  child: Text(request.cancelLabel ?? t.confirmDialog.cancel),
+                  label: request.cancelLabel ?? t.confirmDialog.cancel,
                 ),
-                const SizedBox(width: 8), // gap-2
-                TsundokuButton(
+                const SizedBox(width: 8),
+                _Choice(
+                  autofocus: !request.danger,
                   variant: request.danger
                       ? ButtonVariant.danger
                       : ButtonVariant.primary,
-                  size: ButtonSize.lg,
                   onPressed: () => onChoose(true),
-                  child: Text(request.confirmLabel ?? t.confirmDialog.confirm),
+                  label: request.confirmLabel ?? t.confirmDialog.confirm,
                 ),
               ],
             ),
@@ -276,6 +237,55 @@ class _ConfirmBody extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Only the focused choice responds to keyboard activation.
+class _Choice extends StatelessWidget {
+  final bool autofocus;
+  final ButtonVariant variant;
+  final VoidCallback onPressed;
+  final String label;
+
+  const _Choice({
+    required this.autofocus,
+    required this.variant,
+    required this.onPressed,
+    required this.label,
+  });
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    autofocus: autofocus,
+    onKeyEvent: (_, event) {
+      if (event.logicalKey != LogicalKeyboardKey.enter &&
+          event.logicalKey != LogicalKeyboardKey.numpadEnter &&
+          event.logicalKey != LogicalKeyboardKey.space) {
+        return KeyEventResult.ignored;
+      }
+      if (event is KeyDownEvent) onPressed();
+      return KeyEventResult.handled;
+    },
+    child: Builder(
+      builder: (context) => DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Focus.of(context).hasPrimaryFocus
+              ? Border.all(color: TsundokuTheme.of(context).textPrimary, width: 2)
+              : null,
+        ),
+        child: Semantics(
+          button: true,
+          child: TsundokuButton(
+            variant: variant,
+            size: ButtonSize.lg,
+            onPressed: onPressed,
+            child: Text(label),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// Accessible remember checkbox with a custom indicator.

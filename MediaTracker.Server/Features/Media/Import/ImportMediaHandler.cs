@@ -1224,12 +1224,22 @@ public sealed class ImportMediaHandler(
 
         void Skip(ParsedMediaItemDto dto)
         {
-            var skipDetection = dto.MatchedLibraryItemId is { } preId && duplicateIndex.ByItemId.TryGetValue(preId, out var preTarget)
-                ? new DuplicateDetectionResult(DuplicateStatusNames.ExactMatch, preTarget.Item, dto.DuplicateConfidence ?? 100, dto.DuplicateMatchReason)
-                : LibraryDuplicateDetector.FindMatch(dto, duplicateIndex);
+            // A skipped preview decision names one record. Do not retarget a stale ID.
+            var skipDetection = dto.MatchedLibraryItemId is not { } preId
+                ? LibraryDuplicateDetector.FindMatch(dto, duplicateIndex)
+                : duplicateIndex.ByItemId.TryGetValue(preId, out var preTarget)
+                    ? new DuplicateDetectionResult(dto.DuplicateStatus, preTarget.Item, dto.DuplicateConfidence ?? 100, dto.DuplicateMatchReason)
+                    : DuplicateDetectionResult.None();
             if (skipDetection.MatchedItem is { } skipMatch)
             {
-                if (MergeSkippedDuplicate(skipMatch, dto))
+                // Declining a preview match never grants permission to attach sources or aliases.
+                // Steam still synchronizes last-played for the same, already linked app.
+                if (dto.SteamLastPlayedAt.HasValue && dto.Type == "game" &&
+                    !string.Equals(dto.DuplicateStatus, DuplicateStatusNames.ProbableDuplicate, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(dto.ExternalSource, "steam", StringComparison.OrdinalIgnoreCase) &&
+                    !string.IsNullOrWhiteSpace(dto.ExternalId) &&
+                    dto.ExternalId == GameAchievementEnrichment.GetSteamAppId(skipMatch) &&
+                    MergeSteamLastPlayed(skipMatch, dto))
                 {
                     healedMatches.Add(skipMatch);
                 }
@@ -1281,6 +1291,7 @@ public sealed class ImportMediaHandler(
         {
             list = await db.GetCustomListAsync(id, ct, transaction)
                 ?? throw new FormatException("The selected list does not exist.");
+            RequireManualList(list);
         }
 
         foreach (var item in plan.Added)
@@ -1316,6 +1327,7 @@ public sealed class ImportMediaHandler(
                     customList = new CustomList { Name = group.Key, UpdatedAt = DateTime.UtcNow };
                     await db.CreateCustomListAsync(customList, ct, transaction);
                 }
+                RequireManualList(customList);
                 foreach (var item in group.Select(x => x.Item).DistinctBy(x => x.Id))
                     await AddToListAsync(customList, item);
             }
@@ -1324,6 +1336,12 @@ public sealed class ImportMediaHandler(
         if (steamId64 is not null)
             await AppSettingStore.WriteAsync(db, transaction, new() { ["Steam_SteamId64"] = steamId64 }, ct);
         return list;
+
+        static void RequireManualList(CustomList target)
+        {
+            if (target.SmartQueryJson is not null)
+                throw new FormatException("Smart lists use rules. Select a manual list for import.");
+        }
 
         async Task SaveSeasonsAsync(MediaItem item)
         {
@@ -1392,13 +1410,6 @@ public sealed class ImportMediaHandler(
         }
 
         return false;
-    }
-
-    private static bool MergeSkippedDuplicate(MediaItem existing, ParsedMediaItemDto parsed)
-    {
-        var dateUpdated = parsed.SteamLastPlayedAt.HasValue && !string.IsNullOrWhiteSpace(parsed.ExternalId) &&
-            parsed.ExternalId == GameAchievementEnrichment.GetSteamAppId(existing) && MergeSteamLastPlayed(existing, parsed);
-        return EnsureLinkedSourceAttached(existing, parsed) | MergeAlternativeTitlesOnly(existing, parsed) | dateUpdated;
     }
 
     private static bool MergeAlternativeTitlesOnly(MediaItem existing, ParsedMediaItemDto parsed)
@@ -1793,12 +1804,11 @@ public sealed class ImportMediaHandler(
     {
         MediaItem item = dto.Type switch
         {
-            "book" => new Book { Title = dto.Title, Author = dto.Author ?? "", TotalPages = Math.Max(0, dto.TotalCount ?? 0), CurrentPage = dto.Status == MediaStatus.Completed ? Math.Max(0, dto.TotalCount ?? 0) : 0 },
+            "book" => CreateBook(dto),
             "manga" => new Manga { Title = dto.Title, Author = dto.Author, RomajiTitle = dto.RomajiTitle ?? MediaTitleHelper.ExtractLatinFromTitle(dto.Title), TotalChapters = dto.TotalCount is > 0 ? dto.TotalCount : null, CurrentChapter = Math.Max(0, dto.CurrentProgress ?? 0), CurrentVolume = Math.Max(0, dto.CurrentVolumes ?? 0), TotalVolumes = dto.TotalVolumes is > 0 ? dto.TotalVolumes : null },
             "game" => new VideoGame { Title = dto.Title, Platform = dto.Platform ?? "PC", Studio = dto.Studio, HoursPlayed = ResolveGameHours(dto) },
-            "anime" => CreateAnime(dto),
+            "anime" or "tvshow" => CreateSeries(dto),
             "movie" => new Movie { Title = dto.Title, Studio = dto.Studio, Director = dto.Director, RomajiTitle = dto.RomajiTitle ?? MediaTitleHelper.ExtractLatinFromTitle(dto.Title), DurationMinutes = dto.DurationMinutes ?? 0 },
-            "tvshow" => new TvShow { Title = dto.Title, Studio = dto.Studio, RomajiTitle = dto.RomajiTitle ?? MediaTitleHelper.ExtractLatinFromTitle(dto.Title), EpisodeDurationMinutes = dto.DurationMinutes is > 0 ? dto.DurationMinutes : null },
             _ => throw new FormatException($"Unsupported media type: {dto.Type}")
         };
         item.SetStatus(dto.Status);
@@ -1857,20 +1867,39 @@ public sealed class ImportMediaHandler(
         return item;
     }
 
-    private static TvShow CreateAnime(ParsedMediaItemDto dto)
+    private static Book CreateBook(ParsedMediaItemDto dto)
+    {
+        var book = new Book { Title = dto.Title, Author = dto.Author ?? "" };
+        // Custom files carry pages. Other providers may report chapters for novels.
+        var page = dto.SourceProvider == "custom" ? dto.CurrentProgress : null;
+        var total = dto.TotalCount ?? 0;
+        book.SetProgress(page ?? (dto.Status == MediaStatus.Completed ? total : 0), total);
+        return book;
+    }
+
+    private static TvShow CreateSeries(ParsedMediaItemDto dto)
     {
         var show = new TvShow
         {
             Title = dto.Title,
-            IsAnime = true,
+            IsAnime = dto.Type == "anime",
             Studio = dto.Studio,
             RomajiTitle = dto.RomajiTitle ?? MediaTitleHelper.ExtractLatinFromTitle(dto.Title),
             EpisodeDurationMinutes = dto.DurationMinutes is > 0 ? dto.DurationMinutes : null
         };
+        // A flat export has aggregate counters only. Preserve them in a single season,
+        // but do not infer a season for ordinary listings without either counter.
+        var custom = dto.SourceProvider == "custom";
+        if (!show.IsAnime && (!custom || (dto.TotalCount is null && dto.CurrentProgress is null)))
+            return show;
+
         var season = TvSeason.CreateFirst(Math.Max(0, dto.TotalCount ?? 0), null, dto.Status, show.Id);
-        season.SetEpisode(Math.Max(0, dto.CurrentProgress ?? 0));
-        if (dto.Status == MediaStatus.Completed) season.MarkCompleted();
-        else season.ApplyProgress(dto.Status, Math.Max(0, dto.CurrentProgress ?? 0));
+        if (custom && dto.CurrentProgress is { } progress)
+            season.ApplyProgress(dto.Status, TvSeason.Clamp(progress, season.TotalEpisodes));
+        else if (dto.Status == MediaStatus.Completed)
+            season.MarkCompleted();
+        else
+            season.ApplyProgress(dto.Status, Math.Max(0, dto.CurrentProgress ?? 0));
         season.Score = dto.Score;
         show.Seasons.Add(season);
         return show;

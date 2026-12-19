@@ -1291,6 +1291,7 @@ public sealed class ImportMediaHandler(
         {
             list = await db.GetCustomListAsync(id, ct, transaction)
                 ?? throw new FormatException("The selected list does not exist.");
+            RequireManualList(list);
         }
 
         foreach (var item in plan.Added)
@@ -1326,6 +1327,7 @@ public sealed class ImportMediaHandler(
                     customList = new CustomList { Name = group.Key, UpdatedAt = DateTime.UtcNow };
                     await db.CreateCustomListAsync(customList, ct, transaction);
                 }
+                RequireManualList(customList);
                 foreach (var item in group.Select(x => x.Item).DistinctBy(x => x.Id))
                     await AddToListAsync(customList, item);
             }
@@ -1334,6 +1336,12 @@ public sealed class ImportMediaHandler(
         if (steamId64 is not null)
             await AppSettingStore.WriteAsync(db, transaction, new() { ["Steam_SteamId64"] = steamId64 }, ct);
         return list;
+
+        static void RequireManualList(CustomList target)
+        {
+            if (target.SmartQueryJson is not null)
+                throw new FormatException("Smart lists use rules. Select a manual list for import.");
+        }
 
         async Task SaveSeasonsAsync(MediaItem item)
         {

@@ -20,8 +20,14 @@ public sealed class ImportSelectionTests
         await db.EnsureSchemaAsync();
         var original = new Book
         {
-            Title = "Original", Author = "Author", CurrentPage = 23, TotalPages = 93,
-            ExternalSource = "goodreads", ExternalId = "42", Notes = "Personal", Score = 7,
+            Title = "Original",
+            Author = "Author",
+            CurrentPage = 23,
+            TotalPages = 93,
+            ExternalSource = "goodreads",
+            ExternalId = "42",
+            Notes = "Personal",
+            Score = 7,
         };
         await db.InsertMediaItemAsync(original);
         var before = await Snapshot();
@@ -67,8 +73,12 @@ public sealed class ImportSelectionTests
         await db.EnsureSchemaAsync();
         var original = new VideoGame
         {
-            Title = "Original", Platform = "PC", ExternalSource = "steam", ExternalId = "42",
-            HoursPlayed = 8, SteamLastPlayedAt = DateTime.UnixEpoch,
+            Title = "Original",
+            Platform = "PC",
+            ExternalSource = "steam",
+            ExternalId = "42",
+            HoursPlayed = 8,
+            SteamLastPlayedAt = DateTime.UnixEpoch,
         };
         await db.InsertMediaItemAsync(original);
         var later = DateTime.UnixEpoch.AddDays(1);

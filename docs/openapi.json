@@ -5270,6 +5270,26 @@
               "string"
             ]
           },
+          "quotesJson": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
           "description": {
             "type": [
               "null",
@@ -8562,6 +8582,15 @@
               "type": "string"
             }
           },
+          "searchLinks": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SearchLinkDto"
+            }
+          },
           "searchSynopsis": {
             "type": [
               "null",
@@ -9177,6 +9206,15 @@
             ],
             "items": {
               "type": "string"
+            }
+          },
+          "searchLinks": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SearchLinkDto"
             }
           },
           "searchSynopsis": {
@@ -10658,6 +10696,21 @@
           }
         }
       },
+      "SearchLinkDto": {
+        "required": [
+          "source",
+          "externalId"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "externalId": {
+            "type": "string"
+          }
+        }
+      },
       "SetAutoRefreshRequest": {
         "required": [
           "intervalDays"
@@ -11555,6 +11608,12 @@
             ],
             "format": "date-time"
           },
+          "clearStartedAt": {
+            "type": "boolean"
+          },
+          "clearFinishedAt": {
+            "type": "boolean"
+          },
           "lastActivityAt": {
             "type": [
               "null",
@@ -11620,6 +11679,9 @@
             ],
             "format": "int32"
           },
+          "clearTotalVolumes": {
+            "type": "boolean"
+          },
           "format": {
             "type": [
               "null",
@@ -11643,6 +11705,9 @@
               "string"
             ],
             "format": "int32"
+          },
+          "clearTotalChapters": {
+            "type": "boolean"
           },
           "currentChapter": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -11705,6 +11770,45 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "hoursPlayed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "clearHoursPlayed": {
+            "type": "boolean"
+          },
+          "durationMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "studio": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "network": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isAnime": {
+            "type": [
+              "null",
+              "boolean"
             ]
           },
           "platform": {

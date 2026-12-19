@@ -92,6 +92,7 @@ class _Translations$activity$ru extends Translations$activity$en {
 	final TranslationsRu _root; // ignore: unused_field
 
 	// Translations
+	@override String get unknownOutcome => 'Итог неизвестен. Обновите библиотеку.';
 	@override String get cancel => 'Отменить задачу';
 
 	/// Accessibility label for button cancelling sync of {title}
@@ -542,6 +543,8 @@ class _Translations$createModal$ru extends Translations$createModal$en {
 	final TranslationsRu _root; // ignore: unused_field
 
 	// Translations
+	@override String get invalidScore => 'Введите оценку от 1 до 10 или оставьте поле пустым.';
+	@override String get detailLoadFailed => 'Не удалось загрузить данные для редактирования.';
 	@override late final _Translations$createModal$actions$ru actions = _Translations$createModal$actions$ru._(_root);
 	@override String get addSeason => 'Добавить сезон';
 	@override late final _Translations$createModal$altTitlesModule$ru altTitlesModule = _Translations$createModal$altTitlesModule$ru._(_root);
@@ -615,6 +618,8 @@ class _Translations$detail$ru extends Translations$detail$en {
 	final TranslationsRu _root; // ignore: unused_field
 
 	// Translations
+	@override String confirmProgressReset({required Object title}) => 'Изменить статус «${title}»?';
+	@override String progressResetWarning({required Object progress}) => 'Весь прогресс будет обнулён. Сейчас отмечено ${progress}.';
 	@override String get actionsMore => 'Другие действия';
 	@override String get actionsTitle => 'Действия';
 	@override String get activity => 'Активность';
@@ -2154,6 +2159,8 @@ class _Translations$settings$ru extends Translations$settings$en {
 	final TranslationsRu _root; // ignore: unused_field
 
 	// Translations
+	@override String get storageCheckAgain => 'Проверить снова';
+	@override String get storageUnconfirmed => 'Настройки приняты. Сервер ещё не подтвердил выбранную папку.';
 	@override String get storageApplying => 'Перезапуск сервера...';
 	@override String get storageConfirm => 'Начать';
 	@override String get storageCustom => 'Свой путь';
@@ -2546,6 +2553,7 @@ class _Translations$views$ru extends Translations$views$en {
 	final TranslationsRu _root; // ignore: unused_field
 
 	// Translations
+	@override String get smartMembershipHint => 'Смарт-списки заполняются автоматически по правилам.';
 	@override String get allDays => 'Все дни';
 	@override String get backlogSubtitle => 'Успеть к релизу';
 	@override String get backlogTitle => 'Дедлайны бэклога';
@@ -3652,7 +3660,7 @@ class _Translations$settingsModal$backup$ru extends Translations$settingsModal$b
 	@override String get dangerZone => 'Опасная зона';
 	@override String get exportButton => 'Скачать резервную копию';
 	@override String get exportCsvButton => 'Скачать CSV';
-	@override String get exportDataDescription => 'Выгружает все тайтлы в чистом человекочитаемом JSON или CSV — без обложек и служебных данных. Файл можно в любой момент импортировать обратно через «Импорт → Custom».';
+	@override String get exportDataDescription => 'Выгрузите тайтлы в JSON или CSV и загрузите обратно через «Импорт → Custom». Для сериалов сохраняется общее число просмотренных серий. Чтобы сохранить сезоны, обложки и вложения, используйте резервную копию ZIP.';
 	@override String get exportDataTitle => 'Экспорт таблицы данных';
 	@override String get exportDescription => 'Создает полный автономный архив вашей медиатеки: базу данных SQLite и все скачанные обложки в оригинальном качестве.';
 	@override String get exportJsonButton => 'Скачать JSON';
@@ -5001,6 +5009,7 @@ class _Translations$stats$taste$personas$visionary$ru extends Translations$stats
 extension on TranslationsRu {
 	dynamic _flatMapFunction(String path) {
 		return switch (path) {
+			'activity.unknownOutcome' => 'Итог неизвестен. Обновите библиотеку.',
 			'activity.cancel' => 'Отменить задачу',
 			'activity.cancelAria' => ({required String title}) => 'Отменить синхронизацию «${title}»',
 			'activity.cancelled' => 'Отменено',
@@ -5191,6 +5200,8 @@ extension on TranslationsRu {
 			'coversModal.uploading' => 'Загрузка…',
 			'coversModal.urlPlaceholder' => 'https://example.com/cover.jpg',
 			'coversModal.volumesLoaded' => 'Обложки томов загружены',
+			'createModal.invalidScore' => 'Введите оценку от 1 до 10 или оставьте поле пустым.',
+			'createModal.detailLoadFailed' => 'Не удалось загрузить данные для редактирования.',
 			'createModal.actions.cancel' => 'Отмена',
 			'createModal.actions.saving' => 'Сохранение…',
 			'createModal.actions.submitAdd' => 'Добавить',
@@ -5275,6 +5286,8 @@ extension on TranslationsRu {
 			'creator.staffHeading' => 'Авторы и создатели',
 			'creator.studio' => 'Студия',
 			'creator.titlesCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} тайтла', many: '${count} тайтлов', one: '${count} тайтл', other: '${count} тайтла', zero: '${count} тайтлов', ), 
+			'detail.confirmProgressReset' => ({required Object title}) => 'Изменить статус «${title}»?',
+			'detail.progressResetWarning' => ({required Object progress}) => 'Весь прогресс будет обнулён. Сейчас отмечено ${progress}.',
 			'detail.actionsMore' => 'Другие действия',
 			'detail.actionsTitle' => 'Действия',
 			'detail.activity' => 'Активность',
@@ -5508,13 +5521,13 @@ extension on TranslationsRu {
 			'detail.previewModal.author' => 'Автор',
 			'detail.previewModal.chaptersCount' => ({required num count}) => 'Глав: ${count}',
 			'detail.previewModal.close' => 'Закрыть',
+			_ => null,
+		} ?? switch (path) {
 			'detail.previewModal.count' => 'Количество',
 			'detail.previewModal.description' => 'Описание',
 			'detail.previewModal.episodesCount' => ({required num count}) => 'Эпизодов: ${count}',
 			'detail.previewModal.episodesList' => ({required num count}) => 'Список эпизодов (${count})',
 			'detail.previewModal.initialStatus' => 'Начальный статус',
-			_ => null,
-		} ?? switch (path) {
 			'detail.previewModal.initialStatusLabel' => 'Начальный статус:',
 			'detail.previewModal.noData' => 'Нет данных',
 			'detail.previewModal.noDescription' => 'Описание отсутствует',
@@ -6022,13 +6035,13 @@ extension on TranslationsRu {
 			'importModal.hideTemplate' => 'Скрыть пример шаблона',
 			'importModal.import' => 'Импортировать',
 			'importModal.importAnother' => 'Импортировать ещё',
+			_ => null,
+		} ?? switch (path) {
 			'importModal.imported' => 'Успешно импортировано',
 			'importModal.importing' => 'Импорт…',
 			'importModal.importingStatus' => 'Импортируем...',
 			'importModal.instantCollector' => 'Мгновенный сборщик закладок',
 			'importModal.instantCollectorDesc' => 'Обходит ограничения Cloudflare, моментально извлекая закладки со всех выбранных сайтов Lib с прогрессом, оценками и статусами.',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.instantCollectorTitle' => 'Сбор закладок за 1 секунду прямо из браузера',
 			'importModal.invalidFile' => 'Формат файла не поддерживается для этого источника.',
 			'importModal.linkCopied' => 'Ссылка скопирована!',
@@ -6522,6 +6535,8 @@ extension on TranslationsRu {
 			'serverConnect.currentConnection' => 'Текущее подключение',
 			'serverConnect.activeConnection' => 'Активен',
 			'serverConnect.switchServer' => 'Переключиться',
+			'settings.storageCheckAgain' => 'Проверить снова',
+			'settings.storageUnconfirmed' => 'Настройки приняты. Сервер ещё не подтвердил выбранную папку.',
 			'settings.storageApplying' => 'Перезапуск сервера...',
 			'settings.storageConfirm' => 'Начать',
 			'settings.storageCustom' => 'Свой путь',
@@ -6534,6 +6549,8 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.badgeNoOps' => 'Нет операций',
 			'settingsModal.apiTokens.badgeOnlyPrefix' => ({required String scopes}) => 'Только: ${scopes}',
 			'settingsModal.apiTokens.cancel' => 'Отмена',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.apiTokens.closeModal' => 'Я сохранил токен',
 			'settingsModal.apiTokens.copied' => 'Скопировано!',
 			'settingsModal.apiTokens.copyToken' => 'Скопировать',
@@ -6541,8 +6558,6 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.created' => 'Создан',
 			'settingsModal.apiTokens.createdAtValue' => ({required String date}) => 'Создан: ${date}',
 			'settingsModal.apiTokens.createdToast' => 'Токен создан',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.apiTokens.description' => 'Используйте токены для интеграции с Home Assistant, Telegram-ботами, скриптами автоматизации и внешними приложениями.',
 			'settingsModal.apiTokens.docsButton' => 'Документация API (/api/docs)',
 			'settingsModal.apiTokens.editButton' => 'Изменить права',
@@ -6647,7 +6662,7 @@ extension on TranslationsRu {
 			'settingsModal.backup.dangerZone' => 'Опасная зона',
 			'settingsModal.backup.exportButton' => 'Скачать резервную копию',
 			'settingsModal.backup.exportCsvButton' => 'Скачать CSV',
-			'settingsModal.backup.exportDataDescription' => 'Выгружает все тайтлы в чистом человекочитаемом JSON или CSV — без обложек и служебных данных. Файл можно в любой момент импортировать обратно через «Импорт → Custom».',
+			'settingsModal.backup.exportDataDescription' => 'Выгрузите тайтлы в JSON или CSV и загрузите обратно через «Импорт → Custom». Для сериалов сохраняется общее число просмотренных серий. Чтобы сохранить сезоны, обложки и вложения, используйте резервную копию ZIP.',
 			'settingsModal.backup.exportDataTitle' => 'Экспорт таблицы данных',
 			'settingsModal.backup.exportDescription' => 'Создает полный автономный архив вашей медиатеки: базу данных SQLite и все скачанные обложки в оригинальном качестве.',
 			'settingsModal.backup.exportJsonButton' => 'Скачать JSON',
@@ -7048,6 +7063,8 @@ extension on TranslationsRu {
 			'stats.genreCategories.book' => 'Книги',
 			'stats.genreCategories.game' => 'Игры',
 			'stats.genreCategories.manga' => 'Манга',
+			_ => null,
+		} ?? switch (path) {
 			'stats.genreCategories.movie' => 'Фильмы',
 			'stats.genreCategories.series' => 'Сериалы',
 			'stats.heatmapTitle' => 'Активность за год',
@@ -7055,8 +7072,6 @@ extension on TranslationsRu {
 			'stats.heatmapTotal' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} действия за год', many: '${count} действий за год', one: '${count} действие за год', other: '${count} действия за год', zero: '${count} действий за год', ), 
 			'stats.heroSubtitle' => ({required String days}) => 'Это ${days} дн. непрерывных историй, миров и приключений.',
 			'stats.heroTitle' => ({required String hours, required String titles}) => 'Вы провели ${hours} ч. за ${titles} тайтлами.',
-			_ => null,
-		} ?? switch (path) {
 			'stats.hours' => 'Часов в играх',
 			'stats.hoursFormattedValue' => ({required String hours}) => '${hours} ч.',
 			'stats.hoursShort' => 'ч.',
@@ -7346,6 +7361,7 @@ extension on TranslationsRu {
 			'types.manga' => 'Манга',
 			'types.movie' => 'Фильм',
 			'types.tvshow' => 'Сериал',
+			'views.smartMembershipHint' => 'Смарт-списки заполняются автоматически по правилам.',
 			'views.allDays' => 'Все дни',
 			'views.backlogSubtitle' => 'Успеть к релизу',
 			'views.backlogTitle' => 'Дедлайны бэклога',

@@ -95,6 +95,9 @@ class Translations$activity$en {
 
 	// Translations
 
+	/// en: 'Outcome unknown. Refresh your library.'
+	String get unknownOutcome => 'Outcome unknown. Refresh your library.';
+
 	/// en: 'Cancel task'
 	String get cancel => 'Cancel task';
 
@@ -885,6 +888,13 @@ class Translations$createModal$en {
 	final Translations _root; // ignore: unused_field
 
 	// Translations
+
+	/// en: 'Enter a score from 1 to 10 or leave it blank.'
+	String get invalidScore => 'Enter a score from 1 to 10 or leave it blank.';
+
+	/// en: 'Could not load the details for editing.'
+	String get detailLoadFailed => 'Could not load the details for editing.';
+
 	late final Translations$createModal$actions$en actions = Translations$createModal$actions$en.internal(_root);
 
 	/// en: 'Add season'
@@ -1008,6 +1018,12 @@ class Translations$detail$en {
 	final Translations _root; // ignore: unused_field
 
 	// Translations
+
+	/// en: 'Change the status of “{title}”?'
+	String confirmProgressReset({required Object title}) => 'Change the status of “${title}”?';
+
+	/// en: 'All tracked progress will be reset to zero. Current progress is {progress}.'
+	String progressResetWarning({required Object progress}) => 'All tracked progress will be reset to zero. Current progress is ${progress}.';
 
 	/// en: 'More actions'
 	String get actionsMore => 'More actions';
@@ -4109,6 +4125,12 @@ class Translations$settings$en {
 
 	// Translations
 
+	/// en: 'Check again'
+	String get storageCheckAgain => 'Check again';
+
+	/// en: 'Settings accepted. The server has not confirmed the selected folder yet.'
+	String get storageUnconfirmed => 'Settings accepted. The server has not confirmed the selected folder yet.';
+
 	/// en: 'Restarting the server...'
 	String get storageApplying => 'Restarting the server...';
 
@@ -4803,6 +4825,9 @@ class Translations$views$en {
 	final Translations _root; // ignore: unused_field
 
 	// Translations
+
+	/// en: 'Smart lists are filled automatically by their rules.'
+	String get smartMembershipHint => 'Smart lists are filled automatically by their rules.';
 
 	/// en: 'All days'
 	String get allDays => 'All days';
@@ -7067,8 +7092,8 @@ class Translations$settingsModal$backup$en {
 	/// en: 'Download CSV'
 	String get exportCsvButton => 'Download CSV';
 
-	/// en: 'Dumps every title into a clean, human-readable JSON or CSV file — no covers or service data. The file can be re-imported any time via Import → Custom.'
-	String get exportDataDescription => 'Dumps every title into a clean, human-readable JSON or CSV file — no covers or service data. The file can be re-imported any time via Import → Custom.';
+	/// en: 'Export titles to JSON or CSV and load them again via Import → Custom. Series progress is a single episode count. Use a ZIP backup to keep seasons, covers and attachments.'
+	String get exportDataDescription => 'Export titles to JSON or CSV and load them again via Import → Custom. Series progress is a single episode count. Use a ZIP backup to keep seasons, covers and attachments.';
 
 	/// en: 'Data Table Export'
 	String get exportDataTitle => 'Data Table Export';
@@ -9479,6 +9504,7 @@ class Translations$stats$taste$personas$visionary$en {
 extension on Translations {
 	dynamic _flatMapFunction(String path) {
 		return switch (path) {
+			'activity.unknownOutcome' => 'Outcome unknown. Refresh your library.',
 			'activity.cancel' => 'Cancel task',
 			'activity.cancelAria' => ({required String title}) => 'Cancel sync of "${title}"',
 			'activity.cancelled' => 'Cancelled',
@@ -9669,6 +9695,8 @@ extension on Translations {
 			'coversModal.uploading' => 'Uploading…',
 			'coversModal.urlPlaceholder' => 'https://example.com/cover.jpg',
 			'coversModal.volumesLoaded' => 'Volume covers loaded',
+			'createModal.invalidScore' => 'Enter a score from 1 to 10 or leave it blank.',
+			'createModal.detailLoadFailed' => 'Could not load the details for editing.',
 			'createModal.actions.cancel' => 'Cancel',
 			'createModal.actions.saving' => 'Saving…',
 			'createModal.actions.submitAdd' => 'Add',
@@ -9753,6 +9781,8 @@ extension on Translations {
 			'creator.staffHeading' => 'Staff',
 			'creator.studio' => 'Studio',
 			'creator.titlesCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} title', other: '${count} titles', zero: '0 titles', ), 
+			'detail.confirmProgressReset' => ({required Object title}) => 'Change the status of “${title}”?',
+			'detail.progressResetWarning' => ({required Object progress}) => 'All tracked progress will be reset to zero. Current progress is ${progress}.',
 			'detail.actionsMore' => 'More actions',
 			'detail.actionsTitle' => 'Actions',
 			'detail.activity' => 'Activity',
@@ -9986,13 +10016,13 @@ extension on Translations {
 			'detail.previewModal.author' => 'Author',
 			'detail.previewModal.chaptersCount' => ({required num count}) => 'Chapters: ${count}',
 			'detail.previewModal.close' => 'Close',
+			_ => null,
+		} ?? switch (path) {
 			'detail.previewModal.count' => 'Count',
 			'detail.previewModal.description' => 'Description',
 			'detail.previewModal.episodesCount' => ({required num count}) => 'Episodes: ${count}',
 			'detail.previewModal.episodesList' => ({required num count}) => 'Episode list (${count})',
 			'detail.previewModal.initialStatus' => 'Initial status',
-			_ => null,
-		} ?? switch (path) {
 			'detail.previewModal.initialStatusLabel' => 'Initial status:',
 			'detail.previewModal.noData' => 'No data',
 			'detail.previewModal.noDescription' => 'No description available',
@@ -10500,13 +10530,13 @@ extension on Translations {
 			'importModal.hideTemplate' => 'Hide template example',
 			'importModal.import' => 'Import',
 			'importModal.importAnother' => 'Import another',
+			_ => null,
+		} ?? switch (path) {
 			'importModal.imported' => 'Imported',
 			'importModal.importing' => 'Importing…',
 			'importModal.importingStatus' => 'Importing...',
 			'importModal.instantCollector' => 'Instant bookmark collector',
 			'importModal.instantCollectorDesc' => 'Bypasses Cloudflare restrictions, instantly exporting bookmarks from all chosen Lib sites with progress, scores, and statuses.',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.instantCollectorTitle' => '1-second bookmarks export directly from your browser',
 			'importModal.invalidFile' => 'This file format is not supported for this source.',
 			'importModal.linkCopied' => 'Link copied!',
@@ -11014,13 +11044,13 @@ extension on Translations {
 			'serverConnect.edit' => 'Edit',
 			'serverConnect.delete' => 'Delete',
 			'serverConnect.enterUrl' => 'Enter a valid server URL, such as https://tsundoku.example.org.',
+			_ => null,
+		} ?? switch (path) {
 			'serverConnect.unavailable' => 'The server is unavailable.',
 			'serverConnect.profileUnavailable' => ({required String name, required String reason}) => 'Could not connect to ${name}. ${reason}',
 			'serverConnect.notFound' => 'Could not find a local server.',
 			'serverConnect.serverName' => 'Tsundoku server',
 			'serverConnect.localServer' => 'Local server',
-			_ => null,
-		} ?? switch (path) {
 			'serverConnect.localPort' => ({required int port}) => 'Port ${port}',
 			'serverConnect.tokenRequired' => 'A valid API token is required.',
 			'serverConnect.insecureToken' => 'Use HTTPS to send an API token to a remote server.',
@@ -11037,6 +11067,8 @@ extension on Translations {
 			'serverConnect.currentConnection' => 'Current connection',
 			'serverConnect.activeConnection' => 'Active',
 			'serverConnect.switchServer' => 'Switch',
+			'settings.storageCheckAgain' => 'Check again',
+			'settings.storageUnconfirmed' => 'Settings accepted. The server has not confirmed the selected folder yet.',
 			'settings.storageApplying' => 'Restarting the server...',
 			'settings.storageConfirm' => 'Start',
 			'settings.storageCustom' => 'Custom path',
@@ -11160,7 +11192,7 @@ extension on Translations {
 			'settingsModal.backup.dangerZone' => 'Danger Zone',
 			'settingsModal.backup.exportButton' => 'Download Backup',
 			'settingsModal.backup.exportCsvButton' => 'Download CSV',
-			'settingsModal.backup.exportDataDescription' => 'Dumps every title into a clean, human-readable JSON or CSV file — no covers or service data. The file can be re-imported any time via Import → Custom.',
+			'settingsModal.backup.exportDataDescription' => 'Export titles to JSON or CSV and load them again via Import → Custom. Series progress is a single episode count. Use a ZIP backup to keep seasons, covers and attachments.',
 			'settingsModal.backup.exportDataTitle' => 'Data Table Export',
 			'settingsModal.backup.exportDescription' => 'Creates a complete standalone archive of your media library: SQLite database and all downloaded covers in original quality.',
 			'settingsModal.backup.exportJsonButton' => 'Download JSON',
@@ -11526,6 +11558,8 @@ extension on Translations {
 			'stats.averagePrefix' => 'Average',
 			'stats.averageScore' => 'Average rating',
 			'stats.averageScoreChip' => ({required num score}) => 'Average: ${score} ★',
+			_ => null,
+		} ?? switch (path) {
 			'stats.backlogTitle' => 'Library balance (Tsundoku Index)',
 			'stats.badges.bibliophile.description' => 'Read 1,000+ pages or chapters',
 			'stats.badges.bibliophile.title' => 'Bibliophile',
@@ -11533,8 +11567,6 @@ extension on Translations {
 			'stats.badges.hundredClub.title' => 'Century Club',
 			'stats.badges.omnivore.description' => 'Be active in at least 4 media formats',
 			'stats.badges.omnivore.title' => 'Cultural Omnivore',
-			_ => null,
-		} ?? switch (path) {
 			'stats.badges.perfectionist.description' => 'Give a 10-star rating to at least 3 titles',
 			'stats.badges.perfectionist.title' => 'Perfectionist',
 			'stats.badges.streakMaster.description' => 'Maintain an activity streak of 7 days',
@@ -11859,6 +11891,7 @@ extension on Translations {
 			'types.manga' => 'Manga',
 			'types.movie' => 'Movie',
 			'types.tvshow' => 'TV Show',
+			'views.smartMembershipHint' => 'Smart lists are filled automatically by their rules.',
 			'views.allDays' => 'All days',
 			'views.backlogSubtitle' => 'Beat the Release',
 			'views.backlogTitle' => 'Backlog Deadlines',
@@ -12039,6 +12072,8 @@ extension on Translations {
 			'views.storageTitle' => 'Where to store data?',
 			'views.tabActivity' => 'Activity',
 			'views.tabChronicle' => 'Chronicle',
+			_ => null,
+		} ?? switch (path) {
 			'views.titleAdded' => 'Title added',
 			'views.titleDeleted' => 'Title deleted',
 			'views.undatedCompletedTitle' => ({required num count}) => 'Completed without a date (${count})',
@@ -12047,8 +12082,6 @@ extension on Translations {
 			'views.yearSummaryCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} title', other: '${count} titles', zero: '0 titles', ), 
 			'views.calendarInDays' => ({required int days}) => 'In ${days} d.',
 			'views.calendarChapterUnit' => 'ch.',
-			_ => null,
-		} ?? switch (path) {
 			'views.calendarEpisodeUnit' => 'ep.',
 			'views.calendarSeriesUnit' => 'ep.',
 			'views.calendarPageUnit' => 'p.',

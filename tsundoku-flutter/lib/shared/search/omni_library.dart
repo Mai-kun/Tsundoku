@@ -225,14 +225,7 @@ class OmniLibraryIndex {
   final List<_IndexedTitle> _titles;
   final List<_IndexedTitle> _groups;
   final List<MediaItem> recent;
-  late final _idByExternalId = {
-    for (final entry in _titles)
-      if (entry.item.externalId case final id? when id.isNotEmpty)
-        (entry.category, id): entry.item.id,
-  };
-  late final _idByTitle = {
-    for (final entry in _titles) entry.title: entry.item.id,
-  };
+  late final _bySource = _indexSources();
   late final _itemsById = {
     for (final entry in [..._titles, ..._groups]) entry.item.id: entry.item,
   };
@@ -255,8 +248,54 @@ class OmniLibraryIndex {
     return [for (final value in ranked.take(5)) value.entry];
   }
 
-  String? addedId(String type, String externalId, String title) =>
-      _idByExternalId[(type, externalId)] ?? _idByTitle[title.toLowerCase()];
+  // Keep the SocialLib sites distinct. Only canonicalize known aliases,
+  // never provider IDs themselves (which can be case-sensitive).
+  static String _source(String? value) => switch (value?.trim().toLowerCase()) {
+    'movie database' => 'tmdb',
+    'open library' => 'openlibrary',
+    final source => source ?? '',
+  };
+
+  Map<(String, String, String), MediaItem?> _indexSources() {
+    final index = <(String, String, String), MediaItem?>{};
+    for (final entry in _titles) {
+      final item = entry.item;
+      void bind(String? source, String? id) {
+        final provider = _source(source);
+        if (provider.isEmpty || id == null || id.trim().isEmpty) return;
+        final key = (entry.category, provider, id.trim());
+        // Null means several different records claim this identity.
+        index.update(
+          key,
+          (current) => current?.id == item.id ? current : null,
+          ifAbsent: () => item,
+        );
+      }
+
+      bind(item.externalSource, item.externalId);
+      for (final link in item.searchLinks) {
+        bind(link.source, link.externalId);
+      }
+    }
+    return index;
+  }
+
+  String? addedId(ExternalMedia result) {
+    final item = _bySource[(
+      result.type,
+      _source(result.externalSource),
+      result.externalId.trim(),
+    )];
+    if (item == null) return null;
+    final year = result.releaseYear;
+    if (year != null &&
+        year > 0 &&
+        (item.releaseYear ?? 0) > 0 &&
+        item.releaseYear != year) {
+      return null;
+    }
+    return item.id;
+  }
 
   List<OmniLibraryMatch> find(
     String query, {

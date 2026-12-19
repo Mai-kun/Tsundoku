@@ -203,10 +203,33 @@ public sealed class GetMediaListHandler(
             var titles = MediaMetadataApplier.DeserializeAltTitles(item.AltTitles)
                 .Concat([item.OriginalTitle, dto.RomajiTitle]).OfType<string>()
                 .Where(title => !string.IsNullOrWhiteSpace(title)).Distinct(StringComparer.OrdinalIgnoreCase);
-            var sources = LinkedSourceCatalog.Parse(item.LinkedSourcesJson).Select(link => link?.Source)
+            var links = LinkedSourceCatalog.Parse(item.LinkedSourcesJson);
+            var sources = links.Select(link => link?.Source)
                 .Concat([item.ExternalSource, item.ImportSource]).OfType<string>()
                 .Where(source => !string.IsNullOrWhiteSpace(source)).Select(MediaMerger.NormalizeSourceIdentity).Distinct();
-            dto = dto with { SearchTitles = titles.ToArray(), SearchSources = sources.ToArray(), SearchSynopsis = item.Description };
+            // Source names alone cannot identify linked results. Keep URLs, field lists
+            // and the already projected primary pair out of the search index payload.
+            List<SearchLinkDto>? searchLinks = null;
+            foreach (var link in links)
+            {
+                if (link is null || string.IsNullOrWhiteSpace(link.Source) || string.IsNullOrWhiteSpace(link.ExternalId))
+                    continue;
+
+                var source = MediaMerger.NormalizeSourceIdentity(link.Source);
+                var id = LinkedSourceCatalog.NormalizeExternalId(source, link.ExternalId);
+                if (id.Length == 0 || (id == item.ExternalId && source.Equals(item.ExternalSource, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+
+                (searchLinks ??= []).Add(new SearchLinkDto(source, id));
+            }
+
+            dto = dto with
+            {
+                SearchTitles = titles.ToArray(),
+                SearchSources = sources.ToArray(),
+                SearchLinks = searchLinks,
+                SearchSynopsis = item.Description
+            };
         }
         if (string.IsNullOrWhiteSpace(search) || item.Title.Contains(search, StringComparison.OrdinalIgnoreCase))
             return dto;

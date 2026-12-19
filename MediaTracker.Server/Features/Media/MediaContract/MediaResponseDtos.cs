@@ -11,6 +11,8 @@ using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 
 namespace MediaTracker.Server.Features.Media.MediaContract;
 
+public sealed record SearchLinkDto(string Source, string ExternalId);
+
 public record MediaListDto
 {
     public required Guid Id { get; init; }
@@ -21,6 +23,7 @@ public record MediaListDto
     public string? MatchedAlternativeTitle { get; init; }
     public IReadOnlyList<string>? SearchTitles { get; init; }
     public IReadOnlyList<string>? SearchSources { get; init; }
+    public IReadOnlyList<SearchLinkDto>? SearchLinks { get; init; }
     public string? SearchSynopsis { get; init; }
 
     public required MediaStatus Status { get; init; }

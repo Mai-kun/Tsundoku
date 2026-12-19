@@ -1224,12 +1224,22 @@ public sealed class ImportMediaHandler(
 
         void Skip(ParsedMediaItemDto dto)
         {
-            var skipDetection = dto.MatchedLibraryItemId is { } preId && duplicateIndex.ByItemId.TryGetValue(preId, out var preTarget)
-                ? new DuplicateDetectionResult(DuplicateStatusNames.ExactMatch, preTarget.Item, dto.DuplicateConfidence ?? 100, dto.DuplicateMatchReason)
-                : LibraryDuplicateDetector.FindMatch(dto, duplicateIndex);
+            // A skipped preview decision names one record. Do not retarget a stale ID.
+            var skipDetection = dto.MatchedLibraryItemId is not { } preId
+                ? LibraryDuplicateDetector.FindMatch(dto, duplicateIndex)
+                : duplicateIndex.ByItemId.TryGetValue(preId, out var preTarget)
+                    ? new DuplicateDetectionResult(dto.DuplicateStatus, preTarget.Item, dto.DuplicateConfidence ?? 100, dto.DuplicateMatchReason)
+                    : DuplicateDetectionResult.None();
             if (skipDetection.MatchedItem is { } skipMatch)
             {
-                if (MergeSkippedDuplicate(skipMatch, dto))
+                // Declining a preview match never grants permission to attach sources or aliases.
+                // Steam still synchronizes last-played for the same, already linked app.
+                if (dto.SteamLastPlayedAt.HasValue && dto.Type == "game" &&
+                    !string.Equals(dto.DuplicateStatus, DuplicateStatusNames.ProbableDuplicate, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(dto.ExternalSource, "steam", StringComparison.OrdinalIgnoreCase) &&
+                    !string.IsNullOrWhiteSpace(dto.ExternalId) &&
+                    dto.ExternalId == GameAchievementEnrichment.GetSteamAppId(skipMatch) &&
+                    MergeSteamLastPlayed(skipMatch, dto))
                 {
                     healedMatches.Add(skipMatch);
                 }
@@ -1392,13 +1402,6 @@ public sealed class ImportMediaHandler(
         }
 
         return false;
-    }
-
-    private static bool MergeSkippedDuplicate(MediaItem existing, ParsedMediaItemDto parsed)
-    {
-        var dateUpdated = parsed.SteamLastPlayedAt.HasValue && !string.IsNullOrWhiteSpace(parsed.ExternalId) &&
-            parsed.ExternalId == GameAchievementEnrichment.GetSteamAppId(existing) && MergeSteamLastPlayed(existing, parsed);
-        return EnsureLinkedSourceAttached(existing, parsed) | MergeAlternativeTitlesOnly(existing, parsed) | dateUpdated;
     }
 
     private static bool MergeAlternativeTitlesOnly(MediaItem existing, ParsedMediaItemDto parsed)

@@ -10,10 +10,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tsundoku_flutter/entities/media/ui/media_status_badge.dart';
 import 'package:tsundoku_flutter/features/update-progress/series_progress_controller.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
+import 'package:tsundoku_flutter/shared/ui/confirm_dialog.dart';
 import 'package:tsundoku_flutter/shared/ui/toast.dart';
 import 'package:tsundoku_flutter/shared/utils/progress_debounce.dart';
 import 'package:tsundoku_flutter/widgets/media-card/card_types.dart';
@@ -474,6 +476,34 @@ void main() {
         await tester.pumpAndSettle();
       },
     );
+
+    testWidgets('F05a hover badge cancellation preserves completed progress', (
+      tester,
+    ) async {
+      final statuses = <MediaStatus>[];
+      await pump(
+        tester,
+        TvShowCard(
+          props: MediaCardProps(
+            item: mediaItem('tvshow', {
+              'status': MediaStatus.completed.value,
+              'totalEpisodesWatched': 12,
+            }),
+            onStatusChange: (_, status) => statuses.add(status),
+          ),
+        ),
+      );
+      final badge = tester.widgetList<MediaStatusBadge>(
+        find.byType(MediaStatusBadge),
+      ).singleWhere((b) => b.id.startsWith('status-hover-'));
+      badge.onSelect(MediaStatus.planned);
+      await tester.pump();
+      expect(container.read(confirmDialogProvider).current, isNotNull);
+      container.read(confirmDialogProvider.notifier).cancel();
+      await tester.pump();
+      expect(statuses, isEmpty);
+      expect(adapter.seen.where((request) => request.method == 'PUT'), isEmpty);
+    });
 
     testWidgets('без onEpisodeStep → hover-слой с MediaStatusBadge', (
       tester,

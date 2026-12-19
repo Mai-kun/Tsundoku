@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import '../entities/media/model/cover_url.dart';
 import '../entities/media/model/progress_rules.dart';
 import '../entities/media/model/series_step.dart';
+import '../features/change-status/status_controller.dart';
 import '../features/drop-reason/drop_reason_prompt.dart';
 import '../features/franchises/franchise_dialogs.dart';
 import '../features/prefetch-details/media_detail_prefetch.dart';
@@ -2285,6 +2286,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     final previousPendingSnapshot = _pendingSnapshot;
     final leavesCompleted =
         previous == MediaStatus.completed && value != MediaStatus.completed;
+    if (leavesCompleted && target.type != MediaType.movie) {
+      final confirmed = await confirmProgressReset(_container, target, value);
+      if (!confirmed || !showsTarget() || !identical(_media, target)) return;
+    }
     final progressBeforeReset = leavesCompleted
         ? readCardProgress(target)
         : null;

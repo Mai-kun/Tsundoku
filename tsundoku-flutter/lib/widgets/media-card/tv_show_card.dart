@@ -129,9 +129,11 @@ class _TvShowCardState extends ConsumerState<TvShowCard> {
           : MediaStatusBadge(
               id: 'status-hover-${item.id}',
               status: item.status,
-              // Hover stepper: the series controller owns the status rule
-              // (0 → 1 ⇒ InProgress).
-              onSelect: (next) => props.onStatusChange?.call(item, next),
+              onSelect: (next) {
+                if (props.onStatusChange != null) {
+                  BaseCard.changeStatus(context, props, next);
+                }
+              },
             ),
       children: CardTitleBlock(
         title: item.title,

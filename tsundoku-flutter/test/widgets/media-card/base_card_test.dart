@@ -315,6 +315,9 @@ void main() {
     completed.action!();
     await tester.pump();
     expect(statusCalls, [MediaStatus.completed]);
+    final update = adapter.seen.singleWhere((r) => r.method == 'PUT');
+    expect(update.path, '/api/media/m1/status');
+    expect(update.data, {'status': MediaStatus.completed.value});
   });
 
   testWidgets('right-click rates and clears a title without opening it', (

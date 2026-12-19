@@ -10,8 +10,10 @@ import 'package:tsundoku_flutter/features/update-progress/optimistic_progress.da
 import 'package:tsundoku_flutter/features/update-progress/progress_controller.dart';
 import 'package:tsundoku_flutter/features/update-progress/status_promotion_toast.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
+import 'package:tsundoku_flutter/shared/ui/confirm_dialog.dart';
 
 class StubAdapter implements HttpClientAdapter {
   final ResponseBody Function(RequestOptions options) handler;
@@ -346,6 +348,40 @@ void main() {
   });
 
   group('CardStatusState (createCardStatus)', () {
+    Future<void> approveReset(CardStatusState controller) async {
+      final write = controller.changeStatus(MediaStatus.inProgress);
+      expect(container.read(confirmDialogProvider).current, isNotNull);
+      await container.read(confirmDialogProvider.notifier).settle(
+        true,
+        ConfirmRemember.none,
+      );
+      await write;
+    }
+
+    test('F05a switching profiles invalidates the pending reset', () async {
+      final item = book(currentPage: 120)
+          .copyWithFields(status: MediaStatus.completed);
+      final controller = createCardStatus(
+        CardStatusOptions(
+          getItem: () => item,
+          getOnStatusChange: null,
+          getOnProgressCommitted: () => () {},
+          ref: container,
+        ),
+      );
+      final write = controller.changeStatus(MediaStatus.inProgress);
+      expect(container.read(confirmDialogProvider).current, isNotNull);
+      container.read(serverSessionProvider.notifier).activate(
+        (profileId: 'other', url: 'https://other.invalid', token: null),
+      );
+      await container.read(confirmDialogProvider.notifier).settle(
+        true,
+        ConfirmRemember.none,
+      );
+      await write;
+      expect(sentPayloads, isEmpty);
+    });
+
     test(
       'optimistic смена статуса: badge → PUT; не-dropped чистит причины',
       () async {
@@ -399,7 +435,7 @@ void main() {
           }),
         );
 
-        await ctrlState.changeStatus(MediaStatus.inProgress);
+        await approveReset(ctrlState);
         expect(
           lastSeen?.currentPage,
           0,
@@ -444,7 +480,7 @@ void main() {
         }),
       );
 
-      await ctrlState.changeStatus(MediaStatus.inProgress);
+      await approveReset(ctrlState);
       expect(
         lastSeen?.status,
         MediaStatus.completed,

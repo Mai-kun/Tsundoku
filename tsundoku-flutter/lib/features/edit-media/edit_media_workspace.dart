@@ -560,6 +560,19 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     return seasons;
   }
 
+  String? _editedQuotesJson() {
+    if (!_quotesDirty) return null;
+    return jsonEncode([
+      for (final quote in _quotes)
+        {
+          'id': quote.id,
+          'text': quote.text,
+          if (quote.pageOrContext != null) 'pageOrContext': quote.pageOrContext,
+          'createdAt': quote.createdAt,
+        },
+    ]);
+  }
+
   CreateMediaBase _buildPayload() {
     final altTitleList = _altTitles
         .map((value) => value.trim())
@@ -570,6 +583,10 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       altTitles: altTitleList,
       coverUrl: _optionalText(_coverUrl),
       notes: _optionalText(_notes),
+      score: _numberOrNull(_score),
+      startedAt: _toIsoOrNull(_startedAt),
+      finishedAt: _toIsoOrNull(_finishedAt),
+      quotesJson: _editedQuotesJson(),
     );
 
     switch (_type) {
@@ -578,9 +595,12 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           platform: _category.platform.trim(),
           hoursPlayed: _numberOrNull(_category.hoursPlayed),
           title: common.title,
-          status: MediaStatus.planned,
+          status: _status,
           altTitles: common.altTitles,
-          score: null,
+          score: common.score,
+          startedAt: common.startedAt,
+          finishedAt: common.finishedAt,
+          quotesJson: common.quotesJson,
           coverUrl: common.coverUrl,
           notes: common.notes,
           description: null,
@@ -621,9 +641,12 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
               ? _numberOrNull(_category.bookTotalVolumes)
               : null,
           title: common.title,
-          status: MediaStatus.planned,
+          status: _status,
           altTitles: common.altTitles,
-          score: null,
+          score: common.score,
+          startedAt: common.startedAt,
+          finishedAt: common.finishedAt,
+          quotesJson: common.quotesJson,
           coverUrl: common.coverUrl,
           notes: common.notes,
           description: null,
@@ -654,9 +677,12 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           currentVolume: _numberOrNull(_category.currentVolume) ?? 1,
           volumes: null,
           title: common.title,
-          status: MediaStatus.planned,
+          status: _status,
           altTitles: common.altTitles,
-          score: null,
+          score: common.score,
+          startedAt: common.startedAt,
+          finishedAt: common.finishedAt,
+          quotesJson: common.quotesJson,
           coverUrl: common.coverUrl,
           notes: common.notes,
           description: null,
@@ -686,9 +712,12 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           studio: _optionalText(_category.studio),
           romajiTitle: null,
           title: common.title,
-          status: MediaStatus.planned,
+          status: _status,
           altTitles: common.altTitles,
-          score: null,
+          score: common.score,
+          startedAt: common.startedAt,
+          finishedAt: common.finishedAt,
+          quotesJson: common.quotesJson,
           coverUrl: common.coverUrl,
           notes: common.notes,
           description: null,
@@ -720,9 +749,12 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           episodeDurationMinutes: null,
           seasons: _buildSeasons(),
           title: common.title,
-          status: MediaStatus.planned,
+          status: _status,
           altTitles: common.altTitles,
-          score: null,
+          score: common.score,
+          startedAt: common.startedAt,
+          finishedAt: common.finishedAt,
+          quotesJson: common.quotesJson,
           coverUrl: common.coverUrl,
           notes: common.notes,
           description: null,
@@ -781,6 +813,13 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       return;
     }
 
+    final score = int.tryParse(_score);
+    if (_score.isNotEmpty && (score == null || score < 1 || score > 10)) {
+      setState(() => _validationError = t.createModal.invalidScore);
+      _bringToFront('main');
+      return;
+    }
+
     if (!isValidCoverUrl(_coverUrl)) {
       setState(
         () => _validationError = t.createModal.validation.coverUrlInvalid,
@@ -813,21 +852,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                           .toList(),
                 score: _numberOrNull(_score),
                 notes: _notes == (detail.notes ?? '') ? null : _notes.trim(),
-                quotesJson: !_quotesDirty
-                    ? null
-                    : jsonEncode(
-                        _quotes
-                            .map(
-                              (q) => <String, Object?>{
-                                'id': q.id,
-                                'text': q.text,
-                                if (q.pageOrContext != null)
-                                  'pageOrContext': q.pageOrContext,
-                                'createdAt': q.createdAt,
-                              },
-                            )
-                            .toList(),
-                      ),
+                quotesJson: _editedQuotesJson(),
                 coverUrl: _coverUrl.trim(),
                 startedAt: _toIsoOrNull(_startedAt),
                 finishedAt: _toIsoOrNull(_finishedAt),

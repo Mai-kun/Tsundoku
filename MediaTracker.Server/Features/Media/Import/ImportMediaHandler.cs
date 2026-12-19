@@ -1804,12 +1804,11 @@ public sealed class ImportMediaHandler(
     {
         MediaItem item = dto.Type switch
         {
-            "book" => new Book { Title = dto.Title, Author = dto.Author ?? "", TotalPages = Math.Max(0, dto.TotalCount ?? 0), CurrentPage = dto.Status == MediaStatus.Completed ? Math.Max(0, dto.TotalCount ?? 0) : 0 },
+            "book" => CreateBook(dto),
             "manga" => new Manga { Title = dto.Title, Author = dto.Author, RomajiTitle = dto.RomajiTitle ?? MediaTitleHelper.ExtractLatinFromTitle(dto.Title), TotalChapters = dto.TotalCount is > 0 ? dto.TotalCount : null, CurrentChapter = Math.Max(0, dto.CurrentProgress ?? 0), CurrentVolume = Math.Max(0, dto.CurrentVolumes ?? 0), TotalVolumes = dto.TotalVolumes is > 0 ? dto.TotalVolumes : null },
             "game" => new VideoGame { Title = dto.Title, Platform = dto.Platform ?? "PC", Studio = dto.Studio, HoursPlayed = ResolveGameHours(dto) },
-            "anime" => CreateAnime(dto),
+            "anime" or "tvshow" => CreateSeries(dto),
             "movie" => new Movie { Title = dto.Title, Studio = dto.Studio, Director = dto.Director, RomajiTitle = dto.RomajiTitle ?? MediaTitleHelper.ExtractLatinFromTitle(dto.Title), DurationMinutes = dto.DurationMinutes ?? 0 },
-            "tvshow" => new TvShow { Title = dto.Title, Studio = dto.Studio, RomajiTitle = dto.RomajiTitle ?? MediaTitleHelper.ExtractLatinFromTitle(dto.Title), EpisodeDurationMinutes = dto.DurationMinutes is > 0 ? dto.DurationMinutes : null },
             _ => throw new FormatException($"Unsupported media type: {dto.Type}")
         };
         item.SetStatus(dto.Status);
@@ -1868,20 +1867,39 @@ public sealed class ImportMediaHandler(
         return item;
     }
 
-    private static TvShow CreateAnime(ParsedMediaItemDto dto)
+    private static Book CreateBook(ParsedMediaItemDto dto)
+    {
+        var book = new Book { Title = dto.Title, Author = dto.Author ?? "" };
+        // Custom files carry pages. Other providers may report chapters for novels.
+        var page = dto.SourceProvider == "custom" ? dto.CurrentProgress : null;
+        var total = dto.TotalCount ?? 0;
+        book.SetProgress(page ?? (dto.Status == MediaStatus.Completed ? total : 0), total);
+        return book;
+    }
+
+    private static TvShow CreateSeries(ParsedMediaItemDto dto)
     {
         var show = new TvShow
         {
             Title = dto.Title,
-            IsAnime = true,
+            IsAnime = dto.Type == "anime",
             Studio = dto.Studio,
             RomajiTitle = dto.RomajiTitle ?? MediaTitleHelper.ExtractLatinFromTitle(dto.Title),
             EpisodeDurationMinutes = dto.DurationMinutes is > 0 ? dto.DurationMinutes : null
         };
+        // A flat export has aggregate counters only. Preserve them in a single season,
+        // but do not infer a season for ordinary listings without either counter.
+        var custom = dto.SourceProvider == "custom";
+        if (!show.IsAnime && (!custom || (dto.TotalCount is null && dto.CurrentProgress is null)))
+            return show;
+
         var season = TvSeason.CreateFirst(Math.Max(0, dto.TotalCount ?? 0), null, dto.Status, show.Id);
-        season.SetEpisode(Math.Max(0, dto.CurrentProgress ?? 0));
-        if (dto.Status == MediaStatus.Completed) season.MarkCompleted();
-        else season.ApplyProgress(dto.Status, Math.Max(0, dto.CurrentProgress ?? 0));
+        if (custom && dto.CurrentProgress is { } progress)
+            season.ApplyProgress(dto.Status, TvSeason.Clamp(progress, season.TotalEpisodes));
+        else if (dto.Status == MediaStatus.Completed)
+            season.MarkCompleted();
+        else
+            season.ApplyProgress(dto.Status, Math.Max(0, dto.CurrentProgress ?? 0));
         season.Score = dto.Score;
         show.Seasons.Add(season);
         return show;

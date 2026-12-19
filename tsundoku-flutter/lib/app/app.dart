@@ -1384,7 +1384,6 @@ class _AppRouterState extends ConsumerState<_AppRouter>
                     onSearchCommandSettings: _openSearchCommandSettings,
                     onClose: () => setState(() => _isSearchOpen = false),
                     onMediaAdded: (_) => mediaChanged(),
-                    onMediaRemoved: (_) => mediaChanged(),
                     onNavigateToMedia: (id) {
                       setState(() => _isSearchOpen = false);
                       openDetailById(id);

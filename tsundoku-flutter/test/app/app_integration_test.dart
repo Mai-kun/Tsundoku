@@ -852,14 +852,22 @@ void main() {
     );
     await tester.pump();
     expect(find.byType(CreateModal), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.browserBack);
+    await tester.sendKeyEvent(
+      LogicalKeyboardKey.browserBack,
+      platform: 'windows',
+      physicalKey: PhysicalKeyboardKey.browserBack,
+    );
     await tester.pump();
     expect(find.byType(CreateModal), findsOneWidget);
 
     api.save.completeError(StateError('rejected'));
     await tester.pump();
     expect(find.text('Pending draft'), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.browserBack);
+    await tester.sendKeyEvent(
+      LogicalKeyboardKey.browserBack,
+      platform: 'windows',
+      physicalKey: PhysicalKeyboardKey.browserBack,
+    );
     await tester.pump();
     expect(find.byType(CreateModal), findsNothing);
   });

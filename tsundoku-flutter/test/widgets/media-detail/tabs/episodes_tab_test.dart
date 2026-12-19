@@ -45,6 +45,7 @@ void main() {
     String sortOrder = 'asc',
     List<({TvSeason season, List<EpisodeRow> episodes})>? episodesBySeason,
     Future<void> Function(int)? onSetSeriesCounter,
+    Future<void> Function(String, int)? onSetSeasonProgress,
     Future<void> Function()? onResetAll,
   }) async {
     tester.view.physicalSize = const Size(1440, 900);
@@ -66,7 +67,7 @@ void main() {
                 onToggleSort: () {},
                 onToggleSeasonCompleteOf: (_) async {},
                 onToggleEpisodeOf: (_, _) async {},
-                onSetSeasonProgressOf: (_, _) async {},
+                onSetSeasonProgressOf: onSetSeasonProgress ?? (_, _) async {},
                 onWatchNextUp: (_) async {},
                 onSetSeriesCounter: (value) async {
                   await onSetSeriesCounter?.call(value);
@@ -193,6 +194,40 @@ void main() {
     await tester.pump();
     expect(counters, [3]);
   });
+
+  for (final total in [60, 61]) {
+    testWidgets('F05b scale selects an absolute count at $total episodes', (
+      tester,
+    ) async {
+      final values = <int>[];
+      for (final (start, target) in [(10, 5), (5, 1), (1, 0)]) {
+        await pumpTab(
+          tester,
+          seasons: [
+            season('s1', 1, start, 12),
+            season('s2', 2, 0, total - 12),
+          ],
+          seriesEpisodes: (current: start, total: total),
+          percent: start / total * 100,
+          onSetSeriesCounter: (value) async => values.add(value),
+          onSetSeasonProgress: (id, value) async {
+            expect(id, 's1');
+            values.add(value);
+          },
+        );
+        if (total == 60) {
+          await tester.tap(find.byTooltip('S1E${target == 0 ? 1 : target}'));
+        } else {
+          final bar = tester.getRect(find.byTooltip('Сезон 1 · $start/12'));
+          await tester.tapAt(
+            bar.centerLeft + Offset(target == 0 ? 1 : target * bar.width / 12, 0),
+          );
+        }
+        await tester.pumpAndSettle();
+      }
+      expect(values, [5, 1, 0]);
+    });
+  }
 
   testWidgets('сортировка desc: список начинается с последней серии', (
     tester,

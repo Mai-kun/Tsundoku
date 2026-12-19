@@ -25,9 +25,11 @@ import 'package:tsundoku_flutter/widgets/media-detail/detail_characteristics_pan
 import 'package:tsundoku_flutter/widgets/media-detail/detail_header.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_sidebar.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_tabs.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/detail_types.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/linked_sources_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/notes_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/quotes_section.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/tabs/episodes_tab.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/tabs/overview_tab.dart';
 
 import '../support/series_progress_server.dart';
@@ -551,6 +553,32 @@ void main() {
       await flushTimers(tester);
     },
   );
+
+  testWidgets('F05b absolute season selection differs from unwatching', (
+    tester,
+  ) async {
+    final server = SeriesProgressServer(
+      status: MediaStatus.inProgress,
+      seasonLengths: [12, 49],
+    )..episodes.setAll(0, [10, 0]);
+    await pumpView(tester, api: server.api);
+    tester.widget<DetailTabs>(find.byType(DetailTabs)).onSelect(SubTab.episodes);
+    await tester.pumpAndSettle();
+    EpisodesTab tab() => tester.widget<EpisodesTab>(find.byType(EpisodesTab));
+    for (final count in [5, 0, 1, 12]) {
+      final update = tab().onSetSeasonProgressOf('s1', count);
+      await tester.pumpAndSettle();
+      await update;
+      expect(server.writes.last, ('s1', count));
+      expect(tab().seriesEpisodes.current, count);
+    }
+    final toggle = tab().onToggleEpisodeOf('s1', 5);
+    await tester.pumpAndSettle();
+    await toggle;
+    expect(server.writes.last, ('s1', 4));
+    expect(tab().seriesEpisodes.current, 4);
+    await flushTimers(tester);
+  });
 
   testWidgets('series counter and explicit status follow the pending step', (
     tester,

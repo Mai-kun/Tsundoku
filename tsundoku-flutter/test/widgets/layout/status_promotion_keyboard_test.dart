@@ -72,7 +72,7 @@ void main() {
         expect(button, findsOneWidget);
         expect(
           tester.getSemantics(find.bySemanticsLabel(label)),
-          containsSemantics(isButton: true, hasTapAction: true),
+          isSemantics(isButton: true, hasTapAction: true),
         );
         expect(calls, isEmpty);
         await tester.sendKeyEvent(

@@ -1,4 +1,4 @@
-/// Stacks notifications and pauses the countdown while the pointer is over a toast.
+/// Stacks notifications and pauses the countdown during pointer or keyboard interaction.
 library;
 
 import 'dart:async';
@@ -22,6 +22,7 @@ const int _graceMs = 1000;
 const Duration _frameStep = Duration(milliseconds: 16); // ≈ 60fps rAF
 
 class _TimerState {
+  bool focused = false;
   int elapsed = 0;
   int? last;
   int? grace;
@@ -61,7 +62,12 @@ class _ToastContainerState extends ConsumerState<ToastContainer> {
     notifier?.dispose();
   }
 
-  bool _isPaused(String id) => _hovered.contains(id) || _expanded.contains(id);
+  void _focusCard(String id, bool focused) {
+    final timer = _timers[id];
+    if (timer == null) return;
+    timer.focused = focused;
+    timer.grace = focused ? null : _graceMs;
+  }
 
   void _tick() {
     final now = clock.now().millisecondsSinceEpoch;
@@ -79,7 +85,9 @@ class _ToastContainerState extends ConsumerState<ToastContainer> {
 
       final dt = now - timer.last!;
       timer.last = now;
-      if (_isPaused(toast.id)) {
+      if (timer.focused ||
+          _hovered.contains(toast.id) ||
+          _expanded.contains(toast.id)) {
         timer.grace = null; // back on the card: any pending grace is cancelled
       } else if (timer.grace != null) {
         timer.grace = timer.grace! - dt;
@@ -160,6 +168,8 @@ class _ToastContainerState extends ConsumerState<ToastContainer> {
   }
 
   void _runAction(ToastItem toast, void Function() onClick) {
+    // The profile or a pending promotion can change before the next frame.
+    if (!ref.read(toastStoreProvider).contains(toast)) return;
     _stopTimer(toast.id);
     dismissToast(ref, toast.id);
     onClick();
@@ -180,6 +190,8 @@ class _ToastContainerState extends ConsumerState<ToastContainer> {
       if (!ids.contains(id)) _stopTimer(id);
     }
 
+    _expanded.retainAll(ids);
+    _hovered.retainAll(ids);
     if (toasts.isEmpty) return const SizedBox.shrink();
 
     return Align(
@@ -196,18 +208,22 @@ class _ToastContainerState extends ConsumerState<ToastContainer> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final toast in toasts)
-                _ToastCard(
+                Focus(
                   key: ValueKey(toast.id),
-                  toast: toast,
-                  t: t,
-                  isExpanded: _expanded.contains(toast.id),
-                  progressListenable: _progressNotifiers[toast.id],
-                  hasButtons: _hasButtons(toast),
-                  onEnter: () => _enterCard(toast),
-                  onLeave: () => _leaveCard(toast),
-                  onToggle: () => _toggleExpanded(toast),
-                  onClose: () => _close(toast),
-                  onRunAction: (action) => _runAction(toast, action),
+                  canRequestFocus: false,
+                  onFocusChange: (value) => _focusCard(toast.id, value),
+                  child: _ToastCard(
+                    toast: toast,
+                    t: t,
+                    isExpanded: _expanded.contains(toast.id),
+                    progressListenable: _progressNotifiers[toast.id],
+                    hasButtons: _hasButtons(toast),
+                    onEnter: () => _enterCard(toast),
+                    onLeave: () => _leaveCard(toast),
+                    onToggle: () => _toggleExpanded(toast),
+                    onClose: () => _close(toast),
+                    onRunAction: (action) => _runAction(toast, action),
+                  ),
                 ),
             ],
           ),
@@ -239,7 +255,6 @@ class _ToastCard extends StatelessWidget {
   final void Function(void Function() onClick) onRunAction;
 
   const _ToastCard({
-    super.key,
     required this.toast,
     required this.t,
     required this.isExpanded,
@@ -451,6 +466,60 @@ class _CompactButtons extends StatelessWidget {
   }
 }
 
+/// Compact icons and expanded labels expose the same action to Tab and assistive tools.
+class _ToastActionButton extends StatelessWidget {
+  final String label;
+  final double radius;
+  final VoidCallback onPressed;
+  final Widget child;
+
+  const _ToastActionButton({
+    required this.label,
+    required this.radius,
+    required this.onPressed,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      button: true,
+      label: label,
+      child: FocusableActionDetector(
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              onPressed();
+              return null;
+            },
+          ),
+        },
+        child: GestureDetector(
+          onTap: onPressed,
+          child: ExcludeSemantics(
+            child: Builder(
+              builder: (context) => DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(radius),
+                  border: Focus.of(context).hasFocus
+                      ? Border.all(
+                          color: TsundokuTheme.of(context).textPrimary,
+                          width: 2,
+                        )
+                      : null,
+                ),
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A compact toast action that can use a provider-specific background.
 class _SquareButton extends StatefulWidget {
   final double size;
@@ -493,11 +562,14 @@ class _SquareButtonState extends State<_SquareButton> {
 
     return Tooltip(
       message: widget.semanticLabel,
+      excludeFromSemantics: true,
       child: MouseRegion(
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          onTap: widget.onPressed,
+        child: _ToastActionButton(
+          label: widget.semanticLabel,
+          radius: 8,
+          onPressed: widget.onPressed,
           child: Container(
             width: widget.size,
             height: widget.size,
@@ -624,8 +696,10 @@ class _PillButtonState extends State<_PillButton> {
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.onPressed,
+      child: _ToastActionButton(
+        label: widget.label,
+        radius: 6,
+        onPressed: widget.onPressed,
         child: Container(
           padding: const EdgeInsets.symmetric(
             horizontal: 10,

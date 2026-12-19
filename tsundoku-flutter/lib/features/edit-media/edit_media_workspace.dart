@@ -14,6 +14,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:tsundoku_flutter/entities/media/model/cover_url.dart';
+import 'package:tsundoku_flutter/features/change-status/status_controller.dart';
 import 'package:tsundoku_flutter/features/edit-media/alt_titles_module.dart';
 import 'package:tsundoku_flutter/features/edit-media/base_media_module.dart';
 import 'package:tsundoku_flutter/features/edit-media/category_fields_module.dart';
@@ -413,8 +414,12 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
 
   // -------------------------------------------------------------------------
   // -------------------------------------------------------------------------
-  String _dateInput(String? value) =>
-      value?.substring(0, math.min(16, value.length)) ?? '';
+  // The picker shows a local calendar day. Keep the original instant on
+  // the server unless the user selects a different day or clears the field.
+  String _dateInput(String? value) {
+    final date = value == null ? null : DateTime.tryParse(value);
+    return date?.toLocal().toIso8601String().split('T').first ?? '';
+  }
 
   void _applyEditableFields(MediaItem item, {MediaItem? initial}) {
     setState(() {
@@ -789,6 +794,84 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     return parsed.toUtc().toIso8601String();
   }
 
+  UpdateMediaPayload _buildUpdate(MediaDetail detail, int? score) {
+    final draft = _category;
+    final game = _type == 'game';
+    final manga = _type == 'manga';
+    final book = _type == 'book';
+    final video = _type == 'movie' || _type == 'tvshow';
+    final novel = book &&
+        (draft.bookFormat == 'light_novel' || draft.bookFormat == 'web_novel');
+    final volumes = manga ? draft.totalPages : draft.bookTotalVolumes;
+    final initialFormat = (detail.format?.isNotEmpty ?? false) ? detail.format : 'book';
+    final startedChanged = _startedAt != _dateInput(detail.startedAt);
+    final finishedChanged = _finishedAt != _dateInput(detail.finishedAt);
+
+    // Empty strings explicitly clear text. Nullable numbers use separate
+    // clear flags, while non-null counters clear to zero. Do not replay old
+    // progress after the server resets it when leaving Completed.
+    String? text(String input, String? saved) =>
+        input == (saved ?? '') ? null : input.trim();
+    int? number(String input, int? saved, {bool nullable = false}) {
+      if (input == (saved?.toString() ?? '')) return null;
+      if (!nullable && input.isEmpty) return 0;
+      return _numberOrNull(input);
+    }
+
+    return UpdateMediaPayload(
+      title: text(_title, detail.title),
+      altTitles: listEquals(_altTitles, detail.altTitles ?? const [])
+          ? null
+          : _altTitles
+                .map((value) => value.trim())
+                .where((v) => v.isNotEmpty)
+                .toList(),
+      score: score != detail.score ? score : null,
+      clearScore: score == null && detail.score != null ? true : null,
+      notes: text(_notes, detail.notes),
+      quotesJson: _editedQuotesJson(),
+      coverUrl: text(_coverUrl, detail.coverUrl),
+      startedAt: startedChanged ? _toIsoOrNull(_startedAt) : null,
+      clearStartedAt: startedChanged && _startedAt.isEmpty ? true : null,
+      finishedAt: finishedChanged ? _toIsoOrNull(_finishedAt) : null,
+      clearFinishedAt: finishedChanged && _finishedAt.isEmpty ? true : null,
+      status: _status != detail.status ? _status : null,
+      platform: game ? text(draft.platform, detail.platform) : null,
+      hoursPlayed: game
+          ? number(draft.hoursPlayed, detail.hoursPlayed, nullable: true)
+          : null,
+      clearHoursPlayed: game && draft.hoursPlayed.isEmpty && detail.hoursPlayed != null
+          ? true
+          : null,
+      format: book && draft.bookFormat != initialFormat
+          ? draft.bookFormat
+          : null,
+      author: book || manga ? text(draft.author, detail.author) : null,
+      totalPages: book && !novel ? number(draft.totalPages, detail.totalPages) : null,
+      totalChapters: manga || novel
+          ? number(draft.totalChapters, detail.totalChapters, nullable: true)
+          : null,
+      clearTotalChapters: (manga || novel) && draft.totalChapters.isEmpty && detail.totalChapters != null
+          ? true
+          : null,
+      totalVolumes: manga || novel
+          ? number(volumes, detail.totalVolumes, nullable: true)
+          : null,
+      clearTotalVolumes: (manga || novel) && volumes.isEmpty && detail.totalVolumes != null
+          ? true
+          : null,
+      currentVolume: manga ? number(draft.currentVolume, detail.currentVolume) : null,
+      durationMinutes: _type == 'movie'
+          ? number(draft.durationMinutes, detail.durationMinutes)
+          : null,
+      studio: video ? text(draft.studio, detail.studio) : null,
+      network: _type == 'tvshow' ? text(draft.network, detail.network) : null,
+      isAnime: video && draft.isAnime != (detail.isAnime ?? false)
+          ? draft.isAnime
+          : null,
+    );
+  }
+
   Future<void> _submit() async {
     if (!isCurrentServerData || !widget.isOpen || !_ready || _submitting) return;
     final generation = _editorGeneration;
@@ -831,58 +914,19 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
 
     try {
       final editing = widget.editingItem;
-      final isNovel =
-          _category.bookFormat == 'light_novel' ||
-          _category.bookFormat == 'web_novel';
       final MediaItem saved;
       if (editing != null) {
         final detail = _loadedDetail!;
-        saved = await ref
-            .read(apiClientProvider)
-            .updateMedia(
-              editing.id,
-              UpdateMediaPayload(
-                title: _title.trim(),
-                // Omit unchanged values. Empty replacements explicitly clear.
-                altTitles: listEquals(_altTitles, detail.altTitles ?? const [])
-                    ? null
-                    : _altTitles
-                          .map((value) => value.trim())
-                          .where((v) => v.isNotEmpty)
-                          .toList(),
-                score: _numberOrNull(_score),
-                notes: _notes == (detail.notes ?? '') ? null : _notes.trim(),
-                quotesJson: _editedQuotesJson(),
-                coverUrl: _coverUrl.trim(),
-                startedAt: _toIsoOrNull(_startedAt),
-                finishedAt: _toIsoOrNull(_finishedAt),
-                status: _status,
-                platform: _type == 'game' ? _category.platform.trim() : null,
-                format: _type == 'book'
-                    ? (_category.bookFormat.isEmpty
-                          ? 'book'
-                          : _category.bookFormat)
-                    : null,
-                author: _type == 'book' || _type == 'manga'
-                    ? _category.author.trim()
-                    : null,
-                totalPages: _type == 'book'
-                    ? (isNovel ? null : _numberOrNull(_category.totalPages))
-                    : null,
-                totalChapters: _type == 'book'
-                    ? (isNovel ? _numberOrNull(_category.totalChapters) : null)
-                    : _type == 'manga'
-                    ? _numberOrNull(_category.totalChapters)
-                    : null,
-                totalVolumes: _type == 'book'
-                    ? (isNovel
-                          ? _numberOrNull(_category.bookTotalVolumes)
-                          : null)
-                    : _type == 'manga'
-                    ? _numberOrNull(_category.totalPages)
-                    : null,
-              ),
-            );
+        final payload = _buildUpdate(detail, score);
+        if (detail.status == MediaStatus.completed && payload.status != null) {
+          final confirmed = await confirmProgressReset(
+            ProviderScope.containerOf(context, listen: false),
+            detail,
+            payload.status!,
+          );
+          if (!_isCurrent(generation) || !confirmed) return;
+        }
+        saved = await ref.read(apiClientProvider).updateMedia(editing.id, payload);
       } else {
         saved = await ref.read(apiClientProvider).createMedia(_buildPayload());
       }
@@ -1406,7 +1450,9 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
               status: _status,
               startedAt: _startedAt,
               finishedAt: _finishedAt,
-              onTypeChange: (v) => setState(() => _type = v.wire),
+              onTypeChange: widget.editingItem == null
+                  ? (v) => setState(() => _type = v.wire)
+                  : null,
               onTitleChange: (v) => setState(() => _title = v),
               onScoreChange: (v) => setState(() => _score = v),
               onStatusChange: (v) => setState(() => _status = v),

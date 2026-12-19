@@ -1,5 +1,9 @@
 # Tsundoku engineering baseline | Phase 0
 
+## Phase 8 · Package A
+
+The [core workflow contracts](CORE_WORKFLOWS.md) map the 16 mandatory findings to user actions and persistence boundaries. The baseline at `0818398e` reproduced an unconfirmed search DELETE, a premature editor write and transmission of synthetic authorization headers to a changed origin. The database cases also reproduced rejected import candidates altering records, lost page and episode counts, and acceptance of an unusable storage target. These were isolated fixtures. The product audit did not establish incidents on user libraries.
+
 ## Phase 6 maintenance and reliability
 
 17 December 2026. Base `634f1389`, verified integration `4edc7d8b`. [Replay guide](TESTS_AND_AUDIT_GUIDE.md#maintenance-verification) and external evidence at `H:/Projects/tsu-m634-01`.

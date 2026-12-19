@@ -119,6 +119,10 @@ public static class MediaItemFactory
                 book.CurrentVolume = currentVol;
             }
         }
+        // Omitted dates keep the defaults assigned by ChangeStatus.
+        item.StartedAt = request.StartedAt ?? item.StartedAt;
+        item.FinishedAt = request.FinishedAt ?? item.FinishedAt;
+        item.QuotesJson = request.QuotesJson;
         item.Score = request.Score;
         item.CoverUrl = request.CoverUrl;
         item.Notes = request.Notes;

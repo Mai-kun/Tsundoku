@@ -16,6 +16,12 @@ public sealed record CreateMediaRequest
 
     public string? Notes { get; init; }
 
+    public string? QuotesJson { get; init; }
+
+    public DateTime? StartedAt { get; init; }
+
+    public DateTime? FinishedAt { get; init; }
+
     public string? Description { get; init; }
 
     public string? TrailerVideoId { get; init; }

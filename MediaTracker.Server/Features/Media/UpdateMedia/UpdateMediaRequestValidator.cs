@@ -14,5 +14,13 @@ public sealed class UpdateMediaRequestValidator : AbstractValidator<UpdateMediaR
         RuleFor(x => x.Score)
             .InclusiveBetween(1, 10)
             .When(x => x.Score.HasValue);
+
+        RuleFor(x => x.HoursPlayed)
+            .GreaterThanOrEqualTo(0)
+            .When(x => x.HoursPlayed.HasValue);
+
+        RuleFor(x => x.DurationMinutes)
+            .GreaterThanOrEqualTo(0)
+            .When(x => x.DurationMinutes.HasValue);
     }
 }

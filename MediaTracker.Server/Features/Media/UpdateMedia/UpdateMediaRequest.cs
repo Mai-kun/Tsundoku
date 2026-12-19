@@ -26,6 +26,10 @@ public sealed record UpdateMediaRequest
 
     public DateTime? FinishedAt { get; init; }
 
+    public bool ClearStartedAt { get; init; }
+
+    public bool ClearFinishedAt { get; init; }
+
     public DateTime? LastActivityAt { get; init; }
 
     public Guid? FranchiseId { get; init; }
@@ -45,11 +49,15 @@ public sealed record UpdateMediaRequest
 
     public int? TotalVolumes { get; init; }
 
+    public bool ClearTotalVolumes { get; init; }
+
     public string? Format { get; init; }
 
     public int? CurrentVolume { get; init; }
 
     public int? TotalChapters { get; init; }
+
+    public bool ClearTotalChapters { get; init; }
 
     public int? CurrentChapter { get; init; }
 
@@ -68,6 +76,18 @@ public sealed record UpdateMediaRequest
     public string? UnlockedAchievements { get; init; }
 
     public string? UserPlatform { get; init; }
+
+    public int? HoursPlayed { get; init; }
+
+    public bool ClearHoursPlayed { get; init; }
+
+    public int? DurationMinutes { get; init; }
+
+    public string? Studio { get; init; }
+
+    public string? Network { get; init; }
+
+    public bool? IsAnime { get; init; }
 
     public string? Platform { get; init; }
 

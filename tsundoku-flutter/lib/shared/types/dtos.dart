@@ -1313,6 +1313,9 @@ class CreateMediaBase {
   final int? score;
   final String? coverUrl;
   final String? notes;
+  final String? startedAt;
+  final String? finishedAt;
+  final String? quotesJson;
   final String? description;
   final String? trailerVideoId;
   final String? franchiseId;
@@ -1340,6 +1343,9 @@ class CreateMediaBase {
     required this.score,
     required this.coverUrl,
     required this.notes,
+    this.startedAt,
+    this.finishedAt,
+    this.quotesJson,
     required this.description,
     required this.trailerVideoId,
     required this.franchiseId,
@@ -1392,6 +1398,9 @@ class CreateMediaBase {
     'score': _cleanScore(score),
     'coverUrl': _cleanStr(coverUrl),
     'notes': _cleanStr(notes),
+    if (startedAt != null) 'startedAt': startedAt,
+    if (finishedAt != null) 'finishedAt': finishedAt,
+    if (quotesJson != null) 'quotesJson': quotesJson,
     'description': _cleanStr(description),
     'trailerVideoId': _cleanStr(trailerVideoId),
     'franchiseId': _cleanGuid(franchiseId),
@@ -1428,6 +1437,9 @@ class CreateGamePayload extends CreateMediaBase {
     required super.score,
     required super.coverUrl,
     required super.notes,
+    super.startedAt,
+    super.finishedAt,
+    super.quotesJson,
     required super.description,
     required super.trailerVideoId,
     required super.franchiseId,
@@ -1490,6 +1502,9 @@ class CreateBookPayload extends CreateMediaBase {
     required super.score,
     required super.coverUrl,
     required super.notes,
+    super.startedAt,
+    super.finishedAt,
+    super.quotesJson,
     required super.description,
     required super.trailerVideoId,
     required super.franchiseId,
@@ -1649,6 +1664,9 @@ class CreateMangaPayload extends CreateMediaBase {
     required super.score,
     required super.coverUrl,
     required super.notes,
+    super.startedAt,
+    super.finishedAt,
+    super.quotesJson,
     required super.description,
     required super.trailerVideoId,
     required super.franchiseId,
@@ -1708,6 +1726,9 @@ class CreateMoviePayload extends CreateMediaBase {
     required super.score,
     required super.coverUrl,
     required super.notes,
+    super.startedAt,
+    super.finishedAt,
+    super.quotesJson,
     required super.description,
     required super.trailerVideoId,
     required super.franchiseId,
@@ -1813,6 +1834,9 @@ class CreateTvShowPayload extends CreateMediaBase {
     required super.score,
     required super.coverUrl,
     required super.notes,
+    super.startedAt,
+    super.finishedAt,
+    super.quotesJson,
     required super.description,
     required super.trailerVideoId,
     required super.franchiseId,
@@ -1872,6 +1896,8 @@ class UpdateMediaPayload {
   final String? coverUrl;
   final String? startedAt;
   final String? finishedAt;
+  final bool? clearStartedAt;
+  final bool? clearFinishedAt;
   final String? lastActivityAt;
   final String? franchiseId;
   final String? franchiseName;
@@ -1881,14 +1907,22 @@ class UpdateMediaPayload {
   final String? format;
   final String? romajiTitle;
   final int? totalVolumes;
+  final bool? clearTotalVolumes;
   final int? currentVolume;
   final int? totalChapters;
+  final bool? clearTotalChapters;
   final int? currentChapter;
   final int? totalPages;
   final int? currentPage;
   final String? translatedSynopsis;
   final String? translationLanguage;
   final String? platform;
+  final int? hoursPlayed;
+  final bool? clearHoursPlayed;
+  final int? durationMinutes;
+  final String? studio;
+  final String? network;
+  final bool? isAnime;
   final String? userPlatform;
 
   /// Explicit null means "not supplied"; these flags are what actually clear the value.
@@ -1925,6 +1959,8 @@ class UpdateMediaPayload {
     this.coverUrl,
     this.startedAt,
     this.finishedAt,
+    this.clearStartedAt,
+    this.clearFinishedAt,
     this.lastActivityAt,
     this.franchiseId,
     this.franchiseName,
@@ -1934,14 +1970,22 @@ class UpdateMediaPayload {
     this.format,
     this.romajiTitle,
     this.totalVolumes,
+    this.clearTotalVolumes,
     this.currentVolume,
     this.totalChapters,
+    this.clearTotalChapters,
     this.currentChapter,
     this.totalPages,
     this.currentPage,
     this.translatedSynopsis,
     this.translationLanguage,
     this.platform,
+    this.hoursPlayed,
+    this.clearHoursPlayed,
+    this.durationMinutes,
+    this.studio,
+    this.network,
+    this.isAnime,
     this.userPlatform,
     this.clearUserPlatform,
     this.clearWatchedOn,
@@ -1973,6 +2017,8 @@ class UpdateMediaPayload {
     'coverUrl': coverUrl,
     'startedAt': startedAt,
     'finishedAt': finishedAt,
+    if (clearStartedAt != null) 'clearStartedAt': clearStartedAt,
+    if (clearFinishedAt != null) 'clearFinishedAt': clearFinishedAt,
     'lastActivityAt': lastActivityAt,
     'franchiseId': franchiseId,
     'franchiseName': franchiseName,
@@ -1982,14 +2028,22 @@ class UpdateMediaPayload {
     'format': format,
     'romajiTitle': romajiTitle,
     'totalVolumes': totalVolumes,
+    if (clearTotalVolumes != null) 'clearTotalVolumes': clearTotalVolumes,
     'currentVolume': currentVolume,
     'totalChapters': totalChapters,
+    if (clearTotalChapters != null) 'clearTotalChapters': clearTotalChapters,
     'currentChapter': currentChapter,
     'totalPages': totalPages,
     'currentPage': currentPage,
     'translatedSynopsis': translatedSynopsis,
     'translationLanguage': translationLanguage,
     'platform': platform,
+    if (hoursPlayed != null) 'hoursPlayed': hoursPlayed,
+    if (clearHoursPlayed != null) 'clearHoursPlayed': clearHoursPlayed,
+    if (durationMinutes != null) 'durationMinutes': durationMinutes,
+    if (studio != null) 'studio': studio,
+    if (network != null) 'network': network,
+    if (isAnime != null) 'isAnime': isAnime,
     'userPlatform': userPlatform,
     'clearUserPlatform': clearUserPlatform,
     'clearWatchedOn': clearWatchedOn,

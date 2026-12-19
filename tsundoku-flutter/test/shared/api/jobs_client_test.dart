@@ -989,6 +989,34 @@ void main() {
     });
   });
 
+  test('F16b late completion refreshes once after a timeout before commit', () {
+    fakeAsync((clock) {
+      final settled = <JobStatus>[];
+      client.onJobSettled((entry) => settled.add(entry.status));
+      int pendingReads() => adapter.seen
+          .where((request) => request.path == '/api/media/pending-matches')
+          .length;
+      client.applyJson(jsonEncode(job('import', progress: 40).toJson()));
+      clock.elapse(activeJobTimeout);
+      expect(settled, [JobStatus.unknown]);
+      expect(container.read(jobsClientProvider).settledVersion, 1);
+      final beforeCommit = pendingReads();
+
+      // The write happens after the local timeout, before the unknown
+      // row expires. SSE reconnect then replays the same terminal result.
+      final done = jsonEncode(job('import', status: 'Completed').toJson());
+      client.applyJson(done);
+      client.applyJson(done);
+      clock.elapse(Duration.zero);
+      expect(settled, [JobStatus.unknown, JobStatus.completed]);
+      expect(container.read(jobsClientProvider).settledVersion, 2);
+      expect(pendingReads(), beforeCommit + 1);
+      clock.elapse(completedTtl);
+      expect(container.read(jobsClientProvider).jobs, isEmpty);
+      expect(clock.periodicTimerCount, 0);
+    });
+  });
+
   test('F16b an in-flight poll can resume a timed-out job', () {
     fakeAsync((clock) {
       final requests = blockSnapshots();

@@ -9,6 +9,7 @@ import '../edit-media/edit_media_workspace.dart';
 /// in `features/edit-media/edit_media_workspace.dart` — a fullscreen spatial canvas of draggable
 /// windows — and this thin adapter preserves the historical prop contract.
 class CreateModal extends StatelessWidget {
+  final GlobalKey<EditMediaWorkspaceState>? workspaceKey;
   final bool isOpen;
   final VoidCallback onClose;
   final ValueChanged<MediaItem> onCreated;
@@ -16,6 +17,7 @@ class CreateModal extends StatelessWidget {
 
   const CreateModal({
     super.key,
+    this.workspaceKey,
     required this.isOpen,
     required this.onClose,
     required this.onCreated,
@@ -25,6 +27,7 @@ class CreateModal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return EditMediaWorkspace(
+      key: workspaceKey,
       isOpen: isOpen,
       onClose: onClose,
       onCreated: onCreated,

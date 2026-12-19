@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart' hide ContextMenuController;
 import '../features/create-media/create_modal.dart';
 import '../features/drop-reason/drop_reason_modal.dart';
 import '../features/drop-reason/drop_reason_prompt.dart';
+import '../features/edit-media/edit_media_workspace.dart';
 import '../features/import-media/import_modal.dart';
 import '../features/lists/create_list_modal.dart';
 import '../features/prefetch-details/media_detail_prefetch.dart';
@@ -179,6 +180,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
   bool get _hasLocalServer => ref.read(serverConnectionsProvider).isLocalServer;
   late final ContextMenuController _contextMenuController;
 
+  final _editorKey = GlobalKey<EditMediaWorkspaceState>();
   bool _isCreateOpen = false; // CreateModal ✓
   MediaItem? _editingItem;
   bool _isSearchOpen = false; // SearchModal ✓
@@ -593,6 +595,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
         return true;
       }
       if (_isCreateOpen) {
+        if (_editorKey.currentState?.isSubmitting == true) return true;
         setState(() {
           _isCreateOpen = false;
           _editingItem = null;
@@ -1340,6 +1343,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
                   ),
                 if (_isCreateOpen)
                   CreateModal(
+                    workspaceKey: _editorKey,
                     isOpen: _isCreateOpen,
                     editingItem: _editingItem,
                     onClose: () => setState(() {

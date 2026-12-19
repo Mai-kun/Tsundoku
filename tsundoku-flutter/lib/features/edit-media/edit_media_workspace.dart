@@ -51,10 +51,10 @@ class EditMediaWorkspace extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<EditMediaWorkspace> createState() => _EditMediaWorkspaceState();
+  ConsumerState<EditMediaWorkspace> createState() => EditMediaWorkspaceState();
 }
 
-class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
+class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     with TickerProviderStateMixin, ServerDataState<EditMediaWorkspace> {
   // -------------------------------------------------------------------------
   // The workspace owns field state and passes it into reusable modules.
@@ -76,6 +76,7 @@ class _EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   bool _detailFailed = false;
   bool get _ready => widget.editingItem == null || _loadedDetail != null;
   bool _submitting = false;
+  bool get isSubmitting => _submitting;
   Object? _submitError;
   String _validationError = '';
   bool _quotesDirty = false;

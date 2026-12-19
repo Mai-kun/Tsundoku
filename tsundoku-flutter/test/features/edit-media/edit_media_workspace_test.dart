@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -12,7 +13,9 @@ import 'package:tsundoku_flutter/features/edit-media/edit_media_workspace.dart';
 import 'package:tsundoku_flutter/features/edit-media/workspace_layout.dart';
 import 'package:tsundoku_flutter/features/edit-media/workspace_window.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
+import 'package:tsundoku_flutter/shared/types/dtos.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 
@@ -82,6 +85,7 @@ Future<void> pumpWorkspace(
   WidgetTester tester, {
   MediaItem? editingItem,
   bool settle = true,
+  TsundokuApi? api,
   required void Function(MediaItem) onCreated,
   required void Function() onClose,
 }) async {
@@ -92,7 +96,7 @@ Future<void> pumpWorkspace(
   dio.httpClientAdapter = StubAdapter();
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+      overrides: [apiClientProvider.overrideWithValue(api ?? TsundokuApi(dio))],
       child: MaterialApp(
         theme: buildTsundokuTheme(),
         home: Material(
@@ -111,7 +115,138 @@ Future<void> pumpWorkspace(
   }
 }
 
+class _DelayedApi extends TsundokuApi {
+  _DelayedApi() : super(Dio());
+
+  final reads = <Completer<MediaDetail>>[];
+  final writes = <UpdateMediaPayload>[];
+
+  MediaDetail get detail => MediaDetail.fromJson({
+    'id': 'm1',
+    'type': 'game',
+    'title': 'Witcher',
+    'status': 1,
+    'createdAt': '2024-01-01T00:00:00Z',
+    'notes': 'Private note',
+    'altTitles': ['Wiedźmin'],
+  });
+
+  @override
+  Future<MediaDetail> getMediaItem(String id) {
+    final pending = Completer<MediaDetail>();
+    reads.add(pending);
+    return pending.future;
+  }
+
+  @override
+  Future<MediaDetail> updateMedia(String id, UpdateMediaPayload payload) async {
+    writes.add(payload);
+    return detail;
+  }
+}
+
 void main() {
+  testWidgets('F04a blocks premature save and keeps edits across late detail', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final api = _DelayedApi();
+    await pumpWorkspace(
+      tester,
+      editingItem: _gameItem(),
+      api: api,
+      onCreated: (_) {},
+      onClose: () {},
+    );
+    await tester.enterText(find.widgetWithText(TextField, 'Witcher'), 'Draft');
+    await tester.pump();
+    await tester.tap(find.text('Сохранить'));
+    await tester.pump();
+    expect(api.writes, isEmpty);
+
+    api.reads.single.complete(api.detail);
+    await tester.pump();
+    expect(find.widgetWithText(TextField, 'Draft'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Private note'), findsOneWidget);
+    expect(find.text('Wiedźmin'), findsOneWidget);
+    await tester.tap(find.text('Сохранить'));
+    await tester.pump();
+    expect(api.writes.single.title, 'Draft');
+    expect(api.writes.single.notes, isNull);
+    expect(api.writes.single.altTitles, isNull);
+  });
+
+  testWidgets('F04a failed detail must be retried before save', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final api = _DelayedApi();
+    await pumpWorkspace(
+      tester,
+      editingItem: _gameItem(),
+      api: api,
+      onCreated: (_) {},
+      onClose: () {},
+    );
+    api.reads.single.completeError(StateError('unavailable'));
+    await tester.pump();
+    await tester.tap(find.text('Сохранить'));
+    await tester.pump();
+    expect(api.writes, isEmpty);
+
+    await tester.tap(find.text('Повторить'));
+    await tester.pump();
+    expect(api.reads, hasLength(2));
+    api.reads.last.complete(api.detail);
+    await tester.pump();
+    await tester.enterText(find.widgetWithText(TextField, 'Private note'), '');
+    await tester.tap(find.byTooltip('Удалить'));
+    await tester.pump();
+    await tester.tap(find.text('Сохранить'));
+    await tester.pump();
+    expect(api.writes.single.notes, '');
+    expect(api.writes.single.altTitles, isEmpty);
+  });
+
+  testWidgets('F04a rejects late details after profile change and reopening', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final api = _DelayedApi();
+    Future<void> open() => pumpWorkspace(
+      tester,
+      editingItem: _gameItem(),
+      api: api,
+      onCreated: (_) {},
+      onClose: () {},
+    );
+    await open();
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(EditMediaWorkspace)),
+      listen: false,
+    );
+    scope.read(serverSessionProvider.notifier).activate((
+      profileId: 'other',
+      url: 'https://other.invalid',
+      token: null,
+    ));
+    api.reads.first.complete(api.detail);
+    await tester.pump();
+    expect(find.text('Private note'), findsNothing);
+    await tester.tap(find.text('Сохранить'));
+    await tester.pump();
+    expect(api.writes, isEmpty);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await open();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await open();
+    api.reads[1].complete(api.detail);
+    await tester.pump();
+    expect(find.text('Private note'), findsNothing);
+    api.reads.last.complete(api.detail);
+    await tester.pump();
+    expect(find.text('Private note'), findsOneWidget);
+  });
+
   testWidgets('the editor windows fade in when opening an existing title', (
     tester,
   ) async {

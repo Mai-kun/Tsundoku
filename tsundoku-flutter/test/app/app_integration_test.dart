@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -9,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart'
-    show Dialog, ScrollbarTheme, SelectionArea;
+    show Dialog, ScrollbarTheme, SelectionArea, TextField;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/app/app.dart';
 import 'package:tsundoku_flutter/entities/media/ui/media_poster.dart';
@@ -21,7 +22,10 @@ import 'package:tsundoku_flutter/shared/api/franchise_counting.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/api/server_connections.dart';
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
+import 'package:tsundoku_flutter/shared/types/dtos.dart';
+import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/context_menu.dart';
+import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 import 'package:tsundoku_flutter/shared/ui/image_lightbox.dart';
 import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 import 'package:tsundoku_flutter/shared/utils/window_geometry.dart';
@@ -43,6 +47,23 @@ import 'package:tsundoku_flutter/widgets/media-detail/detail_header.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_sidebar.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_tabs.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_types.dart';
+
+class _PendingCreateApi extends TsundokuApi {
+  _PendingCreateApi()
+    : super(
+        Dio(BaseOptions(baseUrl: 'http://127.0.0.1:5150'))
+          ..httpClientAdapter = _StubAdapter(),
+      );
+
+  final save = Completer<MediaDetail>();
+  int submissions = 0;
+
+  @override
+  Future<MediaDetail> createMedia(CreateMediaBase payload) {
+    submissions++;
+    return save.future;
+  }
+}
 
 class _StubAdapter implements HttpClientAdapter {
   @override
@@ -783,6 +804,64 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.byType(SearchModal), findsNothing);
     expect(find.byType(CreateModal), findsOneWidget);
+  });
+
+  testWidgets('F14b back actions leave a submitted draft open until settled', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final api = _PendingCreateApi();
+    await tester.pumpWidget(
+      TsundokuApp(
+        providerOverrides: [
+          apiClientProvider.overrideWithValue(api),
+          jobsClientProvider.overrideWith(_NoopJobs.new),
+        ],
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.tap(find.text('Добавить медиа'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.tap(find.byTooltip('Добавить вручную'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    final titleField = find.descendant(
+      of: find.widgetWithText(TsundokuTextField, 'Например, The Witcher 3'),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(titleField, 'Pending draft');
+    await tester.pump();
+    await tester.tap(find.text('Добавить'));
+    await tester.pump();
+    expect(api.submissions, 1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.byType(CreateModal), findsOneWidget);
+    await tester.sendEventToBinding(
+      const PointerDownEvent(
+        position: Offset(400, 300),
+        buttons: kBackMouseButton,
+      ),
+    );
+    await tester.sendEventToBinding(
+      const PointerUpEvent(position: Offset(400, 300)),
+    );
+    await tester.pump();
+    expect(find.byType(CreateModal), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.browserBack);
+    await tester.pump();
+    expect(find.byType(CreateModal), findsOneWidget);
+
+    api.save.completeError(StateError('rejected'));
+    await tester.pump();
+    expect(find.text('Pending draft'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.browserBack);
+    await tester.pump();
+    expect(find.byType(CreateModal), findsNothing);
   });
 
   testWidgets(

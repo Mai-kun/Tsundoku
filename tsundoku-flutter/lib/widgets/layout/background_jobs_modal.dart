@@ -367,6 +367,8 @@ String? statusLabelOf(JobProgress job, Translations t) {
       return t.activity.completed;
     case JobStatus.failed:
       return t.activity.failed;
+    case JobStatus.unknown:
+      return t.activity.unknownOutcome;
     case JobStatus.cancelled:
       return t.activity.cancelled;
     case JobStatus.running:
@@ -2717,7 +2719,7 @@ class _JobCard extends StatelessWidget {
           const SizedBox(height: 8), // mt-2
           Text(
             job.errorMessage ?? statusLabelOf(job, t) ?? '',
-            maxLines: 1,
+            maxLines: job.status == JobStatus.unknown ? 3 : 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 12, // text-xs

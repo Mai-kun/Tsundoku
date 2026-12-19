@@ -18,8 +18,7 @@ import 'franchise_counting.dart';
 import 'franchise_relations.dart';
 import 'franchise_suggestions.dart';
 
-/// A finished job stays visible long enough for the eye to catch the 100%
-/// before it vanishes.
+/// Keep the final outcome visible briefly after polling stops.
 const Duration completedTtl = Duration(milliseconds: 4000);
 
 /// Safety timeout for active jobs if SSE updates stop arriving (server limit
@@ -387,15 +386,7 @@ class JobsClientController extends Notifier<JobsState> {
           continue;
         }
         if (!serverJobMap.containsKey(localJob.jobId)) {
-          // Job is no longer on server (already finished/forgotten).
-          _applyJob(
-            JobProgress.fromJson({
-              ...localJob.toJson(),
-              'status': 'Completed',
-              'progressPercent': 100,
-              'currentStep': ref.read(tProvider).activity.completed,
-            }),
-          );
+          _endObservation(localJob);
         }
       }
 
@@ -600,15 +591,28 @@ class JobsClientController extends Notifier<JobsState> {
     _safetyTimers[job.jobId]?.cancel();
     _safetyTimers[job.jobId] = Timer(activeJobTimeout, () {
       _safetyTimers.remove(job.jobId);
-      applyJson(
-        jsonEncode({
-          ...job.toJson(),
-          'status': 'Failed',
-          'currentStep': ref.read(tProvider).activity.timedOut,
-          'errorMessage': ref.read(tProvider).activity.timeoutError,
-        }),
-      );
+      _endObservation(job);
     });
+  }
+
+  // A local timeout or an expired server snapshot only ends observation.
+  // Refresh potentially committed data once, keeping the last known progress.
+  void _endObservation(JobProgress job) {
+    _applyJob(
+      JobProgress(
+        jobId: job.jobId,
+        mediaId: job.mediaId,
+        title: job.title,
+        progressPercent: job.progressPercent,
+        currentStep: ref.read(tProvider).activity.unknownOutcome,
+        status: JobStatus.unknown,
+        startedAt: job.startedAt,
+        errorMessage: null,
+        kind: job.kind,
+        completedItems: job.completedItems,
+        totalItems: job.totalItems,
+      ),
+    );
   }
 
   // Apply an SSE event.
@@ -645,7 +649,13 @@ class JobsClientController extends Notifier<JobsState> {
     final previous = index == -1 ? null : state.jobs[index];
     if (previous != null) {
       // A stream's initial snapshot may arrive after a newer HTTP snapshot.
-      if (!isActiveJob(previous) && isActiveJob(job)) return;
+      // A late server update can resolve uncertainty, but must never
+      // reverse a confirmed terminal outcome.
+      if (!isActiveJob(previous) &&
+          previous.status != JobStatus.unknown &&
+          previous.status != job.status) {
+        return;
+      }
       if (previous.status == JobStatus.running &&
           job.status == JobStatus.queued) {
         return;
@@ -711,6 +721,7 @@ class JobsClientController extends Notifier<JobsState> {
     final settled =
         previous != null && isActiveJob(previous) != isActiveJob(job);
     if (isActiveJob(job)) {
+      _evictionTimers.remove(job.jobId)?.cancel();
       // A batch job re-checks ambiguous rows as it walks through the import.
       _refreshPendingMatchesThrottled(false);
 

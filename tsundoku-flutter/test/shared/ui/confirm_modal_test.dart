@@ -32,14 +32,16 @@ void main() {
   testWidgets('F14a Enter starts on Cancel for a destructive action', (
     tester,
   ) async {
-    final result = container.read(confirmDialogProvider.notifier).request(
-      const ConfirmRequest(
-        key: 'delete',
-        title: 'Delete?',
-        danger: true,
-        allowRemember: false,
-      ),
-    );
+    final result = container
+        .read(confirmDialogProvider.notifier)
+        .request(
+          const ConfirmRequest(
+            key: 'delete',
+            title: 'Delete?',
+            danger: true,
+            allowRemember: false,
+          ),
+        );
     await pumpModal(tester);
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -51,14 +53,16 @@ void main() {
   testWidgets('Tab then Enter confirms an explicitly selected action', (
     tester,
   ) async {
-    final result = container.read(confirmDialogProvider.notifier).request(
-      const ConfirmRequest(
-        key: 'delete',
-        title: 'Delete?',
-        danger: true,
-        allowRemember: false,
-      ),
-    );
+    final result = container
+        .read(confirmDialogProvider.notifier)
+        .request(
+          const ConfirmRequest(
+            key: 'delete',
+            title: 'Delete?',
+            danger: true,
+            allowRemember: false,
+          ),
+        );
     await pumpModal(tester);
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);

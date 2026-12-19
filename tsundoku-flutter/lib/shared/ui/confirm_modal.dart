@@ -271,7 +271,10 @@ class _Choice extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
           border: Focus.of(context).hasPrimaryFocus
-              ? Border.all(color: TsundokuTheme.of(context).textPrimary, width: 2)
+              ? Border.all(
+                  color: TsundokuTheme.of(context).textPrimary,
+                  width: 2,
+                )
               : null,
         ),
         child: Semantics(

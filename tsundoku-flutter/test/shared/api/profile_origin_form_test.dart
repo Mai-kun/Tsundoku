@@ -17,7 +17,12 @@ class _Storage implements ServerConnectionsStorage {
   ServerConnectionsData data = const ServerConnectionsData(
     activeProfileId: 'original',
     profiles: [
-      ServerProfile(id: 'original', name: 'First', url: _first, apiToken: _token),
+      ServerProfile(
+        id: 'original',
+        name: 'First',
+        url: _first,
+        apiToken: _token,
+      ),
     ],
   );
 
@@ -55,7 +60,9 @@ Future<_Storage> _edit(
       child: MaterialApp(
         theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
         home: desktop
-            ? const Scaffold(body: DesktopTab(section: DesktopTabSection.servers))
+            ? const Scaffold(
+                body: DesktopTab(section: DesktopTabSection.servers),
+              )
             : const ServerConnectView(),
       ),
     ),
@@ -77,15 +84,18 @@ void main() {
         tester,
         desktop: desktop,
         pinger: (url, {apiToken}) async {
-          if (url == _first) return const ServerPingResult(ServerPingStatus.online);
+          if (url == _first)
+            return const ServerPingResult(ServerPingStatus.online);
           requests.add(apiToken == null);
           return const ServerPingResult(ServerPingStatus.unauthorized);
         },
       );
       final before = storage.data;
       final url = find.byType(TextField).at(1);
-      String? token() =>
-          tester.widget<TextField>(find.byType(TextField).last).controller?.text;
+      String? token() => tester
+          .widget<TextField>(find.byType(TextField).last)
+          .controller
+          ?.text;
       await tester.enterText(url, 'https://FIRST.invalid:443/');
       expect(token() == _token, isTrue);
       await tester.enterText(url, 'https://second.invalid');
@@ -116,7 +126,8 @@ void main() {
       tester,
       desktop: false,
       pinger: (url, {apiToken}) async {
-        if (url == _first) return const ServerPingResult(ServerPingStatus.online);
+        if (url == _first)
+          return const ServerPingResult(ServerPingStatus.online);
         validating = true;
         return reply.future;
       },

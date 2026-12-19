@@ -772,9 +772,11 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
 
     // A prefilled token belongs to the saved endpoint. A newly typed token
     // belongs to the address shown at entry, even if the URL changes again.
-    final boundUrl = tokenUrl ??
+    final boundUrl =
+        tokenUrl ??
         (previous?.apiToken?.trim() == token ? previous?.url : null);
-    final cleanToken = token == null ||
+    final cleanToken =
+        token == null ||
             token.isEmpty ||
             (boundUrl != null && !sameServerOrigin(boundUrl, normalized))
         ? null
@@ -785,7 +787,8 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
         ref.read(tProvider).serverConnect.insecureToken,
       );
     }
-    final canSkip = skipPing &&
+    final canSkip =
+        skipPing &&
         previous != null &&
         previous.id == state.activeProfileId &&
         previous.url == normalized &&

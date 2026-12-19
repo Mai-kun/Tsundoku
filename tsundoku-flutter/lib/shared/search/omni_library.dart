@@ -281,11 +281,12 @@ class OmniLibraryIndex {
   }
 
   String? addedId(ExternalMedia result) {
-    final item = _bySource[(
-      result.type,
-      _source(result.externalSource),
-      result.externalId.trim(),
-    )];
+    final item =
+        _bySource[(
+          result.type,
+          _source(result.externalSource),
+          result.externalId.trim(),
+        )];
     if (item == null) return null;
     final year = result.releaseYear;
     if (year != null &&

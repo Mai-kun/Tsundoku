@@ -592,10 +592,9 @@ void main() {
 
       final accepted = change();
       await tester.pump();
-      await container.read(confirmDialogProvider.notifier).settle(
-        true,
-        ConfirmRemember.none,
-      );
+      await container
+          .read(confirmDialogProvider.notifier)
+          .settle(true, ConfirmRemember.none);
       await tester.pumpAndSettle();
       await accepted;
       expect(server.writes, [('status', MediaStatus.onHold.value)]);
@@ -612,7 +611,9 @@ void main() {
       seasonLengths: [12, 49],
     )..episodes.setAll(0, [10, 0]);
     await pumpView(tester, api: server.api);
-    tester.widget<DetailTabs>(find.byType(DetailTabs)).onSelect(SubTab.episodes);
+    tester
+        .widget<DetailTabs>(find.byType(DetailTabs))
+        .onSelect(SubTab.episodes);
     await tester.pumpAndSettle();
     EpisodesTab tab() => tester.widget<EpisodesTab>(find.byType(EpisodesTab));
     for (final count in [5, 0, 1, 12]) {

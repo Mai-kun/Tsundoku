@@ -493,9 +493,9 @@ void main() {
           ),
         ),
       );
-      final badge = tester.widgetList<MediaStatusBadge>(
-        find.byType(MediaStatusBadge),
-      ).singleWhere((b) => b.id.startsWith('status-hover-'));
+      final badge = tester
+          .widgetList<MediaStatusBadge>(find.byType(MediaStatusBadge))
+          .singleWhere((b) => b.id.startsWith('status-hover-'));
       badge.onSelect(MediaStatus.planned);
       await tester.pump();
       expect(container.read(confirmDialogProvider).current, isNotNull);

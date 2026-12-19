@@ -800,10 +800,13 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     final manga = _type == 'manga';
     final book = _type == 'book';
     final video = _type == 'movie' || _type == 'tvshow';
-    final novel = book &&
+    final novel =
+        book &&
         (draft.bookFormat == 'light_novel' || draft.bookFormat == 'web_novel');
     final volumes = manga ? draft.totalPages : draft.bookTotalVolumes;
-    final initialFormat = (detail.format?.isNotEmpty ?? false) ? detail.format : 'book';
+    final initialFormat = (detail.format?.isNotEmpty ?? false)
+        ? detail.format
+        : 'book';
     final startedChanged = _startedAt != _dateInput(detail.startedAt);
     final finishedChanged = _finishedAt != _dateInput(detail.finishedAt);
 
@@ -840,27 +843,36 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       hoursPlayed: game
           ? number(draft.hoursPlayed, detail.hoursPlayed, nullable: true)
           : null,
-      clearHoursPlayed: game && draft.hoursPlayed.isEmpty && detail.hoursPlayed != null
+      clearHoursPlayed:
+          game && draft.hoursPlayed.isEmpty && detail.hoursPlayed != null
           ? true
           : null,
       format: book && draft.bookFormat != initialFormat
           ? draft.bookFormat
           : null,
       author: book || manga ? text(draft.author, detail.author) : null,
-      totalPages: book && !novel ? number(draft.totalPages, detail.totalPages) : null,
+      totalPages: book && !novel
+          ? number(draft.totalPages, detail.totalPages)
+          : null,
       totalChapters: manga || novel
           ? number(draft.totalChapters, detail.totalChapters, nullable: true)
           : null,
-      clearTotalChapters: (manga || novel) && draft.totalChapters.isEmpty && detail.totalChapters != null
+      clearTotalChapters:
+          (manga || novel) &&
+              draft.totalChapters.isEmpty &&
+              detail.totalChapters != null
           ? true
           : null,
       totalVolumes: manga || novel
           ? number(volumes, detail.totalVolumes, nullable: true)
           : null,
-      clearTotalVolumes: (manga || novel) && volumes.isEmpty && detail.totalVolumes != null
+      clearTotalVolumes:
+          (manga || novel) && volumes.isEmpty && detail.totalVolumes != null
           ? true
           : null,
-      currentVolume: manga ? number(draft.currentVolume, detail.currentVolume) : null,
+      currentVolume: manga
+          ? number(draft.currentVolume, detail.currentVolume)
+          : null,
       durationMinutes: _type == 'movie'
           ? number(draft.durationMinutes, detail.durationMinutes)
           : null,
@@ -873,7 +885,8 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   }
 
   Future<void> _submit() async {
-    if (!isCurrentServerData || !widget.isOpen || !_ready || _submitting) return;
+    if (!isCurrentServerData || !widget.isOpen || !_ready || _submitting)
+      return;
     final generation = _editorGeneration;
     final focus = FocusManager.instance;
     focus.primaryFocus?.unfocus();
@@ -926,7 +939,9 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           );
           if (!_isCurrent(generation) || !confirmed) return;
         }
-        saved = await ref.read(apiClientProvider).updateMedia(editing.id, payload);
+        saved = await ref
+            .read(apiClientProvider)
+            .updateMedia(editing.id, payload);
       } else {
         saved = await ref.read(apiClientProvider).createMedia(_buildPayload());
       }
@@ -1414,9 +1429,17 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                 constraints: const BoxConstraints(maxWidth: 576), // max-w-xl
                 child: Column(
                   children: [
-                    for (final id in const ['main', 'alt', 'notes', 'quotes', 'images']) ...[
+                    for (final id in const [
+                      'main',
+                      'alt',
+                      'notes',
+                      'quotes',
+                      'images',
+                    ]) ...[
                       if (id != 'main') const SizedBox(height: 16),
-                      section(_buildWindowBody(t, id, flat: false, showLabel: true)),
+                      section(
+                        _buildWindowBody(t, id, flat: false, showLabel: true),
+                      ),
                     ],
                   ],
                 ),

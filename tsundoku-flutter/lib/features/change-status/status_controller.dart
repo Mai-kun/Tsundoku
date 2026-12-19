@@ -60,7 +60,8 @@ Future<bool> confirmProgressReset(
   }
   final t = container.read(tProvider);
   final progress = [
-    if ((item.currentPage ?? 0) > 0) t.detail.factsPages(count: item.currentPage!),
+    if ((item.currentPage ?? 0) > 0)
+      t.detail.factsPages(count: item.currentPage!),
     if ((item.currentChapter ?? 0) > 0)
       t.detail.factsChapters(count: item.currentChapter!),
     if ((item.currentVolume ?? 0) > 0)
@@ -73,15 +74,19 @@ Future<bool> confirmProgressReset(
   ];
   if (progress.isEmpty) return true;
   if (container.read(confirmDialogProvider).current != null) return false;
-  return container.read(confirmDialogProvider.notifier).request(
-    ConfirmRequest(
-      key: 'reset-completed-progress',
-      title: t.detail.confirmProgressReset(title: item.title),
-      description: t.detail.progressResetWarning(progress: progress.join(', ')),
-      danger: true,
-      allowRemember: false,
-    ),
-  );
+  return container
+      .read(confirmDialogProvider.notifier)
+      .request(
+        ConfirmRequest(
+          key: 'reset-completed-progress',
+          title: t.detail.confirmProgressReset(title: item.title),
+          description: t.detail.progressResetWarning(
+            progress: progress.join(', '),
+          ),
+          danger: true,
+          allowRemember: false,
+        ),
+      );
 }
 
 CardStatusState createCardStatus(CardStatusOptions options) {

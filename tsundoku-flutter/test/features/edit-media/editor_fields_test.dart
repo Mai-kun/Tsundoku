@@ -105,19 +105,25 @@ void main() {
       final section = tester.widget<CategoryFieldsModule>(
         find.byType(CategoryFieldsModule),
       );
-      section.onCategoryChange!(section.category.copyWith(
-        platform: 'PC',
-        hoursPlayed: '0',
-        durationMinutes: '93',
-        isAnime: true,
-        currentVolume: '0',
-        studio: 'Demo studio',
-        network: 'Demo network',
-        author: 'Writer',
-        seasons: const [
-          SeasonDraft(seasonNumber: '1', title: 'Season', totalEpisodes: '20'),
-        ],
-      ));
+      section.onCategoryChange!(
+        section.category.copyWith(
+          platform: 'PC',
+          hoursPlayed: '0',
+          durationMinutes: '93',
+          isAnime: true,
+          currentVolume: '0',
+          studio: 'Demo studio',
+          network: 'Demo network',
+          author: 'Writer',
+          seasons: const [
+            SeasonDraft(
+              seasonNumber: '1',
+              title: 'Season',
+              totalEpisodes: '20',
+            ),
+          ],
+        ),
+      );
       tester.widget<QuotesModule>(find.byType(QuotesModule)).onChange!(const [
         MediaQuote(
           id: 'quote',
@@ -147,8 +153,14 @@ void main() {
           expect(body['network'], 'Demo network');
           expect(body['seasons'], hasLength(1));
       }
-      expect(body['startedAt'], DateTime(2024, 3, 1, 10).toUtc().toIso8601String());
-      expect(body['finishedAt'], DateTime(2024, 3, 5, 11).toUtc().toIso8601String());
+      expect(
+        body['startedAt'],
+        DateTime(2024, 3, 1, 10).toUtc().toIso8601String(),
+      );
+      expect(
+        body['finishedAt'],
+        DateTime(2024, 3, 5, 11).toUtc().toIso8601String(),
+      );
       expect(jsonDecode(body['quotesJson'] as String), [
         {
           'id': 'quote',
@@ -159,22 +171,26 @@ void main() {
       ]);
     });
 
-    testWidgets('F04c ${type.wire} retains edits and explicit zero', (tester) async {
+    testWidgets('F04c ${type.wire} retains edits and explicit zero', (
+      tester,
+    ) async {
       final api = await _open(tester, type, editing: true);
       final form = tester.widget<BaseMediaModule>(find.byType(BaseMediaModule));
       final section = tester.widget<CategoryFieldsModule>(
         find.byType(CategoryFieldsModule),
       );
       form.onScoreChange!('');
-      section.onCategoryChange!(section.category.copyWith(
-        hoursPlayed: '0',
-        durationMinutes: '0',
-        isAnime: false,
-        currentVolume: '0',
-        studio: 'Edited',
-        network: 'New network',
-        author: 'Writer',
-      ));
+      section.onCategoryChange!(
+        section.category.copyWith(
+          hoursPlayed: '0',
+          durationMinutes: '0',
+          isAnime: false,
+          currentVolume: '0',
+          studio: 'Edited',
+          network: 'New network',
+          author: 'Writer',
+        ),
+      );
       await tester.pump();
       await tester.tap(find.text('Сохранить'));
       await tester.pump();
@@ -183,14 +199,26 @@ void main() {
         MediaType.game => {'hoursPlayed': 0},
         MediaType.book => {'author': 'Writer'},
         MediaType.manga => {'currentVolume': 0, 'author': 'Writer'},
-        MediaType.movie => {'isAnime': false, 'studio': 'Edited', 'durationMinutes': 0},
-        MediaType.tvshow => {'isAnime': false, 'studio': 'Edited', 'network': 'New network'},
+        MediaType.movie => {
+          'isAnime': false,
+          'studio': 'Edited',
+          'durationMinutes': 0,
+        },
+        MediaType.tvshow => {
+          'isAnime': false,
+          'studio': 'Edited',
+          'network': 'New network',
+        },
       };
       for (final field in expected.entries) {
         expect(body[field.key], field.value, reason: field.key);
       }
       expect(body['clearScore'], isTrue);
-      expect(body['startedAt'], isNull, reason: 'Unchanged timestamp keeps full precision');
+      expect(
+        body['startedAt'],
+        isNull,
+        reason: 'Unchanged timestamp keeps full precision',
+      );
       expect(form.onTypeChange, isNull);
       final select = tester.widget<TsundokuSelect<String>>(
         find.byWidgetPredicate(
@@ -226,10 +254,9 @@ void main() {
     final fields = tester.widget<CategoryFieldsModule>(
       find.byType(CategoryFieldsModule),
     );
-    fields.onCategoryChange!(fields.category.copyWith(
-      totalChapters: '',
-      totalPages: '',
-    ));
+    fields.onCategoryChange!(
+      fields.category.copyWith(totalChapters: '', totalPages: ''),
+    );
     await tester.pump();
     await tester.tap(find.text('Сохранить'));
     await tester.pump();
@@ -262,10 +289,9 @@ void main() {
       await tester.pump();
       expect(api.writes, isEmpty);
       expect(scope.read(confirmDialogProvider).current, isNotNull);
-      await scope.read(confirmDialogProvider.notifier).settle(
-        accept,
-        ConfirmRemember.none,
-      );
+      await scope
+          .read(confirmDialogProvider.notifier)
+          .settle(accept, ConfirmRemember.none);
       await tester.pump();
       if (!accept) expect(api.writes, isEmpty);
     }

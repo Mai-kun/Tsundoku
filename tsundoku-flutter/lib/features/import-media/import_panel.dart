@@ -2882,7 +2882,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   if (_hasSmartLists)
                     Text(
                       t.views.smartMembershipHint,
-                      style: TextStyle(fontSize: 12, color: theme.textSecondary),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.textSecondary,
+                      ),
                     ),
                   if (_listsLoading)
                     const LinearProgressIndicator(minHeight: 2),

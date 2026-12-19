@@ -311,32 +311,35 @@ void main() {
     });
   });
 
-  test('safety: активный job без обновлений 70s → итог неизвестен (fakeAsync)', () {
-    fakeAsync((async) {
-      client.applyJson(
-        jsonEncode({
-          'jobId': 'j1',
-          'mediaId': null,
-          'title': 'S',
-          'progressPercent': 10,
-          'currentStep': 'W',
-          'status': 'Running',
-          'startedAt': '2026-11-21T00:00:00Z',
-          'errorMessage': null,
-        }),
-      );
-      async.elapse(const Duration(milliseconds: 69900));
-      expect(
-        container.read(jobsClientProvider).jobs.single.status,
-        JobStatus.running,
-      );
-      async.elapse(const Duration(milliseconds: 200));
-      final settled = container.read(jobsClientProvider).jobs.single;
-      expect(settled.status, JobStatus.unknown);
-      expect(settled.currentStep, 'Итог неизвестен. Обновите библиотеку.');
-      expect(settled.errorMessage, isNull);
-    });
-  });
+  test(
+    'safety: активный job без обновлений 70s → итог неизвестен (fakeAsync)',
+    () {
+      fakeAsync((async) {
+        client.applyJson(
+          jsonEncode({
+            'jobId': 'j1',
+            'mediaId': null,
+            'title': 'S',
+            'progressPercent': 10,
+            'currentStep': 'W',
+            'status': 'Running',
+            'startedAt': '2026-11-21T00:00:00Z',
+            'errorMessage': null,
+          }),
+        );
+        async.elapse(const Duration(milliseconds: 69900));
+        expect(
+          container.read(jobsClientProvider).jobs.single.status,
+          JobStatus.running,
+        );
+        async.elapse(const Duration(milliseconds: 200));
+        final settled = container.read(jobsClientProvider).jobs.single;
+        expect(settled.status, JobStatus.unknown);
+        expect(settled.currentStep, 'Итог неизвестен. Обновите библиотеку.');
+        expect(settled.errorMessage, isNull);
+      });
+    },
+  );
 
   test('safety таймер отменяется при terminal-событии (fakeAsync)', () {
     fakeAsync((async) {
@@ -948,46 +951,51 @@ void main() {
     return requests;
   }
 
-  test('F16b lost terminal event reconciles once without inventing success', () {
-    fakeAsync((clock) {
-      final requests = blockSnapshots();
-      final settled = <JobProgress>[];
-      client.onJobSettled(settled.add);
-      client.applyJson(jsonEncode(job('import', progress: 40).toJson()));
+  test(
+    'F16b lost terminal event reconciles once without inventing success',
+    () {
+      fakeAsync((clock) {
+        final requests = blockSnapshots();
+        final settled = <JobProgress>[];
+        client.onJobSettled(settled.add);
+        client.applyJson(jsonEncode(job('import', progress: 40).toJson()));
 
-      void reply(ResponseBody body) {
-        unawaited(client.syncJobs());
-        clock.elapse(Duration.zero);
-        requests.last.complete(body);
-        clock.elapse(Duration.zero);
-      }
+        void reply(ResponseBody body) {
+          unawaited(client.syncJobs());
+          clock.elapse(Duration.zero);
+          requests.last.complete(body);
+          clock.elapse(Duration.zero);
+        }
 
-      // A transport failure is not an authoritative empty queue.
-      reply(jsonBody(null, 503));
-      expect(client.activeCount, 1);
-      expect(settled, isEmpty);
-      clock.elapse(syncInterval);
-      // The result expired during the disconnect, or the server restarted.
-      reply(jsonBody([]));
-      expect(client.activeCount, 0);
-      expect(settled.single.status, JobStatus.unknown);
-      expect(settled.single.progressPercent, 40);
-      expect(container.read(jobsClientProvider).settledVersion, 1);
-      reply(jsonBody([]));
-      expect(settled, hasLength(1));
+        // A transport failure is not an authoritative empty queue.
+        reply(jsonBody(null, 503));
+        expect(client.activeCount, 1);
+        expect(settled, isEmpty);
+        clock.elapse(syncInterval);
+        // The result expired during the disconnect, or the server restarted.
+        reply(jsonBody([]));
+        expect(client.activeCount, 0);
+        expect(settled.single.status, JobStatus.unknown);
+        expect(settled.single.progressPercent, 40);
+        expect(container.read(jobsClientProvider).settledVersion, 1);
+        reply(jsonBody([]));
+        expect(settled, hasLength(1));
 
-      // A delayed outcome supersedes uncertainty without a second reload.
-      client.applyJson(jsonEncode(job('import', status: 'Cancelled').toJson()));
-      expect(
-        container.read(jobsClientProvider).jobs.single.status,
-        JobStatus.cancelled,
-      );
-      expect(settled, hasLength(1));
-      clock.elapse(completedTtl);
-      expect(container.read(jobsClientProvider).jobs, isEmpty);
-      expect(clock.periodicTimerCount, 0);
-    });
-  });
+        // A delayed outcome supersedes uncertainty without a second reload.
+        client.applyJson(
+          jsonEncode(job('import', status: 'Cancelled').toJson()),
+        );
+        expect(
+          container.read(jobsClientProvider).jobs.single.status,
+          JobStatus.cancelled,
+        );
+        expect(settled, hasLength(1));
+        clock.elapse(completedTtl);
+        expect(container.read(jobsClientProvider).jobs, isEmpty);
+        expect(clock.periodicTimerCount, 0);
+      });
+    },
+  );
 
   test('F16b late completion refreshes once after a timeout before commit', () {
     fakeAsync((clock) {

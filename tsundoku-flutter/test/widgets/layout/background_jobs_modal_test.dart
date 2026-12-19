@@ -317,7 +317,10 @@ void main() {
       await tester.pumpAndSettle();
 
       await sync;
-      expect(find.text('Итог неизвестен. Обновите библиотеку.'), findsOneWidget);
+      expect(
+        find.text('Итог неизвестен. Обновите библиотеку.'),
+        findsOneWidget,
+      );
       expect(find.text('45%'), findsOneWidget);
       expect(find.text('Отменить задачу'), findsNothing);
       expect(find.text('Готово'), findsNothing);

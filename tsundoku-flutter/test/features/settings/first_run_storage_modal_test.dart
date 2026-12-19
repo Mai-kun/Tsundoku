@@ -36,7 +36,8 @@ class _FakeStorageAdapter implements HttpClientAdapter {
       return ResponseBody.fromString(
         jsonEncode({
           'mode': lastPostBody?['mode'] ?? 'default',
-          'dataDirectory': activeCustom ??
+          'dataDirectory':
+              activeCustom ??
               (switched ? '/app/data' : '/home/user/.local/share/Tsundoku'),
           'defaultDirectory': '/home/user/.local/share/Tsundoku',
           'portableDirectory': '/app/data',
@@ -57,7 +58,11 @@ class _FakeStorageAdapter implements HttpClientAdapter {
           ? options.data as Map<String, dynamic>
           : <String, dynamic>{};
       return ResponseBody.fromString(
-        jsonEncode(reject ? {'detail': 'Folder is not writable'} : {'restartScheduled': restart}),
+        jsonEncode(
+          reject
+              ? {'detail': 'Folder is not writable'}
+              : {'restartScheduled': restart},
+        ),
         reject ? 400 : 200,
         headers: {
           Headers.contentTypeHeader: [Headers.jsonContentType],
@@ -212,7 +217,9 @@ void main() {
       ..restart = true
       ..activeCustom = '/previous';
     var saves = 0;
-    await tester.pumpWidget(_buildSubject(adapter: adapter, onSaved: () => saves++));
+    await tester.pumpWidget(
+      _buildSubject(adapter: adapter, onSaved: () => saves++),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Свой путь'));
     await tester.pumpAndSettle();
@@ -236,7 +243,9 @@ void main() {
   ) async {
     final adapter = _FakeStorageAdapter()..reject = true;
     var saves = 0;
-    await tester.pumpWidget(_buildSubject(adapter: adapter, onSaved: () => saves++));
+    await tester.pumpWidget(
+      _buildSubject(adapter: adapter, onSaved: () => saves++),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Свой путь'));
     await tester.pumpAndSettle();
@@ -254,7 +263,9 @@ void main() {
   ) async {
     final adapter = _FakeStorageAdapter()..restart = true;
     var saves = 0;
-    await tester.pumpWidget(_buildSubject(adapter: adapter, onSaved: () => saves++));
+    await tester.pumpWidget(
+      _buildSubject(adapter: adapter, onSaved: () => saves++),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Рядом с программой'));
     await tester.pumpAndSettle();

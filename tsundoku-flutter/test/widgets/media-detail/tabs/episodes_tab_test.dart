@@ -203,10 +203,7 @@ void main() {
       for (final (start, target) in [(10, 5), (5, 1), (1, 0)]) {
         await pumpTab(
           tester,
-          seasons: [
-            season('s1', 1, start, 12),
-            season('s2', 2, 0, total - 12),
-          ],
+          seasons: [season('s1', 1, start, 12), season('s2', 2, 0, total - 12)],
           seriesEpisodes: (current: start, total: total),
           percent: start / total * 100,
           onSetSeriesCounter: (value) async => values.add(value),
@@ -220,7 +217,8 @@ void main() {
         } else {
           final bar = tester.getRect(find.byTooltip('Сезон 1 · $start/12'));
           await tester.tapAt(
-            bar.centerLeft + Offset(target == 0 ? 1 : target * bar.width / 12, 0),
+            bar.centerLeft +
+                Offset(target == 0 ? 1 : target * bar.width / 12, 0),
           );
         }
         await tester.pumpAndSettle();

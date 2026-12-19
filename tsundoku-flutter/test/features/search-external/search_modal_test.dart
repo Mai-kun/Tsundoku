@@ -216,10 +216,9 @@ class _SearchLibraryFixture extends OmniLibrary {
 
 _SearchLibraryFixture _library(WidgetTester tester) =>
     ProviderScope.containerOf(
-          tester.element(find.byType(SearchModal)),
-          listen: false,
-        ).read(omniLibraryProvider.notifier)
-        as _SearchLibraryFixture;
+      tester.element(find.byType(SearchModal)),
+      listen: false,
+    ).read(omniLibraryProvider.notifier) as _SearchLibraryFixture;
 
 Finder _searchSelectFinder(String filter) => find.byWidgetPredicate(
   (widget) =>
@@ -1109,28 +1108,54 @@ void main() {
 
     for (final (label, items) in [
       ('same title across categories', [_libraryItem('other', 'Elden Ring')]),
-      ('remake', [
-        {...owned, 'externalId': '888', 'title': 'Elden Ring', 'releaseYear': 2025},
-      ]),
-      ('conflicting years', [
-        {...owned, 'releaseYear': 2025},
-      ]),
-      ('reused title with a different id', [
-        {...owned, 'externalId': '888', 'title': 'Elden Ring'},
-      ]),
-      ('same id from another source', [
-        {...owned, 'externalSource': 'steam'},
-      ]),
-      ('unknown source', [
-        {...owned, 'externalSource': null},
-      ]),
-      ('missing identifier', [
-        {...owned, 'externalId': null, 'title': 'Elden Ring'},
-      ]),
-      ('ambiguous identity', [
-        owned,
-        {...owned, 'id': 'second'},
-      ]),
+      (
+        'remake',
+        [
+          {
+            ...owned,
+            'externalId': '888',
+            'title': 'Elden Ring',
+            'releaseYear': 2025,
+          },
+        ],
+      ),
+      (
+        'conflicting years',
+        [
+          {...owned, 'releaseYear': 2025},
+        ],
+      ),
+      (
+        'reused title with a different id',
+        [
+          {...owned, 'externalId': '888', 'title': 'Elden Ring'},
+        ],
+      ),
+      (
+        'same id from another source',
+        [
+          {...owned, 'externalSource': 'steam'},
+        ],
+      ),
+      (
+        'unknown source',
+        [
+          {...owned, 'externalSource': null},
+        ],
+      ),
+      (
+        'missing identifier',
+        [
+          {...owned, 'externalId': null, 'title': 'Elden Ring'},
+        ],
+      ),
+      (
+        'ambiguous identity',
+        [
+          owned,
+          {...owned, 'id': 'second'},
+        ],
+      ),
     ]) {
       testWidgets('$label is not proof of ownership', (tester) async {
         final adapter = _FakeSearchAdapter(
@@ -1152,15 +1177,18 @@ void main() {
 
     for (final (label, item) in [
       ('primary source with alternative title', owned),
-      ('linked source', {
-        ...owned,
-        'externalId': '567',
-        'externalSource': 'steam',
-        'searchLinks': [
-          {'source': 'steam', 'externalId': '567'},
-          {'source': 'rawg', 'externalId': '123'},
-        ],
-      }),
+      (
+        'linked source',
+        {
+          ...owned,
+          'externalId': '567',
+          'externalSource': 'steam',
+          'searchLinks': [
+            {'source': 'steam', 'externalId': '567'},
+            {'source': 'rawg', 'externalId': '123'},
+          ],
+        },
+      ),
     ]) {
       testWidgets('Added opens $label without a mutation', (tester) async {
         String? opened;
@@ -1203,16 +1231,22 @@ void main() {
       await tester.pumpAndSettle();
       final library = _library(tester);
       final check = find.byIcon(LucideIcons.check);
-      library.replace([{...owned, 'title': 'Edited'}]);
+      library.replace([
+        {...owned, 'title': 'Edited'},
+      ]);
       await tester.pumpAndSettle();
       expect(check, findsOneWidget);
       final previous = tester.widget<IconButton>(
         find.ancestor(of: check, matching: find.byType(IconButton)),
       );
-      library.replace([{...owned, 'externalId': '456'}]);
+      library.replace([
+        {...owned, 'externalId': '456'},
+      ]);
       await tester.pumpAndSettle();
       expect(check, findsNothing);
-      library.replace([{...owned, 'id': 'new'}]);
+      library.replace([
+        {...owned, 'id': 'new'},
+      ]);
       await tester.pumpAndSettle();
       expect(check, findsOneWidget);
       library.replace([]);
@@ -1224,9 +1258,14 @@ void main() {
       expect(adapter.requests.map((r) => r.method), everyElement('GET'));
     });
 
-    testWidgets('temporary Added state is scoped to the provider', (tester) async {
+    testWidgets('temporary Added state is scoped to the provider', (
+      tester,
+    ) async {
       final adapter = _FakeSearchAdapter(
-        searchResults: [hit, {...hit, 'externalSource': 'steam'}],
+        searchResults: [
+          hit,
+          {...hit, 'externalSource': 'steam'},
+        ],
       );
       await tester.pumpWidget(
         _buildSubject(

@@ -351,10 +351,9 @@ void main() {
     Future<void> approveReset(CardStatusState controller) async {
       final write = controller.changeStatus(MediaStatus.inProgress);
       expect(container.read(confirmDialogProvider).current, isNotNull);
-      await container.read(confirmDialogProvider.notifier).settle(
-        true,
-        ConfirmRemember.none,
-      );
+      await container
+          .read(confirmDialogProvider.notifier)
+          .settle(true, ConfirmRemember.none);
       await write;
     }
 
@@ -371,13 +370,14 @@ void main() {
       );
       final write = controller.changeStatus(MediaStatus.inProgress);
       expect(container.read(confirmDialogProvider).current, isNotNull);
-      container.read(serverSessionProvider.notifier).activate(
-        (profileId: 'other', url: 'https://other.invalid', token: null),
-      );
-      await container.read(confirmDialogProvider.notifier).settle(
-        true,
-        ConfirmRemember.none,
-      );
+      container.read(serverSessionProvider.notifier).activate((
+        profileId: 'other',
+        url: 'https://other.invalid',
+        token: null,
+      ));
+      await container
+          .read(confirmDialogProvider.notifier)
+          .settle(true, ConfirmRemember.none);
       await write;
       expect(sentPayloads, isEmpty);
     });

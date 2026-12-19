@@ -89,24 +89,27 @@ void _loopbackTest(String name, Future<void> Function() body) =>
     test(name, () => HttpOverrides.runWithHttpOverrides(body, _Loopback()));
 
 void main() {
-  _loopbackTest('editing a port never forwards prefilled credentials', () async {
-    final original = await _serve((_) {});
-    final requests = <(bool, bool)>[];
-    final other = await _serve((request) {
-      requests.add(_received(request, _old));
-      request.response.statusCode = HttpStatus.unauthorized;
-    });
-    final (storage, profiles) = await _profiles(_url(original));
-    final before = storage.data;
-    final result = await profiles.connectAndSaveProfile(
-      url: _url(other),
-      editingProfileId: 'original',
-      apiToken: _old,
-    );
-    expect(requests, [(false, false)]);
-    expect(result.isUnauthorized, isTrue);
-    expect(storage.data, same(before));
-  });
+  _loopbackTest(
+    'editing a port never forwards prefilled credentials',
+    () async {
+      final original = await _serve((_) {});
+      final requests = <(bool, bool)>[];
+      final other = await _serve((request) {
+        requests.add(_received(request, _old));
+        request.response.statusCode = HttpStatus.unauthorized;
+      });
+      final (storage, profiles) = await _profiles(_url(original));
+      final before = storage.data;
+      final result = await profiles.connectAndSaveProfile(
+        url: _url(other),
+        editingProfileId: 'original',
+        apiToken: _old,
+      );
+      expect(requests, [(false, false)]);
+      expect(result.isUnauthorized, isTrue);
+      expect(storage.data, same(before));
+    },
+  );
 
   _loopbackTest('explicit replacement authorizes only the new port', () async {
     final original = await _serve((_) {});
@@ -160,7 +163,8 @@ void main() {
         final old = _received(request, _old);
         final replacement = _received(request, _new);
         requests.add((old.$1, old.$2, replacement.$1, replacement.$2));
-        if (!replacement.$1) request.response.statusCode = HttpStatus.unauthorized;
+        if (!replacement.$1)
+          request.response.statusCode = HttpStatus.unauthorized;
       }, tls: tls);
       await HttpOverrides.runWithHttpOverrides(() async {
         final (storage, profiles) = await _profiles(_url(server));
@@ -211,33 +215,36 @@ void main() {
     expect(received, [true, false, false, false]);
   });
 
-  test('stale credentials and missing profiles cannot bypass validation', () async {
-    final received = <bool>[];
-    final (storage, profiles) = await _profiles(
-      'https://first.invalid',
-      pinger: (_, {apiToken}) async {
-        received.add(apiToken == null);
-        return const ServerPingResult(ServerPingStatus.unauthorized);
-      },
-    );
-    final before = storage.data;
-    final result = await profiles.connectAndSaveProfile(
-      url: 'https://third.invalid',
-      apiToken: _new,
-      tokenUrl: 'https://second.invalid',
-      editingProfileId: 'original',
-      skipPing: true,
-    );
-    expect(result.isUnauthorized, isTrue);
-    final missing = await profiles.connectAndSaveProfile(
-      url: 'https://third.invalid',
-      apiToken: _old,
-      editingProfileId: 'deleted',
-    );
-    expect(missing.isOnline, isFalse);
-    expect(received, [true]);
-    expect(storage.data, same(before));
-  });
+  test(
+    'stale credentials and missing profiles cannot bypass validation',
+    () async {
+      final received = <bool>[];
+      final (storage, profiles) = await _profiles(
+        'https://first.invalid',
+        pinger: (_, {apiToken}) async {
+          received.add(apiToken == null);
+          return const ServerPingResult(ServerPingStatus.unauthorized);
+        },
+      );
+      final before = storage.data;
+      final result = await profiles.connectAndSaveProfile(
+        url: 'https://third.invalid',
+        apiToken: _new,
+        tokenUrl: 'https://second.invalid',
+        editingProfileId: 'original',
+        skipPing: true,
+      );
+      expect(result.isUnauthorized, isTrue);
+      final missing = await profiles.connectAndSaveProfile(
+        url: 'https://third.invalid',
+        apiToken: _old,
+        editingProfileId: 'deleted',
+      );
+      expect(missing.isOnline, isFalse);
+      expect(received, [true]);
+      expect(storage.data, same(before));
+    },
+  );
 
   test('switch during validation discards stale successful edit', () async {
     final started = Completer<void>();

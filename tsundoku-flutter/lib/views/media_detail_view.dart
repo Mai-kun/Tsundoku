@@ -2123,7 +2123,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     if (season == null) return;
     // The season bar and “mark through” supply an absolute count. Only
     // unchecking an episode moves back to the one before it.
-    final count = toggle && number <= season.currentEpisode ? number - 1 : number;
+    final count = toggle && number <= season.currentEpisode
+        ? number - 1
+        : number;
     await _writeDetailSeries(target, [
       SeriesEpisodeStep(seasonId: season.id, currentEpisode: count),
     ], busy: season.id);

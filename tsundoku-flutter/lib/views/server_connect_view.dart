@@ -118,13 +118,16 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
           );
       if (stillEditing() && !result.isOnline) {
         setState(() {
-          _errorMessage = result.errorMessage ??
+          _errorMessage =
+              result.errorMessage ??
               ref.read(tProvider).serverConnect.unavailable;
         });
       }
     } catch (_) {
       if (stillEditing()) {
-        setState(() => _errorMessage = ref.read(tProvider).errors.connectionError);
+        setState(
+          () => _errorMessage = ref.read(tProvider).errors.connectionError,
+        );
       }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);

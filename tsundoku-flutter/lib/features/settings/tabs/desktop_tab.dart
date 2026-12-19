@@ -330,7 +330,8 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                       autofocus: editing == null,
                       enabled: !isSubmitting,
                       onChanged: (value) {
-                        if (!sameServerOrigin(tokenUrl, value)) tokenCtrl.clear();
+                        if (!sameServerOrigin(tokenUrl, value))
+                          tokenCtrl.clear();
                         clearError(value);
                       },
                       textInputAction: TextInputAction.next,

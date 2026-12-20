@@ -47,6 +47,7 @@ class TranslationsRu extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$common$ru common = _Translations$common$ru._(_root);
 	@override late final _Translations$confirmDialog$ru confirmDialog = _Translations$confirmDialog$ru._(_root);
 	@override late final _Translations$contextMenu$ru contextMenu = _Translations$contextMenu$ru._(_root);
+	@override late final _Translations$controlsFlow$ru controlsFlow = _Translations$controlsFlow$ru._(_root);
 	@override late final _Translations$coversModal$ru coversModal = _Translations$coversModal$ru._(_root);
 	@override late final _Translations$createModal$ru createModal = _Translations$createModal$ru._(_root);
 	@override late final _Translations$creator$ru creator = _Translations$creator$ru._(_root);
@@ -56,6 +57,7 @@ class TranslationsRu extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$detailedScore$ru detailedScore = _Translations$detailedScore$ru._(_root);
 	@override late final _Translations$dropReason$ru dropReason = _Translations$dropReason$ru._(_root);
 	@override late final _Translations$editWorkspace$ru editWorkspace = _Translations$editWorkspace$ru._(_root);
+	@override late final _Translations$editorFlow$ru editorFlow = _Translations$editorFlow$ru._(_root);
 	@override late final _Translations$episodes$ru episodes = _Translations$episodes$ru._(_root);
 	@override late final _Translations$errors$ru errors = _Translations$errors$ru._(_root);
 	@override late final _Translations$franchise$ru franchise = _Translations$franchise$ru._(_root);
@@ -499,6 +501,16 @@ class _Translations$contextMenu$ru extends Translations$contextMenu$en {
 	@override String get searchExternal => 'Искать во внешней базе';
 	@override String get searchInLibrary => 'Искать в библиотеке';
 	@override String get title => 'Контекстное меню';
+}
+
+// Path: controlsFlow
+class _Translations$controlsFlow$ru extends Translations$controlsFlow$en {
+	_Translations$controlsFlow$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get inheritCoverBlur => 'Как у источника';
 }
 
 // Path: coversModal
@@ -1206,6 +1218,18 @@ class _Translations$editWorkspace$ru extends Translations$editWorkspace$en {
 	@override String get resetLayout => 'Сбросить раскладку';
 }
 
+// Path: editorFlow
+class _Translations$editorFlow$ru extends Translations$editorFlow$en {
+	_Translations$editorFlow$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get tags => 'Теги';
+	@override String get tagsHint => 'Разделяйте теги запятыми или переносами строк.';
+	@override String get tagsLines => 'По одному тегу на строку. Запятые входят в состав этих тегов.';
+}
+
 // Path: episodes
 class _Translations$episodes$ru extends Translations$episodes$en {
 	_Translations$episodes$ru._(TranslationsRu root) : this._root = root, super.internal(root);
@@ -1872,6 +1896,8 @@ class _Translations$importsFlow$ru extends Translations$importsFlow$en {
 	final TranslationsRu _root; // ignore: unused_field
 
 	// Translations
+	@override String get letterboxdWarning => 'По умолчанию все выбранные фильмы будут отмечены как просмотренные. Поддерживаются выгрузки дневника, просмотров и оценок. Список «Буду смотреть» не поддерживается.';
+	@override String get letterboxdWatchlist => 'Похоже, это список «Буду смотреть». Выберите diary.csv, watched.csv или ratings.csv.';
 	@override String get steamFile => 'Выберите JSON из Steam GetOwnedGames. В массиве response.games или games укажите для каждой игры appid и name. Время в минутах можно передать в playtime_forever. Для подготовленного CSV выберите «Свой файл» и добавьте столбцы title и type со значением game в type.';
 	@override String get fileFormat => 'Выберите формат файла';
 	@override String get emptyFile => 'Названия не найдены. Проверьте формат выгрузки и выберите другой файл.';
@@ -1901,6 +1927,14 @@ class _Translations$jobsFlow$ru extends Translations$jobsFlow$en {
 	@override String get restore => 'Вернуть';
 	@override String get additions => 'Добавятся';
 	@override String get existing => 'Уже в группе';
+	@override String get sending => 'Запрашиваем отмену…';
+	@override String get requested => 'Отмена запрошена. Ждём результата.';
+	@override String get noResponse => 'Нет ответа на запрос отмены.';
+	@override String get jobGone => 'Сервер не нашёл задачу для отмены.';
+	@override String get denied => 'Нет прав для отмены этой задачи.';
+	@override String rejected({required int status}) => 'Не удалось подтвердить отмену (HTTP ${status}).';
+	@override String get unverified => 'Ждём обновления статуса задачи.';
+	@override String get retry => 'Повторить отмену';
 }
 
 // Path: library
@@ -2565,7 +2599,7 @@ class _Translations$stats$ru extends Translations$stats$en {
 	@override String get ratingDistribution => 'Распределение оценок';
 	@override String get ratingPsychology => 'Психология оценок';
 	@override String get scopeAll => 'Все с прогрессом';
-	@override String get scopeCompleted => '✓ Только завершённые';
+	@override String get scopeCompleted => 'Только завершённые';
 
 	/// Stacked bar tooltip showing category {label}, {count}, and {percent}%
 	@override String segmentTooltip({required String label, required num count, required num percent}) => '${label}: ${count} (${percent}%)';
@@ -5359,6 +5393,7 @@ extension on TranslationsRu {
 			'contextMenu.searchExternal' => 'Искать во внешней базе',
 			'contextMenu.searchInLibrary' => 'Искать в библиотеке',
 			'contextMenu.title' => 'Контекстное меню',
+			'controlsFlow.inheritCoverBlur' => 'Как у источника',
 			'coversModal.activeBadge' => 'Активная',
 			'coversModal.addAction' => 'Добавить',
 			'coversModal.addByUrl' => 'URL',
@@ -5709,9 +5744,9 @@ extension on TranslationsRu {
 			'detail.previewModal.addToLibrary' => 'Добавить в библиотеку',
 			'detail.previewModal.addingToLibrary' => 'Добавление…',
 			'detail.previewModal.author' => 'Автор',
-			'detail.previewModal.chaptersCount' => ({required num count}) => 'Глав: ${count}',
 			_ => null,
 		} ?? switch (path) {
+			'detail.previewModal.chaptersCount' => ({required num count}) => 'Глав: ${count}',
 			'detail.previewModal.close' => 'Закрыть',
 			'detail.previewModal.count' => 'Количество',
 			'detail.previewModal.description' => 'Описание',
@@ -5891,6 +5926,9 @@ extension on TranslationsRu {
 			'dropReason.save' => 'Сохранить',
 			'dropReason.skip' => 'Пропустить',
 			'editWorkspace.resetLayout' => 'Сбросить раскладку',
+			'editorFlow.tags' => 'Теги',
+			'editorFlow.tagsHint' => 'Разделяйте теги запятыми или переносами строк.',
+			'editorFlow.tagsLines' => 'По одному тегу на строку. Запятые входят в состав этих тегов.',
 			'episodes.cancelReset' => 'Отмена',
 			'episodes.confirmReset' => 'Точно сбросить?',
 			'episodes.filterAll' => 'Все',
@@ -6220,12 +6258,12 @@ extension on TranslationsRu {
 			'importModal.customFoldersTitle' => 'Настройка пользовательских списков',
 			'importModal.customTitle' => 'Свой файл',
 			'importModal.defaultList' => ({required String provider}) => 'Импорт ${provider}',
+			_ => null,
+		} ?? switch (path) {
 			'importModal.description' => 'Перенесите прогресс, оценки и списки из популярных сервисов или своих файлов.',
 			'importModal.downloadBookmarksDump' => '💾 Скачать копию закладок (.json)',
 			'importModal.dropFile' => 'Перетащите файл сюда или нажмите для выбора',
 			'importModal.dropped' => 'Брошено',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.droppedRemoved' => 'Брошено / Удалено',
 			'importModal.duplicatesWithTitles' => ({required String titles}) => 'Дубликаты: ${titles}',
 			'importModal.existingList' => 'В существующий список',
@@ -6462,6 +6500,8 @@ extension on TranslationsRu {
 			'importModal.preview.quickActions' => 'Быстрые действия',
 			'importModal.preview.chapterUnit' => 'гл.',
 			'importModal.preview.episodeUnit' => 'эп.',
+			'importsFlow.letterboxdWarning' => 'По умолчанию все выбранные фильмы будут отмечены как просмотренные. Поддерживаются выгрузки дневника, просмотров и оценок. Список «Буду смотреть» не поддерживается.',
+			'importsFlow.letterboxdWatchlist' => 'Похоже, это список «Буду смотреть». Выберите diary.csv, watched.csv или ratings.csv.',
 			'importsFlow.steamFile' => 'Выберите JSON из Steam GetOwnedGames. В массиве response.games или games укажите для каждой игры appid и name. Время в минутах можно передать в playtime_forever. Для подготовленного CSV выберите «Свой файл» и добавьте столбцы title и type со значением game в type.',
 			'importsFlow.fileFormat' => 'Выберите формат файла',
 			'importsFlow.emptyFile' => 'Названия не найдены. Проверьте формат выгрузки и выберите другой файл.',
@@ -6482,6 +6522,14 @@ extension on TranslationsRu {
 			'jobsFlow.restore' => 'Вернуть',
 			'jobsFlow.additions' => 'Добавятся',
 			'jobsFlow.existing' => 'Уже в группе',
+			'jobsFlow.sending' => 'Запрашиваем отмену…',
+			'jobsFlow.requested' => 'Отмена запрошена. Ждём результата.',
+			'jobsFlow.noResponse' => 'Нет ответа на запрос отмены.',
+			'jobsFlow.jobGone' => 'Сервер не нашёл задачу для отмены.',
+			'jobsFlow.denied' => 'Нет прав для отмены этой задачи.',
+			'jobsFlow.rejected' => ({required int status}) => 'Не удалось подтвердить отмену (HTTP ${status}).',
+			'jobsFlow.unverified' => 'Ждём обновления статуса задачи.',
+			'jobsFlow.retry' => 'Повторить отмену',
 			'library.collectionLabel' => 'Медиатека',
 			'library.emptyHint' => 'Попробуйте изменить фильтры или добавьте первый тайтл.',
 			'library.emptyTitle' => 'Ничего не найдено',
@@ -6724,6 +6772,8 @@ extension on TranslationsRu {
 			'searchModal.refreshResultsTooltip' => 'Принудительно обновить (без кэша)',
 			'searchModal.resetCreatorFilter' => 'Вернуться к обычному поиску',
 			'searchModal.searching' => 'Идёт поиск…',
+			_ => null,
+		} ?? switch (path) {
 			'searchModal.showMoreCount' => ({required num count}) => 'Показать больше (${count})',
 			'searchModal.sourceLabel' => 'Источник',
 			'searchModal.title' => 'Поиск тайтлов',
@@ -6738,8 +6788,6 @@ extension on TranslationsRu {
 			'selectFlow.empty' => 'Сначала создайте обычный список в разделе «Списки». Умные списки заполняются по правилам.',
 			'selectFlow.confirmed' => ({required String name, required int count, required int total}) => 'Подтверждено в списке «${name}» — ${count} из ${total}',
 			'selectFlow.unconfirmed' => ({required int count}) => 'Без подтверждения — ${count}',
-			_ => null,
-		} ?? switch (path) {
 			'selectFlow.pending' => ({required int count}) => 'Не отправлено — ${count}',
 			'selectFlow.stop' => 'Остановить после этого тайтла',
 			'selectFlow.stopping' => 'Завершаем текущий запрос…',
@@ -7238,6 +7286,8 @@ extension on TranslationsRu {
 			'sort.newest' => 'Сначала новые',
 			'sort.oldest' => 'Сначала старые',
 			'sort.rating' => 'По рейтингу',
+			_ => null,
+		} ?? switch (path) {
 			'sort.title' => 'По алфавиту',
 			'sort.updated' => 'По активности',
 			'sort.priorityTitle' => 'Приоритет сортировки',
@@ -7252,8 +7302,6 @@ extension on TranslationsRu {
 			'sort.criteria.releaseYear' => 'Год выхода',
 			'sort.criteria.createdAt' => 'Дата добавления',
 			'sort.criteria.progress' => 'Прогресс',
-			_ => null,
-		} ?? switch (path) {
 			'sort.shortCriteria.completedAt' => 'Дата завершения',
 			'sort.shortCriteria.title' => 'Название',
 			'sort.shortCriteria.userRating' => 'Оценка',
@@ -7363,7 +7411,7 @@ extension on TranslationsRu {
 			'stats.ratingDistribution' => 'Распределение оценок',
 			'stats.ratingPsychology' => 'Психология оценок',
 			'stats.scopeAll' => 'Все с прогрессом',
-			'stats.scopeCompleted' => '✓ Только завершённые',
+			'stats.scopeCompleted' => 'Только завершённые',
 			'stats.segmentTooltip' => ({required String label, required num count, required num percent}) => '${label}: ${count} (${percent}%)',
 			'stats.series' => 'Сериалы',
 			'stats.streakDays' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} дн. активности подряд', many: '${count} дн. активности подряд', one: '${count} дн. активности подряд', other: '${count} дн. активности подряд', zero: '${count} дн. активности подряд', ), 
@@ -7752,6 +7800,8 @@ extension on TranslationsRu {
 			'views.smartLimit' => 'Лимит',
 			'views.smartLimitPlaceholder' => 'напр. 50',
 			'views.smartMaxChapters' => 'Макс. глав',
+			_ => null,
+		} ?? switch (path) {
 			'views.smartMaxChaptersPlaceholder' => 'Макс. глав',
 			'views.smartMaxDuration' => 'Макс. минут (фильм/серия)',
 			'views.smartMaxDurationPlaceholder' => 'Макс. минут',
@@ -7766,8 +7816,6 @@ extension on TranslationsRu {
 			'views.smartPresetMasterpieces' => 'Шедевры (9–10 ★)',
 			'views.smartPresetMovieNight' => 'Фильмы на вечер (< 100 мин)',
 			'views.smartPresetShortAnime' => 'Короткое аниме (≤ 13 эп.)',
-			_ => null,
-		} ?? switch (path) {
 			'views.smartPresetShortBooks' => 'Быстрые книги (≤ 250 стр.)',
 			'views.smartPresets' => 'Быстрые пресеты',
 			'views.smartPreviewCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(n, few: 'Сейчас подходит: ${n} тайтла', many: 'Сейчас подходит: ${n} тайтлов', one: 'Сейчас подходит: ${n} тайтл', other: 'Сейчас подходит: ${n} тайтла', zero: 'Сейчас подходит: ${n} тайтлов', ), 

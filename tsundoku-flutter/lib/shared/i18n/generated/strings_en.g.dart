@@ -49,6 +49,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$common$en common = Translations$common$en.internal(_root);
 	late final Translations$confirmDialog$en confirmDialog = Translations$confirmDialog$en.internal(_root);
 	late final Translations$contextMenu$en contextMenu = Translations$contextMenu$en.internal(_root);
+	late final Translations$controlsFlow$en controlsFlow = Translations$controlsFlow$en.internal(_root);
 	late final Translations$coversModal$en coversModal = Translations$coversModal$en.internal(_root);
 	late final Translations$createModal$en createModal = Translations$createModal$en.internal(_root);
 	late final Translations$creator$en creator = Translations$creator$en.internal(_root);
@@ -58,6 +59,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$detailedScore$en detailedScore = Translations$detailedScore$en.internal(_root);
 	late final Translations$dropReason$en dropReason = Translations$dropReason$en.internal(_root);
 	late final Translations$editWorkspace$en editWorkspace = Translations$editWorkspace$en.internal(_root);
+	late final Translations$editorFlow$en editorFlow = Translations$editorFlow$en.internal(_root);
 	late final Translations$episodes$en episodes = Translations$episodes$en.internal(_root);
 	late final Translations$errors$en errors = Translations$errors$en.internal(_root);
 	late final Translations$franchise$en franchise = Translations$franchise$en.internal(_root);
@@ -789,6 +791,18 @@ class Translations$contextMenu$en {
 
 	/// en: 'Context menu'
 	String get title => 'Context menu';
+}
+
+// Path: controlsFlow
+class Translations$controlsFlow$en {
+	Translations$controlsFlow$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Use source blur setting'
+	String get inheritCoverBlur => 'Use source blur setting';
 }
 
 // Path: coversModal
@@ -2173,6 +2187,24 @@ class Translations$editWorkspace$en {
 	String get resetLayout => 'Reset layout';
 }
 
+// Path: editorFlow
+class Translations$editorFlow$en {
+	Translations$editorFlow$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Tags'
+	String get tags => 'Tags';
+
+	/// en: 'Separate tags with commas or line breaks.'
+	String get tagsHint => 'Separate tags with commas or line breaks.';
+
+	/// en: 'Enter one tag per line. Commas are part of these tags.'
+	String get tagsLines => 'Enter one tag per line. Commas are part of these tags.';
+}
+
 // Path: episodes
 class Translations$episodes$en {
 	Translations$episodes$en.internal(this._root);
@@ -3446,6 +3478,12 @@ class Translations$importsFlow$en {
 
 	// Translations
 
+	/// en: 'Every selected film is marked as watched by default. Choose a diary, watched or ratings export. Watchlists are unsupported.'
+	String get letterboxdWarning => 'Every selected film is marked as watched by default. Choose a diary, watched or ratings export. Watchlists are unsupported.';
+
+	/// en: 'This looks like a watchlist. Choose diary.csv, watched.csv or ratings.csv instead.'
+	String get letterboxdWatchlist => 'This looks like a watchlist. Choose diary.csv, watched.csv or ratings.csv instead.';
+
 	/// en: 'Choose a Steam GetOwnedGames JSON file. The response.games or games array should contain appid and name for each game. playtime_forever is optional and uses minutes. For a prepared CSV, choose Custom file and include title and type columns with game as the type.'
 	String get steamFile => 'Choose a Steam GetOwnedGames JSON file. The response.games or games array should contain appid and name for each game. playtime_forever is optional and uses minutes. For a prepared CSV, choose Custom file and include title and type columns with game as the type.';
 
@@ -3514,6 +3552,30 @@ class Translations$jobsFlow$en {
 
 	/// en: 'Already in the group'
 	String get existing => 'Already in the group';
+
+	/// en: 'Requesting cancellation…'
+	String get sending => 'Requesting cancellation…';
+
+	/// en: 'Cancellation requested. Waiting for the result.'
+	String get requested => 'Cancellation requested. Waiting for the result.';
+
+	/// en: 'No response to the cancellation request.'
+	String get noResponse => 'No response to the cancellation request.';
+
+	/// en: 'The server could not find this job to cancel.'
+	String get jobGone => 'The server could not find this job to cancel.';
+
+	/// en: 'You do not have permission to cancel this job.'
+	String get denied => 'You do not have permission to cancel this job.';
+
+	/// en: 'Cancellation could not be confirmed (HTTP {status: int}).'
+	String rejected({required int status}) => 'Cancellation could not be confirmed (HTTP ${status}).';
+
+	/// en: 'Waiting for a job status update.'
+	String get unverified => 'Waiting for a job status update.';
+
+	/// en: 'Retry cancellation'
+	String get retry => 'Retry cancellation';
 }
 
 // Path: library
@@ -9992,6 +10054,7 @@ extension on Translations {
 			'contextMenu.searchExternal' => 'Search external source',
 			'contextMenu.searchInLibrary' => 'Search in library',
 			'contextMenu.title' => 'Context menu',
+			'controlsFlow.inheritCoverBlur' => 'Use source blur setting',
 			'coversModal.activeBadge' => 'Active',
 			'coversModal.addAction' => 'Add',
 			'coversModal.addByUrl' => 'URL',
@@ -10342,9 +10405,9 @@ extension on Translations {
 			'detail.previewModal.addToLibrary' => 'Add to library',
 			'detail.previewModal.addingToLibrary' => 'Adding…',
 			'detail.previewModal.author' => 'Author',
-			'detail.previewModal.chaptersCount' => ({required num count}) => 'Chapters: ${count}',
 			_ => null,
 		} ?? switch (path) {
+			'detail.previewModal.chaptersCount' => ({required num count}) => 'Chapters: ${count}',
 			'detail.previewModal.close' => 'Close',
 			'detail.previewModal.count' => 'Count',
 			'detail.previewModal.description' => 'Description',
@@ -10524,6 +10587,9 @@ extension on Translations {
 			'dropReason.save' => 'Save',
 			'dropReason.skip' => 'Skip',
 			'editWorkspace.resetLayout' => 'Reset layout',
+			'editorFlow.tags' => 'Tags',
+			'editorFlow.tagsHint' => 'Separate tags with commas or line breaks.',
+			'editorFlow.tagsLines' => 'Enter one tag per line. Commas are part of these tags.',
 			'episodes.cancelReset' => 'Cancel',
 			'episodes.confirmReset' => 'Really reset?',
 			'episodes.filterAll' => 'All',
@@ -10853,12 +10919,12 @@ extension on Translations {
 			'importModal.customFoldersTitle' => 'Custom Lists Setup',
 			'importModal.customTitle' => 'Custom file',
 			'importModal.defaultList' => ({required String provider}) => '${provider} import',
+			_ => null,
+		} ?? switch (path) {
 			'importModal.description' => 'Transfer progress, ratings and lists from popular services or custom files.',
 			'importModal.downloadBookmarksDump' => '💾 Download bookmarks copy (.json)',
 			'importModal.dropFile' => 'Drop a file here or click to browse',
 			'importModal.dropped' => 'Dropped',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.droppedRemoved' => 'Dropped / Removed',
 			'importModal.duplicatesWithTitles' => ({required String titles}) => 'Duplicates: ${titles}',
 			'importModal.existingList' => 'Use an existing list',
@@ -11095,6 +11161,8 @@ extension on Translations {
 			'importModal.preview.quickActions' => 'Quick actions',
 			'importModal.preview.chapterUnit' => 'ch.',
 			'importModal.preview.episodeUnit' => 'ep.',
+			'importsFlow.letterboxdWarning' => 'Every selected film is marked as watched by default. Choose a diary, watched or ratings export. Watchlists are unsupported.',
+			'importsFlow.letterboxdWatchlist' => 'This looks like a watchlist. Choose diary.csv, watched.csv or ratings.csv instead.',
 			'importsFlow.steamFile' => 'Choose a Steam GetOwnedGames JSON file. The response.games or games array should contain appid and name for each game. playtime_forever is optional and uses minutes. For a prepared CSV, choose Custom file and include title and type columns with game as the type.',
 			'importsFlow.fileFormat' => 'Choose the file format',
 			'importsFlow.emptyFile' => 'No titles found. Check the export format and choose another file.',
@@ -11115,6 +11183,14 @@ extension on Translations {
 			'jobsFlow.restore' => 'Restore',
 			'jobsFlow.additions' => 'Will be added',
 			'jobsFlow.existing' => 'Already in the group',
+			'jobsFlow.sending' => 'Requesting cancellation…',
+			'jobsFlow.requested' => 'Cancellation requested. Waiting for the result.',
+			'jobsFlow.noResponse' => 'No response to the cancellation request.',
+			'jobsFlow.jobGone' => 'The server could not find this job to cancel.',
+			'jobsFlow.denied' => 'You do not have permission to cancel this job.',
+			'jobsFlow.rejected' => ({required int status}) => 'Cancellation could not be confirmed (HTTP ${status}).',
+			'jobsFlow.unverified' => 'Waiting for a job status update.',
+			'jobsFlow.retry' => 'Retry cancellation',
 			'library.collectionLabel' => 'Media library',
 			'library.emptyHint' => 'Try another filter or add your first title.',
 			'library.emptyTitle' => 'Nothing found',
@@ -11357,6 +11433,8 @@ extension on Translations {
 			'searchModal.quickSearchReading' => 'Reading',
 			'searchModal.quickSearchWatching' => 'Watching',
 			'searchModal.quickSearchPlaying' => 'Playing',
+			_ => null,
+		} ?? switch (path) {
 			'searchModal.quickSearchParts' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} part', other: '${count} parts', ), 
 			'searchModal.offlineDatabaseName' => ({required String name}) => '💾 ${name} (Offline)',
 			'searchModal.countUnits.anime' => 'ep.',
@@ -11371,8 +11449,6 @@ extension on Translations {
 			'searchModal.duplicateCancel' => 'Cancel',
 			'searchModal.duplicateDescription' => 'This title seems to already be added from another source. What should we do?',
 			'searchModal.duplicateExactName' => 'exact title match',
-			_ => null,
-		} ?? switch (path) {
 			'searchModal.duplicateMerge' => 'Merge into existing',
 			'searchModal.duplicateSameSource' => 'same source record',
 			'searchModal.duplicateSeparate' => 'Create separate entry',
@@ -11871,6 +11947,8 @@ extension on Translations {
 			'settingsModal.sections.sources.title' => 'Sources and search',
 			'settingsModal.sections.sources.description' => 'Where the app gets its data and the order it searches in.',
 			'settingsModal.sections.data.title' => 'Library and data',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.sections.data.description' => 'Where your library lives and how to move, back up, or clear it.',
 			'settingsModal.sections.access.title' => 'Servers and access',
 			'settingsModal.sections.access.description' => 'Which server the app connects to and who can access it remotely.',
@@ -11885,8 +11963,6 @@ extension on Translations {
 			'settingsModal.sections.clearSearch' => 'Clear search',
 			'settingsModal.sections.applicationGroup' => 'Application',
 			'settingsModal.sections.contentGroup' => 'Content',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.sections.systemGroup' => 'System',
 			'settingsModal.sections.appearanceSearchTerms' => 'language icon sidebar subcategories blur blurred blurring hide covers',
 			'settingsModal.sections.sourcesSearchTerms' => 'sources API keys web scrapers',
@@ -12385,6 +12461,8 @@ extension on Translations {
 			'views.listTitles' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} title', other: '${count} titles', zero: '0 titles', ), 
 			'views.listTypeManual' => 'Manual list',
 			'views.listTypeSmart' => 'Smart list',
+			_ => null,
+		} ?? switch (path) {
 			'views.listUpdated' => 'Updated',
 			'views.listsCreate' => '+ Create list',
 			'views.listsCreateHint' => 'Custom lists are not implemented yet — this section is being prepared.',
@@ -12399,8 +12477,6 @@ extension on Translations {
 			'views.noActivityForDate' => 'No activity records for the selected day',
 			'views.noSeasons' => 'This TV show has no seasons yet.',
 			'views.progressPrefix' => 'Progress:',
-			_ => null,
-		} ?? switch (path) {
 			'views.readPrefix' => 'Read:',
 			'views.resetDate' => 'Reset date',
 			'views.scaleMonths' => 'By month',

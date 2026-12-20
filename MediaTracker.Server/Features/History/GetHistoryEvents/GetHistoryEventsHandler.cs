@@ -1,4 +1,3 @@
-using Dapper;
 using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Infrastructure.Persistence;
@@ -15,7 +14,11 @@ public sealed record HistoryEventDto(
     DateTime CreatedAt,
     string? Title);
 
-public sealed record GetHistoryEventsQuery(Guid? MediaId = null, DateOnly? Date = null);
+public sealed record GetHistoryEventsQuery(
+    Guid? MediaId = null,
+    DateOnly? Date = null,
+    DateTimeOffset? FromUtc = null,
+    DateTimeOffset? ToUtc = null);
 
 public interface IGetHistoryEventsHandler
 {
@@ -29,6 +32,12 @@ public sealed class GetHistoryEventsHandler(AppDbContext db) : IGetHistoryEvents
 
     public async Task<Result<IReadOnlyList<HistoryEventDto>>> HandleAsync(GetHistoryEventsQuery query, CancellationToken ct)
     {
+        if (query.FromUtc.HasValue != query.ToUtc.HasValue || query.FromUtc >= query.ToUtc)
+        {
+            return Result<IReadOnlyList<HistoryEventDto>>.Failure(
+                Error.Validation("Provide both fromUtc and toUtc with fromUtc earlier than toUtc."));
+        }
+
         var conn = await db.OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
@@ -38,29 +47,31 @@ public sealed class GetHistoryEventsHandler(AppDbContext db) : IGetHistoryEvents
             LEFT JOIN MediaItems m ON e.MediaId = m.Id
             WHERE 1=1
             """);
-        var paramIndex = 0;
-
         if (query.MediaId is { } mediaId)
         {
-            sb.Append(" AND e.MediaId = @p").Append(paramIndex);
-            cmd.Parameters.Add(new Microsoft.Data.Sqlite.SqliteParameter($"@p{paramIndex}", mediaId.ToString().ToUpperInvariant()));
-            paramIndex++;
+            sb.Append(" AND e.MediaId = @mediaId");
+            cmd.Parameters.Add(new SqliteParameter("@mediaId", mediaId.ToString().ToUpperInvariant()));
         }
 
-        if (query.Date is { } date)
+        // Events.CreatedAt is stored as round-trip UTC text. Explicit instants
+        // override the compatibility date, including on 23- and 25-hour days.
+        if (query.FromUtc is { } from && query.ToUtc is { } to)
+        {
+            sb.Append(" AND e.CreatedAt >= @start AND e.CreatedAt < @end");
+            cmd.Parameters.Add(new SqliteParameter("@start", from.UtcDateTime.ToString("o")));
+            cmd.Parameters.Add(new SqliteParameter("@end", to.UtcDateTime.ToString("o")));
+        }
+        else if (query.Date is { } date)
         {
             var start = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
             var end = date.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
-            sb.Append(" AND e.CreatedAt >= @p").Append(paramIndex);
-            cmd.Parameters.Add(new Microsoft.Data.Sqlite.SqliteParameter($"@p{paramIndex}", start.ToString("o")));
-            paramIndex++;
-            sb.Append(" AND e.CreatedAt <= @p").Append(paramIndex);
-            cmd.Parameters.Add(new Microsoft.Data.Sqlite.SqliteParameter($"@p{paramIndex}", end.ToString("o")));
-            paramIndex++;
+            sb.Append(" AND e.CreatedAt >= @start AND e.CreatedAt <= @end");
+            cmd.Parameters.Add(new SqliteParameter("@start", start.ToString("o")));
+            cmd.Parameters.Add(new SqliteParameter("@end", end.ToString("o")));
         }
 
-        sb.Append(" ORDER BY e.CreatedAt DESC LIMIT @p").Append(paramIndex);
-        cmd.Parameters.Add(new Microsoft.Data.Sqlite.SqliteParameter($"@p{paramIndex}", MaxEvents));
+        sb.Append(" ORDER BY e.CreatedAt DESC LIMIT @limit");
+        cmd.Parameters.Add(new SqliteParameter("@limit", MaxEvents));
         cmd.CommandText = sb.ToString();
 
         using var reader = await cmd.ExecuteReaderAsync(ct);

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -176,6 +177,8 @@ Future<void> _pumpCalendarView(
   double width = 1200,
   double height = 900,
   DateTime? now,
+  bool active = true,
+  int refreshKey = 0,
 }) async {
   tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1.0;
@@ -192,7 +195,12 @@ Future<void> _pumpCalendarView(
         home: Material(
           child: Stack(
             children: [
-              CalendarView(onOpenMedia: onOpenMedia, now: now),
+              CalendarView(
+                active: active,
+                refreshKey: refreshKey,
+                onOpenMedia: onOpenMedia,
+                now: now,
+              ),
               const ToastContainer(),
             ],
           ),
@@ -206,6 +214,89 @@ Future<void> _pumpCalendarView(
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
+  testWidgets('hidden revisions refresh deadlines once and ignore late data', (
+    tester,
+  ) async {
+    final old = Completer<List<BacklogDeadlineDto>>();
+    var calls = 0;
+    var schedules = 0;
+    final api = _StubCalendarApi(
+      onGetCalendar: (_, _) async {
+        schedules++;
+        return _sampleSchedule();
+      },
+      onGetBacklogDeadlines: () {
+        calls++;
+        if (calls == 1) return old.future;
+        return Future.value(<BacklogDeadlineDto>[]);
+      },
+    );
+    Future<void> show(bool active, int revision) => _pumpCalendarView(
+      tester,
+      api: api,
+      active: active,
+      refreshKey: revision,
+    );
+    await show(true, 0);
+    await show(false, 1);
+    await show(false, 2);
+    expect(calls, 1);
+    expect(schedules, 1);
+    await show(true, 2);
+    expect(calls, 2);
+    expect(schedules, 2);
+    old.complete([_sampleDeadline()]);
+    await tester.pumpAndSettle();
+    expect(find.text('Sousou no Frieren S2'), findsNothing);
+    await show(false, 2);
+    await show(true, 2);
+    expect(calls, 2);
+  });
+
+  testWidgets('returning after progress clears a previously loaded deadline', (
+    tester,
+  ) async {
+    var calls = 0;
+    final api = _StubCalendarApi(
+      onGetBacklogDeadlines: () async =>
+          ++calls == 1 ? [_sampleDeadline()] : <BacklogDeadlineDto>[],
+    );
+    await _pumpCalendarView(tester, api: api);
+    expect(find.text('Sousou no Frieren S2'), findsOneWidget);
+    await _pumpCalendarView(tester, api: api, active: false, refreshKey: 1);
+    expect(calls, 1);
+    await _pumpCalendarView(tester, api: api, refreshKey: 1);
+    expect(calls, 2);
+    expect(find.text('Sousou no Frieren S2'), findsNothing);
+  });
+
+  testWidgets('failed deadlines retry independently of the visible schedule', (
+    tester,
+  ) async {
+    var calls = 0;
+    var schedules = 0;
+    final api = _StubCalendarApi(
+      onGetCalendar: (_, _) async {
+        schedules++;
+        return _sampleSchedule();
+      },
+      onGetBacklogDeadlines: () async {
+        if (++calls == 1) throw StateError('offline');
+        return [_sampleDeadline()];
+      },
+    );
+    await _pumpCalendarView(tester, api: api);
+    final t = translationsFor(Locale.ru);
+    expect(find.text(t.calendarFlow.deadlinesFailed), findsOneWidget);
+    expect(find.text('Dandadan'), findsOneWidget);
+    await tester.tap(find.text(t.common.retry));
+    await tester.pumpAndSettle();
+    expect(find.text(t.calendarFlow.deadlinesFailed), findsNothing);
+    expect(find.text('Sousou no Frieren S2'), findsOneWidget);
+    expect(calls, 2);
+    expect(schedules, 1);
   });
 
   testWidgets('reloads a mounted calendar after its schedule is invalidated', (

@@ -86,7 +86,9 @@ internal sealed record CalendarEventRow(
     int? SeasonNumber,
     bool IsAnime,
     Guid? FranchiseId = null,
-    int? FranchiseOrder = null)
+    int? FranchiseOrder = null,
+    int? SeasonProgress = null,
+    int? SeasonEpisode = null)
 {
     public CalendarItemDto ToItemDto() => new(
         MediaId, Title, Type, CoverUrl, CurrentProgress, TotalCount,
@@ -186,16 +188,16 @@ public static class CalendarEndpoints
                 // 1. Ongoings: the next episode airs while the user has not caught up to it yet.
                 foreach (var e in events)
                 {
-                    if (e.Kind != "air_date") continue;
+                    if (e.Kind != "air_date" || e.SeasonNumber is not > 0 ||
+                        e.SeasonProgress is not { } watched || e.SeasonEpisode is not > 0) continue;
 
-                    var watched = e.CurrentProgress ?? 0;
-                    var target = (e.EpisodeNumber ?? 0) - 1;
+                    var target = e.SeasonEpisode.Value - 1;
                     if (target <= watched) continue;
 
                     deadlines.Add(new BacklogDeadlineDto(
                         e.MediaId, e.Title, e.Type, e.CoverUrl, "air_date", e.Date,
                         e.Date.DayNumber - today.DayNumber,
-                        e.EpisodeNumber, e.SeasonNumber, target - watched,
+                        e.SeasonEpisode, e.SeasonNumber, target - watched,
                         null, null, null));
                 }
 
@@ -384,25 +386,30 @@ public static class CalendarEndpoints
 
                 using var seasonsCmd = conn.CreateCommand();
                 seasonsCmd.CommandText = """
-                    SELECT SeasonNumber, CurrentEpisode, TotalEpisodes, EpisodesData
+                    SELECT SeasonNumber, CurrentEpisode, TotalEpisodes, EpisodesData,
+                           SUM(CurrentEpisode) OVER () AS WatchedTotal,
+                           SUM(TotalEpisodes) OVER () AS TotalCount
                     FROM TvSeasons WHERE TvShowId = @showId ORDER BY SeasonNumber;
                     """;
                 seasonsCmd.Parameters.Add(new SqliteParameter("@showId", show.Id.ToString().ToUpperInvariant()));
                 using var seasonsReader = await seasonsCmd.ExecuteReaderAsync(ct);
 
-                var watchedTotal = 0;
-                var totalCount = 0;
+                var previousRegularEpisodes = 0;
                 while (await seasonsReader.ReadAsync(ct))
                 {
-                    watchedTotal += seasonsReader.GetInt32(seasonsReader.GetOrdinal("CurrentEpisode"));
-                    totalCount += seasonsReader.GetInt32(seasonsReader.GetOrdinal("TotalEpisodes"));
+                    var seasonNumber = seasonsReader.GetInt32(seasonsReader.GetOrdinal("SeasonNumber"));
+                    var seasonProgress = seasonsReader.GetInt32(seasonsReader.GetOrdinal("CurrentEpisode"));
+                    var seasonTotal = seasonsReader.GetInt32(seasonsReader.GetOrdinal("TotalEpisodes"));
+                    var watchedTotal = seasonsReader.GetInt32(seasonsReader.GetOrdinal("WatchedTotal"));
+                    var totalCount = seasonsReader.GetInt32(seasonsReader.GetOrdinal("TotalCount"));
+                    var priorCount = previousRegularEpisodes;
+                    if (seasonNumber > 0) previousRegularEpisodes += seasonTotal;
 
                     var episodesData = seasonsReader.IsDBNull(seasonsReader.GetOrdinal("EpisodesData"))
                         ? null
                         : seasonsReader.GetString(seasonsReader.GetOrdinal("EpisodesData"));
                     if (episodesData is null) continue;
 
-                    var seasonNumber = seasonsReader.GetInt32(seasonsReader.GetOrdinal("SeasonNumber"));
                     List<ExternalEpisodeDto>? episodes;
                     try
                     {
@@ -415,7 +422,15 @@ public static class CalendarEndpoints
                         continue;
                     }
 
-                    if (episodes is null) continue;
+                    if (episodes is not { Count: > 0 }) continue;
+
+                    // Some sources number episodes across seasons. Only subtract the
+                    // previous seasons when the list cannot be season-local and fits
+                    // the cumulative range. A partial list may start well after E1.
+                    var offset = priorCount > 0 && seasonTotal > 0 &&
+                        episodes.Any(ep => ep.Number > seasonTotal) &&
+                        episodes.All(ep => ep.Number > priorCount && ep.Number - priorCount <= seasonTotal)
+                        ? priorCount : 0;
 
                     foreach (var episode in episodes)
                     {
@@ -426,6 +441,7 @@ public static class CalendarEndpoints
                             continue;
                         }
 
+                        var number = episode.Number - offset;
                         events.Add(new CalendarEventRow(
                             day.Value,
                             show.Id,
@@ -440,7 +456,9 @@ public static class CalendarEndpoints
                             SeasonNumber: seasonNumber,
                             IsAnime: show.IsAnime,
                             FranchiseId: show.FranchiseId,
-                            FranchiseOrder: show.FranchiseOrder));
+                            FranchiseOrder: show.FranchiseOrder,
+                            SeasonProgress: seasonProgress,
+                            SeasonEpisode: seasonTotal > 0 && number > seasonTotal ? null : number));
                     }
                 }
             }

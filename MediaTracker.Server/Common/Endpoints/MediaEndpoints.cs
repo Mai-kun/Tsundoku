@@ -766,11 +766,12 @@ public static class MediaEndpoints
 
         var historyGroup = app.MapGroup("/api/history");
 
-        historyGroup.MapGet("/", (Guid? mediaId, DateOnly? date, [FromServices] IGetHistoryEventsHandler handler, CancellationToken ct) =>
-            handler.HandleAsync(new GetHistoryEventsQuery(mediaId, date), ct).ToOk())
+        historyGroup.MapGet("/", (Guid? mediaId, DateOnly? date, DateTimeOffset? fromUtc, DateTimeOffset? toUtc,
+            [FromServices] IGetHistoryEventsHandler handler, CancellationToken ct) =>
+            handler.HandleAsync(new GetHistoryEventsQuery(mediaId, date, fromUtc, toUtc), ct).ToOk())
             .WithTags("История / History")
             .WithSummary("Журнал активности (с фильтрацией)")
-            .WithDescription("Возвращает хронологический список действий. Поддерживает query-параметры mediaId (для конкретного тайтла) и date (для конкретного дня).");
+            .WithDescription("Фильтры журнала по mediaId и интервалу от fromUtc включительно до toUtc исключительно. Без интервала date выбирает сутки по UTC.");
 
         historyGroup.MapDelete("/", ([FromServices] IClearHistoryHandler handler, CancellationToken ct) =>
             handler.HandleAsync(ct).ToNoContent())

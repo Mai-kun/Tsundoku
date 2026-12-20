@@ -92,9 +92,7 @@ class _HomeViewState extends ConsumerState<HomeView>
   String _search = '';
   String? _searchType;
   String? _searchSource;
-  GroupBy? _groupBy;
   int? _timeBudget;
-  bool _compactHome = true;
   bool _compactCategory = false;
   bool _refreshing = false;
   bool _refreshQueued = false;
@@ -448,11 +446,10 @@ class _HomeViewState extends ConsumerState<HomeView>
     final selectedStatus = status == null
         ? const StatusFilter.all()
         : StatusFilter.status(status);
-    final group =
-        _groupBy ?? (settings.groupByType ? groupByType : groupByStatus);
+    final group = settings.defaultGroupBy;
     final columns = columnsForWidth(MediaQuery.sizeOf(context).width);
     final compact = widget.selectedCategory == null
-        ? _compactHome
+        ? settings.homeClampRows
         : _compactCategory;
     final limit = compact ? columns * _compactRows : null;
     final viewKey = (
@@ -509,14 +506,9 @@ class _HomeViewState extends ConsumerState<HomeView>
                   .read(uiSettingsProvider.notifier)
                   .setStatusFilter(value.status?.toString() ?? 'all'),
             ),
-            onGroupByChange: (value) {
-              setState(() => _groupBy = value);
-              unawaited(
-                ref
-                    .read(uiSettingsProvider.notifier)
-                    .setGroupByType(value == groupByType),
-              );
-            },
+            onGroupByChange: (value) => unawaited(
+              ref.read(uiSettingsProvider.notifier).setDefaultGroupBy(value),
+            ),
             onSortPrioritiesChange: (value) => unawaited(
               ref.read(uiSettingsProvider.notifier).setSortPriorities(value),
             ),
@@ -925,13 +917,15 @@ class _HomeViewState extends ConsumerState<HomeView>
         icon: LucideIcons.layoutGrid,
         th: th,
         selected: !compact,
-        onPressed: () => setState(() {
+        onPressed: () {
           if (widget.selectedCategory == null) {
-            _compactHome = !_compactHome;
+            unawaited(
+              ref.read(uiSettingsProvider.notifier).setHomeClampRows(!compact),
+            );
           } else {
-            _compactCategory = !_compactCategory;
+            setState(() => _compactCategory = !compact);
           }
-        }),
+        },
       ),
       if (_searchType != null || _searchSource != null)
         SearchFilterChips(

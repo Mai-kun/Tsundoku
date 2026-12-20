@@ -14,6 +14,7 @@ import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 import 'package:tsundoku_flutter/shared/ui/total_badge.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
+import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 import 'package:tsundoku_flutter/views/home_view.dart';
 import 'package:tsundoku_flutter/widgets/media-card/media_card.dart';
 import 'package:tsundoku_flutter/widgets/media-grid/media_grid.dart';
@@ -395,6 +396,7 @@ void main() {
       await tester.tap(limit);
       await tester.pumpAndSettle();
       expectMode(category != null);
+      expect(container.read(uiSettingsProvider).homeClampRows, category != null);
       await tester.tap(limit);
       await tester.pumpAndSettle();
       expectMode(category == null);

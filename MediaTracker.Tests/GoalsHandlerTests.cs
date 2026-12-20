@@ -54,8 +54,13 @@ public sealed class GoalsHandlerTests
         await using var db = MediaFixtures.CreateDatabase("Data Source=:memory:");
         var handler = new GoalsHandler(db);
         var id = (await handler.CreateAsync(Retro, default)).Value!.Id;
+        var inverted = Retro with { SmartQueryJson = """{"releaseYearFrom":2000,"releaseYearTo":1999}""" };
+        var rejected = await handler.CreateAsync(inverted, default);
+        Assert.Equal(ErrorType.Validation, rejected.Error!.Type);
+
         foreach (var bad in new[]
         {
+            inverted,
             Retro with { Title = " " }, Retro with { Year = 2201 },
             Retro with { TargetCount = 0 }, Retro with { TargetCount = 100001 },
         })

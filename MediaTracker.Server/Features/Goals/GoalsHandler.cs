@@ -103,6 +103,12 @@ public sealed class GoalsHandler(AppDbContext db) : IGoalsHandler
             return Result<GoalDto>.Failure(Error.Validation($"Year '{request.Year}' is out of range."));
         }
 
+        if (SmartListEvaluator.ParseQuery(request.SmartQueryJson) is
+            { ReleaseYearFrom: int fromYear, ReleaseYearTo: int toYear } && fromYear > toYear)
+        {
+            return Result<GoalDto>.Failure(Error.Validation("ReleaseYearFrom cannot exceed ReleaseYearTo."));
+        }
+
         var goal = new Goal
         {
             Title = request.Title.Trim(),

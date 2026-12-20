@@ -44,7 +44,7 @@ internal static class FranchiseStatistics
                         ? group.TotalPages : 0,
                     CurrentChapter = members.OfType<Book>().Sum(member => member.CurrentChapter),
                     TotalChapters = members.All(m => m is Book
-                        { Format: "light_novel" or "web_novel", CurrentChapter: not null, TotalChapters: > 0 })
+                    { Format: "light_novel" or "web_novel", CurrentChapter: not null, TotalChapters: > 0 })
                         ? members.OfType<Book>().Sum(member => member.TotalChapters) : null,
                 },
                 Manga => new Manga

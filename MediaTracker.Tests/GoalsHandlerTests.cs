@@ -21,8 +21,11 @@ public sealed class GoalsHandlerTests
         {
             await db.InsertMediaItemAsync(new Movie
             {
-                Title = $"Film {releaseYear}", IsAnime = true, ReleaseYear = releaseYear,
-                FinishedAt = finished, Status = MediaStatus.Completed,
+                Title = $"Film {releaseYear}",
+                IsAnime = true,
+                ReleaseYear = releaseYear,
+                FinishedAt = finished,
+                Status = MediaStatus.Completed,
             });
         }
 

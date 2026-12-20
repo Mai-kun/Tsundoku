@@ -377,8 +377,11 @@ public class TasteProfileCoverageTests
     {
         var novel = new Book
         {
-            Title = "Novel", Author = "Author", Format = "web_novel",
-            Status = MediaStatus.Completed, TotalChapters = 100,
+            Title = "Novel",
+            Author = "Author",
+            Format = "web_novel",
+            Status = MediaStatus.Completed,
+            TotalChapters = 100,
         };
         var manga = new Manga { Title = "Manga", Status = MediaStatus.InProgress, CurrentChapter = 20 };
         var items = new MediaItem[] { novel, manga };
@@ -500,9 +503,16 @@ public class TasteProfileCoverageTests
         var group = new Franchise { Id = Guid.NewGuid(), Name = "Saga", IsUserConfirmed = true };
         Book Novel(string format, int current, int total) => new()
         {
-            Title = format, Author = "Author", Format = format, FranchiseId = group.Id,
-            Status = MediaStatus.Dropped, DropReason = "boring", CurrentChapter = current, TotalChapters = total,
-            CurrentPage = 1, TotalPages = 200,
+            Title = format,
+            Author = "Author",
+            Format = format,
+            FranchiseId = group.Id,
+            Status = MediaStatus.Dropped,
+            DropReason = "boring",
+            CurrentChapter = current,
+            TotalChapters = total,
+            CurrentPage = 1,
+            TotalPages = 200,
         };
         var first = Novel("light_novel", 80, 100);
         var second = Novel("web_novel", 0, 10);

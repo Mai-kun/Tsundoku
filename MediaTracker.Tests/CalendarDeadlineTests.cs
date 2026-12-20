@@ -28,7 +28,10 @@ public class CalendarDeadlineTests(CustomWebApplicationFactory factory) : IClass
         show.Seasons.Add(new TvSeason { Title = "First", SeasonNumber = 1, TotalEpisodes = 12, CurrentEpisode = 12 });
         show.Seasons.Add(new TvSeason
         {
-            Title = "Second", SeasonNumber = 2, TotalEpisodes = 10, CurrentEpisode = watched,
+            Title = "Second",
+            SeasonNumber = 2,
+            TotalEpisodes = 10,
+            CurrentEpisode = watched,
             EpisodesData = Episodes(episode)
         });
         show.Seasons.Add(new TvSeason { Title = "Third", SeasonNumber = 3, TotalEpisodes = 8, CurrentEpisode = 1 });

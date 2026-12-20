@@ -710,7 +710,7 @@ class _HomeViewState extends ConsumerState<HomeView>
   ) {
     final empty = _items.isEmpty;
     final budget = _timeBudget;
-    if (!empty && budget != null) {
+    if (!empty && budget != null && !_hasSearch && status == null) {
       return _TimeBudgetEmpty(
         t: t,
         th: th,

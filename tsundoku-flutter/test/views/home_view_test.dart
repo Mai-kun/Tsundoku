@@ -518,6 +518,23 @@ void main() {
     expect(find.text('Читаемая книга'), findsOneWidget);
   });
 
+  testWidgets('a time budget and text restriction can be cleared together', (
+    tester,
+  ) async {
+    await pumpHome(tester, category: 'game');
+    await tester.tap(find.byTooltip('Сколько есть времени?'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('15 м'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Missing');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('"Missing"'), findsOneWidget);
+    await tester.tap(find.text('Сбросить фильтры'));
+    await tester.pumpAndSettle();
+    expect(find.text('Завершённая игра'), findsOneWidget);
+  });
+
   testWidgets('a time budget has its own empty state and reset', (
     tester,
   ) async {

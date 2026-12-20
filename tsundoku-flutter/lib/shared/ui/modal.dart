@@ -63,6 +63,32 @@ class ModalGeometry {
   }
 }
 
+/// Tracks page dialogs in opening order, including OverlayPortal children.
+/// The shell dispatches Back once, after handling its own higher layers.
+class PageModalHost extends StatefulWidget {
+  final Widget child;
+
+  const PageModalHost({super.key, required this.child});
+
+  @override
+  State<PageModalHost> createState() => PageModalHostState();
+}
+
+class PageModalHostState extends State<PageModalHost> {
+  final _open = <_TsundokuModalState>[];
+
+  bool get hasOpenModal => _open.isNotEmpty;
+
+  bool handleBack() {
+    if (_open.isEmpty) return false;
+    _open.last._handleEscape();
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// Shows an overlay above the navigator. Backdrop dismissal requires the
 /// press and release to occur on the backdrop.
 class TsundokuModal extends StatefulWidget {
@@ -99,6 +125,29 @@ class _TsundokuModalState extends State<TsundokuModal>
   late final Animation<double> _fadeAnim;
   late final Animation<double> _scaleAnim;
   final _focusScope = FocusScopeNode();
+  PageModalHostState? _host;
+
+  void _handleEscape() {
+    if (mounted && widget.isOpen && widget.closable) {
+      (widget.onEscape ?? widget.onClose)();
+    }
+  }
+
+  void _syncHost() {
+    final host = widget.isOpen && TickerMode.valuesOf(context).enabled
+        ? context.findAncestorStateOfType<PageModalHostState>()
+        : null;
+    if (identical(_host, host)) return;
+    _host?._open.remove(this);
+    _host = host;
+    host?._open.add(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncHost();
+  }
 
   void _focusOnOpen() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -129,6 +178,7 @@ class _TsundokuModalState extends State<TsundokuModal>
   @override
   void didUpdateWidget(covariant TsundokuModal oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.isOpen != widget.isOpen) _syncHost();
     if (!oldWidget.isOpen && widget.isOpen) {
       _animController.forward(from: 0.0);
       _focusOnOpen();
@@ -139,6 +189,7 @@ class _TsundokuModalState extends State<TsundokuModal>
 
   @override
   void dispose() {
+    _host?._open.remove(this);
     _focusScope.dispose();
     _animController.dispose();
     super.dispose();
@@ -150,11 +201,9 @@ class _TsundokuModalState extends State<TsundokuModal>
     final vp = MediaQuery.sizeOf(context);
     final geometry = ModalGeometry.of(widget.size, vp.width, vp.height);
 
-    return CallbackShortcuts(
+    final modal = CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
-        const SingleActivator(LogicalKeyboardKey.escape): () {
-          if (widget.closable) (widget.onEscape ?? widget.onClose)();
-        },
+        const SingleActivator(LogicalKeyboardKey.escape): _handleEscape,
       },
       child: FocusScope(
         node: _focusScope,
@@ -233,6 +282,9 @@ class _TsundokuModalState extends State<TsundokuModal>
         ),
       ),
     );
+    // Veto a system pop even on a page with no navigation history. Only
+    // the shell handles the callback, including when several modals veto.
+    return PopScope<Object?>(canPop: _host == null, child: modal);
   }
 }
 

@@ -13,16 +13,21 @@ import 'package:tsundoku_flutter/features/drop-reason/drop_reason_prompt.dart';
 import 'package:tsundoku_flutter/features/lists/create_list_modal.dart';
 import 'package:tsundoku_flutter/features/lists/list_picker.dart';
 import 'package:tsundoku_flutter/features/settings/first_run_storage_modal.dart';
+import 'package:tsundoku_flutter/main.dart' show AppClientLogHook, TsundokuRoot;
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
+import 'package:tsundoku_flutter/shared/api/server_connections.dart';
 import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart' as i18n;
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/confirm_dialog.dart';
 import 'package:tsundoku_flutter/shared/ui/context_menu_controller.dart';
+import 'package:tsundoku_flutter/shared/ui/modal.dart';
+import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 import 'package:tsundoku_flutter/views/home_view.dart';
 import 'package:tsundoku_flutter/views/media_detail_view.dart';
+import 'package:tsundoku_flutter/views/server_connect_view.dart';
 
 const _book = {
   'id': 'gesture',
@@ -36,6 +41,18 @@ const _book = {
 class _NoopJobs extends JobsClientController {
   @override
   void connect() {}
+}
+
+class _OfflineConnections extends ServerConnectionsController {
+  @override
+  Future<void> resolveStartup({String? cliUrl, String? webOrigin}) async {}
+
+  void showSelection() {
+    state = const ServerConnectionsState(
+      isInitialized: true,
+      needsServerSelection: true,
+    );
+  }
 }
 
 class _ShellAdapter implements HttpClientAdapter {
@@ -123,6 +140,120 @@ Future<ProviderContainer> _pumpShell(
 }
 
 void main() {
+  testWidgets('F17c startup and server selection share the device locale', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final previous = AppClientLogHook.api;
+    addTearDown(() => AppClientLogHook.api = previous);
+    final connections = _OfflineConnections();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          serverConnectionsProvider.overrideWith(() => connections),
+          apiClientProvider.overrideWithValue(
+            TsundokuApi(Dio()..httpClientAdapter = _ShellAdapter()),
+          ),
+        ],
+        child: const TsundokuRoot(),
+      ),
+    );
+    await tester.pump();
+    final loading = tester.element(find.byType(CircularProgressIndicator));
+    expect(Localizations.localeOf(loading).languageCode, 'ru');
+    connections.showSelection();
+    await tester.pumpAndSettle();
+    final selection = tester.element(find.byType(ServerConnectView));
+    expect(Localizations.localeOf(selection).languageCode, 'ru');
+    expect(
+      MaterialLocalizations.of(selection).parseCompactDate('13.04.2026'),
+      DateTime(2026, 4, 13),
+    );
+  });
+
+  testWidgets('F01a a busy page modal consumes Back until it is removed', (
+    tester,
+  ) async {
+    final host = GlobalKey<PageModalHostState>();
+    var closeCount = 0;
+    Widget subject(bool busy) => MaterialApp(
+      home: PageModalHost(
+        key: host,
+        child: Stack(
+          children: [
+            TsundokuModal(
+              isOpen: true,
+              onClose: () => closeCount++,
+              child: const Text('Editor'),
+            ),
+            TsundokuOverlayModal(
+              isOpen: busy,
+              modal: TsundokuModal(
+                isOpen: busy,
+                closable: false,
+                onClose: () => closeCount++,
+                child: const Text('Saving'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpWidget(subject(true));
+    await tester.pumpAndSettle();
+    final context = tester.element(find.text('Saving'));
+    expect(ModalRoute.of(context)!.popDisposition, RoutePopDisposition.doNotPop);
+    expect(host.currentState!.handleBack(), isTrue);
+    expect(closeCount, 0);
+    await tester.pumpWidget(subject(false));
+    await tester.pumpAndSettle();
+    expect(host.currentState!.handleBack(), isTrue);
+    expect(closeCount, 1);
+  });
+
+  testWidgets('F01a nested detail overlays consume Back before the detail', (
+    tester,
+  ) async {
+    final container = await _pumpShell(tester);
+    final home = tester.widget<HomeView>(find.byType(HomeView));
+    home.onOpen(MediaItem.fromJson(_book));
+    await tester.pumpAndSettle();
+    final actions = tester
+        .widgetList<TsundokuPopoverMenu<String>>(
+          find.byType(TsundokuPopoverMenu<String>),
+        )
+        .singleWhere((menu) => menu.id == 'detail-actions-more-gesture');
+    actions.onSelect('lists');
+    await tester.pumpAndSettle();
+    tester.widget<ListPicker>(find.byType(ListPicker)).onCreateList!();
+    await tester.pumpAndSettle();
+    expect(find.byType(CreateListModal), findsOneWidget);
+
+    final answer = container.read(confirmDialogProvider.notifier).request(
+      const ConfirmRequest(key: 'overlay', title: 'Confirm?'),
+    );
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(container.read(confirmDialogProvider).current, isNull);
+    expect(await answer, isFalse);
+    expect(find.byType(CreateListModal), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(CreateListModal), findsNothing);
+    expect(find.byType(ListPicker), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ListPicker), findsNothing);
+    expect(find.byType(MediaDetailView), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeView), findsOneWidget);
+  });
+
   testWidgets('F01a system back leaves the underlying list picker open', (
     tester,
   ) async {

@@ -212,6 +212,7 @@ class _StatsViewState extends ConsumerState<StatsView>
 
                 final tabList = TsundokuSegmentedControl<_StatsTab>(
                   value: _activeTab,
+                  adaptive: true,
                   equalWidth: true,
                   expand: !isSm,
                   itemHeight: 36,
@@ -235,6 +236,7 @@ class _StatsViewState extends ConsumerState<StatsView>
 
                 final scopeRadios = TsundokuSegmentedControl<String>(
                   value: currentScope,
+                  adaptive: true,
                   showCheckmark: true,
                   equalWidth: true,
                   expand: !isSm,
@@ -256,8 +258,10 @@ class _StatsViewState extends ConsumerState<StatsView>
                 );
 
                 if (isSm) {
-                  return Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  return Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 12,
+                    runSpacing: 12,
                     children: [tabList, scopeRadios],
                   );
                 } else {

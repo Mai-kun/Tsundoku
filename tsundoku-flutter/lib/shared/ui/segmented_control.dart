@@ -24,6 +24,9 @@ class TsundokuSegmentedControl<T> extends StatefulWidget {
   final bool equalWidth;
   final bool animateSelection;
   final bool showCheckmark;
+
+  /// Stack equal-width options when their scaled labels no longer fit.
+  final bool adaptive;
   final double? itemHeight;
   final Color? backgroundColor;
   final Color? activeColor;
@@ -41,6 +44,7 @@ class TsundokuSegmentedControl<T> extends StatefulWidget {
     this.equalWidth = false,
     this.animateSelection = true,
     this.showCheckmark = false,
+    this.adaptive = false,
     this.itemHeight,
     this.backgroundColor,
     this.activeColor,
@@ -57,6 +61,11 @@ class TsundokuSegmentedControl<T> extends StatefulWidget {
 
 class _TsundokuSegmentedControlState<T>
     extends State<TsundokuSegmentedControl<T>> {
+  static const _optionPadding = 12.0;
+  static const _optionGap = 4.0;
+  static const _iconGap = 6.0;
+  double get _iconSize => widget.fontSize + 1;
+
   final GlobalKey _stackKey = GlobalKey();
   late List<GlobalKey> _itemKeys = List.generate(
     widget.options.length,
@@ -68,6 +77,37 @@ class _TsundokuSegmentedControlState<T>
 
   String _label(SegmentedOption<T> option, bool selected) =>
       widget.showCheckmark && selected ? '✓ ${option.label}' : option.label;
+
+  bool _needsColumn(BuildContext context, double width) {
+    final count = widget.options.length;
+    if (count == 0 || !width.isFinite) return false;
+    final inner = width - widget.padding.horizontal - 2; // 1px border per edge
+    final cell = (inner - _optionGap * (count - 1)) / count;
+    final labelWidth = cell - 2 * _optionPadding;
+    final style = DefaultTextStyle.of(context).style.copyWith(
+      fontSize: widget.fontSize,
+      fontWeight: MediaQuery.boldTextOf(context)
+          ? FontWeight.bold
+          : FontWeight.w600,
+    );
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    );
+    try {
+      // Reserve the selected style on both sides so a tap cannot change axes.
+      for (final option in widget.options) {
+        painter.text = TextSpan(text: _label(option, true), style: style);
+        painter.layout();
+        final iconWidth = option.icon == null ? 0 : _iconSize + _iconGap;
+        if (painter.width.ceil() + iconWidth > labelWidth) return true;
+      }
+      return false;
+    } finally {
+      painter.dispose();
+    }
+  }
 
   @override
   void initState() {
@@ -118,13 +158,23 @@ class _TsundokuSegmentedControlState<T>
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.adaptive) return _buildControl(context, vertical: false);
+    return LayoutBuilder(
+      builder: (context, constraints) => _buildControl(
+        context,
+        vertical: _needsColumn(context, constraints.maxWidth),
+      ),
+    );
+  }
+
+  Widget _buildControl(BuildContext context, {required bool vertical}) {
     final th = TsundokuTheme.of(context);
     final bg = widget.backgroundColor ?? th.bgCard;
     final actBg = widget.activeColor ?? th.accent;
     final actText = widget.activeTextColor ?? Colors.white;
     final inactText = widget.inactiveTextColor ?? th.textMuted;
-    final hasMeasuredPill =
-        widget.animateSelection && _pillLeft != null && _pillWidth != null;
+    final slide = widget.animateSelection && !vertical;
+    final hasMeasuredPill = slide && _pillLeft != null && _pillWidth != null;
 
     final children = <Widget>[];
     for (int i = 0; i < widget.options.length; i++) {
@@ -137,6 +187,16 @@ class _TsundokuSegmentedControlState<T>
           ? th.textPrimary
           : inactText;
 
+      final label = Text(
+        _label(opt, isSelected),
+        semanticsLabel: opt.label,
+        textAlign: vertical ? TextAlign.center : null,
+        style: TextStyle(
+          fontSize: widget.fontSize,
+          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+          color: fgColor,
+        ),
+      );
       Widget button = MouseRegion(
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hoveredIndex = i),
@@ -144,7 +204,7 @@ class _TsundokuSegmentedControlState<T>
           if (_hoveredIndex == i) setState(() => _hoveredIndex = null);
         },
         child: InkWell(
-          key: widget.animateSelection ? _itemKeys[i] : null,
+          key: slide ? _itemKeys[i] : null,
           onTap: () => widget.onChanged(opt.value),
           splashFactory: NoSplash.splashFactory,
           splashColor: Colors.transparent,
@@ -156,11 +216,14 @@ class _TsundokuSegmentedControlState<T>
                 ? const Duration(milliseconds: 160)
                 : Duration.zero,
             curve: Curves.easeOutCubic,
-            height: widget.itemHeight,
+            height: widget.adaptive ? null : widget.itemHeight,
+            constraints: widget.adaptive
+                ? BoxConstraints(minHeight: widget.itemHeight ?? 0)
+                : null,
             alignment: widget.itemHeight != null ? Alignment.center : null,
             padding: EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: widget.itemHeight != null ? 0 : 6,
+              horizontal: _optionPadding,
+              vertical: widget.adaptive || widget.itemHeight == null ? 6 : 0,
             ),
             decoration: BoxDecoration(
               color: !hasMeasuredPill && isSelected
@@ -184,18 +247,10 @@ class _TsundokuSegmentedControlState<T>
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (opt.icon != null) ...[
-                  Icon(opt.icon, size: widget.fontSize + 1, color: fgColor),
-                  const SizedBox(width: 6),
+                  Icon(opt.icon, size: _iconSize, color: fgColor),
+                  const SizedBox(width: _iconGap),
                 ],
-                Text(
-                  _label(opt, isSelected),
-                  semanticsLabel: opt.label,
-                  style: TextStyle(
-                    fontSize: widget.fontSize,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                    color: fgColor,
-                  ),
-                ),
+                vertical ? Flexible(child: label) : label,
               ],
             ),
           ),
@@ -208,25 +263,35 @@ class _TsundokuSegmentedControlState<T>
         selected: isSelected,
         child: button,
       );
-      if (widget.expand || widget.equalWidth) {
+      if (!vertical && (widget.expand || widget.equalWidth)) {
         button = Expanded(child: button);
       }
       children.add(button);
       if (i < widget.options.length - 1) {
-        children.add(const SizedBox(width: 4));
+        children.add(
+          vertical
+              ? const SizedBox(height: _optionGap)
+              : const SizedBox(width: _optionGap),
+        );
       }
     }
 
-    Widget row = Row(
-      mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
-      children: children,
-    );
-    if (!widget.expand && widget.equalWidth) {
-      row = IntrinsicWidth(child: row);
+    Widget options = vertical
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          )
+        : Row(
+            mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
+            children: children,
+          );
+    if (!vertical && !widget.expand && widget.equalWidth) {
+      options = IntrinsicWidth(child: options);
     }
 
     final content = Stack(
-      key: widget.animateSelection ? _stackKey : null,
+      key: slide ? _stackKey : null,
       children: [
         if (hasMeasuredPill)
           AnimatedPositioned(
@@ -252,7 +317,7 @@ class _TsundokuSegmentedControlState<T>
               ),
             ),
           ),
-        row,
+        options,
       ],
     );
 
@@ -263,7 +328,7 @@ class _TsundokuSegmentedControlState<T>
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0x14FFFFFF)), // white/8
       ),
-      child: widget.expand
+      child: widget.expand || vertical
           ? content
           : SingleChildScrollView(
               scrollDirection: Axis.horizontal,

@@ -109,6 +109,7 @@ class _HomeViewState extends ConsumerState<HomeView>
   Map<StatusFilter, int> _counts = const {};
   int _shown = 0;
   int _fits = 0;
+  int _unknownPace = 0;
   int _finishable = 0;
 
   @override
@@ -540,12 +541,13 @@ class _HomeViewState extends ConsumerState<HomeView>
             ),
           ),
         const SliverToBoxAdapter(child: SizedBox(height: 16)),
-        if (!_partial && _timeBudget != null && _fits > 0) ...[
+        if (!_partial && _timeBudget != null && _fits + _unknownPace > 0) ...[
           SliverToBoxAdapter(
             child: _TimeBudgetSummary(
               t: t,
               th: th,
               totalFitting: _fits,
+              unknownPace: _unknownPace,
               totalFinishable: _finishable,
               onReset: () => setState(() => _timeBudget = null),
             ),
@@ -610,6 +612,7 @@ class _HomeViewState extends ConsumerState<HomeView>
     };
     final typeKeys = <String, String>{};
     final finishes = <String>{};
+    final unknown = <MediaItem>[];
     int itemCount(MediaItem item, [int? matchingStatus]) {
       if (!countMembers || !item.isGroup) {
         return matchingStatus == null || item.status.value == matchingStatus
@@ -701,6 +704,11 @@ class _HomeViewState extends ConsumerState<HomeView>
           settings.mangaChapterMinutes,
           t: t,
         );
+        if (fit.unknownPace) {
+          unknown.add(item);
+          if (typeKey != null) typeKeys[item.id] = typeKey;
+          continue;
+        }
         if (!fit.fits) continue;
         if (fit.canFinishNow) finishes.add(item.id);
       }
@@ -718,7 +726,12 @@ class _HomeViewState extends ConsumerState<HomeView>
     _counts = {...counts, const StatusFilter.all(): total};
     _fits = _timeBudget == null ? 0 : ordered.length;
     _finishable = finishes.length;
+    _unknownPace = unknown.length;
     _randomPool = ordered;
+    // Keep unestimated novels accessible, after known fits in each section.
+    final results = unknown.isEmpty
+        ? ordered
+        : [...ordered, ...sortMediaItems(unknown, settings.sortPriorities)];
 
     List<MediaItem> clamp(List<MediaItem> items) =>
         limit != null && items.length > limit ? items.sublist(0, limit) : items;
@@ -784,7 +797,7 @@ class _HomeViewState extends ConsumerState<HomeView>
 
     if (group == groupByStatus) {
       final buckets = <MediaStatus, List<MediaItem>>{};
-      for (final item in ordered) {
+      for (final item in results) {
         final bucket = countMembers && status.status != null
             ? MediaStatus.fromValue(status.status!)
             : item.status;
@@ -803,7 +816,7 @@ class _HomeViewState extends ConsumerState<HomeView>
     } else if (group == groupByType) {
       final buckets = <String, List<MediaItem>>{};
       final labels = {for (final sub in promoted) sub.id: sub.label};
-      for (final item in ordered) {
+      for (final item in results) {
         buckets.putIfAbsent(typeKeys[item.id]!, () => []).add(item);
       }
       _sections = [
@@ -819,7 +832,7 @@ class _HomeViewState extends ConsumerState<HomeView>
       // cards intact and use the name only for older responses without IDs.
       final buckets = <(bool, String), List<MediaItem>>{};
       final ungrouped = <MediaItem>[];
-      for (final item in ordered) {
+      for (final item in results) {
         final id = item.franchiseId?.trim();
         final title = item.franchiseName?.trim();
         if (id != null && id.isNotEmpty) {
@@ -847,8 +860,8 @@ class _HomeViewState extends ConsumerState<HomeView>
       ];
     } else {
       _sections = [
-        if (ordered.isNotEmpty)
-          (key: null, heading: null, items: clamp(ordered)),
+        if (results.isNotEmpty)
+          (key: null, heading: null, items: clamp(results)),
       ];
     }
     _shown = _sections.fold(
@@ -1083,6 +1096,7 @@ class _TimeBudgetSummary extends StatelessWidget {
   final Translations t;
   final TsundokuTheme th;
   final int totalFitting;
+  final int unknownPace;
   final int totalFinishable;
   final VoidCallback onReset;
 
@@ -1090,6 +1104,7 @@ class _TimeBudgetSummary extends StatelessWidget {
     required this.t,
     required this.th,
     required this.totalFitting,
+    required this.unknownPace,
     required this.totalFinishable,
     required this.onReset,
   });
@@ -1128,10 +1143,15 @@ class _TimeBudgetSummary extends StatelessWidget {
             const SizedBox(width: 8), // gap-2
             Expanded(
               child: Text(
-                t.timeBudget.summary(
-                  fitting: totalFitting,
-                  finishable: totalFinishable,
-                ),
+                [
+                  if (totalFitting > 0)
+                    t.timeBudget.summary(
+                      fitting: totalFitting,
+                      finishable: totalFinishable,
+                    ),
+                  if (unknownPace > 0)
+                    t.gridFlow.unknownCount(count: unknownPace),
+                ].join('\n'),
                 style: TextStyle(
                   fontSize: 12, // text-xs
                   fontWeight: FontWeight.w500, // font-medium

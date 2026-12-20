@@ -4,6 +4,7 @@ library;
 import '../../../shared/i18n/index.dart';
 import '../../../shared/types/enums.dart';
 import '../../../shared/types/models.dart';
+import 'progress_rules.dart' show usesNovelChapters;
 
 /// `TimeBudgetMinutes = number | null`.
 typedef TimeBudgetMinutes = int?;
@@ -11,6 +12,9 @@ typedef TimeBudgetMinutes = int?;
 class TimeFitResult {
   /// Whether the title fits the selected time slot.
   final bool fits;
+
+  /// Visible for consideration, but excluded from the count of known fits.
+  final bool unknownPace;
 
   /// Whether the title can be finished in the selected time slot.
   final bool canFinishNow;
@@ -23,6 +27,7 @@ class TimeFitResult {
 
   const TimeFitResult({
     required this.fits,
+    this.unknownPace = false,
     required this.canFinishNow,
     required this.remainingMinutes,
     required this.sessionLabel,
@@ -32,13 +37,14 @@ class TimeFitResult {
   bool operator ==(Object other) =>
       other is TimeFitResult &&
       other.fits == fits &&
+      other.unknownPace == unknownPace &&
       other.canFinishNow == canFinishNow &&
       other.remainingMinutes == remainingMinutes &&
       other.sessionLabel == sessionLabel;
 
   @override
   int get hashCode =>
-      Object.hash(fits, canFinishNow, remainingMinutes, sessionLabel);
+      Object.hash(fits, unknownPace, canFinishNow, remainingMinutes, sessionLabel);
 
   @override
   String toString() =>
@@ -146,6 +152,15 @@ TimeFitResult evaluateTimeFit(
   }
 
   if (item.type == MediaType.book) {
+    if (usesNovelChapters(item)) {
+      return TimeFitResult(
+        fits: false,
+        unknownPace: true,
+        canFinishNow: false,
+        remainingMinutes: null,
+        sessionLabel: t.gridFlow.chapterPaceUnknown,
+      );
+    }
     final pageMin = bookPageMin > 0 ? bookPageMin : 1.5;
     final pagesInSlot = _max(1, (budgetMinutes / pageMin).round());
     final leftPages = (item.totalPages ?? 0) > 0

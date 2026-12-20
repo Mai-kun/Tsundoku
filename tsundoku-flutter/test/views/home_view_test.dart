@@ -220,6 +220,41 @@ void main() {
     expect(find.text('Без франшизы'), findsOneWidget);
   });
 
+  testWidgets('novels stay visible without being counted as time fits', (tester) async {
+    final dio = Dio()
+      ..httpClientAdapter = StubAdapter(
+        (options) => jsonBody(
+          options.path == '/api/media'
+              ? [
+                  {
+                    'id': 'novel',
+                    'title': 'Novel',
+                    'type': 'book',
+                    'format': 'web_novel',
+                    'status': 1,
+                    'totalPages': 1,
+                    'createdAt': '2026-01-01T00:00:00Z',
+                  },
+                ]
+              : [],
+        ),
+      );
+    container = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+    );
+    addTearDown(container.dispose);
+    await pumpHome(tester);
+    await tester.tap(find.byIcon(LucideIcons.clock3));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('15 м'));
+    await tester.pumpAndSettle();
+    final hint = tester.widget<MediaCard>(find.byType(MediaCard)).props.timeHint!;
+    expect(hint.canFinishNow, isFalse);
+    expect(hint.label, 'Время на главу неизвестно');
+    expect(find.text('Без оценки времени на главу — 1'), findsOneWidget);
+    expect(find.textContaining('Подходит тайтлов'), findsNothing);
+  });
+
   testWidgets('поиск фильтрует секции (чипы + TotalBadge)', (tester) async {
     await pumpHome(tester);
     // Ввод поиска: «манга» оставляет только плановую мангу.

@@ -98,8 +98,11 @@ Widget _buildSubject({
   VoidCallback? onMediaChanged,
   _FakeTriageAdapter? adapter,
 }) {
-  final dio = Dio();
-  dio.httpClientAdapter = adapter ?? _FakeTriageAdapter();
+  // The 500-row response exceeds Dio's background decoding threshold.
+  // Keep the entire request sequence on the widget test's fake clock.
+  final dio = Dio()
+    ..transformer = SyncTransformer()
+    ..httpClientAdapter = adapter ?? _FakeTriageAdapter();
   final api = TsundokuApi(dio);
 
   return ProviderScope(
@@ -135,6 +138,7 @@ void main() {
     final adapter = _FakeTriageAdapter();
     await tester.pumpWidget(_buildSubject(adapter: adapter));
     await tester.pumpAndSettle();
+    expect(adapter.requests.map((r) => r.queryParameters['offset']), [0, 500]);
     expect(find.text('Отличная работа!'), findsNothing);
     expect(find.text('Найдено висяков: 0'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('retry-backlog')));

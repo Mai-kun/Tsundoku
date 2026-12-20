@@ -40,7 +40,9 @@ class _FakePlatformService implements PlatformService {
   }
 
   @override
-  Future<({String name, Uint8List bytes})?> pickFile() async {
+  Future<({String name, Uint8List bytes})?> pickFile({
+    List<String>? allowedExtensions,
+  }) async {
     pickCalls++;
     await pickGate?.future;
     return pickedFileToReturn;

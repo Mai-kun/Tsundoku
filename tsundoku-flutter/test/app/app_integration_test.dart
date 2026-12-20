@@ -359,7 +359,9 @@ class _FakeClosePlatformService implements PlatformService {
   }) async {}
 
   @override
-  Future<({String name, Uint8List bytes})?> pickFile() async => null;
+  Future<({String name, Uint8List bytes})?> pickFile({
+    List<String>? allowedExtensions,
+  }) async => null;
 
   @override
   Future<void> openExternalUrl(String url) async {}

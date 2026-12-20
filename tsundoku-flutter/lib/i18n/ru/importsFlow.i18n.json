@@ -1,4 +1,5 @@
 {
+  "steamFile": "Выберите JSON из Steam GetOwnedGames. В массиве response.games или games укажите для каждой игры appid и name. Время в минутах можно передать в playtime_forever. Для подготовленного CSV выберите «Свой файл» и добавьте столбцы title и type со значением game в type.",
   "fileFormat": "Выберите формат файла",
   "emptyFile": "Названия не найдены. Проверьте формат выгрузки и выберите другой файл.",
   "summary": "В файле {total: int} · Принято {accepted: int} · Отклонено {rejected: int}",

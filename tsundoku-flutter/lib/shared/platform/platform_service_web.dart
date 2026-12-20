@@ -73,12 +73,21 @@ class WebPlatformService implements PlatformService {
   }
 
   @override
-  Future<({String name, Uint8List bytes})?> pickFile() {
+  Future<({String name, Uint8List bytes})?> pickFile({
+    List<String>? allowedExtensions,
+  }) {
     // Read the selected file as an array buffer on change.
     final completer = Completer<({String name, Uint8List bytes})?>();
     final input = web.document.createElement('input') as web.HTMLInputElement;
     input.type = 'file';
+    if (allowedExtensions != null) {
+      input.accept = allowedExtensions.map((ext) => '.$ext').join(',');
+    }
     input.style.display = 'none';
+    input.addEventListener('cancel', ((web.Event event) {
+      if (!completer.isCompleted) completer.complete(null);
+      input.remove();
+    }).toJS);
     input.onChange.listen((_) async {
       final file = input.files?.item(0);
       if (file == null) {

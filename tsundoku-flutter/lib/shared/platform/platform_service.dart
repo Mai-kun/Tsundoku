@@ -52,7 +52,9 @@ abstract interface class PlatformService {
   });
 
   /// Returns a selected file, or null if canceled or unsupported.
-  Future<({String name, Uint8List bytes})?> pickFile();
+  Future<({String name, Uint8List bytes})?> pickFile({
+    List<String>? allowedExtensions,
+  });
 
   /// Opens an external source page using the platform browser.
   Future<void> openExternalUrl(String url);

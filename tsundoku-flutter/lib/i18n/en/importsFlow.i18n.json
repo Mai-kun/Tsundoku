@@ -1,4 +1,5 @@
 {
+  "steamFile": "Choose a Steam GetOwnedGames JSON file. The response.games or games array should contain appid and name for each game. playtime_forever is optional and uses minutes. For a prepared CSV, choose Custom file and include title and type columns with game as the type.",
   "fileFormat": "Choose the file format",
   "emptyFile": "No titles found. Check the export format and choose another file.",
   "summary": "File records {total: int} · Accepted {accepted: int} · Rejected {rejected: int}",

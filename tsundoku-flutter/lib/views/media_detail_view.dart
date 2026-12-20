@@ -2639,7 +2639,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
   /// Refetch once per terminal transition. A late server event may resolve
   /// an unknown outcome, even after the job left the visible list.
   void _observeJobs(JobsState? previous, JobsState next) {
-    if (!isCurrentServerData || _refreshInFlight) return;
+    if (!isCurrentServerData) return;
+    _settledJobs.removeWhere(
+      (id, _) => !next.jobs.any((job) => job.jobId == id),
+    );
+    if (_refreshInFlight) return;
     final mediaId = widget.mediaId;
     final manual = _manualRefresh;
     final jobs = next.jobs.where((job) => job.mediaId == mediaId);
@@ -3224,6 +3228,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
   bool get _isSyncing {
     final job = _currentJob;
     if (job != null) return isActiveJob(job);
+    // Keep an unconfirmed id for a late event, but allow a new request
+    // even if the last detail response still carried an old syncing flag.
     return _manualRefresh == null && _media?.syncStatus == SyncStatus.syncing;
   }
 

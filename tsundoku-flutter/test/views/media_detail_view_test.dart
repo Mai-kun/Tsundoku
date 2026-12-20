@@ -1639,6 +1639,51 @@ void main() {
     });
   }
 
+  testWidgets('a retry after observation loss supersedes the old job', (
+    tester,
+  ) async {
+    var posts = 0;
+    final container = await pumpView(
+      tester,
+      handler: (request) {
+        switch (request.uri.path) {
+          case '/api/media/m1':
+            return jsonBody(mediaPayload({'syncStatus': posts == 1 ? 1 : 0}));
+          case '/api/media/m1/refresh':
+            final body = queued();
+            body.headers['x-job-id'] = ['job-${++posts}'];
+            return body;
+          case '/api/jobs':
+            return jsonBody([event('job-$posts', 'Running')]);
+          default:
+            return jsonBody([]);
+        }
+      },
+    );
+    final jobs = container.read(jobsClientProvider.notifier);
+    DetailSidebar sidebar() =>
+        tester.widget<DetailSidebar>(find.byType(DetailSidebar));
+    unawaited(sidebar().onRefreshMetadata());
+    await tester.pump();
+    jobs.applyJson(jsonEncode(event('job-1', 'Unknown')));
+    await tester.pump();
+    expect(sidebar().refreshBusy, isFalse);
+    unawaited(sidebar().onRefreshMetadata());
+    await tester.pump();
+    expect(posts, 2);
+    jobs.applyJson(jsonEncode(event('job-1', 'Completed')));
+    await tester.pump();
+    Iterable<ToastItem> successes() => container
+        .read(toastStoreProvider)
+        .where((toast) => toast.type == ToastType.success);
+    expect(successes(), isEmpty);
+    jobs.applyJson(jsonEncode(event('job-2', 'Completed')));
+    await tester.pump();
+    expect(successes(), hasLength(1));
+    jobs.disconnect();
+    await flushTimers(tester);
+  });
+
   for (final legacy in [true, false]) {
     testWidgets('no success without job id or fresh card (legacy $legacy)', (
       tester,

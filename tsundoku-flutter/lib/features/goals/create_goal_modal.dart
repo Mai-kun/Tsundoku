@@ -1,6 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/features/goals/CreateGoalModal.svelte`.
-///
-/// Create a goal from a preset or enter your own target, category, and description.
+/// Create a goal from a preset or edit an existing definition.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,17 +6,21 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/api/api.dart';
+import '../../shared/api/server_session.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/dtos.dart';
 import '../../shared/ui/modal.dart';
 import '../../shared/ui/popover_menu.dart';
 import '../../shared/ui/text_field.dart';
+import 'goal_api.dart';
+import 'goal_conditions.dart';
 import 'goal_year.dart';
 
 class CreateGoalModal extends ConsumerStatefulWidget {
   final bool isOpen;
   final int year;
+  final GoalDto? initialGoal;
   final VoidCallback onClose;
   final ValueChanged<GoalDto> onCreated;
 
@@ -26,6 +28,7 @@ class CreateGoalModal extends ConsumerStatefulWidget {
     super.key,
     required this.isOpen,
     required this.year,
+    this.initialGoal,
     required this.onClose,
     required this.onCreated,
   });
@@ -34,42 +37,51 @@ class CreateGoalModal extends ConsumerStatefulWidget {
   ConsumerState<CreateGoalModal> createState() => _CreateGoalModalState();
 }
 
-class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
+class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
+    with ServerDataState<CreateGoalModal> {
   String _tab = 'templates'; // 'templates' | 'custom'
   bool _busy = false;
   String _error = '';
 
-  late final TextEditingController _titleController;
-  late final TextEditingController _descriptionController;
-  late final TextEditingController _iconController;
-  late final TextEditingController _yearController;
-  late final TextEditingController _targetController;
-  String _category = 'all';
+  final _titleController = TextEditingController();
+  final _descriptionController = TextEditingController();
+  final _iconController = TextEditingController();
+  final _yearController = TextEditingController();
+  final _targetController = TextEditingController();
+  final _fromController = TextEditingController();
+  final _toController = TextEditingController();
+  late GoalConditions _conditions;
+  late String _category;
 
   @override
   void initState() {
     super.initState();
-    _titleController = TextEditingController();
-    _descriptionController = TextEditingController();
-    _iconController = TextEditingController(text: '🎯');
-    _yearController = TextEditingController(text: widget.year.toString());
-    _targetController = TextEditingController(text: '10');
+    _reset();
   }
 
   @override
   void didUpdateWidget(covariant CreateGoalModal oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!oldWidget.isOpen && widget.isOpen) {
-      _tab = 'templates';
-      _busy = false;
-      _error = '';
-      _titleController.text = '';
-      _descriptionController.text = '';
-      _iconController.text = '🎯';
-      _yearController.text = widget.year.toString();
-      _targetController.text = '10';
-      _category = 'all';
+    if (widget.isOpen &&
+        (!oldWidget.isOpen || oldWidget.initialGoal?.id != widget.initialGoal?.id)) {
+      _reset();
     }
+  }
+
+  void _reset() {
+    final goal = widget.initialGoal;
+    _tab = goal == null ? 'templates' : 'custom';
+    _busy = false;
+    _error = '';
+    _titleController.text = goal?.title ?? '';
+    _descriptionController.text = goal?.description ?? '';
+    _iconController.text = goal?.icon ?? '🎯';
+    _yearController.text = (goal?.year ?? widget.year).toString();
+    _targetController.text = (goal?.targetCount ?? 10).toString();
+    _category = goal?.category ?? 'all';
+    _conditions = GoalConditions(goal?.smartQueryJson);
+    _fromController.text = _conditions.from;
+    _toController.text = _conditions.to;
   }
 
   @override
@@ -79,26 +91,38 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
     _iconController.dispose();
     _yearController.dispose();
     _targetController.dispose();
+    _fromController.dispose();
+    _toController.dispose();
     super.dispose();
   }
 
   Future<void> _submit(CreateGoalPayload payload) async {
-    if (_busy) return;
+    if (_busy || !isCurrentServerData) return;
+    final id = widget.initialGoal?.id;
     setState(() {
       _busy = true;
       _error = '';
     });
 
     try {
-      final goal = await ref.read(apiClientProvider).createGoal(payload);
-      if (!mounted) return;
+      final api = ref.read(apiClientProvider);
+      final goal = id == null
+          ? await api.createGoal(payload)
+          : await api.updateGoal(id, payload);
+      if (!isCurrentServerData) return;
       widget.onCreated(goal);
       widget.onClose();
-    } catch (_) {
-      if (!mounted) return;
+    } catch (error) {
+      if (!isCurrentServerData) return;
       final t = ref.read(tProvider);
       setState(() {
-        _error = t.goals.modal.createFailed;
+        _error = id == null
+            ? t.goals.modal.createFailed
+            : switch (error) {
+                ApiError(status: 405 || 501) => t.goalsFlow.unsupported,
+                ApiError(status: 404) => t.goalsFlow.missing,
+                _ => t.goalsFlow.failed,
+              };
         _busy = false;
       });
     }
@@ -122,6 +146,17 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
       return;
     }
 
+    final String? query;
+    try {
+      query = _conditions.encode(
+        _fromController.text.trim(),
+        _toController.text.trim(),
+      );
+    } on FormatException {
+      setState(() => _error = messages.range);
+      return;
+    }
+
     _submit(
       CreateGoalPayload(
         title: title,
@@ -130,7 +165,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
         year: year,
         targetCount: targetCount,
         category: _category,
-        smartQueryJson: null,
+        smartQueryJson: query,
       ),
     );
   }
@@ -142,6 +177,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
     final t = ref.watch(tProvider);
     final tokens = Theme.of(context).extension<TsundokuTheme>()!;
 
+    final editing = widget.initialGoal != null;
     final goalYear = parseGoalYear(_yearController.text);
 
     final categoryOptions = [
@@ -189,6 +225,45 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
       ),
     ];
 
+    final labelStyle = TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.w500,
+      color: tokens.textMuted,
+    );
+    Widget field(String label, Widget input) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(label, style: labelStyle),
+        const SizedBox(height: 6),
+        Semantics(label: label, child: input),
+      ],
+    );
+    Widget pair(Widget first, Widget second) => LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < MediaQuery.textScalerOf(context).scale(300)) {
+          return Column(
+            children: [first, const SizedBox(height: 12), second],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: first),
+            const SizedBox(width: 12),
+            Expanded(child: second),
+          ],
+        );
+      },
+    );
+    Widget number(String label, TextEditingController controller) => field(
+      label,
+      TsundokuTextField(
+        controller: controller,
+        enabled: !_busy,
+        keyboardType: TextInputType.number,
+      ),
+    );
+
     return TsundokuModal(
       isOpen: widget.isOpen,
       onClose: widget.onClose,
@@ -221,103 +296,57 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
                   ),
                 ),
                 const SizedBox(width: 10), // gap-2.5
-                Text(
-                  t.goals.modal.createTitle,
-                  style: TextStyle(
-                    fontSize: 16, // text-base
-                    fontWeight: FontWeight.w600,
-                    color: tokens.textPrimary,
+                Expanded(
+                  child: Text(
+                    editing ? t.goalsFlow.edit : t.goals.modal.createTitle,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: tokens.textPrimary,
+                    ),
                   ),
+                ),
+                IconButton(
+                  tooltip: t.common.cancel,
+                  onPressed: _busy ? null : widget.onClose,
+                  icon: const Icon(LucideIcons.x, size: 18),
                 ),
               ],
             ),
             const SizedBox(height: 16),
-
-            // Tab switcher
-            Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    onTap: () => setState(() => _tab = 'templates'),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      decoration: BoxDecoration(
-                        color: _tab == 'templates'
-                            ? tokens.accent.withAlpha(38)
-                            : tokens.bgCard.withAlpha(153),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: _tab == 'templates'
-                              ? const Color(0xFF818CF8).withAlpha(102)
-                              : Colors.white.withAlpha(26),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            LucideIcons.sparkles,
-                            size: 14,
-                            color: _tab == 'templates'
-                                ? const Color(0xFFA5B4FC)
+            if (!editing) ...[
+              Row(
+                children: [
+                  for (final (tab, label) in [
+                    ('templates', t.goals.modal.templatesTab),
+                    ('custom', t.goals.modal.customTab),
+                  ])
+                    Expanded(
+                      child: Semantics(
+                        selected: _tab == tab,
+                        child: TextButton(
+                          onPressed: _busy
+                              ? null
+                              : () => setState(() {
+                                  _tab = tab;
+                                  _error = '';
+                                }),
+                          style: TextButton.styleFrom(
+                            backgroundColor: _tab == tab
+                                ? tokens.accent.withAlpha(38)
+                                : tokens.bgCard,
+                            foregroundColor: _tab == tab
+                                ? tokens.textPrimary
                                 : tokens.textMuted,
                           ),
-                          const SizedBox(width: 6),
-                          Text(
-                            t.goals.modal.templatesTab,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: _tab == 'templates'
-                                  ? FontWeight.w600
-                                  : FontWeight.w500,
-                              color: _tab == 'templates'
-                                  ? const Color(0xFFA5B4FC)
-                                  : tokens.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: InkWell(
-                    onTap: () => setState(() => _tab = 'custom'),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: _tab == 'custom'
-                            ? tokens.accent.withAlpha(38)
-                            : tokens.bgCard.withAlpha(153),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: _tab == 'custom'
-                              ? const Color(0xFF818CF8).withAlpha(102)
-                              : Colors.white.withAlpha(26),
-                        ),
-                      ),
-                      child: Text(
-                        t.goals.modal.customTab,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: _tab == 'custom'
-                              ? FontWeight.w600
-                              : FontWeight.w500,
-                          color: _tab == 'custom'
-                              ? const Color(0xFFA5B4FC)
-                              : tokens.textMuted,
+                          child: Text(label, textAlign: TextAlign.center),
                         ),
                       ),
                     ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
+                ],
+              ),
+              const SizedBox(height: 16),
+            ],
 
             // Tab Content
             AnimatedSwitcher(
@@ -382,7 +411,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
                                     ),
                                   ),
                                   Text(
-                                    _yearController.text.trim(),
+                                    goalYear?.toString() ?? '—',
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: tokens.textMuted,
@@ -403,139 +432,66 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
                       // Custom tab fields
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // Title field
-                        Text(
+                        field(
                           t.goals.modal.titleField,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: tokens.textMuted,
+                          TsundokuTextField(
+                            controller: _titleController,
+                            enabled: !_busy,
+                            onChanged: (_) => setState(() {}),
+                            maxLength: 120,
                           ),
                         ),
-                        const SizedBox(height: 6),
-                        TsundokuTextField(
-                          controller: _titleController,
-                          onChanged: (_) => setState(() {}),
-                          maxLength: 120,
-                          placeholder: '🎯',
+                        const SizedBox(height: 12),
+                        pair(
+                          number(t.goals.modal.yearField, _yearController),
+                          number(t.goals.modal.targetField, _targetController),
                         ),
                         const SizedBox(height: 12),
-
-                        // Year & Target Count
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    t.goals.modal.yearField,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                      color: tokens.textMuted,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  TsundokuTextField(
-                                    controller: _yearController,
-                                    keyboardType: TextInputType.number,
-                                  ),
-                                ],
-                              ),
+                        pair(
+                          field(
+                            t.goals.modal.categoryField,
+                            TsundokuSelect<String>(
+                              id: 'goal-category',
+                              height: 36,
+                              options: categoryOptions,
+                              value: _category,
+                              disabled: _busy,
+                              onChange: (value) =>
+                                  setState(() => _category = value),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    t.goals.modal.targetField,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                      color: tokens.textMuted,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  TsundokuTextField(
-                                    controller: _targetController,
-                                    onChanged: (_) => setState(() {}),
-                                    keyboardType: TextInputType.number,
-                                  ),
-                                ],
-                              ),
+                          ),
+                          field(
+                            t.goals.modal.iconField,
+                            TsundokuTextField(
+                              controller: _iconController,
+                              enabled: !_busy,
+                              maxLength: 8,
                             ),
-                          ],
+                          ),
                         ),
                         const SizedBox(height: 12),
-
-                        // Category & Icon
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    t.goals.modal.categoryField,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                      color: tokens.textMuted,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  TsundokuSelect<String>(
-                                    id: 'goal-category',
-                                    height: 36,
-                                    options: categoryOptions,
-                                    value: _category,
-                                    onChange: (next) =>
-                                        setState(() => _category = next),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    t.goals.modal.iconField,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                      color: tokens.textMuted,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  TsundokuTextField(
-                                    controller: _iconController,
-                                    maxLength: 8,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-
-                        // Description
-                        Text(
+                        field(
                           t.goals.modal.descriptionField,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: tokens.textMuted,
+                          TsundokuTextField(
+                            controller: _descriptionController,
+                            enabled: !_busy,
+                            maxLength: 300,
                           ),
                         ),
-                        const SizedBox(height: 6),
-                        TsundokuTextField(
-                          controller: _descriptionController,
-                          maxLength: 300,
-                        ),
+                        if (_conditions.editable) ...[
+                          const SizedBox(height: 12),
+                          pair(
+                            number(t.goalsFlow.from, _fromController),
+                            number(t.goalsFlow.to, _toController),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(t.goalsFlow.conditions, style: labelStyle),
+                        ],
+                        if (_conditions.hasOtherConditions ||
+                            !_conditions.editable) ...[
+                          const SizedBox(height: 6),
+                          Text(t.goalsFlow.extra, style: labelStyle),
+                        ],
                       ],
                     ),
             ),
@@ -615,7 +571,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
                             ),
                           ),
                           child: Text(
-                            t.goals.modal.create,
+                            editing ? t.common.save : t.goals.modal.create,
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,

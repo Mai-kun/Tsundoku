@@ -490,6 +490,38 @@ void main() {
     });
   });
 
+  testWidgets('restores a removed slot without losing other draft edits', (
+    tester,
+  ) async {
+    final adapter = _LibraryAdapter([]);
+    await _open(tester, adapter, (context) async {
+      await showEditFranchiseDialog(context, _details(3));
+    });
+    await tester.enterText(find.byType(TsundokuTextField), 'Renamed');
+    await tester.tap(find.byTooltip('Remove from group').at(1));
+    await tester.pumpAndSettle();
+    expect(find.text('Removed from group'), findsOneWidget);
+    final list = tester.widget<ReorderableListView>(
+      find.byType(ReorderableListView),
+    );
+    list.onReorderItem!(2, 0);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Remove from group').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Ungroup'), findsOneWidget);
+    await tester.tap(find.text('Restore').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Ungroup'), findsNothing);
+    expect(adapter.requests, isEmpty);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(adapter.requests.single.data, {
+      'customTitle': 'Renamed',
+      'memberIds': ['3', '2'],
+      'removeMemberIds': ['1'],
+    });
+  });
+
   testWidgets('offers explicit ungroup after removing down to one member', (
     tester,
   ) async {

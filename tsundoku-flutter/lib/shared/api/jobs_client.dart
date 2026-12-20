@@ -400,6 +400,19 @@ class JobsClientController extends Notifier<JobsState> {
     }
   }
 
+  /// Track a POST acknowledgement before polling. A quick job can already be
+  /// terminal in the first snapshot, or have a newer event on the stream.
+  void observeQueuedJob(JobProgress job) {
+    if (!isActiveJob(job)) return;
+    final known = state.jobs.where((item) => item.jobId == job.jobId).firstOrNull;
+    if (known == null) {
+      _applyJob(job, fromEvent: true);
+    } else if (!isActiveJob(known)) {
+      return;
+    }
+    if (_pollWhileActiveTimer == null) startActivePolling();
+  }
+
   /// Polls `/api/jobs` and `/api/media/pending-matches` every 2s while active
   /// jobs are running on the server, plus one final check 1s after they finish.
   void startActivePolling() {
@@ -540,27 +553,22 @@ class JobsClientController extends Notifier<JobsState> {
 
     ref.invalidate(uncheckedFranchiseRelationsProvider);
     if (result.jobId case final jobId?) {
-      if (!state.jobs.any((job) => job.jobId == jobId)) {
-        final t = ref.read(tProvider);
-        applyJson(
-          jsonEncode(
-            JobProgress(
-              jobId: jobId,
-              mediaId: null,
-              title: t.backgroundJobs.franchiseRelationsJob,
-              progressPercent: 0,
-              currentStep: t.activity.queued,
-              status: JobStatus.queued,
-              startedAt: DateTime.now().toUtc().toIso8601String(),
-              errorMessage: null,
-              kind: franchiseRelationsJobKind,
-              completedItems: 0,
-              totalItems: result.uncheckedCount,
-            ).toJson(),
-          ),
-        );
-      }
-      startActivePolling();
+      final t = ref.read(tProvider);
+      observeQueuedJob(
+        JobProgress(
+          jobId: jobId,
+          mediaId: null,
+          title: t.backgroundJobs.franchiseRelationsJob,
+          progressPercent: 0,
+          currentStep: t.activity.queued,
+          status: JobStatus.queued,
+          startedAt: DateTime.now().toUtc().toIso8601String(),
+          errorMessage: null,
+          kind: franchiseRelationsJobKind,
+          completedItems: 0,
+          totalItems: result.uncheckedCount,
+        ),
+      );
     }
     return result;
   }

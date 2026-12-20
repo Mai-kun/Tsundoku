@@ -34,12 +34,13 @@ import '../../shared/ui/tsundoku_image.dart';
 import '../../shared/utils/url_media_parser.dart';
 import '../media-detail/external_detail_modal.dart';
 
-final _franchiseTargetTitleProvider = FutureProvider.autoDispose
-    .family<String?, (String, int)>((ref, target) async {
+final _franchiseTargetProvider = FutureProvider.autoDispose
+    .family<FranchiseDetails?, (String, int)>((ref, target) async {
       final api = ref.watch(apiClientProvider);
       ref.watch(franchiseRevisionProvider);
       try {
-        return (await api.getFranchiseDetails(target.$1)).summary.title;
+        final details = await api.getFranchiseDetails(target.$1);
+        return details.summary.franchiseId == target.$1 ? details : null;
       } catch (_) {
         return null;
       }
@@ -990,28 +991,35 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (targetId == null)
-                Text(t.backgroundJobs.proposedFranchise, style: headingStyle)
-              else
+              if (targetId == null) ...[
+                Text(t.backgroundJobs.proposedFranchise, style: headingStyle),
+                const SizedBox(height: 4),
+                for (final title in suggestion.memberTitles)
+                  Text(title, style: TextStyle(color: th.textPrimary)),
+              ] else
                 Consumer(
                   builder: (context, ref, _) {
                     final revision = ref.watch(serverDataRevisionProvider);
-                    final title = ref
-                        .watch(
-                          _franchiseTargetTitleProvider((targetId, revision)),
-                        )
-                        .value;
-                    return Text(
-                      title == null || title.isEmpty
-                          ? t.backgroundJobs.existingFranchise
-                          : t.backgroundJobs.franchiseTarget(title: title),
-                      style: headingStyle,
+                    final target = ref.watch(
+                      _franchiseTargetProvider((targetId, revision)),
+                    );
+                    final details = target.isLoading ? null : target.value;
+                    final title = details?.summary.title;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title == null || title.isEmpty
+                              ? t.backgroundJobs.existingFranchise
+                              : t.backgroundJobs.franchiseTarget(title: title),
+                          style: headingStyle,
+                        ),
+                        const SizedBox(height: 4),
+                        ..._proposalMembers(t, th, suggestion, details),
+                      ],
                     );
                   },
                 ),
-              const SizedBox(height: 4),
-              for (final title in suggestion.memberTitles)
-                Text(title, style: TextStyle(color: th.textPrimary)),
               const SizedBox(height: 4),
               Text(
                 '${suggestion.evidenceSummary} · ${t.backgroundJobs.matchScore(score: suggestion.matchConfidence)}',
@@ -1056,6 +1064,42 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
         );
       },
     );
+  }
+
+  List<Widget> _proposalMembers(
+    Translations t,
+    TsundokuTheme th,
+    FranchiseSuggestion suggestion,
+    FranchiseDetails? details,
+  ) {
+    final ids = suggestion.memberItemIds;
+    final titles = suggestion.memberTitles;
+    final current = details?.members ?? const <MediaItem>[];
+    final count = details?.summary.memberCount ?? 0;
+    final existing = current.map((item) => item.id).toSet();
+    final style = TextStyle(color: th.textPrimary);
+    if (existing.isEmpty ||
+        existing.length != current.length ||
+        (count > 0 && count != current.length) ||
+        ids.length != titles.length ||
+        ids.toSet().length != ids.length ||
+        ids.every(existing.contains)) {
+      return [for (final title in titles) Text(title, style: style)];
+    }
+    return [
+      Text(t.jobsFlow.additions, style: TextStyle(color: th.textSecondary)),
+      for (var i = 0; i < ids.length; i++)
+        if (!existing.contains(ids[i])) Text(titles[i], style: style),
+      ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        expandedAlignment: AlignmentDirectional.centerStart,
+        title: Text(t.jobsFlow.existing),
+        children: [
+          for (final member in current) Text(member.title, style: style),
+        ],
+      ),
+    ];
   }
 
   Future<void> _submitFranchiseSuggestion(

@@ -382,6 +382,67 @@ void main() {
   });
 
   group('widget: review master-detail', () {
+    testWidgets('compares proposed member IDs and falls back on lost details', (
+      tester,
+    ) async {
+      var available = true;
+      handler = (options) {
+        switch (options.path) {
+          case '/api/media/pending-matches':
+            return jsonBody([]);
+          case '/api/franchises/suggestions':
+            return jsonBody({
+              'suggestions': [
+                {
+                  'id': 'suggestion',
+                  'targetFranchiseId': 'group',
+                  'memberItemIds': ['new', 'old'],
+                  'memberTitles': ['Same title', 'Previous title'],
+                  'matchConfidence': 100,
+                  'evidenceSummary': 'Series record',
+                },
+              ],
+            });
+          case '/api/franchises/group/details':
+            if (!available) return jsonBody(null, 404);
+            return jsonBody({
+              'summary': {'franchiseId': 'group', 'title': 'Saga'},
+              'progress': <String, Object?>{},
+              'members': [
+                {
+                  'id': 'old',
+                  'title': 'Same title',
+                  'type': 'book',
+                  'status': 0,
+                  'createdAt': '2026-01-01T00:00:00Z',
+                },
+              ],
+            });
+          default:
+            return jsonBody(null, 404);
+        }
+      };
+      setupApi();
+      final jobs = container.read(jobsClientProvider.notifier);
+      await tester.runAsync(jobs.refreshPendingMatches);
+      jobs.setModalTab(JobsModalTab.review);
+      await pumpModal(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('Добавятся'), findsOneWidget);
+      expect(find.text('Same title'), findsOneWidget);
+      expect(find.text('Previous title'), findsNothing);
+      await tester.tap(find.text('Уже в группе'));
+      await tester.pumpAndSettle();
+      expect(find.text('Same title'), findsNWidgets(2));
+      available = false;
+      container.read(franchiseRevisionProvider.notifier).changed();
+      await tester.pumpAndSettle();
+      expect(find.text('Добавятся'), findsNothing);
+      expect(find.text('Уже в группе'), findsNothing);
+      expect(find.text('Same title'), findsOneWidget);
+      expect(find.text('Previous title'), findsOneWidget);
+    });
+
     testWidgets(
       'extends an existing group with one title and dismisses a new group',
       (tester) async {

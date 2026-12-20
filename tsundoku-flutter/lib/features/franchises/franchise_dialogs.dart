@@ -534,12 +534,19 @@ class _EditFranchiseDialogState extends ConsumerState<_EditFranchiseDialog> {
       .map((item) => item.id)
       .toList();
   late final _members = widget.details.members.toList();
+  final _removed = <String>{};
   String? _error;
   bool _saving = false;
 
-  List<String> get _memberIds => _members.map((item) => item.id).toList();
-  bool get _tooFew =>
-      _members.length < 2 && _members.length < _originalIds.length;
+  List<String> get _memberIds => [
+    for (final item in _members)
+      if (!_removed.contains(item.id)) item.id,
+  ];
+  bool get _tooFew {
+    final count = _members.length - _removed.length;
+    return count < 2 && count < _originalIds.length;
+  }
+
   bool get _changed =>
       _title.text.trim() != _originalTitle ||
       !listEquals(_originalIds, _memberIds);
@@ -557,12 +564,28 @@ class _EditFranchiseDialogState extends ConsumerState<_EditFranchiseDialog> {
       builder: (_) => _MemberPicker(
         api: _api,
         category: widget.details.summary.mediaType,
-        excluded: _memberIds.toSet(),
+        excluded: _members.map((item) => item.id).toSet(),
       ),
     );
     if (mounted && selected != null) {
       setState(() => _members.addAll(selected));
     }
+  }
+
+  // Keep the removed rows in their slots when other members move past them.
+  void _reorder(int from, int to) {
+    if (_saving || _removed.contains(_members[from].id)) return;
+    setState(() {
+      final moving = _members[from];
+      final step = to > from ? 1 : -1;
+      var slot = from;
+      for (var i = from + step; i != to + step; i += step) {
+        if (_removed.contains(_members[i].id)) continue;
+        _members[slot] = _members[i];
+        slot = i;
+      }
+      _members[slot] = moving;
+    });
   }
 
   Future<void> _persist({bool ungroup = false}) async {
@@ -656,11 +679,26 @@ class _EditFranchiseDialogState extends ConsumerState<_EditFranchiseDialog> {
             child: ReorderableListView.builder(
               itemCount: _members.length,
               buildDefaultDragHandles: false,
-              onReorderItem: (from, to) => setState(() {
-                _members.insert(to, _members.removeAt(from));
-              }),
+              onReorderItem: _reorder,
               itemBuilder: (context, index) {
                 final item = _members[index];
+                if (_removed.contains(item.id)) {
+                  return ListTile(
+                    key: ValueKey(item.id),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      item.title,
+                      style: TextStyle(color: theme.textMuted),
+                    ),
+                    subtitle: Text(t.jobsFlow.removed),
+                    trailing: TextButton(
+                      onPressed: _saving
+                          ? null
+                          : () => setState(() => _removed.remove(item.id)),
+                      child: Text(t.jobsFlow.restore),
+                    ),
+                  );
+                }
                 return DecoratedBox(
                   key: ValueKey(item.id),
                   decoration: BoxDecoration(
@@ -687,7 +725,7 @@ class _EditFranchiseDialogState extends ConsumerState<_EditFranchiseDialog> {
                     trailing: IconButton(
                       onPressed: _saving
                           ? null
-                          : () => setState(() => _members.removeAt(index)),
+                          : () => setState(() => _removed.add(item.id)),
                       tooltip: labels.removeMember,
                       icon: const Icon(LucideIcons.x, size: 18),
                     ),

@@ -1,4 +1,6 @@
 {
   "removed": "Removed from group",
-  "restore": "Restore"
+  "restore": "Restore",
+  "additions": "Will be added",
+  "existing": "Already in the group"
 }

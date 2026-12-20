@@ -95,18 +95,16 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
 
   Future<void> _selectCloseAction(OnCloseActionPref pref) async {
     final previous = ref.read(uiSettingsProvider).onCloseAction;
-    if (_saving || pref == previous) return;
+    if (_saving || pref == previous || !ref.read(serverConnectionsProvider).isLocalServer) {
+      return;
+    }
     setState(() => _saving = true);
 
     final t = ref.read(tProvider);
-    final isLocalServer = ref.read(serverConnectionsProvider).isLocalServer;
     final settings = ref.read(uiSettingsProvider.notifier);
     final epoch = ref.read(serverSessionEpochProvider);
     try {
-      final saved = await settings.confirmCloseAction(
-        pref,
-        localServer: isLocalServer,
-      );
+      final saved = await settings.confirmCloseAction(pref, localServer: true);
       if (saved && mounted && epoch == ref.read(serverSessionEpochProvider)) {
         _toast(
           title: t.settingsModal.closeBehavior.savedToast,
@@ -551,7 +549,12 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
     final hasExit =
         widget.section == DesktopTabSection.all ||
         widget.section == DesktopTabSection.exit;
-    final onCloseAction = _hasWindowSection
+    final localServer =
+        (hasExit || _hasWindowSection) &&
+        ref.watch(
+          serverConnectionsProvider.select((state) => state.isLocalServer),
+        );
+    final onCloseAction = _hasWindowSection && localServer
         ? ref.watch(uiSettingsProvider.select((state) => state.onCloseAction))
         : null;
     final (profiles, activeId) = hasServers
@@ -564,11 +567,6 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
     final currentBaseUrl = hasServers && profiles.isEmpty
         ? ref.watch(apiBaseUrlProvider)
         : '';
-    final localServer =
-        hasExit &&
-        ref.watch(
-          serverConnectionsProvider.select((state) => state.isLocalServer),
-        );
 
     if (_hasWindowSection) {
       ref.listen(confirmDialogProvider.select((state) => state.memoryVersion), (
@@ -728,13 +726,16 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  t.settingsModal.closeBehavior.description,
+                  localServer
+                      ? t.settingsModal.closeBehavior.description
+                      : t.profileFlow.remoteClose,
                   style: TextStyle(
                     fontSize: 12,
                     height: 1.4,
                     color: theme.textMuted,
                   ),
                 ),
+                if (localServer) ...[
                 const SizedBox(height: 14),
 
                 _buildRadioOption(
@@ -766,6 +767,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                       : () => _selectCloseAction(OnCloseActionPref.exit),
                   theme: theme,
                 ),
+                ],
                 const SizedBox(height: 24),
 
                 // 3. Confirm Memory Section

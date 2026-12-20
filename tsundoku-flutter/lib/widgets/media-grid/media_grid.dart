@@ -170,25 +170,18 @@ class MediaGrid extends ConsumerWidget {
     }
 
     if ((loading || isInitialLoading) && items.isEmpty) {
-      // Clean placeholder: a quiet empty box holds the layout without pulsing
-      // skeleton cards, which strobed on every category switch.
-      slivers.add(
-        const SliverToBoxAdapter(
-          child: SizedBox(
-            height: 240,
-            key: ValueKey('grid-loading'),
-          ), // min-h-60
-        ),
-      );
       slivers.add(
         SliverToBoxAdapter(
-          // sr-only role="status"
           child: Semantics(
             liveRegion: true,
-            child: Visibility(
-              visible: false,
-              maintainState: true,
-              child: Text(t.common.loading),
+            child: Container(
+              key: const ValueKey('grid-loading'),
+              constraints: const BoxConstraints(minHeight: 240),
+              alignment: Alignment.center,
+              child: Text(
+                t.common.loading,
+                style: TextStyle(color: TsundokuTheme.of(context).textSecondary),
+              ),
             ),
           ),
         ),
@@ -223,9 +216,10 @@ class MediaGrid extends ConsumerWidget {
                 ),
                 const SizedBox(height: 12), // gap-3
                 Center(
-                  child: _RetryButton(
-                    label: t.common.retry,
-                    onRetry: onRetry ?? () {},
+                  child: FilledButton.icon(
+                    onPressed: onRetry,
+                    icon: const Icon(LucideIcons.rotateCw, size: 15),
+                    label: Text(t.common.retry),
                   ),
                 ),
               ],
@@ -369,61 +363,6 @@ class _RemoveFromListButtonState extends State<_RemoveFromListButton> {
               ), // border-white/10
             ),
             child: const Icon(LucideIcons.x, size: 15, color: Colors.white),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RetryButton extends StatefulWidget {
-  final String label;
-  final VoidCallback onRetry;
-
-  const _RetryButton({required this.label, required this.onRetry});
-
-  @override
-  State<_RetryButton> createState() => _RetryButtonState();
-}
-
-class _RetryButtonState extends State<_RetryButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final th = TsundokuTheme.of(context);
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.onRetry,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 8,
-          ), // px-4 py-2
-          decoration: BoxDecoration(
-            color: _hovered ? th.accentHover : th.accent, // bg-accent(-hover)
-            borderRadius: BorderRadius.circular(6), // rounded-md
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                LucideIcons.rotateCw, // RefreshCw size={15}
-                size: 15,
-                color: Colors.white,
-              ),
-              const SizedBox(width: 8), // gap-2
-              Text(
-                widget.label,
-                style: const TextStyle(
-                  fontSize: 14, // text-sm
-                  fontWeight: FontWeight.w500, // font-medium
-                  color: Colors.white,
-                ),
-              ),
-            ],
           ),
         ),
       ),

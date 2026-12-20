@@ -56,6 +56,9 @@ class HomeView extends ConsumerStatefulWidget {
   final ValueChanged<String>? onGroupCreated;
   final VoidCallback? onOpenStaleBacklog;
   final VoidCallback? onSearchCommandSettings;
+  final VoidCallback? onSearchLibrary;
+  final VoidCallback? onImportLibrary;
+  final VoidCallback? onClearCategory;
   final bool initiallyOpenTimeBudget;
 
   const HomeView({
@@ -71,6 +74,9 @@ class HomeView extends ConsumerStatefulWidget {
     this.onGroupCreated,
     this.onOpenStaleBacklog,
     this.onSearchCommandSettings,
+    this.onSearchLibrary,
+    this.onImportLibrary,
+    this.onClearCategory,
     this.initiallyOpenTimeBudget = false,
   });
 
@@ -92,13 +98,12 @@ class _HomeViewState extends ConsumerState<HomeView>
   String _search = '';
   String? _searchType;
   String? _searchSource;
-  GroupBy? _groupBy;
   int? _timeBudget;
-  bool _compactHome = true;
   bool _compactCategory = false;
   bool _refreshing = false;
   bool _refreshQueued = false;
   int _searchSequence = 0;
+  int _filterReset = 0;
   int _groupScopeSequence = 0;
   ({String category, Set<String> ids})? _groupScope;
   AppLifecycleListener? _pendingJobRefresh;
@@ -111,6 +116,7 @@ class _HomeViewState extends ConsumerState<HomeView>
   Map<StatusFilter, int> _counts = const {};
   int _shown = 0;
   int _fits = 0;
+  int _unknownPace = 0;
   int _finishable = 0;
 
   @override
@@ -202,7 +208,7 @@ class _HomeViewState extends ConsumerState<HomeView>
   Future<void> _loadLibrary() async {
     if (_hasSearch) unawaited(_loadSearch());
     bool current() => isCurrentServerData && widget.active;
-    if (_loadError != null) {
+    if (_loadError != null || (!_loading && _items.isEmpty)) {
       setState(() {
         _loadError = null;
         _loading = true;
@@ -444,15 +450,16 @@ class _HomeViewState extends ConsumerState<HomeView>
     final promoted = ref.watch(navigationCategoriesProvider);
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
-    final status = int.tryParse(settings.statusFilter);
+    final status = MediaStatus.tryValue(
+      int.tryParse(settings.statusFilter) ?? -1,
+    )?.value;
     final selectedStatus = status == null
         ? const StatusFilter.all()
         : StatusFilter.status(status);
-    final group =
-        _groupBy ?? (settings.groupByType ? groupByType : groupByStatus);
+    final group = settings.defaultGroupBy;
     final columns = columnsForWidth(MediaQuery.sizeOf(context).width);
     final compact = widget.selectedCategory == null
-        ? _compactHome
+        ? settings.homeClampRows
         : _compactCategory;
     final limit = compact ? columns * _compactRows : null;
     final viewKey = (
@@ -491,32 +498,30 @@ class _HomeViewState extends ConsumerState<HomeView>
       );
     }
 
+    final pending = _partial || (_items.isEmpty && (_loading || _loadError != null));
     return SliverMainAxisGroup(
       slivers: [
         SliverToBoxAdapter(
           child: FilterBar(
+            // A reset also discards pending input and debounce timers.
+            key: ValueKey(_filterReset),
             status: selectedStatus,
             search: _search,
             groupBy: group,
             sortPriorities: settings.sortPriorities,
-            counts: _partial ? const {} : _counts,
-            totalCount: _partial
+            counts: pending ? const {} : _counts,
+            totalCount: pending
                 ? null
                 : _counts[const StatusFilter.all()] ?? 0,
-            shownCount: _partial ? null : _shown,
+            shownCount: pending ? null : _shown,
             onStatusChange: (value) => unawaited(
               ref
                   .read(uiSettingsProvider.notifier)
                   .setStatusFilter(value.status?.toString() ?? 'all'),
             ),
-            onGroupByChange: (value) {
-              setState(() => _groupBy = value);
-              unawaited(
-                ref
-                    .read(uiSettingsProvider.notifier)
-                    .setGroupByType(value == groupByType),
-              );
-            },
+            onGroupByChange: (value) => unawaited(
+              ref.read(uiSettingsProvider.notifier).setDefaultGroupBy(value),
+            ),
             onSortPrioritiesChange: (value) => unawaited(
               ref.read(uiSettingsProvider.notifier).setSortPriorities(value),
             ),
@@ -548,12 +553,13 @@ class _HomeViewState extends ConsumerState<HomeView>
             ),
           ),
         const SliverToBoxAdapter(child: SizedBox(height: 16)),
-        if (!_partial && _timeBudget != null && _fits > 0) ...[
+        if (!_partial && _timeBudget != null && _fits + _unknownPace > 0) ...[
           SliverToBoxAdapter(
             child: _TimeBudgetSummary(
               t: t,
               th: th,
               totalFitting: _fits,
+              unknownPace: _unknownPace,
               totalFinishable: _finishable,
               onReset: () => setState(() => _timeBudget = null),
             ),
@@ -565,14 +571,9 @@ class _HomeViewState extends ConsumerState<HomeView>
           sections: _sections,
           loading: _loading,
           error: _loadError,
-          emptyContent: _timeBudget == null
-              ? null
-              : _TimeBudgetEmpty(
-                  t: t,
-                  th: th,
-                  label: formatTimeBudgetChip(_timeBudget!, t: t),
-                  onReset: () => setState(() => _timeBudget = null),
-                ),
+          emptyContent: _sections.isEmpty && !pending && _loadError == null
+              ? _emptyContent(t, th, status, promoted)
+              : null,
           timeBudget: _timeBudget,
           onRetry: _refresh,
           onOpen: widget.onOpen,
@@ -597,6 +598,102 @@ class _HomeViewState extends ConsumerState<HomeView>
     );
   }
 
+  void _clearFilters() {
+    if (!isCurrentServerData || !widget.active) return;
+    _setSearch('', null, null);
+    setState(() {
+      _filterReset++;
+      _timeBudget = null;
+    });
+    unawaited(ref.read(uiSettingsProvider.notifier).setStatusFilter('all'));
+    if (widget.selectedCategory != null) widget.onClearCategory?.call();
+  }
+
+  Widget _emptyContent(
+    Translations t,
+    TsundokuTheme th,
+    int? status,
+    List<PromotedSubcategory> promoted,
+  ) {
+    final empty = _items.isEmpty;
+    final budget = _timeBudget;
+    if (!empty && budget != null) {
+      return _TimeBudgetEmpty(
+        t: t,
+        th: th,
+        label: formatTimeBudgetChip(budget, t: t),
+        onReset: () => setState(() => _timeBudget = null),
+      );
+    }
+    final category = widget.selectedCategory;
+    final filters = [
+      if (category != null)
+        promoted.where((sub) => sub.id == category).firstOrNull?.label ??
+            (searchCategoryTargets.contains(category)
+                ? searchCategoryLabel(t, category)
+                : category),
+      if (status != null) statusLabel(MediaStatus.fromValue(status), t),
+      ...searchCommandTargetLabels(t, _searchType, _searchSource),
+      if (_search.trim().isNotEmpty) '"${_search.trim()}"',
+      if (budget != null) formatTimeBudgetChip(budget, t: t),
+    ];
+    return Container(
+      padding: const EdgeInsets.all(24),
+      constraints: const BoxConstraints(minHeight: 240),
+      decoration: BoxDecoration(
+        color: th.bgSurface,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      alignment: Alignment.center,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 12,
+          children: [
+            Icon(empty ? LucideIcons.inbox : LucideIcons.search, color: th.textMuted),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                empty ? t.gridFlow.emptyLibrary : t.library.emptyTitle,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontWeight: FontWeight.w600, color: th.textPrimary),
+              ),
+            ),
+            if (filters.isNotEmpty)
+              Text(
+                filters.join(' · '),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: th.textSecondary),
+              ),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (empty && widget.onSearchLibrary != null)
+                  FilledButton(
+                    onPressed: widget.onSearchLibrary,
+                    child: Text(t.gridFlow.findTitle),
+                  ),
+                if (empty && widget.onImportLibrary != null)
+                  OutlinedButton(
+                    onPressed: widget.onImportLibrary,
+                    child: Text(t.gridFlow.importTitles),
+                  ),
+                if (filters.isNotEmpty)
+                  TextButton(
+                    onPressed: _clearFilters,
+                    child: Text(t.gridFlow.clearFilters),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _deriveSections(
     Translations t,
     TsundokuTheme th,
@@ -618,6 +715,7 @@ class _HomeViewState extends ConsumerState<HomeView>
     };
     final typeKeys = <String, String>{};
     final finishes = <String>{};
+    final unknown = <MediaItem>[];
     int itemCount(MediaItem item, [int? matchingStatus]) {
       if (!countMembers || !item.isGroup) {
         return matchingStatus == null || item.status.value == matchingStatus
@@ -709,6 +807,11 @@ class _HomeViewState extends ConsumerState<HomeView>
           settings.mangaChapterMinutes,
           t: t,
         );
+        if (fit.unknownPace) {
+          unknown.add(item);
+          if (typeKey != null) typeKeys[item.id] = typeKey;
+          continue;
+        }
         if (!fit.fits) continue;
         if (fit.canFinishNow) finishes.add(item.id);
       }
@@ -726,7 +829,12 @@ class _HomeViewState extends ConsumerState<HomeView>
     _counts = {...counts, const StatusFilter.all(): total};
     _fits = _timeBudget == null ? 0 : ordered.length;
     _finishable = finishes.length;
+    _unknownPace = unknown.length;
     _randomPool = ordered;
+    // Keep unestimated novels accessible, after known fits in each section.
+    final results = unknown.isEmpty
+        ? ordered
+        : [...ordered, ...sortMediaItems(unknown, settings.sortPriorities)];
 
     List<MediaItem> clamp(List<MediaItem> items) =>
         limit != null && items.length > limit ? items.sublist(0, limit) : items;
@@ -739,50 +847,52 @@ class _HomeViewState extends ConsumerState<HomeView>
       final stale = inProgress ? items.where(isStaleInProgress).length : 0;
       return (
         key: key,
-        heading: Row(
-          children: [
-            Flexible(
-              child: Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 25,
-                    fontWeight: FontWeight.w700,
-                    color: th.textPrimary,
-                  ),
-                ),
-              ),
-            ),
-            if (!_partial) ...[
-              const SizedBox(width: 8),
-              Badge(
-                backgroundColor: th.bgCard,
-                textColor: th.textMuted,
-                label: Text(
-                  '${countMembers && status.isAll && group == groupByStatus ? items.length : visibleCount(items)}',
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-            ],
-            if (!_partial && stale > 0 && widget.onOpenStaleBacklog != null)
+        heading: Builder(
+          builder: (_) => Row(
+            children: [
               Flexible(
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 12),
-                  child: _StaleBadge(
-                    t: t,
-                    th: th,
-                    count: stale,
-                    onTap: widget.onOpenStaleBacklog,
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 25,
+                      fontWeight: FontWeight.w700,
+                      color: th.textPrimary,
+                    ),
                   ),
                 ),
               ),
-          ],
+              if (!_partial) ...[
+                const SizedBox(width: 8),
+                Badge(
+                  backgroundColor: th.bgCard,
+                  textColor: th.textMuted,
+                  label: Text(
+                    '${countMembers && status.isAll && group == groupByStatus ? items.length : visibleCount(items)}',
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
+              if (!_partial && stale > 0 && widget.onOpenStaleBacklog != null)
+                Flexible(
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 12),
+                    child: _StaleBadge(
+                      t: t,
+                      th: th,
+                      count: stale,
+                      onTap: widget.onOpenStaleBacklog,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
         items: clamp(items),
       );
@@ -790,7 +900,7 @@ class _HomeViewState extends ConsumerState<HomeView>
 
     if (group == groupByStatus) {
       final buckets = <MediaStatus, List<MediaItem>>{};
-      for (final item in ordered) {
+      for (final item in results) {
         final bucket = countMembers && status.status != null
             ? MediaStatus.fromValue(status.status!)
             : item.status;
@@ -809,7 +919,7 @@ class _HomeViewState extends ConsumerState<HomeView>
     } else if (group == groupByType) {
       final buckets = <String, List<MediaItem>>{};
       final labels = {for (final sub in promoted) sub.id: sub.label};
-      for (final item in ordered) {
+      for (final item in results) {
         buckets.putIfAbsent(typeKeys[item.id]!, () => []).add(item);
       }
       _sections = [
@@ -820,54 +930,47 @@ class _HomeViewState extends ConsumerState<HomeView>
             entry.value,
           ),
       ];
-    } else if (group == groupByFranchise && ordered.length <= 40) {
+    } else if (group == groupByFranchise) {
+      // A shared title prefix is not a franchise identity. Keep consolidated
+      // cards intact and use the name only for older responses without IDs.
+      final buckets = <(bool, String), List<MediaItem>>{};
+      final ungrouped = <MediaItem>[];
+      for (final item in results) {
+        final id = item.franchiseId?.trim();
+        final title = item.franchiseName?.trim();
+        if (id != null && id.isNotEmpty) {
+          buckets.putIfAbsent((true, id), () => []).add(item);
+        } else if (title != null && title.isNotEmpty) {
+          buckets.putIfAbsent((false, title), () => []).add(item);
+        } else {
+          ungrouped.add(item);
+        }
+      }
       _sections = [
-        for (final entry in _franchiseGroups(ordered, t).entries)
-          section(ValueKey((group, entry.key)), entry.key, entry.value),
+        for (final entry in buckets.entries)
+          section(
+            ValueKey((group, entry.key)),
+            entry.value
+                    .map((item) => item.franchiseName?.trim())
+                    .whereType<String>()
+                    .where((title) => title.isNotEmpty)
+                    .firstOrNull ??
+                entry.value.first.title,
+            entry.value,
+          ),
+        if (ungrouped.isNotEmpty)
+          section(ValueKey((group, null)), t.grouping.noFranchise, ungrouped),
       ];
     } else {
       _sections = [
-        if (ordered.isNotEmpty)
-          (key: null, heading: null, items: clamp(ordered)),
+        if (results.isNotEmpty)
+          (key: null, heading: null, items: clamp(results)),
       ];
     }
     _shown = _sections.fold(
       0,
       (total, section) => total + visibleCount(section.items),
     );
-  }
-
-  Map<String, List<MediaItem>> _franchiseGroups(
-    List<MediaItem> items,
-    Translations t,
-  ) {
-    final groups = <String, List<MediaItem>>{};
-    final prefixes = {
-      for (final item in items)
-        item.id: item.title.split(RegExp(r'[:\-/]')).first.trim(),
-    };
-    final counts = <String, int>{};
-    for (final prefix in prefixes.values) {
-      counts.update(
-        prefix.toLowerCase(),
-        (value) => value + 1,
-        ifAbsent: () => 1,
-      );
-    }
-    final ungrouped = <MediaItem>[];
-    for (final item in items) {
-      final franchise = item.franchiseName?.trim();
-      final prefix = prefixes[item.id]!;
-      if (franchise != null && franchise.isNotEmpty) {
-        groups.putIfAbsent(franchise, () => []).add(item);
-      } else if (prefix.length >= 3 && counts[prefix.toLowerCase()]! > 1) {
-        groups.putIfAbsent(prefix, () => []).add(item);
-      } else {
-        ungrouped.add(item);
-      }
-    }
-    if (ungrouped.isNotEmpty) groups[t.grouping.noFranchise] = ungrouped;
-    return groups;
   }
 
   Widget _tools(Translations t, TsundokuTheme th, bool compact) => Wrap(
@@ -925,13 +1028,15 @@ class _HomeViewState extends ConsumerState<HomeView>
         icon: LucideIcons.layoutGrid,
         th: th,
         selected: !compact,
-        onPressed: () => setState(() {
+        onPressed: () {
           if (widget.selectedCategory == null) {
-            _compactHome = !_compactHome;
+            unawaited(
+              ref.read(uiSettingsProvider.notifier).setHomeClampRows(!compact),
+            );
           } else {
-            _compactCategory = !_compactCategory;
+            setState(() => _compactCategory = !compact);
           }
-        }),
+        },
       ),
       if (_searchType != null || _searchSource != null)
         SearchFilterChips(
@@ -1094,6 +1199,7 @@ class _TimeBudgetSummary extends StatelessWidget {
   final Translations t;
   final TsundokuTheme th;
   final int totalFitting;
+  final int unknownPace;
   final int totalFinishable;
   final VoidCallback onReset;
 
@@ -1101,6 +1207,7 @@ class _TimeBudgetSummary extends StatelessWidget {
     required this.t,
     required this.th,
     required this.totalFitting,
+    required this.unknownPace,
     required this.totalFinishable,
     required this.onReset,
   });
@@ -1139,10 +1246,15 @@ class _TimeBudgetSummary extends StatelessWidget {
             const SizedBox(width: 8), // gap-2
             Expanded(
               child: Text(
-                t.timeBudget.summary(
-                  fitting: totalFitting,
-                  finishable: totalFinishable,
-                ),
+                [
+                  if (totalFitting > 0)
+                    t.timeBudget.summary(
+                      fitting: totalFitting,
+                      finishable: totalFinishable,
+                    ),
+                  if (unknownPace > 0)
+                    t.gridFlow.unknownCount(count: unknownPace),
+                ].join('\n'),
                 style: TextStyle(
                   fontSize: 12, // text-xs
                   fontWeight: FontWeight.w500, // font-medium
@@ -1150,8 +1262,8 @@ class _TimeBudgetSummary extends StatelessWidget {
                 ),
               ),
             ),
-            GestureDetector(
-              onTap: onReset,
+            TextButton(
+              onPressed: onReset,
               child: Text(
                 t.timeBudget.reset,
                 style: TextStyle(
@@ -1230,26 +1342,9 @@ class _TimeBudgetEmpty extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8), // mt-2
-          GestureDetector(
-            onTap: onReset,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 6,
-              ), // px-4 py-1.5
-              decoration: BoxDecoration(
-                color: th.accent, // bg-accent
-                borderRadius: BorderRadius.circular(8), // rounded-lg
-              ),
-              child: Text(
-                t.timeBudget.reset,
-                style: const TextStyle(
-                  fontSize: 12, // text-xs
-                  fontWeight: FontWeight.w600, // font-semibold
-                  color: Colors.white,
-                ),
-              ),
-            ),
+          FilledButton(
+            onPressed: onReset,
+            child: Text(t.timeBudget.reset),
           ),
         ],
       ),

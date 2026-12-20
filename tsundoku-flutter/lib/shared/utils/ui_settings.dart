@@ -303,7 +303,9 @@ typedef PeopleSizeMap = Map<String, PeopleCardSize>;
 @immutable
 class UiSettingsState {
   final String lastView;
-  final bool groupByType;
+  final String defaultGroupBy;
+  bool get groupByType => defaultGroupBy == 'type';
+  final bool homeClampRows;
   final String sortOption;
   final List<SortRule> sortPriorities;
   final List<MediaStatus> statusGroupOrder;
@@ -343,7 +345,8 @@ class UiSettingsState {
 
   const UiSettingsState({
     this.lastView = 'home',
-    this.groupByType = false,
+    this.defaultGroupBy = 'status',
+    this.homeClampRows = true,
     this.sortOption = 'newest',
     this.sortPriorities = defaultSortPriorities,
     this.statusGroupOrder = defaultStatusGroupOrder,
@@ -369,7 +372,8 @@ class UiSettingsState {
 
   UiSettingsState copyWith({
     String? lastView,
-    bool? groupByType,
+    String? defaultGroupBy,
+    bool? homeClampRows,
     String? sortOption,
     List<SortRule>? sortPriorities,
     List<MediaStatus>? statusGroupOrder,
@@ -393,7 +397,8 @@ class UiSettingsState {
     bool? isLoaded,
   }) => UiSettingsState(
     lastView: lastView ?? this.lastView,
-    groupByType: groupByType ?? this.groupByType,
+    defaultGroupBy: defaultGroupBy ?? this.defaultGroupBy,
+    homeClampRows: homeClampRows ?? this.homeClampRows,
     sortOption: sortOption ?? this.sortOption,
     sortPriorities: sortPriorities ?? this.sortPriorities,
     statusGroupOrder: statusGroupOrder ?? this.statusGroupOrder,
@@ -608,6 +613,8 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     );
   }
 
+  static const _groupModes = {'status', 'type', 'franchise', 'all'};
+
   UiSettingsState _readStateFromPrefs(SharedPreferences prefs) {
     final device = UiSettingsState(
       lastView: _read<String>(prefs, 'last_view', 'home'),
@@ -621,7 +628,10 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     );
     if (_inProfile) return device;
     return device.copyWith(
-      groupByType: _read<bool>(prefs, 'group_by_type', false),
+      defaultGroupBy:
+          _readWire(_read<String>(prefs, 'group_by', ''), _groupModes) ??
+          (_read<bool>(prefs, 'group_by_type', false) ? 'type' : 'status'),
+      homeClampRows: _read<bool>(prefs, 'home_clamp_rows', true),
       sortOption: _read<String>(prefs, 'sort_option', 'newest'),
       sortPriorities: _readSortPriorities(prefs),
       statusGroupOrder: deserializeStatusGroupOrder(
@@ -733,9 +743,21 @@ class UiSettingsController extends Notifier<UiSettingsState> {
   }
 
   Future<void> setGroupByType(bool enabled) async {
-    state = state.copyWith(groupByType: enabled);
-    _writeUnifiedLibraryView(defaultGroupBy: enabled ? 'type' : 'status');
+    await setDefaultGroupBy(enabled ? 'type' : 'status');
     await _write('group_by_type', enabled);
+  }
+
+  Future<void> setDefaultGroupBy(String mode) async {
+    if (!_groupModes.contains(mode)) return;
+    state = state.copyWith(defaultGroupBy: mode);
+    _writeUnifiedLibraryView(defaultGroupBy: mode);
+    await _write('group_by', mode);
+  }
+
+  Future<void> setHomeClampRows(bool enabled) async {
+    state = state.copyWith(homeClampRows: enabled);
+    _writeUnifiedLibraryView(homeClampRows: enabled);
+    await _write('home_clamp_rows', enabled);
   }
 
   Future<void> setSortOption(String sort) async {
@@ -1411,11 +1433,12 @@ class UiSettingsController extends Notifier<UiSettingsState> {
       statusGroupOrder: library['statusGroupOrder'] is List
           ? deserializeStatusGroupOrder(library['statusGroupOrder'])
           : device.statusGroupOrder,
-      groupByType: library['defaultGroupBy'] == 'type'
-          ? true
-          : library['defaultGroupBy'] == 'status'
-          ? false
-          : device.groupByType,
+      defaultGroupBy:
+          _readWire(library['defaultGroupBy'], _groupModes) ??
+          device.defaultGroupBy,
+      homeClampRows: library['homeClampRows'] is bool
+          ? library['homeClampRows'] as bool
+          : device.homeClampRows,
       bookPageMinutes:
           _pendingReading?.bookPageMinutes ??
           _positiveDouble(reading['bookMinutesPerPage']) ??
@@ -1534,12 +1557,14 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     String? defaultSort,
     bool? sortDescending,
     String? defaultGroupBy,
+    bool? homeClampRows,
     List<Map<String, dynamic>>? sortPriorities,
     List<String>? statusGroupOrder,
   }) => _writeUnifiedSection('libraryView', {
     'defaultSort': ?defaultSort,
     'sortDescending': ?sortDescending,
     'defaultGroupBy': ?defaultGroupBy,
+    'homeClampRows': ?homeClampRows,
     'sortPriorities': ?sortPriorities,
     'statusGroupOrder': ?statusGroupOrder,
   });
@@ -1727,7 +1752,8 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     'libraryView': <String, dynamic>{
       'defaultSort': state.sortOption,
       'sortDescending': !const {'oldest', 'title'}.contains(state.sortOption),
-      'defaultGroupBy': state.groupByType ? 'type' : 'status',
+      'defaultGroupBy': state.defaultGroupBy,
+      'homeClampRows': state.homeClampRows,
     },
   };
 }

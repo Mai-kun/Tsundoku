@@ -11,7 +11,7 @@ int clampProgress(int current, int? total) {
       : safeCurrent;
 }
 
-bool _isNovel(MediaItem item) =>
+bool usesNovelChapters(MediaItem item) =>
     item.format == 'light_novel' || item.format == 'web_novel';
 
 /// Games, books, manga and shows expose the user-driven field each of these
@@ -22,7 +22,7 @@ int readCardProgress(MediaItem item) {
     case MediaType.game:
       return item.hoursPlayed ?? 0;
     case MediaType.book:
-      return _isNovel(item)
+      return usesNovelChapters(item)
           ? (item.currentChapter ?? 0)
           : (item.currentPage ?? 0);
     case MediaType.manga:
@@ -38,7 +38,7 @@ int? cardProgressTotal(MediaItem item) {
   if (item.sumTotal case final aggregate?) return aggregate;
   switch (item.type) {
     case MediaType.book:
-      return _isNovel(item) ? item.totalChapters : item.totalPages;
+      return usesNovelChapters(item) ? item.totalChapters : item.totalPages;
     case MediaType.manga:
       return item.totalChapters;
     default:
@@ -54,7 +54,7 @@ MediaItem writeCardProgress(MediaItem item, int value) {
     case MediaType.game:
       return item.copyWithFields(hoursPlayed: value);
     case MediaType.book:
-      return _isNovel(item)
+      return usesNovelChapters(item)
           ? item.copyWithFields(currentChapter: value)
           : item.copyWithFields(currentPage: value);
     case MediaType.manga:

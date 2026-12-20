@@ -104,6 +104,8 @@ void main() {
     String? category,
     int revision = 0,
     void Function(String)? open,
+    VoidCallback? search,
+    VoidCallback? importTitles,
   }) async {
     // The app obtains the current notifier when mounting a server's views.
     library = container.read(omniLibraryProvider.notifier) as _Library;
@@ -123,6 +125,8 @@ void main() {
                   invalidateLibraryCards: library.invalidate,
                   onOpen: (item) => open?.call(item.id),
                   onMediaChanged: () {},
+                  onSearchLibrary: search,
+                  onImportLibrary: importTitles,
                 ),
               ],
             ),
@@ -133,6 +137,35 @@ void main() {
     // Flush Dio's queued zero-duration work, leaving network gates closed.
     await tester.pump(Duration.zero);
   }
+
+  testWidgets('only a successful empty library offers search and import', (tester) async {
+    final actions = <String>[];
+    await home(
+      tester,
+      search: () => actions.add('search'),
+      importTitles: () => actions.add('import'),
+    );
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Загрузка…'), findsOneWidget);
+    expect(tester.widget<FilterBar>(find.byType(FilterBar)).totalCount, isNull);
+    expect(find.text('Найти тайтл'), findsNothing);
+
+    pages.responses.single.complete(_body([], status: 503));
+    await tester.pumpAndSettle();
+    expect(find.text('Загрузка…'), findsNothing);
+    expect(find.text('Импортировать'), findsNothing);
+    await tester.tap(find.text('Повторить'));
+    await tester.pump(Duration.zero);
+    expect(find.byKey(const ValueKey('grid-loading')), findsOneWidget);
+    pages.responses.last.complete(_body([]));
+    await tester.pumpAndSettle();
+
+    expect(find.text('В библиотеке пока нет тайтлов'), findsOneWidget);
+    expect(find.text('Сбросить фильтры'), findsNothing);
+    await tester.tap(find.text('Найти тайтл'));
+    await tester.tap(find.text('Импортировать'));
+    expect(actions, ['search', 'import']);
+  });
 
   void job(String status) {
     final jobs = container.read(jobsClientProvider.notifier);

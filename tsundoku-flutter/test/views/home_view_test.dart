@@ -14,6 +14,7 @@ import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 import 'package:tsundoku_flutter/shared/ui/total_badge.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
+import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 import 'package:tsundoku_flutter/views/home_view.dart';
 import 'package:tsundoku_flutter/widgets/media-card/media_card.dart';
 import 'package:tsundoku_flutter/widgets/media-grid/media_grid.dart';
@@ -53,7 +54,11 @@ void main() {
   late StubAdapter adapter;
   var openedId = '';
 
-  Future<void> pumpHome(WidgetTester tester, {String? category}) async {
+  Future<void> pumpHome(
+    WidgetTester tester, {
+    String? category,
+    VoidCallback? clearCategory,
+  }) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -69,6 +74,7 @@ void main() {
               slivers: [
                 HomeView(
                   selectedCategory: category,
+                  onClearCategory: clearCategory,
                   refreshKey: 0,
                   onOpen: (item) => openedId = item.id,
                   onMediaChanged: () {},
@@ -164,6 +170,129 @@ void main() {
       500,
       scrollable: find.byType(Scrollable).first,
     );
+    expect(find.text('Завершённая игра'), findsOneWidget);
+  });
+
+  testWidgets('franchise sections stay lazy through 40 → 41 → 40', (tester) async {
+    final dio = Dio()
+      ..httpClientAdapter = StubAdapter(
+        (options) => jsonBody(
+          options.path == '/api/media'
+              ? [
+                  for (var i = 0; i < 41; i++)
+                    {
+                      'id': 'book-$i',
+                      'title': 'Shared prefix: $i',
+                      'type': 'book',
+                      'status': i == 40 ? 0 : 1,
+                      if (i < 38) ...{
+                        'isGroup': true,
+                        'franchiseId': 'book-$i',
+                        'franchiseName': 'Cycle ${i ~/ 2}',
+                        'memberCount': 2,
+                      },
+                      'createdAt': '2026-01-01T00:00:00Z',
+                    },
+                ]
+              : [],
+        ),
+      );
+    container = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+    );
+    addTearDown(container.dispose);
+    final settings = container.read(uiSettingsProvider.notifier);
+    await settings.setDefaultGroupBy('franchise');
+    await settings.setStatusFilter('1');
+    await pumpHome(tester);
+
+    for (final count in [40, 41, 40]) {
+      await settings.setStatusFilter(count == 40 ? '1' : 'all');
+      await tester.pumpAndSettle();
+      final sections = tester.widget<MediaGrid>(find.byType(MediaGrid)).sections!;
+      expect(sections, hasLength(39));
+      expect(sections.last.items, hasLength(count - 38));
+      expect(sections.expand((s) => s.items), hasLength(count));
+      expect(find.textContaining('Cycle '), findsWidgets);
+      expect(find.byType(MediaCard).evaluate().length, lessThan(10));
+      expect(find.text('Без франшизы'), findsNothing);
+    }
+    await tester.scrollUntilVisible(
+      find.text('Без франшизы'),
+      700,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Без франшизы'), findsOneWidget);
+  });
+
+  testWidgets('novels stay visible without being counted as time fits', (tester) async {
+    final dio = Dio()
+      ..httpClientAdapter = StubAdapter(
+        (options) => jsonBody(
+          options.path == '/api/media'
+              ? [
+                  {
+                    'id': 'novel',
+                    'title': 'Novel',
+                    'type': 'book',
+                    'format': 'web_novel',
+                    'status': 1,
+                    'totalPages': 1,
+                    'createdAt': '2026-01-01T00:00:00Z',
+                  },
+                ]
+              : [],
+        ),
+      );
+    container = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+    );
+    addTearDown(container.dispose);
+    await pumpHome(tester);
+    await tester.tap(find.byIcon(LucideIcons.clock3));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('15 м'));
+    await tester.pumpAndSettle();
+    final hint = tester.widget<MediaCard>(find.byType(MediaCard)).props.timeHint!;
+    expect(hint.canFinishNow, isFalse);
+    expect(hint.label, 'Время на главу неизвестно');
+    expect(find.text('Без оценки времени на главу — 1'), findsOneWidget);
+    expect(find.textContaining('Подходит тайтлов'), findsNothing);
+  });
+
+  testWidgets('empty results identify and clear category, status and query', (tester) async {
+    final settings = container.read(uiSettingsProvider.notifier);
+    await settings.setStatusFilter('2');
+    await settings.setDefaultGroupBy('type');
+    var cleared = false;
+    await pumpHome(tester, category: 'book', clearCategory: () => cleared = true);
+    final field = find.byType(TextField).first;
+    await tester.enterText(field, 'Missing');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Книги · Завершено · "Missing"'), findsOneWidget);
+    expect(find.text('Ничего не найдено'), findsOneWidget);
+    expect(find.text('В библиотеке пока нет тайтлов'), findsNothing);
+    await tester.tap(find.text('Сбросить фильтры'));
+    await tester.pumpAndSettle();
+    expect(cleared, isTrue);
+    expect(container.read(uiSettingsProvider).statusFilter, 'all');
+    expect(container.read(uiSettingsProvider).defaultGroupBy, 'type');
+    expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+    expect(find.text('Читаемая книга'), findsOneWidget);
+  });
+
+  testWidgets('a time budget has its own empty state and reset', (tester) async {
+    await pumpHome(tester, category: 'game');
+    await tester.tap(find.byIcon(LucideIcons.clock3));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('15 м'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ничего не подошло'), findsOneWidget);
+    expect(find.text('Сбросить фильтры'), findsNothing);
+    await tester.tap(find.text('Сбросить'));
+    await tester.pumpAndSettle();
     expect(find.text('Завершённая игра'), findsOneWidget);
   });
 
@@ -395,6 +524,7 @@ void main() {
       await tester.tap(limit);
       await tester.pumpAndSettle();
       expectMode(category != null);
+      expect(container.read(uiSettingsProvider).homeClampRows, category != null);
       await tester.tap(limit);
       await tester.pumpAndSettle();
       expectMode(category == null);

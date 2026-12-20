@@ -88,6 +88,24 @@ void main() {
     ru = await AppLocale.ru.build();
     en = await AppLocale.en.build();
   });
+  test('novels never borrow a page or manga pace', () {
+    for (final format in ['light_novel', 'web_novel']) {
+      final novel = book(99, 100).copyWithFields(
+        format: format,
+        currentChapter: 4,
+        totalChapters: 5,
+      );
+      for (final language in [ru, en]) {
+        final fit = evaluateTimeFit(novel, 20, 1, 1, t: language);
+        expect(fit.fits, isFalse);
+        expect(fit.unknownPace, isTrue);
+        expect(fit.canFinishNow, isFalse);
+        expect(fit.remainingMinutes, isNull);
+        expect(fit.sessionLabel, language.gridFlow.chapterPaceUnknown);
+      }
+    }
+  });
+
   test(
     'rejects long movie and episode in 15 min slot, accepts book and manga',
     () {

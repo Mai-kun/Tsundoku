@@ -23,6 +23,7 @@ import '../shared/api/api.dart';
 import '../shared/api/server_session.dart';
 import '../shared/api/jobs_client.dart';
 import '../shared/i18n/index.dart';
+import '../shared/search/omni_library.dart';
 import '../shared/types/dtos.dart';
 import '../shared/types/enums.dart';
 import '../shared/types/models.dart';
@@ -990,7 +991,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
 
         if (!forceRefresh &&
             _activeSubTab == SubTab.related &&
-            storedRelated != null) {
+            (storedRelated != null || loaded.franchiseId != null)) {
           unawaited(_loadRelated(loaded, null));
         }
         if (forceRefresh) {
@@ -1209,10 +1210,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     // anything leaves the building.
     if (source == null && !forceRefresh && item is MediaDetail) {
       final stored = _readStoredRelated(item, _t);
-      if (stored != null && isCurrentServerData) {
-        setState(() => _related = stored);
+      if (isCurrentServerData) {
+        setState(() => _related = stored ?? const []);
       }
     }
+    if (source == null && _activeSubTab != SubTab.related) return;
 
     try {
       final storedForCheck = (source == null && item is MediaDetail)
@@ -1226,7 +1228,14 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       if (needLibraryList) {
         final libCache = ref.read(_relatedLibrarySwrProvider);
         final cacheKey = 'all|${widget.refreshKey}';
-        final cachedAll = forceRefresh ? null : libCache.peek(cacheKey);
+        final index = ref.read(omniLibraryProvider);
+        final cachedAll = forceRefresh
+            ? null
+            : index.isCurrent
+            ? index.snapshot?.members.toList(growable: false)
+            : index.snapshot == null
+            ? libCache.peek(cacheKey)
+            : null;
         if (cachedAll != null) {
           all = cachedAll;
         } else {
@@ -1234,7 +1243,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
             all = await ref
                 .read(apiClientProvider)
                 .getAllMediaMembers(includeSearchFields: true);
-            if (!isCurrentServerData) return;
+            if (!isCurrentServerData || sequence != _relatedSequence) return;
+            libCache.clear();
             libCache.set(cacheKey, all);
           } catch (_) {
             // Library list is best-effort; external relations still load.
@@ -3645,7 +3655,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       final current = _media;
       if (current != null &&
           !_relatedLoading &&
-          _readStoredRelated(current, _t) != null) {
+          (current.franchiseId != null ||
+              _readStoredRelated(current, _t) != null)) {
         unawaited(_loadRelated(current, null));
       } else {
         unawaited(_maybeAutoLoadRelated());

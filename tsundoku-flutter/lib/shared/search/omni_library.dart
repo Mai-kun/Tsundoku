@@ -230,6 +230,10 @@ class OmniLibraryIndex {
     for (final entry in [..._titles, ..._groups]) entry.item.id: entry.item,
   };
 
+  /// Individual records, excluding group cards. Use only a current snapshot
+  /// for identity lookups because the member pass may still be in flight.
+  Iterable<MediaItem> get members => _titles.map((entry) => entry.item);
+
   MediaItem? itemById(String id) => _itemsById[id];
 
   static DateTime _activity(MediaItem item) =>

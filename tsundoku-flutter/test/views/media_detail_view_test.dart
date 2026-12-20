@@ -15,6 +15,7 @@ import 'package:tsundoku_flutter/features/drop-reason/drop_reason_prompt.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/api/server_session.dart';
+import 'package:tsundoku_flutter/shared/search/omni_library.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
@@ -199,6 +200,85 @@ void main() {
     final tab = tester.widget<RelatedTab>(find.byType(RelatedTab));
     tab.onOpen(tab.related.single);
     expect(opened, 'new');
+    await flushTimers(tester);
+  });
+
+  testWidgets('related tab reuses the current library including group members', (
+    tester,
+  ) async {
+    var libraryReads = 0;
+    final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
+    dio.httpClientAdapter = StubAdapter((request) {
+      if (request.uri.path == '/api/media') {
+        libraryReads++;
+        final members = request.queryParameters['includeGroupMembers'] == true;
+        return jsonBody([
+          mediaPayload({
+            'id': members ? 'member' : 'group',
+            'isGroup': !members,
+            'externalSource': 'anilist',
+            'externalId': '42',
+          }),
+        ]);
+      }
+      if (request.uri.path == '/api/media/m1') {
+        return jsonBody(mediaPayload({
+          'relatedMediaJson': jsonEncode([
+            {
+              'externalSource': 'AniList',
+              'id': '42',
+              'title': 'Sequel',
+              'type': 'manga',
+            },
+          ]),
+        }));
+      }
+      return jsonBody([]);
+    });
+    final container = ProviderContainer.test(
+      overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+    );
+    unawaited(container.read(omniLibraryProvider.notifier).loadCards());
+    await tester.pump();
+    expect(container.read(omniLibraryProvider).isCurrent, isTrue);
+    expect(libraryReads, 2);
+    await pumpView(
+      tester,
+      existingContainer: container,
+      initialSubTab: SubTab.related,
+    );
+    final tab = tester.widget<RelatedTab>(find.byType(RelatedTab));
+    expect(tab.related.single.localItem?.id, 'member');
+    expect(libraryReads, 2);
+    await flushTimers(tester);
+  });
+
+  testWidgets('a job on Overview does not request related library members', (
+    tester,
+  ) async {
+    var libraryReads = 0;
+    final container = await pumpView(
+      tester,
+      handler: (request) {
+        if (request.uri.path == '/api/media') libraryReads++;
+        return request.uri.path == '/api/media/m1'
+            ? jsonBody(mediaPayload({'franchiseId': 'group'}))
+            : jsonBody([]);
+      },
+    );
+    final jobs = container.read(jobsClientProvider.notifier);
+    jobs.applyJson(jsonEncode({
+      'jobId': 'done',
+      'mediaId': 'm1',
+      'title': 'Frieren',
+      'progressPercent': 100,
+      'currentStep': 'Done',
+      'status': 'Completed',
+      'startedAt': '2026-01-01T00:00:00Z',
+    }));
+    await tester.pump();
+    expect(libraryReads, 0);
+    jobs.disconnect();
     await flushTimers(tester);
   });
 

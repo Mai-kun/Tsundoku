@@ -41,6 +41,16 @@ public static class GoalEndpoints
             .WithSummary("Создать цель")
             .WithDescription("Создаёт годовую или тематическую цель (категория, целевое число, опциональный smart-запрос).");
 
+        group.MapPut("/{id:guid}", (
+                Guid id,
+                CreateGoalRequest request,
+                [FromServices] IGoalsHandler handler,
+                CancellationToken ct) =>
+            handler.UpdateAsync(id, request, ct).ToOk())
+            .WithTags("Цели / Goals")
+            .WithSummary("Изменить цель")
+            .WithDescription("Заменяет параметры существующей цели и возвращает пересчитанный прогресс.");
+
         group.MapDelete("/{id:guid}", (
                 Guid id,
                 [FromServices] IGoalsHandler handler,

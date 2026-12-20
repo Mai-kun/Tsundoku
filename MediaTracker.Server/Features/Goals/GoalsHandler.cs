@@ -24,7 +24,7 @@ public sealed record GoalDto(
     string? SmartQueryJson,
     IReadOnlyList<MediaListDto> CompletedItems);
 
-/// <summary>Body of <c>POST /api/goals</c>.</summary>
+/// <summary>Full goal definition for POST and PUT. Identity comes from the route.</summary>
 public sealed record CreateGoalRequest(
     string Title,
     string? Description,
@@ -39,6 +39,8 @@ public interface IGoalsHandler
     Task<Result<IReadOnlyList<GoalDto>>> GetGoalsAsync(int year, CancellationToken ct);
 
     Task<Result<GoalDto>> CreateAsync(CreateGoalRequest request, CancellationToken ct);
+
+    Task<Result<GoalDto>> UpdateAsync(Guid id, CreateGoalRequest request, CancellationToken ct);
 
     Task<Result> DeleteAsync(Guid id, CancellationToken ct);
 }
@@ -80,7 +82,13 @@ public sealed class GoalsHandler(AppDbContext db) : IGoalsHandler
         return Result<IReadOnlyList<GoalDto>>.Success(dtos);
     }
 
-    public async Task<Result<GoalDto>> CreateAsync(CreateGoalRequest request, CancellationToken ct)
+    public Task<Result<GoalDto>> CreateAsync(CreateGoalRequest request, CancellationToken ct) =>
+        SaveAsync(null, request, ct);
+
+    public Task<Result<GoalDto>> UpdateAsync(Guid id, CreateGoalRequest request, CancellationToken ct) =>
+        SaveAsync(id, request, ct);
+
+    private async Task<Result<GoalDto>> SaveAsync(Guid? id, CreateGoalRequest request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.Title))
         {
@@ -95,6 +103,12 @@ public sealed class GoalsHandler(AppDbContext db) : IGoalsHandler
             return Result<GoalDto>.Failure(Error.Validation($"Year '{request.Year}' is out of range."));
         }
 
+        if (SmartListEvaluator.ParseQuery(request.SmartQueryJson) is
+            { ReleaseYearFrom: int fromYear, ReleaseYearTo: int toYear } && fromYear > toYear)
+        {
+            return Result<GoalDto>.Failure(Error.Validation("ReleaseYearFrom cannot exceed ReleaseYearTo."));
+        }
+
         var goal = new Goal
         {
             Title = request.Title.Trim(),
@@ -106,9 +120,20 @@ public sealed class GoalsHandler(AppDbContext db) : IGoalsHandler
             SmartQueryJson = string.IsNullOrWhiteSpace(request.SmartQueryJson) ? null : request.SmartQueryJson,
         };
 
-        await db.CreateGoalAsync(goal, ct);
+        if (id is Guid existingId)
+        {
+            goal.Id = existingId;
+            if (await db.UpdateGoalAsync(goal, ct) == 0)
+            {
+                return Result<GoalDto>.Failure(Error.NotFound($"Goal '{existingId}' was not found."));
+            }
+        }
+        else
+        {
+            await db.CreateGoalAsync(goal, ct);
+        }
 
-        // A brand-new goal starts at zero, but compute anyway so the response shape matches GET.
+        // Recompute progress using the saved definition, including a changed completion year.
         var completed = await LoadCompletedAsync(ct);
         return Result<GoalDto>.Success(ToDto(goal, MatchGoal(goal, completed), await CoverBlurSettings.ReadAsync(db, ct)));
     }

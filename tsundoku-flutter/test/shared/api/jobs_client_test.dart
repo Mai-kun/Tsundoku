@@ -847,6 +847,27 @@ void main() {
   int snapshotRequests() =>
       adapter.seen.where((request) => request.path == '/api/jobs').length;
 
+  test('queued acknowledgement observes a fast finish exactly once', () {
+    fakeAsync((clock) {
+      final stream = connectStream([job('fast', status: 'Completed')]);
+      clock.elapse(Duration.zero);
+      final settled = <JobProgress>[];
+      client.onJobSettled(settled.add);
+      final queued = job('fast', status: 'Queued');
+      client.observeQueuedJob(queued);
+      expect(client.activeCount, 1);
+      clock.elapse(Duration.zero);
+      expect(settled.single.status, JobStatus.completed);
+      client.observeQueuedJob(queued);
+      expect(client.activeCount, 0);
+      clock.elapse(const Duration(minutes: 1));
+      expect(settled, hasLength(1));
+      expect(clock.periodicTimerCount, 0);
+      client.disconnect();
+      unawaited(stream.close());
+    });
+  });
+
   test('idle SSE has no periodic ticks and resumes checks on work', () {
     fakeAsync((clock) {
       final snapshot = <JobProgress>[];

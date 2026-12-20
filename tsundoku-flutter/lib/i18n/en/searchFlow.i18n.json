@@ -1,0 +1,5 @@
+{
+  "incomplete": "Incomplete search results for {categories: String}",
+  "retry": "Retry affected categories",
+  "wait": "Searching…"
+}

@@ -19,16 +19,39 @@ public static class ExternalMediaEndpoints
 
         var group = app.MapGroup("/api/external");
 
-        group.MapGet("/search", (
+        group.MapGet("/search", async (
                 string? type,
                 string? query,
                 string? source,
                 bool? byCreator,
                 bool? refresh,
+                HttpResponse response,
                 [FromServices] ISearchExternalHandler handler,
                 CancellationToken ct) =>
-            handler.HandleAsync(
-                new SearchExternalQuery(type, query, source, byCreator == true, refresh == true), ct).ToOk())
+            {
+                // Preserve the array body. Only emit category and provider IDs, never a request
+                // parameter, database filename or upstream exception. ISBN sources run in parallel.
+                var failures = new SortedSet<string>(StringComparer.Ordinal);
+                var search = new SearchExternalQuery(type, query, source, byCreator == true, refresh == true)
+                {
+                    ReportFailure = (category, id) =>
+                    {
+                        if (!SearchTypes.IsSupported(category)) return;
+                        var status = category.ToLowerInvariant();
+                        if (id is { Length: > 0 and <= 64 } && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
+                        {
+                            status += ":" + id.ToLowerInvariant();
+                        }
+                        lock (failures) failures.Add(status);
+                    },
+                };
+                var result = await handler.HandleAsync(search, ct);
+                if (result.IsSuccess && failures.Count > 0)
+                {
+                    response.Headers["X-Tsundoku-Search-Failures"] = string.Join(",", failures);
+                }
+                return result.ToOk();
+            })
             .WithTags("Внешний поиск / External")
             .WithSummary("Поиск по внешним базам (с поддержкой выбора источника и студии/автора)");
 

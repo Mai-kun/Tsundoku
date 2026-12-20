@@ -49,7 +49,9 @@ public sealed class MetadataAggregatorService(
     /// required: a racing GetOrAdd may invoke the factory several times, and every invocation that
     /// started the task directly would have sent its own upstream fan-out.
     /// </summary>
-    private readonly ConcurrentDictionary<(string CacheKey, bool BypassCache), Lazy<Task<IReadOnlyList<ExternalMediaDto>>>> inFlightSearches = new();
+    private readonly ConcurrentDictionary<(string CacheKey, bool BypassCache), Lazy<Task<SearchBatch>>> inFlightSearches = new();
+
+    private sealed record SearchBatch(IReadOnlyList<ExternalMediaDto> Items, (string Type, string? Source)[] Failures);
 
     /// <summary>Same coalescing for details: the UI fires several identical Detail loads in one second.</summary>
     private readonly ConcurrentDictionary<string, Lazy<Task<ExternalMediaDto?>>> inFlightDetails = new();
@@ -100,7 +102,8 @@ public sealed class MetadataAggregatorService(
         string query,
         CancellationToken ct,
         bool byCreator = false,
-        bool bypassCache = false)
+        bool bypassCache = false,
+        Action<string, string?>? reportFailure = null)
     {
         var normalizedType = MediaMerger.NormalizeMediaType(type);
         var normalizedQuery = query.Trim();
@@ -117,22 +120,38 @@ public sealed class MetadataAggregatorService(
         // Refreshes must run separately from searches that may already have read cached results.
         var shared = inFlightSearches.GetOrAdd(
             (cacheKey, bypassCache),
-            flightKey => new Lazy<Task<IReadOnlyList<ExternalMediaDto>>>(
+            flightKey => new Lazy<Task<SearchBatch>>(
                 () => RunCoalescedSearchAsync(flightKey, normalizedType, normalizedQuery, byCreator),
                 LazyThreadSafetyMode.ExecutionAndPublication));
 
-        return await shared.Value.WaitAsync(ct);
+        var batch = await shared.Value.WaitAsync(ct);
+        foreach (var (category, provider) in batch.Failures)
+        {
+            reportFailure?.Invoke(category, provider);
+        }
+        return batch.Items;
     }
 
-    private async Task<IReadOnlyList<ExternalMediaDto>> RunCoalescedSearchAsync(
+    private async Task<SearchBatch> RunCoalescedSearchAsync(
         (string CacheKey, bool BypassCache) flightKey, string normalizedType, string normalizedQuery, bool byCreator)
     {
         using var timeout = new CancellationTokenSource(CoalescedSearchTimeout);
         try
         {
-            var results = await SearchCoreAsync(normalizedType, normalizedQuery, timeout.Token, byCreator, flightKey.BypassCache);
-            cache.Set(flightKey.CacheKey, results, CacheDuration);
-            return results;
+            // The flight owns its diagnostics. A cancelled waiter cannot consume or publish another
+            // caller's failures. Only complete merges are cached, so a retry can reuse healthy sources.
+            ConcurrentQueue<(string, string?)> failures = new();
+            var results = await SearchCoreAsync(normalizedType, normalizedQuery, timeout.Token, byCreator,
+                flightKey.BypassCache, (type, source) => failures.Enqueue((type, source)));
+            if (failures.IsEmpty)
+            {
+                cache.Set(flightKey.CacheKey, results, CacheDuration);
+            }
+            else
+            {
+                cache.Remove(flightKey.CacheKey);
+            }
+            return new SearchBatch(results, failures.ToArray());
         }
         finally
         {
@@ -144,7 +163,8 @@ public sealed class MetadataAggregatorService(
     }
 
     private async ValueTask<IReadOnlyList<ExternalMediaDto>> SearchCoreAsync(
-        string normalizedType, string normalizedQuery, CancellationToken ct, bool byCreator, bool bypassCache = false)
+        string normalizedType, string normalizedQuery, CancellationToken ct, bool byCreator, bool bypassCache,
+        Action<string, string?> reportFailure)
     {
         if (await IsOfflineModeAsync(ct))
         {
@@ -162,10 +182,18 @@ public sealed class MetadataAggregatorService(
         }
 
         IReadOnlyList<ExternalMediaDto> results = normalizedType is "all" or ""
-            ? await SearchAllAsync(normalizedQuery, ct, byCreator, bypassCache)
-            : await SearchProviderWithFallbackAsync(normalizedType, normalizedQuery, ct, byCreator, bypassCache);
+            ? await SearchAllAsync(normalizedQuery, ct, byCreator, bypassCache, reportFailure)
+            : await SearchProviderWithFallbackAsync(normalizedType, normalizedQuery, ct, byCreator, bypassCache, reportFailure);
 
         return results;
+    }
+
+    internal async Task<bool> IsSourceDisabledAsync(string source, CancellationToken ct)
+    {
+        var disabled = await priorityService.GetDisabledSourcesAsync(ct);
+        return disabled.Contains(source) ||
+            (!source.StartsWith("offline:", StringComparison.OrdinalIgnoreCase) &&
+             disabled.Contains(MediaMerger.NormalizeSourceKey(source)));
     }
 
     /// <summary>
@@ -179,7 +207,8 @@ public sealed class MetadataAggregatorService(
         string source,
         CancellationToken ct,
         bool byCreator = false,
-        bool bypassCache = false)
+        bool bypassCache = false,
+        Action<string>? reportFailure = null)
     {
         var normalizedType = MediaMerger.NormalizeMediaType(type, source);
         var normalizedQuery = query.Trim();
@@ -242,6 +271,8 @@ public sealed class MetadataAggregatorService(
             }
             catch (Exception ex)
             {
+                reportFailure?.Invoke(provider.Id);
+                cache.Remove(cacheKey);
                 ExternalApiLog.Failed(logger, source, ex, $"search '{normalizedQuery}'");
                 logger.LogDebug(ex, "[Aggregator] Source search '{Source}' failed for '{Query}': {Message}", source, normalizedQuery, ex.Message);
                 if (ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests } or SourceUnavailableException ||
@@ -249,6 +280,7 @@ public sealed class MetadataAggregatorService(
                 {
                     throw new SourceUnavailableException(source, "429 Too Many Requests", ex);
                 }
+                return [];
             }
         }
         else
@@ -1081,7 +1113,8 @@ public sealed class MetadataAggregatorService(
         : "(no id, no title)";
 
     private async Task<IReadOnlyList<ExternalMediaDto>> SearchProviderWithFallbackAsync(
-        string type, string query, CancellationToken ct, bool byCreator = false, bool bypassCache = false)
+        string type, string query, CancellationToken ct, bool byCreator, bool bypassCache,
+        Action<string, string?> reportFailure)
     {
         var prioritySources = await priorityService.GetPrioritiesAsync(type, ct);
         if (prioritySources.Count == 0)
@@ -1136,6 +1169,7 @@ public sealed class MetadataAggregatorService(
             }
             catch (Exception ex)
             {
+                reportFailure(type, provider.Id);
                 ExternalApiLog.Failed(logger, source, ex, $"search '{query}'");
                 logger.LogDebug(ex, "[Aggregator] Search: source '{Source}' failed for '{Query}': {Message}", source, query, ex.Message);
                 return [];
@@ -1161,20 +1195,22 @@ public sealed class MetadataAggregatorService(
         return allResults;
     }
 
-    private async Task<IReadOnlyList<ExternalMediaDto>> SearchAllAsync(string query, CancellationToken ct, bool byCreator = false, bool bypassCache = false)
+    private async Task<IReadOnlyList<ExternalMediaDto>> SearchAllAsync(
+        string query, CancellationToken ct, bool byCreator, bool bypassCache, Action<string, string?> reportFailure)
     {
-        var tasks = AllTypes.Select(type => SearchProviderSafeAsync(type, query, ct, byCreator, bypassCache));
+        var tasks = AllTypes.Select(type => SearchProviderSafeAsync(type, query, ct, byCreator, bypassCache, reportFailure));
         var groups = await Task.WhenAll(tasks);
 
         return [.. groups.SelectMany(group => group)];
     }
 
     private async Task<IReadOnlyList<ExternalMediaDto>> SearchProviderSafeAsync(
-        string type, string query, CancellationToken ct, bool byCreator, bool bypassCache)
+        string type, string query, CancellationToken ct, bool byCreator, bool bypassCache,
+        Action<string, string?> reportFailure)
     {
         try
         {
-            return await SearchProviderWithFallbackAsync(type, query, ct, byCreator, bypassCache);
+            return await SearchProviderWithFallbackAsync(type, query, ct, byCreator, bypassCache, reportFailure);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -1182,6 +1218,7 @@ public sealed class MetadataAggregatorService(
         }
         catch (Exception ex)
         {
+            reportFailure(type, null);
             logger.LogDebug(ex, "[Aggregator] Safe search for type '{Type}' failed: {Message}", type, ex.Message);
             return [];
         }

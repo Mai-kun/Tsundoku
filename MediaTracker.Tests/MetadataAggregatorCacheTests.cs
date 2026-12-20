@@ -281,6 +281,72 @@ public sealed class MetadataAggregatorCacheTests : IDisposable
     }
 
     [Fact]
+    public async Task SharedSearch_ReportsFailuresOnlyToActiveWaiters()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var cancelled = new CancellationTokenSource();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var slow = new CountingProvider("provider-b")
+        {
+            BeforeFirstSearch = async ct =>
+            {
+                started.SetResult();
+                await finish.Task.WaitAsync(ct);
+                throw new HttpRequestException();
+            },
+        };
+        var aggregator = CreateAggregator(_priorities, _providerA, slow);
+        List<string> failures = [];
+        var first = aggregator.SearchAsync("anime", "noragami", cancelled.Token,
+            reportFailure: (_, _) => failures.Add("cancelled")).AsTask();
+        await started.Task.WaitAsync(timeout.Token);
+        var second = aggregator.SearchAsync("anime", "noragami", timeout.Token,
+            reportFailure: (type, id) => failures.Add($"{type}:{id}")).AsTask();
+        cancelled.Cancel();
+        finish.SetResult();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+        (await second).Should().ContainSingle();
+        failures.Should().Equal("anime:provider-b");
+        slow.SearchCalls.Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData("type=book&query=earthsea")]
+    [InlineData("type=all&query=9780547773742")]
+    [InlineData("type=book&query=earthsea&source=livelib")]
+    public async Task SearchEndpoint_PreservesRowsAndRetriesFailedSources(string query)
+    {
+        var openLibrary = new CountingProvider("openlibrary", "book");
+        var liveLib = new CountingProvider("livelib", "book")
+        {
+            BeforeFirstSearch = _ => throw new HttpRequestException("private upstream details"),
+        };
+        using var baseFactory = new CustomWebApplicationFactory();
+        using var factory = baseFactory.WithWebHostBuilder(host => host.ConfigureTestServices(services =>
+        {
+            services.AddSingleton(CreateAggregator(new FakePriorityService("openlibrary", "livelib"), openLibrary, liveLib));
+        }));
+        using var client = factory.CreateClient();
+        var path = $"/api/external/search?{query}";
+        const string header = "X-Tsundoku-Search-Failures";
+        var explicitSource = query.Contains("source=");
+
+        using var partial = await client.GetAsync(path);
+        partial.EnsureSuccessStatusCode();
+        partial.Headers.GetValues(header).Should().Equal("book:livelib");
+        (await partial.Content.ReadFromJsonAsync<ExternalMediaDto[]>()).Should().HaveCount(explicitSource ? 0 : 1);
+
+        using var recovered = await client.GetAsync(path);
+        recovered.EnsureSuccessStatusCode();
+        recovered.Headers.Contains(header).Should().BeFalse();
+        (await recovered.Content.ReadFromJsonAsync<ExternalMediaDto[]>()).Should().HaveCount(explicitSource ? 1 : 2);
+        openLibrary.SearchCalls.Should().Be(explicitSource ? 0 : 1);
+        liveLib.SearchCalls.Should().Be(2);
+    }
+
+    [Fact]
     public async Task EmptyProviderAnswer_IsNotPersisted()
     {
         var provider = new CountingProvider("provider-a") { ReturnsEmpty = true };

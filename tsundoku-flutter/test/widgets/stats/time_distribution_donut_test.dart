@@ -71,6 +71,16 @@ Future<void> pumpTimeDistributionDonut(
 }
 
 void main() {
+  testWidgets('a legacy zero total implies zero chapters in each category', (
+    tester,
+  ) async {
+    await pumpTimeDistributionDonut(
+      tester,
+      stats: _makeStats(totalChaptersRead: 0),
+    );
+    expect(find.text('0 гл.'), findsOneWidget);
+  });
+
   testWidgets('combined chapters from older servers stay unattributed', (
     tester,
   ) async {

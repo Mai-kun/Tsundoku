@@ -33,7 +33,11 @@ class TimeDistributionDonut extends ConsumerWidget {
 
     // Older servers only expose the combined total used by the reading award.
     final bookChapters = stats.bookChaptersRead ?? 0;
-    final mangaChapters = stats.mangaChaptersRead;
+    final mangaChapters =
+        stats.mangaChaptersRead ??
+        (stats.bookChaptersRead == null && stats.totalChaptersRead == 0
+            ? 0
+            : null);
     final categories = [
       (
         id: 'game',

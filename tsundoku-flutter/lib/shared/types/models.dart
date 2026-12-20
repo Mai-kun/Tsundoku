@@ -2239,6 +2239,8 @@ class DropReasonStat {
 
 class DropAnalytics {
   final int totalDropped;
+  final int unmeasurableDropCount;
+  int get measuredDropCount => totalDropped - unmeasurableDropCount;
   final double averageDropProgressPercent;
   final int earlyDropCount;
   final int midDropCount;
@@ -2247,6 +2249,7 @@ class DropAnalytics {
 
   const DropAnalytics({
     required this.totalDropped,
+    this.unmeasurableDropCount = 0,
     required this.averageDropProgressPercent,
     required this.earlyDropCount,
     required this.midDropCount,
@@ -2256,6 +2259,7 @@ class DropAnalytics {
 
   factory DropAnalytics.fromJson(Map<String, dynamic> json) => DropAnalytics(
     totalDropped: (json['totalDropped'] as num).toInt(),
+    unmeasurableDropCount: _int(json['unmeasurableDropCount']) ?? 0,
     averageDropProgressPercent: (json['averageDropProgressPercent'] as num)
         .toDouble(),
     earlyDropCount: (json['earlyDropCount'] as num).toInt(),
@@ -2270,6 +2274,7 @@ class DropAnalytics {
   bool operator ==(Object other) =>
       other is DropAnalytics &&
       other.totalDropped == totalDropped &&
+      other.unmeasurableDropCount == unmeasurableDropCount &&
       other.averageDropProgressPercent == averageDropProgressPercent &&
       other.earlyDropCount == earlyDropCount &&
       other.midDropCount == midDropCount &&
@@ -2279,6 +2284,7 @@ class DropAnalytics {
   @override
   int get hashCode => Object.hash(
     totalDropped,
+    unmeasurableDropCount,
     averageDropProgressPercent,
     earlyDropCount,
     midDropCount,

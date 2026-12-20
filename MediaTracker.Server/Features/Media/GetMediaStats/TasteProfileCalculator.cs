@@ -637,11 +637,13 @@ public static class TasteProfileCalculator
             if (item.Status != MediaStatus.Dropped) continue;
             droppedCount++;
 
-            var progress = CalculateItemProgressPercent(item);
-            progressSum += progress;
-            if (progress < 20.0) earlyCount++;
-            else if (progress <= 70.0) midCount++;
-            else lateCount++;
+            if (CalculateItemProgressPercent(item) is { } progress)
+            {
+                progressSum += progress;
+                if (progress < 20.0) earlyCount++;
+                else if (progress <= 70.0) midCount++;
+                else lateCount++;
+            }
 
             var reason = string.IsNullOrWhiteSpace(item.DropReason) ? "unspecified" : item.DropReason.Trim();
             reasonCounts ??= new Dictionary<string, int>(StringComparer.Ordinal);
@@ -659,7 +661,8 @@ public static class TasteProfileCalculator
                 TopReasons: []);
         }
 
-        var avgProgress = Math.Round(progressSum / droppedCount, 1, MidpointRounding.AwayFromZero);
+        var measured = earlyCount + midCount + lateCount;
+        var avgProgress = measured == 0 ? 0 : Math.Round(progressSum / measured, 1, MidpointRounding.AwayFromZero);
         var topReasons = new List<DropReasonStatDto>(reasonCounts!.Count);
         foreach (var kv in reasonCounts)
         {
@@ -681,17 +684,19 @@ public static class TasteProfileCalculator
             TopReasons: topReasons);
     }
 
-    private static double CalculateItemProgressPercent(MediaItem item) => item switch
+    private static double? CalculateItemProgressPercent(MediaItem item) => item switch
     {
-        Book book => book.TotalPages > 0
-            ? Math.Clamp((double)book.CurrentPage / book.TotalPages * 100.0, 0.0, 100.0)
-            : 0.0,
-        Manga manga => manga.TotalChapters is > 0
-            ? Math.Clamp((double)manga.CurrentChapter / manga.TotalChapters.Value * 100.0, 0.0, 100.0)
-            : 0.0,
-        TvShow show => show.TotalEpisodesCount > 0
-            ? Math.Clamp((double)show.TotalEpisodesWatched / show.TotalEpisodesCount * 100.0, 0.0, 100.0)
-            : 0.0,
-        _ => 0.0,
+        Book { Format: "light_novel" or "web_novel" } novel =>
+            Percent(novel.CurrentChapter, novel.TotalChapters),
+        Book book => Percent(book.CurrentPage, book.TotalPages),
+        Manga manga => Percent(manga.CurrentChapter, manga.TotalChapters),
+        TvShow show when show.Seasons.All(season => season.TotalEpisodes > 0) =>
+            Percent(show.TotalEpisodesWatched, show.TotalEpisodesCount),
+        _ => null,
     };
+
+    private static double? Percent(int? current, int? total) =>
+        current is { } value && total is > 0
+            ? Math.Clamp((double)value / total.Value * 100.0, 0.0, 100.0)
+            : null;
 }

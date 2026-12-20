@@ -33,18 +33,26 @@ internal static class FranchiseStatistics
             var group = FranchiseAggregation.Summarize(catalog[id], members);
             MediaItem countedTitle = members[0] switch
             {
-                Book => new Book
+                Book first => new Book
                 {
                     Title = group.Title,
                     Author = string.Empty,
                     CurrentPage = members.OfType<Book>().Sum(member => member.CurrentPage),
-                    TotalPages = group.TotalPages,
+                    Format = first.Format,
+                    // Mixed units and partial totals cannot describe the whole franchise.
+                    TotalPages = members.All(m => m is Book { Format: not ("light_novel" or "web_novel"), TotalPages: > 0 })
+                        ? group.TotalPages : 0,
+                    CurrentChapter = members.OfType<Book>().Sum(member => member.CurrentChapter),
+                    TotalChapters = members.All(m => m is Book
+                        { Format: "light_novel" or "web_novel", CurrentChapter: not null, TotalChapters: > 0 })
+                        ? members.OfType<Book>().Sum(member => member.TotalChapters) : null,
                 },
                 Manga => new Manga
                 {
                     Title = group.Title,
                     CurrentChapter = members.OfType<Manga>().Sum(member => member.CurrentChapter),
-                    TotalChapters = group.TotalChapters,
+                    TotalChapters = members.All(m => m is Manga { TotalChapters: > 0 })
+                        ? group.TotalChapters : null,
                 },
                 VideoGame game => new VideoGame
                 {
@@ -56,13 +64,19 @@ internal static class FranchiseStatistics
                 {
                     Title = group.Title,
                     IsAnime = show.IsAnime,
-                    Seasons = members.OfType<TvShow>().SelectMany(member => member.Seasons).ToList(),
+                    Seasons = members.All(m => m is TvShow { Seasons.Count: > 0 })
+                        ? members.OfType<TvShow>().SelectMany(member => member.Seasons).ToList() : [],
                 },
                 _ => new Movie { Title = group.Title, IsAnime = group.MediaType == "anime" },
             };
             countedTitle.Id = id;
             countedTitle.FranchiseId = id;
             countedTitle.Status = group.CompletionStatus;
+            if (group.CompletionStatus == MediaStatus.Dropped)
+            {
+                var reasons = members.Select(m => m.DropReason?.Trim()).Distinct().Take(2).ToArray();
+                countedTitle.DropReason = reasons.Length == 1 ? reasons[0] : null;
+            }
             countedTitle.Score = group.UserRating is { } score
                 ? (int)Math.Round(score, MidpointRounding.AwayFromZero)
                 : null;

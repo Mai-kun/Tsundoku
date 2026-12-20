@@ -148,11 +148,15 @@ void main() {
     expect(find.text('60%'), findsOneWidget);
     // Кнопка отмены для Running.
     expect(find.byIcon(LucideIcons.x), findsOneWidget);
-    // Отмена → DELETE /api/jobs/j1.
     await tester.tap(find.byIcon(LucideIcons.x).first);
     await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(find.text('Отмена запрошена. Ждём результата.'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.x), findsNothing);
     expect(
-      adapter.seen.any((o) => o.path.contains('/api/jobs/j1')),
+      adapter.seen.any(
+        (o) => o.method == 'POST' && o.path == '/api/jobs/j1/cancel',
+      ),
       isTrue,
       reason: 'cancel(jobId) — запрос на отмену',
     );

@@ -575,12 +575,21 @@ void main() {
     expect(container.read(jobsClientProvider).jobs.single.progressPercent, 90);
   });
 
-  test('cancel: POST /api/jobs/{id}/cancel, ошибка не роняет вызов', () async {
+  test('retry requires fresh active status after cancel failure', () async {
     var cancelCalls = 0;
+    final oldPoll = Completer<ResponseBody>();
+    final started = Completer<void>();
     adapter = StubAdapter((options) {
       if (options.path == '/api/jobs/j1/cancel') {
         cancelCalls += 1;
-        return jsonBody(null, 500);
+        return jsonBody(null, cancelCalls == 1 ? 500 : 204);
+      }
+      if (options.path == '/api/jobs') {
+        if (!started.isCompleted) {
+          started.complete();
+          return oldPoll.future;
+        }
+        return jsonBody(null, 503);
       }
       return ResponseBody.fromBytes(<int>[], 200);
     });
@@ -590,8 +599,75 @@ void main() {
     api = TsundokuApi(dio);
     client.attachApi(api);
 
+    JobsState current() => container.read(jobsClientProvider);
+    final active = job('j1').toJson();
+    client.applyJson(jsonEncode(active));
+    final before = client.syncJobs();
+    await started.future;
+    final request = client.cancel('j1');
+    expect(current().cancellations['j1']?.stage, JobCancelStage.sending);
     await client.cancel('j1');
-    expect(cancelCalls, 1, reason: 'ошибка проглатывается (console.error)');
+    await request;
+    oldPoll.complete(jsonBody([active]));
+    await before;
+    expect(current().cancellations['j1']?.stage, JobCancelStage.unverified);
+    expect(current().cancellations['j1']?.status, 500);
+    await client.cancel('j1');
+    expect(cancelCalls, 1);
+    client.applyJson(jsonEncode(active));
+    expect(current().cancellations['j1']?.stage, JobCancelStage.retryable);
+    await client.cancel('j1');
+    await client.cancel('j1');
+    expect(cancelCalls, 2);
+    expect(current().cancellations['j1']?.stage, JobCancelStage.requested);
+    expect(current().jobs.single.status, JobStatus.running);
+    client.applyJson(jsonEncode(job('j1', status: 'Cancelled').toJson()));
+    expect(current().cancellations, isEmpty);
+    expect(current().jobs.single.status, JobStatus.cancelled);
+  });
+
+  test('a late cancel cannot override completion or a reset', () async {
+    for (final reset in [false, true]) {
+      final response = Completer<ResponseBody>();
+      api.dio.httpClientAdapter = StubAdapter(
+        (options) => options.method == 'POST' ? response.future : jsonBody([]),
+      );
+      final id = reset ? 'reset' : 'complete';
+      final active = jsonEncode(job(id).toJson());
+      client.applyJson(active);
+      final request = client.cancel(id);
+      if (reset) {
+        client.reset();
+        client.applyJson(active);
+      } else {
+        client.applyJson(jsonEncode(job(id, status: 'Completed').toJson()));
+      }
+      response.complete(jsonBody(null, 404));
+      await request;
+      final state = container.read(jobsClientProvider);
+      expect(state.cancellations, isEmpty);
+      expect(
+        state.jobs.single.status,
+        reset ? JobStatus.running : JobStatus.completed,
+      );
+    }
+  });
+
+  test('lost cancel response and missing job keep outcome unknown', () async {
+    api.dio.httpClientAdapter = StubAdapter((options) {
+      if (options.method == 'POST') {
+        throw DioException(
+          requestOptions: options,
+          type: DioExceptionType.receiveTimeout,
+        );
+      }
+      return jsonBody([]);
+    });
+    client.applyJson(jsonEncode(job('j1').toJson()));
+    await client.cancel('j1');
+    final state = container.read(jobsClientProvider);
+    expect(state.jobs.single.status, JobStatus.unknown);
+    expect(state.cancellations, isEmpty);
   });
 
   test(

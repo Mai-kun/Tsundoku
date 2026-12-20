@@ -269,20 +269,28 @@ void main() {
       expect(find.text('Нет активных задач'), findsOneWidget);
     });
 
-    testWidgets('задача: название, %, cancel → DELETE job', (tester) async {
+    testWidgets('queue offers retry only after confirming active status', (
+      tester,
+    ) async {
       setupApi();
-      container
-          .read(jobsClientProvider.notifier)
-          .applyJson(
-            jsonEncode({
-              'jobId': 'j1',
-              'title': 'Sync anime: Frieren',
-              'progressPercent': 45,
-              'currentStep': 'Fetching episodes',
-              'status': 'Running',
-              'startedAt': '2024-01-01T00:00:00Z',
-            }),
-          );
+      final active = {
+        'jobId': 'j1',
+        'title': 'Sync anime: Frieren',
+        'progressPercent': 45,
+        'currentStep': 'Fetching episodes',
+        'status': 'Running',
+        'startedAt': '2024-01-01T00:00:00Z',
+      };
+      var attempts = 0;
+      handler = (options) {
+        if (options.path == '/api/jobs/j1/cancel') {
+          return jsonBody(null, ++attempts == 1 ? 403 : 204);
+        }
+        if (options.path == '/api/jobs') return jsonBody([active]);
+        return jsonBody([]);
+      };
+      final controller = container.read(jobsClientProvider.notifier);
+      controller.applyJson(jsonEncode(active));
       await pumpModal(tester);
       await tester.pumpAndSettle();
 
@@ -290,10 +298,15 @@ void main() {
       expect(find.text('45%'), findsOneWidget);
       expect(find.text('Отменить задачу'), findsOneWidget); // cancellable
 
-      // cancel → DELETE /api/jobs/j1 (проверка по seen).
       await tester.tap(find.text('Отменить задачу'));
       await tester.pumpAndSettle();
-      expect(adapter.seen.any((o) => o.path.contains('/api/jobs/j1')), isTrue);
+      expect(find.text('Нет прав для отмены этой задачи.'), findsOneWidget);
+      await tester.tap(find.text('Повторить отмену'));
+      await tester.pumpAndSettle();
+      expect(attempts, 2);
+      expect(find.text('Отмена запрошена. Ждём результата.'), findsOneWidget);
+      expect(find.text('Отменить задачу'), findsNothing);
+      controller.reset();
     });
 
     testWidgets('F16b missing job shows last progress and refresh guidance', (

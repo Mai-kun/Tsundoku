@@ -15,6 +15,7 @@ import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/enums.dart';
 import '../../shared/types/index.dart' show ApiRateLimitStatus;
 import '../../shared/ui/tsundoku_scroll.dart';
+import 'job_cancellation_notice.dart';
 
 class ActivityDropdown extends ConsumerStatefulWidget {
   const ActivityDropdown({super.key});
@@ -430,6 +431,7 @@ class _Popover extends ConsumerWidget {
                               th: th,
                               statusLabel: _statusLabel(job),
                               cancellable: _isCancellable(job),
+                              cancellation: jobs.cancellations[job.jobId],
                               onCancel: () => unawaited(
                                 state.ref
                                     .read(jobsClientProvider.notifier)
@@ -560,6 +562,7 @@ class _JobCard extends StatelessWidget {
   final TsundokuTheme th;
   final String statusLabel;
   final bool cancellable;
+  final JobCancellation? cancellation;
   final VoidCallback onCancel;
 
   const _JobCard({
@@ -568,6 +571,7 @@ class _JobCard extends StatelessWidget {
     required this.th,
     required this.statusLabel,
     required this.cancellable,
+    required this.cancellation,
     required this.onCancel,
   });
 
@@ -601,8 +605,14 @@ class _JobCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (cancellable)
-                _CancelButton(t: t, title: title, onCancel: onCancel),
+              if (cancellable && cancellation == null)
+                IconButton(
+                  tooltip: t.activity.cancelAria(title: title),
+                  onPressed: onCancel,
+                  icon: const Icon(LucideIcons.x, size: 14),
+                  color: th.textMuted,
+                  visualDensity: VisualDensity.compact,
+                ),
             ],
           ),
           const SizedBox(height: 8), // mt-2
@@ -649,61 +659,9 @@ class _JobCard extends StatelessWidget {
               ),
             ],
           ),
+          if (cancellation case final request?)
+            JobCancellationNotice(request: request, t: t, onRetry: onCancel),
         ],
-      ),
-    );
-  }
-}
-
-class _CancelButton extends StatefulWidget {
-  final Translations t;
-  final String title;
-  final VoidCallback onCancel;
-
-  const _CancelButton({
-    required this.t,
-    required this.title,
-    required this.onCancel,
-  });
-
-  @override
-  State<_CancelButton> createState() => _CancelButtonState();
-}
-
-class _CancelButtonState extends State<_CancelButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: Tooltip(
-        message: widget.t.activity.cancel,
-        child: GestureDetector(
-          onTap: widget.onCancel,
-          child: Semantics(
-            button: true,
-            label: widget.t.activity.cancelAria(title: widget.title),
-            child: Container(
-              width: 24, // h-6 w-6
-              height: 24,
-              decoration: BoxDecoration(
-                color: _hovered
-                    ? const Color(0x33F43F5E) // hover:bg-rose-500/20
-                    : Colors.transparent,
-                shape: BoxShape.circle, // rounded-full
-              ),
-              child: Icon(
-                LucideIcons.x, // X size={13}
-                size: 13,
-                color: _hovered
-                    ? const Color(0xFFFDA4AF) // hover:text-rose-300
-                    : Colors.white.withAlpha(120), // text-muted
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

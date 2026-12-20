@@ -33,6 +33,7 @@ import '../../shared/ui/text_field.dart';
 import '../../shared/ui/tsundoku_image.dart';
 import '../../shared/utils/url_media_parser.dart';
 import '../media-detail/external_detail_modal.dart';
+import 'job_cancellation_notice.dart';
 
 final _franchiseTargetProvider = FutureProvider.autoDispose
     .family<FranchiseDetails?, (String, int)>((ref, target) async {
@@ -843,6 +844,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
                 for (final job in jobs.jobs)
                   _JobCard(
                     job: job,
+                    cancellation: jobs.cancellations[job.jobId],
                     th: th,
                     t: t,
                     onCancel: () => unawaited(
@@ -2586,12 +2588,14 @@ class _JobsTabButton extends StatelessWidget {
 /// Batch imports also show a notice and ETA, plus a step or error.
 class _JobCard extends StatelessWidget {
   final JobProgress job;
+  final JobCancellation? cancellation;
   final TsundokuTheme th;
   final Translations t;
   final VoidCallback onCancel;
 
   const _JobCard({
     required this.job,
+    required this.cancellation,
     required this.th,
     required this.t,
     required this.onCancel,
@@ -2650,38 +2654,12 @@ class _JobCard extends StatelessWidget {
                   fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
-              if (cancellable) ...[
-                const SizedBox(width: 12),
-                Tooltip(
-                  message: t.activity.cancel,
-                  child: GestureDetector(
-                    onTap: onCancel,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ), // px-2.5 py-1
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: Colors.white.withAlpha(21),
-                        ), // /[0.08]
-                        color: th.bgSurface, // bg-field
-                      ),
-                      child: Text(
-                        t.activity.cancel,
-                        style: const TextStyle(
-                          fontSize: 11, // text-[11px]
-                          fontWeight: FontWeight.w500,
-                          color: Color(0xFF94A3B8), // text-muted
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
             ],
           ),
+          if (cancellable && cancellation == null)
+            TextButton(onPressed: onCancel, child: Text(t.activity.cancel)),
+          if (cancellation case final request?)
+            JobCancellationNotice(request: request, t: t, onRetry: onCancel),
           const SizedBox(height: 12), // mt-3
           // role=progressbar: h-2 rounded-full bg-white/[0.08]; fill
           // scaleX(progress) — transition 500ms ease-out.

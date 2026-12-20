@@ -5,6 +5,7 @@ library;
 import 'package:collection/collection.dart';
 
 import 'enums.dart';
+import 'import_file_report.dart';
 import 'models.dart' show ExternalMedia, MediaItem;
 
 // ---------------------------------------------------------------------------
@@ -1191,6 +1192,7 @@ class ImportPreviewRequest {
 
 /// Response to an import preview request.
 class ImportPreviewResponseDto {
+  final ImportFileReport? fileReport;
   final String provider;
   final List<ParsedMediaItemDto> items;
   final int totalCount;
@@ -1204,6 +1206,7 @@ class ImportPreviewResponseDto {
   final String? steamId64;
 
   const ImportPreviewResponseDto({
+    this.fileReport,
     required this.provider,
     required this.items,
     required this.totalCount,
@@ -1240,6 +1243,7 @@ class ImportPreviewResponseDto {
         (json['newCount'] as num?)?.toInt() ??
         (total - existing - probable).clamp(0, total);
     return ImportPreviewResponseDto(
+      fileReport: ImportFileReport.tryParse(json['fileReport']),
       provider: (json['provider'] as String?) ?? '',
       items: itemsList,
       totalCount: total,

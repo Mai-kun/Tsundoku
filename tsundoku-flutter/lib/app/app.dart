@@ -1059,10 +1059,14 @@ class _AppRouterState extends ConsumerState<_AppRouter>
               onOpen: openDetail,
               onGroupCreated: _openNewFranchise,
               onMediaChanged: mediaChanged,
+              onListsChanged: mediaChanged,
               onEdit: (item) => openCreate(item),
               onOpenStaleBacklog: () =>
                   setState(() => _isStaleBacklogOpen = true),
               onSearchCommandSettings: _openSearchCommandSettings,
+              onSearchLibrary: () => _openSearch(null, external: true),
+              onImportLibrary: () => openSettings('import'),
+              onClearCategory: () => navigate(AppViews.home),
               initiallyOpenTimeBudget: _routeParameters['popover'] == 'time',
             ),
           ),
@@ -1157,6 +1161,8 @@ class _AppRouterState extends ConsumerState<_AppRouter>
       );
     } else if (viewKey == AppViews.calendar) {
       return CalendarView(
+        active: _renderedView == viewKey,
+        refreshKey: _mediaRevision,
         key: const ValueKey('calendar'),
         feedScrollController: _controllerFor(viewKey),
         padding: const EdgeInsets.all(24),

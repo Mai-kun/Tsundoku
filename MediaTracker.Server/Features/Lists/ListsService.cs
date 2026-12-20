@@ -21,6 +21,7 @@ public sealed record CustomListDetailDto(
 public sealed record CreateListRequest(string Name, string? Description, string? Icon, string? Color, string? SmartQueryJson);
 public sealed record UpdateListRequest(string Name, string? Description, string? Icon, string? Color, string? SmartQueryJson);
 public sealed record AddMediaToListRequest(Guid MediaId);
+public sealed record SmartListPreviewDto(int ItemsCount, IReadOnlyList<string?> PreviewCovers);
 
 public sealed class CreateListRequestValidator : AbstractValidator<CreateListRequest>
 {
@@ -42,6 +43,29 @@ public sealed class UpdateListRequestValidator : AbstractValidator<UpdateListReq
 
 public sealed class ListsService(AppDbContext db)
 {
+    public async Task<SmartListPreviewDto?> PreviewAsync(SmartListQueryDto query, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (!SmartListEvaluator.IsValidPreview(query)) return null;
+
+        var blurredSources = await CoverBlurSettings.ReadAsync(db, ct);
+        var limit = query.Limit ?? int.MaxValue;
+        var size = Math.Min(4, limit);
+        var first = new List<MediaItem>(size * 2);
+        var count = 0;
+        await foreach (var batch in db.ReadSmartPreviewBatchesAsync(query.MaxEpisodes.HasValue, ct))
+        {
+            var matches = SmartListEvaluator.Evaluate(batch, query);
+            // Capping each batch at the global limit preserves the capped sum
+            // and every candidate for the first four positions.
+            count = Math.Min(limit, count + matches.Count);
+            for (var i = 0; i < Math.Min(size, matches.Count); i++) first.Add(matches[i]);
+            SmartListEvaluator.Sort(first, query);
+            if (first.Count > size) first.RemoveRange(size, first.Count - size);
+        }
+        return new(count, first.Select(item => PreviewCover(item, blurredSources)).ToArray());
+    }
+
     public async Task<IReadOnlyList<CustomListSummaryDto>> GetListsAsync(CancellationToken ct)
     {
         var conn = await db.OpenConnectionAsync(ct);

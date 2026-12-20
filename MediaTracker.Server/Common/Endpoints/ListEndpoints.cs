@@ -20,6 +20,16 @@ public static class ListEndpoints
             .WithTags("Коллекции / Lists")
             .WithSummary("Содержимое списка и тайтлы");
 
+        group.MapPost("/preview", async (
+            [FromBody] SmartListQueryDto query, ListsService service, CancellationToken ct) =>
+            await service.PreviewAsync(query, ct) is { } preview
+                ? Results.Ok(preview)
+                : Results.BadRequest())
+            .Produces<SmartListPreviewDto>()
+            .Produces(StatusCodes.Status400BadRequest)
+            .WithTags("Коллекции / Lists")
+            .WithSummary("Количество совпадений и первые обложки по правилам умного списка");
+
         group.MapPost("/", async (
             [FromBody] CreateListRequest request, IValidator<CreateListRequest> validator,
             ListsService service, CancellationToken ct) =>

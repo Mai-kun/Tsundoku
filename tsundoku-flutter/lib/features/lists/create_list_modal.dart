@@ -7,16 +7,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:tsundoku_flutter/entities/media/model/cover_url.dart';
 import 'package:tsundoku_flutter/features/lists/smart_list_builder.dart';
+import 'package:tsundoku_flutter/features/lists/smart_list_preview.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
-import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/modal.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
-import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_scroll.dart';
 
 const List<String> kCustomListColors = <String>[
@@ -38,20 +37,11 @@ const List<({String key, IconData icon})> kCustomListIcons =
       (key: 'flame', icon: LucideIcons.flame),
     ];
 
-typedef SmartListBuilderWidget = Widget Function(
-  BuildContext context, {
-  required SmartListQuery query,
-  required ValueChanged<SmartListQuery> onQueryChange,
-  required ValueChanged<List<MediaItem>> onMatchesChange,
-  required List<MediaItem> allMedia,
-});
-
 class CreateListModal extends ConsumerStatefulWidget {
   final bool isOpen;
   final CustomListSummary? list;
   final VoidCallback onClose;
   final VoidCallback onSaved;
-  final SmartListBuilderWidget? smartListBuilder;
 
   const CreateListModal({
     super.key,
@@ -59,14 +49,14 @@ class CreateListModal extends ConsumerStatefulWidget {
     this.list,
     required this.onClose,
     required this.onSaved,
-    this.smartListBuilder,
   });
 
   @override
   ConsumerState<CreateListModal> createState() => _CreateListModalState();
 }
 
-class _CreateListModalState extends ConsumerState<CreateListModal> {
+class _CreateListModalState extends ConsumerState<CreateListModal>
+    with ServerDataState<CreateListModal> {
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _descriptionController = TextEditingController();
   String _color = kCustomListColors[0];
@@ -75,26 +65,29 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
   String? _error;
   String _listType = 'manual'; // 'manual' | 'smart'
   SmartListQuery _smartQuery = const SmartListQuery();
-  List<MediaItem> _allMedia = const <MediaItem>[];
-  List<MediaItem> _matchedItems = const <MediaItem>[];
-  bool _lastOpen = false;
+  bool _validInput = true;
+  bool _unreadableRules = false;
+  int _generation = 0;
+
+  bool get _invalidRules =>
+      _listType == 'smart' &&
+      (_unreadableRules || !_validInput || !validSmartRules(_smartQuery));
 
   @override
   void initState() {
     super.initState();
     if (widget.isOpen) {
       _initFields();
-      _lastOpen = true;
     }
   }
 
   @override
   void didUpdateWidget(covariant CreateListModal oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.isOpen && !_lastOpen) {
+    if (widget.isOpen &&
+        (!oldWidget.isOpen || widget.list?.id != oldWidget.list?.id)) {
       _initFields();
     }
-    _lastOpen = widget.isOpen;
   }
 
   @override
@@ -112,34 +105,28 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
     _icon = list?.icon ?? 'list';
     _error = null;
 
-    if (list?.smartQueryJson != null && list!.smartQueryJson!.isNotEmpty) {
+    _generation++;
+    _busy = false;
+    _validInput = true;
+    _unreadableRules = false;
+    _smartQuery = const SmartListQuery();
+    _listType = 'manual';
+    if (list?.isSmart == true || list?.smartQueryJson != null) {
       _listType = 'smart';
       try {
-        _smartQuery = SmartListQuery.fromJson(
-          jsonDecode(list.smartQueryJson!) as Map<String, dynamic>,
-        );
+        _smartQuery = readSmartRules(list!.smartQueryJson!);
       } catch (_) {
-        _smartQuery = const SmartListQuery();
+        _unreadableRules = true;
       }
-    } else {
-      _listType = 'manual';
-      _smartQuery = const SmartListQuery();
-    }
-
-    if (widget.list == null) {
-      ref
-          .read(apiClientProvider)
-          .getMedia()
-          .then((items) {
-            if (mounted) setState(() => _allMedia = items);
-          })
-          .catchError((_) {});
     }
   }
 
   Future<void> _save() async {
     final name = _nameController.text.trim();
-    if (name.isEmpty || _busy) return;
+    if (name.isEmpty || _busy || _invalidRules || !isCurrentServerData) return;
+    final generation = _generation;
+    bool active() =>
+        isCurrentServerData && widget.isOpen && generation == _generation;
 
     setState(() {
       _busy = true;
@@ -165,16 +152,17 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
       } else {
         await api.createList(payload);
       }
+      if (!active()) return;
       widget.onSaved();
       widget.onClose();
     } catch (caught) {
-      if (mounted) {
+      if (active()) {
         setState(() {
           _error = errorMessage(caught, ref.read(i18nProvider));
         });
       }
     } finally {
-      if (mounted) {
+      if (active()) {
         setState(() => _busy = false);
       }
     }
@@ -190,7 +178,8 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.isOpen) {
+    ref.watch(serverDataRevisionProvider);
+    if (!widget.isOpen || !isCurrentServerData) {
       return TsundokuModal(
         isOpen: false,
         onClose: widget.onClose,
@@ -229,7 +218,7 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
+                      Expanded(child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
@@ -251,7 +240,7 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                             ),
                           ),
                         ],
-                      ),
+                      )),
                       IconButton(
                         padding: const EdgeInsets.all(4),
                         constraints: const BoxConstraints(),
@@ -277,6 +266,8 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                             onTap: () {
                               setState(() {
                                 _listType = 'manual';
+                                _validInput = true;
+                                _unreadableRules = false;
                                 _smartQuery = const SmartListQuery();
                               });
                             },
@@ -454,27 +445,16 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                               children: [
                                 const Divider(color: Colors.white10, height: 1),
                                 const SizedBox(height: 16),
-                                widget.smartListBuilder != null
-                                    ? widget.smartListBuilder!(
-                                        context,
-                                        query: _smartQuery,
-                                        onQueryChange: (q) =>
-                                            setState(() => _smartQuery = q),
-                                        onMatchesChange: (m) =>
-                                            setState(() => _matchedItems = m),
-                                        allMedia: _allMedia,
-                                      )
-                                    : SmartListBuilder(
-                                        query: _smartQuery,
-                                        onQueryChange: (q) =>
-                                            setState(() => _smartQuery = q),
-                                        onMatchesChange: (m) {
-                                          if (mounted) {
-                                            setState(() => _matchedItems = m);
-                                          }
-                                        },
-                                        allMedia: _allMedia,
-                                      ),
+                                SmartListBuilder(
+                                  key: ValueKey(_generation),
+                                  query: _smartQuery,
+                                  onValidityChanged: (valid) =>
+                                      _validInput = valid,
+                                  onQueryChange: (query) => setState(() {
+                                    _smartQuery = query;
+                                    _unreadableRules = false;
+                                  }),
+                                ),
                                 const SizedBox(height: 16),
                               ],
                             )
@@ -515,126 +495,32 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                 color: Color(0xE612151C),
                 border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
               ),
-              child: Row(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Left preview
-                  Expanded(
-                    child: _listType == 'smart'
-                        ? Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0x268B5CF6),
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: const Color(0x668B5CF6),
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      LucideIcons.zap,
-                                      size: 12,
-                                      color: Color(0xFFDDD6FE),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      t.views.smartPreviewCount(
-                                        n: _matchedItems.length,
-                                      ),
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: Color(0xFFDDD6FE),
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                  if (_listType == 'smart')
+                    Semantics(
+                      liveRegion: true,
+                      child: _invalidRules
+                          ? Text(
+                              _unreadableRules
+                                  ? t.smartFlow.unreadable
+                                  : t.smartFlow.invalid,
+                              style: TextStyle(
+                                color: TsundokuTheme.of(context).warning,
                               ),
-                              if (_matchedItems.isNotEmpty) ...[
-                                const SizedBox(width: 8),
-                                Flexible(
-                                  child: SingleChildScrollView(
-                                    scrollDirection: Axis.horizontal,
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        for (
-                                          var i = 0;
-                                          i < _matchedItems.take(5).length;
-                                          i++
-                                        ) ...[
-                                          if (i > 0) const SizedBox(width: 4),
-                                          SizedBox(
-                                            width: 24,
-                                            height: 34,
-                                            child: Container(
-                                              clipBehavior: Clip.antiAlias,
-                                              decoration: BoxDecoration(
-                                                color: const Color(0xFF1A1E28),
-                                                borderRadius:
-                                                    BorderRadius.circular(4),
-                                                border: Border.all(
-                                                  color: const Color(
-                                                    0x1AFFFFFF,
-                                                  ),
-                                                ),
-                                              ),
-                                              child:
-                                                  _matchedItems[i].coverUrl !=
-                                                          null &&
-                                                      _matchedItems[i]
-                                                          .coverUrl!
-                                                          .isNotEmpty
-                                                  ? TsundokuImage(
-                                                      blurred: _matchedItems[i]
-                                                          .isCoverBlurred,
-                                                      imageUrl:
-                                                          fullSizeCoverUrl(
-                                                            _matchedItems[i]
-                                                                .coverUrl!,
-                                                          ),
-                                                      width: 24,
-                                                      height: 34,
-                                                      fit: BoxFit.cover,
-                                                      errorWidget: const Center(
-                                                        child: Icon(
-                                                          LucideIcons.image,
-                                                          size: 12,
-                                                          color: Color(
-                                                            0xFF64748B,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    )
-                                                  : const Center(
-                                                      child: Icon(
-                                                        LucideIcons.image,
-                                                        size: 12,
-                                                        color: Color(
-                                                          0xFF64748B,
-                                                        ),
-                                                      ),
-                                                    ),
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-
-                  // Right actions
+                            )
+                          : SmartListPreview(
+                              key: ValueKey((_generation, _smartQuery)),
+                              query: _smartQuery,
+                            ),
+                    ),
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    children: [
                   TextButton(
                     onPressed: widget.onClose,
                     child: Text(
@@ -645,9 +531,8 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
                   ElevatedButton(
-                    onPressed: _nameController.text.trim().isEmpty || _busy
+                    onPressed: _nameController.text.trim().isEmpty || _busy || _invalidRules
                         ? null
                         : _save,
                     style: ElevatedButton.styleFrom(
@@ -675,6 +560,8 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
+                  ),
+                    ],
                   ),
                 ],
               ),
@@ -715,14 +602,14 @@ class _CreateListModalState extends ConsumerState<CreateListModal> {
               color: active ? activeColor : const Color(0xFF94A3B8),
             ),
             const SizedBox(width: 6),
-            Text(
+            Flexible(child: Text(
               label,
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
                 color: active ? activeColor : const Color(0xFF94A3B8),
               ),
-            ),
+            )),
           ],
         ),
       ),

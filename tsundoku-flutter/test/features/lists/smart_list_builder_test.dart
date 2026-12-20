@@ -5,54 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/features/lists/smart_list_builder.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
-import 'package:tsundoku_flutter/shared/types/models.dart';
-
-List<MediaItem> _sampleMedia() {
-  return [
-    MediaItem.fromJson(<String, dynamic>{
-      'id': 'm1',
-      'title': 'Elden Ring',
-      'type': 'game',
-      'status': 2, // completed
-      'score': 10,
-      'createdAt': '2024-01-01T00:00:00Z',
-    }),
-    MediaItem.fromJson(<String, dynamic>{
-      'id': 'm2',
-      'title': 'Cyberpunk 2077',
-      'type': 'game',
-      'status': 1, // in progress
-      'score': 8,
-      'createdAt': '2024-02-01T00:00:00Z',
-    }),
-    MediaItem.fromJson(<String, dynamic>{
-      'id': 'm3',
-      'title': 'Spirited Away',
-      'type': 'movie',
-      'status': 2,
-      'score': 9,
-      'isAnime': true,
-      'durationMinutes': 125,
-      'createdAt': '2024-03-01T00:00:00Z',
-    }),
-    MediaItem.fromJson(<String, dynamic>{
-      'id': 'm4',
-      'title': 'Berserk',
-      'type': 'manga',
-      'status': 0, // planned
-      'score': 10,
-      'totalChapters': 364,
-      'author': 'Kentaro Miura',
-      'createdAt': '2024-04-01T00:00:00Z',
-    }),
-  ];
-}
 
 Widget _buildSubject({
   SmartListQuery query = const SmartListQuery(),
   ValueChanged<SmartListQuery>? onQueryChange,
-  List<MediaItem>? allMedia,
-  ValueChanged<List<MediaItem>>? onMatchesChange,
+  ValueChanged<bool>? onValidityChanged,
 }) {
   return ProviderScope(
     child: MaterialApp(
@@ -64,8 +21,7 @@ Widget _buildSubject({
             child: SmartListBuilder(
               query: query,
               onQueryChange: onQueryChange ?? (_) {},
-              allMedia: allMedia ?? _sampleMedia(),
-              onMatchesChange: onMatchesChange,
+              onValidityChanged: onValidityChanged,
             ),
           ),
         ),
@@ -127,38 +83,24 @@ void main() {
     expect(applied?.categories, contains('game'));
   });
 
-  testWidgets('evaluates matches locally and notifies onMatchesChange', (
-    tester,
-  ) async {
-    List<MediaItem>? matched;
-
+  testWidgets('invalid numeric input differs from removing a rule', (tester) async {
+    bool? valid;
+    SmartListQuery? applied;
     await tester.pumpWidget(
       _buildSubject(
-        query: const SmartListQuery(minScore: 9),
-        onMatchesChange: (m) => matched = m,
+        onValidityChanged: (value) => valid = value,
+        onQueryChange: (q) => applied = q,
       ),
     );
-    await tester.pumpAndSettle();
-
-    expect(matched, isNotNull);
-    // Should match Elden Ring (10), Spirited Away (9), Berserk (10)
-    expect(matched!.length, 3);
-    expect(matched!.any((m) => m.title == 'Elden Ring'), isTrue);
-    expect(matched!.any((m) => m.title == 'Cyberpunk 2077'), isFalse);
-  });
-
-  testWidgets('evaluateLocally filters categories, author, and sorts', (
-    tester,
-  ) async {
-    final media = _sampleMedia();
-
-    // Filter manga by author
-    final res = evaluateLocally(
-      media,
-      const SmartListQuery(categories: ['manga'], creatorContains: 'Miura'),
-    );
-
-    expect(res.length, 1);
-    expect(res.first.title, 'Berserk');
+    final score = find.byType(TextField).first;
+    await tester.ensureVisible(score);
+    await tester.enterText(score, 'invalid');
+    expect(valid, isFalse);
+    await tester.enterText(score, '');
+    expect(valid, isTrue);
+    expect(applied!.minScore, isNull);
+    await tester.enterText(score, '9');
+    expect(valid, isTrue);
+    expect(applied!.minScore, 9);
   });
 }

@@ -360,6 +360,7 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(SqliteQueryPlanEntry))]
 [JsonSerializable(typeof(SqliteQueryPlanReport))]
 [JsonSerializable(typeof(SmartListQueryDto))]
+[JsonSerializable(typeof(SmartListPreviewDto))]
 // --- Settings and configuration ---
 [JsonSerializable(typeof(string[]))]
 [JsonSerializable(typeof(List<string>))]

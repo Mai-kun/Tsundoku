@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +16,28 @@ import '../../shared/ui/toast.dart';
 mixin CardPresentationActions<T extends ConsumerStatefulWidget>
     on ConsumerState<T> {
   MediaItem get presentationItem;
+  List<MenuItem> buildCardMenuItems();
+
+  void showCardMenu([Offset? position]) {
+    final box = context.findRenderObject()! as RenderBox;
+    final anchor = position ?? box.localToGlobal(box.size.bottomLeft(Offset.zero));
+    openContextMenu(ref, anchor.dx, anchor.dy, buildCardMenuItems());
+  }
+
+  KeyEventResult handleMenuKey(FocusNode card, KeyEvent event) {
+    if (!card.hasPrimaryFocus || event is! KeyDownEvent) {
+      return KeyEventResult.ignored;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    if (const SingleActivator(LogicalKeyboardKey.contextMenu)
+            .accepts(event, keyboard) ||
+        const SingleActivator(LogicalKeyboardKey.f10, shift: true)
+            .accepts(event, keyboard)) {
+      showCardMenu();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
 
   (MediaItem, bool)? _cover;
   (MediaItem, int?)? _rating;

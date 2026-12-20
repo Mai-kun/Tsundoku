@@ -134,6 +134,8 @@ class _BaseCardState extends ConsumerState<BaseCard>
   }
 
   KeyEventResult _handleKeydown(FocusNode node, KeyEvent event) {
+    final menu = handleMenuKey(node, event);
+    if (menu == KeyEventResult.handled) return menu;
     final open = widget.props.onOpen;
     if (open == null ||
         presentationSaving ||
@@ -157,7 +159,9 @@ class _BaseCardState extends ConsumerState<BaseCard>
     }
   }
 
-  List<MenuItem> _buildCardMenuItems(MediaItem item) {
+  @override
+  List<MenuItem> buildCardMenuItems() {
+    final item = presentationItem;
     final t = ref.read(tProvider);
     final sourceLink = providerLink(item, t);
     final posterDataPath = _localAssetDataPath(item.coverUrl);
@@ -511,14 +515,8 @@ class _BaseCardState extends ConsumerState<BaseCard>
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: presentationSaving ? null : () => props.onOpen?.call(item),
-          onSecondaryTapUp: (details) {
-            openContextMenu(
-              ref,
-              details.globalPosition.dx,
-              details.globalPosition.dy,
-              _buildCardMenuItems(item),
-            );
-          },
+          onSecondaryTapUp: (details) => showCardMenu(details.globalPosition),
+          onLongPress: showCardMenu,
           child: AspectRatio(
             aspectRatio: 2 / 3, // aspect-[2/3]
             child: AnimatedContainer(

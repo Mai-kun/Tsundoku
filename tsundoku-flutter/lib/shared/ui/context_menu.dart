@@ -110,7 +110,8 @@ class _ContextMenuState extends ConsumerState<ContextMenu>
 
   List<MenuItem> _lastItems = const <MenuItem>[];
   bool _wasOpen = false;
-  final FocusNode _panelFocusNode = FocusNode();
+  final _panelFocusNode = FocusScopeNode();
+  FocusNode? _previousFocus;
 
   @override
   void dispose() {
@@ -158,6 +159,9 @@ class _ContextMenuState extends ConsumerState<ContextMenu>
   }
 
   void _resetForOpen() {
+    if (!_panelFocusNode.hasFocus) {
+      _previousFocus = FocusManager.instance.primaryFocus;
+    }
     _menuHold.dispose();
     _animController.reset();
     _heldItem = null;
@@ -169,6 +173,15 @@ class _ContextMenuState extends ConsumerState<ContextMenu>
       _syncOverlayEntry();
       if (ref.read(contextMenuStoreProvider).isOpen) {
         _animController.forward(from: 0.0);
+        // The overlay is inserted above an already focused route. Autofocus
+        // alone cannot move focus from the invoking card into this scope.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted &&
+              ref.read(contextMenuStoreProvider).isOpen &&
+              _panelFocusNode.parent != null) {
+            _panelFocusNode.requestFocus();
+          }
+        });
       }
     });
   }
@@ -214,14 +227,19 @@ class _ContextMenuState extends ConsumerState<ContextMenu>
     );
 
     return TsundokuScrollBarrier(
-      child: KeyboardListener(
-        focusNode: _panelFocusNode,
-        autofocus: true,
-        onKeyEvent: (event) {
+      child: FocusScope(
+        node: _panelFocusNode,
+        onKeyEvent: (_, event) {
           if (event is KeyDownEvent &&
               event.logicalKey == LogicalKeyboardKey.escape) {
+            final previous = _previousFocus;
             _closeMenu();
+            if (previous != null && previous.parent != null) {
+              previous.requestFocus();
+            }
+            return KeyEventResult.handled;
           }
+          return KeyEventResult.ignored;
         },
         child: ListenableBuilder(
           listenable: _menuHold.changes,
@@ -277,6 +295,7 @@ class _ContextMenuState extends ConsumerState<ContextMenu>
       _lastItems = state.items;
       _resetForOpen();
     } else if (!state.isOpen && _overlayEntry != null) {
+      _previousFocus = null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !ref.read(contextMenuStoreProvider).isOpen) {
           _removeOverlayEntry();

@@ -74,6 +74,7 @@ void main() {
     WidgetTester tester, {
     bool showMenu = false,
     bool blurred = false,
+    Widget? hover,
   }) async {
     final card = Center(
       child: SizedBox(
@@ -93,7 +94,7 @@ void main() {
               if (deleteError != null) throw deleteError!;
             },
           ),
-          hover: const SizedBox(key: Key('hover-layer')),
+          hover: hover ?? const SizedBox(key: Key('hover-layer')),
           children: const SizedBox(key: Key('passive')),
         ),
       ),
@@ -484,10 +485,7 @@ void main() {
     },
   );
 
-  testWidgets('Enter на фокусированной карточке → onOpen', (tester) async {
-    await pumpCard(tester);
-    // Мой Focus — единственный в поддереве BaseCard (traversal-группы — выше).
-    // Focus.of ищет предка: контекст берём из виджета ПОД Focus.
+  FocusNode cardFocus(WidgetTester tester) {
     final focusFinder = find
         .descendant(of: find.byType(BaseCard), matching: find.byType(Focus))
         .first;
@@ -496,7 +494,69 @@ void main() {
           .descendant(of: focusFinder, matching: find.byType(GestureDetector))
           .first,
     );
-    Focus.of(innerContext).requestFocus();
+    return Focus.of(innerContext);
+  }
+
+  testWidgets('card menu keys open at the edge and Escape restores focus', (
+    tester,
+  ) async {
+    await pumpCard(tester, showMenu: true);
+    final card = cardFocus(tester)..requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.f10);
+    expect(container.read(contextMenuStoreProvider).isOpen, isFalse);
+
+    for (final key in [LogicalKeyboardKey.f10, LogicalKeyboardKey.contextMenu]) {
+      final shift = key == LogicalKeyboardKey.f10;
+      if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(key);
+      if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+
+      final menu = container.read(contextMenuStoreProvider);
+      expect(menu.isOpen, isTrue);
+      expect(menu.items.map((item) => item.id), contains('copy-title'));
+      expect(Offset(menu.x, menu.y), tester.getBottomLeft(find.byType(BaseCard)));
+      expect(card.hasFocus, isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(container.read(contextMenuStoreProvider).isOpen, isFalse);
+      expect(card.hasPrimaryFocus, isTrue);
+      expect(openCount, 0);
+    }
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    expect(openCount, 1);
+  });
+
+  testWidgets('card menu shortcuts leave focused child buttons alone', (
+    tester,
+  ) async {
+    final child = FocusNode();
+    addTearDown(child.dispose);
+    await pumpCard(
+      tester,
+      showMenu: true,
+      hover: Material(
+        child: TextButton(
+          focusNode: child,
+          onPressed: () {},
+          child: const Text('Action'),
+        ),
+      ),
+    );
+    child.requestFocus();
+    await tester.pumpAndSettle();
+    expect(child.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+    expect(container.read(contextMenuStoreProvider).isOpen, isFalse);
+  });
+
+  testWidgets('Enter на фокусированной карточке → onOpen', (tester) async {
+    await pumpCard(tester);
+    cardFocus(tester).requestFocus();
     await tester.pump();
 
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);

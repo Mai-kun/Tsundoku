@@ -27,9 +27,22 @@ class FranchiseGroupCard extends ConsumerStatefulWidget {
 class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
     with CardPresentationActions<FranchiseGroupCard> {
   bool _hovered = false;
+  final _cardFocus = FocusNode();
+
+  @override
+  void dispose() {
+    _cardFocus.dispose();
+    super.dispose();
+  }
 
   @override
   MediaItem get presentationItem => widget.props.item;
+
+  @override
+  List<MenuItem> buildCardMenuItems() {
+    final t = ref.read(tProvider);
+    return [ratingMenu(t), ?coverBlurMenu(t)];
+  }
 
   static const _numbers = TextStyle(
     fontFamily: 'Inter',
@@ -50,7 +63,7 @@ class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
     final cover = item.coverUrl ?? item.coverUrls.firstOrNull;
     final blurControl = coverBlurControl(t, hovered: _hovered);
 
-    return AspectRatio(
+    final card = AspectRatio(
       aspectRatio: 2 / 3,
       child: Stack(
         fit: StackFit.expand,
@@ -82,16 +95,14 @@ class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
                 side: BorderSide(color: theme.borderStrong),
               ),
               child: InkWell(
+                focusNode: _cardFocus,
                 onHover: (hovered) => setState(() => _hovered = hovered),
                 onTap: open == null || presentationSaving
                     ? null
                     : () => open(item),
-                onSecondaryTapUp: (details) => openContextMenu(
-                  ref,
-                  details.globalPosition.dx,
-                  details.globalPosition.dy,
-                  [ratingMenu(t), ?coverBlurMenu(t)],
-                ),
+                onSecondaryTapUp: (details) =>
+                    showCardMenu(details.globalPosition),
+                onLongPress: showCardMenu,
                 child: PosterCardSurface(
                   borderRadius: radius,
                   poster: Stack(
@@ -191,6 +202,11 @@ class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
           ),
         ],
       ),
+    );
+    return Focus(
+      canRequestFocus: false,
+      onKeyEvent: (_, event) => handleMenuKey(_cardFocus, event),
+      child: card,
     );
   }
 }

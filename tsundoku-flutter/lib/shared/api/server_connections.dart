@@ -190,7 +190,7 @@ class ServerConnectionsData {
   };
 }
 
-enum ServerPingStatus { online, unauthorized, offline }
+enum ServerPingStatus { online, unauthorized, forbidden, offline }
 
 @immutable
 class ServerPingResult {
@@ -237,6 +237,8 @@ Future<ServerPingResult> defaultServerPinger(
       connectTimeout: timeout,
       receiveTimeout: timeout,
       sendTimeout: timeout,
+      // Classify denied requests even if the body is not valid JSON.
+      responseType: ResponseType.plain,
       validateStatus: (_) => true,
     ),
   );
@@ -254,10 +256,23 @@ Future<ServerPingResult> defaultServerPinger(
     if (code >= 200 && code < 300) {
       return const ServerPingResult(ServerPingStatus.online);
     }
-    if (code == 401 || code == 403) {
+    if (code == 401) {
       return ServerPingResult(
         ServerPingStatus.unauthorized,
         labels.tokenRequired,
+      );
+    }
+    if (code == 403) {
+      final problem = readProblemDetails(response.data);
+      final reason = (problem.detail ?? problem.title ?? '').trim();
+      final operation = t.profileFlow.sourcesDenied;
+      // An upstream proxy may echo the submitted authorization header.
+      final token = apiToken?.trim() ?? '';
+      return ServerPingResult(
+        ServerPingStatus.forbidden,
+        reason.isEmpty || (token.isNotEmpty && reason.contains(token))
+            ? operation
+            : '$operation $reason',
       );
     }
     return ServerPingResult(
@@ -669,7 +684,9 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
       } else if (_keepActiveConnection(ping.errorMessage)) {
         return;
       }
-      if (ping.isOnline || ping.isUnauthorized) {
+      if (ping.isOnline ||
+          ping.isUnauthorized ||
+          ping.status == ServerPingStatus.forbidden) {
         state = ServerConnectionsState(
           profiles: [profile],
           activeProfileId: profile.id,

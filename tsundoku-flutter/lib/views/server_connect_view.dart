@@ -154,13 +154,8 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
       setState(() {
         _isSubmitting = false;
         _statuses[profile.id] = ping;
-        _errorMessage = ref
-            .read(tProvider)
-            .serverConnect
-            .profileUnavailable(
-              name: profile.name,
-              reason: ping.errorMessage ?? '',
-            );
+        _errorMessage =
+            ping.errorMessage ?? ref.read(tProvider).serverConnect.unavailable;
       });
       return;
     }
@@ -584,12 +579,17 @@ class _ProfileCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final labels = ref.watch(tProvider).serverConnect;
+    final strings = ref.watch(tProvider);
+    final labels = strings.serverConnect;
     final (Color dotColor, String statusText) = switch (pingResult?.status) {
       ServerPingStatus.online => (const Color(0xFF34D399), labels.online),
       ServerPingStatus.unauthorized => (
         const Color(0xFFFBBF24),
         labels.needsToken,
+      ),
+      ServerPingStatus.forbidden => (
+        th.warningText,
+        strings.profileFlow.forbidden,
       ),
       ServerPingStatus.offline => (const Color(0xFFF87171), labels.offline),
       null => (th.textMuted, labels.checking),
@@ -661,6 +661,12 @@ class _ProfileCard extends ConsumerWidget {
                     fontFamily: 'monospace',
                   ),
                 ),
+                if (pingResult?.status == ServerPingStatus.forbidden)
+                  Text(
+                    pingResult?.errorMessage ??
+                        strings.profileFlow.sourcesDenied,
+                    style: TextStyle(fontSize: 12, color: th.warningText),
+                  ),
               ],
             ),
           ),

@@ -14,6 +14,7 @@ import 'package:tsundoku_flutter/main.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/api/server_connections.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart' show t;
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
 import 'package:tsundoku_flutter/views/home_view.dart'
@@ -23,7 +24,10 @@ import 'package:tsundoku_flutter/views/server_connect_view.dart';
 class _RecordingAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = <RequestOptions>[];
 
-  _RecordingAdapter();
+  final int status;
+  final String body;
+
+  _RecordingAdapter({this.status = 200, this.body = '[]'});
 
   @override
   Future<ResponseBody> fetch(
@@ -42,8 +46,8 @@ class _RecordingAdapter implements HttpClientAdapter {
       );
     }
     return ResponseBody.fromString(
-      jsonEncode(const <dynamic>[]),
-      200,
+      body,
+      status,
       headers: {
         Headers.contentTypeHeader: ['application/json'],
       },
@@ -692,6 +696,29 @@ void main() {
   });
 
   group('defaultServerPinger', () {
+    test('distinguishes bad credentials from denial of the sources request', () async {
+      Future<ServerPingResult> probe(int code, String body) =>
+          defaultServerPinger(
+            'https://fixture.invalid',
+            apiToken: 'synthetic-token',
+            adapter: _RecordingAdapter(status: code, body: body),
+          );
+      final unauthorized = await probe(401, '{}');
+      expect(unauthorized.isUnauthorized, isTrue);
+      expect(unauthorized.errorMessage, t.serverConnect.tokenRequired);
+      final denied = await probe(403, '{"detail":"Missing scope."}');
+      expect(denied.status, ServerPingStatus.forbidden);
+      expect(denied.isUnauthorized, isFalse);
+      expect(denied.isOnline, isFalse);
+      expect(
+        denied.errorMessage,
+        '${t.profileFlow.sourcesDenied} Missing scope.',
+      );
+      for (final body in ['invalid', '{"detail":"Bearer synthetic-token"}']) {
+        expect((await probe(403, body)).errorMessage, t.profileFlow.sourcesDenied);
+      }
+    });
+
     test('remote HTTP does not transmit a saved token', () async {
       final adapter = _RecordingAdapter();
       final result = await defaultServerPinger(

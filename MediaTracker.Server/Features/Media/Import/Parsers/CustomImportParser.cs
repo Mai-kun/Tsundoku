@@ -12,17 +12,43 @@ namespace MediaTracker.Server.Features.Media.Import.Parsers;
 public static class CustomImportParser
 {
     public static IReadOnlyList<ParsedMediaItemDto> Parse(string content, CancellationToken ct = default) =>
-        CsvHelperMini.ReadAnyRecords(content, ct)
-        .Select(Map)
-        .OfType<ParsedMediaItemDto>()
-        .ToArray();
+        ParseFile(content, ct).Items;
 
-    private static ParsedMediaItemDto? Map(Dictionary<string, string> row)
+    internal static ParsedImportFile ParseFile(string content, CancellationToken ct)
     {
-        var title = Get(row, "title", "name", "название");
-        var type = Type(Get(row, "type", "тип"));
-        if (string.IsNullOrWhiteSpace(title) || type is null) return null;
+        const int rejectionLimit = 50;
+        ct.ThrowIfCancellationRequested();
+        var trimmed = content.TrimStart().TrimStart('\uFEFF').TrimStart();
+        var json = trimmed.StartsWith('[') || trimmed.StartsWith('{');
+        IEnumerable<Dictionary<string, string>?> rows = json
+            ? CsvHelperMini.ReadJsonRecords(trimmed, ct)
+            : CsvHelperMini.ReadRecords(CsvHelperMini.Parse(content, keepEmptyRecords: true, ct), ct);
+        var items = new List<ParsedMediaItemDto>();
+        var errors = new List<ImportRejectedRowDto>();
+        var count = 0;
+        foreach (var row in rows)
+        {
+            ct.ThrowIfCancellationRequested();
+            count++;
+            var title = row is null ? "" : Get(row, "title", "name", "название");
+            var type = row is null ? null : Type(Get(row, "type", "тип"));
+            if (row is not null && !string.IsNullOrWhiteSpace(title) && type is not null)
+            {
+                items.Add(Map(row, title, type));
+                continue;
+            }
 
+            if (errors.Count >= rejectionLimit) continue;
+            var reason = row is null ? "invalidRecord"
+                : string.IsNullOrWhiteSpace(title) ? "missingTitle" : "unknownType";
+            errors.Add(new ImportRejectedRowDto(json ? count - 1 : count, reason));
+        }
+        return new ParsedImportFile(items,
+            new ImportFileReportDto(json ? "json" : "csv", count, items.Count, count - items.Count, errors));
+    }
+
+    private static ParsedMediaItemDto Map(Dictionary<string, string> row, string title, string type)
+    {
         var author = NullIfEmpty(Get(row, "author", "автор", "artist", "creator"));
         var studio = NullIfEmpty(Get(row, "studio", "студия", "developer", "разработчик", "publisher"));
         var director = NullIfEmpty(Get(row, "director", "режиссёр", "режиссер"));

@@ -91,7 +91,19 @@ public sealed record ImportPreviewResponseDto(
     string? DumpUrl = null,
     string? DumpFileName = null,
     int ProbableDuplicateCount = 0,
-    string? SteamId64 = null);
+    string? SteamId64 = null,
+    ImportFileReportDto? FileReport = null);
+
+/// <summary>File counts precede status/list filters and duplicate resolution.</summary>
+public sealed record ImportFileReportDto(
+    string Format,
+    int SourceCount,
+    int AcceptedCount,
+    int RejectedCount,
+    IReadOnlyList<ImportRejectedRowDto> RejectedRows);
+
+/// <summary>One-based CSV data record (header excluded), or zero-based JSON array index.</summary>
+public sealed record ImportRejectedRowDto(int Position, string Reason);
 
 public sealed record ImportCommitRequest(
     List<ParsedMediaItemDto> Items,

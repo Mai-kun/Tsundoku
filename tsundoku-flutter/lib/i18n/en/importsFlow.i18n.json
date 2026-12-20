@@ -1,0 +1,15 @@
+{
+  "summary": "File records {total: int} · Accepted {accepted: int} · Rejected {rejected: int}",
+  "report": "File review",
+  "csv": "CSV record {position: int} · {reason: String}",
+  "json": "JSON index {position: int} · {reason: String}",
+  "csvHint": "The first record after the header is 1. Blank lines are ignored.",
+  "jsonHint": "The first array entry has index 0.",
+  "missingTitle": "Missing title",
+  "unknownType": "Missing or unknown media type",
+  "invalidRecord": "Expected a JSON object",
+  "invalidRow": "Invalid record",
+  "limited": "Showing the first {count: int} rejected records.",
+  "retry": "Choose a corrected file",
+  "review": "Review accepted records"
+}

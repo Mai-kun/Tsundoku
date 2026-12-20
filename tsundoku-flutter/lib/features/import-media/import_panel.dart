@@ -502,14 +502,15 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     try {
       final picked = await platformService.pickFile();
       if (picked != null && mounted && revision == _fileSelectionRevision) {
+        setState(() => _preview = null);
         _acceptFile(picked);
       }
     } catch (error) {
       if (mounted && revision == _fileSelectionRevision) {
-        setState(
-          () =>
-              _error = TsundokuApi.errorMessage(error, ref.read(i18nProvider)),
-        );
+        setState(() {
+          _preview = null;
+          _error = TsundokuApi.errorMessage(error, ref.read(i18nProvider));
+        });
       }
     } finally {
       if (mounted) setState(() => _filePickerOpen = false);
@@ -677,7 +678,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   }
 
   Future<void> _runImport() async {
-    if (_busy || _preview != null) return;
+    if (_busy || _preview != null || _filePickerOpen) return;
     final t = ref.read(tProvider);
 
     final anilistProfile =
@@ -944,6 +945,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         _mangalibStatusRequested = false;
         _targetListId = null;
         _fileSelectionRevision++;
+        _file = null;
         _preview = null;
       });
       _loadProviderDetails();
@@ -1059,7 +1061,11 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             onCustomListChanged: _provider == ImportProvider.mangalib
                 ? (name, create) => _mangalibFolderLists[name] = create
                 : null,
-            onClose: () => setState(() => _preview = null),
+            onClose: () => setState(() {
+              _fileSelectionRevision++;
+              _preview = null;
+            }),
+            onReplaceFile: _filePickerOpen ? null : _pickFile,
             onConfirmCommit: _commitPreviewSelection,
           ),
         ),
@@ -2650,6 +2656,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     final t = ref.watch(tProvider);
     final theme = TsundokuTheme.of(context);
     final hasFile = _file != null;
+    final revision = _fileSelectionRevision;
 
     final borderColor = _dragging
         ? st.accent
@@ -2670,7 +2677,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         }
       },
       onFilesDropped: (files) {
-        if (files.isNotEmpty && mounted) {
+        if (files.isNotEmpty && mounted && revision == _fileSelectionRevision &&
+            _preview == null) {
           _acceptFile((name: files.first.name, bytes: files.first.bytes));
         }
       },

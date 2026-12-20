@@ -52,17 +52,18 @@ public sealed class ImportMediaHandler(
     public async Task<Result<ImportPreviewResponseDto>> PreviewFileAsync(ImportFileRequest request, CancellationToken ct)
     {
         var provider = ImportInput.NormalizeProvider(request.Provider);
-        var items = await ImportInput.ParseFileAsync(request, provider, ct);
+        var (items, report) = await ImportInput.ParseFileAsync(request, provider, ct);
 
         var filtered = FilterItemsBySelection(items, request.StatusIds, null);
         return Result<ImportPreviewResponseDto>.Success(
-            await BuildPreviewResponseAsync(provider, filtered, ct));
+            await BuildPreviewResponseAsync(provider, filtered, report, ct));
     }
 
     public async Task<Result<ImportPreviewResponseDto>> PreviewAsync(ImportPreviewRequest request, CancellationToken ct)
     {
         var provider = ImportInput.NormalizeProvider(request.Provider);
         IReadOnlyList<ParsedMediaItemDto> items;
+        ImportFileReportDto? report = null;
         string? steamId64 = null;
 
         ct.ThrowIfCancellationRequested();
@@ -70,7 +71,7 @@ public sealed class ImportMediaHandler(
             throw new FormatException("The import must be smaller than 25 MB.");
         if (!string.IsNullOrWhiteSpace(request.Content))
         {
-            items = ImportInput.ParseFileContent(
+            (items, report) = ImportInput.ParseFileContent(
                 provider,
                 request.Content,
                 request.FileName ?? string.Empty,
@@ -144,7 +145,7 @@ public sealed class ImportMediaHandler(
             items = FilterItemsBySelection(items, request.StatusIds, request.SelectedLists);
         }
 
-        var preview = await BuildPreviewResponseAsync(provider, items, ct);
+        var preview = await BuildPreviewResponseAsync(provider, items, report, ct);
         var dump = provider == "mangalib" && request.SaveDump && string.IsNullOrWhiteSpace(request.Content)
             ? SaveBookmarks(items, ct)
             : null;
@@ -189,6 +190,7 @@ public sealed class ImportMediaHandler(
     private async Task<ImportPreviewResponseDto> BuildPreviewResponseAsync(
         string provider,
         IReadOnlyList<ParsedMediaItemDto> rawItems,
+        ImportFileReportDto? report,
         CancellationToken ct)
     {
         var existingLibrary = await LibraryDuplicateDetector.LoadCandidatesAsync(db, rawItems, forUpdate: false, ct);
@@ -259,7 +261,8 @@ public sealed class ImportMediaHandler(
             ExistingCount: existingCount,
             CountsByList: countsByList,
             CountsBySite: countsBySite,
-            ProbableDuplicateCount: probableDuplicateCount);
+            ProbableDuplicateCount: probableDuplicateCount,
+            FileReport: report);
     }
 
     private static string ComputePreviewId(string seed)
@@ -445,7 +448,7 @@ public sealed class ImportMediaHandler(
     public async Task<ImportResultDto> ImportFileAsync(ImportFileRequest request, CancellationToken ct)
     {
         var provider = ImportInput.NormalizeProvider(request.Provider);
-        var items = await ImportInput.ParseFileAsync(request, provider, ct);
+        var (items, _) = await ImportInput.ParseFileAsync(request, provider, ct);
 
         var result = await ImportAsync(
             items,

@@ -1,0 +1,15 @@
+{
+  "summary": "В файле {total: int} · Принято {accepted: int} · Отклонено {rejected: int}",
+  "report": "Проверка файла",
+  "csv": "Запись CSV {position: int} · {reason: String}",
+  "json": "Индекс JSON {position: int} · {reason: String}",
+  "csvHint": "Первая запись после заголовка имеет номер 1. Пустые строки не учитываются.",
+  "jsonHint": "Первый элемент массива имеет индекс 0.",
+  "missingTitle": "Нет названия",
+  "unknownType": "Тип медиа не указан или неизвестен",
+  "invalidRecord": "Ожидается объект JSON",
+  "invalidRow": "Некорректная запись",
+  "limited": "Показаны первые {count: int} отклонённых записей.",
+  "retry": "Выбрать исправленный файл",
+  "review": "Проверить принятые записи"
+}

@@ -43,6 +43,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	// Translations
 	late final Translations$activity$en activity = Translations$activity$en.internal(_root);
 	late final Translations$backgroundJobs$en backgroundJobs = Translations$backgroundJobs$en.internal(_root);
+	late final Translations$calendarFlow$en calendarFlow = Translations$calendarFlow$en.internal(_root);
 	late final Translations$card$en card = Translations$card$en.internal(_root);
 	late final Translations$closeAppModal$en closeAppModal = Translations$closeAppModal$en.internal(_root);
 	late final Translations$common$en common = Translations$common$en.internal(_root);
@@ -52,6 +53,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$createModal$en createModal = Translations$createModal$en.internal(_root);
 	late final Translations$creator$en creator = Translations$creator$en.internal(_root);
 	late final Translations$detail$en detail = Translations$detail$en.internal(_root);
+	late final Translations$detailFlow$en detailFlow = Translations$detailFlow$en.internal(_root);
 	late final Translations$detailModal$en detailModal = Translations$detailModal$en.internal(_root);
 	late final Translations$detailedScore$en detailedScore = Translations$detailedScore$en.internal(_root);
 	late final Translations$dropReason$en dropReason = Translations$dropReason$en.internal(_root);
@@ -63,6 +65,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$franchiseNavigation$en franchiseNavigation = Translations$franchiseNavigation$en.internal(_root);
 	late final Translations$genres$en genres = Translations$genres$en.internal(_root);
 	late final Translations$goals$en goals = Translations$goals$en.internal(_root);
+	late final Translations$goalsFlow$en goalsFlow = Translations$goalsFlow$en.internal(_root);
 	late final Translations$gridFlow$en gridFlow = Translations$gridFlow$en.internal(_root);
 	late final Translations$grouping$en grouping = Translations$grouping$en.internal(_root);
 	late final Translations$header$en header = Translations$header$en.internal(_root);
@@ -70,12 +73,16 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$home$en home = Translations$home$en.internal(_root);
 	late final Translations$importModal$en importModal = Translations$importModal$en.internal(_root);
 	late final Translations$importsFlow$en importsFlow = Translations$importsFlow$en.internal(_root);
+	late final Translations$jobsFlow$en jobsFlow = Translations$jobsFlow$en.internal(_root);
 	late final Translations$library$en library = Translations$library$en.internal(_root);
 	late final Translations$mediaDetailUi$en mediaDetailUi = Translations$mediaDetailUi$en.internal(_root);
 	late final Translations$navigation$en navigation = Translations$navigation$en.internal(_root);
+	late final Translations$profileFlow$en profileFlow = Translations$profileFlow$en.internal(_root);
 	late final Translations$progress$en progress = Translations$progress$en.internal(_root);
 	late final Translations$searchAliases$en searchAliases = Translations$searchAliases$en.internal(_root);
+	late final Translations$searchFlow$en searchFlow = Translations$searchFlow$en.internal(_root);
 	late final Translations$searchModal$en searchModal = Translations$searchModal$en.internal(_root);
+	late final Translations$selectFlow$en selectFlow = Translations$selectFlow$en.internal(_root);
 	late final Translations$serverConnect$en serverConnect = Translations$serverConnect$en.internal(_root);
 	late final Translations$settings$en settings = Translations$settings$en.internal(_root);
 	late final Translations$settingsModal$en settingsModal = Translations$settingsModal$en.internal(_root);
@@ -404,6 +411,18 @@ class Translations$backgroundJobs$en {
 
 	/// en: 'ch.'
 	String get chapterAbbreviation => 'ch.';
+}
+
+// Path: calendarFlow
+class Translations$calendarFlow$en {
+	Translations$calendarFlow$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Couldn’t refresh catch-up deadlines. Counts may be out of date.'
+	String get deadlinesFailed => 'Couldn’t refresh catch-up deadlines. Counts may be out of date.';
 }
 
 // Path: card
@@ -1987,6 +2006,24 @@ class Translations$detail$en {
 	String yourRatingWithScore({required num score}) => 'Your personal score: ${score}';
 }
 
+// Path: detailFlow
+class Translations$detailFlow$en {
+	Translations$detailFlow$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Screenshot actions'
+	String get galleryActions => 'Screenshot actions';
+
+	/// en: 'Metadata refresh queued'
+	String get metadataQueued => 'Metadata refresh queued';
+
+	/// en: 'Could not reload the updated details'
+	String get reloadFailed => 'Could not reload the updated details';
+}
+
 // Path: detailModal
 class Translations$detailModal$en {
 	Translations$detailModal$en.internal(this._root);
@@ -2681,6 +2718,51 @@ class Translations$goals$en {
 
 	/// en: 'Year'
 	String get yearLabel => 'Year';
+}
+
+// Path: goalsFlow
+class Translations$goalsFlow$en {
+	Translations$goalsFlow$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Choose a year'
+	String get chooseYear => 'Choose a year';
+
+	/// en: 'Enter a year from 1900 to 2200.'
+	String get invalidYear => 'Enter a year from 1900 to 2200.';
+
+	/// en: 'Enter a target from 1 to 100,000.'
+	String get invalidTarget => 'Enter a target from 1 to 100,000.';
+
+	/// en: 'Edit goal'
+	String get edit => 'Edit goal';
+
+	/// en: 'Could not save your changes.'
+	String get failed => 'Could not save your changes.';
+
+	/// en: 'This server does not support editing goals. Update the server and try again.'
+	String get unsupported => 'This server does not support editing goals. Update the server and try again.';
+
+	/// en: 'Goal not found. Refresh the goals list.'
+	String get missing => 'Goal not found. Refresh the goals list.';
+
+	/// en: 'Release year from'
+	String get from => 'Release year from';
+
+	/// en: 'Release year to'
+	String get to => 'Release year to';
+
+	/// en: 'The goal year counts titles completed that year. Release years are optional.'
+	String get conditions => 'The goal year counts titles completed that year. Release years are optional.';
+
+	/// en: 'Other filters will be preserved.'
+	String get extra => 'Other filters will be preserved.';
+
+	/// en: 'Enter release years between 1 and 9999, earliest first.'
+	String get range => 'Enter release years between 1 and 9999, earliest first.';
 }
 
 // Path: gridFlow
@@ -3413,6 +3495,27 @@ class Translations$importsFlow$en {
 	String get review => 'Review accepted records';
 }
 
+// Path: jobsFlow
+class Translations$jobsFlow$en {
+	Translations$jobsFlow$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Removed from group'
+	String get removed => 'Removed from group';
+
+	/// en: 'Restore'
+	String get restore => 'Restore';
+
+	/// en: 'Will be added'
+	String get additions => 'Will be added';
+
+	/// en: 'Already in the group'
+	String get existing => 'Already in the group';
+}
+
 // Path: library
 class Translations$library$en {
 	Translations$library$en.internal(this._root);
@@ -3595,6 +3698,30 @@ class Translations$navigation$en {
 
 	/// en: 'Light Novels'
 	String get presetLightNovels => 'Light Novels';
+}
+
+// Path: profileFlow
+class Translations$profileFlow$en {
+	Translations$profileFlow$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Remove the active connection “{name: String}”?'
+	String removeActive({required String name}) => 'Remove the active connection “${name}”?';
+
+	/// en: 'The current session will end. You can then select another server or enter an address.'
+	String get chooseNext => 'The current session will end. You can then select another server or enter an address.';
+
+	/// en: 'Only the client closes. The server keeps running.'
+	String get remoteClose => 'Only the client closes. The server keeps running.';
+
+	/// en: 'Access denied'
+	String get forbidden => 'Access denied';
+
+	/// en: 'Permission to read the source list was denied.'
+	String get sourcesDenied => 'Permission to read the source list was denied.';
 }
 
 // Path: progress
@@ -3856,6 +3983,24 @@ class Translations$searchAliases$en {
 	String get invalidConfig => 'The settings file contains invalid or duplicate search aliases.';
 }
 
+// Path: searchFlow
+class Translations$searchFlow$en {
+	Translations$searchFlow$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Incomplete search results for {categories: String}'
+	String incomplete({required String categories}) => 'Incomplete search results for ${categories}';
+
+	/// en: 'Retry affected categories'
+	String get retry => 'Retry affected categories';
+
+	/// en: 'Searching…'
+	String get wait => 'Searching…';
+}
+
 // Path: searchModal
 class Translations$searchModal$en {
 	Translations$searchModal$en.internal(this._root);
@@ -4060,6 +4205,54 @@ class Translations$searchModal$en {
 
 	/// en: 'Unsupported domain for direct link search.'
 	String get unsupportedLinkError => 'Unsupported domain for direct link search.';
+}
+
+// Path: selectFlow
+class Translations$selectFlow$en {
+	Translations$selectFlow$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Select titles'
+	String get select => 'Select titles';
+
+	/// en: 'Selected — {count: int}'
+	String selected({required int count}) => 'Selected — ${count}';
+
+	/// en: 'Select individual titles. Groups are excluded. Filtering out a title clears its selection.'
+	String get individual => 'Select individual titles. Groups are excluded. Filtering out a title clears its selection.';
+
+	/// en: 'Group unavailable for selection — {name: String}'
+	String group({required String name}) => 'Group unavailable for selection — ${name}';
+
+	/// en: 'Add to list'
+	String get add => 'Add to list';
+
+	/// en: 'Choose a manual list'
+	String get choose => 'Choose a manual list';
+
+	/// en: 'Create a manual list in Lists first. Smart lists use rules.'
+	String get empty => 'Create a manual list in Lists first. Smart lists use rules.';
+
+	/// en: 'Confirmed in “{name: String}” — {count: int} of {total: int}'
+	String confirmed({required String name, required int count, required int total}) => 'Confirmed in “${name}” — ${count} of ${total}';
+
+	/// en: 'Unconfirmed — {count: int}'
+	String unconfirmed({required int count}) => 'Unconfirmed — ${count}';
+
+	/// en: 'Not sent — {count: int}'
+	String pending({required int count}) => 'Not sent — ${count}';
+
+	/// en: 'Stop after this title'
+	String get stop => 'Stop after this title';
+
+	/// en: 'Finishing the current request…'
+	String get stopping => 'Finishing the current request…';
+
+	/// en: 'Selection changed. Close this window and review the selected titles.'
+	String get changed => 'Selection changed. Close this window and review the selected titles.';
 }
 
 // Path: serverConnect
@@ -9719,6 +9912,7 @@ extension on Translations {
 			'backgroundJobs.searchRomajiTitle' => 'Search by Latin title / romaji',
 			'backgroundJobs.episodeAbbreviation' => 'ep.',
 			'backgroundJobs.chapterAbbreviation' => 'ch.',
+			'calendarFlow.deadlinesFailed' => 'Couldn’t refresh catch-up deadlines. Counts may be out of date.',
 			'card.chapters' => ({required num total, required num current}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(total, one: '${current} / ${total} ch.', other: '${current} / ${total} ch.', zero: '${current} / — ch.', ), 
 			'card.chaptersTotal' => ({required num total}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(total, one: '${total} ch.', other: '${total} ch.', zero: '— ch.', ), 
 			'card.confirmDelete' => ({required String title}) => 'Delete “${title}”?',
@@ -10149,9 +10343,9 @@ extension on Translations {
 			'detail.previewModal.addingToLibrary' => 'Adding…',
 			'detail.previewModal.author' => 'Author',
 			'detail.previewModal.chaptersCount' => ({required num count}) => 'Chapters: ${count}',
-			'detail.previewModal.close' => 'Close',
 			_ => null,
 		} ?? switch (path) {
+			'detail.previewModal.close' => 'Close',
 			'detail.previewModal.count' => 'Count',
 			'detail.previewModal.description' => 'Description',
 			'detail.previewModal.episodesCount' => ({required num count}) => 'Episodes: ${count}',
@@ -10276,6 +10470,9 @@ extension on Translations {
 			'detail.yourNotes' => 'Your notes and thoughts',
 			'detail.yourRating' => 'Your personal score',
 			'detail.yourRatingWithScore' => ({required num score}) => 'Your personal score: ${score}',
+			'detailFlow.galleryActions' => 'Screenshot actions',
+			'detailFlow.metadataQueued' => 'Metadata refresh queued',
+			'detailFlow.reloadFailed' => 'Could not reload the updated details',
 			'detailModal.author' => 'Author',
 			'detailModal.dateEmpty' => '—',
 			'detailModal.delete' => 'Delete',
@@ -10568,6 +10765,18 @@ extension on Translations {
 			'goals.stepsSummary' => ({required num current, required num target, required num percent}) => 'Total steps: ${current} of ${target} (${percent}%)',
 			'goals.summaryOf' => ({required num total, required num done}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(total, one: '${done} of ${total} goal completed', other: '${done} of ${total} goals completed', zero: '${done} of ${total} goals completed', ), 
 			'goals.yearLabel' => 'Year',
+			'goalsFlow.chooseYear' => 'Choose a year',
+			'goalsFlow.invalidYear' => 'Enter a year from 1900 to 2200.',
+			'goalsFlow.invalidTarget' => 'Enter a target from 1 to 100,000.',
+			'goalsFlow.edit' => 'Edit goal',
+			'goalsFlow.failed' => 'Could not save your changes.',
+			'goalsFlow.unsupported' => 'This server does not support editing goals. Update the server and try again.',
+			'goalsFlow.missing' => 'Goal not found. Refresh the goals list.',
+			'goalsFlow.from' => 'Release year from',
+			'goalsFlow.to' => 'Release year to',
+			'goalsFlow.conditions' => 'The goal year counts titles completed that year. Release years are optional.',
+			'goalsFlow.extra' => 'Other filters will be preserved.',
+			'goalsFlow.range' => 'Enter release years between 1 and 9999, earliest first.',
 			'gridFlow.emptyLibrary' => 'Your library is empty',
 			'gridFlow.findTitle' => 'Search for a title',
 			'gridFlow.importTitles' => 'Import titles',
@@ -10648,6 +10857,8 @@ extension on Translations {
 			'importModal.downloadBookmarksDump' => '💾 Download bookmarks copy (.json)',
 			'importModal.dropFile' => 'Drop a file here or click to browse',
 			'importModal.dropped' => 'Dropped',
+			_ => null,
+		} ?? switch (path) {
 			'importModal.droppedRemoved' => 'Dropped / Removed',
 			'importModal.duplicatesWithTitles' => ({required String titles}) => 'Duplicates: ${titles}',
 			'importModal.existingList' => 'Use an existing list',
@@ -10664,8 +10875,6 @@ extension on Translations {
 			'importModal.helpLetterboxd' => 'Letterboxd: Settings → Data → Export your data (diary.csv / watched.csv / ratings.csv).',
 			'importModal.helpMal' => 'MyAnimeList: Profile → Anime List / Manga List → Export. XML and JSON are supported.',
 			'importModal.helpMangalib' => 'Fast import for the entire SocialLib ecosystem (MangaLib, AnimeLib, RanobeLib, SlashLib, HentaiLib)',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.helpShikimori' => 'Shikimori: export your list from your profile as XML or JSON.',
 			'importModal.helpSteam' => 'Your profile and games must be public. Get a Steam Web API key here.',
 			'importModal.hentaiLibSub' => '18+',
@@ -10902,6 +11111,10 @@ extension on Translations {
 			'importsFlow.limited' => ({required int count}) => 'Showing the first ${count} rejected records.',
 			'importsFlow.retry' => 'Choose a corrected file',
 			'importsFlow.review' => 'Review accepted records',
+			'jobsFlow.removed' => 'Removed from group',
+			'jobsFlow.restore' => 'Restore',
+			'jobsFlow.additions' => 'Will be added',
+			'jobsFlow.existing' => 'Already in the group',
 			'library.collectionLabel' => 'Media library',
 			'library.emptyHint' => 'Try another filter or add your first title.',
 			'library.emptyTitle' => 'Nothing found',
@@ -11014,6 +11227,11 @@ extension on Translations {
 			'navigation.tvshow' => 'TV Shows',
 			'navigation.presetComics' => 'Comics',
 			'navigation.presetLightNovels' => 'Light Novels',
+			'profileFlow.removeActive' => ({required String name}) => 'Remove the active connection “${name}”?',
+			'profileFlow.chooseNext' => 'The current session will end. You can then select another server or enter an address.',
+			'profileFlow.remoteClose' => 'Only the client closes. The server keeps running.',
+			'profileFlow.forbidden' => 'Access denied',
+			'profileFlow.sourcesDenied' => 'Permission to read the source list was denied.',
 			'progress.completedBadge' => 'Completed',
 			'progress.doneMinutes' => ({required String verb, required String minutes}) => '${verb} ${minutes} min',
 			'progress.durationH' => ({required num hours}) => '${hours} h',
@@ -11107,6 +11325,9 @@ extension on Translations {
 			'searchAliases.invalid' => 'Enter an alias without spaces, hyphens, or slashes.',
 			'searchAliases.duplicate' => 'This alias is already in use.',
 			'searchAliases.invalidConfig' => 'The settings file contains invalid or duplicate search aliases.',
+			'searchFlow.incomplete' => ({required String categories}) => 'Incomplete search results for ${categories}',
+			'searchFlow.retry' => 'Retry affected categories',
+			'searchFlow.wait' => 'Searching…',
 			'searchModal.actions.addToLibrary' => 'Add',
 			'searchModal.actions.addingToLibrary' => 'Adding…',
 			'searchModal.added' => 'Added',
@@ -11150,6 +11371,8 @@ extension on Translations {
 			'searchModal.duplicateCancel' => 'Cancel',
 			'searchModal.duplicateDescription' => 'This title seems to already be added from another source. What should we do?',
 			'searchModal.duplicateExactName' => 'exact title match',
+			_ => null,
+		} ?? switch (path) {
 			'searchModal.duplicateMerge' => 'Merge into existing',
 			'searchModal.duplicateSameSource' => 'same source record',
 			'searchModal.duplicateSeparate' => 'Create separate entry',
@@ -11176,10 +11399,21 @@ extension on Translations {
 			'searchModal.title' => 'Search titles',
 			'searchModal.unknownAuthor' => 'Unknown author',
 			'searchModal.unsupportedLinkError' => 'Unsupported domain for direct link search.',
+			'selectFlow.select' => 'Select titles',
+			'selectFlow.selected' => ({required int count}) => 'Selected — ${count}',
+			'selectFlow.individual' => 'Select individual titles. Groups are excluded. Filtering out a title clears its selection.',
+			'selectFlow.group' => ({required String name}) => 'Group unavailable for selection — ${name}',
+			'selectFlow.add' => 'Add to list',
+			'selectFlow.choose' => 'Choose a manual list',
+			'selectFlow.empty' => 'Create a manual list in Lists first. Smart lists use rules.',
+			'selectFlow.confirmed' => ({required String name, required int count, required int total}) => 'Confirmed in “${name}” — ${count} of ${total}',
+			'selectFlow.unconfirmed' => ({required int count}) => 'Unconfirmed — ${count}',
+			'selectFlow.pending' => ({required int count}) => 'Not sent — ${count}',
+			'selectFlow.stop' => 'Stop after this title',
+			'selectFlow.stopping' => 'Finishing the current request…',
+			'selectFlow.changed' => 'Selection changed. Close this window and review the selected titles.',
 			'serverConnect.title' => 'Connect to a Tsundoku server',
 			'serverConnect.subtitle' => 'Choose a saved server or enter its address.',
-			_ => null,
-		} ?? switch (path) {
 			'serverConnect.savedServers' => 'Saved servers',
 			'serverConnect.refreshStatus' => 'Refresh status',
 			'serverConnect.editConnection' => 'Edit connection',
@@ -11651,6 +11885,8 @@ extension on Translations {
 			'settingsModal.sections.clearSearch' => 'Clear search',
 			'settingsModal.sections.applicationGroup' => 'Application',
 			'settingsModal.sections.contentGroup' => 'Content',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.sections.systemGroup' => 'System',
 			'settingsModal.sections.appearanceSearchTerms' => 'language icon sidebar subcategories blur blurred blurring hide covers',
 			'settingsModal.sections.sourcesSearchTerms' => 'sources API keys web scrapers',
@@ -11692,8 +11928,6 @@ extension on Translations {
 			'sort.shortCriteria.releaseYear' => 'Year',
 			'sort.shortCriteria.createdAt' => 'Added',
 			'sort.shortCriteria.progress' => 'Progress',
-			_ => null,
-		} ?? switch (path) {
 			'staleTriage.actionDrop' => 'Drop',
 			'staleTriage.actionFocus' => 'Focus',
 			'staleTriage.actionOnHold' => 'Pause',
@@ -12165,6 +12399,8 @@ extension on Translations {
 			'views.noActivityForDate' => 'No activity records for the selected day',
 			'views.noSeasons' => 'This TV show has no seasons yet.',
 			'views.progressPrefix' => 'Progress:',
+			_ => null,
+		} ?? switch (path) {
 			'views.readPrefix' => 'Read:',
 			'views.resetDate' => 'Reset date',
 			'views.scaleMonths' => 'By month',
@@ -12206,8 +12442,6 @@ extension on Translations {
 			'views.smartReleaseStatusAnnounced' => 'Announced / Paused',
 			'views.smartReleaseStatusAny' => 'Any',
 			'views.smartReleaseStatusFinished' => 'Finished',
-			_ => null,
-		} ?? switch (path) {
 			'views.smartReleaseStatusLabel' => 'Work release status',
 			'views.smartReleaseStatusReleasing' => 'Ongoing (Releasing)',
 			'views.smartSectionPeriod' => 'Period & authorship',

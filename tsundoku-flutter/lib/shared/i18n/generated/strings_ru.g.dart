@@ -41,6 +41,7 @@ class TranslationsRu extends Translations with BaseTranslations<AppLocale, Trans
 	// Translations
 	@override late final _Translations$activity$ru activity = _Translations$activity$ru._(_root);
 	@override late final _Translations$backgroundJobs$ru backgroundJobs = _Translations$backgroundJobs$ru._(_root);
+	@override late final _Translations$calendarFlow$ru calendarFlow = _Translations$calendarFlow$ru._(_root);
 	@override late final _Translations$card$ru card = _Translations$card$ru._(_root);
 	@override late final _Translations$closeAppModal$ru closeAppModal = _Translations$closeAppModal$ru._(_root);
 	@override late final _Translations$common$ru common = _Translations$common$ru._(_root);
@@ -50,6 +51,7 @@ class TranslationsRu extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$createModal$ru createModal = _Translations$createModal$ru._(_root);
 	@override late final _Translations$creator$ru creator = _Translations$creator$ru._(_root);
 	@override late final _Translations$detail$ru detail = _Translations$detail$ru._(_root);
+	@override late final _Translations$detailFlow$ru detailFlow = _Translations$detailFlow$ru._(_root);
 	@override late final _Translations$detailModal$ru detailModal = _Translations$detailModal$ru._(_root);
 	@override late final _Translations$detailedScore$ru detailedScore = _Translations$detailedScore$ru._(_root);
 	@override late final _Translations$dropReason$ru dropReason = _Translations$dropReason$ru._(_root);
@@ -61,6 +63,7 @@ class TranslationsRu extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$franchiseNavigation$ru franchiseNavigation = _Translations$franchiseNavigation$ru._(_root);
 	@override late final _Translations$genres$ru genres = _Translations$genres$ru._(_root);
 	@override late final _Translations$goals$ru goals = _Translations$goals$ru._(_root);
+	@override late final _Translations$goalsFlow$ru goalsFlow = _Translations$goalsFlow$ru._(_root);
 	@override late final _Translations$gridFlow$ru gridFlow = _Translations$gridFlow$ru._(_root);
 	@override late final _Translations$grouping$ru grouping = _Translations$grouping$ru._(_root);
 	@override late final _Translations$header$ru header = _Translations$header$ru._(_root);
@@ -68,12 +71,16 @@ class TranslationsRu extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$home$ru home = _Translations$home$ru._(_root);
 	@override late final _Translations$importModal$ru importModal = _Translations$importModal$ru._(_root);
 	@override late final _Translations$importsFlow$ru importsFlow = _Translations$importsFlow$ru._(_root);
+	@override late final _Translations$jobsFlow$ru jobsFlow = _Translations$jobsFlow$ru._(_root);
 	@override late final _Translations$library$ru library = _Translations$library$ru._(_root);
 	@override late final _Translations$mediaDetailUi$ru mediaDetailUi = _Translations$mediaDetailUi$ru._(_root);
 	@override late final _Translations$navigation$ru navigation = _Translations$navigation$ru._(_root);
+	@override late final _Translations$profileFlow$ru profileFlow = _Translations$profileFlow$ru._(_root);
 	@override late final _Translations$progress$ru progress = _Translations$progress$ru._(_root);
 	@override late final _Translations$searchAliases$ru searchAliases = _Translations$searchAliases$ru._(_root);
+	@override late final _Translations$searchFlow$ru searchFlow = _Translations$searchFlow$ru._(_root);
 	@override late final _Translations$searchModal$ru searchModal = _Translations$searchModal$ru._(_root);
+	@override late final _Translations$selectFlow$ru selectFlow = _Translations$selectFlow$ru._(_root);
 	@override late final _Translations$serverConnect$ru serverConnect = _Translations$serverConnect$ru._(_root);
 	@override late final _Translations$settings$ru settings = _Translations$settings$ru._(_root);
 	@override late final _Translations$settingsModal$ru settingsModal = _Translations$settingsModal$ru._(_root);
@@ -258,6 +265,16 @@ class _Translations$backgroundJobs$ru extends Translations$backgroundJobs$en {
 	@override String get searchRomajiTitle => 'Искать по латинице / Romaji';
 	@override String get episodeAbbreviation => 'эп.';
 	@override String get chapterAbbreviation => 'гл.';
+}
+
+// Path: calendarFlow
+class _Translations$calendarFlow$ru extends Translations$calendarFlow$en {
+	_Translations$calendarFlow$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get deadlinesFailed => 'Не удалось обновить сроки. Данные об отставании могли устареть.';
 }
 
 // Path: card
@@ -1103,6 +1120,18 @@ class _Translations$detail$ru extends Translations$detail$en {
 	@override String yourRatingWithScore({required num score}) => 'Ваша личная оценка: ${score}';
 }
 
+// Path: detailFlow
+class _Translations$detailFlow$ru extends Translations$detailFlow$en {
+	_Translations$detailFlow$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get galleryActions => 'Действия со скриншотом';
+	@override String get metadataQueued => 'Обновление метаданных в очереди';
+	@override String get reloadFailed => 'Не удалось загрузить обновлённую карточку';
+}
+
 // Path: detailModal
 class _Translations$detailModal$ru extends Translations$detailModal$en {
 	_Translations$detailModal$ru._(TranslationsRu root) : this._root = root, super.internal(root);
@@ -1519,6 +1548,27 @@ class _Translations$goals$ru extends Translations$goals$en {
 	@override String get yearLabel => 'Год';
 }
 
+// Path: goalsFlow
+class _Translations$goalsFlow$ru extends Translations$goalsFlow$en {
+	_Translations$goalsFlow$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get chooseYear => 'Выбрать год';
+	@override String get invalidYear => 'Укажите год от 1900 до 2200.';
+	@override String get invalidTarget => 'Укажите целевое число от 1 до 100 000.';
+	@override String get edit => 'Изменить цель';
+	@override String get failed => 'Не удалось сохранить изменения.';
+	@override String get unsupported => 'Сервер не поддерживает изменение целей. Обновите сервер и повторите попытку.';
+	@override String get missing => 'Цель не найдена. Обновите список целей.';
+	@override String get from => 'Год выхода от';
+	@override String get to => 'Год выхода до';
+	@override String get conditions => 'Год цели определяет, когда завершён тайтл. Годы выхода можно не указывать.';
+	@override String get extra => 'Остальные условия отбора сохранятся.';
+	@override String get range => 'Укажите годы выхода от 1 до 9999 в порядке возрастания.';
+}
+
 // Path: gridFlow
 class _Translations$gridFlow$ru extends Translations$gridFlow$en {
 	_Translations$gridFlow$ru._(TranslationsRu root) : this._root = root, super.internal(root);
@@ -1840,6 +1890,19 @@ class _Translations$importsFlow$ru extends Translations$importsFlow$en {
 	@override String get review => 'Проверить принятые записи';
 }
 
+// Path: jobsFlow
+class _Translations$jobsFlow$ru extends Translations$jobsFlow$en {
+	_Translations$jobsFlow$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get removed => 'Убрано из группы';
+	@override String get restore => 'Вернуть';
+	@override String get additions => 'Добавятся';
+	@override String get existing => 'Уже в группе';
+}
+
 // Path: library
 class _Translations$library$ru extends Translations$library$en {
 	_Translations$library$ru._(TranslationsRu root) : this._root = root, super.internal(root);
@@ -1941,6 +2004,20 @@ class _Translations$navigation$ru extends Translations$navigation$en {
 	@override String get tvshow => 'Сериалы';
 	@override String get presetComics => 'Комиксы';
 	@override String get presetLightNovels => 'Ранобэ';
+}
+
+// Path: profileFlow
+class _Translations$profileFlow$ru extends Translations$profileFlow$en {
+	_Translations$profileFlow$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String removeActive({required String name}) => 'Удалить активное подключение «${name}»?';
+	@override String get chooseNext => 'Текущий сеанс завершится. Затем можно выбрать другой сервер или ввести адрес.';
+	@override String get remoteClose => 'Закрывается только клиент. Сервер продолжает работать.';
+	@override String get forbidden => 'Нет доступа';
+	@override String get sourcesDenied => 'Нет прав на чтение списка источников.';
 }
 
 // Path: progress
@@ -2054,6 +2131,18 @@ class _Translations$searchAliases$ru extends Translations$searchAliases$en {
 	@override String get invalidConfig => 'В файле настроек есть некорректные или повторяющиеся алиасы поиска.';
 }
 
+// Path: searchFlow
+class _Translations$searchFlow$ru extends Translations$searchFlow$en {
+	_Translations$searchFlow$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String incomplete({required String categories}) => 'Неполные результаты поиска — ${categories}';
+	@override String get retry => 'Повторить только для этих категорий';
+	@override String get wait => 'Поиск…';
+}
+
 // Path: searchModal
 class _Translations$searchModal$ru extends Translations$searchModal$en {
 	_Translations$searchModal$ru._(TranslationsRu root) : this._root = root, super.internal(root);
@@ -2141,6 +2230,28 @@ class _Translations$searchModal$ru extends Translations$searchModal$en {
 	@override String get title => 'Поиск тайтлов';
 	@override String get unknownAuthor => 'Неизвестный автор';
 	@override String get unsupportedLinkError => 'Неподдерживаемый домен для прямого поиска по ссылке.';
+}
+
+// Path: selectFlow
+class _Translations$selectFlow$ru extends Translations$selectFlow$en {
+	_Translations$selectFlow$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get select => 'Выбрать тайтлы';
+	@override String selected({required int count}) => 'Выбрано — ${count}';
+	@override String get individual => 'Выбирайте отдельные тайтлы. Группы недоступны. Скрытые фильтром тайтлы снимаются с выбора.';
+	@override String group({required String name}) => 'Группу нельзя выбрать — ${name}';
+	@override String get add => 'Добавить в список';
+	@override String get choose => 'Выберите обычный список';
+	@override String get empty => 'Сначала создайте обычный список в разделе «Списки». Умные списки заполняются по правилам.';
+	@override String confirmed({required String name, required int count, required int total}) => 'Подтверждено в списке «${name}» — ${count} из ${total}';
+	@override String unconfirmed({required int count}) => 'Без подтверждения — ${count}';
+	@override String pending({required int count}) => 'Не отправлено — ${count}';
+	@override String get stop => 'Остановить после этого тайтла';
+	@override String get stopping => 'Завершаем текущий запрос…';
+	@override String get changed => 'Выбор изменился. Закройте окно и проверьте выбранные тайтлы.';
 }
 
 // Path: serverConnect
@@ -5168,6 +5279,7 @@ extension on TranslationsRu {
 			'backgroundJobs.searchRomajiTitle' => 'Искать по латинице / Romaji',
 			'backgroundJobs.episodeAbbreviation' => 'эп.',
 			'backgroundJobs.chapterAbbreviation' => 'гл.',
+			'calendarFlow.deadlinesFailed' => 'Не удалось обновить сроки. Данные об отставании могли устареть.',
 			'card.chapters' => ({required num total, required num current}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(total, few: '${current} / ${total} гл.', many: '${current} / ${total} гл.', one: '${current} / ${total} гл.', other: '${current} / ${total} гл.', zero: '${current} / — гл.', ), 
 			'card.chaptersTotal' => ({required num total}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(total, few: '${total} гл.', many: '${total} гл.', one: '${total} гл.', other: '${total} гл.', zero: '— гл.', ), 
 			'card.confirmDelete' => ({required String title}) => 'Удалить «${title}»?',
@@ -5598,9 +5710,9 @@ extension on TranslationsRu {
 			'detail.previewModal.addingToLibrary' => 'Добавление…',
 			'detail.previewModal.author' => 'Автор',
 			'detail.previewModal.chaptersCount' => ({required num count}) => 'Глав: ${count}',
-			'detail.previewModal.close' => 'Закрыть',
 			_ => null,
 		} ?? switch (path) {
+			'detail.previewModal.close' => 'Закрыть',
 			'detail.previewModal.count' => 'Количество',
 			'detail.previewModal.description' => 'Описание',
 			'detail.previewModal.episodesCount' => ({required num count}) => 'Эпизодов: ${count}',
@@ -5725,6 +5837,9 @@ extension on TranslationsRu {
 			'detail.yourNotes' => 'Ваши заметки и мысли',
 			'detail.yourRating' => 'Ваша личная оценка',
 			'detail.yourRatingWithScore' => ({required num score}) => 'Ваша личная оценка: ${score}',
+			'detailFlow.galleryActions' => 'Действия со скриншотом',
+			'detailFlow.metadataQueued' => 'Обновление метаданных в очереди',
+			'detailFlow.reloadFailed' => 'Не удалось загрузить обновлённую карточку',
 			'detailModal.author' => 'Автор',
 			'detailModal.dateEmpty' => '—',
 			'detailModal.delete' => 'Удалить',
@@ -6017,6 +6132,18 @@ extension on TranslationsRu {
 			'goals.stepsSummary' => ({required num current, required num target, required num percent}) => 'Всего шагов: ${current} из ${target} (${percent}%)',
 			'goals.summaryOf' => ({required num total, required num done}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(total, few: 'Выполнено ${done} из ${total} целей', many: 'Выполнено ${done} из ${total} целей', one: 'Выполнено ${done} из ${total} цели', other: 'Выполнено ${done} из ${total} целей', zero: 'Выполнено ${done} из ${total} целей', ), 
 			'goals.yearLabel' => 'Год',
+			'goalsFlow.chooseYear' => 'Выбрать год',
+			'goalsFlow.invalidYear' => 'Укажите год от 1900 до 2200.',
+			'goalsFlow.invalidTarget' => 'Укажите целевое число от 1 до 100 000.',
+			'goalsFlow.edit' => 'Изменить цель',
+			'goalsFlow.failed' => 'Не удалось сохранить изменения.',
+			'goalsFlow.unsupported' => 'Сервер не поддерживает изменение целей. Обновите сервер и повторите попытку.',
+			'goalsFlow.missing' => 'Цель не найдена. Обновите список целей.',
+			'goalsFlow.from' => 'Год выхода от',
+			'goalsFlow.to' => 'Год выхода до',
+			'goalsFlow.conditions' => 'Год цели определяет, когда завершён тайтл. Годы выхода можно не указывать.',
+			'goalsFlow.extra' => 'Остальные условия отбора сохранятся.',
+			'goalsFlow.range' => 'Укажите годы выхода от 1 до 9999 в порядке возрастания.',
 			'gridFlow.emptyLibrary' => 'В библиотеке пока нет тайтлов',
 			'gridFlow.findTitle' => 'Найти тайтл',
 			'gridFlow.importTitles' => 'Импортировать',
@@ -6097,6 +6224,8 @@ extension on TranslationsRu {
 			'importModal.downloadBookmarksDump' => '💾 Скачать копию закладок (.json)',
 			'importModal.dropFile' => 'Перетащите файл сюда или нажмите для выбора',
 			'importModal.dropped' => 'Брошено',
+			_ => null,
+		} ?? switch (path) {
 			'importModal.droppedRemoved' => 'Брошено / Удалено',
 			'importModal.duplicatesWithTitles' => ({required String titles}) => 'Дубликаты: ${titles}',
 			'importModal.existingList' => 'В существующий список',
@@ -6113,8 +6242,6 @@ extension on TranslationsRu {
 			'importModal.helpLetterboxd' => 'Letterboxd: Settings → Data → Export your data (diary.csv / watched.csv / ratings.csv).',
 			'importModal.helpMal' => 'MyAnimeList: Profile → Anime List / Manga List → Export. Поддерживаются XML и JSON.',
 			'importModal.helpMangalib' => 'Быстрый импорт закладок всей экосистемы SocialLib (MangaLib, AnimeLib, RanobeLib, SlashLib, HentaiLib)',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.helpShikimori' => 'Shikimori: экспорт списка из профиля в XML или JSON.',
 			'importModal.helpSteam' => 'Профиль и игры должны быть открыты. Steam Web API key можно получить здесь.',
 			'importModal.hentaiLibSub' => '18+',
@@ -6351,6 +6478,10 @@ extension on TranslationsRu {
 			'importsFlow.limited' => ({required int count}) => 'Показаны первые ${count} отклонённых записей.',
 			'importsFlow.retry' => 'Выбрать исправленный файл',
 			'importsFlow.review' => 'Проверить принятые записи',
+			'jobsFlow.removed' => 'Убрано из группы',
+			'jobsFlow.restore' => 'Вернуть',
+			'jobsFlow.additions' => 'Добавятся',
+			'jobsFlow.existing' => 'Уже в группе',
 			'library.collectionLabel' => 'Медиатека',
 			'library.emptyHint' => 'Попробуйте изменить фильтры или добавьте первый тайтл.',
 			'library.emptyTitle' => 'Ничего не найдено',
@@ -6463,6 +6594,11 @@ extension on TranslationsRu {
 			'navigation.tvshow' => 'Сериалы',
 			'navigation.presetComics' => 'Комиксы',
 			'navigation.presetLightNovels' => 'Ранобэ',
+			'profileFlow.removeActive' => ({required String name}) => 'Удалить активное подключение «${name}»?',
+			'profileFlow.chooseNext' => 'Текущий сеанс завершится. Затем можно выбрать другой сервер или ввести адрес.',
+			'profileFlow.remoteClose' => 'Закрывается только клиент. Сервер продолжает работать.',
+			'profileFlow.forbidden' => 'Нет доступа',
+			'profileFlow.sourcesDenied' => 'Нет прав на чтение списка источников.',
 			'progress.completedBadge' => 'Завершено',
 			'progress.doneMinutes' => ({required String verb, required String minutes}) => '${verb} ${minutes} мин',
 			'progress.durationH' => ({required num hours}) => '${hours} ч',
@@ -6521,6 +6657,9 @@ extension on TranslationsRu {
 			'searchAliases.invalid' => 'Введите алиас без пробелов, дефисов и косых черт.',
 			'searchAliases.duplicate' => 'Этот алиас уже используется.',
 			'searchAliases.invalidConfig' => 'В файле настроек есть некорректные или повторяющиеся алиасы поиска.',
+			'searchFlow.incomplete' => ({required String categories}) => 'Неполные результаты поиска — ${categories}',
+			'searchFlow.retry' => 'Повторить только для этих категорий',
+			'searchFlow.wait' => 'Поиск…',
 			'searchModal.actions.addToLibrary' => 'Добавить',
 			'searchModal.actions.addingToLibrary' => 'Добавление…',
 			'searchModal.added' => 'Добавлено',
@@ -6590,6 +6729,21 @@ extension on TranslationsRu {
 			'searchModal.title' => 'Поиск тайтлов',
 			'searchModal.unknownAuthor' => 'Неизвестный автор',
 			'searchModal.unsupportedLinkError' => 'Неподдерживаемый домен для прямого поиска по ссылке.',
+			'selectFlow.select' => 'Выбрать тайтлы',
+			'selectFlow.selected' => ({required int count}) => 'Выбрано — ${count}',
+			'selectFlow.individual' => 'Выбирайте отдельные тайтлы. Группы недоступны. Скрытые фильтром тайтлы снимаются с выбора.',
+			'selectFlow.group' => ({required String name}) => 'Группу нельзя выбрать — ${name}',
+			'selectFlow.add' => 'Добавить в список',
+			'selectFlow.choose' => 'Выберите обычный список',
+			'selectFlow.empty' => 'Сначала создайте обычный список в разделе «Списки». Умные списки заполняются по правилам.',
+			'selectFlow.confirmed' => ({required String name, required int count, required int total}) => 'Подтверждено в списке «${name}» — ${count} из ${total}',
+			'selectFlow.unconfirmed' => ({required int count}) => 'Без подтверждения — ${count}',
+			_ => null,
+		} ?? switch (path) {
+			'selectFlow.pending' => ({required int count}) => 'Не отправлено — ${count}',
+			'selectFlow.stop' => 'Остановить после этого тайтла',
+			'selectFlow.stopping' => 'Завершаем текущий запрос…',
+			'selectFlow.changed' => 'Выбор изменился. Закройте окно и проверьте выбранные тайтлы.',
 			'serverConnect.title' => 'Подключение к серверу Tsundoku',
 			'serverConnect.subtitle' => 'Выберите сохранённый сервер или укажите его адрес.',
 			'serverConnect.savedServers' => 'Сохранённые серверы',
@@ -6627,8 +6781,6 @@ extension on TranslationsRu {
 			'serverConnect.editServer' => 'Редактировать сервер',
 			'serverConnect.addTsundokuServer' => 'Добавить сервер Tsundoku',
 			'serverConnect.serverAddressWithPort' => 'Адрес сервера (URL:порт)',
-			_ => null,
-		} ?? switch (path) {
 			'serverConnect.connectionSaved' => 'Подключение сохранено',
 			'serverConnect.activeServerUpdated' => 'Активный сервер обновлён.',
 			'serverConnect.serversAndConnections' => 'Серверы и подключения',
@@ -7100,6 +7252,8 @@ extension on TranslationsRu {
 			'sort.criteria.releaseYear' => 'Год выхода',
 			'sort.criteria.createdAt' => 'Дата добавления',
 			'sort.criteria.progress' => 'Прогресс',
+			_ => null,
+		} ?? switch (path) {
 			'sort.shortCriteria.completedAt' => 'Дата завершения',
 			'sort.shortCriteria.title' => 'Название',
 			'sort.shortCriteria.userRating' => 'Оценка',
@@ -7141,8 +7295,6 @@ extension on TranslationsRu {
 			'stats.badges.omnivore.description' => 'Активность хотя бы в 4 форматах медиа',
 			'stats.badges.omnivore.title' => 'Культурный омнивор',
 			'stats.badges.perfectionist.description' => 'Поставить 10 звезд хотя бы 3 тайтлам',
-			_ => null,
-		} ?? switch (path) {
 			'stats.badges.perfectionist.title' => 'Перфекционист',
 			'stats.badges.streakMaster.description' => 'Удержать стрик активности от 7 дней',
 			'stats.badges.streakMaster.title' => 'Мастер стриков',
@@ -7614,6 +7766,8 @@ extension on TranslationsRu {
 			'views.smartPresetMasterpieces' => 'Шедевры (9–10 ★)',
 			'views.smartPresetMovieNight' => 'Фильмы на вечер (< 100 мин)',
 			'views.smartPresetShortAnime' => 'Короткое аниме (≤ 13 эп.)',
+			_ => null,
+		} ?? switch (path) {
 			'views.smartPresetShortBooks' => 'Быстрые книги (≤ 250 стр.)',
 			'views.smartPresets' => 'Быстрые пресеты',
 			'views.smartPreviewCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(n, few: 'Сейчас подходит: ${n} тайтла', many: 'Сейчас подходит: ${n} тайтлов', one: 'Сейчас подходит: ${n} тайтл', other: 'Сейчас подходит: ${n} тайтла', zero: 'Сейчас подходит: ${n} тайтлов', ), 
@@ -7655,8 +7809,6 @@ extension on TranslationsRu {
 			'views.yearFavorite' => ({required String title}) => 'Топ года: ${title}',
 			'views.yearSummaryCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} тайтла', many: '${count} тайтлов', one: '${count} тайтл', other: '${count} тайтла', zero: '${count} тайтлов', ), 
 			'views.calendarInDays' => ({required int days}) => 'Через ${days} дн.',
-			_ => null,
-		} ?? switch (path) {
 			'views.calendarChapterUnit' => 'гл.',
 			'views.calendarEpisodeUnit' => 'эп.',
 			'views.calendarSeriesUnit' => 'сер.',

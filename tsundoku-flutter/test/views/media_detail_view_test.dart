@@ -33,6 +33,7 @@ import 'package:tsundoku_flutter/widgets/media-detail/sections/notes_section.dar
 import 'package:tsundoku_flutter/widgets/media-detail/sections/quotes_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/tabs/episodes_tab.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/tabs/overview_tab.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/tabs/related_tab.dart';
 
 import '../support/series_progress_server.dart';
 
@@ -114,6 +115,8 @@ void main() {
     ProviderContainer? existingContainer,
     MediaItem? initialItem,
     VoidCallback? onUpdate,
+    SubTab initialSubTab = SubTab.overview,
+    void Function(MediaItem)? onOpenRelated,
     Size size = const Size(1440, 900),
   }) async {
     tester.view.physicalSize = size;
@@ -144,7 +147,8 @@ void main() {
               onUpdate: onUpdate ?? () {},
               onDelete: (_) async {},
               onEdit: (_) {},
-              onOpenRelated: (_) {},
+              initialSubTab: initialSubTab,
+              onOpenRelated: onOpenRelated ?? (_) {},
               onSearch: (_) {},
               onOpenLists: () {},
             ),
@@ -158,6 +162,44 @@ void main() {
     }
     return container;
   }
+
+  testWidgets('stored relations discard stale links and open the exact row', (
+    tester,
+  ) async {
+    final stale = mediaPayload({'id': 'old', 'title': 'Same'});
+    final exact = mediaPayload({
+      'id': 'new',
+      'externalSource': 'anilist',
+      'externalId': '42',
+    });
+    String? opened;
+    await pumpView(
+      tester,
+      initialSubTab: SubTab.related,
+      onOpenRelated: (item) => opened = item.id,
+      handler: (request) => switch (request.uri.path) {
+        '/api/media/m1' => jsonBody(mediaPayload({
+          'relatedMediaJson': jsonEncode([
+            {
+              'localItem': stale,
+              'media': {
+                'externalSource': 'AniList',
+                'externalId': '42',
+                'title': 'Same',
+                'type': 'manga',
+              },
+            },
+          ]),
+        })),
+        '/api/media' => jsonBody([stale, exact]),
+        _ => jsonBody([]),
+      },
+    );
+    final tab = tester.widget<RelatedTab>(find.byType(RelatedTab));
+    tab.onOpen(tab.related.single);
+    expect(opened, 'new');
+    await flushTimers(tester);
+  });
 
   for (final batch in [false, true]) {
     testWidgets('detail refresh preserves other cached covers (batch $batch)', (

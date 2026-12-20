@@ -185,14 +185,13 @@ int? _yearOf(String? releaseDate) =>
 
 // Stored Related-tab payload in the item's relatedMediaJson field.
 
-MediaItem? _storedRelatedLocalItem(Object? raw) {
-  if (raw is! Map<String, dynamic> || raw['id'] == null) return null;
-  try {
-    return MediaItem.fromJson(raw);
-  } on Object {
-    return null;
-  }
-}
+// Stored snapshots may name a stale local item. Bind only against the
+// current library, including before the first asynchronous lookup finishes.
+bool _sameRelation(RelatedEntry a, RelatedEntry b) =>
+    a.id == b.id &&
+    a.type.toLowerCase() == b.type.toLowerCase() &&
+    a.externalSource?.trim().toLowerCase() ==
+        b.externalSource?.trim().toLowerCase();
 
 /// Normalizes a raw stored related entry. Can be either an ExternalRelation
 /// shape (from backend MediaEnrichmentJob: RelationType/relationType + Media)
@@ -290,9 +289,6 @@ RelatedEntry _normalizeStoredRelatedEntry(
       studio: _firstStr(media, const ['Studio', 'studio']),
       author: _firstStr(media, const ['Author', 'author']),
       externalSource: extSource,
-      localItem: _storedRelatedLocalItem(
-        raw['localItem'] ?? media['localItem'],
-      ),
       rawRelationType: rawRelType,
       relationType:
           (raw['relationType'] is String &&
@@ -355,7 +351,6 @@ RelatedEntry _normalizeStoredRelatedEntry(
     studio: _firstStr(raw, const ['studio', 'Studio']),
     author: _firstStr(raw, const ['author', 'Author']),
     externalSource: _firstStr(raw, const ['externalSource', 'ExternalSource']),
-    localItem: _storedRelatedLocalItem(raw['localItem']),
     rawRelationType: rawRelType,
     relationType:
         (raw['relationType'] is String &&
@@ -909,6 +904,12 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     bool forceRefresh = false,
     bool silent = false,
   }) async {
+    if (isNew) {
+      _relatedSequence++;
+      _relatedLoading = false;
+      _related = const [];
+      _autoRelatedAttemptedId = null;
+    }
     if (isNew && !silent) {
       setState(() {
         _media = null;
@@ -981,6 +982,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
         // Same for the game payloads.
         final hasStoredAchievements = _readStoredGamePayloads(loaded);
 
+        if (!forceRefresh &&
+            _activeSubTab == SubTab.related &&
+            storedRelated != null) {
+          unawaited(_loadRelated(loaded, null));
+        }
         if (forceRefresh) {
           if (loaded.type == MediaType.game) {
             unawaited(_loadGameAchievements(loaded, force: true));
@@ -1219,7 +1225,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
           all = cachedAll;
         } else {
           try {
-            all = await ref.read(apiClientProvider).getAllMediaMembers();
+            all = await ref
+                .read(apiClientProvider)
+                .getAllMediaMembers(includeSearchFields: true);
             if (!isCurrentServerData) return;
             libCache.set(cacheKey, all);
           } catch (_) {
@@ -1259,64 +1267,27 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
         }
       }
 
-      // 2. Everything below leaves the building only after the user names a
-      // source.
-      if (source == null) {
-        if (sequence == _relatedSequence && isCurrentServerData) {
-          final stored = item is MediaDetail
-              ? _readStoredRelated(item, _t)
-              : null;
-          if (stored != null && stored.isNotEmpty) {
-            final remappedStored = stored.map((entry) {
-              MediaItem? local;
-              try {
-                local = findMatchingLocal(entry, all);
-              } catch (_) {}
-              return RelatedEntry(
-                id: entry.id,
-                title: entry.title,
-                originalTitle: entry.originalTitle,
-                romajiTitle: entry.romajiTitle,
-                coverUrl: local?.coverUrl ?? entry.coverUrl,
-                bannerUrl: entry.bannerUrl,
-                type: entry.type,
-                format: entry.format,
-                year: entry.year,
-                relationType: entry.relationType,
-                rawRelationType: entry.rawRelationType,
-                score: entry.score,
-                ratings: entry.ratings,
-                description: entry.description,
-                trailerVideoId: entry.trailerVideoId,
-                episodes: entry.episodes,
-                chapters: entry.chapters,
-                volumes: entry.volumes,
-                studio: entry.studio,
-                author: entry.author,
-                duration: entry.duration,
-                releaseDate: entry.releaseDate,
-                endDate: entry.endDate,
-                releaseStatus: entry.releaseStatus,
-                externalSource: entry.externalSource,
-                localItem: local ?? entry.localItem,
-              );
-            }).toList();
-            final merged = [...results];
-            for (final s in remappedStored) {
-              final dup = merged.any(
-                (m) =>
-                    m.id == s.id ||
-                    (m.localItem != null &&
-                        s.localItem != null &&
-                        m.localItem!.id == s.localItem!.id),
-              );
-              if (!dup) merged.add(s);
-            }
-            setState(() => _related = merged);
-          } else {
-            setState(() => _related = results);
-          }
+      final library = RelatedLibrary(all);
+      final external = <RelatedEntry>[];
+      void addRelation(RelatedEntry entry) {
+        final local = library.match(entry);
+        if (local?.id == item.id) return;
+        external.add(entry);
+        if (results.any(
+          (other) =>
+              _sameRelation(other, entry) ||
+              (local != null && other.localItem?.id == local.id),
+        )) {
+          return;
         }
+        results.add(_withLocal(entry, local));
+      }
+
+      if (source == null) {
+        for (final entry in storedForCheck ?? const <RelatedEntry>[]) {
+          addRelation(entry);
+        }
+        setState(() => _related = results);
         return;
       }
 
@@ -1331,14 +1302,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
               forceRefresh: forceRefresh,
             );
         for (final gr in gameRelated) {
-          if (gr.title.toLowerCase() == item.title.toLowerCase()) continue;
-          final dup = results.any(
-            (r) =>
-                r.id == gr.id ||
-                r.title.toLowerCase() == gr.title.toLowerCase(),
-          );
-          if (dup) continue;
-          results.add(
+          addRelation(
             RelatedEntry(
               id: gr.id,
               title: gr.title,
@@ -1356,137 +1320,28 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
             ),
           );
         }
-      } else if (isAnime(item) || item.type == MediaType.manga) {
-        final rows = await ref
-            .read(apiClientProvider)
-            .getExternalRelations(
-              type: isAnime(item) ? 'anime' : 'manga',
-              mediaId: item.id,
-              externalId: item.externalId,
-              externalSource: item.externalSource,
-              title: readRomajiTitle(item) ?? item.title,
-              source: source,
-              kind: 'related',
-              forceRefresh: forceRefresh,
-            );
-
-        for (final relation in rows) {
-          final entry = _withRelationType(
-            toRelatedEntry(relation),
-            formatRelationType(relation.relationType, _t),
-          );
-          if (entry.title.toLowerCase() == item.title.toLowerCase()) continue;
-
-          MediaItem? matchedLocal;
-          try {
-            matchedLocal = findMatchingLocal(entry, all);
-          } catch (_) {}
-
-          final dup = results.any(
-            (r) =>
-                r.id == entry.id ||
-                r.title.toLowerCase() == entry.title.toLowerCase(),
-          );
-          if (!dup) {
-            results.add(
-              RelatedEntry(
-                id: entry.id,
-                title: entry.title,
-                originalTitle: entry.originalTitle,
-                romajiTitle: entry.romajiTitle,
-                coverUrl: matchedLocal?.coverUrl ?? entry.coverUrl,
-                bannerUrl: entry.bannerUrl,
-                type: entry.type,
-                format: entry.format,
-                year: entry.year,
-                relationType: entry.relationType,
-                rawRelationType: entry.rawRelationType,
-                score: entry.score,
-                ratings: entry.ratings,
-                description: entry.description,
-                trailerVideoId: entry.trailerVideoId,
-                episodes: entry.episodes,
-                chapters: entry.chapters,
-                volumes: entry.volumes,
-                studio: entry.studio,
-                author: entry.author,
-                duration: entry.duration,
-                releaseDate: entry.releaseDate,
-                endDate: entry.endDate,
-                releaseStatus: entry.releaseStatus,
-                externalSource: entry.externalSource,
-                localItem: matchedLocal,
-              ),
-            );
-          }
-        }
       } else {
-        // Films and series: TMDb's own recommendations + similar pool,
-        // proxied by the server.
         final rows = await ref
             .read(apiClientProvider)
             .getExternalRelations(
-              type: item.type.wire,
+              type: isAnime(item) ? 'anime' : item.type.wire,
               mediaId: item.id,
               externalId: item.externalId,
               externalSource: item.externalSource,
-              title: item.title,
+              title: isAnime(item) || item.type == MediaType.manga
+                  ? readRomajiTitle(item) ?? item.title
+                  : item.title,
               source: source,
               kind: 'related',
               forceRefresh: forceRefresh,
             );
+
         for (final relation in rows) {
-          final entry = _withRelationType(
-            toRelatedEntry(relation),
-            formatRelationType(relation.relationType, _t),
-          );
-          final dup = results.any(
-            (r) =>
-                r.id == entry.id ||
-                r.title.toLowerCase() == entry.title.toLowerCase(),
-          );
-          if (dup) continue;
-          MediaItem? matchedLocal;
-          try {
-            matchedLocal = findMatchingLocal(entry, all);
-          } catch (_) {}
-          results.add(
-            RelatedEntry(
-              id: entry.id,
-              title: entry.title,
-              originalTitle: entry.originalTitle,
-              romajiTitle: entry.romajiTitle,
-              coverUrl: matchedLocal?.coverUrl ?? entry.coverUrl,
-              bannerUrl: entry.bannerUrl,
-              type: item.type.wire,
-              format: entry.format,
-              year: entry.year ?? _yearOf(entry.releaseDate),
-              relationType: entry.relationType,
-              rawRelationType: entry.rawRelationType,
-              score: entry.score,
-              ratings: entry.ratings,
-              description: entry.description,
-              trailerVideoId: entry.trailerVideoId,
-              episodes: entry.episodes,
-              chapters: entry.chapters,
-              volumes: entry.volumes,
-              studio: entry.studio,
-              author: entry.author,
-              duration: entry.duration,
-              releaseDate: entry.releaseDate,
-              endDate: entry.endDate,
-              releaseStatus: entry.releaseStatus,
-              externalSource: entry.externalSource,
-              localItem: matchedLocal,
-            ),
-          );
+          addRelation(toRelatedEntry(relation));
         }
       }
 
       if (sequence == _relatedSequence && isCurrentServerData) {
-        final external = results.where(
-          (entry) => entry.localItem?.id != entry.id,
-        );
         setState(() {
           _related = results;
           if (_media case final media? when media.id == item.id) {
@@ -1541,7 +1396,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
           );
       if (details != null &&
           isCurrentServerData &&
-          _previewRelatedItem?.id == rel.id) {
+          identical(_previewRelatedItem, rel)) {
         setState(() {
           _previewRelatedItem = RelatedEntry(
             id: _previewRelatedItem!.id,
@@ -1876,36 +1731,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       setState(() {
         _related = [
           for (final r in _related)
-            if (r.id == rel.id) ...[
-              RelatedEntry(
-                id: r.id,
-                title: r.title,
-                originalTitle: r.originalTitle,
-                romajiTitle: r.romajiTitle,
-                coverUrl: created.coverUrl ?? r.coverUrl,
-                bannerUrl: r.bannerUrl,
-                type: r.type,
-                format: r.format,
-                year: r.year,
-                relationType: r.relationType,
-                rawRelationType: r.rawRelationType,
-                score: r.score,
-                ratings: r.ratings,
-                description: r.description,
-                trailerVideoId: r.trailerVideoId,
-                episodes: r.episodes,
-                chapters: r.chapters,
-                volumes: r.volumes,
-                studio: r.studio,
-                author: r.author,
-                duration: r.duration,
-                releaseDate: r.releaseDate,
-                endDate: r.endDate,
-                releaseStatus: r.releaseStatus,
-                externalSource: r.externalSource,
-                localItem: created,
-              ),
-            ] else
+            if (_sameRelation(r, rel))
+              _withLocal(r, created)
+            else
               r,
         ];
         if (updatedMedia != null) {
@@ -2174,18 +2002,21 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     await _writeDetailSeries(target, steps);
   }
 
-  RelatedEntry _withRelationType(RelatedEntry e, String? relationType) =>
+  RelatedEntry _withLocal(RelatedEntry e, MediaItem? local) =>
       RelatedEntry(
         id: e.id,
         title: e.title,
         originalTitle: e.originalTitle,
         romajiTitle: e.romajiTitle,
-        coverUrl: e.coverUrl,
+        coverUrl: local?.coverUrl ?? e.coverUrl,
         bannerUrl: e.bannerUrl,
         type: e.type,
         format: e.format,
-        year: e.year,
-        relationType: relationType ?? e.relationType,
+        year: e.year ?? _yearOf(e.releaseDate),
+        relationType: e.relationType ??
+            (e.rawRelationType == null
+                ? null
+                : formatRelationType(e.rawRelationType!, _t)),
         rawRelationType: e.rawRelationType,
         score: e.score,
         ratings: e.ratings,
@@ -2201,7 +2032,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
         endDate: e.endDate,
         releaseStatus: e.releaseStatus,
         externalSource: e.externalSource,
-        localItem: e.localItem,
+        localItem: local,
       );
 
   /// When the Related tab is empty and idle, try the saved provider, the item's provider, then the first provider for its media type.
@@ -3652,7 +3483,14 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     });
     widget.onTabChanged?.call(tab);
     if (tab == SubTab.related) {
-      unawaited(_maybeAutoLoadRelated());
+      final current = _media;
+      if (current != null &&
+          !_relatedLoading &&
+          _readStoredRelated(current, _t) != null) {
+        unawaited(_loadRelated(current, null));
+      } else {
+        unawaited(_maybeAutoLoadRelated());
+      }
     }
   }
 

@@ -20,6 +20,8 @@ import 'package:tsundoku_flutter/shared/i18n/index.dart' as i18n;
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/confirm_dialog.dart';
 import 'package:tsundoku_flutter/shared/ui/context_menu_controller.dart';
+import 'package:tsundoku_flutter/shared/ui/modal.dart';
+import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 import 'package:tsundoku_flutter/views/home_view.dart';
 import 'package:tsundoku_flutter/views/media_detail_view.dart';
@@ -123,6 +125,87 @@ Future<ProviderContainer> _pumpShell(
 }
 
 void main() {
+  testWidgets('F01a a busy page modal consumes Back until it is removed', (
+    tester,
+  ) async {
+    final host = GlobalKey<PageModalHostState>();
+    var closeCount = 0;
+    Widget subject(bool busy) => MaterialApp(
+      home: PageModalHost(
+        key: host,
+        child: Stack(
+          children: [
+            TsundokuModal(
+              isOpen: true,
+              onClose: () => closeCount++,
+              child: const Text('Editor'),
+            ),
+            TsundokuOverlayModal(
+              isOpen: busy,
+              modal: TsundokuModal(
+                isOpen: busy,
+                closable: false,
+                onClose: () => closeCount++,
+                child: const Text('Saving'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpWidget(subject(true));
+    await tester.pumpAndSettle();
+    final context = tester.element(find.text('Saving'));
+    expect(ModalRoute.of(context)!.popDisposition, RoutePopDisposition.doNotPop);
+    expect(host.currentState!.handleBack(), isTrue);
+    expect(closeCount, 0);
+    await tester.pumpWidget(subject(false));
+    await tester.pumpAndSettle();
+    expect(host.currentState!.handleBack(), isTrue);
+    expect(closeCount, 1);
+  });
+
+  testWidgets('F01a nested detail overlays consume Back before the detail', (
+    tester,
+  ) async {
+    final container = await _pumpShell(tester);
+    final home = tester.widget<HomeView>(find.byType(HomeView));
+    home.onOpen(MediaItem.fromJson(_book));
+    await tester.pumpAndSettle();
+    final actions = tester
+        .widgetList<TsundokuPopoverMenu<String>>(
+          find.byType(TsundokuPopoverMenu<String>),
+        )
+        .singleWhere((menu) => menu.id == 'detail-actions-more-gesture');
+    actions.onSelect('lists');
+    await tester.pumpAndSettle();
+    tester.widget<ListPicker>(find.byType(ListPicker)).onCreateList!();
+    await tester.pumpAndSettle();
+    expect(find.byType(CreateListModal), findsOneWidget);
+
+    final answer = container.read(confirmDialogProvider.notifier).request(
+      const ConfirmRequest(key: 'overlay', title: 'Confirm?'),
+    );
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(container.read(confirmDialogProvider).current, isNull);
+    expect(await answer, isFalse);
+    expect(find.byType(CreateListModal), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(CreateListModal), findsNothing);
+    expect(find.byType(ListPicker), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ListPicker), findsNothing);
+    expect(find.byType(MediaDetailView), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeView), findsOneWidget);
+  });
+
   testWidgets('F01a system back leaves the underlying list picker open', (
     tester,
   ) async {

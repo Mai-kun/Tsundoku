@@ -190,6 +190,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
 
   final _editorKey = GlobalKey<EditMediaWorkspaceState>();
   final _appShellKey = GlobalKey<AppShellState>();
+  final _pageModals = GlobalKey<PageModalHostState>();
   final _dropReasonKey = GlobalKey<DropReasonModalState>();
   bool _isCreateOpen = false; // CreateModal ✓
   MediaItem? _editingItem;
@@ -581,6 +582,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
         ref.read(activeListPickerMediaIdProvider) != null ||
         ref.read(dropPromptStateProvider) != null ||
         ref.read(jobsClientProvider).isModalOpen ||
+        _pageModals.currentState?.hasOpenModal == true ||
         _hasLocalModal;
   }
 
@@ -645,6 +647,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
         closeListPicker(ref);
         return true;
       }
+      if (_pageModals.currentState?.handleBack() == true) return true;
     }
 
     final history = ref.read(navigationHistoryProvider.notifier);
@@ -1342,7 +1345,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
                         onExitClick: () =>
                             unawaited(handleExitClick(forcePrompt: true)),
                       ),
-                      body: mainContent,
+                      body: PageModalHost(key: _pageModals, child: mainContent),
                     ),
                   ),
                 ),
@@ -1456,7 +1459,10 @@ class _AppRouterState extends ConsumerState<_AppRouter>
     return PopScope<Object?>(
       canPop: !handlesBack,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop || !handlesBack || !isCurrentServerData) return;
+        if (didPop || !isCurrentServerData) return;
+        if (!handlesBack && _pageModals.currentState?.hasOpenModal != true) {
+          return;
+        }
         if (!goBack() && _isTransientView(_activeView)) {
           // A direct link can open a detail without a previous entry.
           _replaceInitialView(AppViews.home);

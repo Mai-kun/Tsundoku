@@ -22,10 +22,10 @@ class DropReasonModal extends ConsumerStatefulWidget {
   const DropReasonModal({super.key, this.target, this.isOpen, this.onClose});
 
   @override
-  ConsumerState<DropReasonModal> createState() => _DropReasonModalState();
+  ConsumerState<DropReasonModal> createState() => DropReasonModalState();
 }
 
-class _DropReasonModalState extends ConsumerState<DropReasonModal> {
+class DropReasonModalState extends ConsumerState<DropReasonModal> {
   String? _selectedReason;
   late final TextEditingController _notesController;
   bool _saving = false;
@@ -66,7 +66,7 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
     }
   }
 
-  void _handleSkip() {
+  void handleSkip() {
     if (_saving) return;
     _close();
   }
@@ -155,7 +155,7 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
       _lastTarget = null;
       return TsundokuModal(
         isOpen: false,
-        onClose: _handleSkip,
+        onClose: handleSkip,
         size: ModalSize.md,
         child: const SizedBox.shrink(),
       );
@@ -171,7 +171,7 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
 
     return TsundokuModal(
       isOpen: true,
-      onClose: _handleSkip,
+      onClose: handleSkip,
       size: ModalSize.md,
       contentPadding: EdgeInsets.zero,
       child: Padding(
@@ -244,7 +244,7 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
                     size: 18,
                     color: Color(0xFF94A3B8), // slate-400
                   ),
-                  onPressed: _handleSkip,
+                  onPressed: handleSkip,
                 ),
               ],
             ),
@@ -380,7 +380,7 @@ class _DropReasonModalState extends ConsumerState<DropReasonModal> {
                   Row(
                     children: [
                       TextButton(
-                        onPressed: _saving ? null : _handleSkip,
+                        onPressed: _saving ? null : handleSkip,
                         style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,

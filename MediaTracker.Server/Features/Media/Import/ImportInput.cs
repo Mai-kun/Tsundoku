@@ -101,7 +101,7 @@ internal static class ImportInput
                     ? MalXmlParser.Parse(content, isMangaFile, ct)
                         .Select(item => item with { ExternalSource = "shikimori", SourceProvider = "shikimori", SourceSiteName = "Shikimori" }).ToArray()
                     : ShikimoriImportParser.Parse(content, ct),
-                "letterboxd" => LetterboxdCsvParser.Parse(content, ct),
+                "letterboxd" => LetterboxdCsvParser.ParseFile(content, fileName, ct),
                 "goodreads" => GoodreadsCsvParser.Parse(content, ct),
                 "steam" => SteamLibraryParser.Parse(content, collectionsByAppId: SteamCollectionReader.ReadLocalCollections()),
                 "anilist" => AniListImportParser.Parse(content, isMangaFile),

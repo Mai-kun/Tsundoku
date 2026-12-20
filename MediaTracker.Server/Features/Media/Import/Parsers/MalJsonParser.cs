@@ -27,12 +27,12 @@ public static class MalJsonParser
             static int? Number(JsonElement value, string key) =>
                 int.TryParse(Get(value, key), NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : null;
 
-            var isPublicLoadFormat = entry.TryGetProperty("anime_title", out _) || entry.TryGetProperty("manga_title", out _);
-            var isManga = mangaFile
-                || node.TryGetProperty("num_chapters", out _)
-                || node.TryGetProperty("num_volumes", out _)
-                || entry.TryGetProperty("manga_title", out _)
-                || entry.TryGetProperty("manga_id", out _);
+            var hasAnimeTitle = Get(entry, "anime_title") != null || Get(entry, "anime_title_eng") != null;
+            var hasMangaTitle = Get(entry, "manga_title") != null || Get(entry, "manga_title_eng") != null;
+            var isPublicLoadFormat = hasAnimeTitle || hasMangaTitle;
+            var isManga = isPublicLoadFormat
+                ? hasMangaTitle
+                : ResolveManga(entry, node, list, mangaFile);
             var type = isManga ? "manga" : "anime";
 
             MediaStatus status;
@@ -88,7 +88,7 @@ public static class MalJsonParser
                 : Number(node, isManga ? "num_chapters" : "num_episodes");
             var extId = isPublicLoadFormat
                 ? Get(entry, isManga ? "manga_id" : "anime_id")
-                : Get(node, "id");
+                : Get(node, "id") ?? Get(entry, isManga ? "manga_id" : "anime_id");
             var cover = isPublicLoadFormat
                 ? Get(entry, isManga ? "manga_image_path" : "anime_image_path")
                 : null;
@@ -114,6 +114,32 @@ public static class MalJsonParser
                 AlternativeTitles: alternativeTitles,
                 MalId: extId);
         }).Where(item => !string.IsNullOrWhiteSpace(item.Title)).ToArray();
+    }
+
+    private static bool ResolveManga(JsonElement entry, JsonElement node, JsonElement list, bool mangaFile)
+    {
+        static bool Has(JsonElement obj, string name) =>
+            obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name, out var field) && field.ValueKind != JsonValueKind.Null;
+
+        if (Has(entry, "anime_id")) return false;
+        if (Has(entry, "manga_id")) return true;
+        if (Has(node, "num_episodes") || Has(list, "num_episodes_watched")) return false;
+        if (Has(node, "num_chapters") || Has(node, "num_volumes")
+            || Has(list, "num_chapters_read") || Has(list, "num_volumes_read")) return true;
+        var type = node.TryGetProperty("media_type", out var mediaType) ? mediaType.ToString().ToLowerInvariant() : null;
+        return type switch
+        {
+            "anime" or "tv" or "movie" or "ova" or "ona" or "special" => false,
+            "manga" or "novel" or "light_novel" or "one_shot" or "doujinshi" or "manhwa" or "manhua" => true,
+            _ when list.ValueKind == JsonValueKind.Object && list.TryGetProperty("status", out var status) =>
+                status.ToString().ToLowerInvariant() switch
+                {
+                    "watching" => false,
+                    "reading" => true,
+                    _ => mangaFile
+                },
+            _ => mangaFile
+        };
     }
 
     private static int? ParseYear(string? value) => DateTime.TryParse(value, CultureInfo.InvariantCulture, out var date)

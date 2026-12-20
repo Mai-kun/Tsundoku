@@ -1,4 +1,6 @@
 {
+  "letterboxdWarning": "Every selected film is marked as watched by default. Choose a diary, watched or ratings export. Watchlists are unsupported.",
+  "letterboxdWatchlist": "This looks like a watchlist. Choose diary.csv, watched.csv or ratings.csv instead.",
   "steamFile": "Choose a Steam GetOwnedGames JSON file. The response.games or games array should contain appid and name for each game. playtime_forever is optional and uses minutes. For a prepared CSV, choose Custom file and include title and type columns with game as the type.",
   "fileFormat": "Choose the file format",
   "emptyFile": "No titles found. Check the export format and choose another file.",

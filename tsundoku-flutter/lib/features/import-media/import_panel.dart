@@ -498,7 +498,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       case ImportProvider.shikimori:
         return t.importModal.helpShikimori;
       case ImportProvider.letterboxd:
-        return t.importModal.helpLetterboxd;
+        return '${t.importModal.helpLetterboxd}\n${t.importsFlow.letterboxdWarning}';
       case ImportProvider.goodreads:
         return t.importModal.helpGoodreads;
       case ImportProvider.steam:
@@ -544,6 +544,12 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       if (!_acceptsFilename(file.name)) {
         _file = null;
         _error = ref.read(tProvider).importModal.invalidFile;
+        return;
+      }
+      if (_provider == ImportProvider.letterboxd &&
+          file.name.toLowerCase().contains('watchlist')) {
+        _file = null;
+        _error = ref.read(tProvider).importsFlow.letterboxdWatchlist;
         return;
       }
       _file = file;

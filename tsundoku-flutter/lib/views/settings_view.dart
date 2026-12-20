@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/import-media/import_panel.dart' show ImportProvider;
 import '../features/settings/tabs/api_tokens_tab.dart';
 import '../features/settings/tabs/appearance_tab.dart';
 import '../features/settings/tabs/backup_tab.dart';
@@ -134,7 +135,9 @@ class SettingsSearchIndex {
       '${t.settingsModal.sections.searchSearchTerms} ${t.searchAliases.autoExternalSearch}',
     SettingsTab.network => t.settingsModal.sections.networkSearchTerms,
     SettingsTab.storage => t.settingsModal.sections.storageSearchTerms,
-    SettingsTab.importTab => 'AniList MangaLib MyAnimeList Shikimori Letterboxd Goodreads Steam Anixart',
+    SettingsTab.importTab => _providers
+        .map((provider) => provider.labelFor(t))
+        .join(' '),
     SettingsTab.backup => t.settingsModal.sections.backupSearchTerms,
     SettingsTab.apiTokens => t.settingsModal.sections.apiTokensSearchTerms,
     SettingsTab.desktop => t.settingsModal.sections.desktopSearchTerms,
@@ -143,6 +146,23 @@ class SettingsSearchIndex {
   };
 
   static final _searchSeparators = RegExp(legacy.settingsSearchSeparators);
+
+  static final _providers = {
+    ...ImportProvider.visibleProviders,
+    ...ImportProvider.fileFormats,
+  };
+
+  String? providerFor(String query) {
+    final t = _indexedTranslations;
+    if (t == null) return null;
+    final term = normalizeSettingsSearch(query);
+    for (final provider in _providers) {
+      if (normalizeSettingsSearch(provider.labelFor(t)) == term) {
+        return provider.id;
+      }
+    }
+    return null;
+  }
 
   static String normalizeSettingsSearch(String value) => value
       .toLowerCase()
@@ -249,6 +269,8 @@ class SettingsViewState extends ConsumerState<SettingsView>
   Duration? _subtabAnimationDuration;
   ({Translations t, bool narrow, TsundokuTheme theme})? _paneLayout;
   final _settingsSearch = SettingsSearchIndex();
+  String _typedQuery = '';
+  String? _initialImportProvider;
   SettingsTab _sourcesPane = SettingsTab.sources;
 
   SettingsTab get activeTab => _activeTab;
@@ -368,6 +390,12 @@ class SettingsViewState extends ConsumerState<SettingsView>
   }
 
   void _openSearchResult(SettingsTab tab) {
+    // Autocomplete has already replaced the field with the tab label.
+    // Only seed a new pane. Never overwrite an existing import draft.
+    if (tab == SettingsTab.importTab && !_mountedPages.contains(tab.page)) {
+      _initialImportProvider = _settingsSearch.providerFor(_typedQuery);
+    }
+    _typedQuery = '';
     _searchController.clear();
     _searchFocus.unfocus();
     setTab(tab, fromSearch: true);
@@ -469,6 +497,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
               valueListenable: controller,
               builder: (context, value, _) => TextField(
                 key: const ValueKey('settings-header-search'),
+                onChanged: (value) => _typedQuery = value,
                 controller: controller,
                 focusNode: focus,
                 onTapOutside: (_) => focus.unfocus(),
@@ -720,6 +749,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
     SettingsTab.storage => [const StorageTab(embedded: true)],
     SettingsTab.importTab => [
       ImportTab(
+        initialProviderId: _initialImportProvider,
         embedded: true,
         onImportCompleted: widget.onImportCompleted,
         onNavigateToList: widget.onNavigateToList,

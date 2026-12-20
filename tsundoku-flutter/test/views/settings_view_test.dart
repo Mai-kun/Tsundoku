@@ -431,6 +431,22 @@ void main() {
     );
   });
 
+  testWidgets('F08c provider search opens the matching file format', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_buildTestSubject());
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('settings-header-search')),
+      'Goodreads',
+    );
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(tester.widget<ImportTab>(find.byType(ImportTab)).initialProviderId, 'goodreads');
+  });
+
   testWidgets('franchise counting is indexed in Settings search', (
     tester,
   ) async {

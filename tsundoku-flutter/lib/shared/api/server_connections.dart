@@ -173,7 +173,9 @@ class ServerConnectionsData {
         }
       }
     }
-    final activeId = json['activeProfileId'] as String?;
+    final activeId = json.containsKey('activeProfileId')
+        ? json['activeProfileId'] as String?
+        : profiles.firstOrNull?.id;
     return ServerConnectionsData(
       profiles: profiles,
       activeProfileId: (activeId == null || activeId.trim().isEmpty)
@@ -190,7 +192,7 @@ class ServerConnectionsData {
   };
 }
 
-enum ServerPingStatus { online, unauthorized, offline }
+enum ServerPingStatus { online, unauthorized, forbidden, offline }
 
 @immutable
 class ServerPingResult {
@@ -237,6 +239,8 @@ Future<ServerPingResult> defaultServerPinger(
       connectTimeout: timeout,
       receiveTimeout: timeout,
       sendTimeout: timeout,
+      // Classify denied requests even if the body is not valid JSON.
+      responseType: ResponseType.plain,
       validateStatus: (_) => true,
     ),
   );
@@ -254,10 +258,23 @@ Future<ServerPingResult> defaultServerPinger(
     if (code >= 200 && code < 300) {
       return const ServerPingResult(ServerPingStatus.online);
     }
-    if (code == 401 || code == 403) {
+    if (code == 401) {
       return ServerPingResult(
         ServerPingStatus.unauthorized,
         labels.tokenRequired,
+      );
+    }
+    if (code == 403) {
+      final problem = readProblemDetails(response.data);
+      final reason = (problem.detail ?? problem.title ?? '').trim();
+      final operation = t.profileFlow.sourcesDenied;
+      // An upstream proxy may echo the submitted authorization header.
+      final token = apiToken?.trim() ?? '';
+      return ServerPingResult(
+        ServerPingStatus.forbidden,
+        reason.isEmpty || (token.isNotEmpty && reason.contains(token))
+            ? operation
+            : '$operation $reason',
       );
     }
     return ServerPingResult(
@@ -423,13 +440,10 @@ class ServerConnectionsState {
   });
 
   ServerProfile? get activeProfile {
-    if (profiles.isEmpty) return null;
-    if (activeProfileId != null) {
-      for (final p in profiles) {
-        if (p.id == activeProfileId) return p;
-      }
+    for (final p in profiles) {
+      if (p.id == activeProfileId) return p;
     }
-    return profiles.first;
+    return needsServerSelection ? null : profiles.firstOrNull;
   }
 
   bool get isLocalServer => !kIsWeb && (activeProfile?.isLocalAuto ?? false);
@@ -621,16 +635,18 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
 
     // 2. When launched directly, check the active saved profile first.
     if (existingProfiles.isNotEmpty) {
-      ServerProfile active = existingProfiles.first;
-      if (activeId != null) {
-        for (final p in existingProfiles) {
-          if (p.id == activeId) {
-            active = p;
-            break;
-          }
-        }
+      final active = existingProfiles.where((p) => p.id == activeId).firstOrNull;
+      if (active == null) {
+        // Deleting the active profile leaves the next choice to the user,
+        // including when the app is restarted before choosing a replacement.
+        if (_keepActiveConnection(null)) return;
+        state = ServerConnectionsState(
+          profiles: existingProfiles,
+          isInitialized: true,
+          needsServerSelection: true,
+        );
+        return;
       }
-      activeId = active.id;
 
       final ping = await _pinger(active.url, apiToken: active.apiToken);
       if (ping.isOnline) {
@@ -669,7 +685,9 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
       } else if (_keepActiveConnection(ping.errorMessage)) {
         return;
       }
-      if (ping.isOnline || ping.isUnauthorized) {
+      if (ping.isOnline ||
+          ping.isUnauthorized ||
+          ping.status == ServerPingStatus.forbidden) {
         state = ServerConnectionsState(
           profiles: [profile],
           activeProfileId: profile.id,
@@ -855,33 +873,39 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
     return ping;
   }
 
-  Future<void> switchToProfile(String profileId) {
-    // Supersede an in-flight form probe before waiting for its queue slot.
-    _validation++;
-    return _editProfiles(() => _switchToProfile(profileId));
-  }
+  /// A null result means the choice was superseded or its owner went away.
+  Future<ServerPingResult?> switchToProfile(
+    String profileId, {
+    bool Function()? stillSelecting,
+  }) {
+    final request = ++_validation;
+    final epoch = ref.read(serverSessionEpochProvider);
+    final target = state.profiles.where((p) => p.id == profileId).firstOrNull;
+    bool isCurrent() =>
+        request == _validation &&
+        isCurrentEpoch(epoch) &&
+        (stillSelecting?.call() ?? true) &&
+        state.profiles.contains(target);
 
-  Future<void> _switchToProfile(String profileId) async {
-    ServerProfile? target;
-    for (final p in state.profiles) {
-      if (p.id == profileId) {
-        target = p;
-        break;
+    return _editProfiles(() async {
+      if (target == null || !isCurrent()) return null;
+      final result = await pingProfile(target);
+      if (!isCurrent()) return null;
+      if (!result.isOnline) return result;
+      if (_isConnectionChange(_connectionFor(target))) {
+        await flushPendingProgressWrites();
       }
-    }
-    if (target == null) return;
-
-    if (_isConnectionChange(_connectionFor(target))) {
-      await flushPendingProgressWrites();
-    }
-    await _persist(state.profiles, target.id);
-    _activate(target);
-    state = state.copyWith(
-      activeProfileId: target.id,
-      isInitialized: true,
-      needsServerSelection: false,
-      lastConnectionError: null,
-    );
+      if (!isCurrent()) return null;
+      await _persist(state.profiles, target.id);
+      _activate(target);
+      state = state.copyWith(
+        activeProfileId: target.id,
+        isInitialized: true,
+        needsServerSelection: false,
+        lastConnectionError: null,
+      );
+      return result;
+    });
   }
 
   Future<void> setActiveProfileApiToken(
@@ -927,22 +951,17 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
         .where((p) => p.id != profileId)
         .toList();
     if (nextProfiles.length == state.profiles.length) return;
-    String? nextActive = state.activeProfileId;
-    final deletedActive = state.activeProfile?.id == profileId;
+    final deletedActive = state.activeProfileId == profileId;
+    final nextActive = deletedActive ? null : state.activeProfileId;
     final deletedConnection =
         ref.read(serverSessionProvider).connection?.profileId == profileId;
-    if (deletedActive) {
-      nextActive = nextProfiles.isNotEmpty ? nextProfiles.first.id : null;
-    }
     if (deletedConnection) await flushPendingProgressWrites();
     await _persist(nextProfiles, nextActive);
-    if (deletedConnection) {
-      _activate(nextProfiles.firstOrNull);
-    }
+    if (deletedConnection) _activate(null);
     state = state.copyWith(
       profiles: nextProfiles,
       activeProfileId: nextActive,
-      needsServerSelection: deletedConnection ? nextActive == null : null,
+      needsServerSelection: deletedActive || state.needsServerSelection,
       lastConnectionError: deletedActive ? null : state.lastConnectionError,
     );
   }

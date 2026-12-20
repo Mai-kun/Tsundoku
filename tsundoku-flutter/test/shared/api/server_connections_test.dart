@@ -14,6 +14,7 @@ import 'package:tsundoku_flutter/main.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/api/server_connections.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart' show t;
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
 import 'package:tsundoku_flutter/views/home_view.dart'
@@ -23,7 +24,10 @@ import 'package:tsundoku_flutter/views/server_connect_view.dart';
 class _RecordingAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = <RequestOptions>[];
 
-  _RecordingAdapter();
+  final int status;
+  final String body;
+
+  _RecordingAdapter({this.status = 200, this.body = '[]'});
 
   @override
   Future<ResponseBody> fetch(
@@ -42,8 +46,8 @@ class _RecordingAdapter implements HttpClientAdapter {
       );
     }
     return ResponseBody.fromString(
-      jsonEncode(const <dynamic>[]),
-      200,
+      body,
+      status,
       headers: {
         Headers.contentTypeHeader: ['application/json'],
       },
@@ -333,10 +337,13 @@ void main() {
         await container
             .read(serverConnectionsProvider.notifier)
             .deleteProfile('srv2');
-        expect(
-          container.read(serverConnectionsProvider).activeProfileId,
-          'srv1',
-        );
+        final detached = container.read(serverConnectionsProvider);
+        expect(detached.activeProfile, isNull);
+        expect(detached.needsServerSelection, isTrue);
+        expect(storage.stored?.activeProfileId, isNull);
+        expect(storage.stored?.profiles.single.id, 'srv1');
+        await container.read(serverConnectionsProvider.notifier).resolveStartup();
+        expect(container.read(serverConnectionsProvider).needsServerSelection, isTrue);
         expect(container.read(apiBaseUrlProvider), kDefaultLocalServerUrl);
         expect(container.read(apiTokenProvider), isNull);
       });
@@ -404,6 +411,13 @@ void main() {
             isNotNull,
           );
 
+          final failed = await connections.switchToProfile('b');
+          expect(failed?.status, ServerPingStatus.offline);
+          expect(storage.stored?.activeProfileId, 'a');
+          expect(container.read(serverSessionEpochProvider), epoch);
+          expect(container.read(apiClientProvider), same(initialClient));
+          expect(container.read(mediaDetailCacheProvider).peek('same'), isNotNull);
+          pingStatus = ServerPingStatus.online;
           await connections.switchToProfile('b');
           expect(container.read(serverSessionEpochProvider), epoch + 1);
           expect(container.read(apiClientProvider), isNot(same(initialClient)));
@@ -422,7 +436,7 @@ void main() {
           await connections.deleteProfile('b');
           expect(container.read(serverSessionEpochProvider), epoch + 4);
           await connections.deleteProfile('a');
-          expect(container.read(serverSessionEpochProvider), epoch + 5);
+          expect(container.read(serverSessionEpochProvider), epoch + 4);
           expect(container.read(apiTokenProvider), isNull);
           expect(
             container.read(serverConnectionsProvider).needsServerSelection,
@@ -647,6 +661,69 @@ void main() {
   );
 
   group('TsundokuRoot & ServerConnectView widget flow', () {
+    testWidgets('narrow cards keep actions below the address and show denied access', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(360, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      const profile = ServerProfile(
+        id: 'remote',
+        name: 'My remote library',
+        url: 'https://a-long-name.example.invalid/server',
+      );
+      final storage = _FakeConnectionsStorage(
+        stored: const ServerConnectionsData(
+          activeProfileId: 'remote',
+          profiles: [profile],
+        ),
+      );
+      final denied = ServerPingResult(
+        ServerPingStatus.forbidden,
+        '${t.profileFlow.sourcesDenied} Missing scope.',
+      );
+      final container = ProviderContainer.test(
+        overrides: [
+          serverConnectionsProvider.overrideWith(
+            () => ServerConnectionsController(
+              storage: storage,
+              pinger: (_, {apiToken}) async => denied,
+            ),
+          ),
+        ],
+      );
+      await container.read(serverConnectionsProvider.notifier).resolveStartup();
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(1.5),
+                ),
+                child: const ServerConnectView(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text(t.profileFlow.forbidden), findsOneWidget);
+      expect(find.text(t.serverConnect.needsToken), findsNothing);
+      expect(find.text(denied.errorMessage!), findsNWidgets(2));
+      final address = tester.getRect(
+        find.byWidgetPredicate((w) => w is Text && w.data == profile.url),
+      );
+      expect(address.width, greaterThan(180));
+      final connect = find.text(t.serverConnect.connect);
+      expect(tester.getTopLeft(connect).dy, greaterThan(address.bottom));
+      await tester.tap(connect);
+      await tester.pumpAndSettle();
+      expect(container.read(serverConnectionsProvider).needsServerSelection, isTrue);
+      expect(find.text(denied.errorMessage!), findsNWidgets(2));
+    });
+
     testWidgets(
       'renders ServerConnectView inside the debug overlay when offline',
       (tester) async {
@@ -692,6 +769,29 @@ void main() {
   });
 
   group('defaultServerPinger', () {
+    test('distinguishes bad credentials from denial of the sources request', () async {
+      Future<ServerPingResult> probe(int code, String body) =>
+          defaultServerPinger(
+            'https://fixture.invalid',
+            apiToken: 'synthetic-token',
+            adapter: _RecordingAdapter(status: code, body: body),
+          );
+      final unauthorized = await probe(401, '{}');
+      expect(unauthorized.isUnauthorized, isTrue);
+      expect(unauthorized.errorMessage, t.serverConnect.tokenRequired);
+      final denied = await probe(403, '{"detail":"Missing scope."}');
+      expect(denied.status, ServerPingStatus.forbidden);
+      expect(denied.isUnauthorized, isFalse);
+      expect(denied.isOnline, isFalse);
+      expect(
+        denied.errorMessage,
+        '${t.profileFlow.sourcesDenied} Missing scope.',
+      );
+      for (final body in ['invalid', '{"detail":"Bearer synthetic-token"}']) {
+        expect((await probe(403, body)).errorMessage, t.profileFlow.sourcesDenied);
+      }
+    });
+
     test('remote HTTP does not transmit a saved token', () async {
       final adapter = _RecordingAdapter();
       final result = await defaultServerPinger(

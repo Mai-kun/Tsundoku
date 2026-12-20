@@ -13,6 +13,7 @@ import '../../../shared/i18n/index.dart';
 import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/ui/confirm_dialog.dart';
+import '../../../shared/ui/server_profile_actions.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
 import '../../../shared/utils/ui_settings.dart';
@@ -95,18 +96,16 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
 
   Future<void> _selectCloseAction(OnCloseActionPref pref) async {
     final previous = ref.read(uiSettingsProvider).onCloseAction;
-    if (_saving || pref == previous) return;
+    if (_saving || pref == previous || !ref.read(serverConnectionsProvider).isLocalServer) {
+      return;
+    }
     setState(() => _saving = true);
 
     final t = ref.read(tProvider);
-    final isLocalServer = ref.read(serverConnectionsProvider).isLocalServer;
     final settings = ref.read(uiSettingsProvider.notifier);
     final epoch = ref.read(serverSessionEpochProvider);
     try {
-      final saved = await settings.confirmCloseAction(
-        pref,
-        localServer: isLocalServer,
-      );
+      final saved = await settings.confirmCloseAction(pref, localServer: true);
       if (saved && mounted && epoch == ref.read(serverSessionEpochProvider)) {
         _toast(
           title: t.settingsModal.closeBehavior.savedToast,
@@ -137,20 +136,44 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
   }) async {
     if (_serverBusy || _exiting) return;
     final current = ref.read(serverConnectionsProvider);
-    if (delete
-        ? current.profiles.length < 2
-        : current.activeProfile?.id == profile.id) {
+    if (!delete && current.activeProfile?.id == profile.id) {
       return;
     }
     final connections = ref.read(serverConnectionsProvider.notifier);
+    final epoch = ref.read(serverSessionEpochProvider);
     final t = ref.read(tProvider);
     setState(() => _pendingProfileId = profile.id);
     try {
       if (delete) {
+        if (current.activeProfileId == profile.id) {
+          final confirmed = await ref.read(confirmDialogProvider.notifier).request(
+            ConfirmRequest(
+              key: 'delete-active-connection',
+              title: t.profileFlow.removeActive(name: profile.name),
+              description: t.profileFlow.chooseNext,
+              confirmLabel: t.serverConnect.delete,
+              danger: true,
+              allowRemember: false,
+            ),
+          );
+          if (!confirmed || !mounted || !connections.isCurrentEpoch(epoch)) {
+            return;
+          }
+        }
         await connections.deleteProfile(profile.id);
       } else {
-        await connections.switchToProfile(profile.id);
-        if (mounted &&
+        final result = await connections.switchToProfile(
+          profile.id,
+          stillSelecting: () => mounted,
+        );
+        if (!mounted || result == null) return;
+        if (!result.isOnline && connections.isCurrentEpoch(epoch)) {
+          _toast(
+            title: profile.name,
+            description: result.errorMessage ?? t.serverConnect.unavailable,
+            type: ToastType.error,
+          );
+        } else if (result.isOnline &&
             ref.read(serverConnectionsProvider).activeProfileId == profile.id) {
           _toast(
             title: t.serverConnect.serverSwitched,
@@ -160,7 +183,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
         }
       }
     } catch (error) {
-      if (mounted) _showError(error, t);
+      if (mounted && connections.isCurrentEpoch(epoch)) _showError(error, t);
     } finally {
       if (mounted) setState(() => _pendingProfileId = null);
     }
@@ -527,7 +550,12 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
     final hasExit =
         widget.section == DesktopTabSection.all ||
         widget.section == DesktopTabSection.exit;
-    final onCloseAction = _hasWindowSection
+    final localServer =
+        (hasExit || _hasWindowSection) &&
+        ref.watch(
+          serverConnectionsProvider.select((state) => state.isLocalServer),
+        );
+    final onCloseAction = _hasWindowSection && localServer
         ? ref.watch(uiSettingsProvider.select((state) => state.onCloseAction))
         : null;
     final (profiles, activeId) = hasServers
@@ -540,11 +568,6 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
     final currentBaseUrl = hasServers && profiles.isEmpty
         ? ref.watch(apiBaseUrlProvider)
         : '';
-    final localServer =
-        hasExit &&
-        ref.watch(
-          serverConnectionsProvider.select((state) => state.isLocalServer),
-        );
 
     if (_hasWindowSection) {
       ref.listen(confirmDialogProvider.select((state) => state.memoryVersion), (
@@ -565,11 +588,8 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // 1. Servers & Connections Section
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
+                ServerProfileActions(
+                  details: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
@@ -591,8 +611,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(width: 16),
+                  actions: [
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: theme.accent,
@@ -671,7 +690,6 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                           profile: profiles[i],
                           isActive: profiles[i].id == activeId,
                           pending: profiles[i].id == _pendingProfileId,
-                          canDelete: profiles.length > 1,
                           theme: theme,
                           onSwitch: _serverBusy || _exiting
                               ? null
@@ -705,13 +723,16 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  t.settingsModal.closeBehavior.description,
+                  localServer
+                      ? t.settingsModal.closeBehavior.description
+                      : t.profileFlow.remoteClose,
                   style: TextStyle(
                     fontSize: 12,
                     height: 1.4,
                     color: theme.textMuted,
                   ),
                 ),
+                if (localServer) ...[
                 const SizedBox(height: 14),
 
                 _buildRadioOption(
@@ -743,6 +764,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                       : () => _selectCloseAction(OnCloseActionPref.exit),
                   theme: theme,
                 ),
+                ],
                 const SizedBox(height: 24),
 
                 // 3. Confirm Memory Section
@@ -974,7 +996,6 @@ class _ServerProfileRow extends ConsumerWidget {
   final ServerProfile profile;
   final bool isActive;
   final bool pending;
-  final bool canDelete;
   final TsundokuTheme theme;
   final VoidCallback? onSwitch;
   final VoidCallback? onEdit;
@@ -985,7 +1006,6 @@ class _ServerProfileRow extends ConsumerWidget {
     required this.profile,
     required this.isActive,
     required this.pending,
-    required this.canDelete,
     required this.theme,
     required this.onSwitch,
     required this.onEdit,
@@ -1005,7 +1025,8 @@ class _ServerProfileRow extends ConsumerWidget {
           width: isActive ? 1.5 : 1.0,
         ),
       ),
-      child: Row(
+      child: ServerProfileActions(
+        details: Row(
         children: [
           if (pending)
             _pendingIndicator
@@ -1055,8 +1076,10 @@ class _ServerProfileRow extends ConsumerWidget {
               ],
             ),
           ),
-          if (!isActive) ...[
-            const SizedBox(width: 8),
+        ],
+      ),
+      actions: [
+          if (!isActive)
             OutlinedButton(
               style: OutlinedButton.styleFrom(
                 foregroundColor: theme.textPrimary,
@@ -1075,8 +1098,6 @@ class _ServerProfileRow extends ConsumerWidget {
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
               ),
             ),
-          ],
-          const SizedBox(width: 4),
           IconButton(
             tooltip: t.serverConnect.edit,
             onPressed: onEdit,
@@ -1086,16 +1107,11 @@ class _ServerProfileRow extends ConsumerWidget {
               color: theme.textSecondary,
             ),
           ),
-          if (canDelete)
-            IconButton(
-              tooltip: t.serverConnect.delete,
-              onPressed: onDelete,
-              icon: const Icon(
-                LucideIcons.trash2,
-                size: 15,
-                color: Color(0xFFF87171),
-              ),
-            ),
+          IconButton(
+            tooltip: t.serverConnect.delete,
+            onPressed: onDelete,
+            icon: Icon(LucideIcons.trash2, size: 15, color: theme.dangerText),
+          ),
         ],
       ),
     );

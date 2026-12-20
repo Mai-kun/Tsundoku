@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import '../shared/api/server_connections.dart';
 import '../shared/i18n/index.dart';
 import '../shared/theme/tsundoku_tokens.dart';
+import '../shared/ui/server_profile_actions.dart';
 import '../shared/ui/text_field.dart';
 
 class ServerConnectView extends ConsumerStatefulWidget {
@@ -135,6 +136,7 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
   }
 
   Future<void> _handleSwitchProfile(ServerProfile profile) async {
+    if (_isSubmitting || _isDiscovering) return;
     setState(() {
       _isSubmitting = true;
       _errorMessage = null;
@@ -142,31 +144,45 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
 
     final ctrl = ref.read(serverConnectionsProvider.notifier);
     final epoch = ref.read(serverSessionEpochProvider);
-    final ping = await ctrl.pingProfile(profile);
-    if (!mounted) return;
-    if (!ctrl.isCurrentEpoch(epoch) ||
-        !ref.read(serverConnectionsProvider).profiles.contains(profile)) {
-      setState(() => _isSubmitting = false);
-      return;
-    }
-
-    if (!ping.isOnline) {
+    try {
+      final ping = await ctrl.switchToProfile(
+        profile.id,
+        stillSelecting: () => mounted,
+      );
+      if (!mounted || ping == null || ping.isOnline || !ctrl.isCurrentEpoch(epoch)) {
+        return;
+      }
       setState(() {
-        _isSubmitting = false;
         _statuses[profile.id] = ping;
-        _errorMessage = ref
-            .read(tProvider)
-            .serverConnect
-            .profileUnavailable(
-              name: profile.name,
-              reason: ping.errorMessage ?? '',
-            );
+        _errorMessage =
+            ping.errorMessage ?? ref.read(tProvider).serverConnect.unavailable;
       });
-      return;
+    } catch (_) {
+      if (mounted && ctrl.isCurrentEpoch(epoch)) {
+        setState(
+          () => _errorMessage = ref.read(tProvider).errors.connectionError,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
     }
+  }
 
-    await ctrl.switchToProfile(profile.id);
-    if (mounted) setState(() => _isSubmitting = false);
+  Future<void> _handleDelete(ServerProfile profile) async {
+    if (_isSubmitting || _isDiscovering) return;
+    setState(() => _isSubmitting = true);
+    try {
+      await ref.read(serverConnectionsProvider.notifier).deleteProfile(profile.id);
+      if (mounted && _editingProfileId == profile.id) _cancelEdit();
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _errorMessage = ref.read(tProvider).errors.connectionError,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   Future<void> _handleDiscoverLocal() async {
@@ -295,10 +311,8 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
+                          ServerProfileActions(
+                            details: Text(
                                   labels.savedServers,
                                   style: TextStyle(
                                     fontSize: 14,
@@ -306,7 +320,7 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                                     color: th.textPrimary,
                                   ),
                                 ),
-                              ),
+                            actions: [
                               TextButton.icon(
                                 onPressed: _refreshStatuses,
                                 icon: const Icon(
@@ -333,9 +347,7 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                               onConnect: () =>
                                   _handleSwitchProfile(profiles[i]),
                               onEdit: () => _startEdit(profiles[i]),
-                              onDelete: () => ref
-                                  .read(serverConnectionsProvider.notifier)
-                                  .deleteProfile(profiles[i].id),
+                              onDelete: () => _handleDelete(profiles[i]),
                             ),
                           ],
                         ],
@@ -584,12 +596,17 @@ class _ProfileCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final labels = ref.watch(tProvider).serverConnect;
+    final strings = ref.watch(tProvider);
+    final labels = strings.serverConnect;
     final (Color dotColor, String statusText) = switch (pingResult?.status) {
       ServerPingStatus.online => (const Color(0xFF34D399), labels.online),
       ServerPingStatus.unauthorized => (
         const Color(0xFFFBBF24),
         labels.needsToken,
+      ),
+      ServerPingStatus.forbidden => (
+        th.warningText,
+        strings.profileFlow.forbidden,
       ),
       ServerPingStatus.offline => (const Color(0xFFF87171), labels.offline),
       null => (th.textMuted, labels.checking),
@@ -604,7 +621,8 @@ class _ProfileCard extends ConsumerWidget {
           color: isActive ? th.accent.withAlpha(140) : th.borderSubtle,
         ),
       ),
-      child: Row(
+      child: ServerProfileActions(
+        details: Row(
         children: [
           Container(
             width: 10,
@@ -661,10 +679,18 @@ class _ProfileCard extends ConsumerWidget {
                     fontFamily: 'monospace',
                   ),
                 ),
+                if (pingResult?.status == ServerPingStatus.forbidden)
+                  Text(
+                    pingResult?.errorMessage ??
+                        strings.profileFlow.sourcesDenied,
+                    style: TextStyle(fontSize: 12, color: th.warningText),
+                  ),
               ],
             ),
           ),
-          const SizedBox(width: 8),
+        ],
+      ),
+      actions: [
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: th.accent,
@@ -680,7 +706,6 @@ class _ProfileCard extends ConsumerWidget {
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
           ),
-          const SizedBox(width: 4),
           IconButton(
             tooltip: labels.edit,
             onPressed: disabled ? null : onEdit,

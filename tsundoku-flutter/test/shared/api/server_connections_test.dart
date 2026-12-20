@@ -791,7 +791,11 @@ void main() {
               apiToken: 'synthetic-token',
               adapter: _RecordingAdapter(status: code, body: body),
             );
-        final unauthorized = await probe(401, '{}');
+      expect((await probe(200, '[]')).isOnline, isTrue);
+      for (final body in ['<html>Login</html>', '{', '{}', '[1]']) {
+        expect((await probe(200, body)).isOnline, isFalse);
+      }
+      final unauthorized = await probe(401, '{}');
         expect(unauthorized.isUnauthorized, isTrue);
         expect(unauthorized.errorMessage, t.serverConnect.tokenRequired);
         final denied = await probe(403, '{"detail":"Missing scope."}');

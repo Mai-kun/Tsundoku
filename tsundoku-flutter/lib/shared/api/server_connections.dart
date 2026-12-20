@@ -256,6 +256,12 @@ Future<ServerPingResult> defaultServerPinger(
 
     final code = response.statusCode ?? 0;
     if (code >= 200 && code < 300) {
+      // A reverse proxy can return a login page with status 200.
+      // Only a sources response confirms that a saved profile is usable.
+      final sources = jsonDecode(response.data as String);
+      if (sources is! List || sources.any((source) => source is! Map)) {
+        return ServerPingResult(ServerPingStatus.offline, labels.unavailable);
+      }
       return const ServerPingResult(ServerPingStatus.online);
     }
     if (code == 401) {

@@ -1910,6 +1910,14 @@ class TsundokuApi {
 
   Future<List<HistoryEvent>> getHistoryEvents({String? mediaId, String? date}) {
     final query = <String, dynamic>{'mediaId': ?mediaId, 'date': ?date};
+    // Both history pickers supply a local day. Keep date for older servers.
+    // Construct the next midnight in local time since DST can change the offset.
+    if (date != null) {
+      final start = DateTime.parse(date);
+      final end = DateTime(start.year, start.month, start.day + 1);
+      query['fromUtc'] = start.toUtc().toIso8601String();
+      query['toUtc'] = end.toUtc().toIso8601String();
+    }
     return requestJson<List<HistoryEvent>>(
       '/api/history',
       query: query,

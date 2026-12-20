@@ -163,8 +163,9 @@ void main() {
         final old = _received(request, _old);
         final replacement = _received(request, _new);
         requests.add((old.$1, old.$2, replacement.$1, replacement.$2));
-        if (!replacement.$1)
+        if (!replacement.$1) {
           request.response.statusCode = HttpStatus.unauthorized;
+        }
       }, tls: tls);
       await HttpOverrides.runWithHttpOverrides(() async {
         final (storage, profiles) = await _profiles(_url(server));

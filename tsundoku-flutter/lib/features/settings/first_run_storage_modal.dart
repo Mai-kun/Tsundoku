@@ -128,11 +128,13 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal>
 
   Future<void> _handleSave() async {
     final generation = _generation;
-    if (!_active(generation) || _saving || _loading || _settings == null)
+    if (!_active(generation) || _saving || _loading || _settings == null) {
       return;
+    }
     final customPath = _customPathController.text.trim();
-    if (_pending == null && _mode == StorageMode.custom && customPath.isEmpty)
+    if (_pending == null && _mode == StorageMode.custom && customPath.isEmpty) {
       return;
+    }
 
     setState(() {
       _saving = true;
@@ -309,8 +311,9 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal>
                               children: [
                                 TextButton(
                                   onPressed: () {
-                                    if (!_saving)
+                                    if (!_saving) {
                                       setState(() => _pending = null);
+                                    }
                                   },
                                   child: Text(t.common.back),
                                 ),

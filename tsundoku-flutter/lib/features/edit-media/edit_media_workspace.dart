@@ -885,8 +885,9 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   }
 
   Future<void> _submit() async {
-    if (!isCurrentServerData || !widget.isOpen || !_ready || _submitting)
+    if (!isCurrentServerData || !widget.isOpen || !_ready || _submitting) {
       return;
+    }
     final generation = _editorGeneration;
     final focus = FocusManager.instance;
     focus.primaryFocus?.unfocus();

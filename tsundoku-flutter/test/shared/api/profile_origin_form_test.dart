@@ -84,8 +84,9 @@ void main() {
         tester,
         desktop: desktop,
         pinger: (url, {apiToken}) async {
-          if (url == _first)
+          if (url == _first) {
             return const ServerPingResult(ServerPingStatus.online);
+          }
           requests.add(apiToken == null);
           return const ServerPingResult(ServerPingStatus.unauthorized);
         },
@@ -126,8 +127,9 @@ void main() {
       tester,
       desktop: false,
       pinger: (url, {apiToken}) async {
-        if (url == _first)
+        if (url == _first) {
           return const ServerPingResult(ServerPingStatus.online);
+        }
         validating = true;
         return reply.future;
       },

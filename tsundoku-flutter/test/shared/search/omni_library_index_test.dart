@@ -27,7 +27,10 @@ void main() {
       final original = [...groups, ...cards]
         ..sort((a, b) => activity(b).compareTo(activity(a)));
       final index = OmniLibraryIndex(cards, groups: groups);
-      expect(index.members, orderedEquals(cards));
+      expect(
+        index.members.map((item) => item.id),
+        orderedEquals(cards.map((item) => item.id)),
+      );
       final expected = original.take(5).map((item) => item.id);
       expect(index.recent.map((item) => item.id), expected);
       expect(

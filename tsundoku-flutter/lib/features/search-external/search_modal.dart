@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import '../prefetch-details/external_detail_prefetch.dart';
 import '../../entities/media/model/media_labels.dart' show formatNumber;
 import '../../shared/api/api.dart';
+import '../../shared/api/partial_search_results.dart';
 import '../../shared/api/server_session.dart';
 import '../../shared/api/jobs_client.dart';
 import '../../shared/i18n/index.dart';
@@ -217,6 +218,7 @@ class SearchModalState extends ConsumerState<SearchModal>
   Timer? _commandTimer;
   Map<String, List<ExternalMedia>> _resultsByCategory = {};
   Map<String, bool> _loadingByCategory = {};
+  final _failedCategories = <String, List<String>>{};
 
   bool _searching = false;
   Object? _searchError;
@@ -276,6 +278,7 @@ class SearchModalState extends ConsumerState<SearchModal>
   }
 
   void _resetQuery() {
+    _failedCategories.clear();
     _availableSources = ref.read(apiClientProvider).cachedSources;
     final command = widget.byCreator
         ? SearchCommand(query: widget.initialQuery)
@@ -857,6 +860,7 @@ class SearchModalState extends ConsumerState<SearchModal>
       _results = [];
       _resultsByCategory = {};
       _loadingByCategory = {};
+      _failedCategories.clear();
       _searching = false;
       _searchError = null;
       _addError = null;
@@ -944,6 +948,7 @@ class SearchModalState extends ConsumerState<SearchModal>
       _results = [];
       _resultsByCategory = {};
       _loadingByCategory = {};
+      _failedCategories.clear();
     });
     if (_resultsScroll.hasClients) _resultsScroll.jumpTo(0);
 
@@ -1053,6 +1058,30 @@ class SearchModalState extends ConsumerState<SearchModal>
     }
   }
 
+  void _retryFailedCategories() {
+    final token = _cancelToken;
+    if (_searching ||
+        token == null ||
+        token.isCancelled ||
+        !isCurrentServerData ||
+        _failedCategories.isEmpty) {
+      return;
+    }
+    _searchFocusNode.requestFocus();
+    unawaited(
+      _loadResults(
+        type: _activeType,
+        term: _query.trim(),
+        sequence: _requestSequence,
+        token: token,
+        source: _selectedSource.isNotEmpty ? _selectedSource : null,
+        byCreator: _creatorFilter != null,
+        forceRefresh: _coverForceRefresh,
+        retry: true,
+      ),
+    );
+  }
+
   Future<void> _loadResults({
     required String type,
     required String term,
@@ -1061,70 +1090,28 @@ class SearchModalState extends ConsumerState<SearchModal>
     String? source,
     bool? byCreator,
     bool? forceRefresh,
+    bool retry = false,
   }) async {
     if (token.isCancelled) return;
     final api = ref.read(apiClientProvider);
-
-    if (type != 'all') {
-      if (source != null && !_sourceSupports(source, type)) {
-        setState(() => _searching = false);
-        return;
-      }
-      try {
-        final found = await api.searchExternal(
-          type,
-          term,
-          cancelToken: token,
-          source: source,
-          byCreator: byCreator,
-          forceRefresh: forceRefresh,
-        );
-
-        if (sequence == _requestSequence &&
-            !token.isCancelled &&
-            isCurrentServerData) {
-          setState(() {
-            _results = found;
-            _resultsByCategory = {type: found};
-            _loadingByCategory = {type: false};
-            _searching = false;
-          });
-          _hydrateMangaResults(api, found, sequence, token);
-        }
-      } catch (e) {
-        if (token.isCancelled ||
-            sequence != _requestSequence ||
-            !isCurrentServerData) {
-          return;
-        }
-        setState(() {
-          _results = [];
-          _resultsByCategory = {};
-          _loadingByCategory = {type: false};
-          _searching = false;
-          _searchError = e;
-        });
-      }
-      return;
-    }
-
-    final ordered = _orderedSearchTypes;
+    final grouped = type == 'all';
+    final ordered = grouped ? _orderedSearchTypes : [type];
+    final pending = ordered
+        .where((cat) => !retry || _failedCategories.containsKey(cat))
+        .toList();
     setState(() {
-      _results = [];
-      _resultsByCategory = {};
-      _loadingByCategory = {for (final cat in ordered) cat: true};
-      _searching = true;
+      _loadingByCategory = {for (final cat in pending) cat: true};
+      _searching = pending.isNotEmpty;
       _searchError = null;
     });
 
-    var completed = 0;
     await Future.wait(
-      ordered.map((cat) async {
+      pending.map((cat) async {
         List<ExternalMedia> found = [];
+        List<String>? failures;
+        Object? error;
         try {
-          if (source != null && !_sourceSupports(source, cat)) {
-            found = [];
-          } else {
+          if (source == null || _sourceSupports(source, cat)) {
             found = await api.searchExternal(
               cat,
               term,
@@ -1133,9 +1120,18 @@ class SearchModalState extends ConsumerState<SearchModal>
               byCreator: byCreator,
               forceRefresh: forceRefresh,
             );
+            if (found is PartialSearchResults) {
+              final active = found.failedSources
+                  .where((id) => id.isEmpty || _sourceSupports(id, cat))
+                  .toList();
+              if (active.isNotEmpty) failures = active;
+            }
           }
-        } catch (_) {
-          found = [];
+        } catch (e) {
+          if (e is! DioException || !CancelToken.isCancel(e)) {
+            failures = [];
+            error = e;
+          }
         }
 
         if (sequence != _requestSequence ||
@@ -1144,38 +1140,38 @@ class SearchModalState extends ConsumerState<SearchModal>
           return;
         }
 
-        final updated = Map<String, List<ExternalMedia>>.from(
-          _resultsByCategory,
-        );
-        for (final item in found) {
-          final itemCat = item.type.isNotEmpty ? item.type : cat;
-          updated.putIfAbsent(itemCat, () => []);
-          final key = _resultKey(item);
-          if (!updated[itemCat]!.any((r) => _resultKey(r) == key)) {
-            updated[itemCat]!.add(item);
-          }
-        }
-        updated.putIfAbsent(cat, () => []);
-
-        final updatedLoading = Map<String, bool>.from(_loadingByCategory);
-        updatedLoading[cat] = false;
-
-        completed++;
+        // A provider can return rows for a different category. Keep those
+        // successes and merge the retry by identity, not by the request type.
+        final added = <ExternalMedia>[];
         setState(() {
-          if (found.isNotEmpty) _resetSelection();
-          _resultsByCategory = updated;
-          _loadingByCategory = updatedLoading;
-          _results = ordered
-              .expand((c) => updated[c] ?? <ExternalMedia>[])
-              .toList();
-          if (completed >= ordered.length) {
-            _searching = false;
+          if (failures case final failed?) {
+            _failedCategories[cat] = failed;
+          } else {
+            _failedCategories.remove(cat);
+          }
+          if (!grouped && _results.isEmpty) _searchError = error;
+          for (final item in found) {
+            final itemCat = grouped && item.type.isNotEmpty ? item.type : cat;
+            final items = _resultsByCategory.putIfAbsent(itemCat, () => []);
+            final key = _resultKey(item);
+            if (!items.any((row) => _resultKey(row) == key)) {
+              items.add(item);
+              added.add(item);
+            }
+          }
+          _loadingByCategory[cat] = false;
+          _searching = _loadingByCategory.containsValue(true);
+          if (added.isNotEmpty) {
+            _resetSelection();
+            _results = ordered
+                .expand((c) => _resultsByCategory[c] ?? <ExternalMedia>[])
+                .toList();
           }
         });
-        if (found.isNotEmpty && _resultsScroll.hasClients) {
+        if (added.isNotEmpty && _resultsScroll.hasClients) {
           _resultsScroll.jumpTo(0);
         }
-        _hydrateMangaResults(api, found, sequence, token);
+        _hydrateMangaResults(api, added, sequence, token);
       }),
     );
   }
@@ -2230,6 +2226,44 @@ class SearchModalState extends ConsumerState<SearchModal>
     );
   }
 
+  Widget _failureNotice(Translations t) {
+    final theme = TsundokuTheme.of(context);
+    final categories = <String>[];
+    for (final category in _orderedSearchTypes) {
+      final failures = _failedCategories[category];
+      if (failures == null) continue;
+      final label = _labelForCategory(category, t);
+      final names = failures
+          .where((id) => id.isNotEmpty)
+          .map((id) => searchSourceLabels[id] ?? id)
+          .join(', ');
+      categories.add(names.isEmpty ? label : '$label ($names)');
+    }
+    return Semantics(
+      liveRegion: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            Text(
+              t.searchFlow.incomplete(categories: categories.join(', ')),
+              style: TextStyle(color: theme.warningText),
+            ),
+            TextButton(
+              key: const ValueKey('search-retry-failed'),
+              onPressed: _searching ? null : _retryFailedCategories,
+              child: Text(
+                _searching ? t.searchFlow.wait : t.searchFlow.retry,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildBody(
     Translations t,
     Locale locale,
@@ -2239,19 +2273,35 @@ class SearchModalState extends ConsumerState<SearchModal>
   ) {
     final results = _buildInnerBody(t, locale, canSearch, rows, selected);
     final error = _addError;
-    if (error == null) return results;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: Text(
-            _formatErrorMessage(error, locale),
-            style: TextStyle(color: TsundokuTheme.of(context).dangerText),
+    if (error == null && _failedCategories.isEmpty) return results;
+    final notice = SingleChildScrollView(
+      primary: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_failedCategories.isNotEmpty) _failureNotice(t),
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Text(
+                _formatErrorMessage(error, locale),
+                style: TextStyle(color: TsundokuTheme.of(context).dangerText),
+              ),
+            ),
+        ],
+      ),
+    );
+    return LayoutBuilder(
+      builder: (_, constraints) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: constraints.maxHeight / 2),
+            child: notice,
           ),
-        ),
-        Expanded(child: results),
-      ],
+          Expanded(child: results),
+        ],
+      ),
     );
   }
 
@@ -2299,7 +2349,7 @@ class SearchModalState extends ConsumerState<SearchModal>
       );
     }
 
-    if (_searching && _activeType != 'all') {
+    if (_searching && _activeType != 'all' && _results.isEmpty) {
       return _buildSkeletons();
     }
 
@@ -2325,6 +2375,7 @@ class SearchModalState extends ConsumerState<SearchModal>
     }
 
     if (_results.isEmpty && !_searching) {
+      if (_failedCategories.isNotEmpty) return const SizedBox.shrink();
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -2436,7 +2487,7 @@ class SearchModalState extends ConsumerState<SearchModal>
       final items = grouped
           ? _resultsByCategory[category] ?? const <ExternalMedia>[]
           : _results;
-      if (grouped && _loadingByCategory[category] == true) {
+      if (grouped && items.isEmpty && _loadingByCategory[category] == true) {
         rows.add(_heading(_labelForCategory(category, t), theme));
         rows.add((
           height: 273,

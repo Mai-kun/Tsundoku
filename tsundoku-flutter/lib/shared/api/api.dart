@@ -14,6 +14,7 @@ import '../types/dtos.dart';
 import '../types/enums.dart';
 import '../types/models.dart';
 import 'network_activity.dart';
+import 'partial_search_results.dart';
 import 'server_session.dart';
 
 const String mediaEndpoint = '/api/media';
@@ -936,18 +937,22 @@ class TsundokuApi {
     String? source,
     bool? byCreator,
     bool? forceRefresh,
-  }) {
+  }) async {
     final q = <String, dynamic>{'type': type, 'query': query.trim()};
     if (source != null) q['source'] = source;
     if (byCreator == true) q['byCreator'] = 'true';
     if (forceRefresh == true) q['refresh'] = 'true';
-    return requestJson<List<ExternalMedia>>(
-      '$externalEndpoint/search',
-      query: q,
-      cancelToken: cancelToken,
-      parse: (json) => (json as List<dynamic>)
-          .map((e) => ExternalMedia.fromJson(e as Map<String, dynamic>))
-          .toList(),
+    final response = await _fetch<dynamic>(
+      _opts('$externalEndpoint/search', query: q, cancelToken: cancelToken),
+    );
+    if (!_isOk(response)) await _throwApiError(response);
+    final items = (response.data as List<dynamic>)
+        .map((e) => ExternalMedia.fromJson(e as Map<String, dynamic>))
+        .toList();
+    return PartialSearchResults.withStatus(
+      items,
+      type,
+      response.headers['x-tsundoku-search-failures'],
     );
   }
 

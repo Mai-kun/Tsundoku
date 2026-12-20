@@ -28,6 +28,10 @@ class _FakeSearchAdapter implements HttpClientAdapter {
   final List<Map<String, dynamic>> groups;
   final List<Map<String, dynamic>> recent;
   final List<RequestOptions> requests = [];
+  final failedTypes = <String>{};
+  final partialTypes = <String, String>{};
+  final cancelledTypes = <String>{};
+  bool enableAniList = true;
 
   _FakeSearchAdapter({
     this.searchResults = const [],
@@ -51,7 +55,7 @@ class _FakeSearchAdapter implements HttpClientAdapter {
         {
           'id': 'anilist',
           'name': 'AniList',
-          'isEnabled': true,
+          'isEnabled': enableAniList,
           'mediaTypes': ['anime', 'manga'],
         },
         {
@@ -104,10 +108,21 @@ class _FakeSearchAdapter implements HttpClientAdapter {
     }
 
     if (path.contains('/api/external/search')) {
-      if (resultsByType case final grouped?) {
-        return _jsonResponse(grouped[options.queryParameters['type']] ?? []);
+      final type = options.queryParameters['type'] as String;
+      if (cancelledTypes.contains(type)) {
+        throw DioException(
+          requestOptions: options,
+          type: DioExceptionType.cancel,
+        );
       }
-      return _jsonResponse(searchResults);
+      if (failedTypes.contains(type)) return _jsonResponse({}, statusCode: 503);
+      final response = _jsonResponse(
+        resultsByType == null ? searchResults : resultsByType![type] ?? [],
+      );
+      if (partialTypes[type] case final failures?) {
+        response.headers['x-tsundoku-search-failures'] = [failures];
+      }
+      return response;
     }
 
     if (path.contains('/api/external/details')) {
@@ -265,6 +280,86 @@ Map<String, dynamic> _libraryItem(
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+  });
+
+  testWidgets('partial search keeps hits and retries only affected categories', (
+    tester,
+  ) async {
+    final adapter = _FakeSearchAdapter(
+      resultsByType: {
+        'anime': [
+          {
+            'externalId': 'one',
+            'externalSource': 'kitsu',
+            'title': 'Kept result',
+            'type': 'anime',
+          },
+        ],
+      },
+    )
+      ..failedTypes.add('game')
+      ..partialTypes['anime'] = 'anime:anilist,book:livelib';
+    await tester.pumpWidget(
+      _buildSubject(adapter: adapter, initialQuery: 'Kept'),
+    );
+    await tester.pumpAndSettle();
+    final warning = find.textContaining('Неполные результаты');
+    final retry = find.byKey(const ValueKey('search-retry-failed'));
+    expect(tester.widget<Text>(warning).data, contains('AniList'));
+    expect(tester.widget<Text>(warning).data, contains('Игра'));
+    expect(tester.widget<Text>(warning).data, isNot(contains('LiveLib')));
+    final hit = find.descendant(
+      of: find.byKey(const ValueKey('search-grouped')),
+      matching: find.text('Kept result'),
+    );
+    expect(hit, findsOneWidget);
+
+    adapter.requests.clear();
+    adapter.partialTypes.clear();
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    Iterable<dynamic> searched() => adapter.requests
+        .where((r) => r.path.endsWith('/api/external/search'))
+        .map((r) => r.queryParameters['type']);
+    expect(searched(), unorderedEquals(['anime', 'game']));
+    expect(tester.widget<Text>(warning).data, isNot(contains('AniList')));
+    expect(hit, findsOneWidget);
+
+    adapter.requests.clear();
+    adapter.failedTypes.clear();
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(searched(), ['game']);
+    expect(warning, findsNothing);
+    expect(retry, findsNothing);
+    expect(hit, findsOneWidget);
+  });
+
+  testWidgets('incomplete empty search excludes disabled and cancelled sources', (
+    tester,
+  ) async {
+    final adapter = _FakeSearchAdapter()
+      ..enableAniList = false
+      ..cancelledTypes.add('game')
+      ..partialTypes['anime'] = 'anime:anilist'
+      ..partialTypes['book'] = 'book:livelib';
+    await tester.pumpWidget(
+      _buildSubject(adapter: adapter, initialQuery: 'Unknown'),
+    );
+    await tester.pumpAndSettle();
+    final warning = find.textContaining('Неполные результаты');
+    expect(tester.widget<Text>(warning).data, contains('Книга (LiveLib)'));
+    expect(tester.widget<Text>(warning).data, isNot(contains('Игра')));
+    expect(tester.widget<Text>(warning).data, isNot(contains('AniList')));
+    expect(find.text('Ничего не найдено'), findsNothing);
+
+    adapter.partialTypes.clear();
+    adapter.requests.clear();
+    await tester.tap(find.byKey(const ValueKey('search-retry-failed')));
+    await tester.pumpAndSettle();
+    expect(adapter.requests.single.queryParameters['type'], 'book');
+    expect(warning, findsNothing);
+    expect(find.text('Ничего не найдено'), findsOneWidget);
   });
 
   testWidgets('hides when isOpen is false', (tester) async {

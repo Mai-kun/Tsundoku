@@ -24,7 +24,10 @@ public sealed record SearchExternalQuery(
     string? Query,
     string? Source = null,
     bool ByCreator = false,
-    bool BypassCache = false);
+    bool BypassCache = false)
+{
+    internal Action<string, string?>? ReportFailure { get; init; }
+}
 
 public interface ISearchExternalHandler
 {
@@ -84,8 +87,8 @@ public sealed class SearchExternalHandler(MetadataAggregatorService aggregator) 
             (string.IsNullOrWhiteSpace(query.Source) || string.Equals(query.Source, "all", StringComparison.OrdinalIgnoreCase)) &&
             (normalizedType == SearchTypes.All || normalizedType == MediaType.Book))
         {
-            var openLibTask = SafeSearchSourceAsync("openlibrary", cleanIsbn, query.BypassCache, ct);
-            var liveLibTask = SafeSearchSourceAsync("livelib", cleanIsbn, query.BypassCache, ct);
+            var openLibTask = SafeSearchSourceAsync("openlibrary", cleanIsbn, query, ct);
+            var liveLibTask = SafeSearchSourceAsync("livelib", cleanIsbn, query, ct);
 
             await Task.WhenAll(openLibTask, liveLibTask);
 
@@ -108,9 +111,21 @@ public sealed class SearchExternalHandler(MetadataAggregatorService aggregator) 
             return Result<IReadOnlyList<ExternalMediaDto>>.Success(combined);
         }
 
-        var results = string.IsNullOrWhiteSpace(query.Source)
-            ? await aggregator.SearchAsync(normalizedType, normalizedQuery, ct, query.ByCreator, query.BypassCache)
-            : await aggregator.SearchSourceAsync(normalizedType, normalizedQuery, query.Source, ct, query.ByCreator, query.BypassCache);
+        IReadOnlyList<ExternalMediaDto> results;
+        if (string.IsNullOrWhiteSpace(query.Source))
+        {
+            results = await aggregator.SearchAsync(normalizedType, normalizedQuery, ct, query.ByCreator,
+                query.BypassCache, query.ReportFailure);
+        }
+        else
+        {
+            if (await aggregator.IsSourceDisabledAsync(query.Source, ct))
+            {
+                return Result<IReadOnlyList<ExternalMediaDto>>.Success([]);
+            }
+            results = await aggregator.SearchSourceAsync(normalizedType, normalizedQuery, query.Source, ct,
+                query.ByCreator, query.BypassCache, id => query.ReportFailure?.Invoke(normalizedType, id));
+        }
 
         // Ensure each item has a strictly valid Type so grouping in UI never falls back to defaults
         var mappedResults = results.Select(item =>
@@ -134,12 +149,14 @@ public sealed class SearchExternalHandler(MetadataAggregatorService aggregator) 
     private async Task<IReadOnlyList<ExternalMediaDto>> SafeSearchSourceAsync(
         string source,
         string isbn,
-        bool bypassCache,
+        SearchExternalQuery query,
         CancellationToken ct)
     {
         try
         {
-            return await aggregator.SearchSourceAsync(MediaType.Book, isbn, source, ct, bypassCache: bypassCache);
+            if (await aggregator.IsSourceDisabledAsync(source, ct)) return [];
+            return await aggregator.SearchSourceAsync(MediaType.Book, isbn, source, ct,
+                bypassCache: query.BypassCache, reportFailure: id => query.ReportFailure?.Invoke(MediaType.Book, id));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -147,6 +164,7 @@ public sealed class SearchExternalHandler(MetadataAggregatorService aggregator) 
         }
         catch
         {
+            query.ReportFailure?.Invoke(MediaType.Book, source);
             return [];
         }
     }

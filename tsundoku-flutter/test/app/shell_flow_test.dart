@@ -204,7 +204,10 @@ void main() {
     await tester.pumpWidget(subject(true));
     await tester.pumpAndSettle();
     final context = tester.element(find.text('Saving'));
-    expect(ModalRoute.of(context)!.popDisposition, RoutePopDisposition.doNotPop);
+    expect(
+      ModalRoute.of(context)!.popDisposition,
+      RoutePopDisposition.doNotPop,
+    );
     expect(host.currentState!.handleBack(), isTrue);
     expect(closeCount, 0);
     await tester.pumpWidget(subject(false));
@@ -231,9 +234,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(CreateListModal), findsOneWidget);
 
-    final answer = container.read(confirmDialogProvider.notifier).request(
-      const ConfirmRequest(key: 'overlay', title: 'Confirm?'),
-    );
+    final answer = container
+        .read(confirmDialogProvider.notifier)
+        .request(const ConfirmRequest(key: 'overlay', title: 'Confirm?'));
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();

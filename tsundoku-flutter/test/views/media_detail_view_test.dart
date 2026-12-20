@@ -1653,7 +1653,10 @@ void main() {
           'Provider unavailable',
         );
         final detail = tester.widget<DetailSidebar>(find.byType(DetailSidebar));
-        expect(detail.refreshError.toString(), contains('Provider unavailable'));
+        expect(
+          detail.refreshError.toString(),
+          contains('Provider unavailable'),
+        );
       }
       if (status == 'Unknown') {
         jobs.applyJson(jsonEncode(event('mine', 'Completed')));

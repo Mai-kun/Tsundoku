@@ -539,7 +539,9 @@ void main() {
     expect(adapter.lastPreviewRequest, isNull);
   });
 
-  testWidgets('Steam file picker and drop zone accept only JSON', (tester) async {
+  testWidgets('Steam file picker and drop zone accept only JSON', (
+    tester,
+  ) async {
     final previous = platformService;
     addTearDown(() => platformService = previous);
     final picker = _ImportPicker()..next = 'games.csv';

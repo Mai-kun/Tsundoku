@@ -155,6 +155,26 @@ class _BaseMediaModuleState extends ConsumerState<BaseMediaModule> {
         )
         .toList();
 
+    Widget pair(Widget first, Widget second) => LayoutBuilder(
+      builder: (context, bounds) {
+        final scaled = MediaQuery.textScalerOf(context).scale(14);
+        if (!widget.flat && bounds.maxWidth < 24 * scaled) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [first, const SizedBox(height: 12), second],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: first),
+            const SizedBox(width: 12),
+            Expanded(child: second),
+          ],
+        );
+      },
+    );
+
     return ModuleCard(
       flat: widget.flat,
       title: t.createModal.modules.base,
@@ -164,120 +184,96 @@ class _BaseMediaModuleState extends ConsumerState<BaseMediaModule> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Row 1: type + title (sm:grid-cols-2).
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _FieldLabel(t.createModal.fields.type),
-                    TsundokuSelect<String>(
-                      id: '${widget.idPrefix}-type',
-                      options: kEditMediaTypes
-                          .map(
-                            (w) => PopoverOption<String>(
-                              value: w,
-                              label: t['types.$w'] as String,
-                            ),
-                          )
-                          .toList(),
-                      value: widget.type.wire,
-                      disabled: widget.onTypeChange == null,
-                      onChange: (next) =>
-                          widget.onTypeChange?.call(MediaType.fromWire(next)),
-                    ),
-                  ],
+          pair(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _FieldLabel(t.createModal.fields.type),
+                TsundokuSelect<String>(
+                  id: '${widget.idPrefix}-type',
+                  options: kEditMediaTypes
+                      .map(
+                        (w) => PopoverOption<String>(
+                          value: w,
+                          label: t['types.$w'] as String,
+                        ),
+                      )
+                      .toList(),
+                  value: widget.type.wire,
+                  disabled: widget.onTypeChange == null,
+                  onChange: (next) =>
+                      widget.onTypeChange?.call(MediaType.fromWire(next)),
                 ),
-              ),
-              const SizedBox(width: 12), // gap-3
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _FieldLabel(t.createModal.fields.title),
-                    _TextBinding(
-                      value: widget.title,
-                      focusNode: widget.titleFocusNode,
-                      placeholder: t.createModal.placeholders.title,
-                      onChange: (v) => widget.onTitleChange?.call(v),
-                    ),
-                  ],
+              ],
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _FieldLabel(t.createModal.fields.title),
+                _TextBinding(
+                  value: widget.title,
+                  focusNode: widget.titleFocusNode,
+                  placeholder: t.createModal.placeholders.title,
+                  onChange: (v) => widget.onTitleChange?.call(v),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 12), // space-y-3
           // Row 2: score + status.
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _FieldLabel(t.createModal.fields.score),
-                    _TextBinding(
-                      value: widget.score,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(RegExp(r'^\d{0,2}$')),
-                      ],
-                      onChange: (v) => widget.onScoreChange?.call(v),
-                    ),
+          pair(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _FieldLabel(t.createModal.fields.score),
+                _TextBinding(
+                  value: widget.score,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'^\d{0,2}$')),
                   ],
+                  onChange: (v) => widget.onScoreChange?.call(v),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _FieldLabel(t.status.label),
-                    TsundokuSelect<MediaStatus>(
-                      id: '${widget.idPrefix}-status',
-                      options: statusOptions,
-                      value: widget.status,
-                      onChange: (next) => widget.onStatusChange?.call(next),
-                    ),
-                  ],
+              ],
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _FieldLabel(t.status.label),
+                TsundokuSelect<MediaStatus>(
+                  id: '${widget.idPrefix}-status',
+                  options: statusOptions,
+                  value: widget.status,
+                  onChange: (next) => widget.onStatusChange?.call(next),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           // Use a native date picker and preserve the API's ISO date format.
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _FieldLabel(t.createModal.fields.startedAt),
-                    _DatePickerField(
-                      label: t.createModal.fields.startedAt,
-                      value: widget.startedAt,
-                      onChange: (v) => widget.onStartedAtChange?.call(v),
-                    ),
-                  ],
+          pair(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _FieldLabel(t.createModal.fields.startedAt),
+                _DatePickerField(
+                  label: t.createModal.fields.startedAt,
+                  value: widget.startedAt,
+                  onChange: (v) => widget.onStartedAtChange?.call(v),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _FieldLabel(t.createModal.fields.finishedAt),
-                    _DatePickerField(
-                      label: t.createModal.fields.finishedAt,
-                      value: widget.finishedAt,
-                      onChange: (v) => widget.onFinishedAtChange?.call(v),
-                    ),
-                  ],
+              ],
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _FieldLabel(t.createModal.fields.finishedAt),
+                _DatePickerField(
+                  label: t.createModal.fields.finishedAt,
+                  value: widget.finishedAt,
+                  onChange: (v) => widget.onFinishedAtChange?.call(v),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),

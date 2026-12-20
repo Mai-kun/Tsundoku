@@ -298,12 +298,14 @@ class _QuotesModuleState extends ConsumerState<QuotesModule> {
                       color: th.accentSoft,
                     ), // text-accent-soft
                     const SizedBox(width: 6), // gap-1.5
-                    Text(
-                      t.detail.quotesAdd,
-                      style: TextStyle(
-                        fontSize: 12, // text-xs
-                        fontWeight: FontWeight.w600,
-                        color: th.accentSoft,
+                    Flexible(
+                      child: Text(
+                        t.detail.quotesAdd,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: th.accentSoft,
+                        ),
                       ),
                     ),
                   ],

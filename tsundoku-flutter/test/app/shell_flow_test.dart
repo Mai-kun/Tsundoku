@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -7,9 +8,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/app/app.dart';
+import 'package:tsundoku_flutter/features/settings/first_run_storage_modal.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
+import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart' as i18n;
+import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/views/home_view.dart';
 
 class _NoopJobs extends JobsClientController {
@@ -46,7 +50,33 @@ class _ShellAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-Future<ProviderContainer> _pumpShell(WidgetTester tester) async {
+const _storage = StorageSettings(
+  mode: StorageMode.defaultMode,
+  defaultDirectory: r'D:\Users\Example\AppData\Tsundoku',
+  portableDirectory: r'E:\Library\Portable',
+  customPath: null,
+  isFirstRunSetupRequired: true,
+);
+
+class _StorageApi extends TsundokuApi {
+  _StorageApi(super.dio);
+
+  int reads = 0;
+  bool setupRequired = true;
+  final first = Completer<StorageSettings>();
+
+  @override
+  Future<StorageSettings> getStorageSettings() async {
+    if (++reads == 1) return first.future;
+    if (!setupRequired) return super.getStorageSettings();
+    return _storage;
+  }
+}
+
+Future<ProviderContainer> _pumpShell(
+  WidgetTester tester, {
+  bool checkStorage = false,
+}) async {
   tester.view.physicalSize = const Size(1440, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -56,7 +86,10 @@ Future<ProviderContainer> _pumpShell(WidgetTester tester) async {
   await tester.pumpWidget(
     TsundokuApp(
       providerOverrides: [
-        apiClientProvider.overrideWithValue(TsundokuApi(dio)),
+        apiClientProvider.overrideWithValue(
+          checkStorage ? _StorageApi(dio) : TsundokuApi(dio),
+        ),
+        firstRunStorageEnabledProvider.overrideWithValue(checkStorage),
         jobsClientProvider.overrideWith(_NoopJobs.new),
       ],
     ),
@@ -69,6 +102,42 @@ Future<ProviderContainer> _pumpShell(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('F18c startup retries once and reuses the reported paths', (
+    tester,
+  ) async {
+    final container = await _pumpShell(tester, checkStorage: true);
+    final api = container.read(apiClientProvider) as _StorageApi;
+    api.first.completeError(StateError('simulated outage'));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeView), findsOneWidget);
+    expect(find.byType(FirstRunStorageModal), findsNothing);
+    expect(api.reads, 1);
+    await tester.tap(find.byKey(const ValueKey('retry-storage-check')));
+    await tester.pumpAndSettle();
+    expect(find.text(_storage.defaultDirectory), findsOneWidget);
+    expect(find.text(_storage.portableDirectory), findsOneWidget);
+    expect(api.reads, 2);
+  });
+
+  testWidgets('F18c ignores paths returned by a previous session', (
+    tester,
+  ) async {
+    final container = await _pumpShell(tester, checkStorage: true);
+    final api = container.read(apiClientProvider) as _StorageApi;
+    api.setupRequired = false;
+    container.read(serverSessionProvider.notifier).activate((
+      profileId: 'other',
+      url: 'http://127.0.0.1:5101',
+      token: null,
+    ));
+    await tester.pumpAndSettle();
+    api.first.complete(_storage);
+    await tester.pumpAndSettle();
+    expect(api.reads, 2);
+    expect(find.byType(FirstRunStorageModal), findsNothing);
+    expect(find.text(_storage.defaultDirectory), findsNothing);
+  });
+
   testWidgets('F17c date picker uses the selected language and date order', (
     tester,
   ) async {

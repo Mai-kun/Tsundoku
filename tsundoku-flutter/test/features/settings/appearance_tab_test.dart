@@ -51,6 +51,7 @@ void main() {
       expect(find.textContaining('киберпанк'), findsNothing);
       expect(find.text('СКОРО'), findsOneWidget);
     },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
 
   testWidgets('AppearanceTab switches language to English and changes text', (
@@ -71,7 +72,41 @@ void main() {
     expect(find.text('Interface Language'), findsOneWidget);
     expect(find.text('App Icon'), findsOneWidget);
     expect(find.text('Default (Tsundoku)'), findsOneWidget);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets(
+    'Android explains desktop icon scope before selection in both languages',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(_buildSubject());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Иконка окна на компьютере'), findsOneWidget);
+      final scope = find.textContaining('на Android останется прежним');
+      expect(scope, findsOneWidget);
+      expect(
+        tester.getBottomLeft(scope).dy,
+        lessThan(tester.getTopLeft(find.text('Основная (Tsundoku)')).dy),
+      );
+      await tester.tap(find.text('English'));
+      await tester.pumpAndSettle();
+      expect(find.text('Desktop window icon'), findsOneWidget);
+      expect(find.textContaining('Android app icon stays'), findsOneWidget);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AppearanceTab)),
+      );
+      await tester.tap(find.text('Alternative'));
+      await tester.pumpAndSettle();
+      expect(container.read(uiSettingsProvider).appIcon, 'alt');
+      await tester.tap(find.text('Default (Tsundoku)'));
+      await tester.pumpAndSettle();
+      expect(container.read(uiSettingsProvider).appIcon, 'default');
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
 
   testWidgets('AppearanceTab toggles app icon', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1440, 1200));

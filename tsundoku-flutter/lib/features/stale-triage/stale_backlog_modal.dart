@@ -3,6 +3,7 @@
 /// Review inactive in-progress titles by age. Updates remove the title optimistically from the review list.
 library;
 
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
@@ -13,6 +14,7 @@ import '../../entities/media/model/media_labels.dart';
 import '../../entities/media/model/stale_triage.dart';
 import '../../features/drop-reason/drop_reason_prompt.dart';
 import '../../shared/api/api.dart';
+import '../../shared/api/server_session.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/types/index.dart';
 import '../../shared/ui/modal.dart';
@@ -38,15 +40,21 @@ class StaleBacklogModal extends ConsumerStatefulWidget {
   ConsumerState<StaleBacklogModal> createState() => _StaleBacklogModalState();
 }
 
-class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
+class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal>
+    with ServerDataState<StaleBacklogModal> {
   int _threshold = 180;
   List<MediaItem> _allInProgress = [];
   bool _loading = false;
+  bool _loadFailed = false;
+  final _pending = <String, MediaItem>{};
+  int _offset = 0;
+  CancelToken? _request;
   final SmoothScrollController _listScrollController =
       createTsundokuScrollController();
 
   @override
   void dispose() {
+    _request?.cancel();
     _listScrollController.dispose();
     super.dispose();
   }
@@ -62,45 +70,76 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
   @override
   void didUpdateWidget(StaleBacklogModal oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!oldWidget.isOpen && widget.isOpen) {
+    if (oldWidget.isOpen && !widget.isOpen) {
+      _request?.cancel();
+    } else if (!oldWidget.isOpen && widget.isOpen) {
       _initData();
     }
   }
 
   void _initData() {
-    if (widget.items != null) {
-      setState(() => _allInProgress = List.from(widget.items!));
-      return;
-    }
+    _offset = 0;
+    _pending.clear();
+    _loadFailed = false;
+    _loading = false;
+    _allInProgress = List.of(widget.items ?? const []);
+    if (widget.items == null) _loadRemaining();
+  }
 
-    setState(() => _loading = true);
+  Future<void> _loadRemaining() async {
+    if (_loading || !isCurrentServerData || !widget.isOpen) return;
+    final request = _request = CancelToken();
     final api = ref.read(apiClientProvider);
-    final locale = ref.read(i18nProvider);
-    final t = ref.read(tProvider);
-
-    api
-        .getMedia(const MediaFilters(status: MediaStatus.inProgress))
-        .then((res) {
-          if (mounted) {
-            setState(() {
-              _allInProgress = res;
-              _loading = false;
-            });
-          }
-        })
-        .catchError((e) {
-          if (mounted) {
-            setState(() => _loading = false);
-            showToast(
-              ref,
-              ToastOptions(
-                title: t.toast.actionFailed,
-                description: errorMessage(e, locale),
-                type: ToastType.error,
-              ),
-            );
-          }
-        });
+    setState(() {
+      _loading = true;
+      _loadFailed = false;
+    });
+    try {
+      while (true) {
+        final page = await api.getMediaPage(
+          MediaFilters(
+            status: MediaStatus.inProgress,
+            limit: TsundokuApi.libraryPageSize,
+            offset: _offset,
+          ),
+          includeGroupMembers: true,
+          cancelToken: request,
+        );
+        if (request.isCancelled || !isCurrentServerData) return;
+        // A server can cap the page size. Trust the count when supplied,
+        // and advance by wire rows even when IDs overlap between pages.
+        final next = page.nextOffset(
+          _offset,
+          limit: page.hasTotalCount ? 1 : TsundokuApi.libraryPageSize,
+        );
+        if (page.hasTotalCount &&
+            page.totalCount > _offset &&
+            page.items.isEmpty &&
+            next == null) {
+          throw StateError('Empty page before the advertised total');
+        }
+        final previousSize = _pending.length;
+        for (final item in page.items) {
+          _pending[item.id] = item;
+        }
+        if (next == null) break;
+        if (!page.hasTotalCount && _pending.length == previousSize) {
+          throw StateError('No progress in uncounted pages');
+        }
+        _offset = next;
+      }
+      setState(() {
+        _allInProgress = _pending.values.toList();
+        _pending.clear();
+        _loading = false;
+      });
+    } catch (_) {
+      if (request.isCancelled || !isCurrentServerData) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
+    }
   }
 
   List<MediaItem> get _staleItems {
@@ -438,14 +477,16 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  t.staleTriage.foundCount(count: stale.length),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF94A3B8),
+                if (!_loading && !_loadFailed) ...[
+                  const SizedBox(width: 8),
+                  Text(
+                    t.staleTriage.foundCount(count: stale.length),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF94A3B8),
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -470,6 +511,24 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal> {
         child: Text(
           t.common.loading,
           style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
+        ),
+      );
+    } else if (_loadFailed) {
+      child = Center(
+        key: const ValueKey('error'),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Semantics(liveRegion: true, child: Text(t.toast.actionFailed)),
+              const SizedBox(height: 12),
+              TextButton(
+                key: const ValueKey('retry-backlog'),
+                onPressed: _loadRemaining,
+                child: Text(t.common.retry),
+              ),
+            ],
+          ),
         ),
       );
     } else if (stale.isEmpty) {

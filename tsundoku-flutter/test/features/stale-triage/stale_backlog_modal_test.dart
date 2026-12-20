@@ -14,6 +14,7 @@ import 'package:tsundoku_flutter/shared/types/index.dart';
 
 class _FakeTriageAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
+  int pageAttempts = 0;
 
   @override
   Future<ResponseBody> fetch(
@@ -22,6 +23,34 @@ class _FakeTriageAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options);
+
+    if (options.method == 'GET' && options.path == mediaEndpoint) {
+      final offset = options.queryParameters['offset'];
+      if (offset == 500 && pageAttempts++ == 0) {
+        return ResponseBody.fromString('', 503);
+      }
+      final date = offset == 0
+          ? DateTime.now().toUtc().toIso8601String()
+          : '2000-01-01T00:00:00Z';
+      return ResponseBody.fromString(
+        jsonEncode(
+          List.generate(offset == 0 ? 500 : 1, (i) => {
+            'id': '$offset-$i',
+            'title': 'Title $offset-$i',
+            'type': 'game',
+            'status': 1,
+            'createdAt': date,
+            'updatedAt': date,
+            'lastActivityAt': date,
+          }),
+        ),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+          'x-total-count': ['501'],
+        },
+      );
+    }
 
     return ResponseBody.fromString(
       jsonEncode({'success': true}),
@@ -98,6 +127,30 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Ревизия заброшенного бэклога'), findsNothing);
+  });
+
+  testWidgets('F12a retries the failed page before declaring completion', (
+    tester,
+  ) async {
+    final adapter = _FakeTriageAdapter();
+    await tester.pumpWidget(_buildSubject(adapter: adapter));
+    await tester.pumpAndSettle();
+    expect(find.text('Отличная работа!'), findsNothing);
+    expect(find.text('Найдено висяков: 0'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('retry-backlog')));
+    await tester.pumpAndSettle();
+    expect(find.text('Title 500-0'), findsOneWidget);
+    expect(find.text('Отличная работа!'), findsNothing);
+    expect(adapter.requests.map((r) => r.queryParameters['offset']), [
+      0,
+      500,
+      500,
+    ]);
+    for (final request in adapter.requests) {
+      expect(request.queryParameters['status'], MediaStatus.inProgress.value);
+      expect(request.queryParameters['includeGroupMembers'], true);
+      expect(request.queryParameters['limit'], 500);
+    }
   });
 
   testWidgets('shows celebration state when no stale items exist', (

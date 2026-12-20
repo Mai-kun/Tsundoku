@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart' hide ContextMenuController;
+import 'package:slang_flutter/slang_flutter.dart' show ExtAppLocale;
 
 import '../features/create-media/create_modal.dart';
 import '../features/drop-reason/drop_reason_modal.dart';
@@ -74,6 +75,8 @@ import 'navigation_history.dart';
 
 bool isPortedView(AppView view) => true;
 
+final firstRunStorageEnabledProvider = Provider<bool>((ref) => !kDebugMode);
+
 /// Root widget for the app. It owns the ProviderScope so it can also run independently in tests.
 class TsundokuApp extends StatelessWidget {
   /// Overrides for testing the app with isolated services.
@@ -105,6 +108,9 @@ class TsundokuApp extends StatelessWidget {
             return MaterialApp(
               key: ValueKey(epoch),
               navigatorKey: ref.watch(serverSessionNavigatorKeyProvider),
+              locale: ref.watch(i18nProvider).appLocale.flutterLocale,
+              supportedLocales: AppLocaleUtils.supportedLocales,
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
               title: 'Tsundoku',
               debugShowCheckedModeBanner: false,
               theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
@@ -167,7 +173,9 @@ class _AppRouterState extends ConsumerState<_AppRouter>
   VoidCallback? _removeWindowGeometryListener;
   Timer? _geometrySaveTimer;
   WindowGeometry? _lastAppliedGeometry;
-  bool _firstRunSetupRequired = false; // FirstRunStorageModal ✓
+  StorageSettings? _firstRunSettings;
+  bool _storageCheckFailed = false;
+  bool _checkingStorage = false;
   final Map<String, SmoothScrollController> _viewScrollControllers =
       <String, SmoothScrollController>{};
   final SmoothScrollController _detailScroll = createTsundokuScrollController();
@@ -256,20 +264,28 @@ class _AppRouterState extends ConsumerState<_AppRouter>
         jobs.disconnect();
       };
       jobs.connect();
-      ref
-          .read(apiClientProvider)
-          .getStorageSettings()
-          .then((settings) {
-            if (!isCurrentServerData) return;
-            setState(
-              () => _firstRunSetupRequired =
-                  !kDebugMode &&
-                  !settings.isDevSandbox &&
-                  settings.isFirstRunSetupRequired,
-            );
-          })
-          .catchError((Object _) {});
+      if (ref.read(firstRunStorageEnabledProvider)) {
+        unawaited(_checkFirstRunStorage());
+      }
     });
+  }
+
+  Future<void> _checkFirstRunStorage() async {
+    if (!isCurrentServerData || _checkingStorage) return;
+    _checkingStorage = true;
+    if (_storageCheckFailed) setState(() => _storageCheckFailed = false);
+    try {
+      final settings = await ref.read(apiClientProvider).getStorageSettings();
+      if (isCurrentServerData &&
+          !settings.isDevSandbox &&
+          settings.isFirstRunSetupRequired) {
+        setState(() => _firstRunSettings = settings);
+      }
+    } catch (_) {
+      if (isCurrentServerData) setState(() => _storageCheckFailed = true);
+    } finally {
+      _checkingStorage = false;
+    }
   }
 
   Future<void> _restoreStartupView() async {
@@ -555,7 +571,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
         ref.read(confirmDialogProvider).current != null ||
         ref.read(activeListPickerMediaIdProvider) != null ||
         ref.read(dropPromptStateProvider) != null ||
-        _firstRunSetupRequired ||
+        _firstRunSettings != null ||
         _isSearchOpen ||
         _isCreateOpen ||
         _isStaleBacklogOpen ||
@@ -580,7 +596,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
         unawaited(rootNav.maybePop());
         return true;
       }
-      if (_firstRunSetupRequired) return true;
+      if (_firstRunSettings != null) return true;
       if (ref.read(confirmDialogProvider).current != null) {
         ref
             .read(confirmDialogProvider.notifier)
@@ -1322,6 +1338,11 @@ class _AppRouterState extends ConsumerState<_AppRouter>
                     ),
                   ),
                 ),
+                if (_storageCheckFailed)
+                  StorageCheckNotice(
+                    onRetry: _checkFirstRunStorage,
+                    onDismiss: () => setState(() => _storageCheckFailed = false),
+                  ),
                 if (jobsModalOpen)
                   BackgroundJobsModal(onMediaChanged: mediaChanged),
                 if (_isExitModalOpen)
@@ -1396,11 +1417,10 @@ class _AppRouterState extends ConsumerState<_AppRouter>
                     onClose: () => setState(() => _isStaleBacklogOpen = false),
                     onMediaChanged: mediaChanged,
                   ),
-                if (_firstRunSetupRequired)
+                if (_firstRunSettings case final settings?)
                   FirstRunStorageModal(
-                    isOpen: _firstRunSetupRequired,
-                    onSaved: () =>
-                        setState(() => _firstRunSetupRequired = false),
+                    initialSettings: settings,
+                    onSaved: () => setState(() => _firstRunSettings = null),
                   ),
                 TsundokuOverlayModal(
                   isOpen: confirmOpen,

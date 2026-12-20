@@ -16,11 +16,67 @@ import '../../shared/types/models.dart';
 import '../../shared/ui/modal.dart';
 import '../../shared/ui/text_field.dart';
 
+/// A failed startup check must leave the library usable.
+class StorageCheckNotice extends ConsumerWidget {
+  final VoidCallback onRetry;
+  final VoidCallback onDismiss;
+
+  const StorageCheckNotice({
+    super.key,
+    required this.onRetry,
+    required this.onDismiss,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(tProvider);
+    return SafeArea(
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Card(
+            margin: const EdgeInsets.all(12),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(12),
+              child: Wrap(
+                spacing: 8,
+                alignment: WrapAlignment.end,
+                children: [
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(t.shellFlow.storageCheckFailed),
+                  ),
+                  TextButton(
+                    onPressed: onDismiss,
+                    child: Text(t.common.close),
+                  ),
+                  TextButton(
+                    key: const ValueKey('retry-storage-check'),
+                    onPressed: onRetry,
+                    child: Text(t.common.retry),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class FirstRunStorageModal extends ConsumerStatefulWidget {
   final bool isOpen;
   final VoidCallback? onSaved;
+  final StorageSettings? initialSettings;
 
-  const FirstRunStorageModal({super.key, this.isOpen = true, this.onSaved});
+  const FirstRunStorageModal({
+    super.key,
+    this.isOpen = true,
+    this.onSaved,
+    this.initialSettings,
+  });
 
   @override
   ConsumerState<FirstRunStorageModal> createState() =>
@@ -75,7 +131,9 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal>
       _error = null;
     });
     try {
-      final res = await ref.read(apiClientProvider).getStorageSettings();
+      final res =
+          widget.initialSettings ??
+          await ref.read(apiClientProvider).getStorageSettings();
       if (!_active(generation)) return;
       if (!res.isFirstRunSetupRequired || res.isDevSandbox) {
         _settings = res;
@@ -352,17 +410,14 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal>
                                   mode: StorageMode.defaultMode,
                                   icon: LucideIcons.server,
                                   title: t.settings.storageDefault,
-                                  subtitle:
-                                      _settings?.defaultDirectory ??
-                                      '~/.local/share/Tsundoku',
+                                  subtitle: _settings!.defaultDirectory,
                                 ),
                                 const SizedBox(height: 10),
                                 _buildOptionCard(
                                   mode: StorageMode.portable,
                                   icon: LucideIcons.archive,
                                   title: t.settings.storagePortable,
-                                  subtitle:
-                                      _settings?.portableDirectory ?? './data',
+                                  subtitle: _settings!.portableDirectory,
                                 ),
                                 const SizedBox(height: 10),
                                 _buildOptionCard(
@@ -511,8 +566,6 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal>
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 11,
                       color: Color(0xFF94A3B8),

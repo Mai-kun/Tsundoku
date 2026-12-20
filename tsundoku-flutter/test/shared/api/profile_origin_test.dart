@@ -247,12 +247,39 @@ void main() {
     },
   );
 
-  test('switch during validation discards stale successful edit', () async {
+  test('leaving a pending switch discards a late successful probe', () async {
     final started = Completer<void>();
     final reply = Completer<ServerPingResult>();
     final (storage, profiles) = await _profiles(
       'https://first.invalid',
       pinger: (_, {apiToken}) {
+        started.complete();
+        return reply.future;
+      },
+    );
+    final before = storage.data;
+    var selecting = true;
+    final pending = profiles.switchToProfile(
+      'other',
+      stillSelecting: () => selecting,
+    );
+    await started.future;
+    selecting = false;
+    reply.complete(const ServerPingResult(ServerPingStatus.online));
+    expect(await pending, isNull);
+    expect(storage.data, same(before));
+  });
+
+  test('switch during validation discards stale successful edit', () async {
+    final started = Completer<void>();
+    final reply = Completer<ServerPingResult>();
+    final (storage, profiles) = await _profiles(
+      'https://first.invalid',
+      pinger: (url, {apiToken}) {
+        if (url == 'https://other.invalid') {
+          expect(apiToken == null, isTrue);
+          return Future.value(const ServerPingResult(ServerPingStatus.online));
+        }
         started.complete();
         return reply.future;
       },

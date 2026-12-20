@@ -135,6 +135,7 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
   }
 
   Future<void> _handleSwitchProfile(ServerProfile profile) async {
+    if (_isSubmitting || _isDiscovering) return;
     setState(() {
       _isSubmitting = true;
       _errorMessage = null;
@@ -142,26 +143,45 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
 
     final ctrl = ref.read(serverConnectionsProvider.notifier);
     final epoch = ref.read(serverSessionEpochProvider);
-    final ping = await ctrl.pingProfile(profile);
-    if (!mounted) return;
-    if (!ctrl.isCurrentEpoch(epoch) ||
-        !ref.read(serverConnectionsProvider).profiles.contains(profile)) {
-      setState(() => _isSubmitting = false);
-      return;
-    }
-
-    if (!ping.isOnline) {
+    try {
+      final ping = await ctrl.switchToProfile(
+        profile.id,
+        stillSelecting: () => mounted,
+      );
+      if (!mounted || ping == null || ping.isOnline || !ctrl.isCurrentEpoch(epoch)) {
+        return;
+      }
       setState(() {
-        _isSubmitting = false;
         _statuses[profile.id] = ping;
         _errorMessage =
             ping.errorMessage ?? ref.read(tProvider).serverConnect.unavailable;
       });
-      return;
+    } catch (_) {
+      if (mounted && ctrl.isCurrentEpoch(epoch)) {
+        setState(
+          () => _errorMessage = ref.read(tProvider).errors.connectionError,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
     }
+  }
 
-    await ctrl.switchToProfile(profile.id);
-    if (mounted) setState(() => _isSubmitting = false);
+  Future<void> _handleDelete(ServerProfile profile) async {
+    if (_isSubmitting || _isDiscovering) return;
+    setState(() => _isSubmitting = true);
+    try {
+      await ref.read(serverConnectionsProvider.notifier).deleteProfile(profile.id);
+      if (mounted && _editingProfileId == profile.id) _cancelEdit();
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _errorMessage = ref.read(tProvider).errors.connectionError,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   Future<void> _handleDiscoverLocal() async {
@@ -328,9 +348,7 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                               onConnect: () =>
                                   _handleSwitchProfile(profiles[i]),
                               onEdit: () => _startEdit(profiles[i]),
-                              onDelete: () => ref
-                                  .read(serverConnectionsProvider.notifier)
-                                  .deleteProfile(profiles[i].id),
+                              onDelete: () => _handleDelete(profiles[i]),
                             ),
                           ],
                         ],

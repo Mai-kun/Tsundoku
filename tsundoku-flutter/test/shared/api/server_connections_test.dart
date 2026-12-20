@@ -337,10 +337,13 @@ void main() {
         await container
             .read(serverConnectionsProvider.notifier)
             .deleteProfile('srv2');
-        expect(
-          container.read(serverConnectionsProvider).activeProfileId,
-          'srv1',
-        );
+        final detached = container.read(serverConnectionsProvider);
+        expect(detached.activeProfile, isNull);
+        expect(detached.needsServerSelection, isTrue);
+        expect(storage.stored?.activeProfileId, isNull);
+        expect(storage.stored?.profiles.single.id, 'srv1');
+        await container.read(serverConnectionsProvider.notifier).resolveStartup();
+        expect(container.read(serverConnectionsProvider).needsServerSelection, isTrue);
         expect(container.read(apiBaseUrlProvider), kDefaultLocalServerUrl);
         expect(container.read(apiTokenProvider), isNull);
       });
@@ -408,6 +411,13 @@ void main() {
             isNotNull,
           );
 
+          final failed = await connections.switchToProfile('b');
+          expect(failed?.status, ServerPingStatus.offline);
+          expect(storage.stored?.activeProfileId, 'a');
+          expect(container.read(serverSessionEpochProvider), epoch);
+          expect(container.read(apiClientProvider), same(initialClient));
+          expect(container.read(mediaDetailCacheProvider).peek('same'), isNotNull);
+          pingStatus = ServerPingStatus.online;
           await connections.switchToProfile('b');
           expect(container.read(serverSessionEpochProvider), epoch + 1);
           expect(container.read(apiClientProvider), isNot(same(initialClient)));
@@ -426,7 +436,7 @@ void main() {
           await connections.deleteProfile('b');
           expect(container.read(serverSessionEpochProvider), epoch + 4);
           await connections.deleteProfile('a');
-          expect(container.read(serverSessionEpochProvider), epoch + 5);
+          expect(container.read(serverSessionEpochProvider), epoch + 4);
           expect(container.read(apiTokenProvider), isNull);
           expect(
             container.read(serverConnectionsProvider).needsServerSelection,

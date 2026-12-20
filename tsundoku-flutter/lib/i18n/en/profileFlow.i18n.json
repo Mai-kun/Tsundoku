@@ -1,4 +1,6 @@
 {
+  "removeActive": "Remove the active connection “{name: String}”?",
+  "chooseNext": "The current session will end. You can then select another server or enter an address.",
   "forbidden": "Access denied",
   "sourcesDenied": "Permission to read the source list was denied."
 }

@@ -137,20 +137,44 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
   }) async {
     if (_serverBusy || _exiting) return;
     final current = ref.read(serverConnectionsProvider);
-    if (delete
-        ? current.profiles.length < 2
-        : current.activeProfile?.id == profile.id) {
+    if (!delete && current.activeProfile?.id == profile.id) {
       return;
     }
     final connections = ref.read(serverConnectionsProvider.notifier);
+    final epoch = ref.read(serverSessionEpochProvider);
     final t = ref.read(tProvider);
     setState(() => _pendingProfileId = profile.id);
     try {
       if (delete) {
+        if (current.activeProfileId == profile.id) {
+          final confirmed = await ref.read(confirmDialogProvider.notifier).request(
+            ConfirmRequest(
+              key: 'delete-active-connection',
+              title: t.profileFlow.removeActive(name: profile.name),
+              description: t.profileFlow.chooseNext,
+              confirmLabel: t.serverConnect.delete,
+              danger: true,
+              allowRemember: false,
+            ),
+          );
+          if (!confirmed || !mounted || !connections.isCurrentEpoch(epoch)) {
+            return;
+          }
+        }
         await connections.deleteProfile(profile.id);
       } else {
-        await connections.switchToProfile(profile.id);
-        if (mounted &&
+        final result = await connections.switchToProfile(
+          profile.id,
+          stillSelecting: () => mounted,
+        );
+        if (!mounted || result == null) return;
+        if (!result.isOnline && connections.isCurrentEpoch(epoch)) {
+          _toast(
+            title: profile.name,
+            description: result.errorMessage ?? t.serverConnect.unavailable,
+            type: ToastType.error,
+          );
+        } else if (result.isOnline &&
             ref.read(serverConnectionsProvider).activeProfileId == profile.id) {
           _toast(
             title: t.serverConnect.serverSwitched,
@@ -160,7 +184,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
         }
       }
     } catch (error) {
-      if (mounted) _showError(error, t);
+      if (mounted && connections.isCurrentEpoch(epoch)) _showError(error, t);
     } finally {
       if (mounted) setState(() => _pendingProfileId = null);
     }
@@ -671,7 +695,6 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                           profile: profiles[i],
                           isActive: profiles[i].id == activeId,
                           pending: profiles[i].id == _pendingProfileId,
-                          canDelete: profiles.length > 1,
                           theme: theme,
                           onSwitch: _serverBusy || _exiting
                               ? null
@@ -974,7 +997,6 @@ class _ServerProfileRow extends ConsumerWidget {
   final ServerProfile profile;
   final bool isActive;
   final bool pending;
-  final bool canDelete;
   final TsundokuTheme theme;
   final VoidCallback? onSwitch;
   final VoidCallback? onEdit;
@@ -985,7 +1007,6 @@ class _ServerProfileRow extends ConsumerWidget {
     required this.profile,
     required this.isActive,
     required this.pending,
-    required this.canDelete,
     required this.theme,
     required this.onSwitch,
     required this.onEdit,
@@ -1086,16 +1107,11 @@ class _ServerProfileRow extends ConsumerWidget {
               color: theme.textSecondary,
             ),
           ),
-          if (canDelete)
-            IconButton(
-              tooltip: t.serverConnect.delete,
-              onPressed: onDelete,
-              icon: const Icon(
-                LucideIcons.trash2,
-                size: 15,
-                color: Color(0xFFF87171),
-              ),
-            ),
+          IconButton(
+            tooltip: t.serverConnect.delete,
+            onPressed: onDelete,
+            icon: Icon(LucideIcons.trash2, size: 15, color: theme.dangerText),
+          ),
         ],
       ),
     );

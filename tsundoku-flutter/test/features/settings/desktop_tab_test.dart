@@ -340,10 +340,17 @@ void main() {
         ),
       );
       var pings = 0;
+      var denied = false;
       final ctrl = ServerConnectionsController(
         storage: storage,
         pinger: (url, {apiToken}) async {
           pings++;
+          if (denied) {
+            return const ServerPingResult(
+              ServerPingStatus.forbidden,
+              'Missing permission',
+            );
+          }
           return const ServerPingResult(ServerPingStatus.online);
         },
       );
@@ -395,15 +402,24 @@ void main() {
       expect(find.text('Мой локальный сервер'), findsOneWidget);
       expect(pings, probesOnStartup);
 
-      final gate = Completer<void>();
-      storage.saveGate = gate.future;
       final savesOnStartup = storage.saves;
       final switchButton = find.widgetWithText(OutlinedButton, 'Переключиться');
+      denied = true;
+      await tester.tap(switchButton);
+      await tester.pumpAndSettle();
+      expect(storage.saves, savesOnStartup);
+      expect(container.read(serverConnectionsProvider).activeProfileId, 'local');
+      expect(container.read(toastStoreProvider).last.description, 'Missing permission');
+
+      denied = false;
+      final gate = Completer<void>();
+      storage.saveGate = gate.future;
       await tester.tap(switchButton);
       await tester.tap(switchButton);
       await tester.pump();
 
       expect(storage.saves, savesOnStartup + 1);
+      expect(pings, probesOnStartup + 2);
       expect(
         container.read(serverConnectionsProvider).activeProfileId,
         'local',
@@ -416,6 +432,23 @@ void main() {
       expect(container.read(serverConnectionsProvider).activeProfileId, 'nas');
       expect(container.read(apiBaseUrlProvider), 'https://nas.example');
       expect(container.read(apiTokenProvider), 'tsk_live_nas');
+
+      denied = true;
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('nas')),
+          matching: find.byTooltip('Удалить'),
+        ),
+      );
+      await tester.pump();
+      final confirmation = container.read(confirmDialogProvider).current;
+      expect(confirmation?.request.allowRemember, isFalse);
+      await container.read(confirmDialogProvider.notifier).settle(true, ConfirmRemember.none);
+      await tester.pumpAndSettle();
+      expect(storage.data?.activeProfileId, isNull);
+      expect(storage.data?.profiles.single.id, 'local');
+      expect(container.read(serverConnectionsProvider).needsServerSelection, isTrue);
+      expect(pings, probesOnStartup + 2);
     },
   );
 

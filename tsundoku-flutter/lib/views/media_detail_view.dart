@@ -2690,7 +2690,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     }
     if (job != null && job.status == JobStatus.failed) {
       setState(() {
-        _refreshError = job.errorMessage ?? StateError(job.status.name);
+        final message = job.errorMessage?.trim();
+        _refreshError = message == null || message.isEmpty
+            ? StateError(job.status.name)
+            : Exception(message);
       });
       showToast(
         ref,

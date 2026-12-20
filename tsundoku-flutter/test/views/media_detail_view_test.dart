@@ -1647,6 +1647,14 @@ void main() {
       expect(notifications.any((n) => n.type == ToastType.success), isFalse);
       final expected = status == 'Failed' ? ToastType.error : ToastType.warning;
       expect(notifications.where((n) => n.type == expected), hasLength(1));
+      if (status == 'Failed') {
+        expect(
+          notifications.singleWhere((n) => n.type == expected).description,
+          'Provider unavailable',
+        );
+        final detail = tester.widget<DetailSidebar>(find.byType(DetailSidebar));
+        expect(detail.refreshError.toString(), contains('Provider unavailable'));
+      }
       if (status == 'Unknown') {
         jobs.applyJson(jsonEncode(event('mine', 'Completed')));
         await pumpRefresh(tester);

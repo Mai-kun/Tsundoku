@@ -3,6 +3,7 @@ library;
 
 import 'dart:math' as math;
 
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
@@ -28,6 +29,8 @@ final _calendarDeadlinesSwrProvider =
     serverSwrCacheProvider<List<BacklogDeadlineDto>>();
 
 class CalendarView extends ConsumerStatefulWidget {
+  final bool active;
+  final int refreshKey;
   final ValueChanged<String>? onOpenMedia;
   final ScrollController? feedScrollController;
   final EdgeInsetsGeometry padding;
@@ -37,6 +40,8 @@ class CalendarView extends ConsumerStatefulWidget {
 
   const CalendarView({
     super.key,
+    this.active = true,
+    this.refreshKey = 0,
     this.onOpenMedia,
     this.now,
     this.feedScrollController,
@@ -72,7 +77,10 @@ class _CalendarViewState extends ConsumerState<CalendarView>
     keepScrollOffset: false,
   );
 
-  int _fetchRequestId = 0;
+  bool _refreshPending = false;
+  bool _deadlinesFailed = false;
+  CancelToken? _deadlineRequest;
+  CancelToken? _scheduleRequest;
 
   DateTime get _now => widget.now ?? DateTime.now();
 
@@ -84,15 +92,42 @@ class _CalendarViewState extends ConsumerState<CalendarView>
     _viewMonthIndex = now.month - 1;
 
     ref.listenManual(calendarScheduleCacheProvider, (_, _) {
-      if (isCurrentServerData) _loadSchedule(keepVisible: _schedule != null);
+      if (isCurrentServerData) _refreshCalendar();
     });
-    _loadBacklogDeadlines();
-    _loadSchedule();
+    _refreshCalendar();
     _restoreCellMode();
   }
 
   @override
+  void didUpdateWidget(CalendarView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!isCurrentServerData) return;
+    if (!widget.active &&
+        oldWidget.active &&
+        (_deadlineRequest != null || _scheduleRequest != null)) {
+      _deadlineRequest?.cancel();
+      _scheduleRequest?.cancel();
+      _refreshPending = true;
+    }
+    if (widget.refreshKey != oldWidget.refreshKey ||
+        (widget.active && _refreshPending)) {
+      _refreshCalendar();
+    }
+  }
+
+  // The router retains this view. Coalesce changes made offstage and fetch
+  // the latest revision only when the calendar is visible again.
+  void _refreshCalendar() {
+    _refreshPending = !widget.active;
+    if (_refreshPending) return;
+    _loadBacklogDeadlines();
+    _loadSchedule(keepVisible: _schedule != null);
+  }
+
+  @override
   void dispose() {
+    _deadlineRequest?.cancel();
+    _scheduleRequest?.cancel();
     _dayScrollController.dispose();
     super.dispose();
   }
@@ -124,22 +159,33 @@ class _CalendarViewState extends ConsumerState<CalendarView>
 
   // ── Network: Backlog Deadlines ──────────────────────────────────────────
   Future<void> _loadBacklogDeadlines() async {
+    _deadlineRequest?.cancel();
+    final request = _deadlineRequest = CancelToken();
     final cache = ref.read(_calendarDeadlinesSwrProvider);
     final cached = cache.peek('deadlines');
-    if (cached != null && _backlogItems.isEmpty && isCurrentServerData) {
-      setState(() => _backlogItems = cached);
-    }
+    setState(() {
+      _deadlinesFailed = false;
+      if (cached != null && _backlogItems.isEmpty) _backlogItems = cached;
+    });
     try {
-      final items = await ref.read(apiClientProvider).getBacklogDeadlines();
-      if (!isCurrentServerData) return;
+      final items = await ref
+          .read(apiClientProvider)
+          .getBacklogDeadlines(cancelToken: request);
+      if (!isCurrentServerData || request.isCancelled) return;
       cache.set('deadlines', items);
       setState(() => _backlogItems = items);
-    } catch (_) {}
+    } catch (_) {
+      if (!isCurrentServerData || request.isCancelled) return;
+      setState(() => _deadlinesFailed = true);
+    } finally {
+      if (_deadlineRequest == request) _deadlineRequest = null;
+    }
   }
 
   // ── Network: Schedule ───────────────────────────────────────────────────
   Future<void> _loadSchedule({bool keepVisible = false}) async {
-    final requestId = ++_fetchRequestId;
+    _scheduleRequest?.cancel();
+    final request = _scheduleRequest = CancelToken();
     final from = _isoDate(_viewYear, _viewMonthIndex, 1);
     final lastDay = DateTime(_viewYear, _viewMonthIndex + 2, 0).day;
     final to = _isoDate(_viewYear, _viewMonthIndex, lastDay);
@@ -164,8 +210,8 @@ class _CalendarViewState extends ConsumerState<CalendarView>
     try {
       final result = await ref
           .read(apiClientProvider)
-          .getCalendar(from: from, to: to);
-      if (!isCurrentServerData || _fetchRequestId != requestId) return;
+          .getCalendar(from: from, to: to, cancelToken: request);
+      if (!isCurrentServerData || request.isCancelled) return;
       cache.set(cacheKey, result);
 
       setState(() {
@@ -175,11 +221,13 @@ class _CalendarViewState extends ConsumerState<CalendarView>
       });
       _autoSelectGridDay(result, _viewYear, _viewMonthIndex);
     } catch (err) {
-      if (!isCurrentServerData || _fetchRequestId != requestId) return;
+      if (!isCurrentServerData || request.isCancelled) return;
       setState(() {
         if (!keepVisible) _loadError = err;
         _isLoading = false;
       });
+    } finally {
+      if (_scheduleRequest == request) _scheduleRequest = null;
     }
   }
 
@@ -279,7 +327,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
           description: t.toast.descUpdated,
         ),
       );
-      await _loadSchedule(keepVisible: true);
+      _refreshCalendar();
     } catch (error) {
       if (!isCurrentServerData) return;
       showToast(
@@ -727,6 +775,22 @@ class _CalendarViewState extends ConsumerState<CalendarView>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 24,
         children: [
+          if (_deadlinesFailed)
+            Wrap(
+              spacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  t.calendarFlow.deadlinesFailed,
+                  style: TextStyle(color: tokens.warningText),
+                ),
+                TextButton.icon(
+                  onPressed: _loadBacklogDeadlines,
+                  icon: const Icon(LucideIcons.refreshCw, size: 15),
+                  label: Text(t.common.retry),
+                ),
+              ],
+            ),
           if (backlogItems.isNotEmpty)
             _buildBacklogSection(backlogItems, t, locale, tokens),
           controls,
@@ -753,7 +817,8 @@ class _CalendarViewState extends ConsumerState<CalendarView>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Icon(LucideIcons.clock3, size: 16, color: tokens.accentSoft),
               const SizedBox(width: 8),
@@ -801,6 +866,14 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                   ? 2
                   : 1;
 
+              final cellWidth =
+                  (constraints.maxWidth - 8 * (crossAxisCount - 1)) /
+                  crossAxisCount;
+              final scaler = MediaQuery.textScalerOf(context);
+              final minHeight = math.max(
+                80.0,
+                32.0 + 1.5 * (scaler.scale(14) + scaler.scale(11)),
+              );
               return GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -809,7 +882,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                   crossAxisCount: crossAxisCount,
                   crossAxisSpacing: 8,
                   mainAxisSpacing: 8,
-                  childAspectRatio: 3.8,
+                  mainAxisExtent: math.max(minHeight, cellWidth / 3.8),
                 ),
                 itemBuilder: (context, index) {
                   final item = backlogItems[index];

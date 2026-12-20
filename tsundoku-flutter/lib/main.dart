@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:slang_flutter/slang_flutter.dart' show ExtAppLocale;
 
 import 'app/app.dart';
 import 'shared/api/api.dart';
@@ -217,29 +218,24 @@ class _ApiBootstrapState extends ConsumerState<_ApiBootstrap> {
 
     final connState = ref.watch(serverConnectionsProvider);
 
-    if (!connState.isInitialized) {
-      return MaterialApp(
-        title: 'Tsundoku',
-        debugShowCheckedModeBanner: false,
-        theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
-        builder: widget.debugOverlayBuilder,
-        home: const Scaffold(
-          backgroundColor: Color(0xFF0D0F14),
-          body: Center(child: CircularProgressIndicator()),
-        ),
-      );
+    if (connState.isInitialized && !connState.needsServerSelection) {
+      return TsundokuApp(debugOverlayBuilder: widget.debugOverlayBuilder);
     }
 
-    if (connState.needsServerSelection) {
-      return MaterialApp(
-        title: 'Tsundoku',
-        debugShowCheckedModeBanner: false,
-        theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
-        builder: widget.debugOverlayBuilder,
-        home: const ServerConnectView(),
-      );
-    }
-
-    return TsundokuApp(debugOverlayBuilder: widget.debugOverlayBuilder);
+    return MaterialApp(
+      locale: ref.watch(app_i18n.i18nProvider).appLocale.flutterLocale,
+      supportedLocales: app_i18n.AppLocaleUtils.supportedLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      title: 'Tsundoku',
+      debugShowCheckedModeBanner: false,
+      theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+      builder: widget.debugOverlayBuilder,
+      home: connState.isInitialized
+          ? const ServerConnectView()
+          : Scaffold(
+              backgroundColor: TsundokuTheme.obsidian.bgCanvas,
+              body: const Center(child: CircularProgressIndicator()),
+            ),
+    );
   }
 }

@@ -49,6 +49,8 @@ class MediaGrid extends ConsumerWidget {
   final ValueChanged<String>? onGroupCreated;
   final FutureOr<void> Function(MediaItem item, int newWatched)? onEpisodeStep;
   final Future<void> Function(MediaItem item)? onRemoveFromList;
+  final Set<String> selectedIds;
+  final ValueChanged<String>? onToggleSelection;
 
   /// Kept for compatibility because Flutter slivers already render lazily.
   final bool forceFlat;
@@ -74,6 +76,8 @@ class MediaGrid extends ConsumerWidget {
     this.onGroupCreated,
     this.onEpisodeStep,
     this.onRemoveFromList,
+    this.selectedIds = const {},
+    this.onToggleSelection,
     this.forceFlat = false,
   });
 
@@ -101,9 +105,10 @@ class MediaGrid extends ConsumerWidget {
     final key = ValueKey<String>(item.id);
 
     final remove = onRemoveFromList;
+    final toggle = onToggleSelection;
 
     final card = MediaCard(
-      key: remove == null ? key : null,
+      key: remove == null && toggle == null ? key : null,
       props: MediaCardProps(
         item: item,
         timeHint: timeHint,
@@ -119,6 +124,16 @@ class MediaGrid extends ConsumerWidget {
         onEpisodeStep: onEpisodeStep,
       ),
     );
+
+    if (toggle != null) {
+      return _SelectableCard(
+        key: key,
+        label: item.isGroup ? t.selectFlow.group(name: item.title) : item.title,
+        selected: !item.isGroup && selectedIds.contains(item.id),
+        onToggle: item.isGroup ? null : () => toggle(item.id),
+        child: card,
+      );
+    }
 
     if (remove == null) return card;
 
@@ -321,6 +336,83 @@ class MediaGrid extends ConsumerWidget {
     );
 
     return SliverMainAxisGroup(slivers: slivers);
+  }
+}
+
+/// In selection mode the entire card is one checkbox. Keep card menus,
+/// progress controls and detail links out of focus traversal as well.
+class _SelectableCard extends StatelessWidget {
+  const _SelectableCard({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onToggle,
+    required this.child,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onToggle;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final th = TsundokuTheme.of(context);
+    final enabled = onToggle != null;
+    final radius = BorderRadius.circular(12);
+    return Semantics(
+      container: true,
+      enabled: enabled,
+      checked: enabled ? selected : null,
+      label: label,
+      onTap: onToggle,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ExcludeSemantics(
+            child: ExcludeFocus(child: IgnorePointer(child: child)),
+          ),
+          Material(
+            color: enabled ? Colors.transparent : th.bgCanvas.withAlpha(144),
+            borderRadius: radius,
+            child: InkWell(
+              excludeFromSemantics: true,
+              borderRadius: radius,
+              focusColor: th.accentSoft.withAlpha(90),
+              onTap: onToggle,
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                alignment: Alignment.topLeft,
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  border: selected
+                      ? Border.all(color: th.accentSoft, width: 3)
+                      : null,
+                ),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: selected ? th.accent : th.bgSurface,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Icon(
+                      !enabled
+                          ? LucideIcons.lock
+                          : selected
+                          ? LucideIcons.squareCheck
+                          : LucideIcons.square,
+                      size: 20,
+                      color: th.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

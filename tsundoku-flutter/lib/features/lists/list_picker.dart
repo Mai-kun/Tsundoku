@@ -17,6 +17,210 @@ import '../../shared/ui/modal.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
 import '../../shared/ui/toast.dart';
 
+/// Adds individual titles and returns confirmed memberships. The server
+/// acknowledges an existing link and a newly created one in the same way.
+Future<Set<String>> pickListForSelection(
+  BuildContext context, {
+  required Set<String> mediaIds,
+  required bool Function() isCurrent,
+}) async {
+  final confirmed = <String>{};
+  await showDialog<void>(
+    context: context,
+    builder: (_) => _SelectionPicker(
+      mediaIds: mediaIds,
+      isCurrent: isCurrent,
+      confirmed: confirmed,
+    ),
+  );
+  return confirmed;
+}
+
+class _SelectionPicker extends ConsumerStatefulWidget {
+  const _SelectionPicker({
+    required this.mediaIds,
+    required this.isCurrent,
+    required this.confirmed,
+  });
+
+  final Set<String> mediaIds;
+  final bool Function() isCurrent;
+  final Set<String> confirmed;
+
+  @override
+  ConsumerState<_SelectionPicker> createState() => _SelectionPickerState();
+}
+
+class _SelectionPickerState extends ConsumerState<_SelectionPicker> {
+  List<CustomListSummary>? _lists;
+  CustomListSummary? _target;
+  Object? _error;
+  bool _running = false;
+  bool _stopping = false;
+  final _unconfirmed = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    if (!widget.isCurrent()) return;
+    if (_error != null) setState(() => _error = null);
+    try {
+      final lists = await ref.read(apiClientProvider).getLists();
+      if (!mounted) return;
+      setState(() => _lists = lists.where((list) => !list.isSmart).toList());
+    } catch (error) {
+      if (mounted) setState(() => _error = error);
+    }
+  }
+
+  Future<void> _add(CustomListSummary list) async {
+    if (_running || list.isSmart) return;
+    if (!widget.isCurrent()) {
+      setState(() {});
+      return;
+    }
+    final api = ref.read(apiClientProvider);
+    setState(() {
+      _target = list;
+      _running = true;
+      _stopping = false;
+      _error = null;
+    });
+    // Serialize writes so stopping only needs to drain one request. A retry
+    // skips all confirmed IDs, including those confirmed before cancellation.
+    for (final id in widget.mediaIds) {
+      if (_stopping || !widget.isCurrent()) break;
+      if (widget.confirmed.contains(id)) continue;
+      try {
+        await api.addMediaToList(list.id, id);
+        if (!mounted) return;
+        widget.confirmed.add(id);
+        _unconfirmed.remove(id);
+      } catch (error) {
+        if (!mounted) return;
+        _unconfirmed.add(id);
+        _error ??= error;
+      }
+      setState(() {});
+    }
+    setState(() => _running = false);
+  }
+
+  void _stop() => setState(() => _stopping = true);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(tProvider);
+    final th = TsundokuTheme.of(context);
+    final total = widget.mediaIds.length;
+    final count = widget.confirmed.length;
+    final pending = total - count - _unconfirmed.length;
+    final current = widget.isCurrent();
+    final target = _target;
+    return PopScope(
+      canPop: !_running,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _running) _stop();
+      },
+      child: Dialog(
+        backgroundColor: th.bgCard,
+        insetPadding: const EdgeInsets.all(16),
+        child: SizedBox(
+          width: 440,
+          child: TsundokuSmoothScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    target == null ? t.selectFlow.choose : t.selectFlow.add,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+                if (target != null) ...[
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      t.selectFlow.confirmed(
+                        name: target.name,
+                        count: count,
+                        total: total,
+                      ),
+                    ),
+                  ),
+                  if (_unconfirmed.isNotEmpty)
+                    Text(t.selectFlow.unconfirmed(count: _unconfirmed.length)),
+                  if (pending > 0 && !_running)
+                    Text(t.selectFlow.pending(count: pending)),
+                ],
+                if (!current)
+                  Text(t.selectFlow.changed)
+                else if (target == null) ...[
+                  Text(t.selectFlow.selected(count: total)),
+                  if (_lists case final lists?)
+                    if (lists.isEmpty)
+                      Text(t.selectFlow.empty)
+                    else
+                      for (final list in lists)
+                        OutlinedButton(
+                          key: ValueKey('selection-list-${list.id}'),
+                          onPressed: () => _add(list),
+                          child: Text(list.name),
+                        )
+                  else if (_error == null)
+                    Text(t.common.loading),
+                ],
+                if (current && !_running && _error != null)
+                  Text(
+                    errorMessage(_error!, ref.watch(i18nProvider)),
+                    style: TextStyle(color: th.dangerText),
+                  ),
+                if (_running)
+                  TextButton(
+                    key: const ValueKey('selection-stop'),
+                    onPressed: _stopping ? null : _stop,
+                    child: Text(
+                      _stopping ? t.selectFlow.stopping : t.selectFlow.stop,
+                    ),
+                  )
+                else
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 8,
+                    children: [
+                      TextButton(
+                        key: const ValueKey('selection-close'),
+                        onPressed: () => Navigator.pop(context),
+                        child: Text(
+                          target == null ? t.common.cancel : t.common.close,
+                        ),
+                      ),
+                      if (current &&
+                          (target == null ? _error != null : count < total))
+                        FilledButton(
+                          key: const ValueKey('selection-retry'),
+                          onPressed: target == null ? _load : () => _add(target),
+                          child: Text(t.common.retry),
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class ListPicker extends ConsumerStatefulWidget {
   final String mediaId;
   final bool isOpen;

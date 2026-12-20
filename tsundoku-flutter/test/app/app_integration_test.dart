@@ -519,6 +519,12 @@ void main() {
       expect(find.byType(FranchiseGroupDetailView), findsNothing);
       await mouse(kForwardMouseButton);
       await settleGroup('overview');
+      await tester.tap(find.byTooltip('Назад — Alt+←'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FranchiseGroupDetailView), findsNothing);
+      await tester.tap(find.byTooltip('Вперёд — Alt+→'));
+      await tester.pumpAndSettle();
+      await settleGroup('overview');
       await tester.tap(find.text('Связанное'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cradle One'));

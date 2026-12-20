@@ -19,6 +19,8 @@ import 'activity_dropdown.dart';
 class Header extends ConsumerWidget {
   final String title;
   final VoidCallback onSearch;
+  final VoidCallback? onBack;
+  final VoidCallback? onForward;
   final VoidCallback? onExitClick;
   final bool showSearchShortcut;
 
@@ -26,6 +28,8 @@ class Header extends ConsumerWidget {
     super.key,
     required this.title,
     required this.onSearch,
+    this.onBack,
+    this.onForward,
     this.onExitClick,
     this.showSearchShortcut = true,
   });
@@ -64,6 +68,11 @@ class Header extends ConsumerWidget {
           final width = constraints.maxWidth;
           final scaled = MediaQuery.textScalerOf(context).scale(12) > 16;
           final compact = width < 440 || scaled;
+          // Keep the search centered and reserve space for the title.
+          final showHistory =
+              vpWidth >= 1024 &&
+              width >= 720 &&
+              (onBack != null || onForward != null);
           // Allow space on both sides for the title and trailing buttons.
           final searchWidth = (width - 448 - 46 - (isOffline ? 128 : 0))
               .clamp(0.0, vpWidth >= 1024 ? 512.0 : 448.0)
@@ -146,24 +155,48 @@ class Header extends ConsumerWidget {
               ],
             ],
           );
+          final heading = Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Text(
+              title,
+              semanticsLabel: title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.4,
+                color: th.textPrimary,
+              ),
+            ),
+          );
           return Row(
             children: [
               Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Text(
-                    title,
-                    semanticsLabel: title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis, // truncate
-                    style: TextStyle(
-                      fontSize: 16, // text-base
-                      fontWeight: FontWeight.w600, // font-semibold
-                      letterSpacing: -0.4, // tracking-tight @ 16px
-                      color: th.textPrimary, // text-ink
-                    ),
-                  ),
-                ),
+                child: showHistory
+                    ? Row(
+                        children: [
+                          IconButton(
+                            tooltip: t.arrowsFlow.back,
+                            icon: const Icon(LucideIcons.arrowLeft, size: 18),
+                            color: th.textPrimary,
+                            disabledColor: th.textMuted.withValues(alpha: 0.5),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: onBack,
+                          ),
+                          IconButton(
+                            tooltip: t.arrowsFlow.forward,
+                            icon: const Icon(LucideIcons.arrowRight, size: 18),
+                            color: th.textPrimary,
+                            disabledColor: th.textMuted.withValues(alpha: 0.5),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: onForward,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(child: heading),
+                        ],
+                      )
+                    : heading,
               ),
               _CenteredSearch(
                 t: t,

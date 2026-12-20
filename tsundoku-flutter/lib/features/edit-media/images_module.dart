@@ -303,7 +303,11 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
               ),
             ),
             const SizedBox(height: 12),
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
               children: [
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -322,17 +326,15 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
                         ),
                       ),
                       const SizedBox(width: 8), // gap-2
-                      Text(
-                        t.coversModal.setAsActive,
-                        style: TextStyle(
-                          fontSize: 12, // text-xs
-                          color: th.textMuted,
+                      Flexible(
+                        child: Text(
+                          t.coversModal.setAsActive,
+                          style: TextStyle(fontSize: 12, color: th.textMuted),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const Spacer(),
                 GestureDetector(
                   onTap: _busy || _urlDraftCount == 0 ? null : _addUrls,
                   child: Container(
@@ -360,16 +362,18 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
                           ),
                           const SizedBox(width: 4), // mr-1
                         ],
-                        Text(
-                          _urlDraftCount > 1
-                              ? t.coversModal.addCoverWithCount(
-                                  count: _urlDraftCount,
-                                )
-                              : t.coversModal.addCover,
-                          style: const TextStyle(
-                            fontSize: 12, // text-xs
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
+                        Flexible(
+                          child: Text(
+                            _urlDraftCount > 1
+                                ? t.coversModal.addCoverWithCount(
+                                    count: _urlDraftCount,
+                                  )
+                                : t.coversModal.addCover,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ],

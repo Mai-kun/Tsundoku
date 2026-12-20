@@ -1081,9 +1081,35 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           ),
           child: Stack(
             children: [
-              if (desktop) ..._buildDesktop(t, th, size),
-              if (!desktop) ..._buildMobile(t, th),
-              _buildControlBar(t, th),
+              if (desktop) ...[
+                ..._buildDesktop(t, th, size),
+                Positioned(
+                  top: 16,
+                  left: 0,
+                  right: 0,
+                  child: _buildControlBar(t, th),
+                ),
+              ] else
+                Positioned.fill(
+                  child: SafeArea(
+                    child: LayoutBuilder(
+                      builder: (context, bounds) => Column(
+                        children: [
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxHeight: bounds.maxHeight / 2,
+                            ),
+                            child: SingleChildScrollView(
+                              primary: false,
+                              child: _buildControlBar(t, th),
+                            ),
+                          ),
+                          Expanded(child: _buildMobileForm(t, th)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
@@ -1092,50 +1118,86 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   }
 
   Widget _buildControlBar(Translations t, TsundokuTheme th) {
-    return Positioned(
-      top: 16, // top-4
-      left: 0,
-      right: 0,
+    final desktop = _isDesktop;
+    final submitLabel = _submitting
+        ? t.createModal.actions.saving
+        : widget.editingItem != null
+        ? t.createModal.actions.submitSave
+        : t.createModal.actions.submitAdd;
+    final submit = !_ready || _submitting ? null : _submit;
+    return Padding(
+      padding: desktop ? EdgeInsets.zero : const EdgeInsets.all(8),
       child: Center(
+        heightFactor: 1,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 8,
-              ), // px-4 py-2
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(999), // rounded-full
-                border: Border.all(
-                  color: Colors.white.withAlpha(20),
-                ), // white/[0.08]
-                color: const Color(0xF212151C), // bg-[#12151c]/95
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x66000000), // shadow-xl shadow-black/40
-                    blurRadius: 20,
-                    offset: Offset(0, 10),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    (widget.editingItem != null
-                            ? t.createModal.editTitle
-                            : t.createModal.title)
-                        .toUpperCase(),
-                    style: TextStyle(
-                      fontSize: 12, // text-xs
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.92, // tracking-[0.16em]
-                      color: th.textPrimary, // text-ink
+            if (!desktop)
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 576),
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: t.createModal.actions.cancel,
+                      onPressed: _submitting ? null : widget.onClose,
+                      icon: const Icon(LucideIcons.x),
+                      visualDensity: VisualDensity.standard,
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 4), // mr-1
-                  if (_isDesktop) ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton(
+                        key: const ValueKey('editor-submit'),
+                        onPressed: submit,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          visualDensity: VisualDensity.standard,
+                        ),
+                        child: Text(submitLabel, textAlign: TextAlign.center),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ), // px-4 py-2
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999), // rounded-full
+                  border: Border.all(
+                    color: Colors.white.withAlpha(20),
+                  ), // white/[0.08]
+                  color: const Color(0xF212151C), // bg-[#12151c]/95
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x66000000), // shadow-xl shadow-black/40
+                      blurRadius: 20,
+                      offset: Offset(0, 10),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      (widget.editingItem != null
+                              ? t.createModal.editTitle
+                              : t.createModal.title)
+                          .toUpperCase(),
+                      style: TextStyle(
+                        fontSize: 12, // text-xs
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.92, // tracking-[0.16em]
+                        color: th.textPrimary, // text-ink
+                      ),
+                    ),
+                    const SizedBox(width: 4), // mr-1
                     GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: _resetLayout,
@@ -1171,75 +1233,52 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                       height: 20,
                       color: Colors.white24, // bg-white/10
                     ),
-                  ],
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: _submitting ? null : widget.onClose,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      child: Text(
-                        t.createModal.actions.cancel,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: th.textMuted,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: !_ready || _submitting ? null : _submit,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 6,
-                      ), // px-4 py-1.5
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(999),
-                        color: !_ready || _submitting
-                            ? th.accent.withAlpha(178) // disabled:opacity-70
-                            : th.accent,
-                      ),
-                      child: Text(
-                        _submitting
-                            ? t.createModal.actions.saving
-                            : widget.editingItem != null
-                            ? t.createModal.actions.submitSave
-                            : t.createModal.actions.submitAdd,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (!_isDesktop) ...[
-                    const SizedBox(width: 4),
                     GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: _submitting ? null : widget.onClose,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        child: Text(
+                          t.createModal.actions.cancel,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: th.textMuted,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: submit,
                       child: Container(
-                        width: 28,
-                        height: 28,
-                        alignment: Alignment.center,
-                        decoration: const BoxDecoration(shape: BoxShape.circle),
-                        child: Icon(
-                          LucideIcons.x,
-                          size: 15,
-                          color: th.textMuted,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 6,
+                        ), // px-4 py-1.5
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(999),
+                          color: !_ready || _submitting
+                              ? th.accent.withAlpha(178) // disabled:opacity-70
+                              : th.accent,
+                        ),
+                        child: Text(
+                          submitLabel,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                     ),
                   ],
-                ],
+                ),
               ),
-            ),
             if (!_ready)
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -1417,7 +1456,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     ];
   }
 
-  List<Widget> _buildMobile(Translations t, TsundokuTheme th) {
+  Widget _buildMobileForm(Translations t, TsundokuTheme th) {
     Widget section(Widget child) => Container(
       padding: const EdgeInsets.all(16), // p-4
       decoration: BoxDecoration(
@@ -1428,62 +1467,72 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       child: child,
     );
 
-    return [
-      Positioned.fill(
-        child: TsundokuSmoothScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 64, 16, 24), // px-4 pt-16 pb-6
-          child: Column(
-            children: [
-              SizedBox(
-                width: 128, // w-32
-                child: Container(
-                  height: 192, // aspect 2/3
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: Colors.white.withAlpha(26),
-                    ), // white/[0.1]
-                    color: const Color(0xFF12151C),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: _coverUrl.isEmpty
-                        ? MediaCoverPlaceholder(label: t.activity.coverMissing)
-                        : TsundokuImage(
-                            imageUrl: fullSizeCoverUrl(_coverUrl),
-                            blurred:
-                                widget.editingItem?.isCoverBlurred ?? false,
-                            fit: BoxFit.cover,
-                            errorWidget: Container(color: th.bgSurface),
-                          ),
-                  ),
-                ),
+    return TsundokuSmoothScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      child: Column(
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              widget.editingItem != null
+                  ? t.createModal.editTitle
+                  : t.createModal.title,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: th.textPrimary,
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
               ),
-              const SizedBox(height: 16), // mt-4
-              Container(
-                constraints: const BoxConstraints(maxWidth: 576), // max-w-xl
-                child: Column(
-                  children: [
-                    for (final id in const [
-                      'main',
-                      'alt',
-                      'notes',
-                      'quotes',
-                      'images',
-                    ]) ...[
-                      if (id != 'main') const SizedBox(height: 16),
-                      section(
-                        _buildWindowBody(t, id, flat: false, showLabel: true),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: 128, // w-32
+            child: Container(
+              height: 192, // aspect 2/3
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: Colors.white.withAlpha(26),
+                ), // white/[0.1]
+                color: const Color(0xFF12151C),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: _coverUrl.isEmpty
+                    ? MediaCoverPlaceholder(label: t.activity.coverMissing)
+                    : TsundokuImage(
+                        imageUrl: fullSizeCoverUrl(_coverUrl),
+                        blurred: widget.editingItem?.isCoverBlurred ?? false,
+                        fit: BoxFit.cover,
+                        errorWidget: Container(color: th.bgSurface),
+                      ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16), // mt-4
+          Container(
+            constraints: const BoxConstraints(maxWidth: 576), // max-w-xl
+            child: Column(
+              children: [
+                for (final id in const [
+                  'main',
+                  'alt',
+                  'notes',
+                  'quotes',
+                  'images',
+                ]) ...[
+                  if (id != 'main') const SizedBox(height: 16),
+                  section(
+                    _buildWindowBody(t, id, flat: false, showLabel: true),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
-    ];
+    );
   }
 
   Widget _buildWindowBody(

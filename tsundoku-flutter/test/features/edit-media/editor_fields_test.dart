@@ -65,10 +65,12 @@ Future<_Recorder> _open(
   MediaType type, {
   bool editing = false,
   String? tags,
+  Size viewport = const Size(1600, 900),
+  double textScale = 1,
   MediaStatus status = MediaStatus.inProgress,
 }) async {
   SharedPreferences.setMockInitialValues({});
-  tester.view.physicalSize = const Size(1600, 900);
+  tester.view.physicalSize = viewport;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final api = _Recorder(type, status, tags);
@@ -77,6 +79,12 @@ Future<_Recorder> _open(
       overrides: [apiClientProvider.overrideWithValue(api)],
       child: MaterialApp(
         theme: buildTsundokuTheme(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
+          ),
+          child: child!,
+        ),
         home: Material(
           child: EditMediaWorkspace(
             isOpen: true,
@@ -95,6 +103,50 @@ Future<_Recorder> _open(
 
 void main() {
   final tagField = find.byKey(const ValueKey('editor-tags'));
+
+  for (final width in [320.0, 360.0]) {
+    for (final editing in [false, true]) {
+      final action = editing ? 'Сохранить' : 'Добавить';
+      testWidgets('F15a $action at $width with double text scale', (
+        tester,
+      ) async {
+        final api = await _open(
+          tester,
+          MediaType.game,
+          editing: editing,
+          viewport: Size(width, 700),
+          textScale: 2,
+        );
+        final submit = find.byKey(const ValueKey('editor-submit'));
+        final bounds = tester.getRect(submit);
+        expect(bounds.left, greaterThanOrEqualTo(0));
+        expect(bounds.right, lessThanOrEqualTo(width));
+        expect(bounds.height, greaterThanOrEqualTo(48));
+        expect(find.byTooltip('Отмена'), findsOneWidget);
+        expect(find.widgetWithText(FilledButton, action), findsOneWidget);
+        final title = find
+            .descendant(
+              of: find.byType(BaseMediaModule),
+              matching: find.byType(TextField),
+            )
+            .first;
+        await tester.ensureVisible(title);
+        await tester.pump();
+        expect(
+          tester.getTopLeft(title).dy,
+          greaterThanOrEqualTo(bounds.bottom),
+        );
+        await tester.enterText(title, 'Edited');
+        await tester.ensureVisible(tagField);
+        await tester.pump();
+        expect(tester.getRect(submit), bounds);
+        await tester.tap(submit);
+        await tester.pump();
+        expect(api.writes.single['title'], 'Edited');
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 
   testWidgets('F06c preserves, extends or explicitly clears stored tags', (
     tester,

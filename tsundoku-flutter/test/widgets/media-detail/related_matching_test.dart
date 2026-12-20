@@ -145,7 +145,11 @@ void main() {
   );
 
   test('a linked id outranks earlier titles across the whole library', () {
-    final byTitle = mediaItem({'id': 'title', 'type': 'movie', 'title': 'Dune'});
+    final byTitle = mediaItem({
+      'id': 'title',
+      'type': 'movie',
+      'title': 'Dune',
+    });
     final byId = mediaItem({
       'type': 'movie',
       'title': 'Дюна',
@@ -155,7 +159,10 @@ void main() {
     });
     expect(findMatchingLocal(film, [byTitle, byId]), same(byId));
     expect(findMatchingLocal(film, [byId, byTitle]), same(byId));
-    expect(findMatchingLocal(film, [byTitle, byId, byId.copyWithFields(id: 'dup')]), isNull);
+    expect(
+      findMatchingLocal(film, [byTitle, byId, byId.copyWithFields(id: 'dup')]),
+      isNull,
+    );
   });
 
   test('type, provider and conflicting identity rule out unsafe matches', () {
@@ -165,15 +172,36 @@ void main() {
       'externalId': '42',
       'title': 'Different',
     });
-    expect(isRelatedMatch(film, item.copyWithFields(externalSource: 'imdb')), isFalse);
-    expect(isRelatedMatch(film, item.copyWithFields(externalSource: '')), isFalse);
-    expect(isRelatedMatch(film, item.copyWithFields(releaseYear: 1984)), isFalse);
-    expect(isRelatedMatch(film, item.copyWithFields(title: 'Dune', externalId: '43')), isFalse);
-    expect(isRelatedMatch(film, mediaItem({
-      'title': 'Dune',
-      'externalId': '42',
-      'externalSource': 'tmdb',
-    })), isFalse);
+    expect(
+      isRelatedMatch(film, item.copyWithFields(externalSource: 'imdb')),
+      isFalse,
+    );
+    expect(
+      isRelatedMatch(film, item.copyWithFields(externalSource: '')),
+      isFalse,
+    );
+    expect(
+      isRelatedMatch(film, item.copyWithFields(releaseYear: 1984)),
+      isFalse,
+    );
+    expect(
+      isRelatedMatch(
+        film,
+        item.copyWithFields(title: 'Dune', externalId: '43'),
+      ),
+      isFalse,
+    );
+    expect(
+      isRelatedMatch(
+        film,
+        mediaItem({
+          'title': 'Dune',
+          'externalId': '42',
+          'externalSource': 'tmdb',
+        }),
+      ),
+      isFalse,
+    );
   });
 
   test('year excludes remakes and ambiguous titles keep the preview', () {

@@ -1378,8 +1378,10 @@ class TsundokuApi {
 
   /// Re-reads the provider. `fillMissing` turns the overwrite into a gap fill,
   /// which is what the "keep my edits" branch of the refresh dialog sends.
-  Future<MediaDetail> refreshMetadata(String id, {bool fillMissing = false}) async =>
-      (await queueMetadataRefresh(id, fillMissing: fillMissing)).detail;
+  Future<MediaDetail> refreshMetadata(
+    String id, {
+    bool fillMissing = false,
+  }) async => (await queueMetadataRefresh(id, fillMissing: fillMissing)).detail;
 
   Future<({MediaDetail detail, String? jobId})> queueMetadataRefresh(
     String id, {

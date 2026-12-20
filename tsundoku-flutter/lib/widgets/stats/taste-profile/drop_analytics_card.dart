@@ -135,7 +135,8 @@ class DropAnalyticsCard extends ConsumerWidget {
                 style: TextStyle(fontSize: 12, color: theme.textSecondary),
               ),
             if (analytics.measuredDropCount > 0) ...[
-              if (analytics.unmeasurableDropCount > 0) const SizedBox(height: 8),
+              if (analytics.unmeasurableDropCount > 0)
+                const SizedBox(height: 8),
               Wrap(
                 alignment: WrapAlignment.spaceBetween,
                 spacing: 12,
@@ -185,11 +186,10 @@ class DropAnalyticsCard extends ConsumerWidget {
                         Expanded(
                           flex: analytics.earlyDropCount,
                           child: Tooltip(
-                            message: t.stats.taste.dropAnalytics
-                                .earlyDropStat(
-                                  count: analytics.earlyDropCount,
-                                  percent: earlyShare,
-                                ),
+                            message: t.stats.taste.dropAnalytics.earlyDropStat(
+                              count: analytics.earlyDropCount,
+                              percent: earlyShare,
+                            ),
                             child: Container(
                               color: const Color(
                                 0xE634D399,
@@ -206,9 +206,7 @@ class DropAnalyticsCard extends ConsumerWidget {
                               percent: midShare,
                             ),
                             child: Container(
-                              color: const Color(
-                                0xE6FBBF24,
-                              ), // bg-amber-400/90
+                              color: const Color(0xE6FBBF24), // bg-amber-400/90
                             ),
                           ),
                         ),
@@ -221,9 +219,7 @@ class DropAnalyticsCard extends ConsumerWidget {
                               percent: lateShare,
                             ),
                             child: Container(
-                              color: const Color(
-                                0xE6FB7185,
-                              ), // bg-rose-400/90
+                              color: const Color(0xE6FB7185), // bg-rose-400/90
                             ),
                           ),
                         ),

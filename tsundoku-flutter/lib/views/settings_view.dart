@@ -135,9 +135,8 @@ class SettingsSearchIndex {
       '${t.settingsModal.sections.searchSearchTerms} ${t.searchAliases.autoExternalSearch}',
     SettingsTab.network => t.settingsModal.sections.networkSearchTerms,
     SettingsTab.storage => t.settingsModal.sections.storageSearchTerms,
-    SettingsTab.importTab => _providers
-        .map((provider) => provider.labelFor(t))
-        .join(' '),
+    SettingsTab.importTab =>
+      _providers.map((provider) => provider.labelFor(t)).join(' '),
     SettingsTab.backup => t.settingsModal.sections.backupSearchTerms,
     SettingsTab.apiTokens => t.settingsModal.sections.apiTokensSearchTerms,
     SettingsTab.desktop => t.settingsModal.sections.desktopSearchTerms,

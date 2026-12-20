@@ -63,7 +63,8 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
   void didUpdateWidget(covariant CreateGoalModal oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.isOpen &&
-        (!oldWidget.isOpen || oldWidget.initialGoal?.id != widget.initialGoal?.id)) {
+        (!oldWidget.isOpen ||
+            oldWidget.initialGoal?.id != widget.initialGoal?.id)) {
       _reset();
     }
   }
@@ -240,10 +241,9 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
     );
     Widget pair(Widget first, Widget second) => LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < MediaQuery.textScalerOf(context).scale(300)) {
-          return Column(
-            children: [first, const SizedBox(height: 12), second],
-          );
+        if (constraints.maxWidth <
+            MediaQuery.textScalerOf(context).scale(300)) {
+          return Column(children: [first, const SizedBox(height: 12), second]);
         }
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -553,7 +553,8 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
                       child: Align(
                         alignment: Alignment.centerRight,
                         child: ElevatedButton(
-                          onPressed: _busy || _titleController.text.trim().isEmpty
+                          onPressed:
+                              _busy || _titleController.text.trim().isEmpty
                               ? null
                               : _submitCustom,
                           style: ElevatedButton.styleFrom(

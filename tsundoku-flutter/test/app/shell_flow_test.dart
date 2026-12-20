@@ -150,13 +150,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(MediaDetailView), findsOneWidget);
 
-    container.read(dropPromptStateProvider.notifier).open(
-      const DropPromptTarget(id: 'gesture', title: 'Book'),
-    );
+    container
+        .read(dropPromptStateProvider.notifier)
+        .open(const DropPromptTarget(id: 'gesture', title: 'Book'));
     await tester.pumpAndSettle();
-    final answer = container.read(confirmDialogProvider.notifier).request(
-      const ConfirmRequest(key: 'go-back', title: 'Confirm?'),
-    );
+    final answer = container
+        .read(confirmDialogProvider.notifier)
+        .request(const ConfirmRequest(key: 'go-back', title: 'Confirm?'));
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -193,7 +193,10 @@ void main() {
     expect(find.text(_storage.portableDirectory), findsOneWidget);
     expect(api.reads, 2);
     final context = tester.element(find.byType(FirstRunStorageModal));
-    expect(ModalRoute.of(context)!.popDisposition, RoutePopDisposition.doNotPop);
+    expect(
+      ModalRoute.of(context)!.popDisposition,
+      RoutePopDisposition.doNotPop,
+    );
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(FirstRunStorageModal), findsOneWidget);

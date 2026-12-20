@@ -171,23 +171,26 @@ void main() {
     expect(container2.read(uiSettingsProvider).appIcon, 'alt');
   });
 
-  test('new grouping takes precedence without erasing the legacy choice', () async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('tsundoku_group_by_type', jsonEncode(true));
-    for (final mode in ['franchise', 'all', 'status', 'type']) {
-      await ctrl.setDefaultGroupBy(mode);
-      await ctrl.setHomeClampRows(false);
-      final fresh = ProviderContainer(
-        overrides: [
-          uiSettingsProvider.overrideWith(() => UiSettingsController(prefs)),
-        ],
-      );
-      addTearDown(fresh.dispose);
-      expect(fresh.read(uiSettingsProvider).defaultGroupBy, mode);
-      expect(fresh.read(uiSettingsProvider).homeClampRows, isFalse);
-      expect(prefs.getString('tsundoku_group_by_type'), jsonEncode(true));
-    }
-  });
+  test(
+    'new grouping takes precedence without erasing the legacy choice',
+    () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('tsundoku_group_by_type', jsonEncode(true));
+      for (final mode in ['franchise', 'all', 'status', 'type']) {
+        await ctrl.setDefaultGroupBy(mode);
+        await ctrl.setHomeClampRows(false);
+        final fresh = ProviderContainer(
+          overrides: [
+            uiSettingsProvider.overrideWith(() => UiSettingsController(prefs)),
+          ],
+        );
+        addTearDown(fresh.dispose);
+        expect(fresh.read(uiSettingsProvider).defaultGroupBy, mode);
+        expect(fresh.read(uiSettingsProvider).homeClampRows, isFalse);
+        expect(prefs.getString('tsundoku_group_by_type'), jsonEncode(true));
+      }
+    },
+  );
 
   test('title priorities and status groups persist together', () async {
     final custom = [

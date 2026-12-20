@@ -200,7 +200,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     );
     _applyPresetToFields(_provider);
     _observeProfileText();
-    if (_provider == ImportProvider.steam || _provider == ImportProvider.mangalib) {
+    if (_provider == ImportProvider.steam ||
+        _provider == ImportProvider.mangalib) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _loadProviderDetails();
       });
@@ -817,8 +818,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           },
         });
         preview = await api.previewImportFile(formData);
-        if (preview.items.isEmpty && preview.fileReport == null &&
-            mounted && identical(api, ref.read(apiClientProvider))) {
+        if (preview.items.isEmpty &&
+            preview.fileReport == null &&
+            mounted &&
+            identical(api, ref.read(apiClientProvider))) {
           setState(() => _error = ref.read(tProvider).importsFlow.emptyFile);
           return;
         }
@@ -2735,7 +2738,9 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         }
       },
       onFilesDropped: (files) {
-        if (files.isNotEmpty && mounted && revision == _fileSelectionRevision &&
+        if (files.isNotEmpty &&
+            mounted &&
+            revision == _fileSelectionRevision &&
             _preview == null) {
           _acceptFile((name: files.first.name, bytes: files.first.bytes));
         }

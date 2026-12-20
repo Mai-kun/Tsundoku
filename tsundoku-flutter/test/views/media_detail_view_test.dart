@@ -181,19 +181,21 @@ void main() {
       initialSubTab: SubTab.related,
       onOpenRelated: (item) => opened = item.id,
       handler: (request) => switch (request.uri.path) {
-        '/api/media/m1' => jsonBody(mediaPayload({
-          'relatedMediaJson': jsonEncode([
-            {
-              'localItem': stale,
-              'media': {
-                'externalSource': 'AniList',
-                'externalId': '42',
-                'title': 'Same',
-                'type': 'manga',
+        '/api/media/m1' => jsonBody(
+          mediaPayload({
+            'relatedMediaJson': jsonEncode([
+              {
+                'localItem': stale,
+                'media': {
+                  'externalSource': 'AniList',
+                  'externalId': '42',
+                  'title': 'Same',
+                  'type': 'manga',
+                },
               },
-            },
-          ]),
-        })),
+            ]),
+          }),
+        ),
         '/api/media' => jsonBody([stale, exact]),
         _ => jsonBody([]),
       },
@@ -204,58 +206,62 @@ void main() {
     await flushTimers(tester);
   });
 
-  testWidgets('related tab reuses the current library including group members', (
-    tester,
-  ) async {
-    var libraryReads = 0;
-    final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
-    dio.httpClientAdapter = StubAdapter((request) {
-      if (request.uri.path == '/api/media') {
-        libraryReads++;
-        final members = request.queryParameters['includeGroupMembers'] == true;
-        return jsonBody([
-          mediaPayload({
-            'id': members ? 'member' : 'group',
-            'isGroup': !members,
-            'externalSource': 'anilist',
-            'externalId': '42',
-          }),
-        ]);
-      }
-      if (request.uri.path == '/api/media/m1') {
-        return jsonBody(mediaPayload({
-          'relatedMediaJson': jsonEncode([
-            {
-              'externalSource': 'AniList',
-              'id': '42',
-              'title': 'Sequel',
-              'type': 'manga',
-            },
-          ]),
-        }));
-      }
-      return jsonBody([]);
-    });
-    final container = ProviderContainer.test(
-      overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
-    );
-    final cards = container.read(omniLibraryProvider.notifier).loadCards();
-    // Dio dispatches both page requests on the event queue.
-    await tester.pump(Duration.zero);
-    expect((await cards).single.isGroup, isTrue);
-    await tester.pump(Duration.zero);
-    expect(libraryReads, 2);
-    expect(container.read(omniLibraryProvider).isCurrent, isTrue);
-    await pumpView(
-      tester,
-      existingContainer: container,
-      initialSubTab: SubTab.related,
-    );
-    final tab = tester.widget<RelatedTab>(find.byType(RelatedTab));
-    expect(tab.related.single.localItem?.id, 'member');
-    expect(libraryReads, 2);
-    await flushTimers(tester);
-  });
+  testWidgets(
+    'related tab reuses the current library including group members',
+    (tester) async {
+      var libraryReads = 0;
+      final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
+      dio.httpClientAdapter = StubAdapter((request) {
+        if (request.uri.path == '/api/media') {
+          libraryReads++;
+          final members =
+              request.queryParameters['includeGroupMembers'] == true;
+          return jsonBody([
+            mediaPayload({
+              'id': members ? 'member' : 'group',
+              'isGroup': !members,
+              'externalSource': 'anilist',
+              'externalId': '42',
+            }),
+          ]);
+        }
+        if (request.uri.path == '/api/media/m1') {
+          return jsonBody(
+            mediaPayload({
+              'relatedMediaJson': jsonEncode([
+                {
+                  'externalSource': 'AniList',
+                  'id': '42',
+                  'title': 'Sequel',
+                  'type': 'manga',
+                },
+              ]),
+            }),
+          );
+        }
+        return jsonBody([]);
+      });
+      final container = ProviderContainer.test(
+        overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+      );
+      final cards = container.read(omniLibraryProvider.notifier).loadCards();
+      // Dio dispatches both page requests on the event queue.
+      await tester.pump(Duration.zero);
+      expect((await cards).single.isGroup, isTrue);
+      await tester.pump(Duration.zero);
+      expect(libraryReads, 2);
+      expect(container.read(omniLibraryProvider).isCurrent, isTrue);
+      await pumpView(
+        tester,
+        existingContainer: container,
+        initialSubTab: SubTab.related,
+      );
+      final tab = tester.widget<RelatedTab>(find.byType(RelatedTab));
+      expect(tab.related.single.localItem?.id, 'member');
+      expect(libraryReads, 2);
+      await flushTimers(tester);
+    },
+  );
 
   testWidgets('a job on Overview does not request related library members', (
     tester,
@@ -271,15 +277,17 @@ void main() {
       },
     );
     final jobs = container.read(jobsClientProvider.notifier);
-    jobs.applyJson(jsonEncode({
-      'jobId': 'done',
-      'mediaId': 'm1',
-      'title': 'Frieren',
-      'progressPercent': 100,
-      'currentStep': 'Done',
-      'status': 'Completed',
-      'startedAt': '2026-01-01T00:00:00Z',
-    }));
+    jobs.applyJson(
+      jsonEncode({
+        'jobId': 'done',
+        'mediaId': 'm1',
+        'title': 'Frieren',
+        'progressPercent': 100,
+        'currentStep': 'Done',
+        'status': 'Completed',
+        'startedAt': '2026-01-01T00:00:00Z',
+      }),
+    );
     await tester.pump();
     expect(libraryReads, 0);
     jobs.disconnect();
@@ -1561,7 +1569,9 @@ void main() {
               return jsonBody(mediaPayload({'isCustomEdited': fill}));
             case '/api/media/m1/refresh':
               final data = request.data;
-              final body = data is String ? jsonDecode(data) as Map : data as Map;
+              final body = data is String
+                  ? jsonDecode(data) as Map
+                  : data as Map;
               postedFill = body['fillMissing'] as bool;
               return post.future;
             case '/api/jobs':
@@ -1576,9 +1586,9 @@ void main() {
       unawaited(sidebar.onRefreshMetadata());
       await pumpRefresh(tester);
       if (fill) {
-        tester.widget<OverwriteConfirmModal>(
-          find.byType(OverwriteConfirmModal),
-        ).onFillMissing();
+        tester
+            .widget<OverwriteConfirmModal>(find.byType(OverwriteConfirmModal))
+            .onFillMissing();
         await pumpRefresh(tester);
       }
       expect(postedFill, fill);
@@ -1641,7 +1651,9 @@ void main() {
         jobs.applyJson(jsonEncode(event('mine', 'Completed')));
         await pumpRefresh(tester);
         expect(
-          container.read(toastStoreProvider).where((n) => n.type == ToastType.success),
+          container
+              .read(toastStoreProvider)
+              .where((n) => n.type == ToastType.success),
           hasLength(1),
         );
       }
@@ -1703,12 +1715,12 @@ void main() {
       final container = await pumpView(
         tester,
         handler: (request) => switch (request.uri.path) {
-          '/api/media/m1' => ++reads == 1
-              ? jsonBody(mediaPayload({}))
-              : jsonBody({'error': 'Unavailable'}, 500),
-          '/api/media/m1/refresh' => legacy
-              ? jsonBody(mediaPayload({'syncStatus': 1}))
-              : queued(),
+          '/api/media/m1' =>
+            ++reads == 1
+                ? jsonBody(mediaPayload({}))
+                : jsonBody({'error': 'Unavailable'}, 500),
+          '/api/media/m1/refresh' =>
+            legacy ? jsonBody(mediaPayload({'syncStatus': 1})) : queued(),
           '/api/jobs' => jsonBody([event('mine', 'Running')]),
           _ => jsonBody([]),
         },
@@ -1756,7 +1768,8 @@ void main() {
           enrichment = options;
           return jsonBody(mediaPayload({'externalSource': 'anilist'}));
         }
-        if (options.uri.path == '/api/media/m1') return jsonBody(mediaPayload({}));
+        if (options.uri.path == '/api/media/m1')
+          return jsonBody(mediaPayload({}));
         if (options.uri.path == '/api/external/details') {
           return jsonBody({
             'externalId': '42',

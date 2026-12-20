@@ -17,10 +17,17 @@ SmartListQuery readSmartRules(String json) {
   final map = jsonDecode(json) as Map<String, dynamic>;
   final query = SmartListQuery.fromJson(map);
   // Don't overwrite unsupported rules with a silent "match everything".
-  const sortKeys = {'score', 'title', 'createdAt', 'externalRating', 'releaseYear'};
+  const sortKeys = {
+    'score',
+    'title',
+    'createdAt',
+    'externalRating',
+    'releaseYear',
+  };
   const categories = {'anime', 'tvshow', 'game', 'movie', 'manga', 'book'};
   if (!query.toJson().keys.toSet().containsAll(map.keys) ||
-      query.categories?.any((c) => !categories.contains(c.toLowerCase())) == true ||
+      query.categories?.any((c) => !categories.contains(c.toLowerCase())) ==
+          true ||
       query.statuses?.any((s) => s < 0 || s > 4) == true ||
       query.genres?.any((g) => g.trim().isEmpty) == true ||
       (query.sortBy != null && !sortKeys.contains(query.sortBy)) ||
@@ -43,8 +50,13 @@ SmartListQuery readSmartRules(String json) {
 
 bool validSmartRules(SmartListQuery query) {
   final limits = [
-    query.maxChapters, query.maxEpisodes, query.maxDurationMinutes,
-    query.maxPages, query.limit, query.releaseYearFrom, query.releaseYearTo,
+    query.maxChapters,
+    query.maxEpisodes,
+    query.maxDurationMinutes,
+    query.maxPages,
+    query.limit,
+    query.releaseYearFrom,
+    query.releaseYearTo,
   ];
   final rating = query.minExternalRating ?? 0;
   return limits.every((n) => n == null || (n > 0 && n <= 0x7fffffff)) &&
@@ -52,7 +64,8 @@ bool validSmartRules(SmartListQuery query) {
       (query.minScore ?? 0) >= 0 &&
       (query.maxScore ?? 10) <= 10 &&
       (query.minScore ?? 0) <= (query.maxScore ?? 10) &&
-      rating >= 0 && rating <= 10;
+      rating >= 0 &&
+      rating <= 10;
 }
 
 typedef _Preview = ({int count, List<String?> covers});
@@ -102,13 +115,15 @@ class _SmartListPreviewState extends ConsumerState<SmartListPreview>
     if (!isCurrentServerData) return;
     if (_failed) setState(() => _failed = false);
     try {
-      final result = await ref.read(apiClientProvider).requestJson<_Preview>(
-        '/api/lists/preview',
-        method: 'POST',
-        body: widget.query.toJson(),
-        cancelToken: _cancel,
-        parse: _readPreview,
-      );
+      final result = await ref
+          .read(apiClientProvider)
+          .requestJson<_Preview>(
+            '/api/lists/preview',
+            method: 'POST',
+            body: widget.query.toJson(),
+            cancelToken: _cancel,
+            parse: _readPreview,
+          );
       if (isCurrentServerData) setState(() => _preview = result);
     } catch (error) {
       if (!isCurrentServerData || _cancel.isCancelled) return;
@@ -138,7 +153,10 @@ class _SmartListPreviewState extends ConsumerState<SmartListPreview>
         else ...[
           Text(
             t.views.smartPreviewCount(n: preview.count),
-            style: TextStyle(color: theme.accentSoft, fontWeight: FontWeight.w600),
+            style: TextStyle(
+              color: theme.accentSoft,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           for (final cover in preview.covers)
             if (cover != null && cover.isNotEmpty)

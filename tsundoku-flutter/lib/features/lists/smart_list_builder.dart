@@ -103,10 +103,12 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
       _limitController,
     ];
     final rating = _minRatingController.text.trim();
-    final valid = integers.every((field) {
-      final value = field.text.trim();
-      return value.isEmpty || int.tryParse(value) != null;
-    }) && (rating.isEmpty || double.tryParse(rating)?.isFinite == true);
+    final valid =
+        integers.every((field) {
+          final value = field.text.trim();
+          return value.isEmpty || int.tryParse(value) != null;
+        }) &&
+        (rating.isEmpty || double.tryParse(rating)?.isFinite == true);
     widget.onValidityChanged?.call(valid);
     widget.onQueryChange(query);
   }
@@ -116,9 +118,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
     final next = current.contains(cat)
         ? current.where((c) => c != cat).toList()
         : [...current, cat];
-    _report(
-      widget.query.copyWith(categories: next.isNotEmpty ? next : null),
-    );
+    _report(widget.query.copyWith(categories: next.isNotEmpty ? next : null));
   }
 
   void _toggleStatus(int status) {
@@ -126,9 +126,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
     final next = current.contains(status)
         ? current.where((s) => s != status).toList()
         : [...current, status];
-    _report(
-      widget.query.copyWith(statuses: next.isNotEmpty ? next : null),
-    );
+    _report(widget.query.copyWith(statuses: next.isNotEmpty ? next : null));
   }
 
   void _applyPreset(SmartListQuery presetQuery) {
@@ -350,7 +348,10 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                           ].map((opt) {
                             return DropdownMenuItem<String>(
                               value: opt.$1,
-                              child: Text(opt.$2, overflow: TextOverflow.ellipsis),
+                              child: Text(
+                                opt.$2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             );
                           }).toList(),
                       onChanged: (val) {
@@ -405,9 +406,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                       ),
                       onChanged: (val) {
                         final parsed = int.tryParse(val.trim());
-                        _report(
-                          widget.query.copyWith(minScore: parsed),
-                        );
+                        _report(widget.query.copyWith(minScore: parsed));
                       },
                     ),
                   ],
@@ -473,14 +472,16 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                           );
                         },
                       ),
-                      Flexible(child: Text(
-                        t.views.smartOnlyUnrated,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.white,
+                      Flexible(
+                        child: Text(
+                          t.views.smartOnlyUnrated,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.white,
+                          ),
                         ),
-                      )),
+                      ),
                     ],
                   ),
                 ),
@@ -580,35 +581,37 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Flexible(child: SizedBox(
-                    width: 112,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          t.views.smartYearFrom,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: Colors.white,
+                  Flexible(
+                    child: SizedBox(
+                      width: 112,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            t.views.smartYearFrom,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.white,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 6),
-                        TsundokuTextField(
-                          controller: _yearFromController,
-                          keyboardType: TextInputType.number,
-                          placeholder: '2000',
-                          onChanged: (val) {
-                            _report(
-                              widget.query.copyWith(
-                                releaseYearFrom: int.tryParse(val.trim()),
-                              ),
-                            );
-                          },
-                        ),
-                      ],
+                          const SizedBox(height: 6),
+                          TsundokuTextField(
+                            controller: _yearFromController,
+                            keyboardType: TextInputType.number,
+                            placeholder: '2000',
+                            onChanged: (val) {
+                              _report(
+                                widget.query.copyWith(
+                                  releaseYearFrom: int.tryParse(val.trim()),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
                     ),
-                  )),
+                  ),
                   const Padding(
                     padding: EdgeInsets.fromLTRB(8, 0, 8, 8),
                     child: Text(
@@ -616,35 +619,37 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                       style: TextStyle(color: Color(0xFF94A3B8)),
                     ),
                   ),
-                  Flexible(child: SizedBox(
-                    width: 112,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          t.views.smartYearTo,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: Colors.white,
+                  Flexible(
+                    child: SizedBox(
+                      width: 112,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            t.views.smartYearTo,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.white,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 6),
-                        TsundokuTextField(
-                          controller: _yearToController,
-                          keyboardType: TextInputType.number,
-                          placeholder: '2024',
-                          onChanged: (val) {
-                            _report(
-                              widget.query.copyWith(
-                                releaseYearTo: int.tryParse(val.trim()),
-                              ),
-                            );
-                          },
-                        ),
-                      ],
+                          const SizedBox(height: 6),
+                          TsundokuTextField(
+                            controller: _yearToController,
+                            keyboardType: TextInputType.number,
+                            placeholder: '2024',
+                            onChanged: (val) {
+                              _report(
+                                widget.query.copyWith(
+                                  releaseYearTo: int.tryParse(val.trim()),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
                     ),
-                  )),
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -751,7 +756,10 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                           ].map((opt) {
                             return DropdownMenuItem<String>(
                               value: opt.$1,
-                              child: Text(opt.$2, overflow: TextOverflow.ellipsis),
+                              child: Text(
+                                opt.$2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             );
                           }).toList(),
                       onChanged: (val) {
@@ -818,7 +826,10 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                           ].map((opt) {
                             return DropdownMenuItem<String>(
                               value: opt.$1,
-                              child: Text(opt.$2, overflow: TextOverflow.ellipsis),
+                              child: Text(
+                                opt.$2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             );
                           }).toList(),
                       onChanged: (val) {
@@ -905,14 +916,16 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
           children: [
             Icon(icon, size: 14, color: const Color(0xFF94A3B8)),
             const SizedBox(width: 6),
-            Flexible(child: Text(
-              label,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: Colors.white,
+            Flexible(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.white,
+                ),
               ),
-            )),
+            ),
           ],
         ),
       ),

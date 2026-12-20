@@ -426,7 +426,9 @@ class JobsClientController extends Notifier<JobsState> {
   /// terminal in the first snapshot, or have a newer event on the stream.
   void observeQueuedJob(JobProgress job) {
     if (!isActiveJob(job)) return;
-    final known = state.jobs.where((item) => item.jobId == job.jobId).firstOrNull;
+    final known = state.jobs
+        .where((item) => item.jobId == job.jobId)
+        .firstOrNull;
     if (known == null) {
       _applyJob(job, fromEvent: true);
     } else if (!isActiveJob(known)) {

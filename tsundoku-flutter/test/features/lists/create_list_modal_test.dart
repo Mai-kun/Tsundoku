@@ -71,7 +71,9 @@ class _CapturingAdapter implements HttpClientAdapter {
 ResponseBody _response(int count) => ResponseBody.fromString(
   jsonEncode({'itemsCount': count, 'previewCovers': []}),
   200,
-  headers: {Headers.contentTypeHeader: ['application/json']},
+  headers: {
+    Headers.contentTypeHeader: ['application/json'],
+  },
 );
 
 CustomListSummary _smart(String json) => CustomListSummary.fromJson({
@@ -263,7 +265,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
-    testWidgets('create counts beyond one page and shows confirmed zero', (tester) async {
+    testWidgets('create counts beyond one page and shows confirmed zero', (
+      tester,
+    ) async {
       final adapter = _CapturingAdapter();
       await open(tester, adapter);
       expect(adapter.lastRequest, isNull);
@@ -283,9 +287,15 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('edit previews and saves the same release rules', (tester) async {
+    testWidgets('edit previews and saves the same release rules', (
+      tester,
+    ) async {
       final adapter = _CapturingAdapter();
-      await open(tester, adapter, rules: '{"releaseStatus":"FINISHED","limit":510}');
+      await open(
+        tester,
+        adapter,
+        rules: '{"releaseStatus":"FINISHED","limit":510}',
+      );
       await _waitForPreview(tester);
       final sent = adapter.previews.single.data;
       expect(sent['releaseStatus'], 'FINISHED');
@@ -298,17 +308,24 @@ void main() {
       expect(jsonDecode(payload['smartQueryJson'] as String), sent);
     });
 
-    testWidgets('rejects invalid saved rules instead of previewing all', (tester) async {
+    testWidgets('rejects invalid saved rules instead of previewing all', (
+      tester,
+    ) async {
       final adapter = _CapturingAdapter();
       await open(tester, adapter, rules: '{bad');
       await _waitForPreview(tester);
-      expect(find.textContaining('Не удалось прочитать условия'), findsOneWidget);
+      expect(
+        find.textContaining('Не удалось прочитать условия'),
+        findsOneWidget,
+      );
       expect(adapter.lastRequest, isNull);
       final save = find.widgetWithText(ElevatedButton, 'Сохранить');
       expect(tester.widget<ElevatedButton>(save).onPressed, isNull);
     });
 
-    testWidgets('unavailable is distinct from zero and supports retry', (tester) async {
+    testWidgets('unavailable is distinct from zero and supports retry', (
+      tester,
+    ) async {
       final adapter = _CapturingAdapter()
         ..previewResponse = () async => ResponseBody.fromString('{}', 404);
       await open(tester, adapter, rules: '{}');
@@ -321,38 +338,46 @@ void main() {
       expect(find.text('Сейчас подходит: 1 тайтл'), findsOneWidget);
     });
 
-    testWidgets('debounces edits and discards late results after rules or profile change', (tester) async {
-      final first = Completer<ResponseBody>();
-      final second = Completer<ResponseBody>();
-      final adapter = _CapturingAdapter()..previewResponse = () => first.future;
-      await open(tester, adapter, rules: '{}');
-      await _waitForPreview(tester);
-      expect(adapter.previews, hasLength(1));
-      adapter.previewResponse = () => second.future;
-      final builder = tester.widget<SmartListBuilder>(find.byType(SmartListBuilder));
-      builder.onQueryChange(const SmartListQuery(minScore: 4));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      builder.onQueryChange(const SmartListQuery(minScore: 8));
-      await _waitForPreview(tester);
-      expect(adapter.previews, hasLength(2));
-      expect(adapter.previews.first.cancelToken!.isCancelled, isTrue);
-      expect(adapter.previews.last.data['minScore'], 8);
-      first.complete(_response(1));
-      await tester.pump();
-      expect(find.textContaining('Сейчас подходит'), findsNothing);
-      final scope = ProviderScope.containerOf(
-        tester.element(find.byType(CreateListModal)),
-        listen: false,
-      );
-      scope.read(serverSessionProvider.notifier).activate(
-        (profileId: 'other', url: 'http://localhost', token: null),
-      );
-      second.complete(_response(2));
-      await tester.pumpAndSettle();
-      expect(adapter.previews.last.cancelToken!.isCancelled, isTrue);
-      expect(find.textContaining('Сейчас подходит'), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
+    testWidgets(
+      'debounces edits and discards late results after rules or profile change',
+      (tester) async {
+        final first = Completer<ResponseBody>();
+        final second = Completer<ResponseBody>();
+        final adapter = _CapturingAdapter()
+          ..previewResponse = () => first.future;
+        await open(tester, adapter, rules: '{}');
+        await _waitForPreview(tester);
+        expect(adapter.previews, hasLength(1));
+        adapter.previewResponse = () => second.future;
+        final builder = tester.widget<SmartListBuilder>(
+          find.byType(SmartListBuilder),
+        );
+        builder.onQueryChange(const SmartListQuery(minScore: 4));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        builder.onQueryChange(const SmartListQuery(minScore: 8));
+        await _waitForPreview(tester);
+        expect(adapter.previews, hasLength(2));
+        expect(adapter.previews.first.cancelToken!.isCancelled, isTrue);
+        expect(adapter.previews.last.data['minScore'], 8);
+        first.complete(_response(1));
+        await tester.pump();
+        expect(find.textContaining('Сейчас подходит'), findsNothing);
+        final scope = ProviderScope.containerOf(
+          tester.element(find.byType(CreateListModal)),
+          listen: false,
+        );
+        scope.read(serverSessionProvider.notifier).activate((
+          profileId: 'other',
+          url: 'http://localhost',
+          token: null,
+        ));
+        second.complete(_response(2));
+        await tester.pumpAndSettle();
+        expect(adapter.previews.last.cancelToken!.isCancelled, isTrue);
+        expect(find.textContaining('Сейчас подходит'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

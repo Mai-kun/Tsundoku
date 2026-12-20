@@ -178,39 +178,44 @@ void main() {
 
     setUp(() async {
       changes = 0;
-      api = _BatchApi(Dio()..httpClientAdapter = StubAdapter((options) {
-        if (options.path == '/api/lists') {
-          return jsonBody([
-            for (final name in ['Manual', 'Smart'])
-              {
-                'id': name,
-                'name': name,
-                'itemsCount': 0,
-                'isSmart': name == 'Smart',
-                'updatedAt': '2026-01-01T00:00:00Z',
-              },
-          ]);
-        }
-        if (options.path == '/api/media') {
-          return jsonBody([
-            for (final name in ['Alpha', 'Beta', 'Group'])
-              {
-                'id': name,
-                'title': name,
-                'type': 'book',
-                'status': name == 'Beta' ? 0 : 1,
-                'createdAt': '2026-01-01T00:00:00Z',
-                if (name == 'Group') ...{'isGroup': true, 'memberCount': 3},
-              },
-          ]);
-        }
-        return jsonBody(<String, dynamic>{});
-      }));
+      api = _BatchApi(
+        Dio()
+          ..httpClientAdapter = StubAdapter((options) {
+            if (options.path == '/api/lists') {
+              return jsonBody([
+                for (final name in ['Manual', 'Smart'])
+                  {
+                    'id': name,
+                    'name': name,
+                    'itemsCount': 0,
+                    'isSmart': name == 'Smart',
+                    'updatedAt': '2026-01-01T00:00:00Z',
+                  },
+              ]);
+            }
+            if (options.path == '/api/media') {
+              return jsonBody([
+                for (final name in ['Alpha', 'Beta', 'Group'])
+                  {
+                    'id': name,
+                    'title': name,
+                    'type': 'book',
+                    'status': name == 'Beta' ? 0 : 1,
+                    'createdAt': '2026-01-01T00:00:00Z',
+                    if (name == 'Group') ...{'isGroup': true, 'memberCount': 3},
+                  },
+              ]);
+            }
+            return jsonBody(<String, dynamic>{});
+          }),
+      );
       container = ProviderContainer(
         overrides: [apiClientProvider.overrideWithValue(api)],
       );
       addTearDown(container.dispose);
-      await container.read(uiSettingsProvider.notifier).setDefaultGroupBy('all');
+      await container
+          .read(uiSettingsProvider.notifier)
+          .setDefaultGroupBy('all');
     });
 
     Future<void> press(WidgetTester tester, String key) async {
@@ -227,7 +232,9 @@ void main() {
       expect(openedId, isEmpty);
     }
 
-    testWidgets('keyboard activation toggles an individual checkbox', (tester) async {
+    testWidgets('keyboard activation toggles an individual checkbox', (
+      tester,
+    ) async {
       await pumpHome(tester, listsChanged: () => changes++);
       await press(tester, 'library-select');
       final tile = find.byKey(const ValueKey('Alpha')).last;
@@ -256,7 +263,9 @@ void main() {
       expect(api.writes, isEmpty);
     });
 
-    testWidgets('excludes groups and drops only IDs hidden by filters', (tester) async {
+    testWidgets('excludes groups and drops only IDs hidden by filters', (
+      tester,
+    ) async {
       await start(tester);
       await press(tester, 'Group');
       expect(find.text('Выбрано — 2'), findsOneWidget);
@@ -284,7 +293,9 @@ void main() {
       expect(find.byKey(const ValueKey('library-select')), findsOneWidget);
     });
 
-    testWidgets('reports partial results and retries only unconfirmed IDs', (tester) async {
+    testWidgets('reports partial results and retries only unconfirmed IDs', (
+      tester,
+    ) async {
       api.failOnce = 'Alpha';
       await start(tester);
       await press(tester, 'selection-add');
@@ -303,35 +314,43 @@ void main() {
     });
 
     for (final reset in [false, true]) {
-      testWidgets('stops after the current write on ${reset ? 'profile switch' : 'cancel'}', (tester) async {
-        api.hold = Completer<void>();
-        await start(tester);
-        await press(tester, 'selection-add');
-        await press(tester, 'selection-list-Manual');
-        if (reset) {
-          container.read(serverSessionProvider.notifier).activate((
-            profileId: 'other',
-            url: 'https://other.invalid',
-            token: null,
-          ));
-        } else {
-          await press(tester, 'selection-stop');
-        }
-        api.hold!.complete();
-        await tester.pumpAndSettle();
-        expect(api.writes, [('Manual', 'Alpha')]);
-        expect(find.text('Не отправлено — 1'), findsOneWidget);
-        await press(tester, 'selection-close');
-        expect(changes, reset ? 0 : 1);
-        if (!reset) {
-          expect(find.text('Выбрано — 1'), findsOneWidget);
-          await press(tester, 'selection-cancel');
-          expect(find.byKey(const ValueKey('library-select')), findsOneWidget);
-        }
-      });
+      testWidgets(
+        'stops after the current write on ${reset ? 'profile switch' : 'cancel'}',
+        (tester) async {
+          api.hold = Completer<void>();
+          await start(tester);
+          await press(tester, 'selection-add');
+          await press(tester, 'selection-list-Manual');
+          if (reset) {
+            container.read(serverSessionProvider.notifier).activate((
+              profileId: 'other',
+              url: 'https://other.invalid',
+              token: null,
+            ));
+          } else {
+            await press(tester, 'selection-stop');
+          }
+          api.hold!.complete();
+          await tester.pumpAndSettle();
+          expect(api.writes, [('Manual', 'Alpha')]);
+          expect(find.text('Не отправлено — 1'), findsOneWidget);
+          await press(tester, 'selection-close');
+          expect(changes, reset ? 0 : 1);
+          if (!reset) {
+            expect(find.text('Выбрано — 1'), findsOneWidget);
+            await press(tester, 'selection-cancel');
+            expect(
+              find.byKey(const ValueKey('library-select')),
+              findsOneWidget,
+            );
+          }
+        },
+      );
     }
 
-    testWidgets('narrow screen selection resets on category navigation', (tester) async {
+    testWidgets('narrow screen selection resets on category navigation', (
+      tester,
+    ) async {
       Future<void> show(String? category) => pumpHome(
         tester,
         size: const Size(390, 900),
@@ -374,7 +393,9 @@ void main() {
     expect(find.text('Завершённая игра'), findsOneWidget);
   });
 
-  testWidgets('franchise sections stay lazy through 40 → 41 → 40', (tester) async {
+  testWidgets('franchise sections stay lazy through 40 → 41 → 40', (
+    tester,
+  ) async {
     final dio = Dio()
       ..httpClientAdapter = StubAdapter(
         (options) => jsonBody(
@@ -410,7 +431,9 @@ void main() {
     for (final count in [40, 41, 40]) {
       await settings.setStatusFilter(count == 40 ? '1' : 'all');
       await tester.pumpAndSettle();
-      final sections = tester.widget<MediaGrid>(find.byType(MediaGrid)).sections!;
+      final sections = tester
+          .widget<MediaGrid>(find.byType(MediaGrid))
+          .sections!;
       expect(sections, hasLength(39));
       expect(sections.last.items, hasLength(count - 38));
       expect(sections.expand((s) => s.items), hasLength(count));
@@ -426,7 +449,9 @@ void main() {
     expect(find.text('Без франшизы'), findsOneWidget);
   });
 
-  testWidgets('novels stay visible without being counted as time fits', (tester) async {
+  testWidgets('novels stay visible without being counted as time fits', (
+    tester,
+  ) async {
     final dio = Dio()
       ..httpClientAdapter = StubAdapter(
         (options) => jsonBody(
@@ -454,19 +479,28 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('15 м'));
     await tester.pumpAndSettle();
-    final hint = tester.widget<MediaCard>(find.byType(MediaCard)).props.timeHint!;
+    final hint = tester
+        .widget<MediaCard>(find.byType(MediaCard))
+        .props
+        .timeHint!;
     expect(hint.canFinishNow, isFalse);
     expect(hint.label, 'Время на главу неизвестно');
     expect(find.text('Без оценки времени на главу — 1'), findsOneWidget);
     expect(find.textContaining('Подходит тайтлов'), findsNothing);
   });
 
-  testWidgets('empty results identify and clear category, status and query', (tester) async {
+  testWidgets('empty results identify and clear category, status and query', (
+    tester,
+  ) async {
     final settings = container.read(uiSettingsProvider.notifier);
     await settings.setStatusFilter('2');
     await settings.setDefaultGroupBy('type');
     var cleared = false;
-    await pumpHome(tester, category: 'book', clearCategory: () => cleared = true);
+    await pumpHome(
+      tester,
+      category: 'book',
+      clearCategory: () => cleared = true,
+    );
     final field = find.byType(TextField).first;
     await tester.enterText(field, 'Missing');
     await tester.pump(const Duration(milliseconds: 300));
@@ -484,7 +518,9 @@ void main() {
     expect(find.text('Читаемая книга'), findsOneWidget);
   });
 
-  testWidgets('a time budget has its own empty state and reset', (tester) async {
+  testWidgets('a time budget has its own empty state and reset', (
+    tester,
+  ) async {
     await pumpHome(tester, category: 'game');
     await tester.tap(find.byIcon(LucideIcons.clock3));
     await tester.pumpAndSettle();
@@ -725,7 +761,10 @@ void main() {
       await tester.tap(limit);
       await tester.pumpAndSettle();
       expectMode(category != null);
-      expect(container.read(uiSettingsProvider).homeClampRows, category != null);
+      expect(
+        container.read(uiSettingsProvider).homeClampRows,
+        category != null,
+      );
       await tester.tap(limit);
       await tester.pumpAndSettle();
       expectMode(category == null);

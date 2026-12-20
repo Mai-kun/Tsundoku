@@ -83,7 +83,9 @@ void main() {
     expect(applied?.categories, contains('game'));
   });
 
-  testWidgets('invalid numeric input differs from removing a rule', (tester) async {
+  testWidgets('invalid numeric input differs from removing a rule', (
+    tester,
+  ) async {
     bool? valid;
     SmartListQuery? applied;
     await tester.pumpWidget(

@@ -27,9 +27,8 @@ class TimeDistributionDonut extends ConsumerWidget {
     final theme =
         Theme.of(context).extension<TsundokuTheme>() ?? TsundokuTheme.obsidian;
 
-    String chapters(int count) => t.stats.chaptersFormattedValue(
-      count: formatStatsNumber(count, locale),
-    );
+    String chapters(int count) =>
+        t.stats.chaptersFormattedValue(count: formatStatsNumber(count, locale));
 
     // Older servers only expose the combined total used by the reading award.
     final bookChapters = stats.bookChaptersRead ?? 0;

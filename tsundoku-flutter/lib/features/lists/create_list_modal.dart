@@ -218,29 +218,31 @@ class _CreateListModalState extends ConsumerState<CreateListModal>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Expanded(child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            widget.list != null
-                                ? t.views.listEdit
-                                : t.views.listCreate,
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.list != null
+                                  ? t.views.listEdit
+                                  : t.views.listCreate,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            t.views.listModalHint,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF94A3B8),
+                            const SizedBox(height: 2),
+                            Text(
+                              t.views.listModalHint,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF94A3B8),
+                              ),
                             ),
-                          ),
-                        ],
-                      )),
+                          ],
+                        ),
+                      ),
                       IconButton(
                         padding: const EdgeInsets.all(4),
                         constraints: const BoxConstraints(),
@@ -521,46 +523,49 @@ class _CreateListModalState extends ConsumerState<CreateListModal>
                     crossAxisAlignment: WrapCrossAlignment.center,
                     spacing: 8,
                     children: [
-                  TextButton(
-                    onPressed: widget.onClose,
-                    child: Text(
-                      t.views.listModal.cancel,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: Color(0xFF94A3B8),
+                      TextButton(
+                        onPressed: widget.onClose,
+                        child: Text(
+                          t.views.listModal.cancel,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF94A3B8),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                  ElevatedButton(
-                    onPressed: _nameController.text.trim().isEmpty || _busy || _invalidRules
-                        ? null
-                        : _save,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: accentColor,
-                      foregroundColor: Colors.white,
-                      disabledBackgroundColor: accentColor.withValues(
-                        alpha: 0.4,
+                      ElevatedButton(
+                        onPressed:
+                            _nameController.text.trim().isEmpty ||
+                                _busy ||
+                                _invalidRules
+                            ? null
+                            : _save,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: accentColor,
+                          foregroundColor: Colors.white,
+                          disabledBackgroundColor: accentColor.withValues(
+                            alpha: 0.4,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        child: Text(
+                          _busy
+                              ? t.views.listModal.saving
+                              : widget.list != null
+                              ? t.views.listModal.save
+                              : t.views.listCreate,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    child: Text(
-                      _busy
-                          ? t.views.listModal.saving
-                          : widget.list != null
-                          ? t.views.listModal.save
-                          : t.views.listCreate,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
                     ],
                   ),
                 ],
@@ -602,14 +607,16 @@ class _CreateListModalState extends ConsumerState<CreateListModal>
               color: active ? activeColor : const Color(0xFF94A3B8),
             ),
             const SizedBox(width: 6),
-            Flexible(child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: active ? activeColor : const Color(0xFF94A3B8),
+            Flexible(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: active ? activeColor : const Color(0xFF94A3B8),
+                ),
               ),
-            )),
+            ),
           ],
         ),
       ),

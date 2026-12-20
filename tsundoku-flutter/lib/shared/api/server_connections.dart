@@ -635,7 +635,9 @@ class ServerConnectionsController extends Notifier<ServerConnectionsState> {
 
     // 2. When launched directly, check the active saved profile first.
     if (existingProfiles.isNotEmpty) {
-      final active = existingProfiles.where((p) => p.id == activeId).firstOrNull;
+      final active = existingProfiles
+          .where((p) => p.id == activeId)
+          .firstOrNull;
       if (active == null) {
         // Deleting the active profile leaves the next choice to the user,
         // including when the app is restarted before choosing a replacement.

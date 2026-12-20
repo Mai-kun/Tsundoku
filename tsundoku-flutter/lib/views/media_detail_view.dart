@@ -1747,10 +1747,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       setState(() {
         _related = [
           for (final r in _related)
-            if (_sameRelation(r, rel))
-              _withLocal(r, created)
-            else
-              r,
+            if (_sameRelation(r, rel)) _withLocal(r, created) else r,
         ];
         if (updatedMedia != null) {
           _media = updatedMedia;
@@ -2018,38 +2015,38 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     await _writeDetailSeries(target, steps);
   }
 
-  RelatedEntry _withLocal(RelatedEntry e, MediaItem? local) =>
-      RelatedEntry(
-        id: e.id,
-        title: e.title,
-        originalTitle: e.originalTitle,
-        romajiTitle: e.romajiTitle,
-        coverUrl: local?.coverUrl ?? e.coverUrl,
-        bannerUrl: e.bannerUrl,
-        type: e.type,
-        format: e.format,
-        year: e.year ?? _yearOf(e.releaseDate),
-        relationType: e.relationType ??
-            (e.rawRelationType == null
-                ? null
-                : formatRelationType(e.rawRelationType!, _t)),
-        rawRelationType: e.rawRelationType,
-        score: e.score,
-        ratings: e.ratings,
-        description: e.description,
-        trailerVideoId: e.trailerVideoId,
-        episodes: e.episodes,
-        chapters: e.chapters,
-        volumes: e.volumes,
-        studio: e.studio,
-        author: e.author,
-        duration: e.duration,
-        releaseDate: e.releaseDate,
-        endDate: e.endDate,
-        releaseStatus: e.releaseStatus,
-        externalSource: e.externalSource,
-        localItem: local,
-      );
+  RelatedEntry _withLocal(RelatedEntry e, MediaItem? local) => RelatedEntry(
+    id: e.id,
+    title: e.title,
+    originalTitle: e.originalTitle,
+    romajiTitle: e.romajiTitle,
+    coverUrl: local?.coverUrl ?? e.coverUrl,
+    bannerUrl: e.bannerUrl,
+    type: e.type,
+    format: e.format,
+    year: e.year ?? _yearOf(e.releaseDate),
+    relationType:
+        e.relationType ??
+        (e.rawRelationType == null
+            ? null
+            : formatRelationType(e.rawRelationType!, _t)),
+    rawRelationType: e.rawRelationType,
+    score: e.score,
+    ratings: e.ratings,
+    description: e.description,
+    trailerVideoId: e.trailerVideoId,
+    episodes: e.episodes,
+    chapters: e.chapters,
+    volumes: e.volumes,
+    studio: e.studio,
+    author: e.author,
+    duration: e.duration,
+    releaseDate: e.releaseDate,
+    endDate: e.endDate,
+    releaseStatus: e.releaseStatus,
+    externalSource: e.externalSource,
+    localItem: local,
+  );
 
   /// When the Related tab is empty and idle, try the saved provider, the item's provider, then the first provider for its media type.
   Future<void> _maybeAutoLoadRelated() async {
@@ -2573,7 +2570,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     final target = _media;
     if (target == null || _refreshBusy || _achievementsSyncing) return;
     final sequence = ++_jobSequence;
-    bool current() => isCurrentServerData &&
+    bool current() =>
+        isCurrentServerData &&
         widget.mediaId == target.id &&
         sequence == _jobSequence;
     setState(() {
@@ -2650,9 +2648,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     for (final job in jobs) {
       if (manual != null && job.jobId != manual.jobId) continue;
       if (isActiveJob(job) || _settledJobs[job.jobId] == job.status) continue;
-      if (manual == null && previous != null &&
-          previous.jobs.any((old) =>
-              old.jobId == job.jobId && old.status == job.status)) {
+      if (manual == null &&
+          previous != null &&
+          previous.jobs.any(
+            (old) => old.jobId == job.jobId && old.status == job.status,
+          )) {
         continue;
       }
       _settledJobs[job.jobId] = job.status;
@@ -2674,7 +2674,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
   Future<void> _settleJob(JobProgress? job, bool? fillMissing) async {
     final sequence = ++_jobSequence;
     final mediaId = widget.mediaId;
-    bool current() => isCurrentServerData &&
+    bool current() =>
+        isCurrentServerData &&
         widget.mediaId == mediaId &&
         sequence == _jobSequence;
     final manual = fillMissing != null;
@@ -2729,7 +2730,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
         }
         unawaited(_loadRelated(loaded, null));
         if (fillMissing != null) {
-          final ready = loaded.syncStatus == null ||
+          final ready =
+              loaded.syncStatus == null ||
               loaded.syncStatus == SyncStatus.ready;
           showToast(
             ref,
@@ -3215,7 +3217,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
   JobProgress? get _currentJob {
     final media = _media;
     if (media == null) return null;
-    final jobs = ref.read(jobsClientProvider).jobs
+    final jobs = ref
+        .read(jobsClientProvider)
+        .jobs
         .where((job) => job.mediaId == media.id);
     final manual = _manualRefresh;
     if (manual != null) {

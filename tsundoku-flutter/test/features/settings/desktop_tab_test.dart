@@ -205,46 +205,55 @@ void main() {
     },
   );
 
-  testWidgets('remote window settings explain exit without altering local preferences', (
-    tester,
-  ) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('tsundoku_on_close_action', OnCloseActionPref.tray.wire);
-    final storage = _MemoryConnectionsStorage(null);
-    final container = ProviderContainer.test(
-      overrides: [
-        serverConnectionsProvider.overrideWith(
-          () => ServerConnectionsController(storage: storage),
-        ),
-      ],
-    );
-    await container.read(serverConnectionsProvider.notifier).resolveStartup(
-      cliUrl: 'https://remote.invalid',
-    );
-    await tester.binding.setSurfaceSize(const Size(1440, 1400));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+  testWidgets(
+    'remote window settings explain exit without altering local preferences',
+    (tester) async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'tsundoku_on_close_action',
+        OnCloseActionPref.tray.wire,
+      );
+      final storage = _MemoryConnectionsStorage(null);
+      final container = ProviderContainer.test(
+        overrides: [
+          serverConnectionsProvider.overrideWith(
+            () => ServerConnectionsController(storage: storage),
+          ),
+        ],
+      );
+      await container
+          .read(serverConnectionsProvider.notifier)
+          .resolveStartup(cliUrl: 'https://remote.invalid');
+      await tester.binding.setSurfaceSize(const Size(1440, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp(
-          theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
-          home: const Scaffold(body: DesktopTab(section: DesktopTabSection.window)),
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+            home: const Scaffold(
+              body: DesktopTab(section: DesktopTabSection.window),
+            ),
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(
-      find.text('Закрывается только клиент. Сервер продолжает работать.'),
-      findsOneWidget,
-    );
-    expect(find.text('Спрашивать при закрытии (по умолчанию)'), findsNothing);
-    expect(find.text('Сворачивать в трей'), findsNothing);
-    expect(find.text('Полный выход'), findsNothing);
-    expect(find.text('Запомненные подтверждения'), findsOneWidget);
-    expect(prefs.getString('tsundoku_on_close_action'), OnCloseActionPref.tray.wire);
-  });
+      expect(
+        find.text('Закрывается только клиент. Сервер продолжает работать.'),
+        findsOneWidget,
+      );
+      expect(find.text('Спрашивать при закрытии (по умолчанию)'), findsNothing);
+      expect(find.text('Сворачивать в трей'), findsNothing);
+      expect(find.text('Полный выход'), findsNothing);
+      expect(find.text('Запомненные подтверждения'), findsOneWidget);
+      expect(
+        prefs.getString('tsundoku_on_close_action'),
+        OnCloseActionPref.tray.wire,
+      );
+    },
+  );
 
   testWidgets(
     'local close changes wait for one narrow patch and roll back on rejection',
@@ -410,8 +419,14 @@ void main() {
       await tester.tap(switchButton);
       await tester.pumpAndSettle();
       expect(storage.saves, savesOnStartup);
-      expect(container.read(serverConnectionsProvider).activeProfileId, 'local');
-      expect(container.read(toastStoreProvider).last.description, 'Missing permission');
+      expect(
+        container.read(serverConnectionsProvider).activeProfileId,
+        'local',
+      );
+      expect(
+        container.read(toastStoreProvider).last.description,
+        'Missing permission',
+      );
 
       denied = false;
       final gate = Completer<void>();
@@ -445,11 +460,16 @@ void main() {
       await tester.pump();
       final confirmation = container.read(confirmDialogProvider).current;
       expect(confirmation?.request.allowRemember, isFalse);
-      await container.read(confirmDialogProvider.notifier).settle(true, ConfirmRemember.none);
+      await container
+          .read(confirmDialogProvider.notifier)
+          .settle(true, ConfirmRemember.none);
       await tester.pumpAndSettle();
       expect(storage.data?.activeProfileId, isNull);
       expect(storage.data?.profiles.single.id, 'local');
-      expect(container.read(serverConnectionsProvider).needsServerSelection, isTrue);
+      expect(
+        container.read(serverConnectionsProvider).needsServerSelection,
+        isTrue,
+      );
       expect(pings, probesOnStartup + 2);
     },
   );

@@ -34,15 +34,18 @@ class _FakeTriageAdapter implements HttpClientAdapter {
           : '2000-01-01T00:00:00Z';
       return ResponseBody.fromString(
         jsonEncode(
-          List.generate(offset == 0 ? 500 : 1, (i) => {
-            'id': '$offset-$i',
-            'title': 'Title $offset-$i',
-            'type': 'game',
-            'status': 1,
-            'createdAt': date,
-            'updatedAt': date,
-            'lastActivityAt': date,
-          }),
+          List.generate(
+            offset == 0 ? 500 : 1,
+            (i) => {
+              'id': '$offset-$i',
+              'title': 'Title $offset-$i',
+              'type': 'game',
+              'status': 1,
+              'createdAt': date,
+              'updatedAt': date,
+              'lastActivityAt': date,
+            },
+          ),
         ),
         200,
         headers: {

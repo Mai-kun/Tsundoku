@@ -21,7 +21,8 @@ mixin CardPresentationActions<T extends ConsumerStatefulWidget>
 
   void showCardMenu([Offset? position]) {
     final box = context.findRenderObject()! as RenderBox;
-    final anchor = position ?? box.localToGlobal(box.size.bottomLeft(Offset.zero));
+    final anchor =
+        position ?? box.localToGlobal(box.size.bottomLeft(Offset.zero));
     openContextMenu(ref, anchor.dx, anchor.dy, buildCardMenuItems());
   }
 
@@ -32,8 +33,10 @@ mixin CardPresentationActions<T extends ConsumerStatefulWidget>
     final keyboard = HardwareKeyboard.instance;
     if (const SingleActivator(LogicalKeyboardKey.contextMenu)
             .accepts(event, keyboard) ||
-        const SingleActivator(LogicalKeyboardKey.f10, shift: true)
-            .accepts(event, keyboard)) {
+        const SingleActivator(
+          LogicalKeyboardKey.f10,
+          shift: true,
+        ).accepts(event, keyboard)) {
       showCardMenu();
       return KeyEventResult.handled;
     }

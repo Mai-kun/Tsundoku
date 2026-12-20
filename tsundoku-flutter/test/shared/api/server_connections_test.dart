@@ -342,8 +342,13 @@ void main() {
         expect(detached.needsServerSelection, isTrue);
         expect(storage.stored?.activeProfileId, isNull);
         expect(storage.stored?.profiles.single.id, 'srv1');
-        await container.read(serverConnectionsProvider.notifier).resolveStartup();
-        expect(container.read(serverConnectionsProvider).needsServerSelection, isTrue);
+        await container
+            .read(serverConnectionsProvider.notifier)
+            .resolveStartup();
+        expect(
+          container.read(serverConnectionsProvider).needsServerSelection,
+          isTrue,
+        );
         expect(container.read(apiBaseUrlProvider), kDefaultLocalServerUrl);
         expect(container.read(apiTokenProvider), isNull);
       });
@@ -416,7 +421,10 @@ void main() {
           expect(storage.stored?.activeProfileId, 'a');
           expect(container.read(serverSessionEpochProvider), epoch);
           expect(container.read(apiClientProvider), same(initialClient));
-          expect(container.read(mediaDetailCacheProvider).peek('same'), isNotNull);
+          expect(
+            container.read(mediaDetailCacheProvider).peek('same'),
+            isNotNull,
+          );
           pingStatus = ServerPingStatus.online;
           await connections.switchToProfile('b');
           expect(container.read(serverSessionEpochProvider), epoch + 1);
@@ -661,68 +669,73 @@ void main() {
   );
 
   group('TsundokuRoot & ServerConnectView widget flow', () {
-    testWidgets('narrow cards keep actions below the address and show denied access', (
-      tester,
-    ) async {
-      await tester.binding.setSurfaceSize(const Size(360, 1200));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      const profile = ServerProfile(
-        id: 'remote',
-        name: 'My remote library',
-        url: 'https://a-long-name.example.invalid/server',
-      );
-      final storage = _FakeConnectionsStorage(
-        stored: const ServerConnectionsData(
-          activeProfileId: 'remote',
-          profiles: [profile],
-        ),
-      );
-      final denied = ServerPingResult(
-        ServerPingStatus.forbidden,
-        '${t.profileFlow.sourcesDenied} Missing scope.',
-      );
-      final container = ProviderContainer.test(
-        overrides: [
-          serverConnectionsProvider.overrideWith(
-            () => ServerConnectionsController(
-              storage: storage,
-              pinger: (_, {apiToken}) async => denied,
-            ),
+    testWidgets(
+      'narrow cards keep actions below the address and show denied access',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(360, 1200));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        const profile = ServerProfile(
+          id: 'remote',
+          name: 'My remote library',
+          url: 'https://a-long-name.example.invalid/server',
+        );
+        final storage = _FakeConnectionsStorage(
+          stored: const ServerConnectionsData(
+            activeProfileId: 'remote',
+            profiles: [profile],
           ),
-        ],
-      );
-      await container.read(serverConnectionsProvider.notifier).resolveStartup();
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: MaterialApp(
-            home: Builder(
-              builder: (context) => MediaQuery(
-                data: MediaQuery.of(context).copyWith(
-                  textScaler: TextScaler.linear(1.5),
+        );
+        final denied = ServerPingResult(
+          ServerPingStatus.forbidden,
+          '${t.profileFlow.sourcesDenied} Missing scope.',
+        );
+        final container = ProviderContainer.test(
+          overrides: [
+            serverConnectionsProvider.overrideWith(
+              () => ServerConnectionsController(
+                storage: storage,
+                pinger: (_, {apiToken}) async => denied,
+              ),
+            ),
+          ],
+        );
+        await container
+            .read(serverConnectionsProvider.notifier)
+            .resolveStartup();
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              home: Builder(
+                builder: (context) => MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(textScaler: TextScaler.linear(1.5)),
+                  child: const ServerConnectView(),
                 ),
-                child: const ServerConnectView(),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      expect(find.text(t.profileFlow.forbidden), findsOneWidget);
-      expect(find.text(t.serverConnect.needsToken), findsNothing);
-      expect(find.text(denied.errorMessage!), findsNWidgets(2));
-      final address = tester.getRect(
-        find.byWidgetPredicate((w) => w is Text && w.data == profile.url),
-      );
-      expect(address.width, greaterThan(180));
-      final connect = find.text(t.serverConnect.connect);
-      expect(tester.getTopLeft(connect).dy, greaterThan(address.bottom));
-      await tester.tap(connect);
-      await tester.pumpAndSettle();
-      expect(container.read(serverConnectionsProvider).needsServerSelection, isTrue);
-      expect(find.text(denied.errorMessage!), findsNWidgets(2));
-    });
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text(t.profileFlow.forbidden), findsOneWidget);
+        expect(find.text(t.serverConnect.needsToken), findsNothing);
+        expect(find.text(denied.errorMessage!), findsNWidgets(2));
+        final address = tester.getRect(
+          find.byWidgetPredicate((w) => w is Text && w.data == profile.url),
+        );
+        expect(address.width, greaterThan(180));
+        final connect = find.text(t.serverConnect.connect);
+        expect(tester.getTopLeft(connect).dy, greaterThan(address.bottom));
+        await tester.tap(connect);
+        await tester.pumpAndSettle();
+        expect(
+          container.read(serverConnectionsProvider).needsServerSelection,
+          isTrue,
+        );
+        expect(find.text(denied.errorMessage!), findsNWidgets(2));
+      },
+    );
 
     testWidgets(
       'renders ServerConnectView inside the debug overlay when offline',
@@ -769,28 +782,34 @@ void main() {
   });
 
   group('defaultServerPinger', () {
-    test('distinguishes bad credentials from denial of the sources request', () async {
-      Future<ServerPingResult> probe(int code, String body) =>
-          defaultServerPinger(
-            'https://fixture.invalid',
-            apiToken: 'synthetic-token',
-            adapter: _RecordingAdapter(status: code, body: body),
+    test(
+      'distinguishes bad credentials from denial of the sources request',
+      () async {
+        Future<ServerPingResult> probe(int code, String body) =>
+            defaultServerPinger(
+              'https://fixture.invalid',
+              apiToken: 'synthetic-token',
+              adapter: _RecordingAdapter(status: code, body: body),
+            );
+        final unauthorized = await probe(401, '{}');
+        expect(unauthorized.isUnauthorized, isTrue);
+        expect(unauthorized.errorMessage, t.serverConnect.tokenRequired);
+        final denied = await probe(403, '{"detail":"Missing scope."}');
+        expect(denied.status, ServerPingStatus.forbidden);
+        expect(denied.isUnauthorized, isFalse);
+        expect(denied.isOnline, isFalse);
+        expect(
+          denied.errorMessage,
+          '${t.profileFlow.sourcesDenied} Missing scope.',
+        );
+        for (final body in ['invalid', '{"detail":"Bearer synthetic-token"}']) {
+          expect(
+            (await probe(403, body)).errorMessage,
+            t.profileFlow.sourcesDenied,
           );
-      final unauthorized = await probe(401, '{}');
-      expect(unauthorized.isUnauthorized, isTrue);
-      expect(unauthorized.errorMessage, t.serverConnect.tokenRequired);
-      final denied = await probe(403, '{"detail":"Missing scope."}');
-      expect(denied.status, ServerPingStatus.forbidden);
-      expect(denied.isUnauthorized, isFalse);
-      expect(denied.isOnline, isFalse);
-      expect(
-        denied.errorMessage,
-        '${t.profileFlow.sourcesDenied} Missing scope.',
-      );
-      for (final body in ['invalid', '{"detail":"Bearer synthetic-token"}']) {
-        expect((await probe(403, body)).errorMessage, t.profileFlow.sourcesDenied);
-      }
-    });
+        }
+      },
+    );
 
     test('remote HTTP does not transmit a saved token', () async {
       final adapter = _RecordingAdapter();

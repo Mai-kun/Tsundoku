@@ -151,7 +151,8 @@ class RelatedLibrary {
     if (match != null) return match;
 
     final titles = {rel.title, ?rel.originalTitle, ?rel.romajiTitle};
-    final movie = rel.type.toLowerCase() == 'movie' ||
+    final movie =
+        rel.type.toLowerCase() == 'movie' ||
         rel.format?.toUpperCase() == 'MOVIE' ||
         titles.any(hasMovieMarker);
     for (final key in _keys(titles, movie)) {
@@ -159,7 +160,8 @@ class RelatedLibrary {
         if (!_compatible(rel, item) || !sameYear(item)) continue;
         if (source.isNotEmpty &&
             id.isNotEmpty &&
-            _sources(item).any((pair) => pair.$1 == source && pair.$2.isNotEmpty)) {
+            _sources(item)
+                .any((pair) => pair.$1 == source && pair.$2.isNotEmpty)) {
           // A different id from the same provider rules out a title match.
           continue;
         }

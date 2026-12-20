@@ -149,7 +149,10 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
         profile.id,
         stillSelecting: () => mounted,
       );
-      if (!mounted || ping == null || ping.isOnline || !ctrl.isCurrentEpoch(epoch)) {
+      if (!mounted ||
+          ping == null ||
+          ping.isOnline ||
+          !ctrl.isCurrentEpoch(epoch)) {
         return;
       }
       setState(() {
@@ -172,7 +175,9 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
     if (_isSubmitting || _isDiscovering) return;
     setState(() => _isSubmitting = true);
     try {
-      await ref.read(serverConnectionsProvider.notifier).deleteProfile(profile.id);
+      await ref
+          .read(serverConnectionsProvider.notifier)
+          .deleteProfile(profile.id);
       if (mounted && _editingProfileId == profile.id) _cancelEdit();
     } catch (_) {
       if (mounted) {
@@ -313,13 +318,13 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                         children: [
                           ServerProfileActions(
                             details: Text(
-                                  labels.savedServers,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: th.textPrimary,
-                                  ),
-                                ),
+                              labels.savedServers,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: th.textPrimary,
+                              ),
+                            ),
                             actions: [
                               TextButton.icon(
                                 onPressed: _refreshStatuses,
@@ -623,74 +628,81 @@ class _ProfileCard extends ConsumerWidget {
       ),
       child: ServerProfileActions(
         details: Row(
-        children: [
-          Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      profile.name,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: th.textPrimary,
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: dotColor.withAlpha(28),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        statusText,
+          children: [
+            Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: dotColor,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        profile.name,
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: dotColor,
+                          color: th.textPrimary,
                         ),
                       ),
-                    ),
-                    if (profile.apiToken != null &&
-                        profile.apiToken!.isNotEmpty)
-                      Icon(LucideIcons.keyRound, size: 12, color: th.textMuted),
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  profile.url,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: th.textMuted,
-                    fontFamily: 'monospace',
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: dotColor.withAlpha(28),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          statusText,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: dotColor,
+                          ),
+                        ),
+                      ),
+                      if (profile.apiToken != null &&
+                          profile.apiToken!.isNotEmpty)
+                        Icon(
+                          LucideIcons.keyRound,
+                          size: 12,
+                          color: th.textMuted,
+                        ),
+                    ],
                   ),
-                ),
-                if (pingResult?.status == ServerPingStatus.forbidden)
+                  const SizedBox(height: 3),
                   Text(
-                    pingResult?.errorMessage ??
-                        strings.profileFlow.sourcesDenied,
-                    style: TextStyle(fontSize: 12, color: th.warningText),
+                    profile.url,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: th.textMuted,
+                      fontFamily: 'monospace',
+                    ),
                   ),
-              ],
+                  if (pingResult?.status == ServerPingStatus.forbidden)
+                    Text(
+                      pingResult?.errorMessage ??
+                          strings.profileFlow.sourcesDenied,
+                      style: TextStyle(fontSize: 12, color: th.warningText),
+                    ),
+                ],
+              ),
             ),
-          ),
-        ],
-      ),
-      actions: [
+          ],
+        ),
+        actions: [
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: th.accent,

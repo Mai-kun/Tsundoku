@@ -76,15 +76,24 @@ void main() {
       earlyDropCount: 0,
       midDropCount: 0,
       lateDropCount: 0,
-      topReasons: [DropReasonStat(reason: 'boredom', count: 2, percentage: 100)],
+      topReasons: [
+        DropReasonStat(reason: 'boredom', count: 2, percentage: 100),
+      ],
     );
-    await pumpDropAnalyticsCard(tester, analytics: analytics, locale: Locale.en);
+    await pumpDropAnalyticsCard(
+      tester,
+      analytics: analytics,
+      locale: Locale.en,
+    );
 
     expect(find.text('Titles without a progress estimate — 2'), findsOneWidget);
     expect(find.text('avg 0%'), findsNothing);
     expect(find.text('POINT OF NO RETURN'), findsNothing);
     expect(find.text('(100%)'), findsOneWidget);
-    expect(find.text(translationsFor(Locale.en).stats.dropInsightEven), findsNothing);
+    expect(
+      find.text(translationsFor(Locale.en).stats.dropInsightEven),
+      findsNothing,
+    );
   });
 
   testWidgets('пустой стейт: totalDropped == 0', (tester) async {

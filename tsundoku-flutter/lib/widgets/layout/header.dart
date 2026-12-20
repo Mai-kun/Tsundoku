@@ -51,7 +51,11 @@ class Header extends ConsumerWidget {
     final vpWidth = MediaQuery.sizeOf(context).width;
     final padH = vpWidth >= 1024
         ? 32.0
-        : (vpWidth >= 640 ? 24.0 : vpWidth < 400 ? 8.0 : 16.0);
+        : (vpWidth >= 640
+              ? 24.0
+              : vpWidth < 400
+              ? 8.0
+              : 16.0);
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: padH),
@@ -66,80 +70,82 @@ class Header extends ConsumerWidget {
               .toDouble();
           final centered = !scaled && searchWidth >= 224;
           final trailing = Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 180),
-                      switchInCurve: Curves.easeOutCubic,
-                      switchOutCurve: Curves.easeInCubic,
-                      // Leave transition keys to AnimatedSwitcher so each fade is unique.
-                      transitionBuilder: _activityFade,
-                      child: isUpdating
-                          ? Tooltip(
-                              key: const ValueKey('updating'),
-                              message: t.header.updatingData,
-                              child: SizedBox(
-                                width: compact ? 22 : 36,
-                                height: 36,
-                                child: Center(
-                                  child: SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: th.accentSoft,
-                                    ),
-                                  ),
-                                ),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                // Leave transition keys to AnimatedSwitcher so each fade is unique.
+                transitionBuilder: _activityFade,
+                child: isUpdating
+                    ? Tooltip(
+                        key: const ValueKey('updating'),
+                        message: t.header.updatingData,
+                        child: SizedBox(
+                          width: compact ? 22 : 36,
+                          height: 36,
+                          child: Center(
+                            child: SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: th.accentSoft,
                               ),
-                            )
-                          : const SizedBox.shrink(key: ValueKey('idle')),
-                    ),
-                    SizedBox(width: compact ? 4 : 10),
-                    TsundokuPopoverMenu<Locale>(
-                      id: 'language-select',
-                      options: localeOptions,
-                      selected: locale,
-                      onSelect: (next) {
-                        unawaited(
-                          ref.read(i18nProvider.notifier).setLocale(next),
-                        );
-                      },
-                      label: t.header.language,
-                      placement: PopoverPlacement.bottomEnd,
-                      trigger: (context, ctx) => compact
-                          ? Tooltip(
-                              message: t.header.language,
-                              child: SizedBox.square(
-                                dimension: 36,
-                                child: Icon(LucideIcons.languages, size: 15, color: th.textPrimary),
-                              ),
-                            )
-                          : _LanguageTrigger(
-                              code: locale.wire.toUpperCase(),
-                              isOpen: ctx.isOpen,
-                              th: th,
                             ),
-                    ),
-                    if (onExitClick != null) ...[
-                      SizedBox(width: compact ? 4 : 10),
-                      Tooltip(
-                        message: t.header.exit,
-                        child: TsundokuButton(
-                          variant: ButtonVariant.secondary,
-                          size: ButtonSize.icon,
-                          iconOnly: true,
-                          onPressed: onExitClick,
-                          child: Icon(
-                            LucideIcons.power,
-                            size: 16,
-                            color: th.textMuted,
                           ),
                         ),
+                      )
+                    : const SizedBox.shrink(key: ValueKey('idle')),
+              ),
+              SizedBox(width: compact ? 4 : 10),
+              TsundokuPopoverMenu<Locale>(
+                id: 'language-select',
+                options: localeOptions,
+                selected: locale,
+                onSelect: (next) {
+                  unawaited(ref.read(i18nProvider.notifier).setLocale(next));
+                },
+                label: t.header.language,
+                placement: PopoverPlacement.bottomEnd,
+                trigger: (context, ctx) => compact
+                    ? Tooltip(
+                        message: t.header.language,
+                        child: SizedBox.square(
+                          dimension: 36,
+                          child: Icon(
+                            LucideIcons.languages,
+                            size: 15,
+                            color: th.textPrimary,
+                          ),
+                        ),
+                      )
+                    : _LanguageTrigger(
+                        code: locale.wire.toUpperCase(),
+                        isOpen: ctx.isOpen,
+                        th: th,
                       ),
-                    ],
-                  ],
-                );
+              ),
+              if (onExitClick != null) ...[
+                SizedBox(width: compact ? 4 : 10),
+                Tooltip(
+                  message: t.header.exit,
+                  child: TsundokuButton(
+                    variant: ButtonVariant.secondary,
+                    size: ButtonSize.icon,
+                    iconOnly: true,
+                    onPressed: onExitClick,
+                    child: Icon(
+                      LucideIcons.power,
+                      size: 16,
+                      color: th.textMuted,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          );
           return Row(
             children: [
               Expanded(
@@ -169,7 +175,12 @@ class Header extends ConsumerWidget {
                 compact: compact,
               ),
               if (centered)
-                Expanded(child: Align(alignment: Alignment.centerRight, child: trailing))
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: trailing,
+                  ),
+                )
               else
                 trailing,
             ],
@@ -233,15 +244,15 @@ class _CenteredSearch extends ConsumerWidget {
                       color: Color(0xFFFBBF24), // text-amber-400
                     ),
                     if (!compact) ...[
-                    const SizedBox(width: 6), // gap-1.5
-                    Text(
-                      t.header.offlineBadgeText,
-                      style: const TextStyle(
-                        fontSize: 11, // text-[11px]
-                        fontWeight: FontWeight.w600, // font-semibold
-                        color: Color(0xFFFBBF24), // text-amber-400
+                      const SizedBox(width: 6), // gap-1.5
+                      Text(
+                        t.header.offlineBadgeText,
+                        style: const TextStyle(
+                          fontSize: 11, // text-[11px]
+                          fontWeight: FontWeight.w600, // font-semibold
+                          color: Color(0xFFFBBF24), // text-amber-400
+                        ),
                       ),
-                    ),
                     ],
                   ],
                 ),

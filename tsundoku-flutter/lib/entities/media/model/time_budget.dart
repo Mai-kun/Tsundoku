@@ -43,8 +43,13 @@ class TimeFitResult {
       other.sessionLabel == sessionLabel;
 
   @override
-  int get hashCode =>
-      Object.hash(fits, unknownPace, canFinishNow, remainingMinutes, sessionLabel);
+  int get hashCode => Object.hash(
+    fits,
+    unknownPace,
+    canFinishNow,
+    remainingMinutes,
+    sessionLabel,
+  );
 
   @override
   String toString() =>

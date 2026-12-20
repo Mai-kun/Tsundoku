@@ -157,7 +157,9 @@ class _CapturingAdapter implements HttpClientAdapter {
         throw importError!(options);
       }
       final provider = options.data is FormData
-          ? Map<String, String>.fromEntries((options.data as FormData).fields)['provider']!
+          ? Map<String, String>.fromEntries(
+              (options.data as FormData).fields,
+            )['provider']!
           : (options.data is Map)
           ? (options.data['provider']?.toString() ?? 'anilist')
           : 'anilist';
@@ -441,7 +443,12 @@ void main() {
     expect(find.text('Свой файл'), findsOneWidget);
     await tester.tap(find.text('Свой файл'));
     await tester.pumpAndSettle();
-    for (final name in ['MyAnimeList', 'Shikimori', 'Letterboxd', 'Goodreads']) {
+    for (final name in [
+      'MyAnimeList',
+      'Shikimori',
+      'Letterboxd',
+      'Goodreads',
+    ]) {
       expect(find.text(name), findsOneWidget);
     }
   });
@@ -460,7 +467,9 @@ void main() {
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
       expect(find.text('Поддерживаемые форматы: $extensions'), findsOneWidget);
-      final zone = tester.widget<PlatformDropZone>(find.byType(PlatformDropZone));
+      final zone = tester.widget<PlatformDropZone>(
+        find.byType(PlatformDropZone),
+      );
       zone.onFilesDropped([(name: file, bytes: Uint8List(20), path: null)]);
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Начать импорт'));
@@ -510,7 +519,9 @@ void main() {
     );
   });
 
-  testWidgets('Steam file picker and drop zone accept only JSON', (tester) async {
+  testWidgets('Steam file picker and drop zone accept only JSON', (
+    tester,
+  ) async {
     final previous = platformService;
     addTearDown(() => platformService = previous);
     final picker = _ImportPicker()..next = 'games.csv';
@@ -529,7 +540,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(picker.extensions, ['json']);
     expect(find.text('games.csv'), findsNothing);
-    expect(find.textContaining('Формат файла не поддерживается'), findsOneWidget);
+    expect(
+      find.textContaining('Формат файла не поддерживается'),
+      findsOneWidget,
+    );
     picker.next = 'games.JSON';
     await tester.tap(pick);
     await tester.pumpAndSettle();
@@ -539,7 +553,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('games.JSON'), findsNothing);
     expect(find.text('new.csv'), findsNothing);
-    expect(find.textContaining('Формат файла не поддерживается'), findsOneWidget);
+    expect(
+      find.textContaining('Формат файла не поддерживается'),
+      findsOneWidget,
+    );
     expect(adapter.lastPreviewRequest, isNull);
     await tester.tap(find.text('Свой файл'));
     await tester.pumpAndSettle();

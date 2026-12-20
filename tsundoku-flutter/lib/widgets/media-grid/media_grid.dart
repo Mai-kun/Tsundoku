@@ -195,7 +195,9 @@ class MediaGrid extends ConsumerWidget {
               alignment: Alignment.center,
               child: Text(
                 t.common.loading,
-                style: TextStyle(color: TsundokuTheme.of(context).textSecondary),
+                style: TextStyle(
+                  color: TsundokuTheme.of(context).textSecondary,
+                ),
               ),
             ),
           ),

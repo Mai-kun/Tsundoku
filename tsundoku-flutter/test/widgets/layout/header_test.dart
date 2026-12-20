@@ -47,9 +47,8 @@ void main() {
         container: container,
         child: MaterialApp(
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler: TextScaler.linear(textScale),
-            ),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
             child: child!,
           ),
           home: Scaffold(
@@ -117,9 +116,14 @@ void main() {
     tester,
   ) async {
     const title = 'A very long library section name';
-    container.read(offlineModeProvider.notifier).refresh(
-      OfflineModeResponse.fromJson({'offlineMode': true, 'hasDatabases': false}),
-    );
+    container
+        .read(offlineModeProvider.notifier)
+        .refresh(
+          OfflineModeResponse.fromJson({
+            'offlineMode': true,
+            'hasDatabases': false,
+          }),
+        );
     final activity = container.read(networkActivityProvider.notifier);
     activity.begin();
     await pumpHeader(

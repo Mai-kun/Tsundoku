@@ -138,7 +138,9 @@ void main() {
     await tester.pump(Duration.zero);
   }
 
-  testWidgets('only a successful empty library offers search and import', (tester) async {
+  testWidgets('only a successful empty library offers search and import', (
+    tester,
+  ) async {
     final actions = <String>[];
     await home(
       tester,

@@ -330,8 +330,8 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
   void _syncFromPreview() {
     final preview = widget.preview;
     final report = preview?.fileReport;
-    _showFileReport = report != null &&
-        (report.rejectedCount > 0 || preview!.items.isEmpty);
+    _showFileReport =
+        report != null && (report.rejectedCount > 0 || preview!.items.isEmpty);
     _searchQuery = '';
     _searchController.clear();
     _selectedSite = null;

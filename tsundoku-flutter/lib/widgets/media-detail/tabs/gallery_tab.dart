@@ -539,9 +539,12 @@ class _GalleryCardState extends State<_GalleryCard> {
                     onPressed: widget.deletingId == entry.id
                         ? null
                         : () {
-                            final box = context.findRenderObject()! as RenderBox;
+                            final box =
+                                context.findRenderObject()! as RenderBox;
                             widget.onSecondaryTap(
-                              box.localToGlobal(box.size.bottomLeft(Offset.zero)),
+                              box.localToGlobal(
+                                box.size.bottomLeft(Offset.zero),
+                              ),
                             );
                           },
                   ),
@@ -549,17 +552,17 @@ class _GalleryCardState extends State<_GalleryCard> {
               ),
               if (_cardHovered || widget.deletingId == entry.id)
                 Positioned(
-                top: 8,
-                left: 8,
-                child: _DeleteOverlayButton(
-                  entryId: entry.id,
-                  deletingId: widget.deletingId,
-                  deleteConfirmLabel: widget.deleteConfirmLabel,
-                  cardHovered: _cardHovered,
-                  th: widget.th,
-                  onTap: widget.onDelete,
+                  top: 8,
+                  left: 8,
+                  child: _DeleteOverlayButton(
+                    entryId: entry.id,
+                    deletingId: widget.deletingId,
+                    deleteConfirmLabel: widget.deleteConfirmLabel,
+                    cardHovered: _cardHovered,
+                    th: widget.th,
+                    onTap: widget.onDelete,
+                  ),
                 ),
-              ),
             ],
           ),
         ),

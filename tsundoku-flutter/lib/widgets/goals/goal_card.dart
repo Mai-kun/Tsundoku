@@ -93,7 +93,9 @@ class _GoalCardState extends ConsumerState<GoalCard> {
                       Expanded(
                         child: Padding(
                           padding: EdgeInsets.only(
-                            right: showActions && widget.onEdit != null ? 80 : 32,
+                            right: showActions && widget.onEdit != null
+                                ? 80
+                                : 32,
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,

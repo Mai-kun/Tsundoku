@@ -96,7 +96,9 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
 
   Future<void> _selectCloseAction(OnCloseActionPref pref) async {
     final previous = ref.read(uiSettingsProvider).onCloseAction;
-    if (_saving || pref == previous || !ref.read(serverConnectionsProvider).isLocalServer) {
+    if (_saving ||
+        pref == previous ||
+        !ref.read(serverConnectionsProvider).isLocalServer) {
       return;
     }
     setState(() => _saving = true);
@@ -146,16 +148,18 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
     try {
       if (delete) {
         if (current.activeProfileId == profile.id) {
-          final confirmed = await ref.read(confirmDialogProvider.notifier).request(
-            ConfirmRequest(
-              key: 'delete-active-connection',
-              title: t.profileFlow.removeActive(name: profile.name),
-              description: t.profileFlow.chooseNext,
-              confirmLabel: t.serverConnect.delete,
-              danger: true,
-              allowRemember: false,
-            ),
-          );
+          final confirmed = await ref
+              .read(confirmDialogProvider.notifier)
+              .request(
+                ConfirmRequest(
+                  key: 'delete-active-connection',
+                  title: t.profileFlow.removeActive(name: profile.name),
+                  description: t.profileFlow.chooseNext,
+                  confirmLabel: t.serverConnect.delete,
+                  danger: true,
+                  allowRemember: false,
+                ),
+              );
           if (!confirmed || !mounted || !connections.isCurrentEpoch(epoch)) {
             return;
           }
@@ -590,27 +594,27 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                 // 1. Servers & Connections Section
                 ServerProfileActions(
                   details: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            t.serverConnect.serversAndConnections,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: theme.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            t.serverConnect.serversAndConnectionsDescription,
-                            style: TextStyle(
-                              fontSize: 12,
-                              height: 1.4,
-                              color: theme.textMuted,
-                            ),
-                          ),
-                        ],
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t.serverConnect.serversAndConnections,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: theme.textPrimary,
+                        ),
                       ),
+                      const SizedBox(height: 4),
+                      Text(
+                        t.serverConnect.serversAndConnectionsDescription,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.4,
+                          color: theme.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
                   actions: [
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
@@ -733,37 +737,37 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                   ),
                 ),
                 if (localServer) ...[
-                const SizedBox(height: 14),
+                  const SizedBox(height: 14),
 
-                _buildRadioOption(
-                  title: t.settingsModal.closeBehavior.ask,
-                  description: t.settingsModal.closeBehavior.askDescription,
-                  isSelected: onCloseAction == OnCloseActionPref.ask,
-                  onTap: _saving
-                      ? null
-                      : () => _selectCloseAction(OnCloseActionPref.ask),
-                  theme: theme,
-                ),
-                const SizedBox(height: 10),
-                _buildRadioOption(
-                  title: t.settingsModal.closeBehavior.tray,
-                  description: t.settingsModal.closeBehavior.trayDescription,
-                  isSelected: onCloseAction == OnCloseActionPref.tray,
-                  onTap: _saving
-                      ? null
-                      : () => _selectCloseAction(OnCloseActionPref.tray),
-                  theme: theme,
-                ),
-                const SizedBox(height: 10),
-                _buildRadioOption(
-                  title: t.settingsModal.closeBehavior.exit,
-                  description: t.settingsModal.closeBehavior.exitDescription,
-                  isSelected: onCloseAction == OnCloseActionPref.exit,
-                  onTap: _saving
-                      ? null
-                      : () => _selectCloseAction(OnCloseActionPref.exit),
-                  theme: theme,
-                ),
+                  _buildRadioOption(
+                    title: t.settingsModal.closeBehavior.ask,
+                    description: t.settingsModal.closeBehavior.askDescription,
+                    isSelected: onCloseAction == OnCloseActionPref.ask,
+                    onTap: _saving
+                        ? null
+                        : () => _selectCloseAction(OnCloseActionPref.ask),
+                    theme: theme,
+                  ),
+                  const SizedBox(height: 10),
+                  _buildRadioOption(
+                    title: t.settingsModal.closeBehavior.tray,
+                    description: t.settingsModal.closeBehavior.trayDescription,
+                    isSelected: onCloseAction == OnCloseActionPref.tray,
+                    onTap: _saving
+                        ? null
+                        : () => _selectCloseAction(OnCloseActionPref.tray),
+                    theme: theme,
+                  ),
+                  const SizedBox(height: 10),
+                  _buildRadioOption(
+                    title: t.settingsModal.closeBehavior.exit,
+                    description: t.settingsModal.closeBehavior.exitDescription,
+                    isSelected: onCloseAction == OnCloseActionPref.exit,
+                    onTap: _saving
+                        ? null
+                        : () => _selectCloseAction(OnCloseActionPref.exit),
+                    theme: theme,
+                  ),
                 ],
                 const SizedBox(height: 24),
 
@@ -1027,58 +1031,58 @@ class _ServerProfileRow extends ConsumerWidget {
       ),
       child: ServerProfileActions(
         details: Row(
-        children: [
-          if (pending)
-            _pendingIndicator
-          else
-            Icon(
-              LucideIcons.server,
-              size: 16,
-              color: isActive ? theme.accent : theme.textMuted,
-            ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      profile.name,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: theme.textPrimary,
+          children: [
+            if (pending)
+              _pendingIndicator
+            else
+              Icon(
+                LucideIcons.server,
+                size: 16,
+                color: isActive ? theme.accent : theme.textMuted,
+              ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        profile.name,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: theme.textPrimary,
+                        ),
                       ),
-                    ),
-                    if (isActive) _ActiveBadge(theme: theme),
-                    if (profile.apiToken != null &&
-                        profile.apiToken!.isNotEmpty)
-                      Icon(
-                        LucideIcons.keyRound,
-                        size: 12,
-                        color: theme.textMuted,
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  profile.url,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: theme.textMuted,
-                    fontFamily: 'monospace',
+                      if (isActive) _ActiveBadge(theme: theme),
+                      if (profile.apiToken != null &&
+                          profile.apiToken!.isNotEmpty)
+                        Icon(
+                          LucideIcons.keyRound,
+                          size: 12,
+                          color: theme.textMuted,
+                        ),
+                    ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 3),
+                  Text(
+                    profile.url,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.textMuted,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
-      ),
-      actions: [
+          ],
+        ),
+        actions: [
           if (!isActive)
             OutlinedButton(
               style: OutlinedButton.styleFrom(

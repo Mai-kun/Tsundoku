@@ -84,10 +84,13 @@ class WebPlatformService implements PlatformService {
       input.accept = allowedExtensions.map((ext) => '.$ext').join(',');
     }
     input.style.display = 'none';
-    input.addEventListener('cancel', ((web.Event event) {
-      if (!completer.isCompleted) completer.complete(null);
-      input.remove();
-    }).toJS);
+    input.addEventListener(
+      'cancel',
+      ((web.Event event) {
+        if (!completer.isCompleted) completer.complete(null);
+        input.remove();
+      }).toJS,
+    );
     input.onChange.listen((_) async {
       final file = input.files?.item(0);
       if (file == null) {

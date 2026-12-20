@@ -2254,9 +2254,7 @@ class SearchModalState extends ConsumerState<SearchModal>
             TextButton(
               key: const ValueKey('search-retry-failed'),
               onPressed: _searching ? null : _retryFailedCategories,
-              child: Text(
-                _searching ? t.searchFlow.wait : t.searchFlow.retry,
-              ),
+              child: Text(_searching ? t.searchFlow.wait : t.searchFlow.retry),
             ),
           ],
         ),

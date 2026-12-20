@@ -435,7 +435,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Как у источника'));
       await tester.pumpAndSettle();
-      expect(tester.widget<MediaPoster>(find.byType(MediaPoster)).blurred, expected);
+      expect(
+        tester.widget<MediaPoster>(find.byType(MediaPoster)).blurred,
+        expected,
+      );
       final request = adapter.seen.lastWhere((r) => r.method == 'PATCH');
       expect(request.path, '/api/media/m1/cover-blur');
       expect(request.data, {'isCoverBlurred': null});
@@ -452,7 +455,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Как у источника'));
     await tester.pumpAndSettle();
-    expect(tester.widget<MediaPoster>(find.byType(MediaPoster)).blurred, isTrue);
+    expect(
+      tester.widget<MediaPoster>(find.byType(MediaPoster)).blurred,
+      isTrue,
+    );
     expect(container.read(toastStoreProvider).single.type, ToastType.error);
   });
 
@@ -478,7 +484,10 @@ void main() {
                 child: SizedBox(
                   width: 250,
                   child: FranchiseGroupCard(
-                    props: MediaCardProps(item: group, onOpen: (_) => openCount++),
+                    props: MediaCardProps(
+                      item: group,
+                      onOpen: (_) => openCount++,
+                    ),
                   ),
                 ),
               ),
@@ -587,7 +596,10 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.f10);
     expect(container.read(contextMenuStoreProvider).isOpen, isFalse);
 
-    for (final key in [LogicalKeyboardKey.f10, LogicalKeyboardKey.contextMenu]) {
+    for (final key in [
+      LogicalKeyboardKey.f10,
+      LogicalKeyboardKey.contextMenu,
+    ]) {
       final shift = key == LogicalKeyboardKey.f10;
       if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
       await tester.sendKeyEvent(key);
@@ -597,7 +609,10 @@ void main() {
       final menu = container.read(contextMenuStoreProvider);
       expect(menu.isOpen, isTrue);
       expect(menu.items.map((item) => item.id), contains('copy-title'));
-      expect(Offset(menu.x, menu.y), tester.getBottomLeft(find.byType(BaseCard)));
+      expect(
+        Offset(menu.x, menu.y),
+        tester.getBottomLeft(find.byType(BaseCard)),
+      );
       expect(card.hasFocus, isFalse);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();

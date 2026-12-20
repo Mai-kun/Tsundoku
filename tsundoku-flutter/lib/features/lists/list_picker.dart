@@ -207,7 +207,9 @@ class _SelectionPickerState extends ConsumerState<_SelectionPicker> {
                           (target == null ? _error != null : count < total))
                         FilledButton(
                           key: const ValueKey('selection-retry'),
-                          onPressed: target == null ? _load : () => _add(target),
+                          onPressed: target == null
+                              ? _load
+                              : () => _add(target),
                           child: Text(t.common.retry),
                         ),
                     ],

@@ -47,10 +47,7 @@ class StorageCheckNotice extends ConsumerWidget {
                     liveRegion: true,
                     child: Text(t.shellFlow.storageCheckFailed),
                   ),
-                  TextButton(
-                    onPressed: onDismiss,
-                    child: Text(t.common.close),
-                  ),
+                  TextButton(onPressed: onDismiss, child: Text(t.common.close)),
                   TextButton(
                     key: const ValueKey('retry-storage-check'),
                     onPressed: onRetry,

@@ -265,32 +265,38 @@ void main() {
     expect(s.appIcon, 'alt');
   });
 
-  test('grouping and Home row limit survive sync and offline restart', () async {
-    final config = serverConfig()
-      ..['libraryView'] = {'defaultGroupBy': 'franchise', 'homeClampRows': false};
-    final h = buildHarness(serverResponse: config);
-    addTearDown(h.container.dispose);
-    await h.ctrl.loadPersisted();
-    expect(h.container.read(uiSettingsProvider).defaultGroupBy, 'franchise');
-    expect(h.container.read(uiSettingsProvider).homeClampRows, isFalse);
+  test(
+    'grouping and Home row limit survive sync and offline restart',
+    () async {
+      final config = serverConfig()
+        ..['libraryView'] = {
+          'defaultGroupBy': 'franchise',
+          'homeClampRows': false,
+        };
+      final h = buildHarness(serverResponse: config);
+      addTearDown(h.container.dispose);
+      await h.ctrl.loadPersisted();
+      expect(h.container.read(uiSettingsProvider).defaultGroupBy, 'franchise');
+      expect(h.container.read(uiSettingsProvider).homeClampRows, isFalse);
 
-    await h.ctrl.setDefaultGroupBy('all');
-    await h.ctrl.setHomeClampRows(true);
-    await h.ctrl.flushUnifiedSync();
-    expect(jsonDecode(h.lastPatchBody()), {
-      'libraryView': {'defaultGroupBy': 'all', 'homeClampRows': true},
-    });
+      await h.ctrl.setDefaultGroupBy('all');
+      await h.ctrl.setHomeClampRows(true);
+      await h.ctrl.flushUnifiedSync();
+      expect(jsonDecode(h.lastPatchBody()), {
+        'libraryView': {'defaultGroupBy': 'all', 'homeClampRows': true},
+      });
 
-    final offline = buildHarness(serverAlive: false);
-    addTearDown(offline.container.dispose);
-    await offline.ctrl.loadPersisted();
-    expect(offline.container.read(uiSettingsProvider).defaultGroupBy, 'all');
-    expect(offline.container.read(uiSettingsProvider).homeClampRows, isTrue);
+      final offline = buildHarness(serverAlive: false);
+      addTearDown(offline.container.dispose);
+      await offline.ctrl.loadPersisted();
+      expect(offline.container.read(uiSettingsProvider).defaultGroupBy, 'all');
+      expect(offline.container.read(uiSettingsProvider).homeClampRows, isTrue);
 
-    h.ctrl.resetUnified();
-    expect(h.container.read(uiSettingsProvider).defaultGroupBy, 'status');
-    expect(h.container.read(uiSettingsProvider).homeClampRows, isTrue);
-  });
+      h.ctrl.resetUnified();
+      expect(h.container.read(uiSettingsProvider).defaultGroupBy, 'status');
+      expect(h.container.read(uiSettingsProvider).homeClampRows, isTrue);
+    },
+  );
 
   test('setters send only the edited settings in a merge patch', () async {
     final h = buildHarness(serverResponse: serverConfig());

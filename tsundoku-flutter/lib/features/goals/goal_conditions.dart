@@ -30,9 +30,10 @@ class GoalConditions {
 
   bool get editable =>
       _query != null &&
-      [_key('releaseYearFrom'), _key('releaseYearTo')].every(
-        (key) => _query[key] == null || _query[key] is int,
-      );
+      [
+        _key('releaseYearFrom'),
+        _key('releaseYearTo'),
+      ].every((key) => _query[key] == null || _query[key] is int);
 
   bool get hasOtherConditions =>
       _query?.keys.any(

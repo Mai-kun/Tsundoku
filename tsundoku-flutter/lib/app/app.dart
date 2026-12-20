@@ -1355,7 +1355,8 @@ class _AppRouterState extends ConsumerState<_AppRouter>
                 if (_storageCheckFailed)
                   StorageCheckNotice(
                     onRetry: _checkFirstRunStorage,
-                    onDismiss: () => setState(() => _storageCheckFailed = false),
+                    onDismiss: () =>
+                        setState(() => _storageCheckFailed = false),
                   ),
                 if (jobsModalOpen)
                   BackgroundJobsModal(onMediaChanged: mediaChanged),

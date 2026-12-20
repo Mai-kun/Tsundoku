@@ -160,10 +160,12 @@ void main() {
     expect(tester.takeException(), isNull);
 
     Rect button(String label) => tester.getRect(
-      find.ancestor(
-        of: find.text(label),
-        matching: find.byType(AnimatedContainer),
-      ).first,
+      find
+          .ancestor(
+            of: find.text(label),
+            matching: find.byType(AnimatedContainer),
+          )
+          .first,
     );
 
     final summary = button('Сводка');

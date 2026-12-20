@@ -512,7 +512,8 @@ class _HomeViewState extends ConsumerState<HomeView>
       }
     }
 
-    final pending = _partial || (_items.isEmpty && (_loading || _loadError != null));
+    final pending =
+        _partial || (_items.isEmpty && (_loading || _loadError != null));
     return SliverMainAxisGroup(
       slivers: [
         SliverToBoxAdapter(
@@ -524,9 +525,7 @@ class _HomeViewState extends ConsumerState<HomeView>
             groupBy: group,
             sortPriorities: settings.sortPriorities,
             counts: pending ? const {} : _counts,
-            totalCount: pending
-                ? null
-                : _counts[const StatusFilter.all()] ?? 0,
+            totalCount: pending ? null : _counts[const StatusFilter.all()] ?? 0,
             shownCount: pending ? null : _shown,
             onStatusChange: (value) => unawaited(
               ref
@@ -745,13 +744,19 @@ class _HomeViewState extends ConsumerState<HomeView>
           mainAxisSize: MainAxisSize.min,
           spacing: 12,
           children: [
-            Icon(empty ? LucideIcons.inbox : LucideIcons.search, color: th.textMuted),
+            Icon(
+              empty ? LucideIcons.inbox : LucideIcons.search,
+              color: th.textMuted,
+            ),
             Semantics(
               liveRegion: true,
               child: Text(
                 empty ? t.gridFlow.emptyLibrary : t.library.emptyTitle,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontWeight: FontWeight.w600, color: th.textPrimary),
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: th.textPrimary,
+                ),
               ),
             ),
             if (filters.isNotEmpty)
@@ -1447,10 +1452,7 @@ class _TimeBudgetEmpty extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8), // mt-2
-          FilledButton(
-            onPressed: onReset,
-            child: Text(t.timeBudget.reset),
-          ),
+          FilledButton(onPressed: onReset, child: Text(t.timeBudget.reset)),
         ],
       ),
     );

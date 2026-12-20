@@ -96,13 +96,20 @@ void main() {
       expect(subtitleText.overflow, isNull);
       await tester.tap(find.text('Свой файл'));
       await tester.pumpAndSettle();
-      for (final name in ['MyAnimeList', 'Shikimori', 'Letterboxd', 'Goodreads']) {
+      for (final name in [
+        'MyAnimeList',
+        'Shikimori',
+        'Letterboxd',
+        'Goodreads',
+      ]) {
         expect(find.text(name), findsOneWidget);
       }
     },
   );
 
-  testWidgets('a settings search can open the Goodreads file form', (tester) async {
+  testWidgets('a settings search can open the Goodreads file form', (
+    tester,
+  ) async {
     final dio = Dio()..httpClientAdapter = _CapturingAdapter();
     await tester.pumpWidget(
       ProviderScope(

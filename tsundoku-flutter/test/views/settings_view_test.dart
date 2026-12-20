@@ -431,7 +431,9 @@ void main() {
     );
   });
 
-  testWidgets('F08c provider search opens the matching file format', (tester) async {
+  testWidgets('F08c provider search opens the matching file format', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -444,7 +446,10 @@ void main() {
     await tester.pump();
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(tester.widget<ImportTab>(find.byType(ImportTab)).initialProviderId, 'goodreads');
+    expect(
+      tester.widget<ImportTab>(find.byType(ImportTab)).initialProviderId,
+      'goodreads',
+    );
   });
 
   testWidgets('franchise counting is indexed in Settings search', (

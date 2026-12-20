@@ -531,11 +531,11 @@ void main() {
     final scopeSw = Stopwatch()..start();
     await tester.tap(find.text('Все с прогрессом'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('✓ Только завершённые'));
+    await tester.tap(find.text('Только завершённые'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Все с прогрессом'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('✓ Только завершённые'));
+    await tester.tap(find.text('Только завершённые'));
     await tester.pumpAndSettle();
     scopeSw.stop();
 

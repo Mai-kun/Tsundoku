@@ -125,7 +125,7 @@
   "ratingDistribution": "Распределение оценок",
   "ratingPsychology": "Психология оценок",
   "scopeAll": "Все с прогрессом",
-  "scopeCompleted": "✓ Только завершённые",
+  "scopeCompleted": "Только завершённые",
   "@segmentTooltip": "Stacked bar tooltip showing category {label}, {count}, and {percent}%",
   "segmentTooltip": "{label: String}: {count: num} ({percent: num}%)",
   "series": "Сериалы",

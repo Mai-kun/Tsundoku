@@ -19,6 +19,7 @@ import 'package:tsundoku_flutter/shared/ui/context_menu_controller.dart';
 import 'package:tsundoku_flutter/shared/ui/toast.dart';
 import 'package:tsundoku_flutter/widgets/media-card/base_card.dart';
 import 'package:tsundoku_flutter/widgets/media-card/card_types.dart';
+import 'package:tsundoku_flutter/widgets/media-card/franchise_group_card.dart';
 
 class StubAdapter implements HttpClientAdapter {
   final ResponseBody Function(RequestOptions options) handler;
@@ -64,6 +65,7 @@ void main() {
   late ProviderContainer container;
   late StubAdapter adapter;
   late bool legacyBlurEndpoint;
+  bool? sourceBlur;
   var openCount = 0;
   MediaItem? openedItem;
   final statusCalls = <MediaStatus>[];
@@ -74,6 +76,7 @@ void main() {
     WidgetTester tester, {
     bool showMenu = false,
     bool blurred = false,
+    Widget? hover,
   }) async {
     final card = Center(
       child: SizedBox(
@@ -93,7 +96,7 @@ void main() {
               if (deleteError != null) throw deleteError!;
             },
           ),
-          hover: const SizedBox(key: Key('hover-layer')),
+          hover: hover ?? const SizedBox(key: Key('hover-layer')),
           children: const SizedBox(key: Key('passive')),
         ),
       ),
@@ -113,12 +116,13 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     legacyBlurEndpoint = false;
+    sourceBlur = true;
     adapter = StubAdapter((options) {
       if (options.path == '/api/media/m1/cover-blur') {
         if (legacyBlurEndpoint) return ResponseBody.fromString('', 404);
         final blurred = (options.data as Map)['isCoverBlurred'];
         return jsonBody({
-          'isCoverBlurred': blurred,
+          'isCoverBlurred': blurred ?? sourceBlur,
           'coverBlurOverride': blurred,
         });
       }
@@ -421,6 +425,84 @@ void main() {
     await mouse.removePointer();
   });
 
+  testWidgets('restoring source blur sends null and uses the returned state', (
+    tester,
+  ) async {
+    await pumpCard(tester, showMenu: true);
+    for (final expected in [true, false]) {
+      sourceBlur = expected;
+      await tester.longPress(find.byType(BaseCard));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Как у источника'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<MediaPoster>(find.byType(MediaPoster)).blurred, expected);
+      final request = adapter.seen.lastWhere((r) => r.method == 'PATCH');
+      expect(request.path, '/api/media/m1/cover-blur');
+      expect(request.data, {'isCoverBlurred': null});
+    }
+    expect(openCount, 0);
+  });
+
+  testWidgets('a missing effective blur flag leaves a hidden cover hidden', (
+    tester,
+  ) async {
+    sourceBlur = null;
+    await pumpCard(tester, showMenu: true, blurred: true);
+    await tester.tap(find.byType(BaseCard), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Как у источника'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<MediaPoster>(find.byType(MediaPoster)).blurred, isTrue);
+    expect(container.read(toastStoreProvider).single.type, ToastType.error);
+  });
+
+  testWidgets('franchise restore targets the member supplying the poster', (
+    tester,
+  ) async {
+    final group = MediaItem.fromJson({
+      ...bookItem().toJson(),
+      'id': 'group',
+      'franchiseId': 'group',
+      'isGroup': true,
+      'memberCount': 3,
+      'coverMediaId': 'm1',
+    });
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Stack(
+            children: [
+              Center(
+                child: SizedBox(
+                  width: 250,
+                  child: FranchiseGroupCard(
+                    props: MediaCardProps(item: group, onOpen: (_) => openCount++),
+                  ),
+                ),
+              ),
+              const ContextMenu(),
+            ],
+          ),
+        ),
+      ),
+    );
+    final card = find.byType(FranchiseGroupCard);
+    final ink = find.descendant(of: card, matching: find.byType(InkWell));
+    tester.widget<InkWell>(ink.first).focusNode!.requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Как у источника'));
+    await tester.pumpAndSettle();
+    final request = adapter.seen.singleWhere((r) => r.method == 'PATCH');
+    expect(request.path, '/api/media/m1/cover-blur');
+    expect(request.data, {'isCoverBlurred': null});
+    expect(find.byTooltip('Показать обложку'), findsOneWidget);
+    expect(openCount, 0);
+  });
+
   testWidgets('explains an older server and restores the original cover', (
     tester,
   ) async {
@@ -484,10 +566,7 @@ void main() {
     },
   );
 
-  testWidgets('Enter на фокусированной карточке → onOpen', (tester) async {
-    await pumpCard(tester);
-    // Мой Focus — единственный в поддереве BaseCard (traversal-группы — выше).
-    // Focus.of ищет предка: контекст берём из виджета ПОД Focus.
+  FocusNode cardFocus(WidgetTester tester) {
     final focusFinder = find
         .descendant(of: find.byType(BaseCard), matching: find.byType(Focus))
         .first;
@@ -496,7 +575,69 @@ void main() {
           .descendant(of: focusFinder, matching: find.byType(GestureDetector))
           .first,
     );
-    Focus.of(innerContext).requestFocus();
+    return Focus.of(innerContext);
+  }
+
+  testWidgets('card menu keys open at the edge and Escape restores focus', (
+    tester,
+  ) async {
+    await pumpCard(tester, showMenu: true);
+    final card = cardFocus(tester)..requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.f10);
+    expect(container.read(contextMenuStoreProvider).isOpen, isFalse);
+
+    for (final key in [LogicalKeyboardKey.f10, LogicalKeyboardKey.contextMenu]) {
+      final shift = key == LogicalKeyboardKey.f10;
+      if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(key);
+      if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+
+      final menu = container.read(contextMenuStoreProvider);
+      expect(menu.isOpen, isTrue);
+      expect(menu.items.map((item) => item.id), contains('copy-title'));
+      expect(Offset(menu.x, menu.y), tester.getBottomLeft(find.byType(BaseCard)));
+      expect(card.hasFocus, isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(container.read(contextMenuStoreProvider).isOpen, isFalse);
+      expect(card.hasPrimaryFocus, isTrue);
+      expect(openCount, 0);
+    }
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    expect(openCount, 1);
+  });
+
+  testWidgets('card menu shortcuts leave focused child buttons alone', (
+    tester,
+  ) async {
+    final child = FocusNode();
+    addTearDown(child.dispose);
+    await pumpCard(
+      tester,
+      showMenu: true,
+      hover: Material(
+        child: TextButton(
+          focusNode: child,
+          onPressed: () {},
+          child: const Text('Action'),
+        ),
+      ),
+    );
+    child.requestFocus();
+    await tester.pumpAndSettle();
+    expect(child.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+    expect(container.read(contextMenuStoreProvider).isOpen, isFalse);
+  });
+
+  testWidgets('Enter на фокусированной карточке → onOpen', (tester) async {
+    await pumpCard(tester);
+    cardFocus(tester).requestFocus();
     await tester.pump();
 
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);

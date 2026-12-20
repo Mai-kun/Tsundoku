@@ -139,6 +139,50 @@ Future<void> pumpStatsView(
 }
 
 void main() {
+  testWidgets('large labels stack and the content below remains reachable', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 240);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    var requests = 0;
+    final api = _StubStatsApi(
+      onGetStats: (_) {
+        requests++;
+        return Future.error(Exception('offline'));
+      },
+    );
+    await pumpStatsView(tester, api: api);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    Rect button(String label) => tester.getRect(
+      find.ancestor(
+        of: find.text(label),
+        matching: find.byType(AnimatedContainer),
+      ).first,
+    );
+
+    final summary = button('Сводка');
+    final taste = button('Профиль вкуса');
+    final completed = button('✓ Только завершённые');
+    final all = button('Все с прогрессом');
+    expect(summary.bottom, lessThan(taste.top));
+    expect(completed.bottom, lessThan(all.top));
+    expect(completed.height, greaterThan(36));
+
+    final retry = find.text('Повторить');
+    await tester.ensureVisible(retry);
+    await tester.pumpAndSettle();
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(requests, 2);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('loading state: скелетоны отображаются во время запроса', (
     tester,
   ) async {

@@ -116,6 +116,9 @@ void main() {
     final requests = <(bool, bool)>[];
     final other = await _serve((request) {
       requests.add(_received(request, _new));
+      request.response
+        ..headers.contentType = ContentType.json
+        ..write('[]');
     });
     final (storage, profiles) = await _profiles(_url(original));
     final result = await profiles.connectAndSaveProfile(
@@ -126,6 +129,20 @@ void main() {
     expect(requests, [(true, true)]);
     expect(result.isOnline, isTrue);
     expect(storage.data.profiles.first.apiToken == _new, isTrue);
+  });
+
+  _loopbackTest('an empty 200 cannot replace a working profile', () async {
+    final original = await _serve((_) {});
+    final other = await _serve((_) {});
+    final (storage, profiles) = await _profiles(_url(original));
+    final before = storage.data;
+    final result = await profiles.connectAndSaveProfile(
+      url: _url(other),
+      editingProfileId: 'original',
+      apiToken: _new,
+    );
+    expect(result.isOnline, isFalse);
+    expect(storage.data, same(before));
   });
 
   _loopbackTest('authenticated validation does not follow redirects', () async {
@@ -165,6 +182,10 @@ void main() {
         requests.add((old.$1, old.$2, replacement.$1, replacement.$2));
         if (!replacement.$1) {
           request.response.statusCode = HttpStatus.unauthorized;
+        } else {
+          request.response
+            ..headers.contentType = ContentType.json
+            ..write('[]');
         }
       }, tls: tls);
       await HttpOverrides.runWithHttpOverrides(() async {

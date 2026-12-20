@@ -175,6 +175,41 @@ void main() {
     expect(closed, isTrue);
   });
 
+  testWidgets('invalid years and targets never submit or fall back', (
+    tester,
+  ) async {
+    final submissions = <CreateGoalPayload>[];
+    final api = _StubGoalApi(
+      onCreateGoal: (payload) async {
+        submissions.add(payload);
+        return _dummyGoal(title: payload.title, year: payload.year);
+      },
+    );
+    await pumpModal(tester, api: api);
+    await tester.tap(find.text('Своя цель'));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.first, 'Year');
+    final messages = translationsFor(Locale.ru).goalsFlow;
+    for (final year in ['', 'abc', '0x7EA', '1899', '2201']) {
+      await tester.enterText(fields.at(1), year);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Создать цель'));
+      await tester.pumpAndSettle();
+      expect(find.text(messages.invalidYear), findsOneWidget);
+    }
+    await tester.enterText(fields.at(1), '2200');
+    await tester.enterText(fields.at(2), '100001');
+    await tester.tap(find.text('Создать цель'));
+    await tester.pumpAndSettle();
+    expect(find.text(messages.invalidTarget), findsOneWidget);
+    expect(submissions, isEmpty);
+    await tester.enterText(fields.at(2), '100000');
+    await tester.tap(find.text('Создать цель'));
+    await tester.pumpAndSettle();
+    expect(submissions.single.year, 2200);
+  });
+
   testWidgets('ошибка создания цели: отображается сообщение об ошибке', (
     tester,
   ) async {

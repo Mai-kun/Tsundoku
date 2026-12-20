@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/goals/create_goal_modal.dart';
+import '../features/goals/goal_year.dart';
 import '../shared/api/api.dart';
 import '../shared/api/server_session.dart';
 import '../shared/i18n/index.dart';
@@ -36,10 +37,14 @@ class GoalsView extends ConsumerStatefulWidget {
 
 class _GoalsViewState extends ConsumerState<GoalsView>
     with ServerDataState<GoalsView> {
-  late final int _currentYear;
-  late final List<int> _years;
+  int _year = DateTime.now().year.clamp(firstGoalYear, lastGoalYear);
 
-  late int _year;
+  List<int> get _years => [
+    if (_year > firstGoalYear) _year - 1,
+    _year,
+    if (_year < lastGoalYear) _year + 1,
+  ];
+
   List<GoalDto> _goals = const [];
   bool _loading = true;
   Object? _loadError;
@@ -52,9 +57,6 @@ class _GoalsViewState extends ConsumerState<GoalsView>
   @override
   void initState() {
     super.initState();
-    _currentYear = DateTime.now().year;
-    _years = [_currentYear - 1, _currentYear, _currentYear + 1];
-    _year = _currentYear;
     _checkAndLoad();
   }
 
@@ -66,8 +68,38 @@ class _GoalsViewState extends ConsumerState<GoalsView>
     }
   }
 
-  void _checkAndLoad() {
-    if (_year == _lastLoadedYear &&
+  Future<void> _pickYear() async {
+    final year = await showDialog<int>(
+      context: context,
+      builder: (context) => Dialog(
+        child: SizedBox(
+          width: 360,
+          height: 320,
+          child: YearPicker(
+            firstDate: DateTime(firstGoalYear),
+            lastDate: DateTime(lastGoalYear),
+            selectedDate: DateTime(_year),
+            onChanged: (date) => Navigator.of(context).pop(date.year),
+          ),
+        ),
+      ),
+    );
+    if (year != null && isCurrentServerData) _selectYear(year);
+  }
+
+  void _selectYear(int year) {
+    if (_year != year) {
+      setState(() {
+        _year = year;
+        _goals = const [];
+      });
+    }
+    _checkAndLoad();
+  }
+
+  void _checkAndLoad({bool refresh = false}) {
+    if (!refresh &&
+        _year == _lastLoadedYear &&
         widget.refreshKey == _lastLoadedRefreshKey) {
       return;
     }
@@ -130,6 +162,7 @@ class _GoalsViewState extends ConsumerState<GoalsView>
     );
     if (!confirmed || !isCurrentServerData) return;
 
+    final sequence = _requestSequence;
     final prevGoals = _goals;
     setState(() => _goals = _goals.where((g) => g.id != goal.id).toList());
     try {
@@ -141,7 +174,9 @@ class _GoalsViewState extends ConsumerState<GoalsView>
       );
     } catch (_) {
       if (!isCurrentServerData) return;
-      setState(() => _goals = prevGoals);
+      if (sequence == _requestSequence) {
+        setState(() => _goals = prevGoals);
+      }
       showToast(
         ref,
         ToastOptions(
@@ -155,8 +190,20 @@ class _GoalsViewState extends ConsumerState<GoalsView>
 
   void _onGoalCreated(GoalDto goal) {
     if (!isCurrentServerData) return;
+    final sequence = ++_requestSequence;
+    setState(() {
+      if (_year != goal.year) _goals = const [];
+      _year = goal.year;
+      _loading = _goals.isEmpty;
+      _loadError = null;
+    });
     widget.onMediaChanged();
-    _loadGoals(++_requestSequence, _year);
+    // The parent normally changes refreshKey. Avoid a second GET in that case.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (isCurrentServerData && sequence == _requestSequence) {
+        _checkAndLoad(refresh: true);
+      }
+    });
   }
 
   @override
@@ -214,34 +261,36 @@ class _GoalsViewState extends ConsumerState<GoalsView>
           children: [
             _GoalSummaryRing(percent: percent),
             const SizedBox(width: 16),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  t.goals.summaryOf(done: done, total: total),
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: tokens.textPrimary,
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    t.goals.summaryOf(done: done, total: total),
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: tokens.textPrimary,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  _goals.isEmpty
-                      ? t.goals.overallProgress
-                      : t.goals.stepsSummary(
-                          current: _totalStepsCurrent,
-                          target: _totalStepsTarget,
-                          percent: percent,
-                        ),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: tokens.textMuted,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                  const SizedBox(height: 2),
+                  Text(
+                    _goals.isEmpty
+                        ? t.goals.overallProgress
+                        : t.goals.stepsSummary(
+                            current: _totalStepsCurrent,
+                            target: _totalStepsTarget,
+                            percent: percent,
+                          ),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: tokens.textMuted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
@@ -259,16 +308,11 @@ class _GoalsViewState extends ConsumerState<GoalsView>
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: Colors.white.withAlpha(20)),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+              child: Wrap(
                 children: _years.map((y) {
                   final isSelected = _year == y;
-                  return InkWell(
-                    onTap: () {
-                      if (_year == y) return;
-                      setState(() => _year = y);
-                      _checkAndLoad();
-                    },
+                  final button = InkWell(
+                    onTap: isSelected ? _pickYear : () => _selectYear(y),
                     borderRadius: BorderRadius.circular(8),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
@@ -298,6 +342,9 @@ class _GoalsViewState extends ConsumerState<GoalsView>
                       ),
                     ),
                   );
+                  return isSelected
+                      ? Tooltip(message: t.goalsFlow.chooseYear, child: button)
+                      : button;
                 }).toList(),
               ),
             ),

@@ -14,6 +14,7 @@ import '../../shared/types/dtos.dart';
 import '../../shared/ui/modal.dart';
 import '../../shared/ui/popover_menu.dart';
 import '../../shared/ui/text_field.dart';
+import 'goal_year.dart';
 
 class CreateGoalModal extends ConsumerStatefulWidget {
   final bool isOpen;
@@ -105,12 +106,21 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
 
   void _submitCustom() {
     final title = _titleController.text.trim();
-    final targetCount = int.tryParse(_targetController.text.trim()) ?? 0;
-    final year = int.tryParse(_yearController.text.trim()) ?? widget.year;
+    final targetCount = int.tryParse(_targetController.text.trim(), radix: 10);
+    final year = parseGoalYear(_yearController.text);
     final desc = _descriptionController.text.trim();
     final icon = _iconController.text.trim();
 
-    if (title.isEmpty || targetCount < 1) return;
+    if (title.isEmpty) return;
+    final messages = ref.read(tProvider).goalsFlow;
+    if (year == null) {
+      setState(() => _error = messages.invalidYear);
+      return;
+    }
+    if (targetCount == null || targetCount < 1 || targetCount > 100000) {
+      setState(() => _error = messages.invalidTarget);
+      return;
+    }
 
     _submit(
       CreateGoalPayload(
@@ -132,7 +142,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
     final t = ref.watch(tProvider);
     final tokens = Theme.of(context).extension<TsundokuTheme>()!;
 
-    final goalYear = int.tryParse(_yearController.text.trim()) ?? widget.year;
+    final goalYear = parseGoalYear(_yearController.text);
 
     final categoryOptions = [
       PopoverOption(value: 'all', label: t.goals.modal.categoryAll),
@@ -184,8 +194,9 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
       onClose: widget.onClose,
       size: ModalSize.md,
       contentPadding: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(24.0), // p-6
+      closable: !_busy,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -323,6 +334,13 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
                             onTap: _busy
                                 ? null
                                 : () {
+                                    if (goalYear == null) {
+                                      setState(() {
+                                        _error = t.goalsFlow.invalidYear;
+                                        _tab = 'custom';
+                                      });
+                                      return;
+                                    }
                                     _submit(
                                       CreateGoalPayload(
                                         title: '${tmpl.title} $goalYear',
@@ -364,7 +382,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
                                     ),
                                   ),
                                   Text(
-                                    goalYear.toString(),
+                                    _yearController.text.trim(),
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: tokens.textMuted,
@@ -579,14 +597,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal> {
                       child: Align(
                         alignment: Alignment.centerRight,
                         child: ElevatedButton(
-                          onPressed:
-                              _busy ||
-                                  _titleController.text.trim().isEmpty ||
-                                  (int.tryParse(
-                                            _targetController.text.trim(),
-                                          ) ??
-                                          0) <
-                                      1
+                          onPressed: _busy || _titleController.text.trim().isEmpty
                               ? null
                               : _submitCustom,
                           style: ElevatedButton.styleFrom(

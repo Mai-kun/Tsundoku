@@ -198,6 +198,45 @@ void main() {
     expect(requestedYear, nextYear);
   });
 
+  testWidgets('saving shows the returned year and ignores stale loads', (
+    tester,
+  ) async {
+    final year = DateTime.now().year;
+    final old = Completer<List<GoalDto>>();
+    final requests = <int>[];
+    final api = _StubGoalsViewApi(
+      onGetGoals: (y) async {
+        requests.add(y);
+        if (y == year) return old.future;
+        return [_makeGoal(id: 'g', title: 'Result $y', year: y)];
+      },
+      onCreateGoal: (payload) async =>
+          _makeGoal(id: 'g', title: payload.title, year: payload.year),
+    );
+    await pumpGoalsView(tester, api: api);
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Новая цель'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Своя цель'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Books');
+    await tester.enterText(find.byType(TextField).at(1), '${year + 2}');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Создать цель'));
+    await tester.pumpAndSettle();
+    expect(requests, [year, year + 2]);
+    old.complete(_sampleGoals());
+    await tester.pumpAndSettle();
+    expect(find.text('Result ${year + 2}'), findsOneWidget);
+    await tester.tap(find.text('${year + 1}'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('${year + 2}'));
+    await tester.pumpAndSettle();
+    expect(requests.last, year + 2);
+    await tester.tap(find.text('${year + 2}'));
+    await tester.pumpAndSettle();
+    expect(find.byType(YearPicker), findsOneWidget);
+  });
+
   testWidgets(
     'удаление цели вызывает подтверждение ConfirmModal и deleteGoal',
     (tester) async {

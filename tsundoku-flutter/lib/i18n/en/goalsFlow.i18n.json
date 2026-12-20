@@ -1,0 +1,5 @@
+{
+  "chooseYear": "Choose a year",
+  "invalidYear": "Enter a year from 1900 to 2200.",
+  "invalidTarget": "Enter a target from 1 to 100,000."
+}

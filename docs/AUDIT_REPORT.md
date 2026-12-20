@@ -1,5 +1,11 @@
 # Tsundoku engineering baseline | Phase 0
 
+## Phase 8 · Packages B and C
+
+[Library and tracking workflows](LIBRARY_WORKFLOWS.md) maps the 16 organization and tracking findings and the 23 interaction findings to their product behavior. The changes extend the existing API without a schema migration. Test manual membership separately from rule previews. Verify active-profile identity before switching and distinguish a queued operation from its terminal result.
+
+The audit baseline was `0d710c84`. Keep the integrated gate, strict golden differences, published API probes and desktop smoke evidence separate. A test surface set to Android dimensions verifies layout and simulated Back handling only. Distribution qualification remains separate.
+
 ## Phase 8 · Package A
 
 The [core workflow contracts](CORE_WORKFLOWS.md) map the 16 mandatory findings to user actions and persistence boundaries. The baseline at `0818398e` reproduced an unconfirmed search DELETE, a premature editor write and transmission of synthetic authorization headers to a changed origin. The database cases also reproduced rejected import candidates altering records, lost page and episode counts, and acceptance of an unusable storage target. These were isolated fixtures. The product audit did not establish incidents on user libraries.

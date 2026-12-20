@@ -586,11 +586,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
   Object? _progressError;
   String _episodeBusy = '';
 
-  /// The job whose completion already triggered a refetch, so it only fires
-  /// once per run.
-  String? _settledJobId;
-
+  final _settledJobs = <String, JobStatus>{};
+  ({String jobId, bool fillMissing})? _manualRefresh;
+  int _jobSequence = 0;
   bool _refreshInFlight = false;
+  bool _refreshReloading = false;
   Object? _refreshError;
   bool _relinkOpen = false;
   bool _overwritePromptOpen = false;
@@ -905,6 +905,12 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     bool silent = false,
   }) async {
     if (isNew) {
+      _jobSequence++;
+      _manualRefresh = null;
+      _settledJobs.clear();
+      _refreshInFlight = false;
+      _refreshReloading = false;
+      _refreshError = null;
       _relatedSequence++;
       _relatedLoading = false;
       _related = const [];
@@ -2556,31 +2562,56 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
   Future<void> _handleRefreshMetadata([bool fillMissing = false]) async {
     final target = _media;
     if (target == null || _refreshBusy || _achievementsSyncing) return;
+    final sequence = ++_jobSequence;
+    bool current() => isCurrentServerData &&
+        widget.mediaId == target.id &&
+        sequence == _jobSequence;
     setState(() {
+      _manualRefresh = null;
       _refreshInFlight = true;
       _refreshError = null;
     });
     try {
-      final updated = await ref
+      final result = await ref
           .read(apiClientProvider)
-          .refreshMetadata(target.id, fillMissing: fillMissing);
-      if (!isCurrentServerData) return;
-      ref.read(jobsClientProvider.notifier).startActivePolling();
-      setState(() {
-        _media = updated;
-        _syncFrom(updated);
-      });
+          .queueMetadataRefresh(target.id, fillMissing: fillMissing);
+      if (!current()) return;
+      final id = result.jobId;
+      final jobs = ref.read(jobsClientProvider.notifier);
       showToast(
         ref,
         ToastOptions(
-          title: fillMissing
-              ? _t.detail.metadataMergeKept
-              : _t.detail.metadataUpdated,
-          description: _t.toast.descUpdated,
+          title: _t.detailFlow.metadataQueued,
+          description: id == null ? _t.activity.unknownOutcome : target.title,
+          type: ToastType.info,
         ),
       );
+      // Older servers acknowledge the request without a job id. Never
+      // attribute a later success to a job selected by media id alone.
+      if (id == null) {
+        jobs.startActivePolling();
+        return;
+      }
+      setState(() {
+        _manualRefresh = (jobId: id, fillMissing: fillMissing);
+        _refreshInFlight = false;
+      });
+      jobs.observeQueuedJob(
+        JobProgress(
+          jobId: id,
+          mediaId: target.id,
+          title: target.title,
+          progressPercent: 0,
+          currentStep: _t.activity.queued,
+          status: JobStatus.queued,
+          startedAt: DateTime.now().toUtc().toIso8601String(),
+          errorMessage: null,
+        ),
+      );
+      // A stream event may already have arrived before the POST returned.
+      _observeJobs(null, ref.read(jobsClientProvider));
     } catch (error) {
-      if (!isCurrentServerData) return;
+      if (!current()) return;
       setState(() => _refreshError = error);
       showToast(
         ref,
@@ -2591,7 +2622,133 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
         ),
       );
     } finally {
-      if (isCurrentServerData) setState(() => _refreshInFlight = false);
+      if (current()) setState(() => _refreshInFlight = false);
+    }
+  }
+
+  /// Refetch once per terminal transition. A late server event may resolve
+  /// an unknown outcome, even after the job left the visible list.
+  void _observeJobs(JobsState? previous, JobsState next) {
+    if (!isCurrentServerData || _refreshInFlight) return;
+    final mediaId = widget.mediaId;
+    final manual = _manualRefresh;
+    final jobs = next.jobs.where((job) => job.mediaId == mediaId);
+    for (final job in jobs) {
+      if (manual != null && job.jobId != manual.jobId) continue;
+      if (isActiveJob(job) || _settledJobs[job.jobId] == job.status) continue;
+      if (manual == null && previous != null &&
+          previous.jobs.any((old) =>
+              old.jobId == job.jobId && old.status == job.status)) {
+        continue;
+      }
+      _settledJobs[job.jobId] = job.status;
+      unawaited(_settleJob(job, manual?.fillMissing));
+      return;
+    }
+
+    // Batch jobs can update the current card without a per-media event.
+    if (manual == null &&
+        jobs.isEmpty &&
+        previous != null &&
+        (next.settledVersion != previous.settledVersion ||
+            next.progressVersion != previous.progressVersion) &&
+        _media?.syncStatus == SyncStatus.syncing) {
+      unawaited(_settleJob(null, null));
+    }
+  }
+
+  Future<void> _settleJob(JobProgress? job, bool? fillMissing) async {
+    final sequence = ++_jobSequence;
+    final mediaId = widget.mediaId;
+    bool current() => isCurrentServerData &&
+        widget.mediaId == mediaId &&
+        sequence == _jobSequence;
+    final manual = fillMissing != null;
+    final completed = job?.status == JobStatus.completed;
+    if (manual) {
+      setState(() {
+        _refreshReloading = completed;
+        if (job?.status != JobStatus.unknown && !completed) {
+          _manualRefresh = null;
+        }
+      });
+    }
+    if (job != null && job.status == JobStatus.failed) {
+      setState(() {
+        _refreshError = job.errorMessage ?? StateError(job.status.name);
+      });
+      showToast(
+        ref,
+        ToastOptions(
+          title: _t.toast.actionFailed,
+          description: errorMessage(_refreshError!, _t.locale),
+          type: ToastType.error,
+        ),
+      );
+    } else if (manual && !completed) {
+      showToast(
+        ref,
+        ToastOptions(
+          title: job!.status == JobStatus.cancelled
+              ? _t.activity.cancelled
+              : _t.activity.unknownOutcome,
+          description: job.title,
+          type: ToastType.warning,
+        ),
+      );
+    }
+    if (completed || job == null) _evictJobArtwork(mediaId);
+    try {
+      final loaded = await _refreshMediaDetail(_container, mediaId);
+      if (!current() || loaded.id != mediaId) return;
+      _evictChangedArtwork(loaded);
+      setState(() {
+        _media = loaded;
+        _syncFrom(loaded);
+      });
+      if (completed) {
+        ref.read(mediaDetailCacheProvider).invalidate(loaded.id);
+        _achievementsCache.invalidate(loaded.id);
+        _enrichedMediaIds.remove(loaded.id);
+        if (loaded.type == MediaType.game) {
+          unawaited(_loadGameAchievements(loaded, force: true));
+        }
+        unawaited(_loadRelated(loaded, null));
+        if (fillMissing != null) {
+          final ready = loaded.syncStatus == null ||
+              loaded.syncStatus == SyncStatus.ready;
+          showToast(
+            ref,
+            ToastOptions(
+              title: !ready
+                  ? _t.activity.unknownOutcome
+                  : fillMissing
+                  ? _t.detail.metadataMergeKept
+                  : _t.detail.metadataUpdated,
+              description: loaded.title,
+              type: ready ? ToastType.success : ToastType.warning,
+            ),
+          );
+        }
+      }
+      if (completed || job == null) widget.onUpdate();
+    } catch (error) {
+      if (!current() || !manual || !completed) return;
+      showToast(
+        ref,
+        ToastOptions(
+          title: _t.detailFlow.reloadFailed,
+          description: errorMessage(error, _t.locale),
+          type: ToastType.warning,
+        ),
+      );
+    } finally {
+      if (current() && manual && completed) {
+        setState(() {
+          _manualRefresh = null;
+          _refreshReloading = false;
+        });
+      }
     }
   }
 
@@ -3041,26 +3198,28 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
   Translations get _t => ref.read(tProvider);
   bool get _isEnLocale => ref.read(i18nProvider).wire == 'en';
 
-  /// The live feed wins over the stored flag.
-  bool get _isSyncing {
-    final media = _media;
-    if (media == null) return false;
-    final job = ref.read(jobsClientProvider.notifier).jobFor(media.id);
-    if (job != null) {
-      return job.status == JobStatus.running || job.status == JobStatus.queued;
-    }
-    return media.syncStatus == SyncStatus.syncing;
-  }
-
-  /// The POST only enqueues the job, so the button must stay blocked until the
-  /// live job settles.
-  bool get _refreshBusy => _refreshInFlight || _isSyncing;
-
-  String? get _syncStep {
+  JobProgress? get _currentJob {
     final media = _media;
     if (media == null) return null;
-    return ref.read(jobsClientProvider.notifier).jobFor(media.id)?.currentStep;
+    final jobs = ref.read(jobsClientProvider).jobs
+        .where((job) => job.mediaId == media.id);
+    final manual = _manualRefresh;
+    if (manual != null) {
+      return jobs.where((job) => job.jobId == manual.jobId).firstOrNull;
+    }
+    return jobs.where(isActiveJob).firstOrNull ?? jobs.lastOrNull;
   }
+
+  /// The live feed wins over the stored flag.
+  bool get _isSyncing {
+    final job = _currentJob;
+    if (job != null) return isActiveJob(job);
+    return _manualRefresh == null && _media?.syncStatus == SyncStatus.syncing;
+  }
+
+  bool get _refreshBusy => _refreshInFlight || _refreshReloading || _isSyncing;
+
+  String? get _syncStep => _currentJob?.currentStep;
 
   ProgressInfo? get _progressInfo =>
       _media != null ? readProgress(_media!, _t) : null;
@@ -3506,88 +3665,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     final media = _media;
     final isLoading = _isLoading;
 
-    // Refetch once per completed or failed job.
-    ref.listen<JobsState>(jobsClientProvider, (previous, next) {
-      if (!isCurrentServerData) return;
-      final mediaId = widget.mediaId;
-      final job = ref.read(jobsClientProvider.notifier).jobFor(mediaId);
-      if (job == null) {
-        final settledChanged =
-            previous != null && next.settledVersion != previous.settledVersion;
-        final progressChanged =
-            previous != null &&
-            next.progressVersion != previous.progressVersion;
-        if ((settledChanged || progressChanged) &&
-            _media?.syncStatus == SyncStatus.syncing) {
-          ref.read(mediaDetailCacheProvider).invalidate(mediaId);
-          _evictJobArtwork(mediaId);
-          unawaited(
-            _refreshMediaDetail(_container, mediaId)
-                .then((loaded) {
-                  if (loaded.id != mediaId || !isCurrentServerData) return;
-                  _evictChangedArtwork(loaded);
-                  setState(() {
-                    _media = loaded;
-                    _syncFrom(loaded);
-                  });
-                  widget.onUpdate();
-                })
-                .catchError((Object _) {}),
-          );
-        }
-        return;
-      }
-      if (job.status == JobStatus.failed) {
-        if (job.jobId == _settledJobId) return;
-        _settledJobId = job.jobId;
-        setState(() {
-          _refreshError = job.errorMessage ?? StateError(job.status.name);
-        });
-        showToast(
-          ref,
-          ToastOptions(
-            title: t.toast.actionFailed,
-            description: errorMessage(_refreshError!, t.locale),
-            type: ToastType.error,
-          ),
-        );
-        unawaited(
-          _refreshMediaDetail(_container, mediaId).then((loaded) {
-            if (loaded.id != mediaId || !isCurrentServerData) return;
-            setState(() {
-              _media = loaded;
-              _syncFrom(loaded);
-            });
-          }),
-        );
-        return;
-      }
-      if (job.status != JobStatus.completed) return;
-      if (job.jobId == _settledJobId) return;
-
-      _settledJobId = job.jobId;
-      _evictJobArtwork(mediaId);
-      unawaited(
-        _refreshMediaDetail(_container, mediaId)
-            .then((loaded) async {
-              if (loaded.id != mediaId || !isCurrentServerData) return;
-              _evictChangedArtwork(loaded);
-              setState(() {
-                _media = loaded;
-                _syncFrom(loaded);
-              });
-              ref.read(mediaDetailCacheProvider).invalidate(loaded.id);
-              _achievementsCache.invalidate(loaded.id);
-              _enrichedMediaIds.remove(loaded.id);
-              if (loaded.type == MediaType.game) {
-                unawaited(_loadGameAchievements(loaded, force: true));
-              }
-              unawaited(_loadRelated(loaded, null));
-              widget.onUpdate();
-            })
-            .catchError((Object _) {}),
-      );
-    });
+    ref.listen<JobsState>(jobsClientProvider, _observeJobs);
 
     final (sidebar, content) = switch (media) {
       null when isLoading => _detailSkeleton(th),

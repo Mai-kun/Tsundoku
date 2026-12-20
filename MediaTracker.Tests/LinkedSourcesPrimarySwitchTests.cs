@@ -143,12 +143,12 @@ public class LinkedSourcesPrimarySwitchTests : IDisposable
 
         var jobManager = new CapturingJobManager();
         var refreshHandler = new RefreshMetadataHandler(db, jobManager);
-        var enqueueResult = await refreshHandler.HandleAsync(
-            new RefreshMetadataCommand(manga.Id, FillMissingOnly: false, UpdateMainCover: true),
-            CancellationToken.None);
+        var command = new RefreshMetadataCommand(manga.Id, FillMissingOnly: false, UpdateMainCover: true);
+        var enqueueResult = await refreshHandler.HandleAsync(command, CancellationToken.None);
 
         enqueueResult.IsSuccess.Should().BeTrue();
         jobManager.Jobs.Should().ContainSingle();
+        command.EnqueuedJobId.Should().Be(jobManager.Jobs[0].JobId);
         await jobManager.Jobs[0].Work(services, CancellationToken.None, new Progress<JobProgressDto>());
 
         var reloaded = await db.LoadMediaItemAsync(manga.Id, CancellationToken.None) as Manga;

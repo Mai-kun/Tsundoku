@@ -28,6 +28,7 @@ import 'package:tsundoku_flutter/widgets/media-detail/detail_header.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_sidebar.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_tabs.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_types.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/overwrite_confirm_modal.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/linked_sources_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/notes_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/quotes_section.dart';
@@ -1434,6 +1435,161 @@ void main() {
     expect(find.textContaining('Действие не выполнено'), findsNothing);
     await flushTimers(tester);
   });
+
+  Map<String, Object?> event(String id, String status) => {
+    'jobId': id,
+    'mediaId': 'm1',
+    'title': 'Frieren',
+    'progressPercent': 60,
+    'currentStep': status,
+    'status': status,
+    'startedAt': '2026-01-01T00:00:00Z',
+    if (status == 'Failed') 'errorMessage': 'Provider unavailable',
+  };
+
+  ResponseBody queued() {
+    final body = jsonBody(mediaPayload({'syncStatus': 1}));
+    body.headers['x-job-id'] = ['mine'];
+    return body;
+  }
+
+  for (final fill in [false, true]) {
+    testWidgets('manual refresh waits for its job and GET once (fill $fill)', (
+      tester,
+    ) async {
+      final reload = Completer<ResponseBody>();
+      final post = Completer<ResponseBody>();
+      var reads = 0;
+      bool? postedFill;
+      final container = await pumpView(
+        tester,
+        handler: (request) {
+          switch (request.uri.path) {
+            case '/api/media/m1':
+              if (++reads > 1) return reload.future;
+              return jsonBody(mediaPayload({'isCustomEdited': fill}));
+            case '/api/media/m1/refresh':
+              final data = request.data;
+              final body = data is String ? jsonDecode(data) as Map : data as Map;
+              postedFill = body['fillMissing'] as bool;
+              return post.future;
+            case '/api/jobs':
+              return jsonBody([event('mine', 'Running')]);
+            default:
+              return jsonBody([]);
+          }
+        },
+      );
+      final jobs = container.read(jobsClientProvider.notifier);
+      final sidebar = tester.widget<DetailSidebar>(find.byType(DetailSidebar));
+      unawaited(sidebar.onRefreshMetadata());
+      await tester.pump();
+      if (fill) {
+        tester.widget<OverwriteConfirmModal>(
+          find.byType(OverwriteConfirmModal),
+        ).onFillMissing();
+        await tester.pump();
+      }
+      expect(postedFill, fill);
+      void complete(String id) =>
+          jobs.applyJson(jsonEncode(event(id, 'Completed')));
+      if (fill) complete('mine'); // Stream beats the POST.
+      post.complete(queued());
+      await tester.pump();
+      final successTitle = fill
+          ? 'Пустые поля обновлены, ваши правки сохранены.'
+          : 'Метаданные обновлены.';
+      Iterable<ToastItem> successes() => container
+          .read(toastStoreProvider)
+          .where((toast) => toast.title == successTitle);
+      expect(container.read(toastStoreProvider).first.type, ToastType.info);
+      expect(successes(), isEmpty);
+      complete('other');
+      await tester.pump();
+      expect(reads, fill ? 2 : 1);
+      complete('mine');
+      await tester.pump();
+      expect(reads, 2);
+      expect(successes(), isEmpty);
+      reload.complete(jsonBody(mediaPayload({'title': 'Updated'})));
+      await tester.pump();
+      complete('mine');
+      await tester.pump();
+      expect(reads, 2);
+      expect(successes(), hasLength(1));
+      expect(overview(tester).media.title, 'Updated');
+      jobs.disconnect();
+      await flushTimers(tester);
+    });
+  }
+
+  for (final status in ['Failed', 'Cancelled', 'Unknown']) {
+    testWidgets('manual refresh preserves $status without false success', (
+      tester,
+    ) async {
+      final container = await pumpView(
+        tester,
+        handler: (request) => switch (request.uri.path) {
+          '/api/media/m1' => jsonBody(mediaPayload({})),
+          '/api/media/m1/refresh' => queued(),
+          '/api/jobs' => jsonBody([event('mine', 'Running')]),
+          _ => jsonBody([]),
+        },
+      );
+      final jobs = container.read(jobsClientProvider.notifier);
+      final sidebar = tester.widget<DetailSidebar>(find.byType(DetailSidebar));
+      unawaited(sidebar.onRefreshMetadata());
+      await tester.pump();
+      jobs.applyJson(jsonEncode(event('mine', status)));
+      await tester.pump();
+      final notifications = container.read(toastStoreProvider);
+      expect(notifications.any((n) => n.type == ToastType.success), isFalse);
+      final expected = status == 'Failed' ? ToastType.error : ToastType.warning;
+      expect(notifications.where((n) => n.type == expected), hasLength(1));
+      if (status == 'Unknown') {
+        jobs.applyJson(jsonEncode(event('mine', 'Completed')));
+        await tester.pump();
+        expect(
+          container.read(toastStoreProvider).where((n) => n.type == ToastType.success),
+          hasLength(1),
+        );
+      }
+      jobs.disconnect();
+      await flushTimers(tester);
+    });
+  }
+
+  for (final legacy in [true, false]) {
+    testWidgets('no success without job id or fresh card (legacy $legacy)', (
+      tester,
+    ) async {
+      var reads = 0;
+      final container = await pumpView(
+        tester,
+        handler: (request) => switch (request.uri.path) {
+          '/api/media/m1' => ++reads == 1
+              ? jsonBody(mediaPayload({}))
+              : jsonBody({'error': 'Unavailable'}, 500),
+          '/api/media/m1/refresh' => legacy
+              ? jsonBody(mediaPayload({'syncStatus': 1}))
+              : queued(),
+          '/api/jobs' => jsonBody([event('mine', 'Running')]),
+          _ => jsonBody([]),
+        },
+      );
+      final jobs = container.read(jobsClientProvider.notifier);
+      final sidebar = tester.widget<DetailSidebar>(find.byType(DetailSidebar));
+      unawaited(sidebar.onRefreshMetadata());
+      await tester.pump();
+      jobs.applyJson(jsonEncode(event('mine', 'Completed')));
+      await tester.pump();
+      final notifications = container.read(toastStoreProvider);
+      expect(notifications.any((n) => n.type == ToastType.success), isFalse);
+      expect(notifications.any((n) => n.type == ToastType.warning), !legacy);
+      jobs.disconnect();
+      await flushTimers(tester);
+    });
+  }
 
   testWidgets('refresh: isCustomEdited → OverwriteConfirm открыт', (
     tester,

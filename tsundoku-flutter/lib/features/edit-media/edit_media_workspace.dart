@@ -33,6 +33,7 @@ import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
+import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_scroll.dart';
 import 'package:tsundoku_flutter/shared/ui/media_cover_placeholder.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
@@ -82,6 +83,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   String _validationError = '';
   bool _quotesDirty = false;
   final _titleFocus = FocusNode();
+  final _tags = TextEditingController();
 
   // -------------------------------------------------------------------------
   // -------------------------------------------------------------------------
@@ -120,6 +122,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     ++_editorGeneration;
     _quotesDirty = false;
     _loadedDetail = null;
+    _tags.clear();
     _detailFailed = false;
     _submitting = false;
     final item = widget.editingItem;
@@ -150,6 +153,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       }
       _applyEditableFields(detail, initial: item);
       _loadedDetail = detail;
+      _tags.text = detail.tags?.join(_tagsByLine ? '\n' : ', ') ?? '';
     } catch (_) {
       if (_isCurrent(generation)) setState(() => _detailFailed = true);
     }
@@ -164,6 +168,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     _threadTicker?.dispose();
     _threadsNotifier.dispose();
     _titleFocus.dispose();
+    _tags.dispose();
     super.dispose();
   }
 
@@ -578,6 +583,30 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     ]);
   }
 
+  // Navigation matches comma-delimited tags. Keep legacy array entries with
+  // embedded commas intact when a user adds another tag to such a record.
+  bool get _tagsByLine =>
+      _loadedDetail?.tags?.any((tag) => tag.contains(',')) ?? false;
+
+  List<String> _draftTags() {
+    final seen = <String>{};
+    return _tags.text
+        .split(_tagsByLine ? RegExp(r'[\r\n]') : RegExp(r'[,\r\n]'))
+        .map((tag) => tag.trim())
+        .where((tag) => tag.isNotEmpty && seen.add(tag.toLowerCase()))
+        .toList();
+  }
+
+  String? _updatedTags(MediaDetail detail) {
+    final original = detail.tags ?? const <String>[];
+    if (_tags.text == original.join(_tagsByLine ? '\n' : ', ')) return null;
+    final tags = _draftTags();
+    if (listEquals(tags, original)) return null;
+    return tags.any((tag) => tag.contains(','))
+        ? jsonEncode(tags)
+        : tags.join(', ');
+  }
+
   CreateMediaBase _buildPayload() {
     final altTitleList = _altTitles
         .map((value) => value.trim())
@@ -586,6 +615,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     final common = (
       title: _title.trim(),
       altTitles: altTitleList,
+      tags: _draftTags(),
       coverUrl: _optionalText(_coverUrl),
       notes: _optionalText(_notes),
       score: _numberOrNull(_score),
@@ -623,7 +653,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           endDate: null,
           releaseStatus: null,
           genres: null,
-          tags: null,
+          tags: common.tags,
           unlockedAchievements: null,
           userPlatform: null,
         );
@@ -669,7 +699,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           endDate: null,
           releaseStatus: null,
           genres: null,
-          tags: null,
+          tags: common.tags,
           unlockedAchievements: null,
           userPlatform: null,
         );
@@ -705,7 +735,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           endDate: null,
           releaseStatus: null,
           genres: null,
-          tags: null,
+          tags: common.tags,
           unlockedAchievements: null,
           userPlatform: null,
         );
@@ -740,7 +770,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           endDate: null,
           releaseStatus: null,
           genres: null,
-          tags: null,
+          tags: common.tags,
           unlockedAchievements: null,
           userPlatform: null,
         );
@@ -777,7 +807,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           endDate: null,
           releaseStatus: null,
           genres: null,
-          tags: null,
+          tags: common.tags,
           unlockedAchievements: null,
           userPlatform: null,
         );
@@ -823,6 +853,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
 
     return UpdateMediaPayload(
       title: text(_title, detail.title),
+      tags: _updatedTags(detail),
       altTitles: listEquals(_altTitles, detail.altTitles ?? const [])
           ? null
           : _altTitles
@@ -947,6 +978,9 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
         saved = await ref.read(apiClientProvider).createMedia(_buildPayload());
       }
       if (!_isCurrent(generation)) return;
+      if (editing != null) {
+        ref.read(mediaDetailCacheProvider).invalidate(editing.id);
+      }
       widget.onCreated(saved);
       widget.onClose();
     } catch (error) {
@@ -1497,6 +1531,30 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                 ),
               ),
             ),
+            if (_ready) ...[
+              const SizedBox(height: 12),
+              Text(t.editorFlow.tags),
+              const SizedBox(height: 6),
+              Semantics(
+                label: t.editorFlow.tags,
+                child: TsundokuTextField(
+                  key: const ValueKey('editor-tags'),
+                  controller: _tags,
+                  enabled: !_submitting,
+                  multiline: true,
+                  minLines: 1,
+                  maxLines: 4,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                _tagsByLine ? t.editorFlow.tagsLines : t.editorFlow.tagsHint,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: TsundokuTheme.of(context).textMuted,
+                ),
+              ),
+            ],
           ],
         );
       case 'alt':

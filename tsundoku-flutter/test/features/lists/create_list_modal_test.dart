@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -7,14 +8,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/features/lists/create_list_modal.dart';
+import 'package:tsundoku_flutter/features/lists/smart_list_builder.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
-import 'package:tsundoku_flutter/shared/types/models.dart';
 
 class _CapturingAdapter implements HttpClientAdapter {
   RequestOptions? lastRequest;
   Object? lastBody;
+  final previews = <RequestOptions>[];
+  Future<ResponseBody> Function()? previewResponse;
 
   @override
   Future<ResponseBody> fetch(
@@ -26,6 +30,12 @@ class _CapturingAdapter implements HttpClientAdapter {
     lastBody = options.data;
 
     final path = options.uri.path;
+    if (options.method == 'POST' && path == '/api/lists/preview') {
+      previews.add(options);
+      if (previewResponse != null) return previewResponse!();
+      final rules = options.data as Map<String, dynamic>;
+      return _response(rules['categories'] == null ? 501 : 0);
+    }
     if (options.method == 'POST' && path.contains('/api/lists')) {
       return ResponseBody.fromString(
         jsonEncode({'id': 'new-list-id'}),
@@ -38,23 +48,6 @@ class _CapturingAdapter implements HttpClientAdapter {
     if (options.method == 'PUT' && path.contains('/api/lists/l1')) {
       return ResponseBody.fromString(
         jsonEncode(<String, dynamic>{}),
-        200,
-        headers: {
-          Headers.contentTypeHeader: ['application/json'],
-        },
-      );
-    }
-    if (path.contains('/api/media')) {
-      return ResponseBody.fromString(
-        jsonEncode([
-          {
-            'id': 'm1',
-            'title': 'Test Game',
-            'type': 'game',
-            'status': 0,
-            'createdAt': '2024-01-01T00:00:00Z',
-          },
-        ]),
         200,
         headers: {
           Headers.contentTypeHeader: ['application/json'],
@@ -75,12 +68,32 @@ class _CapturingAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+ResponseBody _response(int count) => ResponseBody.fromString(
+  jsonEncode({'itemsCount': count, 'previewCovers': []}),
+  200,
+  headers: {Headers.contentTypeHeader: ['application/json']},
+);
+
+CustomListSummary _smart(String json) => CustomListSummary.fromJson({
+  'id': 'l1',
+  'name': 'Smart',
+  'itemsCount': 3,
+  'updatedAt': '2024-01-01T00:00:00Z',
+  'isSmart': true,
+  'smartQueryJson': json,
+});
+
+Future<void> _waitForPreview(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pump();
+}
+
 Widget _buildSubject({
   required bool isOpen,
   CustomListSummary? list,
   VoidCallback? onClose,
   VoidCallback? onSaved,
-  SmartListBuilderWidget? smartListBuilder,
   _CapturingAdapter? adapter,
 }) {
   final dio = Dio()..httpClientAdapter = adapter ?? _CapturingAdapter();
@@ -94,7 +107,6 @@ Widget _buildSubject({
           list: list,
           onClose: onClose ?? () {},
           onSaved: onSaved ?? () {},
-          smartListBuilder: smartListBuilder,
         ),
       ),
     ),
@@ -232,90 +244,115 @@ void main() {
     expect(closed, isTrue);
   });
 
-  testWidgets('switches to smart list and renders smart list builder', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1200, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    await tester.pumpWidget(
-      _buildSubject(
-        isOpen: true,
-        smartListBuilder:
-            (
-              context, {
-              required query,
-              required onQueryChange,
-              required onMatchesChange,
-              required allMedia,
-            }) {
-              return Column(
-                children: [
-                  const Text('Custom Smart List Builder'),
-                  ElevatedButton(
-                    onPressed: () {
-                      onMatchesChange([
-                        MediaItem.fromJson(<String, dynamic>{
-                          'id': 'm1',
-                          'title': 'Test Media',
-                          'type': 'game',
-                          'status': 0,
-                          'createdAt': '2024-01-01T00:00:00Z',
-                        }),
-                      ]);
-                    },
-                    child: const Text('Simulate Matches'),
-                  ),
-                ],
-              );
-            },
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    // Click Smart list tab
-    await tester.tap(find.text('Умный список'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Custom Smart List Builder'), findsOneWidget);
-
-    // Simulate matches
-    await tester.tap(find.text('Simulate Matches'));
-    await tester.pumpAndSettle();
-
-    expect(find.byIcon(LucideIcons.zap), findsWidgets);
-    expect(find.text('Сейчас подходит: 1 тайтл'), findsOneWidget);
-  });
-
-  testWidgets(
-    'switches to smart list with real SmartListBuilder without setState-during-build error',
-    (tester) async {
+  group('server smart preview', () {
+    Future<void> open(
+      WidgetTester tester,
+      _CapturingAdapter adapter, {
+      String? rules,
+    }) async {
       tester.view.physicalSize = const Size(1200, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        _buildSubject(
+          isOpen: true,
+          adapter: adapter,
+          list: rules == null ? null : _smart(rules),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
 
-      await tester.pumpWidget(_buildSubject(isOpen: true));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-
+    testWidgets('create counts beyond one page and shows confirmed zero', (tester) async {
+      final adapter = _CapturingAdapter();
+      await open(tester, adapter);
+      expect(adapter.lastRequest, isNull);
       await tester.tap(find.text('Умный список'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-
-      expect(tester.takeException(), isNull);
-      expect(find.byIcon(LucideIcons.zap), findsWidgets);
-      expect(find.text('Сейчас подходит: 1 тайтл'), findsOneWidget);
-
+      expect(find.text('Проверяем совпадения…'), findsOneWidget);
+      await _waitForPreview(tester);
+      expect(find.text('Сейчас подходит: 501 тайтл'), findsOneWidget);
       await tester.ensureVisible(find.text('Аниме'));
-      await tester.pump();
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Аниме'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-
-      expect(tester.takeException(), isNull);
-      expect(find.byIcon(LucideIcons.zap), findsWidgets);
+      expect(find.text('Сейчас подходит: 501 тайтл'), findsNothing);
+      await _waitForPreview(tester);
+      expect(adapter.previews.last.data['categories'], ['anime']);
       expect(find.text('Сейчас подходит: 0 тайтлов'), findsOneWidget);
-    },
-  );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('edit previews and saves the same release rules', (tester) async {
+      final adapter = _CapturingAdapter();
+      await open(tester, adapter, rules: '{"releaseStatus":"FINISHED","limit":510}');
+      await _waitForPreview(tester);
+      final sent = adapter.previews.single.data;
+      expect(sent['releaseStatus'], 'FINISHED');
+      expect(sent['limit'], 510);
+      expect(find.text('Сейчас подходит: 501 тайтл'), findsOneWidget);
+      await tester.tap(find.text('Сохранить'));
+      await tester.pumpAndSettle();
+      expect(adapter.lastRequest!.method, 'PUT');
+      final payload = adapter.lastBody as Map<String, dynamic>;
+      expect(jsonDecode(payload['smartQueryJson'] as String), sent);
+    });
+
+    testWidgets('rejects invalid saved rules instead of previewing all', (tester) async {
+      final adapter = _CapturingAdapter();
+      await open(tester, adapter, rules: '{bad');
+      await _waitForPreview(tester);
+      expect(find.textContaining('Не удалось прочитать условия'), findsOneWidget);
+      expect(adapter.lastRequest, isNull);
+      final save = find.widgetWithText(ElevatedButton, 'Сохранить');
+      expect(tester.widget<ElevatedButton>(save).onPressed, isNull);
+    });
+
+    testWidgets('unavailable is distinct from zero and supports retry', (tester) async {
+      final adapter = _CapturingAdapter()
+        ..previewResponse = () async => ResponseBody.fromString('{}', 404);
+      await open(tester, adapter, rules: '{}');
+      await _waitForPreview(tester);
+      expect(find.text('Предпросмотр недоступен'), findsOneWidget);
+      expect(find.textContaining('Сейчас подходит'), findsNothing);
+      adapter.previewResponse = () async => _response(1);
+      await tester.tap(find.text('Повторить'));
+      await tester.pumpAndSettle();
+      expect(find.text('Сейчас подходит: 1 тайтл'), findsOneWidget);
+    });
+
+    testWidgets('debounces edits and discards late results after rules or profile change', (tester) async {
+      final first = Completer<ResponseBody>();
+      final second = Completer<ResponseBody>();
+      final adapter = _CapturingAdapter()..previewResponse = () => first.future;
+      await open(tester, adapter, rules: '{}');
+      await _waitForPreview(tester);
+      expect(adapter.previews, hasLength(1));
+      adapter.previewResponse = () => second.future;
+      final builder = tester.widget<SmartListBuilder>(find.byType(SmartListBuilder));
+      builder.onQueryChange(const SmartListQuery(minScore: 4));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      builder.onQueryChange(const SmartListQuery(minScore: 8));
+      await _waitForPreview(tester);
+      expect(adapter.previews, hasLength(2));
+      expect(adapter.previews.first.cancelToken!.isCancelled, isTrue);
+      expect(adapter.previews.last.data['minScore'], 8);
+      first.complete(_response(1));
+      await tester.pump();
+      expect(find.textContaining('Сейчас подходит'), findsNothing);
+      final scope = ProviderScope.containerOf(
+        tester.element(find.byType(CreateListModal)),
+        listen: false,
+      );
+      scope.read(serverSessionProvider.notifier).activate(
+        (profileId: 'other', url: 'http://localhost', token: null),
+      );
+      second.complete(_response(2));
+      await tester.pumpAndSettle();
+      expect(adapter.previews.last.cancelToken!.isCancelled, isTrue);
+      expect(find.textContaining('Сейчас подходит'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

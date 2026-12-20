@@ -1,0 +1,6 @@
+{
+  "loading": "Checking matches…",
+  "invalid": "Check the rule values and ranges.",
+  "unreadable": "Saved rules could not be read. Choose new rules before saving.",
+  "unavailable": "Preview unavailable"
+}

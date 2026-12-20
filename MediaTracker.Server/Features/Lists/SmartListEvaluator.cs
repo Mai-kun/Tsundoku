@@ -88,9 +88,6 @@ public static class SmartListEvaluator
         Dictionary<string, bool>? genreNormCache = null;
         Dictionary<string, bool>.AlternateLookup<ReadOnlySpan<char>> genreCacheSpan = default;
 
-        // Resolve sort direction and key selector up front so the loop is branch-free.
-        bool desc = !string.Equals(query.SortOrder, "asc", StringComparison.OrdinalIgnoreCase);
-
         bool onlyUnrated = query.OnlyUnrated == true;
         int? minScore = query.MinScore;
         int? maxScore = query.MaxScore;
@@ -233,8 +230,8 @@ public static class SmartListEvaluator
             filtered.Add(item);
         }
 
-        // In-place sort — no OrderedEnumerable or delegate allocations.
-        Sort(filtered, query.SortBy, desc);
+        // Sort the filtered items in place.
+        Sort(filtered, query);
 
         // Limit
         if (query.Limit is > 0 and var limit && limit < filtered.Count)
@@ -281,11 +278,11 @@ public static class SmartListEvaluator
         };
     }
 
-    private static void Sort(List<MediaItem> filtered, string? sortBy, bool desc)
+    internal static void Sort(List<MediaItem> filtered, SmartListQueryDto query)
     {
         // Null-safe comparison: nulls sort as 0, matching the original OrderBy(... ?? 0) semantics.
-        int dir = desc ? -1 : 1;
-        int cmp(MediaItem x, MediaItem y) => sortBy switch
+        int dir = string.Equals(query.SortOrder, "asc", StringComparison.OrdinalIgnoreCase) ? 1 : -1;
+        int cmp(MediaItem x, MediaItem y) => query.SortBy switch
         {
             "score" => dir * (x.Score ?? 0).CompareTo(y.Score ?? 0),
             "externalRating" => dir * (x.ExternalRating ?? 0).CompareTo(y.ExternalRating ?? 0),
@@ -294,8 +291,34 @@ public static class SmartListEvaluator
             "title" => dir * string.Compare(x.Title ?? string.Empty, y.Title ?? string.Empty, StringComparison.OrdinalIgnoreCase),
             _ => dir * x.CreatedAt.CompareTo(y.CreatedAt),
         };
-        filtered.Sort(cmp);
+        // Keep equal-key results stable across preview batches and saved lists.
+        filtered.Sort((x, y) =>
+        {
+            var primary = cmp(x, y);
+            if (primary != 0) return primary;
+            var created = y.CreatedAt.CompareTo(x.CreatedAt);
+            return created != 0 ? created : x.Id.CompareTo(y.Id);
+        });
     }
+
+    internal static bool IsValidPreview(SmartListQueryDto query) =>
+        query.Categories?.TrueForAll(category => CategoryBit(category) != 0) != false
+        && query.Statuses?.TrueForAll(status => Enum.IsDefined(status)) != false
+        && query.Genres?.Exists(string.IsNullOrWhiteSpace) != true
+        && query.Limit is not <= 0
+        && query.MinScore is not (< 0 or > 10)
+        && query.MaxScore is not (< 0 or > 10)
+        && !(query.MinScore > query.MaxScore)
+        && query.MinExternalRating is not (< 0 or > 10)
+        && query.MaxDurationMinutes is not <= 0
+        && query.MaxEpisodes is not <= 0
+        && query.MaxPages is not <= 0
+        && query.MaxChapters is not <= 0
+        && query.ReleaseYearFrom is not <= 0 && query.ReleaseYearTo is not <= 0
+        && NormalizeReleaseStatus(query.ReleaseStatus) is null or "FINISHED" or "RELEASING" or "NOT_YET_RELEASED"
+        && query.SortBy is null or "createdAt" or "score" or "releaseYear" or "title" or "externalRating"
+        && query.SortOrder?.ToLowerInvariant() is null or "asc" or "desc"
+        && !(query.ReleaseYearFrom > query.ReleaseYearTo);
 
     private const int CatAnime = 1 << 0;
     private const int CatTvShow = 1 << 1;
@@ -307,16 +330,20 @@ public static class SmartListEvaluator
     private static int BuildCategoryMask(List<string> cats)
     {
         var mask = 0;
-        foreach (var cat in cats)
-        {
-            if (cat.Equals("anime", StringComparison.OrdinalIgnoreCase)) mask |= CatAnime;
-            else if (cat.Equals("tvshow", StringComparison.OrdinalIgnoreCase)) mask |= CatTvShow;
-            else if (cat.Equals("movie", StringComparison.OrdinalIgnoreCase)) mask |= CatMovie;
-            else if (cat.Equals("game", StringComparison.OrdinalIgnoreCase)) mask |= CatGame;
-            else if (cat.Equals("manga", StringComparison.OrdinalIgnoreCase)) mask |= CatManga;
-            else if (cat.Equals("book", StringComparison.OrdinalIgnoreCase)) mask |= CatBook;
-        }
+        foreach (var cat in cats) mask |= CategoryBit(cat);
         return mask;
+    }
+
+    private static int CategoryBit(string? cat)
+    {
+        if (cat is null) return 0;
+        if (cat.Equals("anime", StringComparison.OrdinalIgnoreCase)) return CatAnime;
+        if (cat.Equals("tvshow", StringComparison.OrdinalIgnoreCase)) return CatTvShow;
+        if (cat.Equals("movie", StringComparison.OrdinalIgnoreCase)) return CatMovie;
+        if (cat.Equals("game", StringComparison.OrdinalIgnoreCase)) return CatGame;
+        if (cat.Equals("manga", StringComparison.OrdinalIgnoreCase)) return CatManga;
+        if (cat.Equals("book", StringComparison.OrdinalIgnoreCase)) return CatBook;
+        return 0;
     }
 
     private static int ItemCategoryBit(MediaItem item) => item switch

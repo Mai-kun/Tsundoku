@@ -38,11 +38,29 @@ public static class PromotedSubcategorySql
             // Жанровые значения матчатся и слагом, и исходным названием: резолвер даёт канон
             // ("Комиксы" → comics), исходный needles остаётся для строк, записанных мимо пайплайна.
             PromotedMatchKind.Genre => GenreMatchClause(sub, columnPrefix),
-            PromotedMatchKind.Tag =>
-                $"contains_ci(',' || REPLACE(COALESCE({columnPrefix}{column}, ''), ' ', '') || ',', ',' || @{param} || ',') = 1",
+            PromotedMatchKind.Tag => TagMatchClause($"{columnPrefix}{column}", $"@{param}"),
             _ => "1 = 0",
         };
     }
+
+    // A legacy array may contain a single tag with a comma. Compare each decoded
+    // string at equal length so contains_ci cannot match part of such a tag.
+    // Only try JSON for array candidates. A malformed array is ordinary CSV.
+    private static string TagMatchClause(string column, string parameter) =>
+        $"""
+        CASE
+            WHEN {column} IS NULL OR {column} = '' THEN 0
+            WHEN substr(ltrim({column}, char(9, 10, 13, 32)), 1, 1) = '[' AND json_valid({column})
+            THEN EXISTS (
+                SELECT 1 FROM json_each({column}) AS tag
+                WHERE tag.type = 'text'
+                  AND length(REPLACE(tag.value, ' ', '')) = length({parameter})
+                  AND contains_ci(REPLACE(tag.value, ' ', ''), {parameter})
+            )
+            ELSE instr({parameter}, ',') = 0
+                 AND contains_ci(',' || REPLACE({column}, ' ', '') || ',', ',' || {parameter} || ',')
+        END = 1
+        """;
 
     /// <summary>Значение параметра условия (нормализация как в SQL-фрагменте).</summary>
     public static string ParameterValue(PromotedSubcategory sub) =>

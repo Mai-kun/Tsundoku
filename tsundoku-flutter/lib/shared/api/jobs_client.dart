@@ -60,10 +60,21 @@ String runningJobStep(JobProgress job, Translations t) {
 /// `modalTab: "jobs" | "review"`.
 enum JobsModalTab { jobs, review }
 
+enum JobCancelStage { sending, requested, unverified, retryable }
+
+@immutable
+class JobCancellation {
+  const JobCancellation(this.stage, [this.status]);
+
+  final JobCancelStage stage;
+  final int? status;
+}
+
 /// Immutable snapshot of the background jobs client state.
 @immutable
 class JobsState {
   final List<JobProgress> jobs;
+  final Map<String, JobCancellation> cancellations;
   final List<PendingMatchItemDto> pendingMatches;
   final List<FranchiseSuggestion> franchiseSuggestions;
   final bool isModalOpen;
@@ -73,6 +84,7 @@ class JobsState {
 
   const JobsState({
     this.jobs = const <JobProgress>[],
+    this.cancellations = const {},
     this.pendingMatches = const <PendingMatchItemDto>[],
     this.franchiseSuggestions = const <FranchiseSuggestion>[],
     this.isModalOpen = false,
@@ -90,6 +102,7 @@ class JobsState {
 
   JobsState copyWith({
     List<JobProgress>? jobs,
+    Map<String, JobCancellation>? cancellations,
     List<PendingMatchItemDto>? pendingMatches,
     List<FranchiseSuggestion>? franchiseSuggestions,
     bool? isModalOpen,
@@ -98,6 +111,7 @@ class JobsState {
     int? progressVersion,
   }) => JobsState(
     jobs: jobs ?? this.jobs,
+    cancellations: cancellations ?? this.cancellations,
     pendingMatches: pendingMatches ?? this.pendingMatches,
     franchiseSuggestions: franchiseSuggestions ?? this.franchiseSuggestions,
     isModalOpen: isModalOpen ?? this.isModalOpen,
@@ -337,6 +351,7 @@ class JobsClientController extends Notifier<JobsState> {
   /// desynced active jobs.
   Future<void> syncJobs() async {
     final generation = _connectionGeneration;
+    final cancellations = state.cancellations;
     final changed = <String>{};
     _pendingSnapshots.add(changed);
     try {
@@ -378,6 +393,13 @@ class JobsClientController extends Notifier<JobsState> {
         } else if (isActiveJob(localJob)) {
           // A queue can be healthy without a percentage change for minutes.
           _armSafetyTimer(localJob);
+        }
+        // A poll started before a failed POST cannot authorize another POST.
+        final id = serverJob.jobId;
+        if (cancellations[id] != null &&
+            isActiveJob(serverJob) &&
+            identical(cancellations[id], state.cancellations[id])) {
+          _confirmActive(id);
         }
       }
 
@@ -586,13 +608,56 @@ class JobsClientController extends Notifier<JobsState> {
   // cancel.
   // ------------------------------------------------------------------
 
-  Future<void> cancel(String jobId) async {
-    try {
-      await api.requestVoid('/api/jobs/$jobId/cancel', method: 'POST');
-    } catch (error) {
-      // Report the error without interrupting the calling flow.
-      debugPrint('Failed to cancel job $jobId: $error');
+  JobCancellation _setCancellation(
+    String id,
+    JobCancelStage stage, [
+    int? status,
+  ]) {
+    final request = JobCancellation(stage, status);
+    state = state.copyWith(
+      cancellations: {...state.cancellations, id: request},
+    );
+    return request;
+  }
+
+  void _confirmActive(String id) {
+    final request = state.cancellations[id];
+    if (request != null && request.stage == JobCancelStage.unverified) {
+      _setCancellation(id, JobCancelStage.retryable, request.status);
     }
+  }
+
+  Future<void> cancel(String jobId) async {
+    final previous = state.cancellations[jobId];
+    if (previous != null && previous.stage != JobCancelStage.retryable) return;
+    if (!state.jobs.any((job) => job.jobId == jobId && isActiveJob(job))) {
+      return;
+    }
+    final generation = _connectionGeneration;
+    final client = api;
+    final request = _setCancellation(jobId, JobCancelStage.sending);
+    bool pending() =>
+        ref.mounted &&
+        generation == _connectionGeneration &&
+        identical(client, api) &&
+        identical(state.cancellations[jobId], request);
+    try {
+      await client.requestVoid(
+        '/api/jobs/${Uri.encodeComponent(jobId)}/cancel',
+        method: 'POST',
+      );
+    } catch (error) {
+      if (!pending()) return;
+      _setCancellation(
+        jobId,
+        JobCancelStage.unverified,
+        error is ApiError ? error.status : null,
+      );
+      await syncJobs();
+      return;
+    }
+    // The server accepted a request. Only an observed outcome settles the job.
+    if (pending()) _setCancellation(jobId, JobCancelStage.requested);
   }
 
   void _armSafetyTimer(JobProgress job) {
@@ -669,7 +734,10 @@ class JobsClientController extends Notifier<JobsState> {
         return;
       }
     }
-    if (fromEvent) _protectFromSnapshots(job.jobId);
+    if (fromEvent) {
+      _protectFromSnapshots(job.jobId);
+      if (isActiveJob(job)) _confirmActive(job.jobId);
+    }
     List<JobProgress> jobs;
     if (index == -1) {
       jobs = [...state.jobs, job];
@@ -708,6 +776,9 @@ class JobsClientController extends Notifier<JobsState> {
 
     state = state.copyWith(
       jobs: jobs,
+      cancellations: nowTerminal && state.cancellations.containsKey(job.jobId)
+          ? (Map.of(state.cancellations)..remove(job.jobId))
+          : null,
       settledVersion: (jobSettled || activeCleared)
           ? state.settledVersion + 1
           : state.settledVersion,

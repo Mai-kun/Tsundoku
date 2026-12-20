@@ -2,5 +2,13 @@
   "removed": "Removed from group",
   "restore": "Restore",
   "additions": "Will be added",
-  "existing": "Already in the group"
+  "existing": "Already in the group",
+  "sending": "Requesting cancellation…",
+  "requested": "Cancellation requested. Waiting for the result.",
+  "noResponse": "No response to the cancellation request.",
+  "jobGone": "The server could not find this job to cancel.",
+  "denied": "You do not have permission to cancel this job.",
+  "rejected": "Cancellation could not be confirmed (HTTP {status: int}).",
+  "unverified": "Waiting for a job status update.",
+  "retry": "Retry cancellation"
 }

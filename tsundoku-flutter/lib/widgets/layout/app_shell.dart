@@ -25,13 +25,19 @@ class AppShell extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<AppShell> createState() => _AppShellState();
+  ConsumerState<AppShell> createState() => AppShellState();
 }
 
-class _AppShellState extends ConsumerState<AppShell> {
+class AppShellState extends ConsumerState<AppShell> {
   bool _isCreateListOpen = false;
   final GlobalKey<ListPickerState> _listPickerKey =
       GlobalKey<ListPickerState>();
+
+  bool closeCreateList() {
+    if (!_isCreateListOpen) return false;
+    setState(() => _isCreateListOpen = false);
+    return true;
+  }
 
   @override
   Widget build(BuildContext context) {

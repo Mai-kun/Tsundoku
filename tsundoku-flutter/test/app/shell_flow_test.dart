@@ -8,13 +8,29 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/app/app.dart';
+import 'package:tsundoku_flutter/app/navigation_history.dart';
+import 'package:tsundoku_flutter/features/drop-reason/drop_reason_prompt.dart';
+import 'package:tsundoku_flutter/features/lists/create_list_modal.dart';
+import 'package:tsundoku_flutter/features/lists/list_picker.dart';
 import 'package:tsundoku_flutter/features/settings/first_run_storage_modal.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart' as i18n;
 import 'package:tsundoku_flutter/shared/types/models.dart';
+import 'package:tsundoku_flutter/shared/ui/confirm_dialog.dart';
+import 'package:tsundoku_flutter/shared/ui/context_menu_controller.dart';
 import 'package:tsundoku_flutter/views/home_view.dart';
+import 'package:tsundoku_flutter/views/media_detail_view.dart';
+
+const _book = {
+  'id': 'gesture',
+  'title': 'Back navigation test',
+  'type': 'book',
+  'status': 1,
+  'createdAt': '2026-01-01T00:00:00Z',
+  'updatedAt': '2026-01-01T00:00:00Z',
+};
 
 class _NoopJobs extends JobsClientController {
   @override
@@ -29,6 +45,7 @@ class _ShellAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     final data = switch (options.path) {
+      '/api/media/gesture' => _book,
       '/api/settings/storage' => {
         'mode': 'default',
         'defaultDirectory': '/default',
@@ -102,6 +119,60 @@ Future<ProviderContainer> _pumpShell(
 }
 
 void main() {
+  testWidgets('F01a system back leaves the underlying list picker open', (
+    tester,
+  ) async {
+    final container = await _pumpShell(tester);
+    container.read(activeListPickerMediaIdProvider.notifier).set('gesture');
+    await tester.pumpAndSettle();
+    tester.widget<ListPicker>(find.byType(ListPicker)).onCreateList!();
+    await tester.pumpAndSettle();
+    expect(find.byType(CreateListModal), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(CreateListModal), findsNothing);
+    expect(find.byType(ListPicker), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ListPicker), findsNothing);
+  });
+
+  testWidgets('F01a system back closes one layer before restoring the list', (
+    tester,
+  ) async {
+    final container = await _pumpShell(tester);
+    final home = tester.widget<HomeView>(find.byType(HomeView));
+    home.onOpen(MediaItem.fromJson(_book));
+    await tester.pumpAndSettle();
+    expect(find.byType(MediaDetailView), findsOneWidget);
+
+    container.read(dropPromptStateProvider.notifier).open(
+      const DropPromptTarget(id: 'gesture', title: 'Book'),
+    );
+    await tester.pumpAndSettle();
+    final answer = container.read(confirmDialogProvider.notifier).request(
+      const ConfirmRequest(key: 'go-back', title: 'Confirm?'),
+    );
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(container.read(confirmDialogProvider).current, isNull);
+    expect(await answer, isFalse);
+    expect(container.read(dropPromptStateProvider), isNotNull);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(container.read(dropPromptStateProvider), isNull);
+    expect(find.byType(MediaDetailView), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(MediaDetailView), findsNothing);
+    expect(find.byType(HomeView), findsOneWidget);
+    expect(container.read(navigationHistoryProvider).canGoForward, isTrue);
+    final context = tester.element(find.byType(HomeView));
+    expect(ModalRoute.of(context)!.popDisposition, RoutePopDisposition.bubble);
+  });
+
   testWidgets('F18c startup retries once and reuses the reported paths', (
     tester,
   ) async {
@@ -117,6 +188,11 @@ void main() {
     expect(find.text(_storage.defaultDirectory), findsOneWidget);
     expect(find.text(_storage.portableDirectory), findsOneWidget);
     expect(api.reads, 2);
+    final context = tester.element(find.byType(FirstRunStorageModal));
+    expect(ModalRoute.of(context)!.popDisposition, RoutePopDisposition.doNotPop);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(FirstRunStorageModal), findsOneWidget);
   });
 
   testWidgets('F18c ignores paths returned by a previous session', (

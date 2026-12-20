@@ -189,6 +189,8 @@ class _AppRouterState extends ConsumerState<_AppRouter>
   late final ContextMenuController _contextMenuController;
 
   final _editorKey = GlobalKey<EditMediaWorkspaceState>();
+  final _appShellKey = GlobalKey<AppShellState>();
+  final _dropReasonKey = GlobalKey<DropReasonModalState>();
   bool _isCreateOpen = false; // CreateModal ✓
   MediaItem? _editingItem;
   bool _isSearchOpen = false; // SearchModal ✓
@@ -564,6 +566,13 @@ class _AppRouterState extends ConsumerState<_AppRouter>
     ref.read(apiClientProvider).getSources().ignore();
   }
 
+  bool get _hasLocalModal =>
+      _firstRunSettings != null ||
+      _isSearchOpen ||
+      _isCreateOpen ||
+      _isStaleBacklogOpen ||
+      _isExitModalOpen;
+
   bool _hasBlockingModalOpen() {
     final rootNav = Navigator.maybeOf(context, rootNavigator: true);
     return (rootNav != null && rootNav.canPop()) ||
@@ -571,12 +580,8 @@ class _AppRouterState extends ConsumerState<_AppRouter>
         ref.read(confirmDialogProvider).current != null ||
         ref.read(activeListPickerMediaIdProvider) != null ||
         ref.read(dropPromptStateProvider) != null ||
-        _firstRunSettings != null ||
-        _isSearchOpen ||
-        _isCreateOpen ||
-        _isStaleBacklogOpen ||
         ref.read(jobsClientProvider).isModalOpen ||
-        _isExitModalOpen;
+        _hasLocalModal;
   }
 
   /// Close the topmost dialog first, then move backward through route history.
@@ -596,11 +601,17 @@ class _AppRouterState extends ConsumerState<_AppRouter>
         unawaited(rootNav.maybePop());
         return true;
       }
-      if (_firstRunSettings != null) return true;
       if (ref.read(confirmDialogProvider).current != null) {
-        ref
-            .read(confirmDialogProvider.notifier)
-            .settle(false, ConfirmRemember.none);
+        ref.read(confirmDialogProvider.notifier).cancel();
+        return true;
+      }
+      if (_firstRunSettings != null) return true;
+      if (ref.read(dropPromptStateProvider) != null) {
+        _dropReasonKey.currentState?.handleSkip();
+        return true;
+      }
+      if (_isStaleBacklogOpen) {
+        setState(() => _isStaleBacklogOpen = false);
         return true;
       }
       if (_isSearchOpen) {
@@ -618,14 +629,6 @@ class _AppRouterState extends ConsumerState<_AppRouter>
         });
         return true;
       }
-      if (_isStaleBacklogOpen) {
-        setState(() => _isStaleBacklogOpen = false);
-        return true;
-      }
-      if (ref.read(jobsClientProvider).isModalOpen) {
-        ref.read(jobsClientProvider.notifier).closeModal();
-        return true;
-      }
       if (_isExitModalOpen) {
         setState(() {
           _isExitModalOpen = false;
@@ -633,11 +636,15 @@ class _AppRouterState extends ConsumerState<_AppRouter>
         });
         return true;
       }
+      if (ref.read(jobsClientProvider).isModalOpen) {
+        ref.read(jobsClientProvider.notifier).closeModal();
+        return true;
+      }
+      if (_appShellKey.currentState?.closeCreateList() == true) return true;
       if (ref.read(activeListPickerMediaIdProvider) != null) {
         closeListPicker(ref);
         return true;
       }
-      if (ref.read(dropPromptStateProvider) != null) return true;
     }
 
     final history = ref.read(navigationHistoryProvider.notifier);
@@ -1296,7 +1303,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
       ],
     );
 
-    return Material(
+    final shell = Material(
       color: Colors.transparent,
       child: CallbackShortcuts(
         bindings: {
@@ -1322,6 +1329,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
                     onSecondaryTapUp: (details) =>
                         _showAppContextMenu(details.globalPosition),
                     child: AppShell(
+                      key: _appShellKey,
                       onListsChanged: mediaChanged,
                       sidebar: Sidebar(
                         activeView: _activeView,
@@ -1410,13 +1418,13 @@ class _AppRouterState extends ConsumerState<_AppRouter>
                       openDetailById(id);
                     },
                   ),
-                if (dropPrompt != null) const DropReasonModal(),
                 if (_isStaleBacklogOpen)
                   StaleBacklogModal(
                     isOpen: _isStaleBacklogOpen,
                     onClose: () => setState(() => _isStaleBacklogOpen = false),
                     onMediaChanged: mediaChanged,
                   ),
+                if (dropPrompt != null) DropReasonModal(key: _dropReasonKey),
                 if (_firstRunSettings case final settings?)
                   FirstRunStorageModal(
                     initialSettings: settings,
@@ -1431,6 +1439,30 @@ class _AppRouterState extends ConsumerState<_AppRouter>
           ),
         ),
       ),
+    );
+
+    // Navigator dialogs own their routes. On the home route the system
+    // should take over only when there is no shell layer or history left.
+    final handlesBack =
+        _hasLocalModal ||
+        confirmOpen ||
+        dropPrompt != null ||
+        jobsModalOpen ||
+        _isTransientView(_activeView) ||
+        ref.watch(navigationHistoryProvider.select((s) => s.canGoBack)) ||
+        ref.watch(contextMenuStoreProvider.select((s) => s.isOpen)) ||
+        ref.watch(lightboxProvider.select((s) => s.isOpen)) ||
+        ref.watch(activeListPickerMediaIdProvider) != null;
+    return PopScope<Object?>(
+      canPop: !handlesBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || !handlesBack || !isCurrentServerData) return;
+        if (!goBack() && _isTransientView(_activeView)) {
+          // A direct link can open a detail without a previous entry.
+          _replaceInitialView(AppViews.home);
+        }
+      },
+      child: shell,
     );
   }
 }

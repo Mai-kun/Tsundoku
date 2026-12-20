@@ -51,48 +51,35 @@ class Header extends ConsumerWidget {
     final vpWidth = MediaQuery.sizeOf(context).width;
     final padH = vpWidth >= 1024
         ? 32.0
-        : (vpWidth >= 640 ? 24.0 : 16.0); // px-4 sm:px-6 lg:px-8
+        : (vpWidth >= 640 ? 24.0 : vpWidth < 400 ? 8.0 : 16.0);
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: padH),
-      child: SizedBox(
-        height: double.infinity,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Row(
-              children: [
-                SizedBox(
-                  width: 224, // w-56
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis, // truncate
-                    style: TextStyle(
-                      fontSize: 16, // text-base
-                      fontWeight: FontWeight.w600, // font-semibold
-                      letterSpacing: -0.4, // tracking-tight @ 16px
-                      color: th.textPrimary, // text-ink
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                Row(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final scaled = MediaQuery.textScalerOf(context).scale(12) > 16;
+          final compact = width < 440 || scaled;
+          // Allow space on both sides for the title and trailing buttons.
+          final searchWidth = (width - 448 - 46 - (isOffline ? 128 : 0))
+              .clamp(0.0, vpWidth >= 1024 ? 512.0 : 448.0)
+              .toDouble();
+          final centered = !scaled && searchWidth >= 224;
+          final trailing = Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     AnimatedSwitcher(
                       duration: const Duration(milliseconds: 180),
                       switchInCurve: Curves.easeOutCubic,
                       switchOutCurve: Curves.easeInCubic,
-                      // Outgoing entries can repeat a state during rapid updates.
                       // Leave transition keys to AnimatedSwitcher so each fade is unique.
                       transitionBuilder: _activityFade,
                       child: isUpdating
                           ? Tooltip(
                               key: const ValueKey('updating'),
                               message: t.header.updatingData,
-                              child: const SizedBox(
-                                width: 36, // size-9
+                              child: SizedBox(
+                                width: compact ? 22 : 36,
                                 height: 36,
                                 child: Center(
                                   child: SizedBox(
@@ -100,7 +87,7 @@ class Header extends ConsumerWidget {
                                     height: 16,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: Color(0xFF818CF8),
+                                      color: th.accentSoft,
                                     ),
                                   ),
                                 ),
@@ -108,7 +95,7 @@ class Header extends ConsumerWidget {
                             )
                           : const SizedBox.shrink(key: ValueKey('idle')),
                     ),
-                    const SizedBox(width: 10), // gap-2.5
+                    SizedBox(width: compact ? 4 : 10),
                     TsundokuPopoverMenu<Locale>(
                       id: 'language-select',
                       options: localeOptions,
@@ -120,14 +107,22 @@ class Header extends ConsumerWidget {
                       },
                       label: t.header.language,
                       placement: PopoverPlacement.bottomEnd,
-                      trigger: (context, ctx) => _LanguageTrigger(
-                        code: locale.wire.toUpperCase(),
-                        isOpen: ctx.isOpen,
-                        th: th,
-                      ),
+                      trigger: (context, ctx) => compact
+                          ? Tooltip(
+                              message: t.header.language,
+                              child: SizedBox.square(
+                                dimension: 36,
+                                child: Icon(LucideIcons.languages, size: 15, color: th.textPrimary),
+                              ),
+                            )
+                          : _LanguageTrigger(
+                              code: locale.wire.toUpperCase(),
+                              isOpen: ctx.isOpen,
+                              th: th,
+                            ),
                     ),
                     if (onExitClick != null) ...[
-                      const SizedBox(width: 10), // gap-2.5
+                      SizedBox(width: compact ? 4 : 10),
                       Tooltip(
                         message: t.header.exit,
                         child: TsundokuButton(
@@ -136,7 +131,7 @@ class Header extends ConsumerWidget {
                           iconOnly: true,
                           onPressed: onExitClick,
                           child: Icon(
-                            LucideIcons.power, // Power size={16}
+                            LucideIcons.power,
                             size: 16,
                             color: th.textMuted,
                           ),
@@ -144,19 +139,42 @@ class Header extends ConsumerWidget {
                       ),
                     ],
                   ],
+                );
+          return Row(
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Text(
+                    title,
+                    semanticsLabel: title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis, // truncate
+                    style: TextStyle(
+                      fontSize: 16, // text-base
+                      fontWeight: FontWeight.w600, // font-semibold
+                      letterSpacing: -0.4, // tracking-tight @ 16px
+                      color: th.textPrimary, // text-ink
+                    ),
+                  ),
                 ),
-              ],
-            ),
-
-            _CenteredSearch(
-              t: t,
-              th: th,
-              isOffline: isOffline,
-              onSearch: onSearch,
-              showSearchShortcut: showSearchShortcut,
-            ),
-          ],
-        ),
+              ),
+              _CenteredSearch(
+                t: t,
+                th: th,
+                isOffline: isOffline,
+                onSearch: onSearch,
+                showSearchShortcut: showSearchShortcut,
+                searchWidth: centered ? searchWidth : null,
+                compact: compact,
+              ),
+              if (centered)
+                Expanded(child: Align(alignment: Alignment.centerRight, child: trailing))
+              else
+                trailing,
+            ],
+          );
+        },
       ),
     );
   }
@@ -168,6 +186,8 @@ class _CenteredSearch extends ConsumerWidget {
   final bool isOffline;
   final VoidCallback onSearch;
   final bool showSearchShortcut;
+  final double? searchWidth;
+  final bool compact;
 
   const _CenteredSearch({
     required this.t,
@@ -175,6 +195,8 @@ class _CenteredSearch extends ConsumerWidget {
     required this.isOffline,
     required this.onSearch,
     required this.showSearchShortcut,
+    required this.searchWidth,
+    required this.compact,
   });
 
   @override
@@ -210,6 +232,7 @@ class _CenteredSearch extends ConsumerWidget {
                       size: 15,
                       color: Color(0xFFFBBF24), // text-amber-400
                     ),
+                    if (!compact) ...[
                     const SizedBox(width: 6), // gap-1.5
                     Text(
                       t.header.offlineBadgeText,
@@ -219,6 +242,7 @@ class _CenteredSearch extends ConsumerWidget {
                         color: Color(0xFFFBBF24), // text-amber-400
                       ),
                     ),
+                    ],
                   ],
                 ),
               ),
@@ -226,8 +250,7 @@ class _CenteredSearch extends ConsumerWidget {
           ),
         Builder(
           builder: (context) {
-            final compact = MediaQuery.sizeOf(context).width < 640; // sm:
-            if (compact) {
+            if (searchWidth == null) {
               return Tooltip(
                 message: searchTooltip,
                 child: TsundokuButton(
@@ -243,13 +266,10 @@ class _CenteredSearch extends ConsumerWidget {
                 ),
               );
             }
-            final width = MediaQuery.sizeOf(context).width >= 1024
-                ? 512.0 // sm:w-[32rem] (lg ≥1024)
-                : 448.0; // w-[28rem]
             return Tooltip(
               message: searchTooltip,
               child: SizedBox(
-                width: width,
+                width: searchWidth,
                 child: TsundokuButton(
                   variant: ButtonVariant.secondary,
                   size: ButtonSize.md,

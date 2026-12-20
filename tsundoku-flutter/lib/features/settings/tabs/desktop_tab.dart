@@ -13,6 +13,7 @@ import '../../../shared/i18n/index.dart';
 import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/ui/confirm_dialog.dart';
+import '../../../shared/ui/server_profile_actions.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
 import '../../../shared/utils/ui_settings.dart';
@@ -587,11 +588,8 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // 1. Servers & Connections Section
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
+                ServerProfileActions(
+                  details: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
@@ -613,8 +611,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(width: 16),
+                  actions: [
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: theme.accent,
@@ -1028,7 +1025,8 @@ class _ServerProfileRow extends ConsumerWidget {
           width: isActive ? 1.5 : 1.0,
         ),
       ),
-      child: Row(
+      child: ServerProfileActions(
+        details: Row(
         children: [
           if (pending)
             _pendingIndicator
@@ -1078,8 +1076,10 @@ class _ServerProfileRow extends ConsumerWidget {
               ],
             ),
           ),
-          if (!isActive) ...[
-            const SizedBox(width: 8),
+        ],
+      ),
+      actions: [
+          if (!isActive)
             OutlinedButton(
               style: OutlinedButton.styleFrom(
                 foregroundColor: theme.textPrimary,
@@ -1098,8 +1098,6 @@ class _ServerProfileRow extends ConsumerWidget {
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
               ),
             ),
-          ],
-          const SizedBox(width: 4),
           IconButton(
             tooltip: t.serverConnect.edit,
             onPressed: onEdit,

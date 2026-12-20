@@ -33,6 +33,8 @@ void main() {
   Future<void> pumpHeader(
     WidgetTester tester, {
     Size size = const Size(1440, 900),
+    String title = 'Аниме',
+    double textScale = 1,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -44,11 +46,17 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(textScale),
+            ),
+            child: child!,
+          ),
           home: Scaffold(
             body: SizedBox(
               height: 64,
               child: Header(
-                title: 'Аниме',
+                title: title,
                 onSearch: () => searched += 1,
                 onExitClick: () => exited += 1,
               ),
@@ -103,6 +111,34 @@ void main() {
     await pumpHeader(tester);
     expect(find.text('Офлайн'), findsOneWidget);
     expect(find.byIcon(LucideIcons.cloudOff), findsOneWidget);
+  });
+
+  testWidgets('a narrow offline header reserves room for status and controls', (
+    tester,
+  ) async {
+    const title = 'A very long library section name';
+    container.read(offlineModeProvider.notifier).refresh(
+      OfflineModeResponse.fromJson({'offlineMode': true, 'hasDatabases': false}),
+    );
+    final activity = container.read(networkActivityProvider.notifier);
+    activity.begin();
+    await pumpHeader(
+      tester,
+      size: const Size(320, 800),
+      title: title,
+      textScale: 1.8,
+    );
+    final heading = tester.getRect(find.text(title));
+    final status = tester.getRect(find.byIcon(LucideIcons.cloudOff));
+    expect(heading.width, greaterThan(0));
+    expect(heading.right, lessThan(status.left));
+    expect(tester.widget<Text>(find.text(title)).semanticsLabel, title);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byIcon(LucideIcons.search));
+    await tester.tap(find.byIcon(LucideIcons.power));
+    expect((searched, exited), (1, 1));
+    activity.end();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('активные задачи → спиннер обновления', (tester) async {

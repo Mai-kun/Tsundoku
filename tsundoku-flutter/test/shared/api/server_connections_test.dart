@@ -661,6 +661,69 @@ void main() {
   );
 
   group('TsundokuRoot & ServerConnectView widget flow', () {
+    testWidgets('narrow cards keep actions below the address and show denied access', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(360, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      const profile = ServerProfile(
+        id: 'remote',
+        name: 'My remote library',
+        url: 'https://a-long-name.example.invalid/server',
+      );
+      final storage = _FakeConnectionsStorage(
+        stored: const ServerConnectionsData(
+          activeProfileId: 'remote',
+          profiles: [profile],
+        ),
+      );
+      final denied = ServerPingResult(
+        ServerPingStatus.forbidden,
+        '${t.profileFlow.sourcesDenied} Missing scope.',
+      );
+      final container = ProviderContainer.test(
+        overrides: [
+          serverConnectionsProvider.overrideWith(
+            () => ServerConnectionsController(
+              storage: storage,
+              pinger: (_, {apiToken}) async => denied,
+            ),
+          ),
+        ],
+      );
+      await container.read(serverConnectionsProvider.notifier).resolveStartup();
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(1.5),
+                ),
+                child: const ServerConnectView(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text(t.profileFlow.forbidden), findsOneWidget);
+      expect(find.text(t.serverConnect.needsToken), findsNothing);
+      expect(find.text(denied.errorMessage!), findsNWidgets(2));
+      final address = tester.getRect(
+        find.byWidgetPredicate((w) => w is Text && w.data == profile.url),
+      );
+      expect(address.width, greaterThan(180));
+      final connect = find.text(t.serverConnect.connect);
+      expect(tester.getTopLeft(connect).dy, greaterThan(address.bottom));
+      await tester.tap(connect);
+      await tester.pumpAndSettle();
+      expect(container.read(serverConnectionsProvider).needsServerSelection, isTrue);
+      expect(find.text(denied.errorMessage!), findsNWidgets(2));
+    });
+
     testWidgets(
       'renders ServerConnectView inside the debug overlay when offline',
       (tester) async {

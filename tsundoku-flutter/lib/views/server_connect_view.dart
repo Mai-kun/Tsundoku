@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import '../shared/api/server_connections.dart';
 import '../shared/i18n/index.dart';
 import '../shared/theme/tsundoku_tokens.dart';
+import '../shared/ui/server_profile_actions.dart';
 import '../shared/ui/text_field.dart';
 
 class ServerConnectView extends ConsumerStatefulWidget {
@@ -310,10 +311,8 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
+                          ServerProfileActions(
+                            details: Text(
                                   labels.savedServers,
                                   style: TextStyle(
                                     fontSize: 14,
@@ -321,7 +320,7 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                                     color: th.textPrimary,
                                   ),
                                 ),
-                              ),
+                            actions: [
                               TextButton.icon(
                                 onPressed: _refreshStatuses,
                                 icon: const Icon(
@@ -622,7 +621,8 @@ class _ProfileCard extends ConsumerWidget {
           color: isActive ? th.accent.withAlpha(140) : th.borderSubtle,
         ),
       ),
-      child: Row(
+      child: ServerProfileActions(
+        details: Row(
         children: [
           Container(
             width: 10,
@@ -688,7 +688,9 @@ class _ProfileCard extends ConsumerWidget {
               ],
             ),
           ),
-          const SizedBox(width: 8),
+        ],
+      ),
+      actions: [
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: th.accent,
@@ -704,7 +706,6 @@ class _ProfileCard extends ConsumerWidget {
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
           ),
-          const SizedBox(width: 4),
           IconButton(
             tooltip: labels.edit,
             onPressed: disabled ? null : onEdit,

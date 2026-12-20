@@ -193,6 +193,7 @@ class _CreateListModalState extends ConsumerState<CreateListModal>
 
     return TsundokuModal(
       isOpen: true,
+      closable: !_busy,
       onClose: widget.onClose,
       size: ModalSize.lg,
       contentPadding: EdgeInsets.zero,
@@ -251,7 +252,7 @@ class _CreateListModalState extends ConsumerState<CreateListModal>
                           size: 18,
                           color: Color(0xFF94A3B8),
                         ),
-                        onPressed: widget.onClose,
+                        onPressed: _busy ? null : widget.onClose,
                       ),
                     ],
                   ),
@@ -524,7 +525,7 @@ class _CreateListModalState extends ConsumerState<CreateListModal>
                     spacing: 8,
                     children: [
                       TextButton(
-                        onPressed: widget.onClose,
+                        onPressed: _busy ? null : widget.onClose,
                         child: Text(
                           t.views.listModal.cancel,
                           style: const TextStyle(

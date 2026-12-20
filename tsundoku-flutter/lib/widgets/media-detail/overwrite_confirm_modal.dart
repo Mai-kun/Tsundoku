@@ -34,6 +34,7 @@ class OverwriteConfirmModal extends ConsumerWidget {
 
     return TsundokuModal(
       isOpen: isOpen,
+      closable: !busy,
       onClose: onClose,
       size: ModalSize.md,
       contentPadding: EdgeInsets.zero,

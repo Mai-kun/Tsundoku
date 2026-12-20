@@ -51,14 +51,24 @@ class _FakeSearchAdapter implements HttpClientAdapter {
     final path = options.path;
 
     if (path.contains('/api/settings/sources')) {
+      const sourceDefaults = {
+        'description': '',
+        'requiresApiKey': false,
+        'optionalApiKey': false,
+        'isConfigured': true,
+        'hasKey': false,
+        'isScraper': false,
+      };
       return _jsonResponse([
         {
+          ...sourceDefaults,
           'id': 'anilist',
           'name': 'AniList',
           'isEnabled': enableAniList,
           'mediaTypes': ['anime', 'manga'],
         },
         {
+          ...sourceDefaults,
           'id': 'rawg',
           'name': 'RAWG',
           'isEnabled': true,

@@ -1452,6 +1452,9 @@ class _FranchiseFlowAdapter extends _StubAdapter {
         }
         return json({'franchiseCountingMode': mode});
       case '/api/media':
+        if (options.queryParameters['includeGroupMembers'] == true) {
+          return json([child, sibling]);
+        }
         return json([
           {
             ...child,

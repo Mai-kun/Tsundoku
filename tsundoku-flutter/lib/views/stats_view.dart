@@ -235,6 +235,7 @@ class _StatsViewState extends ConsumerState<StatsView>
 
                 final scopeRadios = TsundokuSegmentedControl<String>(
                   value: currentScope,
+                  showCheckmark: true,
                   equalWidth: true,
                   expand: !isSm,
                   itemHeight: 36,

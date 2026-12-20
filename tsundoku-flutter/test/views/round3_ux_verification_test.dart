@@ -386,8 +386,22 @@ void main() {
       // Toggle to 'all' and back to 'completed' -> 'all' -> 'completed'.
       await tester.tap(find.text('Все с прогрессом'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('✓ Только завершённые'));
+      expect(find.text('✓ Все с прогрессом'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Все с прогрессом')),
+        isSemantics(isSelected: true, isButton: true, hasTapAction: true),
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Только завершённые')),
+        isSemantics(isSelected: false, hasSelectedState: true),
+      );
+      await tester.tap(find.text('Только завершённые'));
       await tester.pumpAndSettle();
+      expect(find.text('✓ Только завершённые'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Только завершённые')),
+        isSemantics(isSelected: true),
+      );
       await tester.tap(find.text('Все с прогрессом'));
       await tester.pumpAndSettle();
 

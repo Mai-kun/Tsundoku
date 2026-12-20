@@ -23,6 +23,7 @@ class TsundokuSegmentedControl<T> extends StatefulWidget {
   final bool expand;
   final bool equalWidth;
   final bool animateSelection;
+  final bool showCheckmark;
   final double? itemHeight;
   final Color? backgroundColor;
   final Color? activeColor;
@@ -39,6 +40,7 @@ class TsundokuSegmentedControl<T> extends StatefulWidget {
     this.expand = false,
     this.equalWidth = false,
     this.animateSelection = true,
+    this.showCheckmark = false,
     this.itemHeight,
     this.backgroundColor,
     this.activeColor,
@@ -63,6 +65,9 @@ class _TsundokuSegmentedControlState<T>
   int? _hoveredIndex;
   double? _pillLeft;
   double? _pillWidth;
+
+  String _label(SegmentedOption<T> option, bool selected) =>
+      widget.showCheckmark && selected ? '✓ ${option.label}' : option.label;
 
   @override
   void initState() {
@@ -183,7 +188,8 @@ class _TsundokuSegmentedControlState<T>
                   const SizedBox(width: 6),
                 ],
                 Text(
-                  opt.label,
+                  _label(opt, isSelected),
+                  semanticsLabel: opt.label,
                   style: TextStyle(
                     fontSize: widget.fontSize,
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
@@ -196,6 +202,12 @@ class _TsundokuSegmentedControlState<T>
         ),
       );
 
+      button = Semantics(
+        container: true,
+        button: true,
+        selected: isSelected,
+        child: button,
+      );
       if (widget.expand || widget.equalWidth) {
         button = Expanded(child: button);
       }

@@ -1,0 +1,15 @@
+{
+  "select": "Select titles",
+  "selected": "Selected — {count: int}",
+  "individual": "Select individual titles. Groups are excluded. Filtering out a title clears its selection.",
+  "group": "Group unavailable for selection — {name: String}",
+  "add": "Add to list",
+  "choose": "Choose a manual list",
+  "empty": "Create a manual list in Lists first. Smart lists use rules.",
+  "confirmed": "Confirmed in “{name: String}” — {count: int} of {total: int}",
+  "unconfirmed": "Unconfirmed — {count: int}",
+  "pending": "Not sent — {count: int}",
+  "stop": "Stop after this title",
+  "stopping": "Finishing the current request…",
+  "changed": "Selection changed. Close this window and review the selected titles."
+}

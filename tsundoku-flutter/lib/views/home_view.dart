@@ -11,6 +11,7 @@ import '../entities/media/model/progress_rules.dart' show writeCardProgress;
 import '../entities/media/model/stale_triage.dart';
 import '../entities/media/model/time_budget.dart';
 import '../features/filter-and-sort/filter_bar.dart';
+import '../features/lists/list_picker.dart';
 import '../features/prefetch-details/media_detail_prefetch.dart';
 import '../features/update-progress/optimistic_progress.dart';
 import '../shared/api/api.dart';
@@ -52,6 +53,7 @@ class HomeView extends ConsumerStatefulWidget {
   final VoidCallback? invalidateLibraryCards;
   final ValueChanged<MediaItem> onOpen;
   final VoidCallback onMediaChanged;
+  final VoidCallback? onListsChanged;
   final ValueChanged<MediaItem>? onEdit;
   final ValueChanged<String>? onGroupCreated;
   final VoidCallback? onOpenStaleBacklog;
@@ -70,6 +72,7 @@ class HomeView extends ConsumerStatefulWidget {
     this.invalidateLibraryCards,
     required this.onOpen,
     required this.onMediaChanged,
+    this.onListsChanged,
     this.onEdit,
     this.onGroupCreated,
     this.onOpenStaleBacklog,
@@ -113,6 +116,8 @@ class _HomeViewState extends ConsumerState<HomeView>
 
   Object? _viewKey;
   List<MediaGridSection> _sections = const [];
+  Set<String>? _selection;
+  Set<String>? _eligibleIds;
   Map<StatusFilter, int> _counts = const {};
   int _shown = 0;
   int _fits = 0;
@@ -131,6 +136,11 @@ class _HomeViewState extends ConsumerState<HomeView>
   @override
   void didUpdateWidget(HomeView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!widget.active ||
+        widget.selectedCategory != oldWidget.selectedCategory ||
+        widget.onListsChanged == null) {
+      _endSelection();
+    }
     if (widget.refreshKey != oldWidget.refreshKey) _previewEdits.clear();
     if (widget.active &&
         (!oldWidget.active || widget.refreshKey != oldWidget.refreshKey)) {
@@ -496,6 +506,10 @@ class _HomeViewState extends ConsumerState<HomeView>
         limit,
         countMembers,
       );
+      _eligibleIds = null;
+      if (_selection case final ids? when ids.isNotEmpty) {
+        ids.retainAll(_visibleIndividuals);
+      }
     }
 
     final pending = _partial || (_items.isEmpty && (_loading || _loadError != null));
@@ -531,6 +545,36 @@ class _HomeViewState extends ConsumerState<HomeView>
             footer: _tools(t, th, compact),
           ),
         ),
+        if (_selection case final ids?)
+          PinnedHeaderSliver(
+            child: Material(
+              color: th.bgSurface,
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(t.selectFlow.selected(count: ids.length)),
+                    ),
+                    FilledButton(
+                      key: const ValueKey('selection-add'),
+                      onPressed: ids.isEmpty ? null : _addSelection,
+                      child: Text(t.selectFlow.add),
+                    ),
+                    IconButton(
+                      key: const ValueKey('selection-cancel'),
+                      tooltip: t.common.cancel,
+                      onPressed: () => setState(_endSelection),
+                      icon: const Icon(LucideIcons.x),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         if (_partial && _loading)
           SliverToBoxAdapter(
             child: LinearProgressIndicator(
@@ -569,6 +613,8 @@ class _HomeViewState extends ConsumerState<HomeView>
         MediaGrid(
           items: const [],
           sections: _sections,
+          selectedIds: _selection ?? const {},
+          onToggleSelection: _selection == null ? null : _toggleSelection,
           loading: _loading,
           error: _loadError,
           emptyContent: _sections.isEmpty && !pending && _loadError == null
@@ -596,6 +642,54 @@ class _HomeViewState extends ConsumerState<HomeView>
         ),
       ],
     );
+  }
+
+  // Only allocate the index in selection mode. Include the displayed sections
+  // after filtering and row limits, never the full library or group members.
+  Set<String> get _visibleIndividuals => _eligibleIds ??= {
+    for (final section in _sections)
+      for (final item in section.items)
+        if (!item.isGroup) item.id,
+  };
+
+  void _endSelection() {
+    _selection = null;
+    _eligibleIds = null;
+  }
+
+  void _toggleSelection(String id) {
+    final ids = _selection;
+    if (!isCurrentServerData ||
+        ids == null ||
+        !_visibleIndividuals.contains(id)) {
+      return;
+    }
+    setState(() {
+      if (!ids.add(id)) ids.remove(id);
+    });
+  }
+
+  Future<void> _addSelection() async {
+    final ids = _selection;
+    if (!isCurrentServerData || ids == null || ids.isEmpty) return;
+    final snapshot = Set<String>.unmodifiable(ids);
+    final confirmed = await pickListForSelection(
+      context,
+      mediaIds: snapshot,
+      // The dialog blocks edits. Background refreshes can still hide titles.
+      isCurrent: () =>
+          isCurrentServerData &&
+          identical(_selection, ids) &&
+          ids.length == snapshot.length,
+    );
+    if (!isCurrentServerData || confirmed.isEmpty) return;
+    if (identical(_selection, ids)) {
+      setState(() {
+        ids.removeAll(confirmed);
+        if (ids.isEmpty) _endSelection();
+      });
+    }
+    widget.onListsChanged?.call();
   }
 
   void _clearFilters() {
@@ -1038,6 +1132,17 @@ class _HomeViewState extends ConsumerState<HomeView>
           }
         },
       ),
+      if (widget.onListsChanged != null &&
+          _selection == null &&
+          _sections.isNotEmpty)
+        TextButton.icon(
+          key: const ValueKey('library-select'),
+          onPressed: () => setState(() => _selection = <String>{}),
+          icon: const Icon(LucideIcons.squareCheck, size: 16),
+          label: Text(t.selectFlow.select),
+        ),
+      if (_selection != null)
+        Text(t.selectFlow.individual, style: TextStyle(color: th.textMuted)),
       if (_searchType != null || _searchSource != null)
         SearchFilterChips(
           category: _searchType,

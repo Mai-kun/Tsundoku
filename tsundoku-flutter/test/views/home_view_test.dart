@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -10,11 +12,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
+import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 import 'package:tsundoku_flutter/shared/ui/total_badge.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
+import 'package:tsundoku_flutter/views/category_model.dart';
 import 'package:tsundoku_flutter/views/home_view.dart';
 import 'package:tsundoku_flutter/widgets/media-card/media_card.dart';
 import 'package:tsundoku_flutter/widgets/media-grid/media_grid.dart';
@@ -38,6 +42,24 @@ class StubAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+class _BatchApi extends TsundokuApi {
+  _BatchApi(super.dio);
+
+  final writes = <(String, String)>[];
+  Completer<void>? hold;
+  String? failOnce;
+
+  @override
+  Future<void> addMediaToList(String listId, String mediaId) async {
+    writes.add((listId, mediaId));
+    if (hold case final gate?) await gate.future;
+    if (mediaId == failOnce) {
+      failOnce = null;
+      throw ApiError(404);
+    }
+  }
+}
+
 ResponseBody jsonBody(Object? json, [int status = 200]) =>
     ResponseBody.fromString(
       jsonEncode(json),
@@ -58,8 +80,10 @@ void main() {
     WidgetTester tester, {
     String? category,
     VoidCallback? clearCategory,
+    VoidCallback? listsChanged,
+    Size size = const Size(1440, 900),
   }) async {
-    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -78,6 +102,7 @@ void main() {
                   refreshKey: 0,
                   onOpen: (item) => openedId = item.id,
                   onMediaChanged: () {},
+                  onListsChanged: listsChanged,
                 ),
               ],
             ),
@@ -145,6 +170,182 @@ void main() {
       overrides: [apiClientProvider.overrideWithValue(api)],
     );
     addTearDown(container.dispose);
+  });
+
+  group('manual list selection', () {
+    late _BatchApi api;
+    late int changes;
+
+    setUp(() async {
+      changes = 0;
+      api = _BatchApi(Dio()..httpClientAdapter = StubAdapter((options) {
+        if (options.path == '/api/lists') {
+          return jsonBody([
+            for (final name in ['Manual', 'Smart'])
+              {
+                'id': name,
+                'name': name,
+                'itemsCount': 0,
+                'isSmart': name == 'Smart',
+                'updatedAt': '2026-01-01T00:00:00Z',
+              },
+          ]);
+        }
+        if (options.path == '/api/media') {
+          return jsonBody([
+            for (final name in ['Alpha', 'Beta', 'Group'])
+              {
+                'id': name,
+                'title': name,
+                'type': 'book',
+                'status': name == 'Beta' ? 0 : 1,
+                'createdAt': '2026-01-01T00:00:00Z',
+                if (name == 'Group') ...{'isGroup': true, 'memberCount': 3},
+              },
+          ]);
+        }
+        return jsonBody(<String, dynamic>{});
+      }));
+      container = ProviderContainer(
+        overrides: [apiClientProvider.overrideWithValue(api)],
+      );
+      addTearDown(container.dispose);
+      await container.read(uiSettingsProvider.notifier).setDefaultGroupBy('all');
+    });
+
+    Future<void> press(WidgetTester tester, String key) async {
+      await tester.tap(find.byKey(ValueKey(key)).last);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> start(WidgetTester tester) async {
+      await pumpHome(tester, listsChanged: () => changes++);
+      await press(tester, 'library-select');
+      await press(tester, 'Alpha');
+      await press(tester, 'Beta');
+      expect(find.text('Выбрано — 2'), findsOneWidget);
+      expect(openedId, isEmpty);
+    }
+
+    testWidgets('keyboard activation toggles an individual checkbox', (tester) async {
+      await pumpHome(tester, listsChanged: () => changes++);
+      await press(tester, 'library-select');
+      final tile = find.byKey(const ValueKey('Alpha')).last;
+      final indicator = find.descendant(
+        of: tile,
+        matching: find.byIcon(LucideIcons.square),
+      );
+      Focus.of(tester.element(indicator)).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('Выбрано — 1'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              widget.properties.label == 'Alpha' &&
+              widget.properties.checked == true &&
+              widget.properties.onTap != null,
+        ),
+        findsOneWidget,
+      );
+      await press(tester, 'Alpha');
+      expect(find.text('Выбрано — 0'), findsOneWidget);
+      expect(openedId, isEmpty);
+      expect(api.writes, isEmpty);
+    });
+
+    testWidgets('excludes groups and drops only IDs hidden by filters', (tester) async {
+      await start(tester);
+      await press(tester, 'Group');
+      expect(find.text('Выбрано — 2'), findsOneWidget);
+      final settings = container.read(uiSettingsProvider.notifier);
+      await settings.setSortPriorities(const [
+        SortRule(
+          criterion: SortCriterion.title,
+          enabled: true,
+          direction: SortOrder.desc,
+        ),
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.text('Выбрано — 2'), findsOneWidget);
+      await settings.setStatusFilter('1');
+      await tester.pumpAndSettle();
+      await settings.setStatusFilter('all');
+      await tester.pumpAndSettle();
+      expect(find.text('Выбрано — 1'), findsOneWidget);
+      await press(tester, 'selection-add');
+      expect(find.text('Smart'), findsNothing);
+      await press(tester, 'selection-list-Manual');
+      expect(api.writes, [('Manual', 'Alpha')]);
+      await press(tester, 'selection-close');
+      expect(changes, 1);
+      expect(find.byKey(const ValueKey('library-select')), findsOneWidget);
+    });
+
+    testWidgets('reports partial results and retries only unconfirmed IDs', (tester) async {
+      api.failOnce = 'Alpha';
+      await start(tester);
+      await press(tester, 'selection-add');
+      await press(tester, 'selection-list-Manual');
+      expect(find.text('Без подтверждения — 1'), findsOneWidget);
+      expect(find.textContaining('1 из 2'), findsOneWidget);
+      await press(tester, 'selection-retry');
+      expect(api.writes, [
+        ('Manual', 'Alpha'),
+        ('Manual', 'Beta'),
+        ('Manual', 'Alpha'),
+      ]);
+      expect(find.textContaining('2 из 2'), findsOneWidget);
+      await press(tester, 'selection-close');
+      expect(changes, 1);
+    });
+
+    for (final reset in [false, true]) {
+      testWidgets('stops after the current write on ${reset ? 'profile switch' : 'cancel'}', (tester) async {
+        api.hold = Completer<void>();
+        await start(tester);
+        await press(tester, 'selection-add');
+        await press(tester, 'selection-list-Manual');
+        if (reset) {
+          container.read(serverSessionProvider.notifier).activate((
+            profileId: 'other',
+            url: 'https://other.invalid',
+            token: null,
+          ));
+        } else {
+          await press(tester, 'selection-stop');
+        }
+        api.hold!.complete();
+        await tester.pumpAndSettle();
+        expect(api.writes, [('Manual', 'Alpha')]);
+        expect(find.text('Не отправлено — 1'), findsOneWidget);
+        await press(tester, 'selection-close');
+        expect(changes, reset ? 0 : 1);
+        if (!reset) {
+          expect(find.text('Выбрано — 1'), findsOneWidget);
+          await press(tester, 'selection-cancel');
+          expect(find.byKey(const ValueKey('library-select')), findsOneWidget);
+        }
+      });
+    }
+
+    testWidgets('narrow screen selection resets on category navigation', (tester) async {
+      Future<void> show(String? category) => pumpHome(
+        tester,
+        size: const Size(390, 900),
+        category: category,
+        listsChanged: () => changes++,
+      );
+      await show(null);
+      await press(tester, 'library-select');
+      await press(tester, 'Alpha');
+      expect(find.text('Выбрано — 1'), findsOneWidget);
+      await show('book');
+      expect(find.byKey(const ValueKey('library-select')), findsOneWidget);
+      expect(api.writes, isEmpty);
+    });
   });
 
   testWidgets('три секции: В процессе / В планах / Завершено с карточками', (

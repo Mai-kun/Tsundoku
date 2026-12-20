@@ -227,6 +227,51 @@ public class CategoryFilteringTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
+    public async Task PromotedTag_MatchesWholeEntriesAfterEditingLegacyArrays()
+    {
+        var prefix = Guid.NewGuid().ToString("N");
+        async Task<Guid> AddTaggedBook(string tags)
+        {
+            var book = new Book { Title = $"{prefix} {tags}", Author = "A", Tags = tags };
+            using var scope = _factory.Services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<AppDbContext>().InsertMediaItemAsync(book);
+            return book.Id;
+        }
+
+        var edited = await AddTaggedBook("""["A,B"]""");
+        var csv = await AddTaggedBook("A, B, PERSONAL");
+        var bracketed = await AddTaggedBook("[old, Personal, invalid]");
+        var other = await AddTaggedBook("""["A,Personal,B","Personalized"]""");
+        var cyrillic = await AddTaggedBook("""  ["Мой тег"]""");
+        try
+        {
+            await SaveNavigationCategoriesAsync("""
+                {"categories":[
+                    {"id":"personal","label":"Personal","icon":"bookmark","parentType":"Book","matchKind":"tag","matchValue":"personal"},
+                    {"id":"pair","label":"Pair","icon":"bookmark","parentType":"Book","matchKind":"tag","matchValue":"A,B"},
+                    {"id":"mine","label":"Mine","icon":"bookmark","parentType":"Book","matchKind":"tag","matchValue":"МОЙТЕГ"}
+                ]}
+                """);
+            using var update = await _client.PutAsJsonAsync($"/api/media/{edited}",
+                new { tags = """["A,B","Personal"]""" });
+            update.EnsureSuccessStatusCode();
+
+            var personal = await GetMediaAsync($"type=book&search={prefix}&sub=personal");
+            personal.Select(item => item.Id).Should().BeEquivalentTo([edited, csv, bracketed]);
+            var pair = await GetMediaAsync($"type=book&search={prefix}&sub=pair");
+            Assert.Equal(edited, Assert.Single(pair).Id);
+            var mine = await GetMediaAsync($"type=book&search={prefix}&sub=mine");
+            Assert.Equal(cyrillic, Assert.Single(mine).Id);
+            var parent = await GetMediaAsync($"type=book&search={prefix}");
+            Assert.Equal(other, Assert.Single(parent).Id);
+        }
+        finally
+        {
+            await ClearNavigationCategoriesAsync();
+        }
+    }
+
+    [Fact]
     public async Task FlatPaging_SpacedTypeExcludesPromotedBooksFromRowsAndHeader()
     {
         var prefix = Guid.NewGuid().ToString("N");

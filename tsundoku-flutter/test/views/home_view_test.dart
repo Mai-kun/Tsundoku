@@ -168,6 +168,58 @@ void main() {
     expect(find.text('Завершённая игра'), findsOneWidget);
   });
 
+  testWidgets('franchise sections stay lazy through 40 → 41 → 40', (tester) async {
+    final dio = Dio()
+      ..httpClientAdapter = StubAdapter(
+        (options) => jsonBody(
+          options.path == '/api/media'
+              ? [
+                  for (var i = 0; i < 41; i++)
+                    {
+                      'id': 'book-$i',
+                      'title': 'Shared prefix: $i',
+                      'type': 'book',
+                      'status': i == 40 ? 0 : 1,
+                      if (i < 38) ...{
+                        'isGroup': true,
+                        'franchiseId': 'book-$i',
+                        'franchiseName': 'Cycle ${i ~/ 2}',
+                        'memberCount': 2,
+                      },
+                      'createdAt': '2026-01-01T00:00:00Z',
+                    },
+                ]
+              : [],
+        ),
+      );
+    container = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+    );
+    addTearDown(container.dispose);
+    final settings = container.read(uiSettingsProvider.notifier);
+    await settings.setDefaultGroupBy('franchise');
+    await settings.setStatusFilter('1');
+    await pumpHome(tester);
+
+    for (final count in [40, 41, 40]) {
+      await settings.setStatusFilter(count == 40 ? '1' : 'all');
+      await tester.pumpAndSettle();
+      final sections = tester.widget<MediaGrid>(find.byType(MediaGrid)).sections!;
+      expect(sections, hasLength(39));
+      expect(sections.last.items, hasLength(count - 38));
+      expect(sections.expand((s) => s.items), hasLength(count));
+      expect(find.textContaining('Cycle '), findsWidgets);
+      expect(find.byType(MediaCard).evaluate().length, lessThan(10));
+      expect(find.text('Без франшизы'), findsNothing);
+    }
+    await tester.scrollUntilVisible(
+      find.text('Без франшизы'),
+      700,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Без франшизы'), findsOneWidget);
+  });
+
   testWidgets('поиск фильтрует секции (чипы + TotalBadge)', (tester) async {
     await pumpHome(tester);
     // Ввод поиска: «манга» оставляет только плановую мангу.

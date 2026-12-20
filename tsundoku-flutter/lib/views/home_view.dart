@@ -731,50 +731,52 @@ class _HomeViewState extends ConsumerState<HomeView>
       final stale = inProgress ? items.where(isStaleInProgress).length : 0;
       return (
         key: key,
-        heading: Row(
-          children: [
-            Flexible(
-              child: Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 25,
-                    fontWeight: FontWeight.w700,
-                    color: th.textPrimary,
-                  ),
-                ),
-              ),
-            ),
-            if (!_partial) ...[
-              const SizedBox(width: 8),
-              Badge(
-                backgroundColor: th.bgCard,
-                textColor: th.textMuted,
-                label: Text(
-                  '${countMembers && status.isAll && group == groupByStatus ? items.length : visibleCount(items)}',
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-            ],
-            if (!_partial && stale > 0 && widget.onOpenStaleBacklog != null)
+        heading: Builder(
+          builder: (_) => Row(
+            children: [
               Flexible(
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 12),
-                  child: _StaleBadge(
-                    t: t,
-                    th: th,
-                    count: stale,
-                    onTap: widget.onOpenStaleBacklog,
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 25,
+                      fontWeight: FontWeight.w700,
+                      color: th.textPrimary,
+                    ),
                   ),
                 ),
               ),
-          ],
+              if (!_partial) ...[
+                const SizedBox(width: 8),
+                Badge(
+                  backgroundColor: th.bgCard,
+                  textColor: th.textMuted,
+                  label: Text(
+                    '${countMembers && status.isAll && group == groupByStatus ? items.length : visibleCount(items)}',
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
+              if (!_partial && stale > 0 && widget.onOpenStaleBacklog != null)
+                Flexible(
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 12),
+                    child: _StaleBadge(
+                      t: t,
+                      th: th,
+                      count: stale,
+                      onTap: widget.onOpenStaleBacklog,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
         items: clamp(items),
       );
@@ -812,10 +814,36 @@ class _HomeViewState extends ConsumerState<HomeView>
             entry.value,
           ),
       ];
-    } else if (group == groupByFranchise && ordered.length <= 40) {
+    } else if (group == groupByFranchise) {
+      // A shared title prefix is not a franchise identity. Keep consolidated
+      // cards intact and use the name only for older responses without IDs.
+      final buckets = <(bool, String), List<MediaItem>>{};
+      final ungrouped = <MediaItem>[];
+      for (final item in ordered) {
+        final id = item.franchiseId?.trim();
+        final title = item.franchiseName?.trim();
+        if (id != null && id.isNotEmpty) {
+          buckets.putIfAbsent((true, id), () => []).add(item);
+        } else if (title != null && title.isNotEmpty) {
+          buckets.putIfAbsent((false, title), () => []).add(item);
+        } else {
+          ungrouped.add(item);
+        }
+      }
       _sections = [
-        for (final entry in _franchiseGroups(ordered, t).entries)
-          section(ValueKey((group, entry.key)), entry.key, entry.value),
+        for (final entry in buckets.entries)
+          section(
+            ValueKey((group, entry.key)),
+            entry.value
+                    .map((item) => item.franchiseName?.trim())
+                    .whereType<String>()
+                    .where((title) => title.isNotEmpty)
+                    .firstOrNull ??
+                entry.value.first.title,
+            entry.value,
+          ),
+        if (ungrouped.isNotEmpty)
+          section(ValueKey((group, null)), t.grouping.noFranchise, ungrouped),
       ];
     } else {
       _sections = [
@@ -827,39 +855,6 @@ class _HomeViewState extends ConsumerState<HomeView>
       0,
       (total, section) => total + visibleCount(section.items),
     );
-  }
-
-  Map<String, List<MediaItem>> _franchiseGroups(
-    List<MediaItem> items,
-    Translations t,
-  ) {
-    final groups = <String, List<MediaItem>>{};
-    final prefixes = {
-      for (final item in items)
-        item.id: item.title.split(RegExp(r'[:\-/]')).first.trim(),
-    };
-    final counts = <String, int>{};
-    for (final prefix in prefixes.values) {
-      counts.update(
-        prefix.toLowerCase(),
-        (value) => value + 1,
-        ifAbsent: () => 1,
-      );
-    }
-    final ungrouped = <MediaItem>[];
-    for (final item in items) {
-      final franchise = item.franchiseName?.trim();
-      final prefix = prefixes[item.id]!;
-      if (franchise != null && franchise.isNotEmpty) {
-        groups.putIfAbsent(franchise, () => []).add(item);
-      } else if (prefix.length >= 3 && counts[prefix.toLowerCase()]! > 1) {
-        groups.putIfAbsent(prefix, () => []).add(item);
-      } else {
-        ungrouped.add(item);
-      }
-    }
-    if (ungrouped.isNotEmpty) groups[t.grouping.noFranchise] = ungrouped;
-    return groups;
   }
 
   Widget _tools(Translations t, TsundokuTheme th, bool compact) => Wrap(

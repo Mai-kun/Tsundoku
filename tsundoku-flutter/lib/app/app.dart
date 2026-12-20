@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart' hide ContextMenuController;
+import 'package:slang_flutter/slang_flutter.dart' show ExtAppLocale;
 
 import '../features/create-media/create_modal.dart';
 import '../features/drop-reason/drop_reason_modal.dart';
@@ -105,6 +106,9 @@ class TsundokuApp extends StatelessWidget {
             return MaterialApp(
               key: ValueKey(epoch),
               navigatorKey: ref.watch(serverSessionNavigatorKeyProvider),
+              locale: ref.watch(i18nProvider).appLocale.flutterLocale,
+              supportedLocales: AppLocaleUtils.supportedLocales,
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
               title: 'Tsundoku',
               debugShowCheckedModeBanner: false,
               theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),

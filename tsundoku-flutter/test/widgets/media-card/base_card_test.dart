@@ -19,6 +19,7 @@ import 'package:tsundoku_flutter/shared/ui/context_menu_controller.dart';
 import 'package:tsundoku_flutter/shared/ui/toast.dart';
 import 'package:tsundoku_flutter/widgets/media-card/base_card.dart';
 import 'package:tsundoku_flutter/widgets/media-card/card_types.dart';
+import 'package:tsundoku_flutter/widgets/media-card/franchise_group_card.dart';
 
 class StubAdapter implements HttpClientAdapter {
   final ResponseBody Function(RequestOptions options) handler;
@@ -64,6 +65,7 @@ void main() {
   late ProviderContainer container;
   late StubAdapter adapter;
   late bool legacyBlurEndpoint;
+  bool? sourceBlur;
   var openCount = 0;
   MediaItem? openedItem;
   final statusCalls = <MediaStatus>[];
@@ -114,12 +116,13 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     legacyBlurEndpoint = false;
+    sourceBlur = true;
     adapter = StubAdapter((options) {
       if (options.path == '/api/media/m1/cover-blur') {
         if (legacyBlurEndpoint) return ResponseBody.fromString('', 404);
         final blurred = (options.data as Map)['isCoverBlurred'];
         return jsonBody({
-          'isCoverBlurred': blurred,
+          'isCoverBlurred': blurred ?? sourceBlur,
           'coverBlurOverride': blurred,
         });
       }
@@ -420,6 +423,84 @@ void main() {
       {'isCoverBlurred': false},
     );
     await mouse.removePointer();
+  });
+
+  testWidgets('restoring source blur sends null and uses the returned state', (
+    tester,
+  ) async {
+    await pumpCard(tester, showMenu: true);
+    for (final expected in [true, false]) {
+      sourceBlur = expected;
+      await tester.longPress(find.byType(BaseCard));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Как у источника'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<MediaPoster>(find.byType(MediaPoster)).blurred, expected);
+      final request = adapter.seen.lastWhere((r) => r.method == 'PATCH');
+      expect(request.path, '/api/media/m1/cover-blur');
+      expect(request.data, {'isCoverBlurred': null});
+    }
+    expect(openCount, 0);
+  });
+
+  testWidgets('a missing effective blur flag leaves a hidden cover hidden', (
+    tester,
+  ) async {
+    sourceBlur = null;
+    await pumpCard(tester, showMenu: true, blurred: true);
+    await tester.tap(find.byType(BaseCard), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Как у источника'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<MediaPoster>(find.byType(MediaPoster)).blurred, isTrue);
+    expect(container.read(toastStoreProvider).single.type, ToastType.error);
+  });
+
+  testWidgets('franchise restore targets the member supplying the poster', (
+    tester,
+  ) async {
+    final group = MediaItem.fromJson({
+      ...bookItem().toJson(),
+      'id': 'group',
+      'franchiseId': 'group',
+      'isGroup': true,
+      'memberCount': 3,
+      'coverMediaId': 'm1',
+    });
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Stack(
+            children: [
+              Center(
+                child: SizedBox(
+                  width: 250,
+                  child: FranchiseGroupCard(
+                    props: MediaCardProps(item: group, onOpen: (_) => openCount++),
+                  ),
+                ),
+              ),
+              const ContextMenu(),
+            ],
+          ),
+        ),
+      ),
+    );
+    final card = find.byType(FranchiseGroupCard);
+    final ink = find.descendant(of: card, matching: find.byType(InkWell));
+    tester.widget<InkWell>(ink.first).focusNode!.requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Как у источника'));
+    await tester.pumpAndSettle();
+    final request = adapter.seen.singleWhere((r) => r.method == 'PATCH');
+    expect(request.path, '/api/media/m1/cover-blur');
+    expect(request.data, {'isCoverBlurred': null});
+    expect(find.byTooltip('Показать обложку'), findsOneWidget);
+    expect(openCount, 0);
   });
 
   testWidgets('explains an older server and restores the original cover', (

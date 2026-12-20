@@ -239,7 +239,7 @@ class _BaseCardState extends ConsumerState<BaseCard>
         },
       ),
       const MenuItem(id: 'separator-poster', kind: 'separator'),
-      ?coverBlurMenu(t),
+      ...coverBlurMenu(t),
       if (isLocal && posterDataPath != null)
         MenuItem(
           id: 'reveal-poster',

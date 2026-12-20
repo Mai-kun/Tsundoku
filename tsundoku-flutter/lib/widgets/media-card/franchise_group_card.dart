@@ -41,7 +41,7 @@ class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
   @override
   List<MenuItem> buildCardMenuItems() {
     final t = ref.read(tProvider);
-    return [ratingMenu(t), ?coverBlurMenu(t)];
+    return [ratingMenu(t), ...coverBlurMenu(t)];
   }
 
   static const _numbers = TextStyle(

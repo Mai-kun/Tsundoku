@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/api/api.dart' show errorMessage;
 import '../../shared/api/media_presentation.dart';
+import '../../shared/api/server_session.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/models.dart';
@@ -95,24 +96,33 @@ mixin CardPresentationActions<T extends ConsumerStatefulWidget>
     ],
   );
 
-  MenuItem? coverBlurMenu(Translations t) {
+  List<MenuItem> coverBlurMenu(Translations t) {
     final item = presentationItem;
     final targetId = _coverTarget(item);
-    if (targetId == null) return null;
+    if (targetId == null || targetId.isEmpty) return const [];
     final blur = !coverBlurred;
-    return MenuItem(
-      id: 'cover-blur',
-      label: blur ? t.contextMenu.hideCover : t.contextMenu.showCover,
-      icon: blur ? 'eye-off' : 'eye',
-      disabled: _savingPresentation,
-      action: () => unawaited(_setCoverBlur(item, targetId, blur)),
-    );
+    return [
+      MenuItem(
+        id: 'cover-blur',
+        label: blur ? t.contextMenu.hideCover : t.contextMenu.showCover,
+        icon: blur ? 'eye-off' : 'eye',
+        disabled: _savingPresentation,
+        action: () => unawaited(_setCoverBlur(item, targetId, blur)),
+      ),
+      MenuItem(
+        id: 'cover-blur-inherit',
+        label: t.controlsFlow.inheritCoverBlur,
+        icon: 'refresh',
+        disabled: _savingPresentation,
+        action: () => unawaited(_setCoverBlur(item, targetId, null)),
+      ),
+    ];
   }
 
   Widget? coverBlurControl(Translations t, {required bool hovered}) {
     final item = presentationItem;
     final targetId = _coverTarget(item);
-    if (!coverBlurred || targetId == null) return null;
+    if (!coverBlurred || targetId == null || targetId.isEmpty) return null;
 
     final theme = TsundokuTheme.of(context);
     return IgnorePointer(
@@ -147,12 +157,20 @@ mixin CardPresentationActions<T extends ConsumerStatefulWidget>
     );
   }
 
-  Future<void> _setCoverBlur(MediaItem item, String targetId, bool blurred) {
+  Future<void> _setCoverBlur(MediaItem item, String targetId, bool? blurred) {
+    if (!mounted || !identical(presentationItem, item)) return Future.value();
     final previous = _cover;
     return _save(
-      optimistic: () => _cover = (item, blurred),
+      optimistic: () {
+        // Only the server knows whether this source is currently blurred.
+        if (blurred != null) _cover = (item, blurred);
+      },
       rollback: () => _cover = previous,
-      write: (revision) => revision.setCoverBlur(targetId, blurred),
+      write: (revision) async {
+        final effective = await revision.setCoverBlur(targetId, blurred);
+        if (!mounted || !identical(presentationItem, item)) return;
+        _cover = effective == null ? previous : (item, effective);
+      },
     );
   }
 
@@ -172,6 +190,7 @@ mixin CardPresentationActions<T extends ConsumerStatefulWidget>
     required Future<void> Function(MediaPresentationRevision) write,
   }) async {
     if (!mounted || _savingPresentation) return;
+    final epoch = ref.read(serverSessionEpochProvider);
     final revision = ref.read(mediaPresentationRevisionProvider.notifier);
     setState(() {
       _savingPresentation = true;
@@ -182,6 +201,7 @@ mixin CardPresentationActions<T extends ConsumerStatefulWidget>
     } catch (error) {
       if (!mounted) return;
       setState(rollback);
+      if (epoch != ref.read(serverSessionEpochProvider)) return;
       final t = ref.read(tProvider);
       showToast(
         ref,

@@ -11,13 +11,17 @@ final class CoverBlurUnavailable implements Exception {
 }
 
 extension CoverBlurApi on TsundokuApi {
-  Future<void> setCoverBlur(String id, bool? blurred) async {
+  Future<bool> setCoverBlur(String id, bool? blurred) async {
     try {
-      await requestVoid(
+      return await requestJson<bool>(
         '$mediaEndpoint/${Uri.encodeComponent(id)}/cover-blur',
         method: 'PATCH',
         contentType: 'application/json',
         body: {'isCoverBlurred': blurred},
+        parse: (json) => switch (json) {
+          {'isCoverBlurred': final bool effective} => effective,
+          _ => throw const CoverBlurUnavailable(),
+        },
       );
     } on ApiError catch (error) {
       // Old servers return an empty 404. Supported servers return a problem
@@ -49,7 +53,7 @@ class MediaPresentationRevision extends Notifier<int> {
   @override
   int build() => 0;
 
-  Future<void> setCoverBlur(String id, bool? blurred) =>
+  Future<bool?> setCoverBlur(String id, bool? blurred) =>
       _write((api) => api.setCoverBlur(id, blurred));
 
   Future<void> setRating(MediaItem item, int? score) => _write((api) async {
@@ -77,15 +81,16 @@ class MediaPresentationRevision extends Notifier<int> {
     ),
   );
 
-  Future<void> _write(Future<void> Function(TsundokuApi api) operation) async {
+  Future<T?> _write<T>(Future<T> Function(TsundokuApi api) operation) async {
     final api = ref.read(apiClientProvider);
     final epoch = ref.read(serverSessionEpochProvider);
-    await operation(api);
+    final result = await operation(api);
     if (!ref.mounted ||
         !identical(api, ref.read(apiClientProvider)) ||
         epoch != ref.read(serverSessionEpochProvider)) {
-      return;
+      return null;
     }
     state++;
+    return result;
   }
 }

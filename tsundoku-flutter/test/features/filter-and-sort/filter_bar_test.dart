@@ -54,6 +54,18 @@ void main() {
     await tester.pump();
   }
 
+  testWidgets('search keeps its own row inside narrow Home insets', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final width in [320.0, 360.0]) {
+      await tester.binding.setSurfaceSize(Size(width - 48, 720));
+      await pumpBar(tester);
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(TextField)).width, greaterThan(100));
+    }
+  });
+
   testWidgets('рендер: все триггеры + центрированный TotalBadge', (
     tester,
   ) async {

@@ -529,7 +529,7 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'Missing');
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
-    expect(find.textContaining('"Missing"'), findsOneWidget);
+    expect(find.text('Игры · "Missing" · 15 м'), findsOneWidget);
     await tester.tap(find.text('Сбросить фильтры'));
     await tester.pumpAndSettle();
     expect(find.text('Завершённая игра'), findsOneWidget);

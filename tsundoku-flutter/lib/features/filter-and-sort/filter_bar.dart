@@ -236,29 +236,46 @@ class _FilterBarState extends ConsumerState<FilterBar> {
             total: widget.totalCount!,
             shown: widget.shownCount,
           );
-    final searchAndSort = Row(
-      mainAxisAlignment: MainAxisAlignment.end,
-      children: [
-        Flexible(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 220),
-            child: SearchCommandField(
-              controller: _searchController,
-              placeholder: t.library.searchPlaceholder,
-              clearable: true,
-              onChanged: _editSearch,
-              onCommandDraft: () => _searchDebounce?.cancel(),
-              onSubmitted: (command) => _editSearch(command, immediate: true),
-              onCommandSettings: widget.onSearchCommandSettings,
+    final search = SearchCommandField(
+      controller: _searchController,
+      placeholder: t.library.searchPlaceholder,
+      clearable: true,
+      onChanged: _editSearch,
+      onCommandDraft: () => _searchDebounce?.cancel(),
+      onSubmitted: (command) => _editSearch(command, immediate: true),
+      onCommandSettings: widget.onSearchCommandSettings,
+    );
+    final sort = SortPriorityPopover(
+      priorities: widget.sortPriorities,
+      onChanged: widget.onSortPrioritiesChange,
+    );
+    final searchAndSort = LayoutBuilder(
+      builder: (context, bounds) {
+        // Leave room for the search icons and input beside the sort trigger.
+        if (bounds.maxWidth < 320) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              search,
+              const SizedBox(height: 8),
+              Align(alignment: Alignment.centerRight, child: sort),
+            ],
+          );
+        }
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Flexible(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 220),
+                child: search,
+              ),
             ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        SortPriorityPopover(
-          priorities: widget.sortPriorities,
-          onChanged: widget.onSortPrioritiesChange,
-        ),
-      ],
+            const SizedBox(width: 8),
+            sort,
+          ],
+        );
+      },
     );
     final pad = MediaQuery.sizeOf(context).width >= 640 ? 14.0 : 12.0;
 

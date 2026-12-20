@@ -1,4 +1,6 @@
 {
+  "fileFormat": "Choose the file format",
+  "emptyFile": "No titles found. Check the export format and choose another file.",
   "summary": "File records {total: int} · Accepted {accepted: int} · Rejected {rejected: int}",
   "report": "File review",
   "csv": "CSV record {position: int} · {reason: String}",

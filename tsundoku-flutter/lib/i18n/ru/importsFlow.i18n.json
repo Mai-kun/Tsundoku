@@ -1,4 +1,6 @@
 {
+  "fileFormat": "Выберите формат файла",
+  "emptyFile": "Названия не найдены. Проверьте формат выгрузки и выберите другой файл.",
   "summary": "В файле {total: int} · Принято {accepted: int} · Отклонено {rejected: int}",
   "report": "Проверка файла",
   "csv": "Запись CSV {position: int} · {reason: String}",

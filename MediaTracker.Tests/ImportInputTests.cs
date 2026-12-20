@@ -54,7 +54,69 @@ public sealed class ImportInputTests
     }
 
     [Theory]
+    [InlineData("goodreads", "books.csv", """
+        Book Id,Title,Author,My Rating,Number of Pages,Exclusive Shelf
+        42,"Title, One",Writer,4,300,read
+        """, "Title, One", "book", 300)]
+    [InlineData("letterboxd", "diary.csv", """
+        Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date
+        2025-02-01,Film,2024,https://boxd.it/42,4,No,,2025-01-31
+        """, "Film", "movie", null)]
+    [InlineData("mal", "animelist.xml.gz", """
+        <myanimelist><anime><series_animedb_id>42</series_animedb_id><series_title>Series</series_title>
+        <series_episodes>12</series_episodes><my_status>Completed</my_status><my_score>8</my_score>
+        <my_watched_episodes>12</my_watched_episodes></anime></myanimelist>
+        """, "Series", "anime", 12)]
+    [InlineData("mal", "mangalist.xml", """
+        <myanimelist><manga><manga_mangadb_id>42</manga_mangadb_id><manga_title>Comic</manga_title>
+        <manga_chapters>24</manga_chapters><my_status>Completed</my_status><my_score>8</my_score>
+        <my_read_chapters>24</my_read_chapters></manga></myanimelist>
+        """, "Comic", "manga", 24)]
+    [InlineData("mal", "anime.json", """
+        {"data":[{"node":{"id":42,"title":"Series","num_episodes":12},
+         "list_status":{"status":"completed","num_episodes_watched":12,"score":8}}]}
+        """, "Series", "anime", 12)]
+    [InlineData("shikimori", "list.json", """
+        [{"target_title":"Comic","target_title_ru":"Манга","target_type":"Manga","target_id":42,
+          "status":"completed","score":8,"chapters":10,"volumes":2}]
+        """, "Манга", "manga", null)]
+    [InlineData("shikimori", "anime.xml", """
+        <myanimelist><anime><series_animedb_id>42</series_animedb_id><series_title>Series</series_title>
+        <series_episodes>12</series_episodes><my_status>2</my_status><my_score>8</my_score></anime></myanimelist>
+        """, "Series", "anime", 12)]
+    public async Task OfflineProviderUploadPreviewsBeforeCommit(
+        string provider, string filename, string content, string title, string type, int? total)
+    {
+        using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
+        using var file = new MemoryStream();
+        var bytes = System.Text.Encoding.UTF8.GetBytes(content);
+        if (filename.EndsWith(".gz", StringComparison.Ordinal))
+        {
+            using var gzip = new GZipStream(file, CompressionMode.Compress, leaveOpen: true);
+            gzip.Write(bytes);
+        }
+        else file.Write(bytes);
+        var handler = Handler(db);
+        var request = new ImportFileRequest(new FormFile(file, 0, file.Length, "file", filename), provider);
+        var response = await handler.PreviewFileAsync(request, default);
+        Assert.True(response.TryGetValue(out var preview));
+        var item = Assert.Single(preview.Items);
+        Assert.Equal((provider, type, title), (item.SourceProvider, item.Type, item.Title));
+        Assert.Equal(total, item.TotalCount);
+        Assert.Equal(MediaStatus.Completed, item.Status);
+        Assert.Equal(8, item.Score);
+        Assert.Equal(provider == "letterboxd" ? "https://boxd.it/42" : "42", item.ExternalId);
+        Assert.Empty(await db.LoadAllMediaItemsAsync());
+        var result = await handler.CommitAsync(new([item]), default);
+        Assert.Equal(1, result.ImportedCount);
+        Assert.Equal(title, Assert.Single(await db.LoadAllMediaItemsAsync()).Title);
+    }
+
+    [Theory]
     [InlineData("mal", "<myanimelist>")]
+    [InlineData("mal", """{"data":[{"node":null}]}""")]
+    [InlineData("shikimori", "[null]")]
     [InlineData("mal", "<!DOCTYPE a [<!ENTITY foo 'abc'>]><myanimelist/>")]
     [InlineData("custom", "[{")]
     public async Task RejectMalformedDocuments(string provider, string payload)

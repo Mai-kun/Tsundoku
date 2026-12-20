@@ -8,7 +8,7 @@ namespace MediaTracker.Server.Features.Media.Import.Parsers;
 
 public static class ShikimoriImportParser
 {
-    public static IReadOnlyList<ParsedMediaItemDto> Parse(string json)
+    public static IReadOnlyList<ParsedMediaItemDto> Parse(string json, CancellationToken ct = default)
     {
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
@@ -16,7 +16,13 @@ public static class ShikimoriImportParser
         if (root.ValueKind != JsonValueKind.Array) throw new FormatException("Shikimori JSON must contain an array of list entries.");
 
         return root.EnumerateArray()
-            .Select(MapEntry)
+            .Select(entry =>
+            {
+                ct.ThrowIfCancellationRequested();
+                if (entry.ValueKind != JsonValueKind.Object)
+                    throw new FormatException("Shikimori entries must be objects.");
+                return MapEntry(entry);
+            })
             .Where(item => !string.IsNullOrWhiteSpace(item.Title))
             .ToArray();
     }
@@ -58,7 +64,11 @@ public static class ShikimoriImportParser
     private static ParsedMediaItemDto MapEntry(JsonElement entry)
     {
         var target = entry.TryGetProperty("anime", out var a) ? a : entry.TryGetProperty("manga", out var m) ? m : entry;
-        var isManga = entry.TryGetProperty("manga", out _) || (String(target, "kind") is "manga" or "manhwa" or "manhua" or "one_shot" or "doujin");
+        if (target.ValueKind != JsonValueKind.Object) throw new FormatException("Invalid Shikimori target.");
+        var export = entry.TryGetProperty("target_title", out _) || entry.TryGetProperty("target_title_ru", out _);
+        var isManga = entry.TryGetProperty("manga", out _)
+            || string.Equals(String(entry, "target_type"), "Manga", StringComparison.OrdinalIgnoreCase)
+            || String(target, "kind") is "manga" or "manhwa" or "manhua" or "one_shot" or "doujin";
         var statusText = (String(entry, "status") ?? "").ToLowerInvariant();
         var status = statusText switch
         {
@@ -69,8 +79,8 @@ public static class ShikimoriImportParser
             _ => MediaStatus.Planned
         };
 
-        var rusName = String(target, "russian");
-        var romajiName = FirstLatinTitle(String(target, "name"));
+        var rusName = String(target, "russian") ?? String(entry, "target_title_ru");
+        var romajiName = FirstLatinTitle(String(target, "name") ?? String(entry, "target_title"));
         var title = !string.IsNullOrWhiteSpace(rusName) ? rusName : romajiName ?? "";
         var origName = String(target, "japanese") ?? romajiName;
 
@@ -78,20 +88,20 @@ public static class ShikimoriImportParser
         var genres = ExtractGenres(target);
         var releaseDate = String(target, "aired_on");
         var endDate = String(target, "released_on");
-        var releaseStatus = MapReleaseStatus(String(target, "status"));
-        var rating = double.TryParse(String(target, "score"), NumberStyles.Float, CultureInfo.InvariantCulture, out var sc) && sc > 0
+        var releaseStatus = export ? null : MapReleaseStatus(String(target, "status"));
+        var rating = !export && double.TryParse(String(target, "score"), NumberStyles.Float, CultureInfo.InvariantCulture, out var sc) && sc > 0
             ? Math.Round(sc, 1)
             : (double?)null;
 
         var progress = Number(entry, isManga ? "chapters" : "episodes");
-        var total = Number(target, isManga ? "chapters" : "episodes");
+        var total = export ? null : Number(target, isManga ? "chapters" : "episodes");
         var currentVolumes = isManga ? Number(entry, "volumes") : null;
-        var totalVolumes = isManga ? Number(target, "volumes") : null;
+        var totalVolumes = isManga && !export ? Number(target, "volumes") : null;
         var userScore = Number(entry, "score") is > 0 and var s ? Math.Clamp(s, 1, 10) : (int?)null;
         var description = CleanDescription(String(target, "description") ?? String(target, "description_html"));
 
         var type = isManga ? "manga" : "anime";
-        var externalId = String(target, "id");
+        var externalId = export ? String(entry, "target_id") : String(target, "id");
         var rawUrl = String(target, "url");
         var externalUrl = !string.IsNullOrWhiteSpace(rawUrl)
             ? (rawUrl.StartsWith('/') ? $"https://shikimori.one{rawUrl}" : rawUrl)

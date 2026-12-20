@@ -96,11 +96,11 @@ internal static class ImportInput
             {
                 "mal" => content.TrimStart().StartsWith('<')
                     ? MalXmlParser.Parse(content, isMangaFile, ct)
-                    : MalJsonParser.Parse(content, isMangaFile),
+                    : MalJsonParser.Parse(content, isMangaFile, ct),
                 "shikimori" => content.TrimStart().StartsWith('<')
                     ? MalXmlParser.Parse(content, isMangaFile, ct)
                         .Select(item => item with { ExternalSource = "shikimori", SourceProvider = "shikimori", SourceSiteName = "Shikimori" }).ToArray()
-                    : ShikimoriImportParser.Parse(content),
+                    : ShikimoriImportParser.Parse(content, ct),
                 "letterboxd" => LetterboxdCsvParser.Parse(content, ct),
                 "goodreads" => GoodreadsCsvParser.Parse(content, ct),
                 "steam" => SteamLibraryParser.Parse(content, collectionsByAppId: SteamCollectionReader.ReadLocalCollections()),

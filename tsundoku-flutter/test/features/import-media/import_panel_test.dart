@@ -432,14 +432,43 @@ void main() {
 
     expect(find.text('AniList'), findsOneWidget);
     expect(find.text('MangaLib'), findsOneWidget);
-    expect(find.text('MyAnimeList'), findsNothing);
-    expect(find.text('Shikimori'), findsNothing);
-    expect(find.text('Letterboxd'), findsNothing);
-    expect(find.text('Goodreads'), findsNothing);
     expect(find.text('Steam'), findsOneWidget);
     expect(find.text('Anixart'), findsOneWidget);
     expect(find.text('Свой файл'), findsOneWidget);
+    await tester.tap(find.text('Свой файл'));
+    await tester.pumpAndSettle();
+    for (final name in ['MyAnimeList', 'Shikimori', 'Letterboxd', 'Goodreads']) {
+      expect(find.text(name), findsOneWidget);
+    }
   });
+
+  for (final (label, provider, file, extensions) in [
+    ('Goodreads', 'goodreads', 'books.csv', '.csv'),
+    ('Letterboxd', 'letterboxd', 'diary.csv', '.csv'),
+    ('MyAnimeList', 'mal', 'anime.xml.gz', '.xml, .json, .gz'),
+    ('Shikimori', 'shikimori', 'list.json', '.xml, .json'),
+  ]) {
+    testWidgets('$label opens only the offline file preview', (tester) async {
+      final adapter = _CapturingAdapter();
+      await _pumpSubject(tester, adapter: adapter);
+      await tester.tap(find.text('Свой файл'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(find.text('Поддерживаемые форматы: $extensions'), findsOneWidget);
+      final zone = tester.widget<PlatformDropZone>(find.byType(PlatformDropZone));
+      zone.onFilesDropped([(name: file, bytes: Uint8List(20), path: null)]);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Начать импорт'));
+      await tester.tap(find.text('Начать импорт'));
+      await tester.pumpAndSettle();
+      final form = adapter.lastPreviewBody! as FormData;
+      expect(Map.fromEntries(form.fields)['provider'], provider);
+      expect(form.files.single.value.filename, file);
+      expect(find.byType(ImportPreviewModal), findsOneWidget);
+      expect(adapter.lastCommitRequest, isNull);
+    });
+  }
 
   testWidgets('switches to Steam provider and shows Steam inputs', (
     tester,

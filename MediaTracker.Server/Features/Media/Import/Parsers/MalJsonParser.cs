@@ -7,7 +7,7 @@ namespace MediaTracker.Server.Features.Media.Import.Parsers;
 
 public static class MalJsonParser
 {
-    public static IReadOnlyList<ParsedMediaItemDto> Parse(string json, bool mangaFile)
+    public static IReadOnlyList<ParsedMediaItemDto> Parse(string json, bool mangaFile, CancellationToken ct = default)
     {
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
@@ -15,7 +15,10 @@ public static class MalJsonParser
         if (root.ValueKind != JsonValueKind.Array) throw new FormatException("MAL JSON must contain a data array.");
         return root.EnumerateArray().Select(entry =>
         {
+            ct.ThrowIfCancellationRequested();
+            if (entry.ValueKind != JsonValueKind.Object) throw new FormatException("MAL entries must be objects.");
             var node = entry.TryGetProperty("node", out var nested) ? nested : entry;
+            if (node.ValueKind != JsonValueKind.Object) throw new FormatException("Invalid MAL node.");
             var list = entry.TryGetProperty("list_status", out var listStatus) ? listStatus : entry;
             static string? Get(JsonElement value, string key) =>
                 value.ValueKind == JsonValueKind.Object && value.TryGetProperty(key, out var field) && field.ValueKind != JsonValueKind.Null

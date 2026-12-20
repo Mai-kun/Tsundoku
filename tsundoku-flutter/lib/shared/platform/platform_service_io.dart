@@ -307,10 +307,13 @@ class IoPlatformService implements PlatformService {
   }
 
   @override
-  Future<({String name, Uint8List bytes})?> pickFile() async {
+  Future<({String name, Uint8List bytes})?> pickFile({
+    List<String>? allowedExtensions,
+  }) async {
     final result = await FilePicker.pickFiles(
       withData: true,
-      type: FileType.any,
+      type: allowedExtensions == null ? FileType.any : FileType.custom,
+      allowedExtensions: allowedExtensions,
     );
     final file = result?.files.singleOrNull;
     if (file == null || file.bytes == null) return null;

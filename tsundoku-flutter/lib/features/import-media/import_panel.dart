@@ -468,6 +468,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   List<String> get _allowedExtensions {
     switch (_provider) {
       case ImportProvider.mangalib:
+      case ImportProvider.steam:
         return const ['json'];
       case ImportProvider.mal:
         return const ['xml', 'json', 'gz'];
@@ -477,7 +478,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       case ImportProvider.goodreads:
       case ImportProvider.anixart:
         return const ['csv'];
-      default:
+      case ImportProvider.custom:
+      case ImportProvider.anilist:
         return const ['json', 'csv'];
     }
   }
@@ -499,7 +501,9 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
       case ImportProvider.goodreads:
         return t.importModal.helpGoodreads;
       case ImportProvider.steam:
-        return t.importModal.helpSteam;
+        return _steamMode == 'file'
+            ? t.importsFlow.steamFile
+            : t.importModal.helpSteam;
       case ImportProvider.anixart:
         return t.importModal.helpAnixart;
       case ImportProvider.custom:
@@ -512,7 +516,9 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     final revision = _fileSelectionRevision;
     setState(() => _filePickerOpen = true);
     try {
-      final picked = await platformService.pickFile();
+      final picked = await platformService.pickFile(
+        allowedExtensions: _allowedExtensions,
+      );
       if (picked != null && mounted && revision == _fileSelectionRevision) {
         setState(() => _preview = null);
         _acceptFile(picked);
@@ -531,17 +537,22 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
 
   void _acceptFile(({String name, Uint8List bytes}) file) {
     if (_busy) return;
-    final extension = file.name.split('.').last.toLowerCase();
     setState(() {
       _dragging = false;
-      if (!_allowedExtensions.contains(extension)) {
+      _fileSelectionRevision++;
+      if (!_acceptsFilename(file.name)) {
+        _file = null;
         _error = ref.read(tProvider).importModal.invalidFile;
         return;
       }
-      _fileSelectionRevision++;
       _file = file;
       _error = null;
     });
+  }
+
+  bool _acceptsFilename(String name) {
+    final lower = name.toLowerCase();
+    return _allowedExtensions.any((ext) => lower.endsWith('.$ext'));
   }
 
   Future<void> _copyTemplate(String content) async {
@@ -728,8 +739,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         setState(() => _error = t.importModal.selectFileError);
         return;
       }
-      final ext = _file!.name.split('.').last.toLowerCase();
-      if (!_allowedExtensions.contains(ext)) {
+      if (!_acceptsFilename(_file!.name)) {
         setState(() => _error = t.importModal.invalidFile);
         return;
       }

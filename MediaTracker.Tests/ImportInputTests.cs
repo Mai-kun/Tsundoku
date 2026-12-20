@@ -18,6 +18,19 @@ public sealed class ImportInputTests
         new(db, clients!, new ConfigurationBuilder().Build(), Options.Create(new ExternalApiOptions()));
 
     [Fact]
+    public void SteamJsonHelpDescribesBothOwnedGamesEnvelopes()
+    {
+        const string games = """{"games":[{"appid":42,"name":"A Game","playtime_forever":180}]}""";
+        foreach (var json in new[] { games, "{\"response\":" + games + "}" })
+        {
+            var item = Assert.Single(SteamLibraryParser.Parse(json));
+            Assert.Equal("42", item.ExternalId);
+            Assert.Equal("A Game", item.Title);
+            Assert.Equal(180, item.PlaytimeMinutes);
+        }
+    }
+
+    [Fact]
     public async Task ValidateUploadAndDecompressedBytesBeforeParsing()
     {
         using var db = new AppDbContext("Data Source=:memory:");

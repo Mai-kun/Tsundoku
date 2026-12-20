@@ -32,7 +32,27 @@ public static class AdvancedStatsCalculator
         IReadOnlyCollection<MediaItem>? countedTitles = null)
     {
         var refTime = now ?? DateTime.UtcNow;
-        var titles = countedTitles ?? items;
+        var eventCounts = new Dictionary<DateOnly, int>();
+        foreach (var mediaEvent in events ?? [])
+        {
+            var day = DateOnly.FromDateTime(mediaEvent.CreatedAt);
+            eventCounts[day] = eventCounts.GetValueOrDefault(day) + 1;
+        }
+        var activity = new ActivitySummary(items, refTime);
+        activity.AddWindow(DateOnly.MinValue, eventCounts);
+        return CalculateWithActivity(items, refTime, activity, bookPageMinutes, mangaChapterMinutes,
+            onlyCompleted, countedTitles ?? items);
+    }
+
+    internal static AdvancedStatsDto CalculateWithActivity(
+        IReadOnlyCollection<MediaItem> items,
+        DateTime refTime,
+        ActivitySummary activity,
+        double bookPageMinutes,
+        double mangaChapterMinutes,
+        bool onlyCompleted,
+        IReadOnlyCollection<MediaItem> titles)
+    {
 
         var totalTitles = titles.Count;
         var completedTitles = 0;
@@ -58,8 +78,6 @@ public static class AdvancedStatsCalculator
         var totalScoredCount = 0;
         var scoreSumByType = new Dictionary<string, (int Sum, int Count)>(6, StringComparer.OrdinalIgnoreCase);
 
-        var activeDates = new HashSet<DateOnly>();
-
         var monthKeys = new string[12];
         var monthCounts = new int[12];
         var monthBaseYm = refTime.AddMonths(-11).Year * 12 + refTime.AddMonths(-11).Month;
@@ -71,20 +89,6 @@ public static class AdvancedStatsCalculator
         var genreCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var totalGenreOccurrences = 0;
         var genreCountsByType = new Dictionary<string, Dictionary<string, int>>(6, StringComparer.OrdinalIgnoreCase);
-
-        var dailyActivity = new Dictionary<DateOnly, int>();
-        var activityStart = DateOnly.FromDateTime(refTime).AddDays(-364);
-        var activityEnd = DateOnly.FromDateTime(refTime);
-        foreach (var mediaEvent in events ?? [])
-        {
-            var date = DateOnly.FromDateTime(mediaEvent.CreatedAt);
-            if (date >= activityStart && date <= activityEnd)
-            {
-                dailyActivity[date] = dailyActivity.GetValueOrDefault(date) + 1;
-            }
-        }
-
-        Dictionary<DateOnly, int>? fallbackFinishes = null;
 
         // Reading, viewing and activity volume come from the original items in either counting mode.
         foreach (var item in items)
@@ -177,23 +181,6 @@ public static class AdvancedStatsCalculator
                         break;
                     }
             }
-
-            if (item.FinishedAt is { } finishedAt)
-            {
-                var finishedDate = DateOnly.FromDateTime(finishedAt);
-                activeDates.Add(finishedDate);
-
-                if (isCompleted && finishedDate >= activityStart && finishedDate <= activityEnd && !dailyActivity.ContainsKey(finishedDate))
-                {
-                    fallbackFinishes ??= new Dictionary<DateOnly, int>();
-                    fallbackFinishes[finishedDate] = fallbackFinishes.GetValueOrDefault(finishedDate) + 1;
-                }
-            }
-
-            if (item.UpdatedAt != default)
-            {
-                activeDates.Add(DateOnly.FromDateTime(item.UpdatedAt));
-            }
         }
 
         foreach (var item in titles)
@@ -247,14 +234,6 @@ public static class AdvancedStatsCalculator
             }
         }
 
-        if (fallbackFinishes is not null)
-        {
-            foreach (var kv in fallbackFinishes)
-            {
-                dailyActivity.TryAdd(kv.Key, kv.Value);
-            }
-        }
-
         var completionRate = totalTitles > 0
             ? Math.Round((double)completedTitles / totalTitles * 100.0, 1, MidpointRounding.AwayFromZero)
             : 0.0;
@@ -272,29 +251,6 @@ public static class AdvancedStatsCalculator
         foreach (var kv in scoreSumByType)
         {
             averageScoreByType[kv.Key] = Math.Round((double)kv.Value.Sum / kv.Value.Count, 1, MidpointRounding.AwayFromZero);
-        }
-
-        var todayUtc = DateOnly.FromDateTime(refTime);
-        // Derive local today from refTime, not DateTime.Now: the wall clock would leak real time into
-        // an otherwise pure calculation and break the streak walk whenever now != today.
-        var todayLocal = DateOnly.FromDateTime(refTime.ToLocalTime());
-
-        DateOnly startCheckDate;
-        if (activeDates.Contains(todayLocal)) startCheckDate = todayLocal;
-        else if (activeDates.Contains(todayUtc)) startCheckDate = todayUtc;
-        else if (activeDates.Contains(todayLocal.AddDays(-1))) startCheckDate = todayLocal.AddDays(-1);
-        else if (activeDates.Contains(todayUtc.AddDays(-1))) startCheckDate = todayUtc.AddDays(-1);
-        else startCheckDate = default;
-
-        var currentStreakDays = 0;
-        if (startCheckDate != default)
-        {
-            var cursor = startCheckDate;
-            while (activeDates.Contains(cursor))
-            {
-                currentStreakDays++;
-                cursor = cursor.AddDays(-1);
-            }
         }
 
         var monthlyCompletions = new List<MonthlyActivityDto>(12);
@@ -322,12 +278,6 @@ public static class AdvancedStatsCalculator
             }
         }
 
-        var dailyActivityDto = new Dictionary<string, int>(dailyActivity.Count);
-        foreach (var kv in dailyActivity)
-        {
-            dailyActivityDto[kv.Key.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)] = kv.Value;
-        }
-
         return new AdvancedStatsDto
         {
             TotalTitles = totalTitles,
@@ -350,12 +300,12 @@ public static class AdvancedStatsCalculator
             AverageScore = averageScore,
             ScoreDistribution = scoreDistribution,
             AverageScoreByType = averageScoreByType,
-            CurrentStreakDays = currentStreakDays,
+            CurrentStreakDays = activity.CurrentStreakDays,
             MonthlyCompletions = monthlyCompletions,
             TopGenres = topGenres,
             TopAuthors = FranchiseStatistics.CountAuthors(items, titles, onlyCompleted),
             TopGenresByType = topGenresByType,
-            DailyActivity = dailyActivityDto,
+            DailyActivity = activity.DailyActivity,
         };
     }
 

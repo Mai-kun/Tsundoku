@@ -77,7 +77,7 @@ class ActivityHeatmap extends ConsumerWidget {
     final t = ref.watch(tProvider);
     final locale = ref.watch(i18nProvider);
     final th = TsundokuTheme.of(context);
-    final cells = _cells(today ?? DateTime.now());
+    final cells = _cells(today ?? DateTime.now().toUtc());
     final totalActivity = dailyActivity.values
         .fold<num>(0, (s, c) => s + c)
         .round();

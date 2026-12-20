@@ -247,15 +247,10 @@ public sealed class GetMediaStatsHandler(
 
             if (cachedStats is null)
             {
-                var activityStart = DateTime.UtcNow.AddDays(-364);
-                var events = await LoadRecentEventsAsync(db, activityStart, ct);
-                cachedStats = AdvancedStatsCalculator.Calculate(
-                    items,
-                    events: events,
-                    bookPageMinutes: bookMinutes,
-                    mangaChapterMinutes: mangaMinutes,
-                    onlyCompleted: onlyCompleted,
-                    countedTitles: counted);
+                var now = DateTime.UtcNow;
+                var activity = await LoadActivityAsync(db, items, now, ct);
+                cachedStats = AdvancedStatsCalculator.CalculateWithActivity(
+                    items, now, activity, bookMinutes, mangaMinutes, onlyCompleted, counted);
                 cache.Set(advKey, (version, cachedStats), TimeSpan.FromMinutes(5));
             }
 
@@ -279,35 +274,38 @@ public sealed class GetMediaStatsHandler(
         }
     }
 
-    private static async Task<List<MediaEvent>> LoadRecentEventsAsync(AppDbContext db, DateTime activityStart, CancellationToken ct)
+    private static async Task<ActivitySummary> LoadActivityAsync(
+        AppDbContext db, IReadOnlyCollection<MediaItem> items, DateTime now, CancellationToken ct)
     {
+        var activity = new ActivitySummary(items, now);
         var conn = await db.OpenConnectionAsync(ct);
-
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT Id, MediaId, Type, OldValue, NewValue, CreatedAt FROM Events WHERE CreatedAt >= @start";
-        cmd.Parameters.Add(new SqliteParameter("@start", activityStart.ToString("o")));
-        using var reader = await cmd.ExecuteReaderAsync(ct);
-        var idOrd = reader.GetOrdinal("Id");
-        var mediaIdOrd = reader.GetOrdinal("MediaId");
-        var typeOrd = reader.GetOrdinal("Type");
-        var oldOrd = reader.GetOrdinal("OldValue");
-        var newOrd = reader.GetOrdinal("NewValue");
-        var createdOrd = reader.GetOrdinal("CreatedAt");
-
-        var events = new List<MediaEvent>();
-        while (await reader.ReadAsync(ct))
+        // Keep the range indexable. The first day includes midnight, even late in the day.
+        cmd.CommandText = """
+            SELECT substr(CreatedAt, 1, 10), COUNT(*) FROM Events
+            WHERE CreatedAt >= @start AND CreatedAt < @end
+            GROUP BY substr(CreatedAt, 1, 10)
+            """;
+        var start = cmd.Parameters.Add("@start", SqliteType.Text);
+        var end = cmd.Parameters.Add("@end", SqliteType.Text);
+        var until = DateOnly.FromDateTime(now).AddDays(1);
+        var events = new Dictionary<DateOnly, int>();
+        while (true)
         {
-            events.Add(new MediaEvent
+            ct.ThrowIfCancellationRequested();
+            var first = until.AddDays(-Math.Min(365, until.DayNumber));
+            start.Value = first.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            end.Value = until.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            events.Clear();
+            using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
             {
-                Id = Guid.Parse(reader.GetString(idOrd)),
-                MediaId = Guid.Parse(reader.GetString(mediaIdOrd)),
-                Type = (MediaEventType)reader.GetInt32(typeOrd),
-                OldValue = reader.IsDBNull(oldOrd) ? null : reader.GetString(oldOrd),
-                NewValue = reader.IsDBNull(newOrd) ? null : reader.GetString(newOrd),
-                CreatedAt = reader.GetDateTime(createdOrd),
-            });
+                var day = DateOnly.ParseExact(reader.GetString(0), "yyyy-MM-dd", CultureInfo.InvariantCulture);
+                events.Add(day, reader.GetInt32(1));
+            }
+            if (!activity.AddWindow(first, events)) return activity;
+            until = first;
         }
-        return events;
     }
 
     private static async Task<(double BookMinutes, double MangaMinutes)> ReadReadingMinutesAsync(AppDbContext db, CancellationToken ct)

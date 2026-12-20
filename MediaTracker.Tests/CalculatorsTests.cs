@@ -119,8 +119,8 @@ public class CalculatorsTests
         allStats.SeriesEpisodesWatched.Should().Be(10);
         allStats.AnimeEpisodesWatched.Should().Be(5);
 
-        // Activity streak test: items active on today (now), now - 1 day, now - 2 days, now - 3 days -> 4 consecutive days
-        allStats.CurrentStreakDays.Should().Be(4);
+        // Only the two completions have activity. Editing metadata does not add days.
+        allStats.CurrentStreakDays.Should().Be(2);
 
         // Test with onlyCompleted = true
         var completedStats = AdvancedStatsCalculator.Calculate(items, now, onlyCompleted: true);

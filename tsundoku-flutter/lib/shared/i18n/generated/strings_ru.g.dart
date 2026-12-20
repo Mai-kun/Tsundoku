@@ -61,11 +61,13 @@ class TranslationsRu extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$franchiseNavigation$ru franchiseNavigation = _Translations$franchiseNavigation$ru._(_root);
 	@override late final _Translations$genres$ru genres = _Translations$genres$ru._(_root);
 	@override late final _Translations$goals$ru goals = _Translations$goals$ru._(_root);
+	@override late final _Translations$gridFlow$ru gridFlow = _Translations$gridFlow$ru._(_root);
 	@override late final _Translations$grouping$ru grouping = _Translations$grouping$ru._(_root);
 	@override late final _Translations$header$ru header = _Translations$header$ru._(_root);
 	@override late final _Translations$holdToDelete$ru holdToDelete = _Translations$holdToDelete$ru._(_root);
 	@override late final _Translations$home$ru home = _Translations$home$ru._(_root);
 	@override late final _Translations$importModal$ru importModal = _Translations$importModal$ru._(_root);
+	@override late final _Translations$importsFlow$ru importsFlow = _Translations$importsFlow$ru._(_root);
 	@override late final _Translations$library$ru library = _Translations$library$ru._(_root);
 	@override late final _Translations$mediaDetailUi$ru mediaDetailUi = _Translations$mediaDetailUi$ru._(_root);
 	@override late final _Translations$navigation$ru navigation = _Translations$navigation$ru._(_root);
@@ -75,9 +77,12 @@ class TranslationsRu extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$serverConnect$ru serverConnect = _Translations$serverConnect$ru._(_root);
 	@override late final _Translations$settings$ru settings = _Translations$settings$ru._(_root);
 	@override late final _Translations$settingsModal$ru settingsModal = _Translations$settingsModal$ru._(_root);
+	@override late final _Translations$shellFlow$ru shellFlow = _Translations$shellFlow$ru._(_root);
+	@override late final _Translations$smartFlow$ru smartFlow = _Translations$smartFlow$ru._(_root);
 	@override late final _Translations$sort$ru sort = _Translations$sort$ru._(_root);
 	@override late final _Translations$staleTriage$ru staleTriage = _Translations$staleTriage$ru._(_root);
 	@override late final _Translations$stats$ru stats = _Translations$stats$ru._(_root);
+	@override late final _Translations$statsFlow$ru statsFlow = _Translations$statsFlow$ru._(_root);
 	@override late final _Translations$status$ru status = _Translations$status$ru._(_root);
 	@override late final _Translations$timeBudget$ru timeBudget = _Translations$timeBudget$ru._(_root);
 	@override late final _Translations$toast$ru toast = _Translations$toast$ru._(_root);
@@ -1514,6 +1519,21 @@ class _Translations$goals$ru extends Translations$goals$en {
 	@override String get yearLabel => 'Год';
 }
 
+// Path: gridFlow
+class _Translations$gridFlow$ru extends Translations$gridFlow$en {
+	_Translations$gridFlow$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get emptyLibrary => 'В библиотеке пока нет тайтлов';
+	@override String get findTitle => 'Найти тайтл';
+	@override String get importTitles => 'Импортировать';
+	@override String get clearFilters => 'Сбросить фильтры';
+	@override String get chapterPaceUnknown => 'Время на главу неизвестно';
+	@override String unknownCount({required int count}) => 'Без оценки времени на главу — ${count}';
+}
+
 // Path: grouping
 class _Translations$grouping$ru extends Translations$grouping$en {
 	_Translations$grouping$ru._(TranslationsRu root) : this._root = root, super.internal(root);
@@ -1793,6 +1813,31 @@ class _Translations$importModal$ru extends Translations$importModal$en {
 	@override String get title => 'Импорт медиатеки';
 	@override String get total => 'Всего найдено';
 	@override late final _Translations$importModal$preview$ru preview = _Translations$importModal$preview$ru._(_root);
+}
+
+// Path: importsFlow
+class _Translations$importsFlow$ru extends Translations$importsFlow$en {
+	_Translations$importsFlow$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get steamFile => 'Выберите JSON из Steam GetOwnedGames. В массиве response.games или games укажите для каждой игры appid и name. Время в минутах можно передать в playtime_forever. Для подготовленного CSV выберите «Свой файл» и добавьте столбцы title и type со значением game в type.';
+	@override String get fileFormat => 'Выберите формат файла';
+	@override String get emptyFile => 'Названия не найдены. Проверьте формат выгрузки и выберите другой файл.';
+	@override String summary({required int total, required int accepted, required int rejected}) => 'В файле ${total} · Принято ${accepted} · Отклонено ${rejected}';
+	@override String get report => 'Проверка файла';
+	@override String csv({required int position, required String reason}) => 'Запись CSV ${position} · ${reason}';
+	@override String json({required int position, required String reason}) => 'Индекс JSON ${position} · ${reason}';
+	@override String get csvHint => 'Первая запись после заголовка имеет номер 1. Пустые строки не учитываются.';
+	@override String get jsonHint => 'Первый элемент массива имеет индекс 0.';
+	@override String get missingTitle => 'Нет названия';
+	@override String get unknownType => 'Тип медиа не указан или неизвестен';
+	@override String get invalidRecord => 'Ожидается объект JSON';
+	@override String get invalidRow => 'Некорректная запись';
+	@override String limited({required int count}) => 'Показаны первые ${count} отклонённых записей.';
+	@override String get retry => 'Выбрать исправленный файл';
+	@override String get review => 'Проверить принятые записи';
 }
 
 // Path: library
@@ -2193,6 +2238,29 @@ class _Translations$settingsModal$ru extends Translations$settingsModal$en {
 	@override late final _Translations$settingsModal$sections$ru sections = _Translations$settingsModal$sections$ru._(_root);
 }
 
+// Path: shellFlow
+class _Translations$shellFlow$ru extends Translations$shellFlow$en {
+	_Translations$shellFlow$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get storageCheckFailed => 'Не удалось проверить, где сервер хранит библиотеку.';
+}
+
+// Path: smartFlow
+class _Translations$smartFlow$ru extends Translations$smartFlow$en {
+	_Translations$smartFlow$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get loading => 'Проверяем совпадения…';
+	@override String get invalid => 'Проверьте значения и диапазоны условий.';
+	@override String get unreadable => 'Не удалось прочитать условия. Перед сохранением задайте их заново.';
+	@override String get unavailable => 'Предпросмотр недоступен';
+}
+
 // Path: sort
 class _Translations$sort$ru extends Translations$sort$en {
 	_Translations$sort$ru._(TranslationsRu root) : this._root = root, super.internal(root);
@@ -2419,6 +2487,16 @@ class _Translations$stats$ru extends Translations$stats$en {
 	@override String get dropInsightLate => 'Значительная доля дропов приходится на этап после 70% прогресса.';
 	@override String get dropInsightEven => 'Дропы распределены равномерно по мере прохождения.';
 	@override String get noGenresInCategory => 'Нет данных о жанрах в этой категории';
+}
+
+// Path: statsFlow
+class _Translations$statsFlow$ru extends Translations$statsFlow$en {
+	_Translations$statsFlow$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String unmeasurableDrops({required num count}) => 'Прогресс неизвестен — ${count}';
 }
 
 // Path: status
@@ -4035,7 +4113,7 @@ class _Translations$settingsModal$sections$ru extends Translations$settingsModal
 	@override String get applicationGroup => 'Приложение';
 	@override String get contentGroup => 'Контент';
 	@override String get systemGroup => 'Система';
-	@override String get appearanceSearchTerms => 'язык иконка боковая панель подкатегории';
+	@override String get appearanceSearchTerms => 'язык иконка боковая панель подкатегории размытие размыть размывать скрытие обложек';
 	@override String get sourcesSearchTerms => 'источники API ключи парсеры';
 	@override String get searchSearchTerms => 'категории поиск порядок источники алиасы команды';
 	@override String get networkSearchTerms => 'прокси офлайн режим базы';
@@ -5939,6 +6017,12 @@ extension on TranslationsRu {
 			'goals.stepsSummary' => ({required num current, required num target, required num percent}) => 'Всего шагов: ${current} из ${target} (${percent}%)',
 			'goals.summaryOf' => ({required num total, required num done}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(total, few: 'Выполнено ${done} из ${total} целей', many: 'Выполнено ${done} из ${total} целей', one: 'Выполнено ${done} из ${total} цели', other: 'Выполнено ${done} из ${total} целей', zero: 'Выполнено ${done} из ${total} целей', ), 
 			'goals.yearLabel' => 'Год',
+			'gridFlow.emptyLibrary' => 'В библиотеке пока нет тайтлов',
+			'gridFlow.findTitle' => 'Найти тайтл',
+			'gridFlow.importTitles' => 'Импортировать',
+			'gridFlow.clearFilters' => 'Сбросить фильтры',
+			'gridFlow.chapterPaceUnknown' => 'Время на главу неизвестно',
+			'gridFlow.unknownCount' => ({required int count}) => 'Без оценки времени на главу — ${count}',
 			'grouping.all' => 'Все',
 			'grouping.byFranchise' => 'По франшизе',
 			'grouping.byStatus' => 'По статусу',
@@ -6029,14 +6113,14 @@ extension on TranslationsRu {
 			'importModal.helpLetterboxd' => 'Letterboxd: Settings → Data → Export your data (diary.csv / watched.csv / ratings.csv).',
 			'importModal.helpMal' => 'MyAnimeList: Profile → Anime List / Manga List → Export. Поддерживаются XML и JSON.',
 			'importModal.helpMangalib' => 'Быстрый импорт закладок всей экосистемы SocialLib (MangaLib, AnimeLib, RanobeLib, SlashLib, HentaiLib)',
+			_ => null,
+		} ?? switch (path) {
 			'importModal.helpShikimori' => 'Shikimori: экспорт списка из профиля в XML или JSON.',
 			'importModal.helpSteam' => 'Профиль и игры должны быть открыты. Steam Web API key можно получить здесь.',
 			'importModal.hentaiLibSub' => '18+',
 			'importModal.hideTemplate' => 'Скрыть пример шаблона',
 			'importModal.import' => 'Импортировать',
 			'importModal.importAnother' => 'Импортировать ещё',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.imported' => 'Успешно импортировано',
 			'importModal.importing' => 'Импорт…',
 			'importModal.importingStatus' => 'Импортируем...',
@@ -6251,6 +6335,22 @@ extension on TranslationsRu {
 			'importModal.preview.quickActions' => 'Быстрые действия',
 			'importModal.preview.chapterUnit' => 'гл.',
 			'importModal.preview.episodeUnit' => 'эп.',
+			'importsFlow.steamFile' => 'Выберите JSON из Steam GetOwnedGames. В массиве response.games или games укажите для каждой игры appid и name. Время в минутах можно передать в playtime_forever. Для подготовленного CSV выберите «Свой файл» и добавьте столбцы title и type со значением game в type.',
+			'importsFlow.fileFormat' => 'Выберите формат файла',
+			'importsFlow.emptyFile' => 'Названия не найдены. Проверьте формат выгрузки и выберите другой файл.',
+			'importsFlow.summary' => ({required int total, required int accepted, required int rejected}) => 'В файле ${total} · Принято ${accepted} · Отклонено ${rejected}',
+			'importsFlow.report' => 'Проверка файла',
+			'importsFlow.csv' => ({required int position, required String reason}) => 'Запись CSV ${position} · ${reason}',
+			'importsFlow.json' => ({required int position, required String reason}) => 'Индекс JSON ${position} · ${reason}',
+			'importsFlow.csvHint' => 'Первая запись после заголовка имеет номер 1. Пустые строки не учитываются.',
+			'importsFlow.jsonHint' => 'Первый элемент массива имеет индекс 0.',
+			'importsFlow.missingTitle' => 'Нет названия',
+			'importsFlow.unknownType' => 'Тип медиа не указан или неизвестен',
+			'importsFlow.invalidRecord' => 'Ожидается объект JSON',
+			'importsFlow.invalidRow' => 'Некорректная запись',
+			'importsFlow.limited' => ({required int count}) => 'Показаны первые ${count} отклонённых записей.',
+			'importsFlow.retry' => 'Выбрать исправленный файл',
+			'importsFlow.review' => 'Проверить принятые записи',
 			'library.collectionLabel' => 'Медиатека',
 			'library.emptyHint' => 'Попробуйте изменить фильтры или добавьте первый тайтл.',
 			'library.emptyTitle' => 'Ничего не найдено',
@@ -6527,6 +6627,8 @@ extension on TranslationsRu {
 			'serverConnect.editServer' => 'Редактировать сервер',
 			'serverConnect.addTsundokuServer' => 'Добавить сервер Tsundoku',
 			'serverConnect.serverAddressWithPort' => 'Адрес сервера (URL:порт)',
+			_ => null,
+		} ?? switch (path) {
 			'serverConnect.connectionSaved' => 'Подключение сохранено',
 			'serverConnect.activeServerUpdated' => 'Активный сервер обновлён.',
 			'serverConnect.serversAndConnections' => 'Серверы и подключения',
@@ -6549,8 +6651,6 @@ extension on TranslationsRu {
 			'settingsModal.apiTokens.badgeNoOps' => 'Нет операций',
 			'settingsModal.apiTokens.badgeOnlyPrefix' => ({required String scopes}) => 'Только: ${scopes}',
 			'settingsModal.apiTokens.cancel' => 'Отмена',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.apiTokens.closeModal' => 'Я сохранил токен',
 			'settingsModal.apiTokens.copied' => 'Скопировано!',
 			'settingsModal.apiTokens.copyToken' => 'Скопировать',
@@ -6966,7 +7066,7 @@ extension on TranslationsRu {
 			'settingsModal.sections.applicationGroup' => 'Приложение',
 			'settingsModal.sections.contentGroup' => 'Контент',
 			'settingsModal.sections.systemGroup' => 'Система',
-			'settingsModal.sections.appearanceSearchTerms' => 'язык иконка боковая панель подкатегории',
+			'settingsModal.sections.appearanceSearchTerms' => 'язык иконка боковая панель подкатегории размытие размыть размывать скрытие обложек',
 			'settingsModal.sections.sourcesSearchTerms' => 'источники API ключи парсеры',
 			'settingsModal.sections.searchSearchTerms' => 'категории поиск порядок источники алиасы команды',
 			'settingsModal.sections.networkSearchTerms' => 'прокси офлайн режим базы',
@@ -6976,6 +7076,11 @@ extension on TranslationsRu {
 			'settingsModal.sections.desktopSearchTerms' => 'окно трей выход подтверждения',
 			'settingsModal.sections.updateSearchTerms' => 'версия установка обновления',
 			'settingsModal.sections.readingSearchTerms' => 'скорость книги манга чтение',
+			'shellFlow.storageCheckFailed' => 'Не удалось проверить, где сервер хранит библиотеку.',
+			'smartFlow.loading' => 'Проверяем совпадения…',
+			'smartFlow.invalid' => 'Проверьте значения и диапазоны условий.',
+			'smartFlow.unreadable' => 'Не удалось прочитать условия. Перед сохранением задайте их заново.',
+			'smartFlow.unavailable' => 'Предпросмотр недоступен',
 			'sort.created' => 'По дате добавления',
 			'sort.label' => 'Сортировка',
 			'sort.newest' => 'Сначала новые',
@@ -7036,6 +7141,8 @@ extension on TranslationsRu {
 			'stats.badges.omnivore.description' => 'Активность хотя бы в 4 форматах медиа',
 			'stats.badges.omnivore.title' => 'Культурный омнивор',
 			'stats.badges.perfectionist.description' => 'Поставить 10 звезд хотя бы 3 тайтлам',
+			_ => null,
+		} ?? switch (path) {
 			'stats.badges.perfectionist.title' => 'Перфекционист',
 			'stats.badges.streakMaster.description' => 'Удержать стрик активности от 7 дней',
 			'stats.badges.streakMaster.title' => 'Мастер стриков',
@@ -7063,8 +7170,6 @@ extension on TranslationsRu {
 			'stats.genreCategories.book' => 'Книги',
 			'stats.genreCategories.game' => 'Игры',
 			'stats.genreCategories.manga' => 'Манга',
-			_ => null,
-		} ?? switch (path) {
 			'stats.genreCategories.movie' => 'Фильмы',
 			'stats.genreCategories.series' => 'Сериалы',
 			'stats.heatmapTitle' => 'Активность за год',
@@ -7297,6 +7402,7 @@ extension on TranslationsRu {
 			'stats.dropInsightLate' => 'Значительная доля дропов приходится на этап после 70% прогресса.',
 			'stats.dropInsightEven' => 'Дропы распределены равномерно по мере прохождения.',
 			'stats.noGenresInCategory' => 'Нет данных о жанрах в этой категории',
+			'statsFlow.unmeasurableDrops' => ({required num count}) => 'Прогресс неизвестен — ${count}',
 			'status.all' => 'Все',
 			'status.completed' => 'Завершено',
 			'status.dropped' => 'Брошено',
@@ -7549,6 +7655,8 @@ extension on TranslationsRu {
 			'views.yearFavorite' => ({required String title}) => 'Топ года: ${title}',
 			'views.yearSummaryCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} тайтла', many: '${count} тайтлов', one: '${count} тайтл', other: '${count} тайтла', zero: '${count} тайтлов', ), 
 			'views.calendarInDays' => ({required int days}) => 'Через ${days} дн.',
+			_ => null,
+		} ?? switch (path) {
 			'views.calendarChapterUnit' => 'гл.',
 			'views.calendarEpisodeUnit' => 'эп.',
 			'views.calendarSeriesUnit' => 'сер.',

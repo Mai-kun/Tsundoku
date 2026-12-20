@@ -63,11 +63,13 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$franchiseNavigation$en franchiseNavigation = Translations$franchiseNavigation$en.internal(_root);
 	late final Translations$genres$en genres = Translations$genres$en.internal(_root);
 	late final Translations$goals$en goals = Translations$goals$en.internal(_root);
+	late final Translations$gridFlow$en gridFlow = Translations$gridFlow$en.internal(_root);
 	late final Translations$grouping$en grouping = Translations$grouping$en.internal(_root);
 	late final Translations$header$en header = Translations$header$en.internal(_root);
 	late final Translations$holdToDelete$en holdToDelete = Translations$holdToDelete$en.internal(_root);
 	late final Translations$home$en home = Translations$home$en.internal(_root);
 	late final Translations$importModal$en importModal = Translations$importModal$en.internal(_root);
+	late final Translations$importsFlow$en importsFlow = Translations$importsFlow$en.internal(_root);
 	late final Translations$library$en library = Translations$library$en.internal(_root);
 	late final Translations$mediaDetailUi$en mediaDetailUi = Translations$mediaDetailUi$en.internal(_root);
 	late final Translations$navigation$en navigation = Translations$navigation$en.internal(_root);
@@ -77,9 +79,12 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$serverConnect$en serverConnect = Translations$serverConnect$en.internal(_root);
 	late final Translations$settings$en settings = Translations$settings$en.internal(_root);
 	late final Translations$settingsModal$en settingsModal = Translations$settingsModal$en.internal(_root);
+	late final Translations$shellFlow$en shellFlow = Translations$shellFlow$en.internal(_root);
+	late final Translations$smartFlow$en smartFlow = Translations$smartFlow$en.internal(_root);
 	late final Translations$sort$en sort = Translations$sort$en.internal(_root);
 	late final Translations$staleTriage$en staleTriage = Translations$staleTriage$en.internal(_root);
 	late final Translations$stats$en stats = Translations$stats$en.internal(_root);
+	late final Translations$statsFlow$en statsFlow = Translations$statsFlow$en.internal(_root);
 	late final Translations$status$en status = Translations$status$en.internal(_root);
 	late final Translations$timeBudget$en timeBudget = Translations$timeBudget$en.internal(_root);
 	late final Translations$toast$en toast = Translations$toast$en.internal(_root);
@@ -2678,6 +2683,33 @@ class Translations$goals$en {
 	String get yearLabel => 'Year';
 }
 
+// Path: gridFlow
+class Translations$gridFlow$en {
+	Translations$gridFlow$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Your library is empty'
+	String get emptyLibrary => 'Your library is empty';
+
+	/// en: 'Search for a title'
+	String get findTitle => 'Search for a title';
+
+	/// en: 'Import titles'
+	String get importTitles => 'Import titles';
+
+	/// en: 'Clear filters'
+	String get clearFilters => 'Clear filters';
+
+	/// en: 'Time per chapter unknown'
+	String get chapterPaceUnknown => 'Time per chapter unknown';
+
+	/// en: 'Titles without a chapter time estimate — {count: int}'
+	String unknownCount({required int count}) => 'Titles without a chapter time estimate — ${count}';
+}
+
 // Path: grouping
 class Translations$grouping$en {
 	Translations$grouping$en.internal(this._root);
@@ -3322,6 +3354,63 @@ class Translations$importModal$en {
 	String get total => 'Total found';
 
 	late final Translations$importModal$preview$en preview = Translations$importModal$preview$en.internal(_root);
+}
+
+// Path: importsFlow
+class Translations$importsFlow$en {
+	Translations$importsFlow$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Choose a Steam GetOwnedGames JSON file. The response.games or games array should contain appid and name for each game. playtime_forever is optional and uses minutes. For a prepared CSV, choose Custom file and include title and type columns with game as the type.'
+	String get steamFile => 'Choose a Steam GetOwnedGames JSON file. The response.games or games array should contain appid and name for each game. playtime_forever is optional and uses minutes. For a prepared CSV, choose Custom file and include title and type columns with game as the type.';
+
+	/// en: 'Choose the file format'
+	String get fileFormat => 'Choose the file format';
+
+	/// en: 'No titles found. Check the export format and choose another file.'
+	String get emptyFile => 'No titles found. Check the export format and choose another file.';
+
+	/// en: 'File records {total: int} · Accepted {accepted: int} · Rejected {rejected: int}'
+	String summary({required int total, required int accepted, required int rejected}) => 'File records ${total} · Accepted ${accepted} · Rejected ${rejected}';
+
+	/// en: 'File review'
+	String get report => 'File review';
+
+	/// en: 'CSV record {position: int} · {reason: String}'
+	String csv({required int position, required String reason}) => 'CSV record ${position} · ${reason}';
+
+	/// en: 'JSON index {position: int} · {reason: String}'
+	String json({required int position, required String reason}) => 'JSON index ${position} · ${reason}';
+
+	/// en: 'The first record after the header is 1. Blank lines are ignored.'
+	String get csvHint => 'The first record after the header is 1. Blank lines are ignored.';
+
+	/// en: 'The first array entry has index 0.'
+	String get jsonHint => 'The first array entry has index 0.';
+
+	/// en: 'Missing title'
+	String get missingTitle => 'Missing title';
+
+	/// en: 'Missing or unknown media type'
+	String get unknownType => 'Missing or unknown media type';
+
+	/// en: 'Expected a JSON object'
+	String get invalidRecord => 'Expected a JSON object';
+
+	/// en: 'Invalid record'
+	String get invalidRow => 'Invalid record';
+
+	/// en: 'Showing the first {count: int} rejected records.'
+	String limited({required int count}) => 'Showing the first ${count} rejected records.';
+
+	/// en: 'Choose a corrected file'
+	String get retry => 'Choose a corrected file';
+
+	/// en: 'Review accepted records'
+	String get review => 'Review accepted records';
 }
 
 // Path: library
@@ -4177,6 +4266,39 @@ class Translations$settingsModal$en {
 	late final Translations$settingsModal$sections$en sections = Translations$settingsModal$sections$en.internal(_root);
 }
 
+// Path: shellFlow
+class Translations$shellFlow$en {
+	Translations$shellFlow$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Couldn’t check where this server stores your library.'
+	String get storageCheckFailed => 'Couldn’t check where this server stores your library.';
+}
+
+// Path: smartFlow
+class Translations$smartFlow$en {
+	Translations$smartFlow$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Checking matches…'
+	String get loading => 'Checking matches…';
+
+	/// en: 'Check the rule values and ranges.'
+	String get invalid => 'Check the rule values and ranges.';
+
+	/// en: 'Saved rules could not be read. Choose new rules before saving.'
+	String get unreadable => 'Saved rules could not be read. Choose new rules before saving.';
+
+	/// en: 'Preview unavailable'
+	String get unavailable => 'Preview unavailable';
+}
+
 // Path: sort
 class Translations$sort$en {
 	Translations$sort$en.internal(this._root);
@@ -4583,6 +4705,18 @@ class Translations$stats$en {
 
 	/// en: 'No genre data for this category'
 	String get noGenresInCategory => 'No genre data for this category';
+}
+
+// Path: statsFlow
+class Translations$statsFlow$en {
+	Translations$statsFlow$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Titles without a progress estimate — {count: num}'
+	String unmeasurableDrops({required num count}) => 'Titles without a progress estimate — ${count}';
 }
 
 // Path: status
@@ -7876,8 +8010,8 @@ class Translations$settingsModal$sections$en {
 	/// en: 'System'
 	String get systemGroup => 'System';
 
-	/// en: 'language icon sidebar subcategories'
-	String get appearanceSearchTerms => 'language icon sidebar subcategories';
+	/// en: 'language icon sidebar subcategories blur blurred blurring hide covers'
+	String get appearanceSearchTerms => 'language icon sidebar subcategories blur blurred blurring hide covers';
 
 	/// en: 'sources API keys web scrapers'
 	String get sourcesSearchTerms => 'sources API keys web scrapers';
@@ -10434,6 +10568,12 @@ extension on Translations {
 			'goals.stepsSummary' => ({required num current, required num target, required num percent}) => 'Total steps: ${current} of ${target} (${percent}%)',
 			'goals.summaryOf' => ({required num total, required num done}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(total, one: '${done} of ${total} goal completed', other: '${done} of ${total} goals completed', zero: '${done} of ${total} goals completed', ), 
 			'goals.yearLabel' => 'Year',
+			'gridFlow.emptyLibrary' => 'Your library is empty',
+			'gridFlow.findTitle' => 'Search for a title',
+			'gridFlow.importTitles' => 'Import titles',
+			'gridFlow.clearFilters' => 'Clear filters',
+			'gridFlow.chapterPaceUnknown' => 'Time per chapter unknown',
+			'gridFlow.unknownCount' => ({required int count}) => 'Titles without a chapter time estimate — ${count}',
 			'grouping.all' => 'All',
 			'grouping.byFranchise' => 'By franchise',
 			'grouping.byStatus' => 'By status',
@@ -10524,14 +10664,14 @@ extension on Translations {
 			'importModal.helpLetterboxd' => 'Letterboxd: Settings → Data → Export your data (diary.csv / watched.csv / ratings.csv).',
 			'importModal.helpMal' => 'MyAnimeList: Profile → Anime List / Manga List → Export. XML and JSON are supported.',
 			'importModal.helpMangalib' => 'Fast import for the entire SocialLib ecosystem (MangaLib, AnimeLib, RanobeLib, SlashLib, HentaiLib)',
+			_ => null,
+		} ?? switch (path) {
 			'importModal.helpShikimori' => 'Shikimori: export your list from your profile as XML or JSON.',
 			'importModal.helpSteam' => 'Your profile and games must be public. Get a Steam Web API key here.',
 			'importModal.hentaiLibSub' => '18+',
 			'importModal.hideTemplate' => 'Hide template example',
 			'importModal.import' => 'Import',
 			'importModal.importAnother' => 'Import another',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.imported' => 'Imported',
 			'importModal.importing' => 'Importing…',
 			'importModal.importingStatus' => 'Importing...',
@@ -10746,6 +10886,22 @@ extension on Translations {
 			'importModal.preview.quickActions' => 'Quick actions',
 			'importModal.preview.chapterUnit' => 'ch.',
 			'importModal.preview.episodeUnit' => 'ep.',
+			'importsFlow.steamFile' => 'Choose a Steam GetOwnedGames JSON file. The response.games or games array should contain appid and name for each game. playtime_forever is optional and uses minutes. For a prepared CSV, choose Custom file and include title and type columns with game as the type.',
+			'importsFlow.fileFormat' => 'Choose the file format',
+			'importsFlow.emptyFile' => 'No titles found. Check the export format and choose another file.',
+			'importsFlow.summary' => ({required int total, required int accepted, required int rejected}) => 'File records ${total} · Accepted ${accepted} · Rejected ${rejected}',
+			'importsFlow.report' => 'File review',
+			'importsFlow.csv' => ({required int position, required String reason}) => 'CSV record ${position} · ${reason}',
+			'importsFlow.json' => ({required int position, required String reason}) => 'JSON index ${position} · ${reason}',
+			'importsFlow.csvHint' => 'The first record after the header is 1. Blank lines are ignored.',
+			'importsFlow.jsonHint' => 'The first array entry has index 0.',
+			'importsFlow.missingTitle' => 'Missing title',
+			'importsFlow.unknownType' => 'Missing or unknown media type',
+			'importsFlow.invalidRecord' => 'Expected a JSON object',
+			'importsFlow.invalidRow' => 'Invalid record',
+			'importsFlow.limited' => ({required int count}) => 'Showing the first ${count} rejected records.',
+			'importsFlow.retry' => 'Choose a corrected file',
+			'importsFlow.review' => 'Review accepted records',
 			'library.collectionLabel' => 'Media library',
 			'library.emptyHint' => 'Try another filter or add your first title.',
 			'library.emptyTitle' => 'Nothing found',
@@ -11022,6 +11178,8 @@ extension on Translations {
 			'searchModal.unsupportedLinkError' => 'Unsupported domain for direct link search.',
 			'serverConnect.title' => 'Connect to a Tsundoku server',
 			'serverConnect.subtitle' => 'Choose a saved server or enter its address.',
+			_ => null,
+		} ?? switch (path) {
 			'serverConnect.savedServers' => 'Saved servers',
 			'serverConnect.refreshStatus' => 'Refresh status',
 			'serverConnect.editConnection' => 'Edit connection',
@@ -11044,8 +11202,6 @@ extension on Translations {
 			'serverConnect.edit' => 'Edit',
 			'serverConnect.delete' => 'Delete',
 			'serverConnect.enterUrl' => 'Enter a valid server URL, such as https://tsundoku.example.org.',
-			_ => null,
-		} ?? switch (path) {
 			'serverConnect.unavailable' => 'The server is unavailable.',
 			'serverConnect.profileUnavailable' => ({required String name, required String reason}) => 'Could not connect to ${name}. ${reason}',
 			'serverConnect.notFound' => 'Could not find a local server.',
@@ -11496,7 +11652,7 @@ extension on Translations {
 			'settingsModal.sections.applicationGroup' => 'Application',
 			'settingsModal.sections.contentGroup' => 'Content',
 			'settingsModal.sections.systemGroup' => 'System',
-			'settingsModal.sections.appearanceSearchTerms' => 'language icon sidebar subcategories',
+			'settingsModal.sections.appearanceSearchTerms' => 'language icon sidebar subcategories blur blurred blurring hide covers',
 			'settingsModal.sections.sourcesSearchTerms' => 'sources API keys web scrapers',
 			'settingsModal.sections.searchSearchTerms' => 'categories search order sources aliases commands',
 			'settingsModal.sections.networkSearchTerms' => 'proxy offline mode databases',
@@ -11506,6 +11662,11 @@ extension on Translations {
 			'settingsModal.sections.desktopSearchTerms' => 'window tray quit confirmations',
 			'settingsModal.sections.updateSearchTerms' => 'version install updates',
 			'settingsModal.sections.readingSearchTerms' => 'speed books manga reading',
+			'shellFlow.storageCheckFailed' => 'Couldn’t check where this server stores your library.',
+			'smartFlow.loading' => 'Checking matches…',
+			'smartFlow.invalid' => 'Check the rule values and ranges.',
+			'smartFlow.unreadable' => 'Saved rules could not be read. Choose new rules before saving.',
+			'smartFlow.unavailable' => 'Preview unavailable',
 			'sort.created' => 'Date added',
 			'sort.label' => 'Sort',
 			'sort.newest' => 'Newest first',
@@ -11531,6 +11692,8 @@ extension on Translations {
 			'sort.shortCriteria.releaseYear' => 'Year',
 			'sort.shortCriteria.createdAt' => 'Added',
 			'sort.shortCriteria.progress' => 'Progress',
+			_ => null,
+		} ?? switch (path) {
 			'staleTriage.actionDrop' => 'Drop',
 			'staleTriage.actionFocus' => 'Focus',
 			'staleTriage.actionOnHold' => 'Pause',
@@ -11558,8 +11721,6 @@ extension on Translations {
 			'stats.averagePrefix' => 'Average',
 			'stats.averageScore' => 'Average rating',
 			'stats.averageScoreChip' => ({required num score}) => 'Average: ${score} ★',
-			_ => null,
-		} ?? switch (path) {
 			'stats.backlogTitle' => 'Library balance (Tsundoku Index)',
 			'stats.badges.bibliophile.description' => 'Read 1,000+ pages or chapters',
 			'stats.badges.bibliophile.title' => 'Bibliophile',
@@ -11827,6 +11988,7 @@ extension on Translations {
 			'stats.dropInsightLate' => 'A large share of drops occur late, after 70% progress.',
 			'stats.dropInsightEven' => 'Drops are spread evenly across progress stages.',
 			'stats.noGenresInCategory' => 'No genre data for this category',
+			'statsFlow.unmeasurableDrops' => ({required num count}) => 'Titles without a progress estimate — ${count}',
 			'status.all' => 'All',
 			'status.completed' => 'Completed',
 			'status.dropped' => 'Dropped',
@@ -12044,6 +12206,8 @@ extension on Translations {
 			'views.smartReleaseStatusAnnounced' => 'Announced / Paused',
 			'views.smartReleaseStatusAny' => 'Any',
 			'views.smartReleaseStatusFinished' => 'Finished',
+			_ => null,
+		} ?? switch (path) {
 			'views.smartReleaseStatusLabel' => 'Work release status',
 			'views.smartReleaseStatusReleasing' => 'Ongoing (Releasing)',
 			'views.smartSectionPeriod' => 'Period & authorship',
@@ -12072,8 +12236,6 @@ extension on Translations {
 			'views.storageTitle' => 'Where to store data?',
 			'views.tabActivity' => 'Activity',
 			'views.tabChronicle' => 'Chronicle',
-			_ => null,
-		} ?? switch (path) {
 			'views.titleAdded' => 'Title added',
 			'views.titleDeleted' => 'Title deleted',
 			'views.undatedCompletedTitle' => ({required num count}) => 'Completed without a date (${count})',

@@ -20,6 +20,7 @@ import 'package:tsundoku_flutter/shared/i18n/index.dart' as i18n;
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/confirm_dialog.dart';
 import 'package:tsundoku_flutter/shared/ui/context_menu_controller.dart';
+import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 import 'package:tsundoku_flutter/views/home_view.dart';
 import 'package:tsundoku_flutter/views/media_detail_view.dart';
 
@@ -46,6 +47,9 @@ class _ShellAdapter implements HttpClientAdapter {
   ) async {
     final data = switch (options.path) {
       '/api/media/gesture' => _book,
+      // The settings controller rolls back a language edit if the PATCH
+      // response is not a confirmed settings object.
+      '/api/settings/unified' => options.data ?? <String, dynamic>{},
       '/api/settings/storage' => {
         'mode': 'default',
         'defaultDirectory': '/default',
@@ -224,8 +228,10 @@ void main() {
       (i18n.Locale.ru, '13.04.2026'),
       (i18n.Locale.en, '04/13/2026'),
     ]) {
-      language.showLocale(locale);
+      await language.setLocale(locale);
+      await tester.pump(unifiedSyncDebounce);
       await tester.pumpAndSettle();
+      expect(container.read(i18n.i18nProvider), locale);
       final result = showDatePicker(
         context: tester.element(find.byType(HomeView)),
         initialDate: date,
@@ -242,7 +248,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(await result, isNull);
     }
-    language.showLocale(i18n.Locale.ru);
+    await language.setLocale(i18n.Locale.ru);
+    await tester.pump(unifiedSyncDebounce);
     await tester.pumpAndSettle();
   });
 }

@@ -21,7 +21,7 @@ public class TasteProfileCoverageTests
         double totalHours = 0,
         double completionRate = 0,
         double mangaHours = 0,
-        int totalChaptersRead = 0,
+        int mangaChaptersRead = 0,
         double animeHours = 0,
         double gameHours = 0,
         double bookHours = 0,
@@ -35,7 +35,7 @@ public class TasteProfileCoverageTests
             TotalHours = totalHours,
             CompletionRatePercent = completionRate,
             MangaHours = mangaHours,
-            TotalChaptersRead = totalChaptersRead,
+            MangaChaptersRead = mangaChaptersRead,
             AnimeHours = animeHours,
             GameHours = gameHours,
             BookHours = bookHours,
@@ -373,10 +373,36 @@ public class TasteProfileCoverageTests
     // --- Personas not covered by CalculatorsTests ---
 
     [Fact]
+    public void ReadingChapters_AreCombinedOnlyForTheReadingAward()
+    {
+        var novel = new Book
+        {
+            Title = "Novel", Author = "Author", Format = "web_novel",
+            Status = MediaStatus.Completed, TotalChapters = 100,
+        };
+        var manga = new Manga { Title = "Manga", Status = MediaStatus.InProgress, CurrentChapter = 20 };
+        var items = new MediaItem[] { novel, manga };
+
+        var completed = AdvancedStatsCalculator.Calculate(items);
+        completed.BookChaptersRead.Should().Be(100);
+        completed.MangaChaptersRead.Should().Be(0);
+        completed.TotalChaptersRead.Should().Be(100);
+        completed.MangaHours.Should().Be(0);
+        TasteProfileCalculator.Calculate(items, completed).Persona.Icon.Should().Be("bookworm");
+
+        var all = AdvancedStatsCalculator.Calculate(items, onlyCompleted: false);
+        all.BookChaptersRead.Should().Be(100);
+        all.MangaChaptersRead.Should().Be(20);
+        all.TotalChaptersRead.Should().Be(120);
+        TasteProfileCalculator.Calculate(items, all, onlyCompleted: false).Persona.Icon.Should().Be("bookworm");
+    }
+
+    [Fact]
     public void Persona_ShouldDetectMangaDominance_ByHoursChaptersAndCounts()
     {
         // Chapters branch with no hours at all (totalHours == 0 skips the hour disjunct)
-        TasteProfileCalculator.Calculate([], Stats(totalChaptersRead: 150), onlyCompleted: true)
+        var manga = new Manga { Title = "Manga", Status = MediaStatus.Completed };
+        TasteProfileCalculator.Calculate([manga], Stats(mangaChaptersRead: 100), onlyCompleted: true)
             .Persona.Icon.Should().Be("manga_reader");
 
         // Hours branch: manga > 40% of total

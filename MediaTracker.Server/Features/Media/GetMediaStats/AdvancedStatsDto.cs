@@ -18,6 +18,8 @@ public record AdvancedStatsDto
 
     public int TotalPagesRead { get; init; }
     public int TotalChaptersRead { get; init; }
+    public int BookChaptersRead { get; init; }
+    public int MangaChaptersRead { get; init; }
     public int TotalEpisodesWatched { get; init; }
     public int SeriesEpisodesWatched { get; init; }
     public int AnimeEpisodesWatched { get; init; }

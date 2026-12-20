@@ -13,12 +13,14 @@ class GoalCard extends ConsumerStatefulWidget {
   final GoalDto goal;
   final ValueChanged<String> onOpenMedia;
   final ValueChanged<GoalDto> onDelete;
+  final ValueChanged<GoalDto>? onEdit;
 
   const GoalCard({
     super.key,
     required this.goal,
     required this.onOpenMedia,
     required this.onDelete,
+    this.onEdit,
   });
 
   @override
@@ -27,6 +29,7 @@ class GoalCard extends ConsumerStatefulWidget {
 
 class _GoalCardState extends ConsumerState<GoalCard> {
   bool _hovered = false;
+  bool _actionsFocused = false;
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +44,9 @@ class _GoalCardState extends ConsumerState<GoalCard> {
                 .round(),
           )
         : 0;
+
+    final compact = MediaQuery.sizeOf(context).width < 768;
+    final showActions = compact || _hovered || _actionsFocused;
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
@@ -86,7 +92,9 @@ class _GoalCardState extends ConsumerState<GoalCard> {
                       const SizedBox(width: 12), // gap-3
                       Expanded(
                         child: Padding(
-                          padding: const EdgeInsets.only(right: 32), // pr-8
+                          padding: EdgeInsets.only(
+                            right: showActions && widget.onEdit != null ? 80 : 32,
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -256,37 +264,37 @@ class _GoalCardState extends ConsumerState<GoalCard> {
             Positioned(
               top: 12, // top-3
               right: 12, // right-3
-              child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOutCubic,
-                opacity: _hovered ? 1.0 : 0.0,
-                child: Tooltip(
-                  message: t.goals.deleteGoal,
+              child: Focus(
+                canRequestFocus: false,
+                onFocusChange: (focused) =>
+                    setState(() => _actionsFocused = focused),
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  opacity: showActions ? 1 : 0,
+                  alwaysIncludeSemantics: true,
                   child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      key: const Key('goal-delete-btn'),
-                      borderRadius: BorderRadius.circular(6), // rounded-md
-                      onTap: () => widget.onDelete(widget.goal),
-                      child: Container(
-                        width: 32, // w-8
-                        height: 32, // h-8
-                        decoration: BoxDecoration(
-                          color: theme.bgElevated,
-                          border: Border.all(
-                            color: Colors.white.withAlpha(
-                              26,
-                            ), // border-white/10
+                    color: theme.bgElevated,
+                    borderRadius: BorderRadius.circular(6),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (widget.onEdit != null)
+                          IconButton(
+                            key: const Key('goal-edit-btn'),
+                            tooltip: t.goalsFlow.edit,
+                            onPressed: () => widget.onEdit!(widget.goal),
+                            icon: const Icon(LucideIcons.pencil, size: 16),
+                            color: theme.textSecondary,
                           ),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        alignment: Alignment.center,
-                        child: Icon(
-                          LucideIcons.trash2,
-                          size: 14,
+                        IconButton(
+                          key: const Key('goal-delete-btn'),
+                          tooltip: t.goals.deleteGoal,
+                          onPressed: () => widget.onDelete(widget.goal),
+                          icon: const Icon(LucideIcons.trash2, size: 16),
                           color: theme.textSecondary,
                         ),
-                      ),
+                      ],
                     ),
                   ),
                 ),

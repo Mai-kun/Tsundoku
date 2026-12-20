@@ -19,6 +19,7 @@ GoalDto _makeGoal({
   int targetCount = 10,
   int currentCount = 5,
   bool isCompleted = false,
+  String? smartQueryJson,
 }) {
   return GoalDto.fromJson(<String, dynamic>{
     'id': id,
@@ -30,6 +31,7 @@ GoalDto _makeGoal({
     'currentCount': currentCount,
     'isCompleted': isCompleted,
     'category': 'all',
+    'smartQueryJson': smartQueryJson,
     'matchingItems': <dynamic>[],
     'createdAt': '2026-01-01T00:00:00Z',
     'updatedAt': '2026-01-01T00:00:00Z',
@@ -235,6 +237,78 @@ void main() {
     await tester.tap(find.text('${year + 2}'));
     await tester.pumpAndSettle();
     expect(find.byType(YearPicker), findsOneWidget);
+  });
+
+  testWidgets('edit keeps the same id and filters on retry after a 405', (
+    tester,
+  ) async {
+    const query = '{ "releaseYearTo":1999,"sortOrder":"desc","future":42 }';
+    final year = DateTime.now().year;
+    var target = 10;
+    final api = _StubGoalsViewApi(
+      onGetGoals: (_) async => [
+        _makeGoal(
+          id: 'g1',
+          title: 'Retro',
+          year: year,
+          smartQueryJson: query,
+          targetCount: target,
+        ),
+      ],
+      onCreateGoal: (_) => throw StateError('Unexpected POST'),
+    );
+    final requests = <RequestOptions>[];
+    api.dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          requests.add(options);
+          final data = options.data as Map<String, dynamic>;
+          if (requests.length > 1) target = data['targetCount'] as int;
+          handler.resolve(
+            Response<dynamic>(
+              requestOptions: options,
+              statusCode: requests.length == 1 ? 405 : 200,
+              data: {
+                ...data,
+                'id': 'g1',
+                'currentCount': 5,
+                'isCompleted': false,
+                'completedItems': [],
+              },
+            ),
+          );
+        },
+      ),
+    );
+    await pumpGoalsView(tester, api: api, width: 720);
+    final t = translationsFor(Locale.ru);
+    await tester.tap(find.byTooltip(t.goalsFlow.edit));
+    await tester.pumpAndSettle();
+    expect(find.text(t.goals.modal.templatesTab), findsNothing);
+    expect(find.text('1999'), findsOneWidget);
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(2), '20');
+    await tester.enterText(fields.at(5), '2000');
+    await tester.tap(find.text(t.common.save));
+    await tester.pumpAndSettle();
+    expect(find.text(t.goalsFlow.range), findsOneWidget);
+    expect(requests, isEmpty);
+    await tester.enterText(fields.at(5), '');
+    await tester.tap(find.text(t.common.save));
+    await tester.pumpAndSettle();
+    expect(find.text(t.goalsFlow.unsupported), findsOneWidget);
+    expect(find.text('20'), findsOneWidget);
+    await tester.tap(find.text(t.common.save));
+    await tester.pumpAndSettle();
+    expect(requests, hasLength(2));
+    for (final request in requests) {
+      expect(request.method, 'PUT');
+      expect(request.path, '/api/goals/g1');
+      expect(request.data['smartQueryJson'], query);
+      expect(request.data['description'], 'Тестовое описание');
+      expect(request.data['targetCount'], 20);
+    }
+    expect(find.text('5 / 20'), findsOneWidget);
   });
 
   testWidgets(

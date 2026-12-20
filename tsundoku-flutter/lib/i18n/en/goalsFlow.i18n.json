@@ -1,5 +1,14 @@
 {
   "chooseYear": "Choose a year",
   "invalidYear": "Enter a year from 1900 to 2200.",
-  "invalidTarget": "Enter a target from 1 to 100,000."
+  "invalidTarget": "Enter a target from 1 to 100,000.",
+  "edit": "Edit goal",
+  "failed": "Could not save your changes.",
+  "unsupported": "This server does not support editing goals. Update the server and try again.",
+  "missing": "Goal not found. Refresh the goals list.",
+  "from": "Release year from",
+  "to": "Release year to",
+  "conditions": "The goal year counts titles completed that year. Release years are optional.",
+  "extra": "Other filters will be preserved.",
+  "range": "Enter release years between 1 and 9999, earliest first."
 }

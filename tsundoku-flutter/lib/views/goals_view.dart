@@ -1,4 +1,4 @@
-/// Displays yearly goals and lets the user create or remove them.
+/// Displays yearly goals and lets the user create, edit or remove them.
 library;
 
 import 'dart:math' as math;
@@ -48,7 +48,8 @@ class _GoalsViewState extends ConsumerState<GoalsView>
   List<GoalDto> _goals = const [];
   bool _loading = true;
   Object? _loadError;
-  bool _isCreateOpen = false;
+  bool _isEditorOpen = false;
+  GoalDto? _editing;
 
   int _requestSequence = 0;
   int _lastLoadedYear = -1;
@@ -188,7 +189,7 @@ class _GoalsViewState extends ConsumerState<GoalsView>
     }
   }
 
-  void _onGoalCreated(GoalDto goal) {
+  void _onGoalSaved(GoalDto goal) {
     if (!isCurrentServerData) return;
     final sequence = ++_requestSequence;
     setState(() {
@@ -232,12 +233,16 @@ class _GoalsViewState extends ConsumerState<GoalsView>
 
         // ── Modal ──────────────────────────────────────────────────
         TsundokuOverlayModal(
-          isOpen: _isCreateOpen,
+          isOpen: _isEditorOpen,
           modal: CreateGoalModal(
-            isOpen: _isCreateOpen,
+            isOpen: _isEditorOpen,
             year: _year,
-            onClose: () => setState(() => _isCreateOpen = false),
-            onCreated: _onGoalCreated,
+            initialGoal: _editing,
+            onClose: () => setState(() {
+              _isEditorOpen = false;
+              _editing = null;
+            }),
+            onCreated: _onGoalSaved,
           ),
         ),
       ],
@@ -351,7 +356,7 @@ class _GoalsViewState extends ConsumerState<GoalsView>
 
             // Create button
             ElevatedButton.icon(
-              onPressed: () => setState(() => _isCreateOpen = true),
+              onPressed: () => setState(() => _isEditorOpen = true),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF5446CF),
                 foregroundColor: Colors.white,
@@ -460,6 +465,10 @@ class _GoalsViewState extends ConsumerState<GoalsView>
                           child: GoalCard(
                             goal: _goals[i + c],
                             onOpenMedia: widget.onOpenMedia,
+                            onEdit: (goal) => setState(() {
+                              _editing = goal;
+                              _isEditorOpen = true;
+                            }),
                             onDelete: (g) => _removeGoal(g),
                           ),
                         )

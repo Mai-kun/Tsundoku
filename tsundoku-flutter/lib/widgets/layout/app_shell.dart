@@ -30,12 +30,13 @@ class AppShell extends ConsumerStatefulWidget {
 
 class AppShellState extends ConsumerState<AppShell> {
   bool _isCreateListOpen = false;
+  final _createListKey = GlobalKey<CreateListModalState>();
   final GlobalKey<ListPickerState> _listPickerKey =
       GlobalKey<ListPickerState>();
 
   bool closeCreateList() {
     if (!_isCreateListOpen) return false;
-    setState(() => _isCreateListOpen = false);
+    _createListKey.currentState?.requestClose();
     return true;
   }
 
@@ -130,6 +131,7 @@ class AppShellState extends ConsumerState<AppShell> {
           if (_isCreateListOpen)
             Positioned.fill(
               child: CreateListModal(
+                key: _createListKey,
                 isOpen: true,
                 onClose: () => setState(() => _isCreateListOpen = false),
                 onSaved: () {

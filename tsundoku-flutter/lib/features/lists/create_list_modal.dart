@@ -52,16 +52,20 @@ class CreateListModal extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<CreateListModal> createState() => _CreateListModalState();
+  ConsumerState<CreateListModal> createState() => CreateListModalState();
 }
 
-class _CreateListModalState extends ConsumerState<CreateListModal>
+class CreateListModalState extends ConsumerState<CreateListModal>
     with ServerDataState<CreateListModal> {
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _descriptionController = TextEditingController();
   String _color = kCustomListColors[0];
   String _icon = 'list';
   bool _busy = false;
+  void requestClose() {
+    if (!_busy) widget.onClose();
+  }
+
   String? _error;
   String _listType = 'manual'; // 'manual' | 'smart'
   SmartListQuery _smartQuery = const SmartListQuery();

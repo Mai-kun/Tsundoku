@@ -6,12 +6,14 @@ using MediaTracker.Server.Features.Media.Import.Parsers;
 
 namespace MediaTracker.Server.Features.Media.Import;
 
+internal sealed record ParsedImportFile(IReadOnlyList<ParsedMediaItemDto> Items, ImportFileReportDto? Report = null);
+
 /// <summary>Shared upload boundary for preview and direct import. Provider parsers own their formats.</summary>
 internal static class ImportInput
 {
     internal const int MaximumInputBytes = 25 * 1024 * 1024;
 
-    internal static async Task<IReadOnlyList<ParsedMediaItemDto>> ParseFileAsync(
+    internal static async Task<ParsedImportFile> ParseFileAsync(
         ImportFileRequest request, string provider, CancellationToken ct)
     {
         var content = await ReadImportFileAsync(request.File, provider, ct);
@@ -77,7 +79,7 @@ internal static class ImportInput
             var p => p,
         };
 
-    internal static IReadOnlyList<ParsedMediaItemDto> ParseFileContent(
+    internal static ParsedImportFile ParseFileContent(
         string provider,
         string content,
         string fileName,
@@ -89,7 +91,8 @@ internal static class ImportInput
         try
         {
             var isMangaFile = fileName.Contains("manga", StringComparison.OrdinalIgnoreCase);
-            return provider switch
+            if (provider == "custom") return CustomImportParser.ParseFile(content, ct);
+            return new ParsedImportFile(provider switch
             {
                 "mal" => content.TrimStart().StartsWith('<')
                     ? MalXmlParser.Parse(content, isMangaFile, ct)
@@ -104,9 +107,8 @@ internal static class ImportInput
                 "anilist" => AniListImportParser.Parse(content, isMangaFile),
                 "mangalib" => MangalibParser.Parse(content),
                 "anixart" => AnixartCsvParser.Parse(content, customFolderStatus, createCustomLists, ct),
-                "custom" => CustomImportParser.Parse(content, ct),
                 _ => throw new FormatException("Unsupported import provider.")
-            };
+            });
         }
         catch (XmlException error) { throw new FormatException("The XML file is malformed.", error); }
         catch (JsonException error) { throw new FormatException("The JSON file is malformed.", error); }

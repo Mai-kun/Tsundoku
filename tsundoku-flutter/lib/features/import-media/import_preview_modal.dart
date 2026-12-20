@@ -14,6 +14,7 @@ import 'package:tsundoku_flutter/shared/i18n/generated/legacy_features.g.dart'
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
+import 'package:tsundoku_flutter/shared/types/import_file_report.dart';
 import 'package:tsundoku_flutter/shared/ui/modal.dart';
 import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
@@ -197,6 +198,7 @@ class ImportPreviewModal extends ConsumerStatefulWidget {
   final bool initialSkipDuplicates;
   final VoidCallback onClose;
   final PreviewCommitCallback onConfirmCommit;
+  final VoidCallback? onReplaceFile;
   final void Function(String folder, bool create)? onCustomListChanged;
 
   const ImportPreviewModal({
@@ -206,6 +208,7 @@ class ImportPreviewModal extends ConsumerStatefulWidget {
     this.initialSkipDuplicates = true,
     required this.onClose,
     required this.onConfirmCommit,
+    this.onReplaceFile,
     this.onCustomListChanged,
   });
 
@@ -254,6 +257,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
   String? _lightboxTitle;
 
   bool _committing = false;
+  bool _showFileReport = false;
   String? _error;
 
   @override
@@ -325,6 +329,9 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
 
   void _syncFromPreview() {
     final preview = widget.preview;
+    final report = preview?.fileReport;
+    _showFileReport = report != null &&
+        (report.rejectedCount > 0 || preview!.items.isEmpty);
     _searchQuery = '';
     _searchController.clear();
     _selectedSite = null;
@@ -722,6 +729,69 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
     }
   }
 
+  String _fileSummary(Translations t, ImportFileReport report) =>
+      t.importsFlow.summary(
+        total: report.sourceCount,
+        accepted: report.acceptedCount,
+        rejected: report.rejectedCount,
+      );
+
+  Widget _buildFileReport(Translations t, ImportFileReport report) {
+    final copy = t.importsFlow;
+    final json = report.format == 'json';
+    String rowLabel(int position, String code) {
+      final reason = switch (code) {
+        'invalidRecord' => copy.invalidRecord,
+        'missingTitle' => copy.missingTitle,
+        'unknownType' => copy.unknownType,
+        _ => copy.invalidRow,
+      };
+      return json
+          ? copy.json(position: position, reason: reason)
+          : copy.csv(position: position, reason: reason);
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        Text(copy.report, style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        Text(_fileSummary(t, report), style: const TextStyle(color: _cTx)),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (_entries.isNotEmpty)
+              FilledButton(
+                onPressed: () => setState(() => _showFileReport = false),
+                child: Text(copy.review),
+              ),
+            OutlinedButton(
+              onPressed: widget.onReplaceFile,
+              child: Text(copy.retry),
+            ),
+            TextButton(
+              onPressed: widget.onClose,
+              child: Text(t.importModal.close),
+            ),
+          ],
+        ),
+        if (report.rejectedCount > 0) ...[
+          const Divider(height: 28, color: _cLine),
+          Text(json ? copy.jsonHint : copy.csvHint),
+          if (report.rejectedRows.length < report.rejectedCount)
+            Text(copy.limited(count: report.rejectedRows.length)),
+          for (final row in report.rejectedRows)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(rowLabel(row.position, row.reason)),
+            ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final preview = widget.preview;
@@ -730,6 +800,15 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
     final vp = MediaQuery.sizeOf(context);
     final wide = vp.width >= 760;
     final modalHeight = math.max(280.0, math.min(820.0, vp.height * 0.86 - 32));
+    if (_showFileReport && preview != null) {
+      return TsundokuModal(
+        isOpen: widget.isOpen,
+        size: ModalSize.md,
+        onClose: widget.onClose,
+        contentPadding: EdgeInsets.zero,
+        child: _buildFileReport(t, preview.fileReport!),
+      );
+    }
 
     final visible = preview != null
         ? _filteredEntries()
@@ -901,6 +980,17 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
           controller: _sideScrollController,
           padding: const EdgeInsets.all(12),
           children: [
+            if (widget.preview?.fileReport case final report?) ...[
+              Text(_fileSummary(t, report)),
+              if (report.rejectedCount > 0)
+                TextButton(
+                  onPressed: _committing
+                      ? null
+                      : () => setState(() => _showFileReport = true),
+                  child: Text(t.importsFlow.report),
+                ),
+              const Divider(height: 16, color: _cLine),
+            ],
             Wrap(
               spacing: 6,
               runSpacing: 6,

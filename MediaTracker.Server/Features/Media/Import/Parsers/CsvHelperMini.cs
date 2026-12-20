@@ -8,7 +8,10 @@ public static class CsvHelperMini
     private static readonly SearchValues<char> UnquotedStopChars = SearchValues.Create(",\r\n");
     private static readonly string[] WrapperKeys = ["data", "items", "list", "entries"];
 
-    public static IReadOnlyList<string[]> Parse(string text, CancellationToken ct = default)
+    public static IReadOnlyList<string[]> Parse(string text, CancellationToken ct = default) =>
+        Parse(text, keepEmptyRecords: false, ct);
+
+    internal static IReadOnlyList<string[]> Parse(string text, bool keepEmptyRecords, CancellationToken ct)
     {
         var rows = new List<string[]>();
         var row = new List<string>();
@@ -79,7 +82,7 @@ public static class CsvHelperMini
                 {
                     if (span[i] == '\r' && i + 1 < span.Length && span[i + 1] == '\n') i++;
                     i++;
-                    CommitRow(rows, row);
+                    CommitRow(rows, row, keepEmptyRecords);
                 }
             }
             else
@@ -103,7 +106,7 @@ public static class CsvHelperMini
                     {
                         if (span[i] == '\r' && i + 1 < span.Length && span[i + 1] == '\n') i++;
                         i++;
-                        CommitRow(rows, row);
+                        CommitRow(rows, row, keepEmptyRecords && row.Count > 1);
                     }
                 }
             }
@@ -117,9 +120,9 @@ public static class CsvHelperMini
         return rows;
     }
 
-    private static void CommitRow(List<string[]> rows, List<string> row)
+    private static void CommitRow(List<string[]> rows, List<string> row, bool keepEmpty)
     {
-        var hasContent = false;
+        var hasContent = keepEmpty;
         for (var j = 0; j < row.Count; j++)
         {
             if (row[j].Length > 0)
@@ -185,11 +188,11 @@ public static class CsvHelperMini
     {
         var trimmed = text.TrimStart();
         return trimmed.StartsWith('[') || trimmed.StartsWith('{')
-            ? ReadJsonRecords(trimmed, ct)
+            ? ReadJsonRecords(trimmed, ct).OfType<Dictionary<string, string>>().ToArray()
             : (IReadOnlyList<Dictionary<string, string>>)ReadRecords(text, ct);
     }
 
-    private static IReadOnlyList<Dictionary<string, string>> ReadJsonRecords(string text, CancellationToken ct)
+    internal static IEnumerable<Dictionary<string, string>?> ReadJsonRecords(string text, CancellationToken ct)
     {
         using var document = global::System.Text.Json.JsonDocument.Parse(text);
         var root = document.RootElement;
@@ -205,19 +208,19 @@ public static class CsvHelperMini
                 }
             }
             if (root.ValueKind != global::System.Text.Json.JsonValueKind.Array)
-                return [Flatten(root)];
+            {
+                yield return Flatten(root);
+                yield break;
+            }
         }
         if (root.ValueKind != global::System.Text.Json.JsonValueKind.Array)
             throw new FormatException("JSON must contain an array of records.");
 
-        var list = new List<Dictionary<string, string>>(root.GetArrayLength());
         foreach (var item in root.EnumerateArray())
         {
             ct.ThrowIfCancellationRequested();
-            if (item.ValueKind == global::System.Text.Json.JsonValueKind.Object)
-                list.Add(Flatten(item));
+            yield return item.ValueKind == global::System.Text.Json.JsonValueKind.Object ? Flatten(item) : null;
         }
-        return list;
     }
 
     private static Dictionary<string, string> Flatten(global::System.Text.Json.JsonElement item)

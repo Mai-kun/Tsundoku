@@ -65,6 +65,66 @@ public sealed class ImportInputTests
     }
 
     [Fact]
+    public async Task CustomFileCountsLogicalCsvRecordsAndCommitsOnlyAcceptedSelection()
+    {
+        using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
+        var handler = Handler(db);
+        using var file = new MemoryStream("""
+            название,тип,заметки
+            Книга,книга,"one
+            two"
+            ,игра,missing
+            Other,unknown,
+            ,,
+            Movie,film,
+            """u8.ToArray());
+        var request = new ImportFileRequest(new FormFile(file, 0, file.Length, "file", "list.csv"), "custom");
+        var response = await handler.PreviewFileAsync(request, default);
+        Assert.True(response.TryGetValue(out var preview));
+        var report = Assert.IsType<ImportFileReportDto>(preview.FileReport);
+        Assert.Equal(("csv", 5, 2, 3), (report.Format, report.SourceCount, report.AcceptedCount, report.RejectedCount));
+        Assert.Equal([new ImportRejectedRowDto(2, "missingTitle"), new(3, "unknownType"), new(4, "missingTitle")],
+            report.RejectedRows);
+        Assert.Equal(2, preview.TotalCount);
+        Assert.Empty(await db.LoadAllMediaItemsAsync());
+        var result = await handler.CommitAsync(new([preview.Items[1]], TotalPreviewCount: preview.TotalCount), default);
+        Assert.Equal(2, result.TotalFound);
+        Assert.Equal("Movie", Assert.Single(await db.LoadAllMediaItemsAsync()).Title);
+    }
+
+    [Fact]
+    public async Task CustomJsonIndexesIncludeNonObjectsAndReportPrecedesFilters()
+    {
+        using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
+        var result = await Handler(db).PreviewAsync(new("custom", Content: """
+            {"items":[null,{"type":"book","title":"Valid"},{"title":"Unknown"},{"type":"movie"}]}
+            """, SelectedLists: ["other"]), default);
+        Assert.True(result.TryGetValue(out var preview));
+        Assert.Empty(preview.Items);
+        var report = Assert.IsType<ImportFileReportDto>(preview.FileReport);
+        Assert.Equal(("json", 4, 1, 3), (report.Format, report.SourceCount, report.AcceptedCount, report.RejectedCount));
+        Assert.Equal([new ImportRejectedRowDto(0, "invalidRecord"), new(2, "unknownType"), new(3, "missingTitle")],
+            report.RejectedRows);
+    }
+
+    [Fact]
+    public async Task WhollyRejectedCustomFileLimitsDetailsButCountsEveryRecord()
+    {
+        using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
+        var content = "title,type\n" + string.Concat(Enumerable.Repeat(",book\n", 70));
+        var result = await Handler(db).PreviewAsync(new("custom", Content: content), default);
+        Assert.True(result.TryGetValue(out var preview));
+        Assert.Empty(preview.Items);
+        var report = Assert.IsType<ImportFileReportDto>(preview.FileReport);
+        Assert.Equal(70, report.RejectedCount);
+        Assert.Equal(50, report.RejectedRows.Count);
+        Assert.Empty(await db.LoadAllMediaItemsAsync());
+    }
+
+    [Fact]
     public async Task CsvQuotesAndRepeatedRowsPreserveStablePreviewSelection()
     {
         using var db = new AppDbContext("Data Source=:memory:");

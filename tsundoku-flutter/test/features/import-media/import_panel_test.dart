@@ -32,6 +32,19 @@ class _SmartDestinationSettings extends UiSettingsController {
   );
 }
 
+class _ImportPicker implements PlatformService {
+  String? next;
+
+  @override
+  Future<({String name, Uint8List bytes})?> pickFile() async {
+    final name = next;
+    return name == null ? null : (name: name, bytes: Uint8List(16));
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _CapturingAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
   final List<Object?> bodies = [];
@@ -40,6 +53,7 @@ class _CapturingAdapter implements HttpClientAdapter {
   String? mangalibMaskedKey;
   DioException Function(RequestOptions)? importError;
   List<Map<String, dynamic>>? previewItemsOverride;
+  Map<String, dynamic>? fileReport;
   Map<String, dynamic>? commitResponseOverride;
 
   RequestOptions? get lastPreviewRequest => requests
@@ -138,7 +152,9 @@ class _CapturingAdapter implements HttpClientAdapter {
       if (importError != null) {
         throw importError!(options);
       }
-      final provider = (options.data is Map)
+      final provider = options.data is FormData
+          ? Map<String, String>.fromEntries((options.data as FormData).fields)['provider']!
+          : (options.data is Map)
           ? (options.data['provider']?.toString() ?? 'anilist')
           : 'anilist';
       final items =
@@ -216,6 +232,7 @@ class _CapturingAdapter implements HttpClientAdapter {
           'probableDuplicateCount': probableCount,
           'countsByList': countsByList,
           'countsBySite': countsBySite,
+          if (fileReport != null) 'fileReport': fileReport,
         }),
         200,
         headers: {
@@ -319,6 +336,70 @@ Future<void> _pumpSubject(
 }
 
 void main() {
+  testWidgets('a rejected file can be replaced before reviewing valid items', (
+    tester,
+  ) async {
+    final previous = platformService;
+    addTearDown(() => platformService = previous);
+    final picker = _ImportPicker();
+    platformService = picker;
+    final adapter = _CapturingAdapter()
+      ..previewItemsOverride = []
+      ..fileReport = {
+        'format': 'json',
+        'sourceCount': 3,
+        'acceptedCount': 0,
+        'rejectedCount': 3,
+        'rejectedRows': [
+          {'position': 0, 'reason': 'invalidRecord'},
+          {'position': 1, 'reason': 'missingTitle'},
+        ],
+      };
+    await _pumpSubject(tester, adapter: adapter);
+    Future<void> tap(String label) async {
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Свой файл');
+    final zone = tester.widget<PlatformDropZone>(find.byType(PlatformDropZone));
+    zone.onFilesDropped([(name: 'bad.json', bytes: Uint8List(16), path: null)]);
+    await tester.pumpAndSettle();
+    await tap('Начать импорт');
+    expect(find.text('В файле 3 · Принято 0 · Отклонено 3'), findsOneWidget);
+    expect(find.text('Индекс JSON 1 · Нет названия'), findsOneWidget);
+    expect(find.textContaining('Показаны первые 2'), findsOneWidget);
+    expect(find.text('Проверить принятые записи'), findsNothing);
+    await tap('Выбрать исправленный файл');
+    expect(find.text('Проверка файла'), findsOneWidget);
+    picker.next = 'fixed.csv';
+    await tap('Выбрать исправленный файл');
+    expect(find.text('fixed.csv'), findsOneWidget);
+    expect(adapter.lastCommitRequest, isNull);
+    adapter
+      ..previewItemsOverride = null
+      ..fileReport = {
+        'format': 'csv',
+        'sourceCount': 4,
+        'acceptedCount': 3,
+        'rejectedCount': 1,
+        'rejectedRows': [
+          {'position': 2, 'reason': 'unknownType'},
+        ],
+      };
+    await tap('Начать импорт');
+    expect(find.textContaining('Запись CSV 2'), findsOneWidget);
+    await tap('Проверить принятые записи');
+    await tap('Steins;Gate');
+    await tap('Проверка файла');
+    await tap('Проверить принятые записи');
+    await tap('Импортировать (1)');
+    final body = adapter.lastCommitBody! as Map;
+    expect(body['totalPreviewCount'], 3);
+    expect((body['items'] as List).single['title'], 'Berserk');
+  });
+
   testWidgets('loads import dependencies only when their form needs them', (
     tester,
   ) async {

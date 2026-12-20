@@ -23,6 +23,7 @@ void main() {
     romajiTitle: json['romajiTitle'] as String?,
     type: json['type'] as String? ?? 'anime',
     format: json['format'] as String?,
+    externalSource: json['externalSource'] as String?,
   );
 
   test('normalizes titles properly', () {
@@ -124,9 +125,73 @@ void main() {
     final item = mediaItem({
       'title': 'Совсем другое название',
       'externalId': '777',
+      'externalSource': 'AniList',
+      'isAnime': true,
     });
-    final entry = rel({'id': '777', 'title': 'Whatever'});
+    final entry = rel({
+      'id': '777',
+      'title': 'Whatever',
+      'externalSource': 'anilist',
+    });
     expect(isRelatedMatch(entry, item), isTrue);
+  });
+
+  const film = RelatedEntry(
+    id: '42',
+    title: 'Dune',
+    type: 'movie',
+    externalSource: 'TMDB',
+    year: 2021,
+  );
+
+  test('a linked id outranks earlier titles across the whole library', () {
+    final byTitle = mediaItem({'id': 'title', 'type': 'movie', 'title': 'Dune'});
+    final byId = mediaItem({
+      'type': 'movie',
+      'title': 'Дюна',
+      'searchLinks': [
+        {'source': ' Movie Database ', 'externalId': '42'},
+      ],
+    });
+    expect(findMatchingLocal(film, [byTitle, byId]), same(byId));
+    expect(findMatchingLocal(film, [byId, byTitle]), same(byId));
+    expect(findMatchingLocal(film, [byTitle, byId, byId.copyWithFields(id: 'dup')]), isNull);
+  });
+
+  test('type, provider and conflicting identity rule out unsafe matches', () {
+    final item = mediaItem({
+      'type': 'movie',
+      'externalSource': 'tmdb',
+      'externalId': '42',
+      'title': 'Different',
+    });
+    expect(isRelatedMatch(film, item.copyWithFields(externalSource: 'imdb')), isFalse);
+    expect(isRelatedMatch(film, item.copyWithFields(externalSource: '')), isFalse);
+    expect(isRelatedMatch(film, item.copyWithFields(releaseYear: 1984)), isFalse);
+    expect(isRelatedMatch(film, item.copyWithFields(title: 'Dune', externalId: '43')), isFalse);
+    expect(isRelatedMatch(film, mediaItem({
+      'title': 'Dune',
+      'externalId': '42',
+      'externalSource': 'tmdb',
+    })), isFalse);
+  });
+
+  test('year excludes remakes and ambiguous titles keep the preview', () {
+    final old = mediaItem({
+      'type': 'movie',
+      'title': 'Dune',
+      'releaseDate': '1984-12-14',
+    });
+    final recent = mediaItem({
+      'id': 'new',
+      'type': 'movie',
+      'title': 'Dune',
+      'releaseYear': 2021,
+    });
+    expect(findMatchingLocal(film, [old]), isNull);
+    expect(findMatchingLocal(film, [old, recent]), same(recent));
+    const undated = RelatedEntry(id: 'x', title: 'Dune', type: 'movie');
+    expect(findMatchingLocal(undated, [old, recent]), isNull);
   });
 
   test('romaji у game/book не участвует в матче (readItemRomaji)', () {

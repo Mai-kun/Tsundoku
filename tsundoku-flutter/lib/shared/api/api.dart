@@ -1378,14 +1378,28 @@ class TsundokuApi {
 
   /// Re-reads the provider. `fillMissing` turns the overwrite into a gap fill,
   /// which is what the "keep my edits" branch of the refresh dialog sends.
-  Future<MediaDetail> refreshMetadata(String id, {bool fillMissing = false}) =>
-      requestJson<MediaDetail>(
+  Future<MediaDetail> refreshMetadata(String id, {bool fillMissing = false}) async =>
+      (await queueMetadataRefresh(id, fillMissing: fillMissing)).detail;
+
+  Future<({MediaDetail detail, String? jobId})> queueMetadataRefresh(
+    String id, {
+    bool fillMissing = false,
+  }) async {
+    final response = await _fetch<dynamic>(
+      _opts(
         '$mediaEndpoint/$id/refresh',
         method: 'POST',
         body: {'fillMissing': fillMissing},
         contentType: 'application/json',
-        parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
-      );
+      ),
+    );
+    if (!_isOk(response)) await _throwApiError(response);
+    final idHeader = response.headers.value('x-job-id')?.trim();
+    return (
+      detail: MediaDetail.fromJson(response.data as Map<String, dynamic>),
+      jobId: idHeader == null || idHeader.isEmpty ? null : idHeader,
+    );
+  }
 
   /// Re-points an item at another provider's entity. Unlike refresh, which
   /// re-reads the id the row already stores, this takes a new id from a

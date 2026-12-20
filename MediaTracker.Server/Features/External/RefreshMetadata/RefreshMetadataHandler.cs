@@ -23,7 +23,11 @@ namespace MediaTracker.Server.Features.External.RefreshMetadata;
 public sealed record RefreshMetadataCommand(
     Guid MediaId,
     bool FillMissingOnly = false,
-    bool UpdateMainCover = false);
+    bool UpdateMainCover = false)
+{
+    // The existing detail payload stays compatible with clients that predate job tracking.
+    public Guid? EnqueuedJobId { get; internal set; }
+}
 
 public interface IRefreshMetadataHandler
 {
@@ -44,7 +48,7 @@ public sealed class RefreshMetadataHandler(
                 Error.NotFound($"Media item '{command.MediaId}' was not found."));
         }
 
-        jobs.EnqueueMedia(
+        command.EnqueuedJobId = jobs.EnqueueMedia(
             item.Id,
             item.Title,
             async (sp, token, progress) =>
@@ -57,7 +61,8 @@ public sealed class RefreshMetadataHandler(
 
                 var current = await scopedDb.LoadMediaItemAsync(command.MediaId, token);
 
-                if (current is null) return;
+                if (current is null)
+                    throw new InvalidOperationException("The media item no longer exists.");
 
                 try
                 {

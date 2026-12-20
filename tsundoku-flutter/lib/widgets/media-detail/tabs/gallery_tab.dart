@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/api/api.dart';
 import '../../../shared/api/server_connections.dart';
+import '../../../shared/api/server_session.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
@@ -38,7 +39,8 @@ class GalleryTab extends ConsumerStatefulWidget {
   ConsumerState<GalleryTab> createState() => _GalleryTabState();
 }
 
-class _GalleryTabState extends ConsumerState<GalleryTab> {
+class _GalleryTabState extends ConsumerState<GalleryTab>
+    with ServerDataState<GalleryTab> {
   bool _uploading = false;
   String? _deletingId;
 
@@ -135,7 +137,8 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
   }
 
   Future<void> _remove(MediaGalleryItem entry) async {
-    if (_deletingId != null) return;
+    if (!isCurrentServerData || _deletingId != null) return;
+    final mediaId = widget.mediaId;
     final t = ref.read(tProvider);
     if (!(await confirmAction(
       ref,
@@ -148,6 +151,7 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
     ))) {
       return;
     }
+    if (!isCurrentServerData || widget.mediaId != mediaId) return;
     setState(() => _deletingId = entry.id);
     final locale = ref.read(i18nProvider);
     try {
@@ -179,6 +183,8 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
 
   void _handleContextMenu(Offset position, MediaGalleryItem entry) {
     final t = ref.read(tProvider);
+    final mediaId = widget.mediaId;
+    bool current() => isCurrentServerData && widget.mediaId == mediaId;
     openContextMenu(ref, position.dx, position.dy, [
       MenuItem(
         id: 'view',
@@ -216,7 +222,9 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
         id: 'set-cover',
         label: t.detail.gallerySetCover,
         icon: 'image',
-        action: () => _setCover(entry),
+        action: () {
+          if (current()) unawaited(_setCover(entry));
+        },
       ),
       const MenuItem(id: 'sep', kind: 'separator'),
       MenuItem(
@@ -224,7 +232,9 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
         label: t.detail.galleryDelete,
         icon: 'delete',
         kind: 'danger',
-        action: () => _remove(entry),
+        action: () {
+          if (current()) unawaited(_remove(entry));
+        },
       ),
     ]);
   }
@@ -315,10 +325,10 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
   Future<void> _setCover(MediaGalleryItem entry) async {
     final t = ref.read(tProvider);
     final locale = ref.read(i18nProvider);
+    final mediaId = widget.mediaId;
     try {
-      await ref
-          .read(apiClientProvider)
-          .setGalleryAsCover(widget.mediaId, entry.id);
+      await ref.read(apiClientProvider).setGalleryAsCover(mediaId, entry.id);
+      if (!isCurrentServerData || widget.mediaId != mediaId) return;
       showToast(
         ref,
         ToastOptions(
@@ -329,6 +339,7 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
       // Refresh the poster URL to invalidate the sidebar image cache.
       widget.onChanged?.call();
     } catch (error) {
+      if (!isCurrentServerData || widget.mediaId != mediaId) return;
       showToast(
         ref,
         ToastOptions(
@@ -350,7 +361,9 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final availableWidth = constraints.maxWidth;
-        final columns = availableWidth >= 1024
+        final columns = availableWidth < 260
+            ? 1
+            : availableWidth >= 1024
             ? 4
             : availableWidth >= 640
             ? 3
@@ -429,6 +442,7 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
                         height: cardHeight,
                         deletingId: _deletingId,
                         deleteConfirmLabel: t.detail.galleryDeleteConfirm,
+                        actionsLabel: t.detailFlow.galleryActions,
                         th: th,
                         apiBaseUrl: apiBaseUrl,
                         onTap: () => ref
@@ -453,6 +467,7 @@ class _GalleryCard extends StatefulWidget {
   final double height;
   final String? deletingId;
   final String deleteConfirmLabel;
+  final String actionsLabel;
   final TsundokuTheme th;
   final String apiBaseUrl;
   final VoidCallback onTap;
@@ -465,6 +480,7 @@ class _GalleryCard extends StatefulWidget {
     required this.height,
     required this.deletingId,
     required this.deleteConfirmLabel,
+    required this.actionsLabel,
     required this.th,
     required this.apiBaseUrl,
     required this.onTap,
@@ -509,8 +525,32 @@ class _GalleryCardState extends State<_GalleryCard> {
                 errorWidget: Container(color: Colors.black.withAlpha(51)),
               ),
               Positioned(
-                top: 8, // top-2
-                right: 8, // right-2
+                top: 4,
+                right: 4,
+                child: Builder(
+                  builder: (context) => IconButton(
+                    tooltip: widget.actionsLabel,
+                    style: IconButton.styleFrom(
+                      fixedSize: const Size.square(48),
+                      backgroundColor: widget.th.bgElevated,
+                      foregroundColor: widget.th.textPrimary,
+                    ),
+                    icon: const Icon(LucideIcons.ellipsis, size: 20),
+                    onPressed: widget.deletingId == entry.id
+                        ? null
+                        : () {
+                            final box = context.findRenderObject()! as RenderBox;
+                            widget.onSecondaryTap(
+                              box.localToGlobal(box.size.bottomLeft(Offset.zero)),
+                            );
+                          },
+                  ),
+                ),
+              ),
+              if (_cardHovered || widget.deletingId == entry.id)
+                Positioned(
+                top: 8,
+                left: 8,
                 child: _DeleteOverlayButton(
                   entryId: entry.id,
                   deletingId: widget.deletingId,

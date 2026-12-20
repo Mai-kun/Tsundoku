@@ -401,14 +401,19 @@ public static class MediaEndpoints
 
         // Safe-merge: the client sends fillMissing when the user picked "keep my edits" in the
         // refresh dialog, which turns the overwrite into a gap fill.
-        group.MapPost("/{id:guid}/refresh", (
+        group.MapPost("/{id:guid}/refresh", async (
                 Guid id,
                 [FromBody] RefreshMetadataRequest? request,
                 [FromServices] IRefreshMetadataHandler handler,
+                HttpResponse response,
                 CancellationToken ct) =>
-            handler.HandleAsync(
-                new RefreshMetadataCommand(id, request?.FillMissing ?? false),
-                ct).ToOk())
+            {
+                var command = new RefreshMetadataCommand(id, request?.FillMissing ?? false);
+                var result = await handler.HandleAsync(command, ct).ToOk();
+                if (command.EnqueuedJobId is { } jobId)
+                    response.Headers["X-Job-Id"] = jobId.ToString("D");
+                return result;
+            })
             .WithTags("Медиатека / Media")
             .WithSummary("Обновить все метаданные из внешнего источника")
             .WithDescription("Запускает фоновую задачу обновления постера, дат, синопсиса, каста сэйю, трейлера и связей франшизы.");

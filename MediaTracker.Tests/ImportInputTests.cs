@@ -175,7 +175,7 @@ public sealed class ImportInputTests
         await db.EnsureSchemaAsync();
         var result = await Handler(db).PreviewAsync(new("custom", Content: """
             {"items":[null,{"type":"book","title":"Valid"},{"title":"Unknown"},{"type":"movie"}]}
-            """, SelectedLists: ["other"]), default);
+            """, StatusIds: [4]), default);
         Assert.True(result.TryGetValue(out var preview));
         Assert.Empty(preview.Items);
         var report = Assert.IsType<ImportFileReportDto>(preview.FileReport);

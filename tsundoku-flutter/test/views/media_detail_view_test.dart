@@ -238,10 +238,13 @@ void main() {
     final container = ProviderContainer.test(
       overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
     );
-    unawaited(container.read(omniLibraryProvider.notifier).loadCards());
-    await tester.pump();
-    expect(container.read(omniLibraryProvider).isCurrent, isTrue);
+    final cards = container.read(omniLibraryProvider.notifier).loadCards();
+    // Dio dispatches both page requests on the event queue.
+    await tester.pump(Duration.zero);
+    expect((await cards).single.isGroup, isTrue);
+    await tester.pump(Duration.zero);
     expect(libraryReads, 2);
+    expect(container.read(omniLibraryProvider).isCurrent, isTrue);
     await pumpView(
       tester,
       existingContainer: container,

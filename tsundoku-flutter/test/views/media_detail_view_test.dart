@@ -29,6 +29,7 @@ import 'package:tsundoku_flutter/widgets/media-detail/detail_header.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_sidebar.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_tabs.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_types.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/fill_missing_modal.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/overwrite_confirm_modal.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/linked_sources_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/notes_section.dart';
@@ -1536,6 +1537,13 @@ void main() {
     return body;
   }
 
+  // Dio dispatches requests via zero-delay timers. The second frame also
+  // builds modal portals that were opened by the first post-frame callback.
+  Future<void> pumpRefresh(WidgetTester tester) async {
+    await tester.pump(Duration.zero);
+    await tester.pump(Duration.zero);
+  }
+
   for (final fill in [false, true]) {
     testWidgets('manual refresh waits for its job and GET once (fill $fill)', (
       tester,
@@ -1566,19 +1574,19 @@ void main() {
       final jobs = container.read(jobsClientProvider.notifier);
       final sidebar = tester.widget<DetailSidebar>(find.byType(DetailSidebar));
       unawaited(sidebar.onRefreshMetadata());
-      await tester.pump();
+      await pumpRefresh(tester);
       if (fill) {
         tester.widget<OverwriteConfirmModal>(
           find.byType(OverwriteConfirmModal),
         ).onFillMissing();
-        await tester.pump();
+        await pumpRefresh(tester);
       }
       expect(postedFill, fill);
       void complete(String id) =>
           jobs.applyJson(jsonEncode(event(id, 'Completed')));
       if (fill) complete('mine'); // Stream beats the POST.
       post.complete(queued());
-      await tester.pump();
+      await pumpRefresh(tester);
       final successTitle = fill
           ? 'Пустые поля обновлены, ваши правки сохранены.'
           : 'Метаданные обновлены.';
@@ -1588,16 +1596,16 @@ void main() {
       expect(container.read(toastStoreProvider).first.type, ToastType.info);
       expect(successes(), isEmpty);
       complete('other');
-      await tester.pump();
+      await pumpRefresh(tester);
       expect(reads, fill ? 2 : 1);
       complete('mine');
-      await tester.pump();
+      await pumpRefresh(tester);
       expect(reads, 2);
       expect(successes(), isEmpty);
       reload.complete(jsonBody(mediaPayload({'title': 'Updated'})));
-      await tester.pump();
+      await pumpRefresh(tester);
       complete('mine');
-      await tester.pump();
+      await pumpRefresh(tester);
       expect(reads, 2);
       expect(successes(), hasLength(1));
       expect(overview(tester).media.title, 'Updated');
@@ -1622,16 +1630,16 @@ void main() {
       final jobs = container.read(jobsClientProvider.notifier);
       final sidebar = tester.widget<DetailSidebar>(find.byType(DetailSidebar));
       unawaited(sidebar.onRefreshMetadata());
-      await tester.pump();
+      await pumpRefresh(tester);
       jobs.applyJson(jsonEncode(event('mine', status)));
-      await tester.pump();
+      await pumpRefresh(tester);
       final notifications = container.read(toastStoreProvider);
       expect(notifications.any((n) => n.type == ToastType.success), isFalse);
       final expected = status == 'Failed' ? ToastType.error : ToastType.warning;
       expect(notifications.where((n) => n.type == expected), hasLength(1));
       if (status == 'Unknown') {
         jobs.applyJson(jsonEncode(event('mine', 'Completed')));
-        await tester.pump();
+        await pumpRefresh(tester);
         expect(
           container.read(toastStoreProvider).where((n) => n.type == ToastType.success),
           hasLength(1),
@@ -1667,21 +1675,21 @@ void main() {
     DetailSidebar sidebar() =>
         tester.widget<DetailSidebar>(find.byType(DetailSidebar));
     unawaited(sidebar().onRefreshMetadata());
-    await tester.pump();
+    await pumpRefresh(tester);
     jobs.applyJson(jsonEncode(event('job-1', 'Unknown')));
-    await tester.pump();
+    await pumpRefresh(tester);
     expect(sidebar().refreshBusy, isFalse);
     unawaited(sidebar().onRefreshMetadata());
-    await tester.pump();
+    await pumpRefresh(tester);
     expect(posts, 2);
     jobs.applyJson(jsonEncode(event('job-1', 'Completed')));
-    await tester.pump();
+    await pumpRefresh(tester);
     Iterable<ToastItem> successes() => container
         .read(toastStoreProvider)
         .where((toast) => toast.type == ToastType.success);
     expect(successes(), isEmpty);
     jobs.applyJson(jsonEncode(event('job-2', 'Completed')));
-    await tester.pump();
+    await pumpRefresh(tester);
     expect(successes(), hasLength(1));
     jobs.disconnect();
     await flushTimers(tester);
@@ -1708,10 +1716,12 @@ void main() {
       final jobs = container.read(jobsClientProvider.notifier);
       final sidebar = tester.widget<DetailSidebar>(find.byType(DetailSidebar));
       unawaited(sidebar.onRefreshMetadata());
-      await tester.pump();
+      await pumpRefresh(tester);
       jobs.applyJson(jsonEncode(event('mine', 'Completed')));
-      await tester.pump();
+      await pumpRefresh(tester);
       final notifications = container.read(toastStoreProvider);
+      expect(reads, 2);
+      expect(notifications.first.type, ToastType.info);
       expect(notifications.any((n) => n.type == ToastType.success), isFalse);
       expect(notifications.any((n) => n.type == ToastType.warning), !legacy);
       jobs.disconnect();
@@ -1738,21 +1748,41 @@ void main() {
   });
 
   testWidgets('fillMissing: модалка → onFill → POST enrich', (tester) async {
+    RequestOptions? enrichment;
     await pumpView(
       tester,
       handler: (options) {
-        if (options.uri.path.contains('/enrich')) {
+        if (options.uri.path == '/api/media/m1/enrich') {
+          enrichment = options;
           return jsonBody(mediaPayload({'externalSource': 'anilist'}));
         }
-        return jsonBody(mediaPayload({}));
+        if (options.uri.path == '/api/media/m1') return jsonBody(mediaPayload({}));
+        if (options.uri.path == '/api/external/details') {
+          return jsonBody({
+            'externalId': '42',
+            'type': 'manga',
+            'title': 'Frieren',
+            'description': 'Synopsis',
+          });
+        }
+        return jsonBody([]);
       },
     );
 
-    await tester.tap(find.text('Дополнить данные…'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
-    // Модалка FillMissing открылась (источник по умолчанию).
-    expect(find.textContaining('Дополнить'), findsWidgets);
+    final action = find.text('Дополнить данные…');
+    await tester.ensureVisible(action);
+    await tester.pumpAndSettle();
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    final modal = find.byType(FillMissingModal);
+    expect(modal, findsOneWidget);
+    await tester.tap(find.descendant(of: modal, matching: action));
+    await tester.pumpAndSettle();
+    expect(enrichment?.method, 'POST');
+    final data = enrichment!.data;
+    final body = data is String ? jsonDecode(data) as Map : data as Map;
+    expect(body['source'], 'anilist');
+    expect(modal, findsNothing);
     await flushTimers(tester);
   });
 

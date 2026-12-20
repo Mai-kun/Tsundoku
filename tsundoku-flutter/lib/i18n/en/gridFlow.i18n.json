@@ -1,4 +1,8 @@
 {
+  "emptyLibrary": "Your library is empty",
+  "findTitle": "Search for a title",
+  "importTitles": "Import titles",
+  "clearFilters": "Clear filters",
   "chapterPaceUnknown": "Time per chapter unknown",
   "unknownCount": "Titles without a chapter time estimate — {count: int}"
 }

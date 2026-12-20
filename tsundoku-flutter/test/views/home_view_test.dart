@@ -54,7 +54,11 @@ void main() {
   late StubAdapter adapter;
   var openedId = '';
 
-  Future<void> pumpHome(WidgetTester tester, {String? category}) async {
+  Future<void> pumpHome(
+    WidgetTester tester, {
+    String? category,
+    VoidCallback? clearCategory,
+  }) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -70,6 +74,7 @@ void main() {
               slivers: [
                 HomeView(
                   selectedCategory: category,
+                  onClearCategory: clearCategory,
                   refreshKey: 0,
                   onOpen: (item) => openedId = item.id,
                   onMediaChanged: () {},
@@ -253,6 +258,42 @@ void main() {
     expect(hint.label, 'Время на главу неизвестно');
     expect(find.text('Без оценки времени на главу — 1'), findsOneWidget);
     expect(find.textContaining('Подходит тайтлов'), findsNothing);
+  });
+
+  testWidgets('empty results identify and clear category, status and query', (tester) async {
+    final settings = container.read(uiSettingsProvider.notifier);
+    await settings.setStatusFilter('2');
+    await settings.setDefaultGroupBy('type');
+    var cleared = false;
+    await pumpHome(tester, category: 'book', clearCategory: () => cleared = true);
+    final field = find.byType(TextField).first;
+    await tester.enterText(field, 'Missing');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Книги · Завершено · "Missing"'), findsOneWidget);
+    expect(find.text('Ничего не найдено'), findsOneWidget);
+    expect(find.text('В библиотеке пока нет тайтлов'), findsNothing);
+    await tester.tap(find.text('Сбросить фильтры'));
+    await tester.pumpAndSettle();
+    expect(cleared, isTrue);
+    expect(container.read(uiSettingsProvider).statusFilter, 'all');
+    expect(container.read(uiSettingsProvider).defaultGroupBy, 'type');
+    expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+    expect(find.text('Читаемая книга'), findsOneWidget);
+  });
+
+  testWidgets('a time budget has its own empty state and reset', (tester) async {
+    await pumpHome(tester, category: 'game');
+    await tester.tap(find.byIcon(LucideIcons.clock3));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('15 м'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ничего не подошло'), findsOneWidget);
+    expect(find.text('Сбросить фильтры'), findsNothing);
+    await tester.tap(find.text('Сбросить'));
+    await tester.pumpAndSettle();
+    expect(find.text('Завершённая игра'), findsOneWidget);
   });
 
   testWidgets('поиск фильтрует секции (чипы + TotalBadge)', (tester) async {

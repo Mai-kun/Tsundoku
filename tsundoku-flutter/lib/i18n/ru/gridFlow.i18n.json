@@ -1,4 +1,8 @@
 {
+  "emptyLibrary": "В библиотеке пока нет тайтлов",
+  "findTitle": "Найти тайтл",
+  "importTitles": "Импортировать",
+  "clearFilters": "Сбросить фильтры",
   "chapterPaceUnknown": "Время на главу неизвестно",
   "unknownCount": "Без оценки времени на главу — {count: int}"
 }

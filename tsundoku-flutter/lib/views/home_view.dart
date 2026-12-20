@@ -56,6 +56,9 @@ class HomeView extends ConsumerStatefulWidget {
   final ValueChanged<String>? onGroupCreated;
   final VoidCallback? onOpenStaleBacklog;
   final VoidCallback? onSearchCommandSettings;
+  final VoidCallback? onSearchLibrary;
+  final VoidCallback? onImportLibrary;
+  final VoidCallback? onClearCategory;
   final bool initiallyOpenTimeBudget;
 
   const HomeView({
@@ -71,6 +74,9 @@ class HomeView extends ConsumerStatefulWidget {
     this.onGroupCreated,
     this.onOpenStaleBacklog,
     this.onSearchCommandSettings,
+    this.onSearchLibrary,
+    this.onImportLibrary,
+    this.onClearCategory,
     this.initiallyOpenTimeBudget = false,
   });
 
@@ -97,6 +103,7 @@ class _HomeViewState extends ConsumerState<HomeView>
   bool _refreshing = false;
   bool _refreshQueued = false;
   int _searchSequence = 0;
+  int _filterReset = 0;
   int _groupScopeSequence = 0;
   ({String category, Set<String> ids})? _groupScope;
   AppLifecycleListener? _pendingJobRefresh;
@@ -201,7 +208,7 @@ class _HomeViewState extends ConsumerState<HomeView>
   Future<void> _loadLibrary() async {
     if (_hasSearch) unawaited(_loadSearch());
     bool current() => isCurrentServerData && widget.active;
-    if (_loadError != null) {
+    if (_loadError != null || (!_loading && _items.isEmpty)) {
       setState(() {
         _loadError = null;
         _loading = true;
@@ -443,7 +450,9 @@ class _HomeViewState extends ConsumerState<HomeView>
     final promoted = ref.watch(navigationCategoriesProvider);
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
-    final status = int.tryParse(settings.statusFilter);
+    final status = MediaStatus.tryValue(
+      int.tryParse(settings.statusFilter) ?? -1,
+    )?.value;
     final selectedStatus = status == null
         ? const StatusFilter.all()
         : StatusFilter.status(status);
@@ -489,19 +498,22 @@ class _HomeViewState extends ConsumerState<HomeView>
       );
     }
 
+    final pending = _partial || (_items.isEmpty && (_loading || _loadError != null));
     return SliverMainAxisGroup(
       slivers: [
         SliverToBoxAdapter(
           child: FilterBar(
+            // A reset also discards pending input and debounce timers.
+            key: ValueKey(_filterReset),
             status: selectedStatus,
             search: _search,
             groupBy: group,
             sortPriorities: settings.sortPriorities,
-            counts: _partial ? const {} : _counts,
-            totalCount: _partial
+            counts: pending ? const {} : _counts,
+            totalCount: pending
                 ? null
                 : _counts[const StatusFilter.all()] ?? 0,
-            shownCount: _partial ? null : _shown,
+            shownCount: pending ? null : _shown,
             onStatusChange: (value) => unawaited(
               ref
                   .read(uiSettingsProvider.notifier)
@@ -559,14 +571,9 @@ class _HomeViewState extends ConsumerState<HomeView>
           sections: _sections,
           loading: _loading,
           error: _loadError,
-          emptyContent: _timeBudget == null
-              ? null
-              : _TimeBudgetEmpty(
-                  t: t,
-                  th: th,
-                  label: formatTimeBudgetChip(_timeBudget!, t: t),
-                  onReset: () => setState(() => _timeBudget = null),
-                ),
+          emptyContent: _sections.isEmpty && !pending && _loadError == null
+              ? _emptyContent(t, th, status, promoted)
+              : null,
           timeBudget: _timeBudget,
           onRetry: _refresh,
           onOpen: widget.onOpen,
@@ -588,6 +595,102 @@ class _HomeViewState extends ConsumerState<HomeView>
               .reconcile(item.id, watched),
         ),
       ],
+    );
+  }
+
+  void _clearFilters() {
+    if (!isCurrentServerData || !widget.active) return;
+    _setSearch('', null, null);
+    setState(() {
+      _filterReset++;
+      _timeBudget = null;
+    });
+    unawaited(ref.read(uiSettingsProvider.notifier).setStatusFilter('all'));
+    if (widget.selectedCategory != null) widget.onClearCategory?.call();
+  }
+
+  Widget _emptyContent(
+    Translations t,
+    TsundokuTheme th,
+    int? status,
+    List<PromotedSubcategory> promoted,
+  ) {
+    final empty = _items.isEmpty;
+    final budget = _timeBudget;
+    if (!empty && budget != null) {
+      return _TimeBudgetEmpty(
+        t: t,
+        th: th,
+        label: formatTimeBudgetChip(budget, t: t),
+        onReset: () => setState(() => _timeBudget = null),
+      );
+    }
+    final category = widget.selectedCategory;
+    final filters = [
+      if (category != null)
+        promoted.where((sub) => sub.id == category).firstOrNull?.label ??
+            (searchCategoryTargets.contains(category)
+                ? searchCategoryLabel(t, category)
+                : category),
+      if (status != null) statusLabel(MediaStatus.fromValue(status), t),
+      ...searchCommandTargetLabels(t, _searchType, _searchSource),
+      if (_search.trim().isNotEmpty) '"${_search.trim()}"',
+      if (budget != null) formatTimeBudgetChip(budget, t: t),
+    ];
+    return Container(
+      padding: const EdgeInsets.all(24),
+      constraints: const BoxConstraints(minHeight: 240),
+      decoration: BoxDecoration(
+        color: th.bgSurface,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      alignment: Alignment.center,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 12,
+          children: [
+            Icon(empty ? LucideIcons.inbox : LucideIcons.search, color: th.textMuted),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                empty ? t.gridFlow.emptyLibrary : t.library.emptyTitle,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontWeight: FontWeight.w600, color: th.textPrimary),
+              ),
+            ),
+            if (filters.isNotEmpty)
+              Text(
+                filters.join(' · '),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: th.textSecondary),
+              ),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (empty && widget.onSearchLibrary != null)
+                  FilledButton(
+                    onPressed: widget.onSearchLibrary,
+                    child: Text(t.gridFlow.findTitle),
+                  ),
+                if (empty && widget.onImportLibrary != null)
+                  OutlinedButton(
+                    onPressed: widget.onImportLibrary,
+                    child: Text(t.gridFlow.importTitles),
+                  ),
+                if (filters.isNotEmpty)
+                  TextButton(
+                    onPressed: _clearFilters,
+                    child: Text(t.gridFlow.clearFilters),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1159,8 +1262,8 @@ class _TimeBudgetSummary extends StatelessWidget {
                 ),
               ),
             ),
-            GestureDetector(
-              onTap: onReset,
+            TextButton(
+              onPressed: onReset,
               child: Text(
                 t.timeBudget.reset,
                 style: TextStyle(
@@ -1239,26 +1342,9 @@ class _TimeBudgetEmpty extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8), // mt-2
-          GestureDetector(
-            onTap: onReset,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 6,
-              ), // px-4 py-1.5
-              decoration: BoxDecoration(
-                color: th.accent, // bg-accent
-                borderRadius: BorderRadius.circular(8), // rounded-lg
-              ),
-              child: Text(
-                t.timeBudget.reset,
-                style: const TextStyle(
-                  fontSize: 12, // text-xs
-                  fontWeight: FontWeight.w600, // font-semibold
-                  color: Colors.white,
-                ),
-              ),
-            ),
+          FilledButton(
+            onPressed: onReset,
+            child: Text(t.timeBudget.reset),
           ),
         ],
       ),

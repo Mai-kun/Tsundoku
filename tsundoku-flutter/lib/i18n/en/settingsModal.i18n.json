@@ -512,7 +512,7 @@
     "applicationGroup": "Application",
     "contentGroup": "Content",
     "systemGroup": "System",
-    "appearanceSearchTerms": "language icon sidebar subcategories",
+    "appearanceSearchTerms": "language icon sidebar subcategories blur blurred blurring hide covers",
     "sourcesSearchTerms": "sources API keys web scrapers",
     "searchSearchTerms": "categories search order sources aliases commands",
     "networkSearchTerms": "proxy offline mode databases",

@@ -124,7 +124,11 @@ class SettingsSearchIndex {
   List<SettingsTab> _searchMatches = const [];
 
   String _searchTerms(SettingsTab tab, Translations t) => switch (tab) {
-    SettingsTab.appearance => t.settingsModal.sections.appearanceSearchTerms,
+    SettingsTab.appearance => [
+      t.settingsModal.sections.appearanceSearchTerms,
+      t.settingsModal.appearance.blurredCoverSources,
+      t.settingsModal.appearance.quotesNotesTitle,
+    ].join(' '),
     SettingsTab.sources => t.settingsModal.sections.sourcesSearchTerms,
     SettingsTab.search =>
       '${t.settingsModal.sections.searchSearchTerms} ${t.searchAliases.autoExternalSearch}',

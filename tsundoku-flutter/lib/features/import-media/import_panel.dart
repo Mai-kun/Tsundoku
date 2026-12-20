@@ -41,6 +41,7 @@ enum ImportProvider {
   custom('custom', '', '{ }');
 
   static const visibleProviders = [anilist, mangalib, steam, anixart, custom];
+  static const fileFormats = [custom, goodreads, letterboxd, mal, shikimori];
 
   final String id;
   final String label;
@@ -68,6 +69,7 @@ class ImportPanel extends ConsumerStatefulWidget {
   final ValueChanged<String>? onNavigateToMedia;
   final VoidCallback? onClose;
   final bool showCloseButton;
+  final String? initialProviderId;
 
   const ImportPanel({
     super.key,
@@ -76,6 +78,7 @@ class ImportPanel extends ConsumerStatefulWidget {
     this.onNavigateToMedia,
     this.onClose,
     this.showCloseButton = false,
+    this.initialProviderId,
   });
 
   @override
@@ -191,8 +194,17 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   void initState() {
     super.initState();
     // Restore the default source's saved settings before the first build.
-    _applyPresetToFields(ImportProvider.anilist);
+    _provider = ImportProvider.values.firstWhere(
+      (provider) => provider.id == widget.initialProviderId,
+      orElse: () => ImportProvider.anilist,
+    );
+    _applyPresetToFields(_provider);
     _observeProfileText();
+    if (_provider == ImportProvider.steam || _provider == ImportProvider.mangalib) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadProviderDetails();
+      });
+    }
     if (_addToList && _listMode == 'existing') {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_ensureLists());
@@ -795,6 +807,11 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           },
         });
         preview = await api.previewImportFile(formData);
+        if (preview.items.isEmpty && preview.fileReport == null &&
+            mounted && identical(api, ref.read(apiClientProvider))) {
+          setState(() => _error = ref.read(tProvider).importsFlow.emptyFile);
+          return;
+        }
       }
 
       if (mounted && identical(api, ref.read(apiClientProvider))) {
@@ -1638,9 +1655,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         const SizedBox(height: 10),
         LayoutBuilder(
           builder: (context, constraints) {
-            final cols = constraints.maxWidth >= 640
+            final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+            final cols = constraints.maxWidth >= 640 * scale
                 ? 3
-                : (constraints.maxWidth >= 420 ? 2 : 1);
+                : (constraints.maxWidth >= 420 * scale ? 2 : 1);
 
             return GridView.builder(
               shrinkWrap: true,
@@ -1650,7 +1668,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                 crossAxisCount: cols,
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 10,
-                mainAxisExtent: 82,
+                mainAxisExtent: scale > 1 ? 82 * scale : 82,
               ),
               itemBuilder: (context, index) {
                 final p = ImportProvider.visibleProviders[index];
@@ -1658,7 +1676,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                 final pTheme = theme.sourceTheme(p.id);
 
                 bool hovered = false;
-                return StatefulBuilder(
+                final card = StatefulBuilder(
                   builder: (context, setCardState) => MouseRegion(
                     cursor: SystemMouseCursors.click,
                     onEnter: (_) => setCardState(() => hovered = true),
@@ -1762,6 +1780,13 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                       ),
                     ),
                   ),
+                );
+                if (p != ImportProvider.custom) return card;
+                return Tooltip(
+                  message: ImportProvider.fileFormats
+                      .map((format) => format.labelFor(t))
+                      .join(' · '),
+                  child: card,
                 );
               },
             );
@@ -2447,6 +2472,29 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (ImportProvider.fileFormats.contains(_provider)) ...[
+          Text(t.importsFlow.fileFormat),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final format in ImportProvider.fileFormats)
+                ChoiceChip(
+                  label: Text(
+                    format == ImportProvider.custom
+                        ? t.importModal.subtitleCustom
+                        : format.labelFor(t),
+                  ),
+                  selected: format == _provider,
+                  onSelected: _busy
+                      ? null
+                      : (_) => _selectImportProvider(format, t),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
         _buildSectionHeader(
           title: t.importModal.fileLabel,
           dotColor: st.accent,

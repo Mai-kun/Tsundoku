@@ -13,6 +13,7 @@ class ImportTab extends StatelessWidget {
   final ValueChanged<String>? onNavigateToMedia;
   final VoidCallback? onClose;
   final bool embedded;
+  final String? initialProviderId;
 
   const ImportTab({
     super.key,
@@ -21,6 +22,7 @@ class ImportTab extends StatelessWidget {
     this.onNavigateToMedia,
     this.onClose,
     this.embedded = false,
+    this.initialProviderId,
   });
 
   @override
@@ -28,6 +30,7 @@ class ImportTab extends StatelessWidget {
     return SettingsTabLayout(
       embedded: embedded,
       child: ImportPanel(
+        initialProviderId: initialProviderId,
         onImportCompleted: onImportCompleted,
         onNavigateToList: (listId) {
           onClose?.call();

@@ -75,14 +75,6 @@ void main() {
       ]) {
         expect(find.text(provider), findsOneWidget);
       }
-      for (final provider in [
-        'MyAnimeList',
-        'Shikimori',
-        'Letterboxd',
-        'Goodreads',
-      ]) {
-        expect(find.text(provider), findsNothing);
-      }
 
       // No duplicate submit button next to AniList username input
       expect(find.text('Начать импорт'), findsOneWidget);
@@ -102,6 +94,28 @@ void main() {
       );
       expect(subtitleText.maxLines, 2);
       expect(subtitleText.overflow, isNull);
+      await tester.tap(find.text('Свой файл'));
+      await tester.pumpAndSettle();
+      for (final name in ['MyAnimeList', 'Shikimori', 'Letterboxd', 'Goodreads']) {
+        expect(find.text(name), findsOneWidget);
+      }
     },
   );
+
+  testWidgets('a settings search can open the Goodreads file form', (tester) async {
+    final dio = Dio()..httpClientAdapter = _CapturingAdapter();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: const Scaffold(body: ImportTab(initialProviderId: 'goodreads')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Goodreads: My Books'), findsOneWidget);
+    expect(find.text('Поддерживаемые форматы: .csv'), findsOneWidget);
+    expect(find.text('Никнейм AniList'), findsNothing);
+  });
 }

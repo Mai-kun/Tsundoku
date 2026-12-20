@@ -53,7 +53,6 @@ public static class AdvancedStatsCalculator
         bool onlyCompleted,
         IReadOnlyCollection<MediaItem> titles)
     {
-
         var totalTitles = titles.Count;
         var completedTitles = 0;
 
@@ -67,7 +66,8 @@ public static class AdvancedStatsCalculator
         double bookHours = 0;
         var totalPagesRead = 0;
         double mangaHours = 0;
-        var totalChaptersRead = 0;
+        var bookChaptersRead = 0;
+        var mangaChaptersRead = 0;
 
         var scoreDistribution = new Dictionary<int, int>(10);
         for (var i = 1; i <= 10; i++)
@@ -150,7 +150,7 @@ public static class AdvancedStatsCalculator
                         {
                             var volume = GetBookVolume(book, bookPageMinutes, mangaChapterMinutes);
                             totalPagesRead += volume.Pages;
-                            totalChaptersRead += volume.Chapters;
+                            bookChaptersRead += volume.Chapters;
                             bookHours += volume.Minutes / 60.0;
                         }
                         break;
@@ -164,7 +164,7 @@ public static class AdvancedStatsCalculator
                                 var chapters = manga.TotalChapters is > 0
                                     ? manga.TotalChapters.Value
                                     : (manga.CurrentChapter > 0 ? manga.CurrentChapter : 0);
-                                totalChaptersRead += chapters;
+                                mangaChaptersRead += chapters;
                                 mangaHours += manga.TotalChapters is > 0
                                     ? (manga.TotalChapters.Value * mangaChapterMinutes) / 60.0
                                     : manga.TotalVolumes is > 0
@@ -173,7 +173,7 @@ public static class AdvancedStatsCalculator
                             }
                             else
                             {
-                                totalChaptersRead += manga.CurrentChapter;
+                                mangaChaptersRead += manga.CurrentChapter;
                                 if (manga.CurrentChapter > 0) mangaHours += (manga.CurrentChapter * mangaChapterMinutes) / 60.0;
                                 else if (manga.CurrentVolume > 0) mangaHours += (manga.CurrentVolume * 50.0) / 60.0;
                             }
@@ -293,7 +293,9 @@ public static class AdvancedStatsCalculator
             BookHours = Math.Round(bookHours, 1, MidpointRounding.AwayFromZero),
             MangaHours = Math.Round(mangaHours, 1, MidpointRounding.AwayFromZero),
             TotalPagesRead = totalPagesRead,
-            TotalChaptersRead = totalChaptersRead,
+            TotalChaptersRead = bookChaptersRead + mangaChaptersRead,
+            BookChaptersRead = bookChaptersRead,
+            MangaChaptersRead = mangaChaptersRead,
             TotalEpisodesWatched = totalEpisodesWatched,
             SeriesEpisodesWatched = seriesEpisodesWatched,
             AnimeEpisodesWatched = animeEpisodesWatched,

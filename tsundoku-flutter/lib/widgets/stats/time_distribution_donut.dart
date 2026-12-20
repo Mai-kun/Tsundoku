@@ -27,6 +27,13 @@ class TimeDistributionDonut extends ConsumerWidget {
     final theme =
         Theme.of(context).extension<TsundokuTheme>() ?? TsundokuTheme.obsidian;
 
+    String chapters(int count) => t.stats.chaptersFormattedValue(
+      count: formatStatsNumber(count, locale),
+    );
+
+    // Older servers only expose the combined total used by the reading award.
+    final bookChapters = stats.bookChaptersRead ?? 0;
+    final mangaChapters = stats.mangaChaptersRead;
     final categories = [
       (
         id: 'game',
@@ -71,18 +78,20 @@ class TimeDistributionDonut extends ConsumerWidget {
         label: t.stats.books,
         hours: stats.bookHours,
         color: theme.chartAmber,
-        extraText: t.stats.pagesFormattedValue(
-          count: formatStatsNumber(stats.totalPagesRead, locale),
-        ),
+        extraText: [
+          if (stats.totalPagesRead > 0 || bookChapters == 0)
+            t.stats.pagesFormattedValue(
+              count: formatStatsNumber(stats.totalPagesRead, locale),
+            ),
+          if (bookChapters > 0) chapters(bookChapters),
+        ].join('\n'),
       ),
       (
         id: 'manga',
         label: t.stats.manga,
         hours: stats.mangaHours,
         color: theme.chartEmerald,
-        extraText: t.stats.chaptersFormattedValue(
-          count: formatStatsNumber(stats.totalChaptersRead, locale),
-        ),
+        extraText: mangaChapters == null ? null : chapters(mangaChapters),
       ),
     ];
 
@@ -159,7 +168,6 @@ class TimeDistributionDonut extends ConsumerWidget {
                           if (cat.extraText != null)
                             Text(
                               cat.extraText!,
-                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 11, // text-[11px]
                                 color: theme.textSecondary, // text-muted

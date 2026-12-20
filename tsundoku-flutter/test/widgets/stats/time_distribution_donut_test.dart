@@ -18,6 +18,8 @@ AdvancedStats _makeStats({
   int animeEpisodesWatched = 20,
   int totalPagesRead = 850,
   int totalChaptersRead = 120,
+  int? bookChaptersRead,
+  int? mangaChaptersRead,
 }) {
   return AdvancedStats.fromJson(<String, dynamic>{
     'totalTitles': 40,
@@ -33,6 +35,8 @@ AdvancedStats _makeStats({
     'mangaHours': mangaHours,
     'totalPagesRead': totalPagesRead,
     'totalChaptersRead': totalChaptersRead,
+    'bookChaptersRead': ?bookChaptersRead,
+    'mangaChaptersRead': ?mangaChaptersRead,
     'totalEpisodesWatched': totalEpisodesWatched,
     'seriesEpisodesWatched': seriesEpisodesWatched,
     'animeEpisodesWatched': animeEpisodesWatched,
@@ -67,6 +71,26 @@ Future<void> pumpTimeDistributionDonut(
 }
 
 void main() {
+  testWidgets('combined chapters from older servers stay unattributed', (
+    tester,
+  ) async {
+    await pumpTimeDistributionDonut(tester, stats: _makeStats());
+    expect(find.text('120 гл.'), findsNothing);
+    expect(find.text('850 стр.'), findsOneWidget);
+  });
+
+  testWidgets('book and manga captions use their own chapter counts', (
+    tester,
+  ) async {
+    await pumpTimeDistributionDonut(
+      tester,
+      stats: _makeStats(bookChaptersRead: 100, mangaChaptersRead: 20),
+    );
+    expect(find.text('850 стр.\n100 гл.'), findsOneWidget);
+    expect(find.text('20 гл.'), findsOneWidget);
+    expect(find.text('120 гл.'), findsNothing);
+  });
+
   testWidgets('центр кольца: общее время и подпись', (tester) async {
     final stats = _makeStats(totalHours: 350.0);
     await pumpTimeDistributionDonut(tester, stats: stats);
@@ -85,7 +109,7 @@ void main() {
     // anime: 45/300 = 15%
     // book: 30/300 = 10%
     // manga: 15/300 = 5%
-    final stats = _makeStats();
+    final stats = _makeStats(bookChaptersRead: 0, mangaChaptersRead: 120);
     await pumpTimeDistributionDonut(tester, stats: stats);
 
     // Лейблы

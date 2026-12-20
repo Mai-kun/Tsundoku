@@ -1824,6 +1824,8 @@ class AdvancedStats {
   final double mangaHours;
   final int totalPagesRead;
   final int totalChaptersRead;
+  final int? bookChaptersRead;
+  final int? mangaChaptersRead;
   final int totalEpisodesWatched;
   final int? seriesEpisodesWatched;
   final int? animeEpisodesWatched;
@@ -1853,6 +1855,8 @@ class AdvancedStats {
     required this.mangaHours,
     required this.totalPagesRead,
     required this.totalChaptersRead,
+    this.bookChaptersRead,
+    this.mangaChaptersRead,
     required this.totalEpisodesWatched,
     required this.seriesEpisodesWatched,
     required this.animeEpisodesWatched,
@@ -1881,6 +1885,8 @@ class AdvancedStats {
     mangaHours: (json['mangaHours'] as num).toDouble(),
     totalPagesRead: (json['totalPagesRead'] as num).toInt(),
     totalChaptersRead: (json['totalChaptersRead'] as num).toInt(),
+    bookChaptersRead: _int(json['bookChaptersRead']),
+    mangaChaptersRead: _int(json['mangaChaptersRead']),
     totalEpisodesWatched: (json['totalEpisodesWatched'] as num).toInt(),
     seriesEpisodesWatched: _int(json['seriesEpisodesWatched']),
     animeEpisodesWatched: _int(json['animeEpisodesWatched']),
@@ -1932,6 +1938,8 @@ class AdvancedStats {
       other.mangaHours == mangaHours &&
       other.totalPagesRead == totalPagesRead &&
       other.totalChaptersRead == totalChaptersRead &&
+      other.bookChaptersRead == bookChaptersRead &&
+      other.mangaChaptersRead == mangaChaptersRead &&
       other.totalEpisodesWatched == totalEpisodesWatched &&
       other.seriesEpisodesWatched == seriesEpisodesWatched &&
       other.animeEpisodesWatched == animeEpisodesWatched &&
@@ -1948,6 +1956,8 @@ class AdvancedStats {
   int get hashCode => Object.hash(
     totalTitles,
     completedTitles,
+    bookChaptersRead,
+    mangaChaptersRead,
     totalHours,
     averageScore,
     currentStreakDays,

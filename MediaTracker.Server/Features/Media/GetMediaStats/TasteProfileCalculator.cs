@@ -495,7 +495,7 @@ public static class TasteProfileCalculator
 
         // 3. Format Dominance (Specific media types)
         var isMangaDominant = (totalHours > 0 && advancedStats.MangaHours > totalHours * 0.4)
-            || advancedStats.TotalChaptersRead >= 100
+            || (mangaCount > 0 && advancedStats.MangaChaptersRead >= 100)
             || (mangaCount >= 15 && mangaCount >= animeCount * 2);
 
         if (isMangaDominant)
@@ -525,7 +525,9 @@ public static class TasteProfileCalculator
                 ["deep_immersion", "mechanics_master", "interactive_focus"]);
         }
 
-        if (totalHours > 0 && (advancedStats.BookHours > totalHours * 0.4 || (advancedStats.TotalPagesRead >= 1000 && bookCount >= 5)))
+        if ((bookCount > 0 && advancedStats.BookChaptersRead >= 100)
+            || (totalHours > 0 && (advancedStats.BookHours > totalHours * 0.4
+                || (advancedStats.TotalPagesRead >= 1000 && bookCount >= 5))))
         {
             return new TastePersonaDto(
                 "Literary Bookworm",

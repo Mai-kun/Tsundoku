@@ -1,4 +1,6 @@
+using System.Text.Json;
 using FluentAssertions;
+using MediaTracker.Server.Common.Json;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Features.Lists;
@@ -181,6 +183,9 @@ public class ListsServiceTests
         var ids = await service.GetListsForMediaAsync(mediaId, default);
 
         ids.Should().BeEquivalentTo([plainId]);
+        // The membership endpoint serializes the concrete service result in NativeAOT.
+        var json = JsonSerializer.Serialize(ids, ids.GetType(), AppJsonSerializerContext.Default);
+        Assert.Equal($"[\"{plainId}\"]", json);
     }
 
     [Fact]

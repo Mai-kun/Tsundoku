@@ -75,6 +75,7 @@ namespace MediaTracker.Server.Common.Json;
 // --- Minimal API: media contract ---
 [JsonSerializable(typeof(MediaListDto))]
 [JsonSerializable(typeof(Guid[]))]
+[JsonSerializable(typeof(List<Guid>))]
 [JsonSerializable(typeof(CreateFranchiseRequest))]
 [JsonSerializable(typeof(UpdateFranchiseRequest))]
 [JsonSerializable(typeof(FranchiseIdDto))]

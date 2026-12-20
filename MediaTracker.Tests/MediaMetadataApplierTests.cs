@@ -2,6 +2,7 @@ using FluentAssertions;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.Media.MediaContract;
+using MediaTracker.Server.Features.Media.UpdateMedia;
 using MediaTracker.Server.Infrastructure.ExternalApis;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using Microsoft.Data.Sqlite;
@@ -12,6 +13,30 @@ namespace MediaTracker.Tests;
 public class MediaMetadataApplierTests
 {
     private class TestMediaItem : MediaItem { public TestMediaItem() { Title = "Test"; } }
+
+    [Theory]
+    [InlineData(null, "Old")]
+    [InlineData("Old, Personal", "Old, Personal")]
+    [InlineData("", "")]
+    public async Task LibraryTags_SurviveEnrichmentAndRefresh(string? edit, string expected)
+    {
+        var movie = new Movie { Title = "Demo", Tags = "Old" };
+        var source = new ExternalMediaDto
+        {
+            Type = "Movie",
+            Title = "Demo",
+            ExternalId = "42",
+            Tags = ["Provider"]
+        };
+
+        MediaItemUpdater.Apply(movie, new UpdateMediaRequest { Tags = edit });
+        movie.Tags.Should().Be(expected);
+        MediaMetadataApplier.ApplyIfMissing(movie, source);
+        movie.Tags.Should().Be(expected);
+        await MediaMetadataApplier.ApplyOverwriteAsync(movie, source, new StubImageStorage(), CancellationToken.None);
+        movie.Tags.Should().Be(expected);
+        source.Tags.Should().Equal("Provider");
+    }
 
     [Fact]
     public void RemoveDisabledRatings_ShouldFilterCorrectly()

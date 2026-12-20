@@ -10,7 +10,9 @@ import 'package:tsundoku_flutter/features/edit-media/category_fields_module.dart
 import 'package:tsundoku_flutter/features/edit-media/edit_media_workspace.dart';
 import 'package:tsundoku_flutter/features/edit-media/module_types.dart';
 import 'package:tsundoku_flutter/features/edit-media/quotes_module.dart';
+import 'package:tsundoku_flutter/features/prefetch-details/media_detail_prefetch.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/navigation_categories.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
@@ -19,11 +21,12 @@ import 'package:tsundoku_flutter/shared/ui/confirm_dialog.dart';
 import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 
 class _Recorder extends TsundokuApi {
-  _Recorder(MediaType type, MediaStatus status)
+  _Recorder(MediaType type, MediaStatus status, String? tags)
     : detail = MediaDetail.fromJson({
         'id': 'demo',
         'type': type.wire,
         'title': 'Demo',
+        'tags': tags,
         'status': status.value,
         'score': 5,
         'createdAt': '2024-01-01T00:00:00Z',
@@ -61,13 +64,14 @@ Future<_Recorder> _open(
   WidgetTester tester,
   MediaType type, {
   bool editing = false,
+  String? tags,
   MediaStatus status = MediaStatus.inProgress,
 }) async {
   SharedPreferences.setMockInitialValues({});
   tester.view.physicalSize = const Size(1600, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final api = _Recorder(type, status);
+  final api = _Recorder(type, status, tags);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [apiClientProvider.overrideWithValue(api)],
@@ -90,6 +94,71 @@ Future<_Recorder> _open(
 }
 
 void main() {
+  final tagField = find.byKey(const ValueKey('editor-tags'));
+
+  testWidgets('F06c preserves, extends or explicitly clears stored tags', (
+    tester,
+  ) async {
+    final api = await _open(
+      tester,
+      MediaType.book,
+      editing: true,
+      tags: 'Old, Personal',
+    );
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(EditMediaWorkspace)),
+      listen: false,
+    );
+    final cache = scope.read(mediaDetailCacheProvider);
+    expect(cache.peek('demo'), isNotNull);
+    expect(find.text('Old, Personal'), findsOneWidget);
+    Future<void> save() async {
+      await tester.tap(find.text('Сохранить'));
+      await tester.pump();
+    }
+
+    await save();
+    expect(api.writes.single['tags'], isNull);
+    expect(cache.peek('demo'), isNull);
+    await tester.enterText(tagField, 'Old, Personal\n  Книжный клуб , old, ');
+    await save();
+    final tags = api.writes.last['tags'];
+    expect(tags, 'Old, Personal, Книжный клуб');
+    final updated = MediaItem.fromJson({...api.detail.toJson(), 'tags': tags});
+    expect(
+      matchesSubcategory(
+        updated,
+        const PromotedSubcategory(
+          id: 'club',
+          label: 'Club',
+          icon: 'book',
+          parentType: 'Book',
+          matchKind: 'tag',
+          matchValue: 'книжный клуб',
+        ),
+      ),
+      isTrue,
+    );
+    await tester.enterText(tagField, '');
+    await save();
+    expect(api.writes.last['tags'], '');
+  });
+
+  testWidgets('F06c preserves embedded commas in legacy tag arrays', (
+    tester,
+  ) async {
+    final api = await _open(
+      tester,
+      MediaType.book,
+      editing: true,
+      tags: '["A, B"]',
+    );
+    await tester.enterText(tagField, 'A, B\nC');
+    await tester.tap(find.text('Сохранить'));
+    await tester.pump();
+    expect(jsonDecode(api.writes.single['tags'] as String), ['A, B', 'C']);
+  });
+
   for (final type in MediaType.values) {
     testWidgets('F04b ${type.wire} submits common fields in one create', (
       tester,
@@ -98,6 +167,7 @@ void main() {
       final form = tester.widget<BaseMediaModule>(find.byType(BaseMediaModule));
       form.onTypeChange!(type);
       form.onTitleChange!('Demo');
+      await tester.enterText(tagField, ' Read later, Weekend ');
       form.onScoreChange!('8');
       form.onStatusChange!(MediaStatus.completed);
       form.onStartedAtChange!('2024-03-01T10:00');
@@ -137,6 +207,7 @@ void main() {
       await tester.pump();
       final body = api.writes.single;
       expect(body['type'], type.wire);
+      expect(body['tags'], 'Read later, Weekend');
       expect(body['status'], MediaStatus.completed.value);
       expect(body['score'], 8);
       switch (type) {

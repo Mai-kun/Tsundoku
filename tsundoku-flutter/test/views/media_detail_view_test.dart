@@ -1779,8 +1779,9 @@ void main() {
           enrichment = options;
           return jsonBody(mediaPayload({'externalSource': 'anilist'}));
         }
-        if (options.uri.path == '/api/media/m1')
+        if (options.uri.path == '/api/media/m1') {
           return jsonBody(mediaPayload({}));
+        }
         if (options.uri.path == '/api/external/details') {
           return jsonBody({
             'externalId': '42',

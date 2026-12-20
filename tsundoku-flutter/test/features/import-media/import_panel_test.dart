@@ -510,6 +510,26 @@ void main() {
     );
   });
 
+  testWidgets('Letterboxd explains watched status and blocks watchlist drops', (
+    tester,
+  ) async {
+    final adapter = _CapturingAdapter();
+    await _pumpSubject(tester, adapter: adapter);
+    await tester.tap(find.text('Свой файл'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Letterboxd'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('отмечены как просмотренные'), findsOneWidget);
+    final zone = tester.widget<PlatformDropZone>(find.byType(PlatformDropZone));
+    zone.onFilesDropped([
+      (name: 'WatchList (1).csv', bytes: Uint8List(20), path: null),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Похоже, это список'), findsOneWidget);
+    expect(find.text('WatchList (1).csv'), findsNothing);
+    expect(adapter.lastPreviewRequest, isNull);
+  });
+
   testWidgets('Steam file picker and drop zone accept only JSON', (tester) async {
     final previous = platformService;
     addTearDown(() => platformService = previous);

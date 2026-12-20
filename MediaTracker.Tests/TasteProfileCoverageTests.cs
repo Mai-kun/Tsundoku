@@ -469,6 +469,45 @@ public class TasteProfileCoverageTests
     }
 
     [Fact]
+    public void DropAnalytics_UsesNovelChaptersAndKeepsRealZeroesAndAllReasons()
+    {
+        var group = new Franchise { Id = Guid.NewGuid(), Name = "Saga", IsUserConfirmed = true };
+        Book Novel(string format, int current, int total) => new()
+        {
+            Title = format, Author = "Author", Format = format, FranchiseId = group.Id,
+            Status = MediaStatus.Dropped, DropReason = "boring", CurrentChapter = current, TotalChapters = total,
+            CurrentPage = 1, TotalPages = 200,
+        };
+        var first = Novel("light_novel", 80, 100);
+        var second = Novel("web_novel", 0, 10);
+        var items = new MediaItem[]
+        {
+            first, second,
+            new VideoGame { Title = "Game", Platform = "PC", Status = MediaStatus.Dropped, DropReason = "hard" },
+        };
+        var drops = TasteProfileCalculator.Calculate(items, Stats()).DropAnalytics;
+        drops.EarlyDropCount.Should().Be(1);
+        drops.LateDropCount.Should().Be(1);
+        drops.UnmeasurableDropCount.Should().Be(1);
+        drops.AverageDropProgressPercent.Should().Be(40);
+        drops.TopReasons.Should().Contain(r => r.Reason == "hard" && r.Percentage == 33.3);
+
+        DropAnalyticsDto Grouped() => TasteProfileCalculator.Calculate(items, Stats(),
+            countedTitles: FranchiseStatistics.ProjectTitles(items, [group])).DropAnalytics;
+
+        var grouped = Grouped();
+        grouped.TotalDropped.Should().Be(2);
+        grouped.AverageDropProgressPercent.Should().Be(72.7);
+        grouped.TopReasons.Should().Contain(r => r.Reason == "boring" && r.Count == 1);
+
+        second.Format = "book";
+        Grouped().UnmeasurableDropCount.Should().Be(2);
+        second.Format = "web_novel";
+        second.TotalChapters = null;
+        Grouped().UnmeasurableDropCount.Should().Be(2);
+    }
+
+    [Fact]
     public void DropAnalytics_ShouldBucketProgressClampAndRankReasons()
     {
         var items = new List<MediaItem>
@@ -485,7 +524,7 @@ public class TasteProfileCoverageTests
         var zeroShow = Show(watched: 0, total: 0);
         zeroShow.SetStatus(MediaStatus.Dropped);
         zeroShow.DropReason = "   "; // whitespace -> "unspecified"
-        var movie = new Movie { Title = "Mix", Status = MediaStatus.Dropped, DropReason = "Boring" }; // default progress branch (0% early)
+        var movie = new Movie { Title = "Mix", Status = MediaStatus.Dropped, DropReason = "Boring" };
         items.AddRange([lateShow, zeroShow, movie]);
 
         var stats = Stats(totalTitles: items.Count, totalHours: 0);
@@ -493,10 +532,11 @@ public class TasteProfileCoverageTests
 
         var drops = profile.DropAnalytics;
         drops.TotalDropped.Should().Be(7);
-        drops.EarlyDropCount.Should().Be(4);  // book 10%, manga 0, show 0, movie 0
+        drops.UnmeasurableDropCount.Should().Be(2); // unknown episode total, movie
+        drops.EarlyDropCount.Should().Be(2);  // book 10%, manga 0%
         drops.MidDropCount.Should().Be(1);    // manga 50%
         drops.LateDropCount.Should().Be(2);   // clamp 100%, show 90%
-        drops.AverageDropProgressPercent.Should().Be(35.7); // 250 / 7
+        drops.AverageDropProgressPercent.Should().Be(50); // 250 / 5
         drops.TopReasons.Select(r => r.Reason).Should().ContainInOrder("Boring", "Too slow", "unspecified");
         drops.TopReasons[0].Count.Should().Be(3);
         drops.TopReasons[0].Percentage.Should().Be(42.9);

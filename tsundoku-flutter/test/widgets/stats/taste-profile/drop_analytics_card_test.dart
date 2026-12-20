@@ -44,6 +44,49 @@ class _FixedLocaleController extends I18nController {
 }
 
 void main() {
+  testWidgets('only measurable drops contribute to the average and insight', (
+    tester,
+  ) async {
+    final analytics = DropAnalytics.fromJson({
+      'totalDropped': 5,
+      'unmeasurableDropCount': 3,
+      'averageDropProgressPercent': 25,
+      'earlyDropCount': 1,
+      'midDropCount': 1,
+      'lateDropCount': 0,
+    });
+    await pumpDropAnalyticsCard(tester, analytics: analytics, width: 320);
+
+    expect(find.text('Прогресс неизвестен — 3'), findsOneWidget);
+    expect(find.text('ср. 25%'), findsOneWidget);
+    expect(
+      find.text('Большинство дропов происходит до 20% прогресса.'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('no measurable progress hides stages and keeps reasons', (
+    tester,
+  ) async {
+    const analytics = DropAnalytics(
+      totalDropped: 2,
+      unmeasurableDropCount: 2,
+      averageDropProgressPercent: 0,
+      earlyDropCount: 0,
+      midDropCount: 0,
+      lateDropCount: 0,
+      topReasons: [DropReasonStat(reason: 'boredom', count: 2, percentage: 100)],
+    );
+    await pumpDropAnalyticsCard(tester, analytics: analytics, locale: Locale.en);
+
+    expect(find.text('Titles without a progress estimate — 2'), findsOneWidget);
+    expect(find.text('avg 0%'), findsNothing);
+    expect(find.text('POINT OF NO RETURN'), findsNothing);
+    expect(find.text('(100%)'), findsOneWidget);
+    expect(find.text(translationsFor(Locale.en).stats.dropInsightEven), findsNothing);
+  });
+
   testWidgets('пустой стейт: totalDropped == 0', (tester) async {
     const analytics = DropAnalytics(
       totalDropped: 0,

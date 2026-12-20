@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,11 +16,11 @@ class DropAnalyticsCard extends ConsumerWidget {
   }
 
   static String _getInsightText(DropAnalytics analytics, Translations t) {
-    if (analytics.totalDropped == 0) return '';
-    if (analytics.earlyDropCount >= analytics.totalDropped * 0.5) {
+    if (analytics.measuredDropCount == 0) return '';
+    if (analytics.earlyDropCount >= analytics.measuredDropCount * 0.5) {
       return t.stats.dropInsightEarly;
     }
-    if (analytics.lateDropCount >= analytics.totalDropped * 0.4) {
+    if (analytics.lateDropCount >= analytics.measuredDropCount * 0.4) {
       return t.stats.dropInsightLate;
     }
     return t.stats.dropInsightEven;
@@ -34,16 +32,13 @@ class DropAnalyticsCard extends ConsumerWidget {
     final theme =
         Theme.of(context).extension<TsundokuTheme>() ?? TsundokuTheme.obsidian;
 
-    final earlyShare = analytics.totalDropped > 0
-        ? ((analytics.earlyDropCount / analytics.totalDropped) * 100).round()
-        : 0;
-    final midShare = analytics.totalDropped > 0
-        ? ((analytics.midDropCount / analytics.totalDropped) * 100).round()
-        : 0;
-    final lateShare = analytics.totalDropped > 0
-        ? math.max(0, 100 - earlyShare - midShare)
+    int share(int count) => analytics.measuredDropCount > 0
+        ? (count * 100 / analytics.measuredDropCount).round()
         : 0;
 
+    final earlyShare = share(analytics.earlyDropCount);
+    final midShare = share(analytics.midDropCount);
+    final lateShare = share(analytics.lateDropCount);
     final insightText = _getInsightText(analytics, t);
 
     final avgProgressNum = analytics.averageDropProgressPercent % 1 == 0
@@ -76,13 +71,15 @@ class DropAnalyticsCard extends ConsumerWidget {
                     color: Color(0xFFFB7185), // text-rose-400
                   ),
                   const SizedBox(width: 8), // gap-2
-                  Text(
-                    t.stats.taste.dropAnalytics.title,
-                    style: const TextStyle(
-                      fontSize: 16, // text-base
-                      fontWeight: FontWeight.w600, // font-semibold
-                      letterSpacing: -0.4, // tracking-tight
-                      color: Colors.white,
+                  Flexible(
+                    child: Text(
+                      t.stats.taste.dropAnalytics.title,
+                      style: const TextStyle(
+                        fontSize: 16, // text-base
+                        fontWeight: FontWeight.w600, // font-semibold
+                        letterSpacing: -0.4, // tracking-tight
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ],
@@ -130,128 +127,134 @@ class DropAnalyticsCard extends ConsumerWidget {
             ),
           ] else ...[
             const SizedBox(height: 16),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      t.stats.taste.dropAnalytics.noReturnTitle.toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 12, // text-xs
-                        fontWeight: FontWeight.w600, // font-semibold
-                        letterSpacing: 0.8, // tracking-wider
-                        color: Color(0xFF94A3B8), // text-slate-400
-                      ),
-                    ),
-                    Text(
-                      t.stats.taste.dropAnalytics.averageProgress(
-                        value: _formatNum(analytics.averageDropProgressPercent),
-                      ),
-                      style: const TextStyle(
-                        fontSize: 12, // text-xs
-                        fontWeight: FontWeight.bold, // font-bold
-                        color: Color(0xFFE2E8F0), // text-slate-200
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ],
+            if (analytics.unmeasurableDropCount > 0)
+              Text(
+                t.statsFlow.unmeasurableDrops(
+                  count: analytics.unmeasurableDropCount,
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  t.stats.taste.dropAnalytics.avgDropText(avg: avgProgressNum),
-                  style: const TextStyle(
-                    fontSize: 14, // text-sm
-                    height: 1.625, // leading-relaxed
-                    color: Color(0xFFCBD5E1), // text-slate-300
-                  ),
-                ),
-                const SizedBox(height: 10),
-
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(9999), // rounded-full
-                  child: Container(
-                    height: 12, // h-3
-                    width: double.infinity,
-                    color: Colors.white.withAlpha(13), // bg-white/5
-                    child: Row(
-                      children: [
-                        if (earlyShare > 0)
-                          Expanded(
-                            flex: earlyShare,
-                            child: Tooltip(
-                              message: t.stats.taste.dropAnalytics
-                                  .earlyDropStat(
-                                    count: analytics.earlyDropCount,
-                                    percent: earlyShare,
-                                  ),
-                              child: Container(
-                                color: const Color(
-                                  0xE634D399,
-                                ), // bg-emerald-400/90
-                              ),
-                            ),
-                          ),
-                        if (midShare > 0)
-                          Expanded(
-                            flex: midShare,
-                            child: Tooltip(
-                              message: t.stats.taste.dropAnalytics.midDropStat(
-                                count: analytics.midDropCount,
-                                percent: midShare,
-                              ),
-                              child: Container(
-                                color: const Color(
-                                  0xE6FBBF24,
-                                ), // bg-amber-400/90
-                              ),
-                            ),
-                          ),
-                        if (lateShare > 0)
-                          Expanded(
-                            flex: lateShare,
-                            child: Tooltip(
-                              message: t.stats.taste.dropAnalytics.lateDropStat(
-                                count: analytics.lateDropCount,
-                                percent: lateShare,
-                              ),
-                              child: Container(
-                                color: const Color(
-                                  0xE6FB7185,
-                                ), // bg-rose-400/90
-                              ),
-                            ),
-                          ),
-                      ],
+                style: TextStyle(fontSize: 12, color: theme.textSecondary),
+              ),
+            if (analytics.measuredDropCount > 0) ...[
+              if (analytics.unmeasurableDropCount > 0) const SizedBox(height: 8),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 12,
+                children: [
+                  Text(
+                    t.stats.taste.dropAnalytics.noReturnTitle.toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 12, // text-xs
+                      fontWeight: FontWeight.w600, // font-semibold
+                      letterSpacing: 0.8, // tracking-wider
+                      color: Color(0xFF94A3B8), // text-slate-400
                     ),
                   ),
+                  Text(
+                    t.stats.taste.dropAnalytics.averageProgress(
+                      value: _formatNum(analytics.averageDropProgressPercent),
+                    ),
+                    style: const TextStyle(
+                      fontSize: 12, // text-xs
+                      fontWeight: FontWeight.bold, // font-bold
+                      color: Color(0xFFE2E8F0), // text-slate-200
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                t.stats.taste.dropAnalytics.avgDropText(avg: avgProgressNum),
+                style: const TextStyle(
+                  fontSize: 14, // text-sm
+                  height: 1.625, // leading-relaxed
+                  color: Color(0xFFCBD5E1), // text-slate-300
                 ),
-                const SizedBox(height: 8),
+              ),
+              const SizedBox(height: 10),
 
-                Wrap(
-                  spacing: 16, // gap-x-4
-                  runSpacing: 4, // gap-y-1
-                  children: [
-                    _LegendItem(
-                      dotColor: const Color(0xE634D399),
-                      label: t.stats.taste.dropAnalytics.earlyDrop,
-                      count: analytics.earlyDropCount,
-                    ),
-                    _LegendItem(
-                      dotColor: const Color(0xE6FBBF24),
-                      label: t.stats.taste.dropAnalytics.midDrop,
-                      count: analytics.midDropCount,
-                    ),
-                    _LegendItem(
-                      dotColor: const Color(0xE6FB7185),
-                      label: t.stats.taste.dropAnalytics.lateDrop,
-                      count: analytics.lateDropCount,
-                    ),
-                  ],
+              ClipRRect(
+                borderRadius: BorderRadius.circular(9999), // rounded-full
+                child: Container(
+                  height: 12, // h-3
+                  width: double.infinity,
+                  color: Colors.white.withAlpha(13), // bg-white/5
+                  child: Row(
+                    children: [
+                      if (analytics.earlyDropCount > 0)
+                        Expanded(
+                          flex: analytics.earlyDropCount,
+                          child: Tooltip(
+                            message: t.stats.taste.dropAnalytics
+                                .earlyDropStat(
+                                  count: analytics.earlyDropCount,
+                                  percent: earlyShare,
+                                ),
+                            child: Container(
+                              color: const Color(
+                                0xE634D399,
+                              ), // bg-emerald-400/90
+                            ),
+                          ),
+                        ),
+                      if (analytics.midDropCount > 0)
+                        Expanded(
+                          flex: analytics.midDropCount,
+                          child: Tooltip(
+                            message: t.stats.taste.dropAnalytics.midDropStat(
+                              count: analytics.midDropCount,
+                              percent: midShare,
+                            ),
+                            child: Container(
+                              color: const Color(
+                                0xE6FBBF24,
+                              ), // bg-amber-400/90
+                            ),
+                          ),
+                        ),
+                      if (analytics.lateDropCount > 0)
+                        Expanded(
+                          flex: analytics.lateDropCount,
+                          child: Tooltip(
+                            message: t.stats.taste.dropAnalytics.lateDropStat(
+                              count: analytics.lateDropCount,
+                              percent: lateShare,
+                            ),
+                            child: Container(
+                              color: const Color(
+                                0xE6FB7185,
+                              ), // bg-rose-400/90
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 8),
+
+              Wrap(
+                spacing: 16, // gap-x-4
+                runSpacing: 4, // gap-y-1
+                children: [
+                  _LegendItem(
+                    dotColor: const Color(0xE634D399),
+                    label: t.stats.taste.dropAnalytics.earlyDrop,
+                    count: analytics.earlyDropCount,
+                  ),
+                  _LegendItem(
+                    dotColor: const Color(0xE6FBBF24),
+                    label: t.stats.taste.dropAnalytics.midDrop,
+                    count: analytics.midDropCount,
+                  ),
+                  _LegendItem(
+                    dotColor: const Color(0xE6FB7185),
+                    label: t.stats.taste.dropAnalytics.lateDrop,
+                    count: analytics.lateDropCount,
+                  ),
+                ],
+              ),
+            ],
 
             if (analytics.topReasons.isNotEmpty) ...[
               const SizedBox(height: 24), // mt-6
@@ -332,11 +335,13 @@ class _LegendItem extends StatelessWidget {
           decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
         ),
         const SizedBox(width: 6), // gap-1.5
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12, // text-xs
-            color: Color(0xFF94A3B8), // text-slate-400
+        Flexible(
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12, // text-xs
+              color: Color(0xFF94A3B8), // text-slate-400
+            ),
           ),
         ),
         const SizedBox(width: 6),

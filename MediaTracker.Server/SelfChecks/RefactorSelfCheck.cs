@@ -4034,10 +4034,10 @@ public static class RefactorSelfCheck
 
         var dropAnalytics = profile.DropAnalytics;
         AssertEqual(failures, 5, dropAnalytics.TotalDropped, "drop analytics total dropped");
-        // Progresses: Game (0%), Book (50%), Manga (80%), Show (10%), Movie (0%).
-        // Sum = 140. Avg = 140 / 5 = 28.0%
-        AssertEqual(failures, 28.0, dropAnalytics.AverageDropProgressPercent, "drop analytics avg progress");
-        AssertEqual(failures, 3, dropAnalytics.EarlyDropCount, "drop analytics early count (<20%)");
+        // Only book (50%), manga (80%) and show (10%) have measurable progress.
+        AssertEqual(failures, 2, dropAnalytics.UnmeasurableDropCount, "drop analytics unmeasurable count");
+        AssertEqual(failures, 46.7, dropAnalytics.AverageDropProgressPercent, "drop analytics avg progress");
+        AssertEqual(failures, 1, dropAnalytics.EarlyDropCount, "drop analytics early count (<20%)");
         AssertEqual(failures, 1, dropAnalytics.MidDropCount, "drop analytics mid count (20-70%)");
         AssertEqual(failures, 1, dropAnalytics.LateDropCount, "drop analytics late count (>70%)");
 

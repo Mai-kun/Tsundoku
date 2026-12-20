@@ -18,7 +18,10 @@ public sealed record DropAnalyticsDto(
     int MidDropCount,    // 20% - 70% ("Затянутая середина")
     int LateDropCount,   // > 70% ("В шаге от финала")
     List<DropReasonStatDto> TopReasons
-);
+)
+{
+    public int UnmeasurableDropCount => TotalDropped - EarlyDropCount - MidDropCount - LateDropCount;
+}
 public sealed record DropReasonStatDto(string Reason, int Count, double Percentage);
 
 public sealed record TastePersonaDto(string Title, string Description, string Icon, List<string> Traits);

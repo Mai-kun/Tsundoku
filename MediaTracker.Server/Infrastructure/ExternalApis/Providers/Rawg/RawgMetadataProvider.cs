@@ -83,26 +83,9 @@ public sealed partial class RawgMetadataProvider(
 
         var client = httpClientFactory.CreateClient(Id);
 
-        try
-        {
-            var result = await client.GetFromJsonAsync($"games?search={Uri.EscapeDataString(query)}&key={Uri.EscapeDataString(apiKey)}&page_size=10", AppJsonSerializerContext.Default.RawgResponse, ct);
-
-            if (result?.Results is not { Count: > 0 } results)
-            {
-                return [];
-            }
-
-            return results.ConvertAll(MapItem);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Failed to search RAWG for {Query}", query);
-            throw;
-        }
+        var result = await client.GetFromJsonAsync($"games?search={Uri.EscapeDataString(query)}&key={Uri.EscapeDataString(apiKey)}&page_size=10", AppJsonSerializerContext.Default.RawgResponse, ct);
+        var results = result?.Results ?? throw new System.Text.Json.JsonException("RAWG search requires a results array.");
+        return results.ConvertAll(MapItem);
     }
 
     public override async Task<ExternalMediaDto?> GetDetailsAsync(string externalId, string title, CancellationToken ct)
@@ -138,7 +121,7 @@ public sealed partial class RawgMetadataProvider(
             }
         }
 
-        var searchResults = await SearchAsync(title, ct);
+        var searchResults = await SearchForDetailsAsync(title, ct, ignoreTransportErrors: false);
         return searchResults.Count > 0 ? searchResults[0] : null;
     }
 

@@ -2927,7 +2927,13 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
   /// Drops the freshly re-pointed payload in place: the season list and the
   /// spec sheet move with it.
   void _applyRelinked(MediaDetail payload) {
+    if (!_isCurrentSeries(payload.id)) return;
+    // Neither a pending detail read nor a cached hover preview should restore
+    // suggestions from the previous provider binding.
+    ++_requestSequence;
+    ref.read(mediaDetailCacheProvider).set(payload.id, payload);
     setState(() {
+      _isLoading = false;
       _resetRecommendations();
       _media = payload;
       _syncFrom(payload);

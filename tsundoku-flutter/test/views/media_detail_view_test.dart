@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/features/change-status/status_controller.dart';
 import 'package:tsundoku_flutter/features/drop-reason/drop_reason_prompt.dart';
+import 'package:tsundoku_flutter/features/prefetch-details/media_detail_prefetch.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/api/server_session.dart';
@@ -33,6 +34,7 @@ import 'package:tsundoku_flutter/widgets/media-detail/detail_types.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/fill_missing_modal.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/overwrite_confirm_modal.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/panels/related_preview_modal.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/relink_source_modal.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/linked_sources_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/notes_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/quotes_section.dart';
@@ -191,6 +193,39 @@ void main() {
     await tester.pump(Duration.zero);
     await tester.pump();
   }
+
+  testWidgets('relink replaces the cached detail before reopening suggestions', (
+    tester,
+  ) async {
+    final old = mediaPayload({
+      ...linked,
+      'recommendations': [rec],
+    });
+    final container = await pumpView(
+      tester,
+      initialSubTab: SubTab.recommendations,
+      handler: (request) => switch (request.uri.path) {
+        '/api/settings/sources' => jsonBody([recSource]),
+        '/api/media/m1' => jsonBody(old),
+        _ => jsonBody([]),
+      },
+    );
+    final cache = container.read(mediaDetailCacheProvider);
+    cache.set('m1', MediaDetail.fromJson(old));
+    tester.widget<DetailSidebar>(find.byType(DetailSidebar)).onRelink();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final modal = tester.widget<RelinkSourceModal>(
+      find.byType(RelinkSourceModal),
+    );
+    final replacement = MediaDetail.fromJson(
+      mediaPayload({...linked, 'externalId': '55'}),
+    );
+    modal.onRelinked(replacement);
+    await tester.pumpAndSettle();
+    expect(cache.peek('m1')?.externalId, '55');
+    expect(find.text('Recommendation'), findsNothing);
+  });
 
   testWidgets(
     'recommendations distinguish unrequested, empty and failed refresh',

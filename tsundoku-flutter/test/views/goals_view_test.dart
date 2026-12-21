@@ -9,7 +9,9 @@ import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
+import 'package:tsundoku_flutter/shared/ui/confirm_dialog.dart';
 import 'package:tsundoku_flutter/shared/ui/confirm_modal.dart';
+import 'package:tsundoku_flutter/shared/ui/modal.dart';
 import 'package:tsundoku_flutter/views/goals_view.dart';
 
 GoalDto _makeGoal({
@@ -112,7 +114,12 @@ Future<void> pumpGoalsView(
                 onOpenMedia: onOpenMedia ?? (_) {},
                 onMediaChanged: onMediaChanged ?? () {},
               ),
-              const ConfirmModal(),
+              Consumer(
+                builder: (_, ref, _) => TsundokuOverlayModal(
+                  isOpen: ref.watch(confirmDialogProvider).current != null,
+                  modal: const ConfirmModal(),
+                ),
+              ),
             ],
           ),
         ),
@@ -237,6 +244,58 @@ void main() {
     await tester.tap(find.text('${year + 2}'));
     await tester.pumpAndSettle();
     expect(find.byType(YearPicker), findsOneWidget);
+  });
+
+  testWidgets('switching a goal to repeats previews first and requires consent', (tester) async {
+    final api = _StubGoalsViewApi(
+      onGetGoals: (year) async => [_makeGoal(id: 'g1', title: 'Retro', year: year)],
+    );
+    final requests = <RequestOptions>[];
+    api.dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          requests.add(options);
+          handler.resolve(
+            Response<dynamic>(
+              requestOptions: options,
+              statusCode: requests.length == 1 ? 404 : 200,
+              data: {
+                ...(options.data as Map<String, dynamic>),
+                'id': 'g1',
+                'currentCount': 7,
+                'isCompleted': false,
+                'completedItems': [],
+              },
+            ),
+          );
+        },
+      ),
+    );
+    await pumpGoalsView(tester, api: api, width: 720);
+    final t = translationsFor(Locale.ru);
+    await tester.tap(find.byTooltip(t.goalsFlow.edit));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.goalCycles.current));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.goalCycles.all));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.common.save));
+    await tester.pumpAndSettle();
+    expect(requests.single.path, '/api/goals/preview');
+    expect(find.text(t.goalCycles.unsupported), findsOneWidget);
+    await tester.tap(find.text(t.common.save));
+    await tester.pumpAndSettle();
+    expect(find.text(t.goalCycles.compare(previous: 5, count: 7, year: DateTime.now().year)), findsOneWidget);
+    await tester.tap(find.text(t.confirmDialog.cancel));
+    await tester.pumpAndSettle();
+    expect(requests.map((r) => r.path), ['/api/goals/preview', '/api/goals/preview']);
+    await tester.tap(find.text(t.common.save));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(ConfirmModal), matching: find.text(t.common.save)));
+    await tester.pumpAndSettle();
+    expect(requests.last.method, 'PUT');
+    expect(requests.last.path, '/api/goals/g1');
+    expect(requests.last.data['smartQueryJson'], '{"goalCountMode":"allCompletions"}');
   });
 
   testWidgets('edit keeps the same id and filters on retry after a 405', (

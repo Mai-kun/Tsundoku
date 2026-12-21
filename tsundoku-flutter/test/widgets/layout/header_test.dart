@@ -35,6 +35,8 @@ void main() {
     Size size = const Size(1440, 900),
     String title = 'Аниме',
     double textScale = 1,
+    VoidCallback? onBack,
+    VoidCallback? onForward,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -56,6 +58,8 @@ void main() {
               height: 64,
               child: Header(
                 title: title,
+                onBack: onBack,
+                onForward: onForward,
                 onSearch: () => searched += 1,
                 onExitClick: () => exited += 1,
               ),
@@ -84,6 +88,39 @@ void main() {
     expect(find.text('RU'), findsOneWidget);
     expect(find.byIcon(LucideIcons.power), findsOneWidget);
     expect(find.byIcon(LucideIcons.languages), findsOneWidget);
+  });
+
+  testWidgets('wide header exposes only available history actions', (
+    tester,
+  ) async {
+    final back = find.widgetWithIcon(IconButton, LucideIcons.arrowLeft);
+    final forward = find.widgetWithIcon(IconButton, LucideIcons.arrowRight);
+    var steps = 0;
+    await pumpHeader(tester);
+    expect(back, findsNothing);
+    expect(forward, findsNothing);
+
+    await pumpHeader(tester, onBack: () => steps--);
+    expect(tester.widget<IconButton>(back).tooltip, 'Назад — Alt+←');
+    expect(tester.widget<IconButton>(forward).tooltip, 'Вперёд — Alt+→');
+    expect(tester.widget<IconButton>(forward).onPressed, isNull);
+    await tester.tap(back);
+    expect(steps, -1);
+
+    await pumpHeader(tester, onForward: () => steps++);
+    expect(tester.widget<IconButton>(back).onPressed, isNull);
+    await tester.tap(forward);
+    expect(steps, 0);
+
+    await pumpHeader(
+      tester,
+      size: const Size(500, 900),
+      onBack: () => steps--,
+      onForward: () => steps++,
+    );
+    expect(back, findsNothing);
+    expect(forward, findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('тап по поиску → onSearch', (tester) async {

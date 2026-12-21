@@ -21,7 +21,7 @@ class RelatedPreviewModal extends ConsumerWidget {
   final bool adding;
   final MediaStatus status;
   final void Function(MediaStatus status) onStatusChange;
-  final void Function(MediaStatus status) onAdd;
+  final void Function(MediaStatus status)? onAdd;
   final VoidCallback onClose;
 
   const RelatedPreviewModal({
@@ -370,6 +370,7 @@ class RelatedPreviewModal extends ConsumerWidget {
                                   ),
                                 ],
                               ),
+                              if (onAdd != null)
                               Padding(
                                 padding: const EdgeInsets.only(top: 8), // pt-2
                                 child: Wrap(
@@ -425,7 +426,7 @@ class RelatedPreviewModal extends ConsumerWidget {
                                       addLabel:
                                           t.detail.previewModal.addToLibrary,
                                       th: th,
-                                      onTap: () => onAdd(status),
+                                      onTap: () => onAdd!(status),
                                     ),
                                   ],
                                 ),

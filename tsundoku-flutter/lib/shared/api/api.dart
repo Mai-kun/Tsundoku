@@ -1784,6 +1784,19 @@ class TsundokuApi {
     );
   }
 
+  Future<List<ExternalRecommendation>> loadRecommendations(
+    String id,
+    String source, {
+    required bool forceRefresh,
+  }) => requestJson<List<ExternalRecommendation>>(
+    '$mediaEndpoint/$id/recommendations',
+    method: 'POST',
+    query: {'source': source, 'forceRefresh': forceRefresh},
+    parse: (json) => (json as List<dynamic>)
+        .map((e) => ExternalRecommendation.fromJson(e as Map<String, dynamic>))
+        .toList(),
+  );
+
   /// Related / recommended titles for one source. `kind` is "related" or
   /// "recommendations"; the caller must name the source explicitly because
   /// these are only ever fetched on request.

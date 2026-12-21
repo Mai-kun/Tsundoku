@@ -136,7 +136,10 @@ class _GoalCardState extends ConsumerState<GoalCard> {
                     const SizedBox(height: 6),
                     Text(
                       mode.label(t),
-                      style: TextStyle(fontSize: 12, color: theme.textSecondary),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.textSecondary,
+                      ),
                     ),
                   ],
                   const SizedBox(height: 12), // gap-3

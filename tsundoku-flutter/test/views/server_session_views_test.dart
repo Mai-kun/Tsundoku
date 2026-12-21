@@ -132,14 +132,19 @@ class _FixtureApi extends TsundokuApi {
     Duration? sendTimeout,
     Duration? receiveTimeout,
     bool trackActivity = true,
-  }) => path != _mediaPath ? Future.error(ApiError(404)) : _read(path, (body) => <String, dynamic>{
-    'version': 1,
-    'hasMore': false,
-    'rows': [
-      for (final item in (body as List).cast<Map<String,dynamic>>())
-        {...item, 'cycleId': item['id'], 'isCurrent': true},
-    ],
-  } as T);
+  }) => path != _mediaPath
+      ? Future.error(ApiError(404))
+      : _read(
+          path,
+          (body) => <String, dynamic>{
+            'version': 1,
+            'hasMore': false,
+            'rows': [
+              for (final item in (body as List).cast<Map<String, dynamic>>())
+                {...item, 'cycleId': item['id'], 'isCurrent': true},
+            ],
+          } as T,
+        );
 
   @override
   Future<List<HistoryEvent>> getHistoryEvents({

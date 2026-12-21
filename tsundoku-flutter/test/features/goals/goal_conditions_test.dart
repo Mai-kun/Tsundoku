@@ -8,18 +8,29 @@ void main() {
     const original = '{"ReleaseYearTo":1999,"genres":["comedy"]}';
     final legacy = GoalConditions(original);
     expect(legacy.mode, GoalCountMode.current);
-    expect(legacy.encode('', '1999', countMode: GoalCountMode.current), original);
+    expect(
+      legacy.encode('', '1999', countMode: GoalCountMode.current),
+      original,
+    );
     final dated = GoalConditions(
       legacy.encode('', '1999', countMode: GoalCountMode.uniqueWorks),
     );
     expect(dated.mode, GoalCountMode.uniqueWorks);
     expect(dated.hasOtherConditions, isTrue);
-    expect(dated.encode('', '1999', countMode: GoalCountMode.current), original);
-    expect(jsonDecode(dated.encode('', '2000', countMode: GoalCountMode.allCompletions)!), {
-      'ReleaseYearTo': 2000,
-      'genres': ['comedy'],
-      'goalCountMode': 'allCompletions',
-    });
+    expect(
+      dated.encode('', '1999', countMode: GoalCountMode.current),
+      original,
+    );
+    expect(
+      jsonDecode(
+        dated.encode('', '2000', countMode: GoalCountMode.allCompletions)!,
+      ),
+      {
+        'ReleaseYearTo': 2000,
+        'genres': ['comedy'],
+        'goalCountMode': 'allCompletions',
+      },
+    );
     expect(GoalConditions('{"goalCountMode":"future"}').editable, isFalse);
   });
 

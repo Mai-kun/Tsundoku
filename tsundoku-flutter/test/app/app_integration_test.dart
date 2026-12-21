@@ -78,7 +78,9 @@ class _StubAdapter implements HttpClientAdapter {
       return ResponseBody.fromString(
         jsonEncode({'version': 1, 'hasMore': false, 'rows': <dynamic>[]}),
         200,
-        headers: {Headers.contentTypeHeader: ['application/json']},
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
       );
     }
     if (path == '/api/media/calendar') {

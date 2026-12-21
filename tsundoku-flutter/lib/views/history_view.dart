@@ -31,7 +31,8 @@ class _ChroniclePage {
   final bool hasMore;
   final int? version;
 
-  const _ChroniclePage(this.items, {
+  const _ChroniclePage(
+    this.items, {
     this.archived = const {},
     this.cycleIds = const {},
     this.hasMore = false,
@@ -158,7 +159,8 @@ class _HistoryViewState extends ConsumerState<HistoryView>
       }
       if (!isCurrentServerData || sequence != _itemsSequence) return;
       if (append) {
-        if (page.version != start.version || page.cycleIds.any(start.cycleIds.contains)) {
+        if (page.version != start.version ||
+            page.cycleIds.any(start.cycleIds.contains)) {
           // A correction or deletion can move every offset in a later page.
           return _loadAllItems(++_itemsSequence);
         }
@@ -433,7 +435,8 @@ class _HistoryViewState extends ConsumerState<HistoryView>
     if (_page.archived.contains((item.id, item.cycleOrdinal))) {
       return t.cycles.past(number: item.cycleOrdinal);
     }
-    if (item.cycleOrdinal > 1) return t.cycles.current(number: item.cycleOrdinal);
+    if (item.cycleOrdinal > 1)
+      return t.cycles.current(number: item.cycleOrdinal);
     return null;
   }
 
@@ -845,7 +848,10 @@ class _HistoryViewState extends ConsumerState<HistoryView>
             if (_page.archived.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: Text(t.chronicleCycles.editHint, style: TextStyle(color: tokens.textMuted)),
+                child: Text(
+                  t.chronicleCycles.editHint,
+                  style: TextStyle(color: tokens.textMuted),
+                ),
               ),
             if (_loadItemsError != null)
               TextButton.icon(
@@ -855,8 +861,12 @@ class _HistoryViewState extends ConsumerState<HistoryView>
               )
             else if (_page.hasMore)
               TextButton(
-                onPressed: _fetching ? null : () => _loadAllItems(++_itemsSequence, append: true),
-                child: Text(_fetching ? t.common.loading : t.chronicleCycles.more),
+                onPressed: _fetching
+                    ? null
+                    : () => _loadAllItems(++_itemsSequence, append: true),
+                child: Text(
+                  _fetching ? t.common.loading : t.chronicleCycles.more,
+                ),
               ),
 
             // Year anchors
@@ -895,7 +905,9 @@ class _HistoryViewState extends ConsumerState<HistoryView>
             ],
 
             // Empty state
-            if (!_page.hasMore && chronicle.years.isEmpty && chronicle.undatedCompleted.isEmpty)
+            if (!_page.hasMore &&
+                chronicle.years.isEmpty &&
+                chronicle.undatedCompleted.isEmpty)
               Container(
                 constraints: const BoxConstraints(minHeight: 288),
                 padding: const EdgeInsets.all(24),
@@ -1910,7 +1922,11 @@ class _CycleLabel extends StatelessWidget {
       color: tokens.bgCard.withAlpha(235),
       child: Padding(
         padding: const EdgeInsets.all(4),
-        child: Text(label, textAlign: TextAlign.center, style: TextStyle(color: tokens.textPrimary, fontSize: 11)),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: tokens.textPrimary, fontSize: 11),
+        ),
       ),
     ),
   );

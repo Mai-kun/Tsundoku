@@ -198,28 +198,32 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  testWidgets('pages two completions without duplicating work navigation', (tester) async {
+  testWidgets('pages two completions without duplicating work navigation', (
+    tester,
+  ) async {
     final calls = <int>[];
-    final api = _StubHistoryApi(onPage: (offset) async {
-      calls.add(offset);
-      return {
-        'version': 4,
-        'hasMore': offset == 0,
-        'rows': [
-          {
-            ..._makeItem(
-              id: 'one',
-              title: 'Book',
-              type: MediaType.book,
-              finishedAt: '2025-01-01',
-            ).toJson(),
-            'cycleId': 'c$offset',
-            'isCurrent': offset == 0,
-            'cycleOrdinal': 2 - offset,
-          },
-        ],
-      };
-    });
+    final api = _StubHistoryApi(
+      onPage: (offset) async {
+        calls.add(offset);
+        return {
+          'version': 4,
+          'hasMore': offset == 0,
+          'rows': [
+            {
+              ..._makeItem(
+                id: 'one',
+                title: 'Book',
+                type: MediaType.book,
+                finishedAt: '2025-01-01',
+              ).toJson(),
+              'cycleId': 'c$offset',
+              'isCurrent': offset == 0,
+              'cycleOrdinal': 2 - offset,
+            },
+          ],
+        };
+      },
+    );
     String? opened;
     await pumpHistoryView(tester, api: api, onOpenMedia: (id) => opened = id);
     await tester.pumpAndSettle();
@@ -235,27 +239,31 @@ void main() {
     expect(opened, 'one');
   });
 
-  testWidgets('an edited timeline refreshes before joining stale offsets', (tester) async {
+  testWidgets('an edited timeline refreshes before joining stale offsets', (
+    tester,
+  ) async {
     final calls = <int>[];
-    final api = _StubHistoryApi(onPage: (offset) async {
-      calls.add(offset);
-      return {
-        'version': calls.length == 1 ? 1 : 2,
-        'hasMore': calls.length == 1,
-        'rows': [
-          {
-            ..._makeItem(
-              id: 'one',
-              title: 'Version ${calls.length}',
-              type: MediaType.book,
-              finishedAt: '2025-01-01',
-            ).toJson(),
-            'cycleId': 'c$offset',
-            'isCurrent': offset == 0,
-          },
-        ],
-      };
-    });
+    final api = _StubHistoryApi(
+      onPage: (offset) async {
+        calls.add(offset);
+        return {
+          'version': calls.length == 1 ? 1 : 2,
+          'hasMore': calls.length == 1,
+          'rows': [
+            {
+              ..._makeItem(
+                id: 'one',
+                title: 'Version ${calls.length}',
+                type: MediaType.book,
+                finishedAt: '2025-01-01',
+              ).toJson(),
+              'cycleId': 'c$offset',
+              'isCurrent': offset == 0,
+            },
+          ],
+        };
+      },
+    );
     await pumpHistoryView(tester, api: api);
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Загрузить ещё'));
@@ -485,7 +493,9 @@ void main() {
 
     // ConfirmModal
     expect(
-      find.text('Удалить события и даты текущих прохождений? Даты прошлых прохождений сохранятся.'),
+      find.text(
+        'Удалить события и даты текущих прохождений? Даты прошлых прохождений сохранятся.',
+      ),
       findsOneWidget,
     );
     await tester.tap(find.text('Удалить'));

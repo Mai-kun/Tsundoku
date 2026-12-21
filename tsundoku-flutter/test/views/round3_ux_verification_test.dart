@@ -221,14 +221,16 @@ class _CountingStubAdapter implements HttpClientAdapter {
           },
       ];
       if (path.endsWith('/cycle-chronicle')) {
-        return ok(jsonEncode({
-          'version': 1,
-          'hasMore': false,
-          'rows': [
-            for (final item in list)
-              {...item, 'cycleId': item['id'], 'isCurrent': true},
-          ],
-        }));
+        return ok(
+          jsonEncode({
+            'version': 1,
+            'hasMore': false,
+            'rows': [
+              for (final item in list)
+                {...item, 'cycleId': item['id'], 'isCurrent': true},
+            ],
+          }),
+        );
       }
       return ok(jsonEncode(list), {
         'x-total-count': ['$count'],

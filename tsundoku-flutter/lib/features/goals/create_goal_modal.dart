@@ -107,7 +107,10 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
     final conditions = _conditions;
     final mode = GoalConditions(payload.smartQueryJson).mode;
     var previewing = mode != GoalCountMode.current || mode != conditions.mode;
-    bool current() => isCurrentServerData && widget.isOpen && identical(conditions, _conditions);
+    bool current() =>
+        isCurrentServerData &&
+        widget.isOpen &&
+        identical(conditions, _conditions);
     setState(() {
       _busy = true;
       _error = '';
@@ -142,9 +145,18 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
               key: 'preview-annual-goal',
               title: mode.label(t),
               description: existing == null
-                  ? t.goalCycles.credit(year: payload.year, count: preview.currentCount)
-                  : t.goalCycles.compare(previous: existing.currentCount, count: preview.currentCount, year: payload.year),
-              confirmLabel: existing == null ? t.goals.modal.create : t.common.save,
+                  ? t.goalCycles.credit(
+                      year: payload.year,
+                      count: preview.currentCount,
+                    )
+                  : t.goalCycles.compare(
+                      previous: existing.currentCount,
+                      count: preview.currentCount,
+                      year: payload.year,
+                    ),
+              confirmLabel: existing == null
+                  ? t.goals.modal.create
+                  : t.common.save,
               allowRemember: false,
             ),
           );
@@ -168,8 +180,8 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
       setState(() {
         _error = previewing
             ? error is ApiError && const {404, 405, 501}.contains(error.status)
-                ? t.goalCycles.unsupported
-                : t.goalCycles.previewFailed
+                  ? t.goalCycles.unsupported
+                  : t.goalCycles.previewFailed
             : id == null
             ? t.goals.modal.createFailed
             : switch (error) {
@@ -553,11 +565,15 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
                               height: 36,
                               options: [
                                 for (final option in GoalCountMode.values)
-                                  PopoverOption(value: option, label: option.label(t)),
+                                  PopoverOption(
+                                    value: option,
+                                    label: option.label(t),
+                                  ),
                               ],
                               value: _mode,
                               disabled: _busy,
-                              onChange: (value) => setState(() => _mode = value),
+                              onChange: (value) =>
+                                  setState(() => _mode = value),
                             ),
                           ),
                         ],

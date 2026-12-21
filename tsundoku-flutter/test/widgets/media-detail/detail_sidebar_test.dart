@@ -610,6 +610,36 @@ void main() {
   );
 
   testWidgets(
+    'phone favorite has its own touch target and leaves selection open',
+    (tester) async {
+      await pumpSidebar(
+        tester,
+        media: media({'type': 'book'}),
+        phoneWidth: 390,
+      );
+      final field = find.byType(TextField);
+      await tester.ensureVisible(field);
+      await tester.pumpAndSettle();
+      await tester.enterText(field, 'Аудио');
+      await tester.pumpAndSettle();
+      final action = find.widgetWithIcon(IconButton, LucideIcons.star);
+      final size = tester.getSize(action);
+      expect(size.width, greaterThanOrEqualTo(48));
+      expect(size.height, greaterThanOrEqualTo(48));
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      expect(recorder['watchedOnSaved'], isNot(true));
+      expect(find.text('Аудиокнига'), findsOneWidget);
+      expect(find.byTooltip('Убрать из избранного'), findsOneWidget);
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Добавить в избранное'), findsOneWidget);
+      expect(recorder['watchedOnSaved'], isNot(true));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  testWidgets(
     'rating remains stationary on hover and uses the shared action control',
     (tester) async {
       await pumpSidebar(tester, media: media({'score': 9}), scoreValue: 9);

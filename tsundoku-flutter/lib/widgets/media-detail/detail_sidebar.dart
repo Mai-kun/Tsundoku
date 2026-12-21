@@ -1887,6 +1887,14 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
                 : 'detail.voiceStudioLabel']
             as String;
     final watchedOnInput = state.widget.watchedOnInput;
+    final scope = state._comboScope;
+    if (_isOpen && scope != null) {
+      // The menu stays open when starring an option. Refresh its order and
+      // accessible action label without subscribing the rest of the sidebar.
+      ref.watch(
+        uiSettingsProvider.select((s) => s.voiceOptionMemory.byScope(scope)),
+      );
+    }
 
     return OverlayPortal(
       controller: _portalController,
@@ -1947,8 +1955,7 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
                               },
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 6,
+                                  horizontal: Workspace.related,
                                 ),
                                 child: _ComboOptionRow(
                                   state: state,
@@ -2289,39 +2296,35 @@ class _ComboOptionRow extends StatelessWidget {
     final th = TsundokuTheme.of(context);
     final t = state.readT();
     final isFavorite = state._comboIsFavorite(option.value);
-    final isSelected = option.value == state.widget.watchedOnInput;
+    final isSelected = selected;
 
     return Row(
       children: [
         Expanded(
           child: Text(
             option.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis, // truncate
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 12, // optionClass text-xs
               color: isSelected ? th.accentSoft : th.textMuted,
             ),
           ),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: Workspace.related),
         // Toggling a favorite does not select the option or close the menu.
-        GestureDetector(
-          onTap: () => state._toggleComboFavorite(option.value),
-          child: Semantics(
-            button: true,
-            label:
-                t[isFavorite ? 'detail.unmarkFavorite' : 'detail.markFavorite']
-                    as String,
-            child: Container(
-              width: 20, // size-5
-              height: 20,
-              alignment: Alignment.center,
-              child: Icon(
-                LucideIcons.star,
-                size: Workspace.iconSmall,
-                color: isFavorite ? th.warning : th.textMuted,
-              ),
+        SizedBox.square(
+          dimension: th.target(context),
+          child: IconButton(
+            tooltip: isFavorite
+                ? t.detail.unmarkFavorite
+                : t.detail.markFavorite,
+            onPressed: () => state._toggleComboFavorite(option.value),
+            isSelected: isFavorite,
+            icon: Icon(
+              LucideIcons.star,
+              size: Workspace.iconSmall,
+              color: isFavorite ? th.warning : th.textMuted,
             ),
           ),
         ),

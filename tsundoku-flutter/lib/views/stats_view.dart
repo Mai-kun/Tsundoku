@@ -11,6 +11,7 @@ import 'package:tsundoku_flutter/shared/utils/swr_cache.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 import 'package:tsundoku_flutter/widgets/stats/activity_heatmap.dart';
 import 'package:tsundoku_flutter/widgets/stats/backlog_health.dart';
+import 'package:tsundoku_flutter/widgets/stats/cycle_stats_panel.dart';
 import 'package:tsundoku_flutter/widgets/stats/monthly_activity_chart.dart';
 import 'package:tsundoku_flutter/widgets/stats/rating_psychology.dart';
 import 'package:tsundoku_flutter/widgets/stats/stats_hero_banner.dart';
@@ -437,6 +438,8 @@ class _StatsViewState extends ConsumerState<StatsView>
         ),
         const SizedBox(height: 24),
         TrackerBadges(stats: _stats!),
+        const SizedBox(height: 24),
+        CycleStatsPanel(refreshKey: widget.refreshKey),
       ],
     );
   }

@@ -1,0 +1,20 @@
+{
+  "title": "Completions and repeats",
+  "all": "All time",
+  "year": "By year",
+  "previous": "Previous year",
+  "next": "Next year",
+  "whole": "Whole year",
+  "works": "Distinct works completed",
+  "cycles": "Completed cycles",
+  "repeated": "Repeat completions",
+  "dropped": "Abandoned cycles",
+  "unknown": "Completions without dates (all time)",
+  "help": "Each work counts once per period. A repeat is a completion after an earlier finish, even in a different year. Undated finishes only count in All time.",
+  "activity": "Activity across all cycles",
+  "units": "Lifetime totals include unfinished and abandoned cycles. Only recorded counters are shown. Viewing time uses known runtimes. Steam hours count once per game.",
+  "minutes": "Estimated viewing minutes",
+  "volumes": "Volumes read",
+  "manual": "Manual playtime (hours)",
+  "steam": "Steam lifetime hours"
+}

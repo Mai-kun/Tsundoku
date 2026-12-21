@@ -49,6 +49,7 @@ Future<ProviderContainer> _open(
   MediaType type = MediaType.book,
   VoidCallback? onChanged,
   bool narrow = false,
+  bool pending = false,
 }) async {
   tester.view.physicalSize = narrow
       ? const Size(344, 580)
@@ -78,8 +79,10 @@ Future<ProviderContainer> _open(
       ),
     ),
   );
-  await tester.pump();
-  await tester.pump();
+  // Dio dispatches interceptors through zero-duration timers. Advancing
+  // fake time runs them even when the caller holds the adapter response.
+  await tester.pump(Duration.zero);
+  if (!pending) await tester.pumpAndSettle();
   return container;
 }
 
@@ -87,11 +90,46 @@ Future<void> _press(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
   await tester.tap(finder);
+  await tester.pump(Duration.zero);
   await tester.pumpAndSettle();
 }
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('a large mutation reply does not duplicate the next page', (
+    tester,
+  ) async {
+    final past = [
+      for (var i = 20; i > 0; i--)
+        {..._first, 'id': 'cycle-$i', 'ordinal': i},
+    ];
+    final adapter = StubAdapter((options) {
+      if (options.method == 'GET' && options.queryParameters['offset'] == 0) {
+        return jsonBody({..._firstPage, 'current': past.first});
+      }
+      return jsonBody({
+        ..._repeating,
+        'current': {..._second, 'ordinal': 21},
+        'history': options.method == 'POST' ? past : past.sublist(10),
+        'total': 20,
+        'completedCount': 20,
+      });
+    });
+    final container = await _open(tester, adapter);
+    final c = container.read(tProvider).cycles;
+    await _press(tester, find.widgetWithText(FilledButton, c.read));
+    await _press(tester, find.widgetWithText(FilledButton, c.read));
+    expect(find.text(c.correct(number: 11)), findsOneWidget);
+    expect(find.text(c.correct(number: 10)), findsNothing);
+    await _press(tester, find.text(c.older));
+    expect(adapter.seen.last.queryParameters, {'limit': 10, 'offset': 10});
+    expect(find.text(c.correct(number: 11)), findsNothing);
+    expect(find.text(c.correct(number: 10)), findsOneWidget);
+    expect(find.text(c.correct(number: 1)), findsOneWidget);
+    expect(find.text(c.older), findsNothing);
+    await tester.pump(const Duration(seconds: 16));
+  });
 
   testWidgets('reread on a small screen confirms start and exact removal', (
     tester,
@@ -200,7 +238,7 @@ void main() {
     (tester) async {
       final result = Completer<ResponseBody>();
       final adapter = StubAdapter((_) => result.future);
-      final container = await _open(tester, adapter);
+      final container = await _open(tester, adapter, pending: true);
       final c = container.read(tProvider).cycles;
       container.read(serverSessionProvider.notifier).activate((
         profileId: 'other',

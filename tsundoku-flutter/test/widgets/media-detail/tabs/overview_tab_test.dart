@@ -129,33 +129,32 @@ void main() {
     },
   );
 
-  testWidgets(
-    'книга: прогресс-страницы + Об издании + заметки',
-    (tester) async {
-      await pumpTab(
-        tester,
-        media: media('book', {'totalPages': 320, 'author': 'Миядзаки'}),
-        support: const ProgressInfo(
-          current: 40,
-          total: 320,
-          editable: true,
-          label: 'Страницы',
-        ),
-        progressValue: 40,
-        progressPercent: 12.5,
-      );
+  testWidgets('книга: прогресс-страницы + Об издании + заметки', (
+    tester,
+  ) async {
+    await pumpTab(
+      tester,
+      media: media('book', {'totalPages': 320, 'author': 'Миядзаки'}),
+      support: const ProgressInfo(
+        current: 40,
+        total: 320,
+        editable: true,
+        label: 'Страницы',
+      ),
+      progressValue: 40,
+      progressPercent: 12.5,
+    );
 
-      expect(
-        tester.getTopLeft(find.text('Страницы')).dy,
-        lessThan(tester.getTopLeft(find.byType(NotesSection)).dy),
-      );
-      expect(find.text('Страницы'), findsOneWidget);
-      expect(find.text('Об издании'), findsOneWidget);
-      expect(find.text('Ваши заметки и мысли'), findsOneWidget);
-      expect(find.text('Автор'), findsOneWidget);
-      expect(find.text('Миядзаки'), findsOneWidget);
-    },
-  );
+    expect(
+      tester.getTopLeft(find.text('Страницы')).dy,
+      lessThan(tester.getTopLeft(find.byType(NotesSection)).dy),
+    );
+    expect(find.text('Страницы'), findsOneWidget);
+    expect(find.text('Об издании'), findsOneWidget);
+    expect(find.text('Ваши заметки и мысли'), findsOneWidget);
+    expect(find.text('Автор'), findsOneWidget);
+    expect(find.text('Миядзаки'), findsOneWidget);
+  });
 
   testWidgets('movie без support: плашка статуса вместо прогресса', (
     tester,

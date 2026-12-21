@@ -138,9 +138,8 @@ class QuickFactsSection extends ConsumerWidget {
           for (final fact in facts)
             Text(
               fact,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: th.textMuted,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: th.textMuted),
             ),
         ],
       ),

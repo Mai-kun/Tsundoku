@@ -129,7 +129,11 @@ class _SortPriorityPopoverState extends ConsumerState<SortPriorityPopover>
               ),
               label: Tooltip(
                 message: t.sort.priorityTitle,
-                child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis),
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
           ),

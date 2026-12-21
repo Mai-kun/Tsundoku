@@ -466,23 +466,22 @@ class _AddSourceForm extends StatelessWidget {
       spacing: Workspace.tight,
       children: [
         Text(t.detail.linkedSourcesSourceLabel, style: label),
-                TsundokuSelect<_SourceOption>(
-                  id: 'linked-source-select',
-                  options: [
-                    for (final option in options)
-                      PopoverOption(value: option, label: option.label),
-                  ],
-                  value:
-                      options.where((o) => o.value == addSource).firstOrNull ??
-                      (options.isNotEmpty
-                          ? options.first
-                          : const _SourceOption(value: '', label: '—')),
-                  onChange: (option) => onSourceChanged(option.value),
-                  disabled:
-                      options.isEmpty, // availableOptions == [] → disabled
-                  placeholder: options.isEmpty ? '—' : '',
-                  label: t.detail.linkedSourcesSourceLabel,
-                ),
+        TsundokuSelect<_SourceOption>(
+          id: 'linked-source-select',
+          options: [
+            for (final option in options)
+              PopoverOption(value: option, label: option.label),
+          ],
+          value:
+              options.where((o) => o.value == addSource).firstOrNull ??
+              (options.isNotEmpty
+                  ? options.first
+                  : const _SourceOption(value: '', label: '—')),
+          onChange: (option) => onSourceChanged(option.value),
+          disabled: options.isEmpty, // availableOptions == [] → disabled
+          placeholder: options.isEmpty ? '—' : '',
+          label: t.detail.linkedSourcesSourceLabel,
+        ),
       ],
     );
     final identifier = Column(
@@ -503,21 +502,28 @@ class _AddSourceForm extends StatelessWidget {
     );
     return Padding(
       padding: const EdgeInsets.only(top: Workspace.field),
-      child: LayoutBuilder(builder: (context, bounds) {
-        // In the metadata column the translated labels need their own lines.
-        if (bounds.maxWidth < 36 * MediaQuery.textScalerOf(context).scale(14)) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: Workspace.field,
-            children: [source, identifier, submit],
+      child: LayoutBuilder(
+        builder: (context, bounds) {
+          // In the metadata column the translated labels need their own lines.
+          if (bounds.maxWidth <
+              36 * MediaQuery.textScalerOf(context).scale(14)) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: Workspace.field,
+              children: [source, identifier, submit],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            spacing: Workspace.related,
+            children: [
+              Expanded(child: source),
+              Expanded(flex: 2, child: identifier),
+              submit,
+            ],
           );
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          spacing: Workspace.related,
-          children: [Expanded(child: source), Expanded(flex: 2, child: identifier),submit],
-        );
-      }),
+        },
+      ),
     );
   }
 }
@@ -559,7 +565,7 @@ class _LinkedSourceRow extends StatelessWidget {
         : buildSourceUrl(item.source, item.externalId, mediaType: mediaType);
 
     final fieldCount = item.providedFields?.length ?? 0;
-    final fieldsLabel=t.detail.linkedSourcesFieldsCount(count:fieldCount);
+    final fieldsLabel = t.detail.linkedSourcesFieldsCount(count: fieldCount);
     final label = Text(
       item.source,
       style: Theme.of(context).textTheme.titleSmall,
@@ -572,25 +578,33 @@ class _LinkedSourceRow extends StatelessWidget {
             expanded: expanded,
             child: Tooltip(
               message: fieldsLabel,
-              excludeFromSemantics:true,
+              excludeFromSemantics: true,
               child: TextButton.icon(
                 onPressed: onToggleFields,
                 icon: AnimatedRotation(
                   duration: th.motion(Workspace.settle),
                   curve: Workspace.curve,
                   turns: expanded ? 0.5 : 0,
-                  child: const Icon(LucideIcons.chevronDown, size: Workspace.iconSmall),
+                  child: const Icon(
+                    LucideIcons.chevronDown,
+                    size: Workspace.iconSmall,
+                  ),
                 ),
-                label: Text('$fieldCount',semanticsLabel:fieldsLabel),
+                label: Text('$fieldCount', semanticsLabel: fieldsLabel),
               ),
             ),
           )
         else
           Flexible(
             child: siteUrl != null
-              ? _SourceLink(text:caption,url:siteUrl,th:th)
-              : Text(caption,maxLines:1,overflow:TextOverflow.ellipsis,
-                style:Theme.of(context).textTheme.bodySmall?.copyWith(color:th.textMuted)),
+                ? _SourceLink(text: caption, url: siteUrl, th: th)
+                : Text(
+                    caption,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: th.textMuted),
+                  ),
           ),
       ],
     );
@@ -601,55 +615,78 @@ class _LinkedSourceRow extends StatelessWidget {
       children: [
         if (siteUrl != null)
           LinkContextArea(
-            url:siteUrl,
+            url: siteUrl,
             child: DetailRecordIconButton(
-              icon:LucideIcons.externalLink,
-              tooltip:t.detail.linkedSourcesOpen,
-              onPressed:()=>platformService.openExternalUrl(siteUrl),
+              icon: LucideIcons.externalLink,
+              tooltip: t.detail.linkedSourcesOpen,
+              onPressed: () => platformService.openExternalUrl(siteUrl),
             ),
           ),
-        if(item.isPrimary)
+        if (item.isPrimary)
           Tooltip(
-            message:t.detail.linkedSourcesPrimarySource,
-            child:SizedBox.square(
-              dimension:th.target(context),
-              child:Icon(LucideIcons.crown,size:Workspace.iconSmall,color:th.warning),
+            message: t.detail.linkedSourcesPrimarySource,
+            child: SizedBox.square(
+              dimension: th.target(context),
+              child: Icon(
+                LucideIcons.crown,
+                size: Workspace.iconSmall,
+                color: th.warning,
+              ),
             ),
           )
         else
           DetailRecordIconButton(
-            tooltip:t.detail.linkedSourcesMakePrimary,
-            icon:LucideIcons.crown,
-            onPressed:busy.isEmpty?onMakePrimary:null,
+            tooltip: t.detail.linkedSourcesMakePrimary,
+            icon: LucideIcons.crown,
+            onPressed: busy.isEmpty ? onMakePrimary : null,
           ),
         DetailRecordIconButton(
-          tooltip:t.detail.linkedSourcesRelink,
-          icon:LucideIcons.pencil,
-          onPressed:onRelink,
+          tooltip: t.detail.linkedSourcesRelink,
+          icon: LucideIcons.pencil,
+          onPressed: onRelink,
         ),
-        if(!item.isPrimary)
+        if (!item.isPrimary)
           SizedBox.square(
-            dimension:th.target(context),
-            child:IconButton(
-              tooltip:t.detail.linkedSourcesRemove,
-              icon:Icon(LucideIcons.trash2,size:Workspace.iconSmall,color:busy.isEmpty?th.dangerText:null),
-              onPressed:busy.isEmpty?onRemove:null,
+            dimension: th.target(context),
+            child: IconButton(
+              tooltip: t.detail.linkedSourcesRemove,
+              icon: Icon(
+                LucideIcons.trash2,
+                size: Workspace.iconSmall,
+                color: busy.isEmpty ? th.dangerText : null,
+              ),
+              onPressed: busy.isEmpty ? onRemove : null,
             ),
           ),
       ],
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical:Workspace.tight),
+      padding: const EdgeInsets.symmetric(vertical: Workspace.tight),
       child: Column(
-        crossAxisAlignment:CrossAxisAlignment.stretch,
-        children:[
-          LayoutBuilder(builder:(context,bounds){
-            final actionWidth = 4*th.target(context) + 3*Workspace.related;
-            if(bounds.maxWidth < actionWidth + 18*MediaQuery.textScalerOf(context).scale(14)){
-              return Column(crossAxisAlignment:CrossAxisAlignment.start,spacing:Workspace.tight,children:[summary,actions]);
-            }
-            return Row(spacing:Workspace.related,children:[Expanded(child:summary),actions]);
-          }),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(
+            builder: (context, bounds) {
+              final actionWidth =
+                  4 * th.target(context) + 3 * Workspace.related;
+              if (bounds.maxWidth <
+                  actionWidth +
+                      18 * MediaQuery.textScalerOf(context).scale(14)) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: Workspace.tight,
+                  children: [summary, actions],
+                );
+              }
+              return Row(
+                spacing: Workspace.related,
+                children: [
+                  Expanded(child: summary),
+                  actions,
+                ],
+              );
+            },
+          ),
           if (hasFields)
             AnimatedSize(
               duration: TsundokuTheme.of(context).motion(Workspace.settle),
@@ -762,11 +799,7 @@ class _SourceLink extends StatelessWidget {
   final String url;
   final TsundokuTheme th;
 
-  const _SourceLink({
-    required this.text,
-    required this.url,
-    required this.th,
-  });
+  const _SourceLink({required this.text, required this.url, required this.th});
 
   @override
   Widget build(BuildContext context) {

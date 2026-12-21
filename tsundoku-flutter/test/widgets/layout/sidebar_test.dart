@@ -276,11 +276,7 @@ void main() {
     'phone rail fits full targets and exposes displaced categories in Tools',
     (tester) async {
       for (final width in [320.0, 390.0]) {
-        await pumpSidebar(
-          tester,
-          activeView: 'comics',
-          size: Size(width, 800),
-        );
+        await pumpSidebar(tester, activeView: 'comics', size: Size(width, 800));
         final rail = [
           'home',
           'tvshow',

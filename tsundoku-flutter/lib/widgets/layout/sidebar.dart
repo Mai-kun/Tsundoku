@@ -88,7 +88,12 @@ class _SidebarState extends ConsumerState<Sidebar> {
 
     final destinations = <_Destination>[];
     void nav(AppView view, String label, IconData icon, {bool enabled = true}) {
-      destinations.add((view: view, label: label, icon: icon, enabled: enabled));
+      destinations.add((
+        view: view,
+        label: label,
+        icon: icon,
+        enabled: enabled,
+      ));
     }
 
     Widget destination(_Destination item, {bool showLabel = true}) => _NavItem(
@@ -137,18 +142,18 @@ class _SidebarState extends ConsumerState<Sidebar> {
     ];
     final type = Theme.of(context).textTheme;
     Widget groupLabel(String label) => Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: Workspace.field,
-            vertical: Workspace.tight,
-          ),
-          child: Semantics(
-            header: true,
-            child: Text(
-              label,
-              style: type.labelMedium?.copyWith(color: th.roles.sideMuted),
-            ),
-          ),
-        );
+      padding: const EdgeInsets.symmetric(
+        horizontal: Workspace.field,
+        vertical: Workspace.tight,
+      ),
+      child: Semantics(
+        header: true,
+        child: Text(
+          label,
+          style: type.labelMedium?.copyWith(color: th.roles.sideMuted),
+        ),
+      ),
+    );
     final toolGroup = Column(
       spacing: Workspace.tight,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -224,88 +229,96 @@ class _SidebarState extends ConsumerState<Sidebar> {
 
     // Fit whole touch targets. Keep Home and Tools pinned and reserve the last
     // category slot for the current route when it would otherwise be offscreen.
-    return LayoutBuilder(builder: (context, constraints) {
-      final capacity = ((constraints.maxWidth + Workspace.related) ~/
-          (Workspace.touch + Workspace.related)) - 1;
-      final slots = capacity.clamp(1, destinations.length).toInt();
-      final visible = destinations.take(slots).toList();
-      final active = destinations.indexWhere((item) => item.view == widget.activeView);
-      if (active >= slots && slots > 1) visible.last = destinations[active];
-      final overflow = [
-        for (final item in destinations.skip(slots - 1))
-          if (item != visible.last) item,
-      ];
-      return OverlayPortal(
-        controller: _toolsPortal,
-        overlayChildBuilder: (overlayContext) {
-          if (!_toolsOpen) return const SizedBox.shrink();
-          final railBox =
-              _railKey.currentContext?.findRenderObject() as RenderBox?;
-          if (railBox == null || !railBox.hasSize) return const SizedBox.shrink();
-          final railTop = railBox.localToGlobal(Offset.zero).dy;
-          final screen = MediaQuery.of(overlayContext);
-          return Positioned(
-            left: Workspace.related + screen.padding.left,
-            right: Workspace.related + screen.padding.right,
-            bottom: screen.size.height - railTop + Workspace.related,
-            child: Material(
-              color: th.roles.side,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(Workspace.panelRadius),
-                side: BorderSide(color: th.borderSubtle),
-              ),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: (railTop - screen.padding.top - Workspace.inset)
-                      .clamp(0.0, screen.size.height)
-                      .toDouble(),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final capacity =
+            ((constraints.maxWidth + Workspace.related) ~/
+                (Workspace.touch + Workspace.related)) -
+            1;
+        final slots = capacity.clamp(1, destinations.length).toInt();
+        final visible = destinations.take(slots).toList();
+        final active = destinations.indexWhere(
+          (item) => item.view == widget.activeView,
+        );
+        if (active >= slots && slots > 1) visible.last = destinations[active];
+        final overflow = [
+          for (final item in destinations.skip(slots - 1))
+            if (item != visible.last) item,
+        ];
+        return OverlayPortal(
+          controller: _toolsPortal,
+          overlayChildBuilder: (overlayContext) {
+            if (!_toolsOpen) return const SizedBox.shrink();
+            final railBox =
+                _railKey.currentContext?.findRenderObject() as RenderBox?;
+            if (railBox == null || !railBox.hasSize)
+              return const SizedBox.shrink();
+            final railTop = railBox.localToGlobal(Offset.zero).dy;
+            final screen = MediaQuery.of(overlayContext);
+            return Positioned(
+              left: Workspace.related + screen.padding.left,
+              right: Workspace.related + screen.padding.right,
+              bottom: screen.size.height - railTop + Workspace.related,
+              child: Material(
+                color: th.roles.side,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(Workspace.panelRadius),
+                  side: BorderSide(color: th.borderSubtle),
                 ),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(Workspace.related),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (overflow.isNotEmpty) ...[
-                        groupLabel(t.home.categories),
-                        for (final item in overflow) destination(item),
-                        const SizedBox(height: Workspace.field),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: (railTop - screen.padding.top - Workspace.inset)
+                        .clamp(0.0, screen.size.height)
+                        .toDouble(),
+                  ),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(Workspace.related),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (overflow.isNotEmpty) ...[
+                          groupLabel(t.home.categories),
+                          for (final item in overflow) destination(item),
+                          const SizedBox(height: Workspace.field),
+                        ],
+                        toolGroup,
                       ],
-                      toolGroup,
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          );
-        },
-        child: Row(
-          key: _railKey,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            for (final item in visible) destination(item, showLabel: false),
-            _NavItem(
-              key: const ValueKey("tools-menu"),
-              label: overflow.isEmpty
-                  ? n.toolsLabel
-                  : '${t.home.categories}, ${n.toolsLabel}',
-              icon: LucideIcons.menu,
-              showLabel: false,
-              active:
-                  _toolsOpen || tools.any((item) => item.$1 == widget.activeView),
-              onTap: () {
-                if (_toolsOpen) {
-                  _hideTools();
-                  return;
-                }
-                PopoverCoordinator.instance.registerOpen(context, _hideTools);
-                setState(() => _toolsOpen = true);
-                _toolsPortal.show();
-              },
-            ),
-          ],
-        ),
-      );
-    });
+            );
+          },
+          child: Row(
+            key: _railKey,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final item in visible) destination(item, showLabel: false),
+              _NavItem(
+                key: const ValueKey("tools-menu"),
+                label: overflow.isEmpty
+                    ? n.toolsLabel
+                    : '${t.home.categories}, ${n.toolsLabel}',
+                icon: LucideIcons.menu,
+                showLabel: false,
+                active:
+                    _toolsOpen ||
+                    tools.any((item) => item.$1 == widget.activeView),
+                onTap: () {
+                  if (_toolsOpen) {
+                    _hideTools();
+                    return;
+                  }
+                  PopoverCoordinator.instance.registerOpen(context, _hideTools);
+                  setState(() => _toolsOpen = true);
+                  _toolsPortal.show();
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 }
 

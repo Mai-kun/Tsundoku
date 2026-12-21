@@ -36,7 +36,8 @@ void main() {
         child: MaterialApp(
           theme: buildTsundokuTheme(),
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
             child: child!,
           ),
           home: Material(
@@ -72,27 +73,39 @@ void main() {
     episodes: 25,
   );
 
-  testWidgets('narrow preview keeps its close and status actions reachable', (tester) async {
+  testWidgets('narrow preview keeps its close and status actions reachable', (
+    tester,
+  ) async {
     MediaStatus? added;
-    await pumpModal(tester, item:entry(), width:320, scale:2, onAdd:(value)=>added=value);
+    await pumpModal(
+      tester,
+      item: entry(),
+      width: 320,
+      scale: 2,
+      onAdd: (value) => added = value,
+    );
     await tester.pumpAndSettle();
-    final close = find.widgetWithIcon(IconButton,LucideIcons.x);
+    final close = find.widgetWithIcon(IconButton, LucideIcons.x);
     expect(tester.getSize(close).shortestSide, greaterThanOrEqualTo(48));
     final add = find.textContaining('Добавить в библиотеку');
     await tester.ensureVisible(add);
     await tester.pumpAndSettle();
     await tester.tap(add);
     await tester.pump();
-    expect(added,MediaStatus.planned);
-    expect(close.hitTestable(),findsOneWidget);
-    expect(tester.takeException(),isNull);
+    expect(added, MediaStatus.planned);
+    expect(close.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
-  testWidgets('pending addition keeps the dialog action disabled',(tester) async{
-    await pumpModal(tester,item:entry(),adding:true);
-    final add=tester.widget<FilledButton>(find.byWidgetPredicate((w)=>w is FilledButton));
-    expect(add.onPressed,isNull);
-    expect(find.byType(CircularProgressIndicator),findsOneWidget);
+  testWidgets('pending addition keeps the dialog action disabled', (
+    tester,
+  ) async {
+    await pumpModal(tester, item: entry(), adding: true);
+    final add = tester.widget<FilledButton>(
+      find.byWidgetPredicate((w) => w is FilledButton),
+    );
+    expect(add.onPressed, isNull);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 
   testWidgets('null-item → ничего не рендерится', (tester) async {

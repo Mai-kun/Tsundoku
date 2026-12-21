@@ -42,7 +42,8 @@ void main() {
         child: MaterialApp(
           theme: buildTsundokuTheme(),
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
             child: child!,
           ),
           home: Material(
@@ -61,18 +62,31 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('season stepper supports touch and keyboard at 320 dp', (tester) async {
+  testWidgets('season stepper supports touch and keyboard at 320 dp', (
+    tester,
+  ) async {
     int? written;
-    await pumpRow(tester, tvSeason:season({}), width:320, scale:2, onProgress:(id, value) async {written = value;});
-    for(final icon in [LucideIcons.minus, LucideIcons.plus]) {
-      expect(tester.getSize(find.widgetWithIcon(IconButton,icon)).shortestSide, greaterThanOrEqualTo(48));
+    await pumpRow(
+      tester,
+      tvSeason: season({}),
+      width: 320,
+      scale: 2,
+      onProgress: (id, value) async {
+        written = value;
+      },
+    );
+    for (final icon in [LucideIcons.minus, LucideIcons.plus]) {
+      expect(
+        tester.getSize(find.widgetWithIcon(IconButton, icon)).shortestSide,
+        greaterThanOrEqualTo(48),
+      );
     }
     Focus.of(tester.element(find.byIcon(LucideIcons.plus))).requestFocus();
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pump(const Duration(seconds:4));
-    expect(written,4);
-    expect(tester.takeException(),isNull);
+    await tester.pump(const Duration(seconds: 4));
+    expect(written, 4);
+    expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('рендер: номер сезона, title, счётчик 3 / 10, бар', (

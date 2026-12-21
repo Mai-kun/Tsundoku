@@ -77,7 +77,8 @@ void main() {
         child: MaterialApp(
           theme: buildTsundokuTheme(),
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
             child: child!,
           ),
           home: Material(
@@ -102,13 +103,30 @@ void main() {
     return container;
   }
 
-  testWidgets('source actions wrap and remain reachable at 320 dp', (tester) async {
-    await pumpSources(tester, width: 320, scale: 2, handlers: {
-      '/linked-sources': (_) => jsonBody([
-        {'source':'anilist', 'externalId':'42', 'providedFields':['title', 'cover']},
-      ]),
-    });
-    for(final icon in [LucideIcons.plus, LucideIcons.externalLink, LucideIcons.crown, LucideIcons.pencil, LucideIcons.trash2]) {
+  testWidgets('source actions wrap and remain reachable at 320 dp', (
+    tester,
+  ) async {
+    await pumpSources(
+      tester,
+      width: 320,
+      scale: 2,
+      handlers: {
+        '/linked-sources': (_) => jsonBody([
+          {
+            'source': 'anilist',
+            'externalId': '42',
+            'providedFields': ['title', 'cover'],
+          },
+        ]),
+      },
+    );
+    for (final icon in [
+      LucideIcons.plus,
+      LucideIcons.externalLink,
+      LucideIcons.crown,
+      LucideIcons.pencil,
+      LucideIcons.trash2,
+    ]) {
       final action = find.widgetWithIcon(IconButton, icon);
       expect(tester.getSize(action).shortestSide, greaterThanOrEqualTo(48));
     }

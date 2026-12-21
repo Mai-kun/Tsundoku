@@ -659,10 +659,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
 
     final title = Semantics(
       header: true,
-      child: Text(
-        media.title,
-        style: Theme.of(context).textTheme.titleLarge,
-      ),
+      child: Text(media.title, style: Theme.of(context).textTheme.titleLarge),
     );
     final facts = QuickFactsSection(media: media);
     return LayoutBuilder(
@@ -680,7 +677,10 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 spacing: Workspace.inset,
-                children: [thumbnail, Flexible(child: covers)],
+                children: [
+                  thumbnail,
+                  Flexible(child: covers),
+                ],
               ),
               title,
               facts,

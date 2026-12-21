@@ -265,11 +265,7 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
               ),
             ),
             const Divider(),
-            _Setting(
-              title: a.palette,
-              header: true,
-              description: a.paired,
-            ),
+            _Setting(title: a.palette, header: true, description: a.paired),
             _PaletteGrid(
               preferences: prefs,
               labels: t,
@@ -289,19 +285,12 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
             _Setting(
               title: t.settingsModal.appearance.accentColorTitle,
               description: unavailable ? a.unavailable : a.paletteDefault,
-              control: _choices(
-                prefs.accentSource,
-                {
-                  AccentSource.palette: a.palette,
-                  AccentSource.custom: a.custom,
-                  if (system != null || unavailable)
-                    AccentSource.system: a.system,
-                },
-                (v) => _edit(
-                  prefs.copyWith(accentSource: v),
-                  syncText: true,
-                ),
-              ),
+              control: _choices(prefs.accentSource, {
+                AccentSource.palette: a.palette,
+                AccentSource.custom: a.custom,
+                if (system != null || unavailable)
+                  AccentSource.system: a.system,
+              }, (v) => _edit(prefs.copyWith(accentSource: v), syncText: true)),
             ),
             _Setting(
               title: a.color,
@@ -330,9 +319,7 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
                         controller: _hex,
                         borderColor: _invalid ? th.roles.error : null,
                         onChanged: (input) {
-                          final parsed = VisualPreferences.parseHex(
-                            input,
-                          );
+                          final parsed = VisualPreferences.parseHex(input);
                           _edit(
                             parsed == null
                                 ? prefs
@@ -346,9 +333,7 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
                     ),
                   ),
                   TextButton.icon(
-                    icon: Icon(
-                      _picker ? Icons.expand_less : Icons.expand_more,
-                    ),
+                    icon: Icon(_picker ? Icons.expand_less : Icons.expand_more),
                     label: Text(a.picker),
                     onPressed: () => setState(() => _picker = !_picker),
                   ),

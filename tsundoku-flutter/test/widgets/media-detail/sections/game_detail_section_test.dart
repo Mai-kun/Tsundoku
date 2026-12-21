@@ -49,7 +49,10 @@ void main() {
                     children: [
                       gamePlaytime(
                         t: i18n.translationsFor(locale),
-                        progressLabel: i18n.translationsFor(locale).detail.hoursLabel,
+                        progressLabel: i18n
+                            .translationsFor(locale)
+                            .detail
+                            .hoursLabel,
                         progressValue: progressValue,
                         progressError: null,
                         onCounterChange: onCounterChange,

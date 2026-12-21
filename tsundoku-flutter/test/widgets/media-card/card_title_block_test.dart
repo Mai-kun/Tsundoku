@@ -38,59 +38,60 @@ void main() {
     expect(subtitle.maxLines, 1);
   });
 
-  testWidgets('aligns scaled titles below the cover and reserves space after metadata', (
-    tester,
-  ) async {
-    const titles = [
-      'Short',
-      'Two lines\nSecond line',
-      'Three lines\nSecond\nThird',
-    ];
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Center(
-          child: MediaQuery(
-            data: const MediaQueryData(textScaler: TextScaler.linear(1.4)),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final (index, title) in titles.indexed)
-                  SizedBox(
-                    width: 185,
-                    height: 400,
-                    child: PosterCardSurface(
-                      borderRadius: BorderRadius.zero,
-                      poster: SizedBox(key: ValueKey(index)),
-                      footer: CardTitleBlock(
-                        title: title,
-                        subtitle: 'Author $index',
+  testWidgets(
+    'aligns scaled titles below the cover and reserves space after metadata',
+    (tester) async {
+      const titles = [
+        'Short',
+        'Two lines\nSecond line',
+        'Three lines\nSecond\nThird',
+      ];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(1.4)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (index, title) in titles.indexed)
+                    SizedBox(
+                      width: 185,
+                      height: 400,
+                      child: PosterCardSurface(
+                        borderRadius: BorderRadius.zero,
+                        poster: SizedBox(key: ValueKey(index)),
+                        footer: CardTitleBlock(
+                          title: title,
+                          subtitle: 'Author $index',
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    final firstCover = tester.getRect(find.byKey(const ValueKey(0)));
-    final gap = TsundokuTheme.of(tester.element(find.text('Short'))).gap;
-    for (final (index, title) in titles.indexed) {
-      final subtitle = find.text('Author $index');
-      final cover = tester.getRect(find.byKey(ValueKey(index)));
-      expect(cover.height, closeTo(firstCover.height, 1));
-      expect(
-        tester.getTopLeft(find.text(title)).dy - cover.bottom,
-        closeTo(gap, .001),
-      );
-      expect(
-        tester.getTopLeft(subtitle).dy -
-            tester.getBottomLeft(find.text(title)).dy,
-        closeTo(2, .001),
-      );
-    }
-  });
+      final firstCover = tester.getRect(find.byKey(const ValueKey(0)));
+      final gap = TsundokuTheme.of(tester.element(find.text('Short'))).gap;
+      for (final (index, title) in titles.indexed) {
+        final subtitle = find.text('Author $index');
+        final cover = tester.getRect(find.byKey(ValueKey(index)));
+        expect(cover.height, closeTo(firstCover.height, 1));
+        expect(
+          tester.getTopLeft(find.text(title)).dy - cover.bottom,
+          closeTo(gap, .001),
+        );
+        expect(
+          tester.getTopLeft(subtitle).dy -
+              tester.getBottomLeft(find.text(title)).dy,
+          closeTo(2, .001),
+        );
+      }
+    },
+  );
 
   testWidgets('Tooltip = titleTooltip: короткое название целиком', (
     tester,

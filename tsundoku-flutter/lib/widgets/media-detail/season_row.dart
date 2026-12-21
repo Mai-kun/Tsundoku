@@ -240,73 +240,86 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox.square(
-            dimension:target,
-            child:IconButton(
-              icon:Icon(LucideIcons.minus,size:Workspace.iconSmall,semanticLabel:t.card.decrement),
-              onPressed:()=>_scheduleProgress(-1),
+            dimension: target,
+            child: IconButton(
+              icon: Icon(
+                LucideIcons.minus,
+                size: Workspace.iconSmall,
+                semanticLabel: t.card.decrement,
+              ),
+              onPressed: () => _scheduleProgress(-1),
             ),
           ),
           ConstrainedBox(
-            constraints: const BoxConstraints(minWidth:40),
+            constraints: const BoxConstraints(minWidth: 40),
             child: Padding(
-              padding:const EdgeInsets.symmetric(horizontal:Workspace.related),
-              child:Text(
+              padding: const EdgeInsets.symmetric(
+                horizontal: Workspace.related,
+              ),
+              child: Text(
                 _format(_currentEpisode, locale),
-                textAlign:TextAlign.center,
-                style:Theme.of(context).textTheme.labelLarge?.copyWith(
-                  fontFeatures:const [FontFeature.tabularFigures()],
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ),
           ),
           SizedBox.square(
-            dimension:target,
-            child:IconButton(
-              icon:Icon(LucideIcons.plus,size:Workspace.iconSmall,semanticLabel:t.card.increment),
-              onPressed:()=>_scheduleProgress(1),
+            dimension: target,
+            child: IconButton(
+              icon: Icon(
+                LucideIcons.plus,
+                size: Workspace.iconSmall,
+                semanticLabel: t.card.increment,
+              ),
+              onPressed: () => _scheduleProgress(1),
             ),
           ),
         ],
       ),
     );
 
-    return LayoutBuilder(builder:(context,bounds) {
-      final inline = bounds.maxWidth >= math.max(640,32*MediaQuery.textScalerOf(context).scale(14));
-      return Container(
-      padding: const EdgeInsets.all(12), // p-3
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8), // rounded-lg
-        color: th.bgCard, // bg-card
-      ),
-      child: inline
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.center, // items-center
-              children: [
-                SizedBox(
-                  width: 80, // 5rem
-                  child: AspectRatio(aspectRatio: 3 / 4, child: poster),
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final inline =
+            bounds.maxWidth >=
+            math.max(640, 32 * MediaQuery.textScalerOf(context).scale(14));
+        return Container(
+          padding: const EdgeInsets.all(12), // p-3
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8), // rounded-lg
+            color: th.bgCard, // bg-card
+          ),
+          child: inline
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.center, // items-center
+                  children: [
+                    SizedBox(
+                      width: 80, // 5rem
+                      child: AspectRatio(aspectRatio: 3 / 4, child: poster),
+                    ),
+                    const SizedBox(width: 16), // gap-4
+                    Expanded(child: info),
+                    const SizedBox(width: 16),
+                    controls,
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 80,
+                      child: AspectRatio(aspectRatio: 3 / 4, child: poster),
+                    ),
+                    const SizedBox(height: 16), // gap-4
+                    info,
+                    const SizedBox(height: 16),
+                    Align(alignment: Alignment.centerLeft, child: controls),
+                  ],
                 ),
-                const SizedBox(width: 16), // gap-4
-                Expanded(child: info),
-                const SizedBox(width: 16),
-                controls,
-              ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 80,
-                  child: AspectRatio(aspectRatio: 3 / 4, child: poster),
-                ),
-                const SizedBox(height: 16), // gap-4
-                info,
-                const SizedBox(height: 16),
-                Align(alignment: Alignment.centerLeft, child: controls),
-              ],
-            ),
+        );
+      },
     );
-
-    });
   }
 }

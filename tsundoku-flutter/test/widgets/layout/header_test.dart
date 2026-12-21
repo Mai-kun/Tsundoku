@@ -183,73 +183,72 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets(
-    'phone header reflows long titles above stable touch actions',
-    (tester) async {
-      searched = 0;
-      exited = 0;
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetDevicePixelRatio);
-      addTearDown(tester.view.resetPhysicalSize);
-      final activity = container.read(networkActivityProvider.notifier);
-      for (final (width, title) in [
-        (320.0, 'Карточка медиа'),
-        (390.0, 'Consumption history'),
-      ]) {
-        tester.view.physicalSize = Size(width, 800);
-        for (final scale in [1.0, 2.0]) {
-          await tester.pumpWidget(
-            UncontrolledProviderScope(
-              container: container,
-              child: MaterialApp(
-                theme: ThemeData(platform: TargetPlatform.android),
-                builder: (context, child) => MediaQuery(
-                  data: MediaQuery.of(context)
-                      .copyWith(textScaler: TextScaler.linear(scale)),
-                  child: child!,
-                ),
-                home: Scaffold(
-                  body: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Header(
-                        title: title,
-                        onSearch: () => searched++,
-                        onExitClick: () => exited++,
-                      ),
-                    ],
-                  ),
+  testWidgets('phone header reflows long titles above stable touch actions', (
+    tester,
+  ) async {
+    searched = 0;
+    exited = 0;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final activity = container.read(networkActivityProvider.notifier);
+    for (final (width, title) in [
+      (320.0, 'Карточка медиа'),
+      (390.0, 'Consumption history'),
+    ]) {
+      tester.view.physicalSize = Size(width, 800);
+      for (final scale in [1.0, 2.0]) {
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: ThemeData(platform: TargetPlatform.android),
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(scale)),
+                child: child!,
+              ),
+              home: Scaffold(
+                body: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Header(
+                      title: title,
+                      onSearch: () => searched++,
+                      onExitClick: () => exited++,
+                    ),
+                  ],
                 ),
               ),
             ),
-          );
-          await tester.pumpAndSettle();
-          final heading = tester.getRect(find.text(title));
-          expect(heading.left, Workspace.inset);
-          final buttons = find.byType(TsundokuButton);
-          expect(buttons, findsNWidgets(3));
-          for (final button in tester.widgetList<TsundokuButton>(buttons)) {
-            expect(button.variant, ButtonVariant.ghost);
-            expect(tester.getSize(find.byWidget(button)), const Size(48, 48));
-          }
-          final search = find.byIcon(LucideIcons.search);
-          final power = find.byIcon(LucideIcons.power);
-          final position = tester.getCenter(search);
-          if (scale == 2) expect(position.dy, greaterThan(heading.bottom));
-          expect(tester.getCenter(power).dx, lessThan(width - 24));
-          activity.begin();
-          await tester.pump(const Duration(milliseconds: 300));
-          expect(tester.getCenter(search), position);
-          activity.end();
-          await tester.pumpAndSettle();
-          await tester.tap(search);
-          await tester.tap(power);
-          expect(tester.takeException(), isNull);
+          ),
+        );
+        await tester.pumpAndSettle();
+        final heading = tester.getRect(find.text(title));
+        expect(heading.left, Workspace.inset);
+        final buttons = find.byType(TsundokuButton);
+        expect(buttons, findsNWidgets(3));
+        for (final button in tester.widgetList<TsundokuButton>(buttons)) {
+          expect(button.variant, ButtonVariant.ghost);
+          expect(tester.getSize(find.byWidget(button)), const Size(48, 48));
         }
+        final search = find.byIcon(LucideIcons.search);
+        final power = find.byIcon(LucideIcons.power);
+        final position = tester.getCenter(search);
+        if (scale == 2) expect(position.dy, greaterThan(heading.bottom));
+        expect(tester.getCenter(power).dx, lessThan(width - 24));
+        activity.begin();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(tester.getCenter(search), position);
+        activity.end();
+        await tester.pumpAndSettle();
+        await tester.tap(search);
+        await tester.tap(power);
+        expect(tester.takeException(), isNull);
       }
-      expect((searched, exited), (4, 4));
-    },
-  );
+    }
+    expect((searched, exited), (4, 4));
+  });
 
   testWidgets('активные задачи → спиннер обновления', (tester) async {
     container

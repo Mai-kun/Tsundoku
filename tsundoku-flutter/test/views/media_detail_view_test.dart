@@ -1534,14 +1534,20 @@ void main() {
       expect(counter(tester).value, 18);
       expect(facts, findsOneWidget);
       expect(find.text('В процессе'), findsOneWidget);
-      expect(tester.getRect(facts).bottom, lessThan(tester.getRect(progress).top));
+      expect(
+        tester.getRect(facts).bottom,
+        lessThan(tester.getRect(progress).top),
+      );
       expect(
         tester.getRect(progress).bottom,
         lessThan(tester.getRect(find.byType(NotesSection)).top),
       );
       if (width < 400) {
         final history = find.text('Ваша история');
-        expect(tester.getRect(progress).bottom, lessThan(tester.getRect(history).top));
+        expect(
+          tester.getRect(progress).bottom,
+          lessThan(tester.getRect(history).top),
+        );
         expect(tester.getRect(progress).top, lessThan(480));
         expect(
           find.descendant(of: find.byType(DetailSidebar), matching: progress),

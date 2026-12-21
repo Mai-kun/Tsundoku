@@ -310,7 +310,10 @@ void main() {
       expect(reset.hitTestable(), findsOneWidget);
       expect(tester.getSize(reset).height, greaterThanOrEqualTo(48));
       await _tap(tester, 'reset');
-      expect(scope.read(visualPreviewProvider)?.palette, PaletteFamily.graphite);
+      expect(
+        scope.read(visualPreviewProvider)?.palette,
+        PaletteFamily.graphite,
+      );
       await _tap(tester, 'cancel');
       expect(scope.read(visualPreviewProvider), isNull);
       expect(recorder.attempts, 0);

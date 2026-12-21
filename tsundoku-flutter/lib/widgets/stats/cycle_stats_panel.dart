@@ -191,7 +191,10 @@ class _CountersState extends ConsumerState<_Counters> {
                         children: [
                           if (key == 'repeatedCompletions') ...[
                             CustomPaint(
-                              painter: _RepeatHatch(theme.roles.c1, theme.bgCard),
+                              painter: _RepeatHatch(
+                                theme.roles.c1,
+                                theme.bgCard,
+                              ),
                               child: const SizedBox.square(
                                 dimension: Workspace.field,
                               ),
@@ -203,7 +206,9 @@ class _CountersState extends ConsumerState<_Counters> {
                           Text(
                             '$value',
                             style: type.titleMedium?.copyWith(
-                              fontFeatures: const [FontFeature.tabularFigures()],
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
                         ],

@@ -1,6 +1,7 @@
 /// Cover fallback with localized missing-cover label.
 library;
 
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,35 +21,38 @@ class MediaCoverPlaceholder extends ConsumerWidget {
     final th = TsundokuTheme.of(context);
     return ColoredBox(
       color: th.bgHover,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Image.asset(
-            'assets/images/placeholder-404.jpg',
-            fit: BoxFit.cover,
-            excludeFromSemantics: true,
-            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(Workspace.tight),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final small = box.maxWidth < 68 || box.maxHeight < 72;
+              final mark = Icon(
+                LucideIcons.imageOff,
+                size: small ? Workspace.iconSmall : Workspace.iconLarge,
+                color: th.textSecondary,
+              );
+              if (small) return Semantics(label: text, child: mark);
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: Workspace.related,
+                children: [
+                  mark,
+                  Flexible(
+                    child: Text(
+                      text,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(color: th.textSecondary),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Container(
-              width: double.infinity,
-              color: th.bgCard,
-              padding: const EdgeInsets.symmetric(
-                horizontal: Workspace.related,
-                vertical: Workspace.tight,
-              ),
-              child: Text(
-                text,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelSmall
-                    ?.copyWith(color: th.textSecondary),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -279,39 +279,17 @@ class OverviewTab extends ConsumerWidget {
           onCounterChange: onCounterChange,
         );
       }
-      return Container(
-        padding: const EdgeInsets.all(Workspace.inset), // p-5
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12), // rounded-xl
-          border: Border.all(color: th.borderSubtle),
-          color: th.bgSurface, // panel-line
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              t.status.label.toUpperCase(),
-              style: TextStyle(
-                fontSize: 12, // text-xs
-                fontWeight: FontWeight.w700, // font-bold
-                letterSpacing: 0.6, // tracking-wider uppercase
-                color: th.textMuted, // text-muted
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: 4), // mt-1
-              child: Text(
-                statusLabel,
-                style: TextStyle(
-                  fontSize: 18, // text-lg
-                  fontWeight: FontWeight.w700, // font-bold
-                  color: th.textPrimary,
-                ),
-              ),
-            ),
-          ],
-        ),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: Workspace.tight,
+        children: [
+          Text(
+            t.status.label,
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: th.textMuted),
+          ),
+          Text(statusLabel, style: Theme.of(context).textTheme.titleMedium),
+        ],
       );
     }
 
@@ -330,26 +308,10 @@ class OverviewTab extends ConsumerWidget {
           onSearch: onSearch,
         );
       }
-      return Container(
-        padding: const EdgeInsets.all(Workspace.inset), // p-5
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: th.borderSubtle),
-          color: th.bgSurface,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                t.creator.noCreator,
-                style: TextStyle(
-                  fontSize: 14, // text-sm
-                  color: th.textMuted, // text-muted
-                ),
-              ),
-            ),
-          ],
-        ),
+      return Text(
+        t.creator.noCreator,
+        style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(color: th.textMuted),
       );
     }
 
@@ -404,7 +366,7 @@ class OverviewTab extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           QuickFactsSection(media: media),
-          const SizedBox(height: 20), // space-y-5
+          const SizedBox(height: Workspace.group),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start, // items-start
             children: [
@@ -460,7 +422,7 @@ class OverviewTab extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         QuickFactsSection(media: media),
-        const SizedBox(height: 20), // space-y-5
+        const SizedBox(height: Workspace.group),
         for (var i = 0; i < mobileBlocks.length; i++) ...[
           if (i > 0) const SizedBox(height: 16), // gap-4
           mobileBlocks[i],

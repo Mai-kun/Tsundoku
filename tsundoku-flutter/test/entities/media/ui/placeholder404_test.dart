@@ -27,6 +27,8 @@ void main() {
     tester,
   ) async {
     await pump(tester);
+    expect(find.byType(Image), findsNothing);
+    expect(find.byType(Icon), findsOneWidget);
     expect(find.text('Обложка не найдена'), findsOneWidget);
   });
 

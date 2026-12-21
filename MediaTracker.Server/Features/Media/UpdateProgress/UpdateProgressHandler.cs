@@ -4,6 +4,7 @@ using MediaTracker.Server.Common.Http;
 using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
+using MediaTracker.Server.Features.Media.Cycles;
 using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Features.Media.GetMediaStats;
 using MediaTracker.Server.Domain.Rules;
@@ -43,7 +44,7 @@ public sealed class UpdateProgressHandler(
         var idStr = command.Id.ToString().ToUpperInvariant();
         var item = await db.Connection.QueryFirstOrDefaultAsync<MediaItemRow>(
             """
-            SELECT Id, CycleToken, MediaType, Status, CurrentPage, TotalPages, CurrentChapter, TotalChapters,
+            SELECT Id, CycleToken, CycleOrdinal, StartedAt, MediaType, Status, CurrentPage, TotalPages, CurrentChapter, TotalChapters,
                 CurrentVolume, Manga_TotalVolumes, Book_Format, HoursPlayed
             FROM MediaItems WHERE Id = @id
             """,
@@ -68,8 +69,8 @@ public sealed class UpdateProgressHandler(
                 _ => ("CurrentPage", item.CurrentPage ?? 0, item.TotalPages, "стр."),
             };
             var next = total is > 0 ? Math.Min(progress, total.Value) : progress;
-            await WriteProgressAsync(db, transaction, command.Id, idStr, $"{counter} = @next",
-                (MediaStatus)item.Status, old, next, now, ct);
+            if (await WriteProgressAsync(db, transaction, command.Id, item, $"{counter} = @next",
+                old, next, now, ct) is { } error) return Result.Failure(error);
             await RecordProgressAsync(db, transaction, command.Id, $"{old} {suffix}", $"{next} {suffix}", ct);
         }
         else if (command.BookUnit is not null)
@@ -80,15 +81,15 @@ public sealed class UpdateProgressHandler(
         {
             var old = item.CurrentChapter ?? 0;
             var next = item.TotalChapters is > 0 ? Math.Min(progress, item.TotalChapters.Value) : progress;
-            await WriteProgressAsync(db, transaction, command.Id, idStr, "CurrentChapter = @next",
-                (MediaStatus)item.Status, old, next, now, ct);
+            if (await WriteProgressAsync(db, transaction, command.Id, item, "CurrentChapter = @next",
+                old, next, now, ct) is { } error) return Result.Failure(error);
             await RecordProgressAsync(db, transaction, command.Id, $"{item.CurrentChapter} гл.", $"{next} гл.", ct);
         }
         else if (string.Equals(item.MediaType, SqliteSchemaInitializer.MediaTypes.Game, StringComparison.OrdinalIgnoreCase))
         {
             var old = item.HoursPlayed ?? 0;
-            await WriteProgressAsync(db, transaction, command.Id, idStr, "HoursPlayed = @next",
-                (MediaStatus)item.Status, old, progress, now, ct);
+            if (await WriteProgressAsync(db, transaction, command.Id, item, "HoursPlayed = @next",
+                old, progress, now, ct) is { } error) return Result.Failure(error);
             await RecordProgressAsync(db, transaction, command.Id, $"{old} ч.", $"{progress} ч.", ct);
         }
         else
@@ -110,24 +111,27 @@ public sealed class UpdateProgressHandler(
     /// 0 → 1 step promotes the title to InProgress. Any other progress change leaves the stored
     /// status untouched — dropped stays dropped, on hold stays on hold.
     /// </summary>
-    private static async Task WriteProgressAsync(
+    private static async Task<Error?> WriteProgressAsync(
         AppDbContext db,
         SqliteTransaction transaction,
         Guid mediaId,
-        string idStr,
+        MediaItemRow item,
         string counterSet,
-        MediaStatus previousStatus,
         int oldProgress,
         int newProgress,
         DateTime now,
         CancellationToken ct)
     {
         var promotes = ProgressStepperRules.PromotesToInProgress(oldProgress, newProgress);
+        var start = promotes && item.CycleOrdinal > 1 && item.StartedAt is null
+            ? await CycleDates.PromotionStartAsync(mediaId, item.CycleOrdinal, now, transaction, ct)
+            : now;
+        if (start is null) return Error.Validation("The previous cycle ends after the progress date.");
         var sql = promotes
-            ? $"UPDATE MediaItems SET {counterSet}, {AppDbContext.ProgressActivityColumns}, Status = @inProgress, StartedAt = COALESCE(StartedAt, @now), FinishedAt = NULL WHERE Id = @id"
+            ? $"UPDATE MediaItems SET {counterSet}, {AppDbContext.ProgressActivityColumns}, Status = @inProgress, StartedAt = COALESCE(StartedAt, @start), FinishedAt = NULL WHERE Id = @id"
             : $"UPDATE MediaItems SET {counterSet}, {AppDbContext.ProgressActivityColumns} WHERE Id = @id";
 
-        await db.Connection.ExecuteAsync(sql, new { next = newProgress, now, id = idStr, inProgress = (int)MediaStatus.InProgress }, transaction);
+        await db.Connection.ExecuteAsync(sql, new { next = newProgress, now, start, id = item.Id, inProgress = (int)MediaStatus.InProgress }, transaction);
 
         if (promotes)
         {
@@ -135,11 +139,12 @@ public sealed class UpdateProgressHandler(
             {
                 MediaId = mediaId,
                 Type = MediaEventType.StatusChanged,
-                OldValue = previousStatus.ToString(),
+                OldValue = ((MediaStatus)item.Status).ToString(),
                 NewValue = MediaStatus.InProgress.ToString(),
                 CreatedAt = now
             }, ct, transaction);
         }
+        return null;
     }
 
     private static async Task RecordProgressAsync(

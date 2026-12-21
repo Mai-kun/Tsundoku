@@ -4,6 +4,7 @@ using MediaTracker.Server.Common.Http;
 using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
+using MediaTracker.Server.Features.Media.Cycles;
 using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Features.Media.GetMediaStats;
 using MediaTracker.Server.Domain.Rules;
@@ -91,7 +92,9 @@ public sealed class UpdateSeasonProgressHandler(
             // promotes the show to InProgress; no auto-complete, no rewind to Planned.
             var newTotal = totals.TotalWatched ?? 0;
             var oldTotal = newTotal - (currentEpisode - season.CurrentEpisode);
-            await TouchShowAsync(db, transaction, season.TvShowId, ProgressStepperRules.PromotesToInProgress(oldTotal, newTotal), ct);
+            var promotes = ProgressStepperRules.PromotesToInProgress(oldTotal, newTotal);
+            if (await TouchShowAsync(db, transaction, season.TvShowId, promotes, ct) is { } error)
+                return Result.Failure(error);
         }
         else
         {
@@ -115,25 +118,29 @@ public sealed class UpdateSeasonProgressHandler(
     /// Applies rule 1 to the parent show: a 0 → 1 move of the aggregated watched total promotes it
     /// to InProgress. Every season change refreshes the show's activity for library sorting.
     /// </summary>
-    private static async Task TouchShowAsync(
+    private static async Task<Error?> TouchShowAsync(
         AppDbContext db, SqliteTransaction transaction, Guid tvShowId, bool totalMovedZeroToOne, CancellationToken ct)
     {
         var showIdStr = tvShowId.ToString().ToUpperInvariant();
         var show = await db.Connection.QueryFirstOrDefaultAsync<ShowStatusRow>(
-            "SELECT Status, StartedAt, FinishedAt FROM MediaItems WHERE Id = @id AND MediaType = 'TvShow'",
+            "SELECT Status, StartedAt, FinishedAt, CycleOrdinal FROM MediaItems WHERE Id = @id AND MediaType = 'TvShow'",
             new { id = showIdStr }, transaction);
 
-        if (show is null) return;
+        if (show is null) return null;
 
         if (totalMovedZeroToOne && show.Status != MediaStatus.InProgress)
         {
             var now = DateTime.UtcNow;
+            var start = show.CycleOrdinal > 1 && show.StartedAt is null
+                ? await CycleDates.PromotionStartAsync(tvShowId, show.CycleOrdinal, now, transaction, ct)
+                : now;
+            if (start is null) return Error.Validation("The previous cycle ends after the progress date.");
             await db.Connection.ExecuteAsync(
                 $"""
-                UPDATE MediaItems SET Status = @inProgress, StartedAt = COALESCE(StartedAt, @now),
+                UPDATE MediaItems SET Status = @inProgress, StartedAt = COALESCE(StartedAt, @start),
                     FinishedAt = NULL, {AppDbContext.ProgressActivityColumns} WHERE Id = @id
                 """,
-                new { inProgress = (int)MediaStatus.InProgress, now, id = showIdStr }, transaction);
+                new { inProgress = (int)MediaStatus.InProgress, now, start, id = showIdStr }, transaction);
 
             await db.InsertMediaEventAsync(new MediaEvent
             {
@@ -143,12 +150,13 @@ public sealed class UpdateSeasonProgressHandler(
                 NewValue = MediaStatus.InProgress.ToString(),
                 CreatedAt = now
             }, ct, transaction);
-            return;
+            return null;
         }
 
         await db.Connection.ExecuteAsync(
             $"UPDATE MediaItems SET {AppDbContext.ProgressActivityColumns} WHERE Id = @id",
             new { now = DateTime.UtcNow, id = showIdStr }, transaction);
+        return null;
     }
 }
 
@@ -174,6 +182,7 @@ public sealed class TvShowTotalsRow
 /// <summary>Flat read row for show status.</summary>
 public sealed class ShowStatusRow
 {
+    public int CycleOrdinal { get; set; }
     public MediaStatus Status { get; set; }
     public DateTime? StartedAt { get; set; }
     public DateTime? FinishedAt { get; set; }

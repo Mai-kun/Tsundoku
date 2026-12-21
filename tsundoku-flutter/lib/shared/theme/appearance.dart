@@ -12,11 +12,19 @@ export 'system_accent.dart' show systemAccentProvider;
 /// Transient picker state is never serialized. A stale page may only release
 /// the draft it published, never the draft of a subsequently opened page.
 class VisualPreview extends Notifier<VisualPreferences?> {
+  VoidCallback? _discard;
+  VoidCallback? get discard => _discard;
+
   @override
   VisualPreferences? build() => null;
-  void preview(VisualPreferences? value) => state = value;
+
+  void preview(VisualPreferences? value, {VoidCallback? onDiscard}) {
+    _discard = onDiscard;
+    state = value;
+  }
+
   void release(VisualPreferences draft) {
-    if (ref.mounted && identical(state, draft)) state = null;
+    if (ref.mounted && identical(state, draft)) preview(null);
   }
 }
 

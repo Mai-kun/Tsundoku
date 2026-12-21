@@ -68,7 +68,20 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
       // Use a distinct instance even on reset, for ownership-safe cleanup.
       _draft = next.copyWith();
     });
-    _preview.preview(_draft);
+    _publishDraft();
+  }
+
+  void _publishDraft() {
+    final value = _draft;
+    final changed = _invalid || _reset || value != _confirmed;
+    _preview.preview(
+      value,
+      onDiscard: changed
+          ? () {
+              if (mounted && identical(value, _draft)) _finish(_SaveState.idle);
+            }
+          : null,
+    );
   }
 
   void _finish(_SaveState status) {
@@ -121,6 +134,8 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
     final host = Navigator.of(context, rootNavigator: true);
     final epoch = ref.read(serverSessionEpochProvider);
     setState(() => _status = _SaveState.saving);
+    // Apply has been confirmed. Retain the preview without a discard action.
+    _preview.preview(value);
     try {
       await ref
           .read(uiSettingsProvider.notifier)
@@ -134,6 +149,7 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
           identical(_draft, value) &&
           TickerMode.valuesOf(context).enabled) {
         setState(() => _status = _SaveState.failed);
+        _publishDraft();
         return;
       }
       // The pane can be hidden or disposed while its write is in the queue.

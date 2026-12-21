@@ -2,6 +2,7 @@ using FluentValidation;
 using MediaTracker.Server.Common.Http;
 using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Domain.Entities;
+using MediaTracker.Server.Features.Media.Cycles;
 using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Features.Media.GetMediaStats;
 using MediaTracker.Server.Infrastructure.Persistence;
@@ -48,9 +49,12 @@ public sealed class UpdateStatusHandler(
             return Result.Failure(Error.Conflict("The consumption cycle has changed. Reload this item."));
 
         var previousStatus = item.Status;
+        var dates = CycleDates.Capture(item);
 
         // The entity sets timestamps and resets progress when leaving Completed.
         item.ChangeStatus(command.Status);
+        if (await dates.ValidateAsync(item, transaction, ct, automatic: true) is { } dateError)
+            return Result.Failure(dateError);
 
         if (command.Status == MediaStatus.Dropped)
         {

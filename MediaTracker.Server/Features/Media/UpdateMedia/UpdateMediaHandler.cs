@@ -5,6 +5,7 @@ using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.External.RefreshMetadata;
+using MediaTracker.Server.Features.Media.Cycles;
 using MediaTracker.Server.Features.Media.GetMediaDetail;
 using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Features.Media.GetMediaStats;
@@ -55,7 +56,11 @@ public sealed class UpdateMediaHandler(
         var previousProgress = GetProgressValue(item);
         var previousCategory = AggregatorTypes.Resolve(item);
 
+        var dates = CycleDates.Capture(item);
         var updatesRelations = MediaItemUpdater.Apply(item, request);
+        if (await dates.ValidateAsync(item, transaction, ct) is { } dateError)
+            return Result<MediaDetailDto>.Failure(dateError);
+
         if (item.FranchiseId is not null && previousCategory != AggregatorTypes.Resolve(item))
             return Result<MediaDetailDto>.Failure(Error.Conflict("Remove the title from its franchise before changing its category."));
 

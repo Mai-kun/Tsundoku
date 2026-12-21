@@ -512,7 +512,7 @@
     "applicationGroup": "Application",
     "contentGroup": "Content",
     "systemGroup": "System",
-    "appearanceSearchTerms": "language icon sidebar subcategories blur blurred blurring hide covers",
+    "appearanceSearchTerms": "brightness theme palette accent contrast surfaces colors density motion artwork dark light graphite custom hex deep black catppuccin raspberry fjord sand evergreen monochrome language icon sidebar subcategories blur blurred blurring hide covers",
     "sourcesSearchTerms": "sources API keys web scrapers",
     "searchSearchTerms": "categories search order sources aliases commands",
     "networkSearchTerms": "proxy offline mode databases",

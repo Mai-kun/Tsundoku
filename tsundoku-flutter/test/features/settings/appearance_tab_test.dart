@@ -44,12 +44,11 @@ void main() {
       expect(find.text('Альтернативная'), findsOneWidget);
 
       expect(find.text('Акцентный цвет'), findsOneWidget);
-      expect(
-        find.text('Выбор основной цветовой палитры и акцентов интерфейса'),
-        findsOneWidget,
-      );
+      expect(find.text('Графит'), findsOneWidget);
+      expect(find.text('Catppuccin'), findsOneWidget);
+      expect(find.byKey(const ValueKey('appearance-apply')), findsOneWidget);
       expect(find.textContaining('киберпанк'), findsNothing);
-      expect(find.text('СКОРО'), findsOneWidget);
+      expect(find.text('СКОРО'), findsNothing);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );

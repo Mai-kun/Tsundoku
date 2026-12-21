@@ -277,7 +277,7 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
             color: theme.textPrimary,
           ),
         ),
-        const SizedBox(height: 3),
+        const SizedBox(height: Workspace.tight),
         Text(caption, style: TextStyle(fontSize: 12, color: theme.textMuted)),
       ],
     );

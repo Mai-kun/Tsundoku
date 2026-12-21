@@ -632,7 +632,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
             _buildSourcePrioritySection(t, theme),
           ],
           if (widget.section == SearchTabSection.all)
-            const SizedBox(height: 28),
+            const SizedBox(height: Workspace.section),
           if (widget.section != SearchTabSection.order)
             _buildPromotedCategoriesSection(
               t,

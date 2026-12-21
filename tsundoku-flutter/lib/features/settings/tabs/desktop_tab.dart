@@ -323,7 +323,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: Workspace.inset),
                     Text(
                       t.serverConnect.nameLabel,
                       style: TextStyle(
@@ -402,7 +402,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                     if (errorMsg != null) ...[
                       const SizedBox(height: 12),
                       Container(
-                        padding: const EdgeInsets.all(10),
+                        padding: EdgeInsets.all(theme.padding),
                         decoration: BoxDecoration(
                           color: theme.roles.subtle,
                           borderRadius: BorderRadius.circular(Workspace.radius),
@@ -948,7 +948,7 @@ class _ServerProfileRow extends ConsumerWidget {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: Workspace.tight),
                   Text(
                     profile.url,
                     style: TextStyle(

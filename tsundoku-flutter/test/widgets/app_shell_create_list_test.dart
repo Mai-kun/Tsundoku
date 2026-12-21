@@ -123,8 +123,8 @@ void main() {
       await tester.enterText(nameField, 'Новый 2026');
       await tester.pumpAndSettle();
 
-      // Нажимаем «Создать список» на кнопке ElevatedButton
-      final btn = find.widgetWithText(ElevatedButton, 'Создать список');
+      // Нажимаем «Создать список» на кнопке FilledButton
+      final btn = find.widgetWithText(FilledButton, 'Создать список');
       expect(btn, findsOneWidget);
       await tester.tap(btn);
       await tester.pumpAndSettle();

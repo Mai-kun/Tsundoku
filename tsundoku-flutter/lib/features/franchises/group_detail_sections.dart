@@ -299,10 +299,7 @@ class _GroupSectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     header: true,
-    child: Text(
-      title.toUpperCase(),
-      style: Theme.of(context).textTheme.labelLarge,
-    ),
+    child: Text(title, style: Theme.of(context).textTheme.titleSmall),
   );
 }
 
@@ -843,15 +840,7 @@ class _GroupQuickFacts extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     spacing: 8,
     children: [
-      Text(
-        t.detail.quickFacts.toUpperCase(),
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 1.68,
-          color: TsundokuTheme.of(context).textMuted,
-        ),
-      ),
+      _GroupSectionLabel(title: t.detail.quickFacts),
       Wrap(
         spacing: 8,
         runSpacing: 8,

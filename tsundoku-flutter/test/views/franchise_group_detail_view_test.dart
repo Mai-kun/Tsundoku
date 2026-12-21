@@ -642,9 +642,9 @@ void main() {
         tester.getTopLeft(tabs).dy,
         greaterThan(tester.getBottomLeft(characteristics).dy),
       );
-      expect(find.text('YOUR HISTORY'), findsOneWidget);
-      expect(find.text('ACTIONS'), findsOneWidget);
-      expect(find.text('DETAILS'), findsOneWidget);
+      expect(find.text('Your history'), findsOneWidget);
+      expect(find.text('Actions'), findsOneWidget);
+      expect(find.text('Details'), findsOneWidget);
 
       final actions = find.byKey(const ValueKey('franchise-group-actions'));
       final buttons = find.descendant(
@@ -855,7 +855,7 @@ void main() {
       expect(position.pixels, greaterThan(0));
       expect(tester.getTopLeft(groupTabs), after);
 
-      final title = find.text('SYNOPSIS');
+      final title = find.text('Synopsis');
       final collapse = find.text('Collapse');
       expect(
         tester.getCenter(collapse).dy,
@@ -1033,7 +1033,7 @@ void main() {
     expect(find.text('100 / 100 pp.'), findsOneWidget);
     expect(find.text('0 / 2 volumes'), findsOneWidget);
     expect(find.textContaining('100 / 102'), findsNothing);
-    expect(find.text('GROUP AVERAGES'), findsOneWidget);
+    expect(find.text('Group averages'), findsOneWidget);
     expect(find.text('8.5'), findsOneWidget);
     expect(find.text('10.0'), findsWidgets);
     expect(find.text('9.0'), findsWidgets);

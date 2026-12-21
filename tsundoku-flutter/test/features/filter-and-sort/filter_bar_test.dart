@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/features/filter-and-sort/filter_bar.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
+import 'package:tsundoku_flutter/shared/ui/segmented_control.dart';
 import 'package:tsundoku_flutter/views/category_model.dart';
 
 /// Widget-тесты `FilterBar`: группировка/статус/многоуровневая сортировка
@@ -85,6 +86,20 @@ void main() {
     expect(find.byIcon(LucideIcons.chevronDown), findsOneWidget);
     // Поле поиска.
     expect(find.byIcon(LucideIcons.search), findsOneWidget);
+  });
+
+  testWidgets('compact sort offers a labeled direction and responsive tabs', (tester) async {
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(320,720));
+    await pumpBar(tester);
+    await tester.tap(find.byIcon(LucideIcons.arrowUpDown));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(),isNull);
+    expect(find.byType(TsundokuSegmentedControl<bool>),findsOneWidget);
+    final direction=find.byTooltip('По убыванию').first;
+    await tester.tap(direction);
+    await tester.pumpAndSettle();
+    expect(priorityUpdates.single.first.direction,SortOrder.asc);
   });
 
   testWidgets('статус-поповер: 6 опций, выбор → onStatusChange', (

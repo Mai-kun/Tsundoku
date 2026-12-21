@@ -1,4 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/features/lists/SmartListBuilder.svelte`.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:tsundoku_flutter/entities/media/model/media_labels.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/ui/segmented_control.dart';
@@ -241,17 +241,10 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                     ].map((item) {
                       final active = (widget.query.categories ?? const [])
                           .contains(item.$1);
-                      return _buildFilterPill(
-                        label: item.$2,
-                        active: active,
-                        activeColor: const Color(0xFFC4B5FD), // violet-300
-                        activeBorderColor: const Color(
-                          0x668B5CF6,
-                        ), // border-violet-500/40
-                        activeBgColor: const Color(
-                          0x268B5CF6,
-                        ), // bg-violet-500/15
-                        onTap: () => _toggleCategory(item.$1),
+                      return FilterChip(
+                        label: Text(item.$2),
+                        selected: active,
+                        onSelected: (_) => _toggleCategory(item.$1),
                       );
                     }).toList(),
               ),
@@ -271,17 +264,10 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                     ].map((item) {
                       final active = (widget.query.statuses ?? const [])
                           .contains(item.$1);
-                      return _buildFilterPill(
-                        label: item.$2,
-                        active: active,
-                        activeColor: const Color(0xFFFCD34D), // amber-300
-                        activeBorderColor: const Color(
-                          0x66F59E0B,
-                        ), // border-amber-500/40
-                        activeBgColor: const Color(
-                          0x26F59E0B,
-                        ), // bg-amber-500/15
-                        onTap: () => _toggleStatus(item.$1),
+                      return FilterChip(
+                        label: Text(item.$2),
+                        selected: active,
+                        onSelected: (_) => _toggleStatus(item.$1),
                       );
                     }).toList(),
               ),
@@ -295,47 +281,14 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                   children: [
                     Text(
                       t.views.smartReleaseStatusLabel,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white,
-                      ),
+                      style: Theme.of(context).textTheme.labelLarge,
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: Workspace.related),
                     DropdownButtonFormField<String>(
                       isExpanded: true,
                       key: ValueKey(widget.query.releaseStatus ?? ''),
                       initialValue: widget.query.releaseStatus ?? '',
-                      dropdownColor: const Color(0xFF1E2230),
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 13,
-                        color: Colors.white,
-                      ),
-                      decoration: InputDecoration(
-                        filled: true,
-                        fillColor: const Color(0xFF0F1219),
-                        constraints: const BoxConstraints(
-                          minHeight: 36,
-                          maxHeight: 36,
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(
-                            color: Color(0x1AFFFFFF),
-                          ),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(
-                            color: Color(0x1AFFFFFF),
-                          ),
-                        ),
-                      ),
+                      itemHeight: null,
                       items:
                           [
                             ('', t.views.smartReleaseStatusAny),
@@ -388,13 +341,9 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                   children: [
                     Text(
                       t.views.smartMinScore,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white,
-                      ),
+                      style: Theme.of(context).textTheme.labelLarge,
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: Workspace.related),
                     TsundokuTextField(
                       controller: _minScoreController,
                       keyboardType: TextInputType.number,
@@ -402,7 +351,6 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                       prefixIcon: const Icon(
                         LucideIcons.star,
                         size: 14,
-                        color: Color(0xFF94A3B8),
                       ),
                       onChanged: (val) {
                         final parsed = int.tryParse(val.trim());
@@ -421,13 +369,9 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                   children: [
                     Text(
                       t.views.smartMinExternalRating,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white,
-                      ),
+                      style: Theme.of(context).textTheme.labelLarge,
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: Workspace.related),
                     TsundokuTextField(
                       controller: _minRatingController,
                       keyboardType: TextInputType.number,
@@ -435,7 +379,6 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                       prefixIcon: const Icon(
                         LucideIcons.star,
                         size: 14,
-                        color: Color(0xFF94A3B8),
                       ),
                       onChanged: (val) {
                         final parsed = double.tryParse(val.trim());
@@ -448,41 +391,15 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                 ),
               ),
 
-              // Only Unrated checkbox
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6.0),
-                child: InkWell(
-                  onTap: () {
-                    final next = !(widget.query.onlyUnrated ?? false);
-                    _report(
-                      widget.query.copyWith(onlyUnrated: next ? true : null),
-                    );
-                  },
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Checkbox(
-                        value: widget.query.onlyUnrated ?? false,
-                        activeColor: const Color(0xFF8B5CF6),
-                        onChanged: (val) {
-                          _report(
-                            widget.query.copyWith(
-                              onlyUnrated: val == true ? true : null,
-                            ),
-                          );
-                        },
-                      ),
-                      Flexible(
-                        child: Text(
-                          t.views.smartOnlyUnrated,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ],
+              SizedBox(
+                width: 240,
+                child: CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: widget.query.onlyUnrated ?? false,
+                  title: Text(t.views.smartOnlyUnrated),
+                  onChanged: (val) => _report(
+                    widget.query.copyWith(onlyUnrated: val == true ? true : null),
                   ),
                 ),
               ),
@@ -494,12 +411,17 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
         // 4. Volumes (2x2 grid)
         _buildSection(
           title: t.views.smartSectionVolumes,
-          child: Column(
-            children: [
-              Row(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final minWidth = MediaQuery.textScalerOf(context).scale(14) * 14;
+              final width = constraints.maxWidth < 2 * minWidth + Workspace.field
+                  ? constraints.maxWidth
+                  : (constraints.maxWidth - Workspace.field) / 2;
+              return Wrap(
+                spacing: Workspace.field,
+                runSpacing: Workspace.field,
                 children: [
-                  Expanded(
-                    child: _buildVolumeField(
+SizedBox(width: width, child: _buildVolumeField(
                       label: t.views.smartMaxDuration,
                       hint: t.views.smartMaxDurationPlaceholder,
                       unit: t.views.smartUnitMinutes,
@@ -511,11 +433,8 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                           ),
                         );
                       },
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _buildVolumeField(
+                    ),),
+SizedBox(width: width, child: _buildVolumeField(
                       label: t.views.smartMaxEpisodes,
                       hint: t.views.smartMaxEpisodesPlaceholder,
                       unit: t.views.smartUnitEpisodes,
@@ -527,15 +446,8 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                           ),
                         );
                       },
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildVolumeField(
+                    ),),
+SizedBox(width: width, child: _buildVolumeField(
                       label: t.views.smartMaxPages,
                       hint: t.views.smartMaxPagesPlaceholder,
                       unit: t.views.smartUnitPages,
@@ -547,11 +459,8 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                           ),
                         );
                       },
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _buildVolumeField(
+                    ),),
+SizedBox(width: width, child: _buildVolumeField(
                       label: t.views.smartMaxChapters,
                       hint: t.views.smartMaxChaptersPlaceholder,
                       unit: t.views.smartUnitChapters,
@@ -563,11 +472,10 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                           ),
                         );
                       },
-                    ),
-                  ),
+                    ),),
                 ],
-              ),
-            ],
+              );
+            },
           ),
         ),
         const SizedBox(height: 16),
@@ -589,13 +497,9 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                         children: [
                           Text(
                             t.views.smartYearFrom,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.white,
-                            ),
+                            style: Theme.of(context).textTheme.labelLarge,
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: Workspace.related),
                           TsundokuTextField(
                             controller: _yearFromController,
                             keyboardType: TextInputType.number,
@@ -616,7 +520,6 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                     padding: EdgeInsets.fromLTRB(8, 0, 8, 8),
                     child: Text(
                       '—',
-                      style: TextStyle(color: Color(0xFF94A3B8)),
                     ),
                   ),
                   Flexible(
@@ -627,13 +530,9 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                         children: [
                           Text(
                             t.views.smartYearTo,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.white,
-                            ),
+                            style: Theme.of(context).textTheme.labelLarge,
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: Workspace.related),
                           TsundokuTextField(
                             controller: _yearToController,
                             keyboardType: TextInputType.number,
@@ -658,20 +557,15 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                 children: [
                   Text(
                     t.views.smartCreator,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.white,
-                    ),
+                    style: Theme.of(context).textTheme.labelLarge,
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: Workspace.related),
                   TsundokuTextField(
                     controller: _creatorController,
                     placeholder: t.views.smartCreatorPlaceholder,
                     prefixIcon: const Icon(
                       LucideIcons.search,
                       size: 14,
-                      color: Color(0xFF94A3B8),
                     ),
                     onChanged: (val) {
                       _report(
@@ -705,47 +599,14 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                   children: [
                     Text(
                       t.views.smartSortBy,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white,
-                      ),
+                      style: Theme.of(context).textTheme.labelLarge,
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: Workspace.related),
                     DropdownButtonFormField<String>(
                       isExpanded: true,
                       key: ValueKey(widget.query.sortBy ?? 'createdAt'),
                       initialValue: widget.query.sortBy ?? 'createdAt',
-                      dropdownColor: const Color(0xFF1E2230),
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 13,
-                        color: Colors.white,
-                      ),
-                      decoration: InputDecoration(
-                        filled: true,
-                        fillColor: const Color(0xFF0F1219),
-                        constraints: const BoxConstraints(
-                          minHeight: 36,
-                          maxHeight: 36,
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(
-                            color: Color(0x1AFFFFFF),
-                          ),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(
-                            color: Color(0x1AFFFFFF),
-                          ),
-                        ),
-                      ),
+                      itemHeight: null,
                       items:
                           [
                             ('createdAt', t.views.smartSortCreatedAt),
@@ -778,47 +639,14 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                   children: [
                     Text(
                       t.views.smartSortOrder,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white,
-                      ),
+                      style: Theme.of(context).textTheme.labelLarge,
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: Workspace.related),
                     DropdownButtonFormField<String>(
                       isExpanded: true,
                       key: ValueKey(widget.query.sortOrder ?? 'desc'),
                       initialValue: widget.query.sortOrder ?? 'desc',
-                      dropdownColor: const Color(0xFF1E2230),
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 13,
-                        color: Colors.white,
-                      ),
-                      decoration: InputDecoration(
-                        filled: true,
-                        fillColor: const Color(0xFF0F1219),
-                        constraints: const BoxConstraints(
-                          minHeight: 36,
-                          maxHeight: 36,
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(
-                            color: Color(0x1AFFFFFF),
-                          ),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(
-                            color: Color(0x1AFFFFFF),
-                          ),
-                        ),
-                      ),
+                      itemHeight: null,
                       items:
                           [
                             ('desc', t.views.smartSortDesc),
@@ -848,13 +676,9 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                   children: [
                     Text(
                       t.views.smartLimit,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white,
-                      ),
+                      style: Theme.of(context).textTheme.labelLarge,
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: Workspace.related),
                     TsundokuTextField(
                       controller: _limitController,
                       keyboardType: TextInputType.number,
@@ -886,7 +710,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (showDivider) ...[
-          const Divider(color: Colors.white10, height: 1),
+          const Divider(height: Workspace.hairline),
           const SizedBox(height: 16),
         ],
         TsundokuSectionHeader(title),
@@ -900,69 +724,11 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
     required IconData icon,
     required String label,
     required VoidCallback onTap,
-  }) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(8),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1E2230),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: const Color(0x0DFFFFFF)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: const Color(0xFF94A3B8)),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFilterPill({
-    required String label,
-    required bool active,
-    required Color activeColor,
-    required Color activeBorderColor,
-    required Color activeBgColor,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(9999),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        decoration: BoxDecoration(
-          color: active ? activeBgColor : Colors.transparent,
-          borderRadius: BorderRadius.circular(9999),
-          border: Border.all(
-            color: active ? activeBorderColor : const Color(0x1AFFFFFF),
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-            color: active ? activeColor : const Color(0xFF94A3B8),
-          ),
-        ),
-      ),
-    );
-  }
+  }) => OutlinedButton.icon(
+    onPressed: onTap,
+    icon: Icon(icon),
+    label: Text(label),
+  );
 
   Widget _buildVolumeField({
     required String label,
@@ -976,20 +742,16 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
       children: [
         Text(
           label,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-            color: Colors.white,
-          ),
+          style: Theme.of(context).textTheme.labelLarge,
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: Workspace.related),
         TsundokuTextField(
           controller: controller,
           keyboardType: TextInputType.number,
           placeholder: hint,
           suffix: Text(
             unit,
-            style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+            style: Theme.of(context).textTheme.bodySmall,
           ),
           onChanged: onChanged,
         ),

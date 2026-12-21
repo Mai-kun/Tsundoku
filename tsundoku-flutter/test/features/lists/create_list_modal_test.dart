@@ -116,6 +116,13 @@ Widget _buildSubject({
 }
 
 void main() {
+  test('saved list colors stay independent from the display fallback', () {
+    expect(customListColor('#473bb8'), const Color(0xff473bb8));
+    expect(customListColor(null), const Color(0xff087f88));
+    expect(customListColor('invalid'), customListColor(null));
+    expect(customListForeground(customListColor('ffffff')), Colors.black);
+    expect(customListForeground(customListColor('#000000')), Colors.white);
+  });
   testWidgets('hides when isOpen is false', (tester) async {
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -153,7 +160,7 @@ void main() {
     expect(find.text('О чём эта подборка...'), findsOneWidget);
 
     final saveButtonFinder = find.widgetWithText(
-      ElevatedButton,
+      FilledButton,
       'Создать список',
     );
     expect(saveButtonFinder, findsOneWidget);
@@ -165,7 +172,9 @@ void main() {
     await tester.pumpAndSettle();
 
     // Select color (click second color)
-    await tester.tap(find.byType(InkWell).at(4)); // color circles
+    final swatch = find.byKey(const ValueKey('#4a72b8'));
+    await tester.ensureVisible(swatch);
+    await tester.tap(swatch);
     await tester.pumpAndSettle();
 
     // Select heart icon
@@ -241,6 +250,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(adapter.lastRequest?.method, 'PUT');
+    expect((adapter.lastBody as Map<String, dynamic>)['color'], '#3f8f6b');
     expect(adapter.lastRequest?.path, contains('/api/lists/l1'));
     expect(saved, isTrue);
     expect(closed, isTrue);
@@ -319,8 +329,8 @@ void main() {
         findsOneWidget,
       );
       expect(adapter.lastRequest, isNull);
-      final save = find.widgetWithText(ElevatedButton, 'Сохранить');
-      expect(tester.widget<ElevatedButton>(save).onPressed, isNull);
+      final save = find.widgetWithText(FilledButton, 'Сохранить');
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
     });
 
     testWidgets('unavailable is distinct from zero and supports retry', (

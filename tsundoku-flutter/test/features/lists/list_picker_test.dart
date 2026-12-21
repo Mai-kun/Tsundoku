@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/features/lists/list_picker.dart';
@@ -120,7 +119,7 @@ void main() {
     expect(find.text('Films by rule'), findsNothing);
     expect(find.textContaining('5'), findsOneWidget); // listTitles(5)
     // Чекбокс l1 включён (accent-indigo).
-    expect(find.byIcon(LucideIcons.check), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is CheckboxListTile && w.value == true), findsOneWidget);
   });
 
   testWidgets('toggle: POST add → тост «Добавлено в список»', (tester) async {
@@ -167,7 +166,7 @@ void main() {
     final toasts = container.read(toastStoreProvider);
     expect(toasts.any((t) => t.title.contains('Добавлено в список')), isTrue);
     // Чекбокс стал включённым.
-    expect(find.byIcon(LucideIcons.check), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is CheckboxListTile && w.value == true), findsOneWidget);
   });
 
   testWidgets('toggle откат при ошибке: чекбокс возвращается + error-тост', (
@@ -212,7 +211,7 @@ void main() {
     await tester.tap(find.text('Читаю'));
     await tester.pumpAndSettle();
     // Чекбокс откатился (не включён).
-    expect(find.byIcon(LucideIcons.check), findsNothing);
+    expect(find.byWidgetPredicate((w) => w is CheckboxListTile && w.value == true), findsNothing);
     // Error-тост.
     final toasts = container.read(toastStoreProvider);
     expect(toasts.any((t) => t.type == ToastType.error), isTrue);

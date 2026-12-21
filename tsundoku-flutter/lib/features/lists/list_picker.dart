@@ -1,6 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/features/lists/ListPicker.svelte`.
-///
-/// List membership picker with optimistic toggles and rollback when a write fails.
 library;
 
 import 'dart:async';
@@ -16,6 +13,7 @@ import '../../shared/types/dtos.dart';
 import '../../shared/ui/modal.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
 import '../../shared/ui/toast.dart';
+import 'create_list_modal.dart' show customListColor, customListForeground;
 
 /// Adds individual titles and returns confirmed memberships. The server
 /// acknowledges an existing link and a newly created one in the same way.
@@ -423,26 +421,20 @@ class ListPickerState extends ConsumerState<ListPicker> {
       size: ModalSize.md,
       contentPadding: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(th.padding),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: Workspace.related,
               children: [
-                Expanded(
-                  child: Text(
-                    t.views.listPickerTitle,
-                    style: TextStyle(
-                      fontSize: 18, // text-lg
-                      fontWeight: FontWeight.w700, // font-bold
-                      color: th.textPrimary, // text-ink
-                    ),
-                  ),
-                ),
-                _CreateListButton(
-                  label: t.views.listNew,
-                  th: th,
+                Text(t.views.listPickerTitle, style: Theme.of(context).textTheme.titleLarge),
+                TextButton.icon(
+                  icon: const Icon(LucideIcons.plus),
+                  label: Text(t.views.listNew),
                   onPressed: widget.onCreateList,
                 ),
               ],
@@ -457,19 +449,19 @@ class ListPickerState extends ConsumerState<ListPicker> {
               ),
             if (_loading)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 32), // py-8
+                padding: const EdgeInsets.symmetric(vertical: 32),
                 child: Text(
                   t.common.loading,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 14, // text-sm
-                    color: th.textMuted, // text-muted
+                    fontSize: 14,
+                    color: th.textMuted,
                   ),
                 ),
               )
             else if (_lists.isEmpty)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 32), // py-8
+                padding: const EdgeInsets.symmetric(vertical: 32),
                 child: Text(
                   t.views.listPickerEmpty,
                   textAlign: TextAlign.center,
@@ -479,10 +471,10 @@ class ListPickerState extends ConsumerState<ListPicker> {
             else if (_lists.any((list) => !list.isSmart))
               Flexible(
                 child: Container(
-                  margin: const EdgeInsets.only(top: 16), // mt-4
+                  margin: const EdgeInsets.only(top: 16),
                   constraints: const BoxConstraints(
                     maxHeight: 360,
-                  ), // max-h-[60vh] @ 900px
+                  ),
                   child: TsundokuSmoothScrollView(
                     child: Column(
                       children: [
@@ -491,7 +483,6 @@ class ListPickerState extends ConsumerState<ListPicker> {
                             list: list,
                             included: _included.contains(list.id),
                             busy: _busyIds.contains(list.id),
-                            th: th,
                             t: t,
                             onToggle: () => unawaited(_toggle(list)),
                           ),
@@ -513,9 +504,9 @@ class ListPickerState extends ConsumerState<ListPicker> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _TriggerButton(
-          label: t.views.listAddTo,
-          th: th,
+        OutlinedButton.icon(
+          icon: const Icon(LucideIcons.list),
+          label: Text(t.views.listAddTo),
           onPressed: () => unawaited(_showPicker()),
         ),
         modal,
@@ -524,121 +515,10 @@ class ListPickerState extends ConsumerState<ListPicker> {
   }
 }
 
-class _TriggerButton extends StatelessWidget {
-  final String label;
-  final TsundokuTheme th;
-  final VoidCallback onPressed;
-
-  const _TriggerButton({
-    required this.label,
-    required this.th,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onPressed,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 10,
-          ), // px-3 py-2.5
-          decoration: BoxDecoration(
-            color: th.bgSurface.withAlpha(128), // bg-surface/50
-            borderRadius: BorderRadius.circular(8), // rounded-lg
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                LucideIcons.list, // List size={15}
-                size: 15,
-                color: th.accentSoft, // --color-accent-soft
-              ),
-              const SizedBox(width: 10), // gap-2.5
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12, // text-xs
-                  fontWeight: FontWeight.w500, // font-medium
-                  color: th.textMuted, // ink-dim ≈ muted
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CreateListButton extends StatefulWidget {
-  final String label;
-  final TsundokuTheme th;
-  final VoidCallback? onPressed;
-
-  const _CreateListButton({
-    required this.label,
-    required this.th,
-    required this.onPressed,
-  });
-
-  @override
-  State<_CreateListButton> createState() => _CreateListButtonState();
-}
-
-class _CreateListButtonState extends State<_CreateListButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.onPressed,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 6,
-          ), // px-2.5 py-1.5
-          decoration: BoxDecoration(
-            color: _hovered ? Theme.of(context).hoverColor : Colors.transparent,
-            borderRadius: BorderRadius.circular(8), // rounded-lg
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                LucideIcons.plus, // Plus size={14}
-                size: 14,
-                color: widget.th.accentSoft, // text-accent-soft
-              ),
-              const SizedBox(width: 6), // gap-1.5
-              Text(
-                widget.label,
-                style: TextStyle(
-                  fontSize: 12, // text-xs
-                  fontWeight: FontWeight.w600, // font-semibold
-                  color: widget.th.accentSoft,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _ListRow extends StatelessWidget {
   final CustomListSummary list;
   final bool included;
   final bool busy;
-  final TsundokuTheme th;
   final Translations t;
   final VoidCallback onToggle;
 
@@ -646,101 +526,25 @@ class _ListRow extends StatelessWidget {
     required this.list,
     required this.included,
     required this.busy,
-    required this.th,
     required this.t,
     required this.onToggle,
   });
 
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: busy ? null : onToggle,
-        child: Opacity(
-          opacity: busy ? 0.6 : 1,
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 12,
-            ), // px-3 py-3
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8), // rounded-lg
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 16, // h-4 w-4
-                  height: 16,
-                  decoration: BoxDecoration(
-                    color: included
-                        ? const Color(0xFF6366F1)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(3),
-                    border: Border.all(
-                      color: included
-                          ? const Color(0xFF6366F1)
-                          : Colors.white.withAlpha(77),
-                    ),
-                  ),
-                  child: included
-                      ? const Icon(
-                          LucideIcons.check,
-                          size: 11,
-                          color: Colors.white,
-                        )
-                      : const SizedBox.shrink(),
-                ),
-                const SizedBox(width: 12), // gap-3
-                Container(
-                  width: 32, // h-8 w-8
-                  height: 32,
-                  decoration: BoxDecoration(
-                    // background: list.color ?? var(--color-accent)
-                    color: _parseColor(list.color) ?? th.accent,
-                    borderRadius: BorderRadius.circular(8), // rounded-lg
-                  ),
-                  child: const Icon(
-                    LucideIcons.list,
-                    size: 15,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    list.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis, // truncate
-                    style: TextStyle(
-                      fontSize: 14, // text-sm
-                      fontWeight: FontWeight.w500, // font-medium
-                      color: th.textPrimary, // text-ink
-                    ),
-                  ),
-                ),
-                Text(
-                  t.views.listTitles(count: list.itemsCount),
-                  style: TextStyle(
-                    fontSize: 12, // text-xs
-                    color: th.textMuted, // text-muted
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+    final color = customListColor(list.color);
+    return CheckboxListTile(
+      value: included,
+      onChanged: busy ? null : (_) => onToggle(),
+      contentPadding: EdgeInsets.zero,
+      secondary: CircleAvatar(
+        radius: Workspace.inset,
+        backgroundColor: color,
+        foregroundColor: customListForeground(color),
+        child: const Icon(LucideIcons.list, size: Workspace.iconSmall),
       ),
+      title: Text(list.name),
+      subtitle: Text(t.views.listTitles(count: list.itemsCount)),
     );
-  }
-
-  /// The API supplies list colors as hex strings.
-  Color? _parseColor(String? hex) {
-    if (hex == null || hex.isEmpty) return null;
-    final cleaned = hex.replaceFirst('#', '');
-    if (cleaned.length != 6) return null;
-    final value = int.tryParse(cleaned, radix: 16);
-    if (value == null) return null;
-    return Color(0xFF000000 | value);
   }
 }

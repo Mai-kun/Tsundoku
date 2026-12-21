@@ -21,6 +21,12 @@ Prefer coherent batches. Run independent analysis and implementation concurrentl
 3. Return failures and logs to the responsible owner. Correct the cause and rerun affected checks. Continue unrelated work. Candidate commits remain provisional until the lead reviews each diff and its passing centralized verification. Integrate verified changes incrementally in dependency order, preserving ancestry. Keep unrelated work in separate Conventional Commits.
 4. Run one final integrated `task gate` on the complete engineering batch. Avoid duplicate full suites. Preserve the actual gate status. A successful targeted retry cannot change a failed gate result. Keep experiments and unverified changes out of `dev`. Never rewrite Git history. Push only with explicit user authorization.
 
+## Protect release automation
+
+Keep atomic Conventional Commits accurate. Use `feat` for features and `BREAKING CHANGE` only for genuine incompatibilities. Determine the expected increment from the actual workflow and commit range. Preserve automatic version calculation, release tag creation and release triggers. Never choose the next release version, create tags manually, introduce another versioning system or increment version files unless existing automation explicitly requires a file change.
+
+Treat pushing to `main` as authorizing a release. Never merge into or push to `main` without explicit owner authorization. Never trigger publication for local verification or change the workflow to accommodate a development batch.
+
 ## Close the batch
 
 Register temporary resources before creation. Keep evidence outside the checkout. Only the lead may clean up. Confirm agents stopped, ancestry, cleanliness including ignored files, process and handle checks, and evidence retention. Remove only verified disposable outputs, workspaces and safely integrated temporary branches. Preserve historical, unknown, dirty, active and unintegrated resources. Run the recovery sweep after interruption. Never access or delete production data, `Databases/`, user configuration or recovery snapshots.

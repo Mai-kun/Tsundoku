@@ -1259,11 +1259,8 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                 crossAxisCount: crossAxisCount,
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,
-                // Reserve room for scaled text, the event label and a touch-sized refresh action.
-                mainAxisExtent: math.max(
-                  98.0,
-                  Workspace.field + 48 * scale + tokens.target(context),
-                ),
+                // Poster plus insets, or three scaled lines and the badge padding.
+                mainAxisExtent: math.max(98.0, Workspace.section + 60 * scale),
               ),
               itemBuilder: (context, index) {
                 final item = items[index];
@@ -2199,52 +2196,21 @@ class _FeedCard extends StatelessWidget {
             ),
             const SizedBox(width: 12),
 
-            // Right: title, type/progress, badge, optional quick-refresh
+            // Keep the refresh target beside the entire text block.
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          item.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: tokens.textPrimary,
-                          ),
-                        ),
-                      ),
-                      if (item.kind == CalendarEventKind.autoRefresh) ...[
-                        const SizedBox(width: 4),
-                        SizedBox(
-                          width: tokens.target(context),
-                          height: tokens.target(context),
-                          child: IconButton(
-                            tooltip: checkTooltip,
-                            onPressed: isChecking ? null : onCheckNow,
-                            padding: EdgeInsets.zero,
-                            iconSize: 14,
-                            icon: isChecking
-                                ? const SizedBox(
-                                    width: 13,
-                                    height: 13,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : Icon(
-                                    LucideIcons.refreshCw,
-                                    color: TsundokuTheme.of(context).roles.link,
-                                  ),
-                          ),
-                        ),
-                      ],
-                    ],
+                  Text(
+                    item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: tokens.textPrimary,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -2299,6 +2265,29 @@ class _FeedCard extends StatelessWidget {
                 ],
               ),
             ),
+            if (item.kind == CalendarEventKind.autoRefresh) ...[
+              const SizedBox(width: Workspace.related),
+              SizedBox(
+                width: tokens.target(context),
+                height: tokens.target(context),
+                child: IconButton(
+                  tooltip: checkTooltip,
+                  onPressed: isChecking ? null : onCheckNow,
+                  padding: EdgeInsets.zero,
+                  iconSize: 14,
+                  icon: isChecking
+                      ? const SizedBox(
+                          width: 13,
+                          height: 13,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Icon(
+                          LucideIcons.refreshCw,
+                          color: TsundokuTheme.of(context).roles.link,
+                        ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

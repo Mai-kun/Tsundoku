@@ -78,35 +78,18 @@ class _DetailTabsState extends ConsumerState<DetailTabs>
             isScrollable: true,
             tabAlignment: TabAlignment.start,
             onTap: (index) => widget.onSelect(_tabs[index]),
-            splashFactory: NoSplash.splashFactory,
-            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-            dividerColor: Colors.white.withAlpha(21), // border-white/[0.08]
-            indicatorSize: TabBarIndicatorSize.label,
-            indicatorColor: th.accent, // bg-[var(--color-accent)]
-            indicatorWeight: 2, // h-0.5
-            indicatorPadding: const EdgeInsets.symmetric(horizontal: 0),
-            labelColor: Colors.white, // active → text-white
-            unselectedLabelColor: th.textMuted, // text-muted
-            labelStyle: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 14, // text-sm
-              fontWeight: FontWeight.w600, // font-semibold
-            ),
-            unselectedLabelStyle: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            ),
-            labelPadding: const EdgeInsets.symmetric(horizontal: 12),
+            dividerColor:th.borderSubtle,
+            indicatorSize:TabBarIndicatorSize.label,
+            indicatorColor:th.roles.link,
+            labelColor:th.textPrimary,
+            unselectedLabelColor:th.textMuted,
+            labelStyle:Theme.of(context).textTheme.labelLarge,
+            labelPadding:const EdgeInsets.symmetric(horizontal:Workspace.field),
             tabs: [
               for (final tab in _tabs)
                 Tab(
-                  height: 45,
-                  child: _HoverTabItem(
-                    active: tab == widget.active,
-                    th: th,
-                    child: _tabContent(t, th, tab),
-                  ),
+                  height: MediaQuery.textScalerOf(context).scale(Workspace.touch).clamp(Workspace.touch,double.infinity).toDouble(),
+                  child: _tabContent(t,th,tab),
                 ),
             ],
           ),
@@ -159,8 +142,8 @@ class _DetailTabsState extends ConsumerState<DetailTabs>
         vertical: 2,
       ), // px-2 py-0.5
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(999), // rounded-full
-        color: Colors.white.withAlpha(26), // bg-white/10
+        borderRadius: BorderRadius.circular(Workspace.radius),
+        color: TsundokuTheme.of(context).bgHover,
       ),
       child: Text(
         text,
@@ -168,48 +151,6 @@ class _DetailTabsState extends ConsumerState<DetailTabs>
           fontSize: 12, // text-xs
           color: color,
         ),
-      ),
-    );
-  }
-}
-
-class _HoverTabItem extends StatefulWidget {
-  final bool active;
-  final TsundokuTheme th;
-  final Widget child;
-
-  const _HoverTabItem({
-    required this.active,
-    required this.th,
-    required this.child,
-  });
-
-  @override
-  State<_HoverTabItem> createState() => _HoverTabItemState();
-}
-
-class _HoverTabItemState extends State<_HoverTabItem> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = widget.active || _hovered
-        ? Colors.white
-        : widget.th.textMuted;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedDefaultTextStyle(
-        duration: const Duration(milliseconds: 150),
-        curve: Curves.easeOutCubic,
-        style: TextStyle(
-          fontFamily: 'Inter',
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: color,
-        ),
-        child: widget.child,
       ),
     );
   }

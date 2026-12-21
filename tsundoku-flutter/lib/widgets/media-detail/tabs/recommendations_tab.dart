@@ -289,7 +289,7 @@ class _RecommendationCardState extends State<_RecommendationCard> {
                   color: _hovered
                       ? th
                             .accentSoft // group-hover:text-[var(--color-accent-soft)]
-                      : Colors.white,
+                      : th.textPrimary,
                 ),
               ),
             ),
@@ -311,10 +311,10 @@ class _RecommendationCardState extends State<_RecommendationCard> {
                   if (rec.rating != null && rec.rating! > 0)
                     Text(
                       '★ ${rec.rating!.toStringAsFixed(1)}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700, // font-bold
-                        color: Color(0xFFFBBF24), // text-amber-400
+                        color: th.warning,
                       ),
                     ),
                 ],

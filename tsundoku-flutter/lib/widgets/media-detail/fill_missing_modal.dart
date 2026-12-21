@@ -17,11 +17,6 @@ import '../../shared/ui/modal.dart';
 import '../../shared/ui/popover_menu.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
 
-const Color _kEmerald300 = Color(0xFF6EE7B7);
-const Color _kEmerald400 = Color(0xFF34D399);
-const Color _kSlate300 = Color(0xFFCBD5E1);
-const Color _kRose300 = Color(0xFFFDA4AF);
-const Color _kAccentSoft = Color(0xFFA5B4FC); // --color-accent-soft
 
 class _EmptyFieldCheck {
   final String id;
@@ -427,21 +422,21 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
         children: [
           // ---- Header ----
           Padding(
-            padding: const EdgeInsets.all(20), // p-5
+            padding: const EdgeInsets.all(Workspace.inset), // p-5
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(LucideIcons.sparkles, size: 16, color: _kAccentSoft),
+                    Icon(LucideIcons.sparkles, size: 16, color: th.roles.link),
                     const SizedBox(width: 8), // gap-2
                     Text(
                       t.detail.fillMissingTitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16, // text-base
                         fontWeight: FontWeight.w600, // font-semibold
-                        color: Colors.white,
+                        color: th.textPrimary,
                       ),
                     ),
                   ],
@@ -463,11 +458,11 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
           // ---- Source picker ----
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(20), // p-5
-            decoration: const BoxDecoration(
+            padding: const EdgeInsets.all(Workspace.inset), // p-5
+            decoration: BoxDecoration(
               border: Border(
-                top: BorderSide(color: Color(0x14FFFFFF)),
-              ), // /[0.08]
+                top: BorderSide(color: th.borderSubtle),
+              ),
             ),
             child: Row(
               children: [
@@ -512,126 +507,20 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 12), // px-5 pb-3
               child: Text(
                 t.detail.fillMissingSourcesFailed,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: _kRose300,
+                  color: th.danger,
                 ), // text-xs text-rose-300
               ),
             ),
 
-          // ---- Footer ----
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(20), // p-5
-            decoration: const BoxDecoration(
-              border: Border(
-                top: BorderSide(color: Color(0x14FFFFFF)),
-              ), // /[0.08]
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                _Hover(
-                  builder: (context, hovered) => MouseRegion(
-                    cursor: widget.busy
-                        ? SystemMouseCursors.wait
-                        : SystemMouseCursors.click,
-                    child: GestureDetector(
-                      onTap: widget.busy ? null : widget.onClose,
-                      child: Opacity(
-                        opacity: widget.busy ? 0.6 : 1,
-                        child: Container(
-                          height: 38,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: hovered && !widget.busy
-                                  ? th.borderHover
-                                  : th.borderStrong,
-                            ),
-                            color: hovered && !widget.busy
-                                ? th.bgHover
-                                : th.bgSurface,
-                          ),
-                          child: Text(
-                            t.detail.fillMissingCancel,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: hovered && !widget.busy
-                                  ? Colors.white
-                                  : th.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                _Hover(
-                  builder: (context, hovered) {
-                    final disabled = widget.busy || options.isEmpty;
-                    return MouseRegion(
-                      cursor: disabled
-                          ? SystemMouseCursors
-                                .wait // disabled:cursor-wait
-                          : SystemMouseCursors.click,
-                      child: GestureDetector(
-                        onTap: disabled
-                            ? null
-                            : () => widget.onFill(selectedValue),
-                        child: Opacity(
-                          opacity: disabled ? 0.6 : 1, // disabled:opacity-60
-                          child: Container(
-                            height: 38,
-                            padding: const EdgeInsets.symmetric(horizontal: 18),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(
-                                8,
-                              ), // rounded-lg
-                              color: hovered && !disabled
-                                  ? th
-                                        .accentHover // hover:bg-accent-hover
-                                  : th.accent, // bg-accent
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (widget.busy) ...[
-                                  const SizedBox(
-                                    width: 14,
-                                    height: 14,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8), // gap-2
-                                ],
-                                Text(
-                                  widget.busy
-                                      ? t.detail.fillMissingRunning
-                                      : t.detail.fillMissing,
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
+          Padding(
+            padding: const EdgeInsets.all(Workspace.inset),
+            child:Wrap(alignment:WrapAlignment.end,spacing:Workspace.related,runSpacing:Workspace.related,children:[
+              TextButton(onPressed:widget.busy?null:widget.onClose,child:Text(t.detail.fillMissingCancel)),
+              FilledButton(onPressed:widget.busy||options.isEmpty?null:()=>widget.onFill(selectedValue),
+                child:Text(widget.busy?t.detail.fillMissingRunning:t.detail.fillMissing)),
+            ]),
           ),
         ],
       ),
@@ -646,9 +535,9 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20), // p-5
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: Color(0x14FFFFFF))), // /[0.08]
+      padding: const EdgeInsets.all(Workspace.inset), // p-5
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: th.borderSubtle)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -658,26 +547,26 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
             children: [
               Text(
                 t.mediaDetailUi.fillMissing.preview.toUpperCase(),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12, // text-xs
                   fontWeight: FontWeight.w700, // font-bold
                   letterSpacing: 0.6, // tracking-wider
-                  color: _kSlate300, // text-slate-300
+                  color: th.textPrimary,
                 ),
               ),
               if (_previewLoading)
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const SizedBox(
+                    SizedBox(
                       width: 13,
                       height: 13,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: _kAccentSoft,
+                        color: th.roles.link,
                       ),
                     ),
-                    const SizedBox(width: 6), // gap-1.5
+                    const SizedBox(width: Workspace.related), // gap-1.5
                     Text(
                       t.mediaDetailUi.fillMissing.checking,
                       style: TextStyle(
@@ -698,7 +587,7 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
                 child: Container(
                   height: 28, // h-7
                   decoration: BoxDecoration(
-                    color: Colors.white.withAlpha(10), // bg-white/[0.04]
+                    color: th.bgHover,
                     borderRadius: BorderRadius.circular(8), // rounded-lg
                   ),
                 ),
@@ -710,16 +599,16 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8), // rounded-lg
                 border: Border.all(
-                  color: _kEmerald400.withAlpha(51),
-                ), // border-emerald-500/20
-                color: _kEmerald400.withAlpha(26), // bg-emerald-500/10
+                  color: th.success.withAlpha(51),
+                ),
+                color: th.success.withAlpha(26),
               ),
               child: Text(
                 t.mediaDetailUi.fillMissing.allFilled,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: _kEmerald300,
-                ), // text-emerald-300
+                  color: th.success,
+                ),
               ),
             )
           else ...[
@@ -764,22 +653,23 @@ class _PreviewRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final th=TsundokuTheme.of(context);
     final hasValue = value != null;
     return Container(
       padding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: 6,
+        horizontal: Workspace.field,
+        vertical: Workspace.related,
       ), // px-2.5 py-1.5
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8), // rounded-lg
         border: Border.all(
           color: hasValue
-              ? _kEmerald400.withAlpha(64) // border-emerald-500/25
-              : Colors.white.withAlpha(10), // border-white/[0.04]
+              ? th.success.withAlpha(64)
+              : th.borderSubtle,
         ),
         color: hasValue
-            ? _kEmerald400.withAlpha(26) // bg-emerald-500/10
-            : Colors.white.withAlpha(5), // bg-white/[0.02]
+            ? th.success.withAlpha(26)
+            : th.bgHover,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -788,13 +678,13 @@ class _PreviewRow extends StatelessWidget {
             child: Row(
               children: [
                 if (hasValue) ...[
-                  const Text(
+                  Text(
                     '✓',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: _kEmerald400,
-                    ), // text-emerald-400
+                      color: th.success,
+                    ),
                   ),
                   const SizedBox(width: 8), // gap-2
                   Flexible(
@@ -803,19 +693,19 @@ class _PreviewRow extends StatelessWidget {
                         children: [
                           TextSpan(
                             text: field.label,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600, // font-semibold
-                              color: Colors.white,
+                              color: th.textPrimary,
                             ),
                           ),
                           TextSpan(
                             text: ' — $value',
                             style: TextStyle(
                               fontSize: 12,
-                              color: _kEmerald300.withAlpha(
+                              color: th.success.withAlpha(
                                 204,
-                              ), // text-emerald-300/80
+                              ),
                             ),
                           ),
                         ],
@@ -829,7 +719,7 @@ class _PreviewRow extends StatelessWidget {
                     '—',
                     style: TextStyle(
                       fontSize: 12,
-                      color: TsundokuTheme.of(context).textMuted,
+                      color: th.textMuted,
                     ),
                   ),
                   const SizedBox(width: 8), // gap-2
@@ -839,9 +729,9 @@ class _PreviewRow extends StatelessWidget {
                         children: [
                           TextSpan(
                             text: field.label,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: _kSlate300, // text-slate-300
+                              color: th.textPrimary,
                             ),
                           ),
                           TextSpan(
@@ -849,7 +739,7 @@ class _PreviewRow extends StatelessWidget {
                                 ' — ${t.mediaDetailUi.fillMissing.noSourceData}',
                             style: TextStyle(
                               fontSize: 11, // text-[11px]
-                              color: TsundokuTheme.of(context)
+                              color: th
                                   .textMuted, // text-muted
                             ),
                           ),
@@ -872,45 +762,23 @@ class _PreviewRow extends StatelessWidget {
               ), // px-1.5 py-0.5
               decoration: BoxDecoration(
                 border: Border.all(
-                  color: _kEmerald400.withAlpha(77),
-                ), // border-emerald-500/30
-                color: _kEmerald400.withAlpha(51), // bg-emerald-500/20
+                  color: th.success.withAlpha(77),
+                ),
+                color: th.success.withAlpha(51),
                 borderRadius: BorderRadius.circular(4), // rounded
               ),
               child: Text(
                 t.mediaDetailUi.fillMissing.willFill,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 10, // text-[10px]
                   fontWeight: FontWeight.w700, // font-bold
-                  color: _kEmerald300,
+                  color: th.success,
                 ),
               ),
             ),
           ],
         ],
       ),
-    );
-  }
-}
-
-class _Hover extends StatefulWidget {
-  final Widget Function(BuildContext context, bool hovered) builder;
-
-  const _Hover({required this.builder});
-
-  @override
-  State<_Hover> createState() => _HoverState();
-}
-
-class _HoverState extends State<_Hover> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: widget.builder(context, _hovered),
     );
   }
 }

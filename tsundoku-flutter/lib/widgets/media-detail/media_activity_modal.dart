@@ -166,10 +166,10 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
                 horizontal: 20,
                 vertical: 16,
               ), // px-5 py-4
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 border: Border(
-                  bottom: BorderSide(color: Color(0x14FFFFFF)),
-                ), // /[0.08]
+                  bottom: BorderSide(color: th.borderSubtle),
+                ),
               ),
               child: Row(
                 children: [
@@ -177,7 +177,7 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
                     LucideIcons.history,
                     size: 18,
                     color: th.accentSoft,
-                  ), // accent-soft
+                  ),
                   const SizedBox(width: 12), // gap-3
                   Expanded(
                     child: Column(
@@ -185,10 +185,10 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
                       children: [
                         Text(
                           t.views.historyTitle,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14, // text-sm
                             fontWeight: FontWeight.w700, // font-bold
-                            color: Colors.white,
+                            color: th.textPrimary,
                           ),
                         ),
                         Text(
@@ -203,11 +203,7 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
                       ],
                     ),
                   ),
-                  _ActivityCloseButton(
-                    label: t.detail.activityModal.close,
-                    th: th,
-                    onClose: widget.onClose,
-                  ),
+                  IconButton(tooltip:t.detail.activityModal.close,onPressed:widget.onClose,icon:const Icon(LucideIcons.x)),
                 ],
               ),
             ),
@@ -218,8 +214,8 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
               ), // px-5 py-3
               decoration: BoxDecoration(
                 color: th.bgSurface.withAlpha(77), // bg-surface/30
-                border: const Border(
-                  bottom: BorderSide(color: Color(0x14FFFFFF)),
+                border: Border(
+                  bottom: BorderSide(color: th.borderSubtle),
                 ),
               ),
               child: Row(
@@ -263,15 +259,15 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(8), // rounded-lg
                           border: Border.all(
-                            color: Colors.white.withAlpha(26),
-                          ), // white/10
+                            color: th.bgHover,
+                          ),
                           color: th.bgSurface, // bg-field
                         ),
                         child: Text(
                           _selectedDate.isEmpty ? '—' : _selectedDate,
                           style: TextStyle(
                             fontSize: 12, // text-xs
-                            color: Colors.white,
+                            color: th.textPrimary,
                           ),
                         ),
                       ),
@@ -291,7 +287,7 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
                         ), // px-2.5 py-1.5
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.white.withAlpha(26)),
+                          border: Border.all(color: th.borderSubtle),
                           color: th.bgSurface, // bg-field
                         ),
                         child: Text(
@@ -312,7 +308,7 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
                 constraints: const BoxConstraints(
                   minHeight: 220,
                 ), // min-h-[220px]
-                padding: const EdgeInsets.all(20), // p-5
+                padding: const EdgeInsets.all(Workspace.inset), // p-5
                 child: _loading
                     ? Column(
                         children: [
@@ -335,24 +331,20 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
                         padding: const EdgeInsets.all(24), // p-6
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(8),
-                          color: const Color(0x0DF87171), // rose-400/5
+                          color: th.bgActive,
                         ),
                         child: Column(
                           children: [
                             Text(
                               errorMessage(_loadError!, locale),
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14, // text-sm
-                                color: Color(0xFFFECDD3), // text-rose-200
+                                color: th.danger,
                               ),
                             ),
                             const SizedBox(height: 12), // gap-3
-                            _RetryActivityButton(
-                              label: t.common.retry,
-                              th: th,
-                              onTap: _retry,
-                            ),
+                            OutlinedButton(onPressed:_retry,child:Text(t.common.retry)),
                           ],
                         ),
                       )
@@ -449,7 +441,7 @@ class _ActivityRow extends StatelessWidget {
       padding: const EdgeInsets.all(12), // p-3
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8), // rounded-lg
-        border: Border.all(color: Colors.white.withAlpha(13)), // white/5
+        border: Border.all(color: TsundokuTheme.of(context).borderSubtle),
         color: th.bgCard.withAlpha(153), // bg-card/60
       ),
       child: Row(
@@ -458,10 +450,10 @@ class _ActivityRow extends StatelessWidget {
             width: 36, // h-9 w-9
             height: 36,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(6), // rounded-md
+              borderRadius: BorderRadius.circular(Workspace.radius),
               color: th.accent.withAlpha(38), // bg-accent/15
             ),
-            child: Icon(icon, size: 16, color: th.accentSoft), // accent-soft
+            child: Icon(icon, size: 16, color: th.accentSoft),
           ),
           const SizedBox(width: 14), // gap-3.5
           Expanded(
@@ -487,12 +479,12 @@ class _ActivityRow extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11, // text-[11px]
                           fontWeight: FontWeight.w500, // font-medium
-                          color: Colors.white.withAlpha(204), // white/80
+                          color: TsundokuTheme.of(context).textPrimary,
                         ),
                       ),
-                      const SizedBox(width: 6), // gap-1.5
+                      const SizedBox(width: Workspace.related), // gap-1.5
                       Text('·', style: TextStyle(color: th.textMuted)),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: Workspace.related),
                       Flexible(
                         child: Text(
                           formatHistoryDate(event.createdAt, locale),
@@ -514,123 +506,28 @@ class _ActivityRow extends StatelessWidget {
               width: 28, // h-7 w-7
               height: 28,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(6), // rounded-md
+                borderRadius: BorderRadius.circular(Workspace.radius),
                 color: Colors.transparent,
               ),
               child: deleting
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 13,
                       height: 13,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Color(0xFF94A3B8),
+                        color: TsundokuTheme.of(context).textMuted,
                       ),
                     )
                   : Icon(
                       LucideIcons.trash2,
                       size: 13,
                       color: busy
-                          ? Colors.white.withAlpha(102) // disabled:opacity-40
+                          ? TsundokuTheme.of(context).textMuted // disabled:opacity-40
                           : th.textMuted,
                     ), // text-muted
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _RetryActivityButton extends StatelessWidget {
-  final String label;
-  final TsundokuTheme th;
-  final VoidCallback onTap;
-
-  const _RetryActivityButton({
-    required this.label,
-    required this.th,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 8,
-        ), // px-4 py-2
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(6), // rounded-md
-          color: th.accent, // bg-accent
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(LucideIcons.refreshCw, size: 14, color: Colors.white),
-            const SizedBox(width: 8), // gap-2
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 12, // text-xs
-                fontWeight: FontWeight.w500, // font-medium
-                color: Colors.white,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ActivityCloseButton extends StatefulWidget {
-  final String label;
-  final TsundokuTheme th;
-  final VoidCallback onClose;
-
-  const _ActivityCloseButton({
-    required this.label,
-    required this.th,
-    required this.onClose,
-  });
-
-  @override
-  State<_ActivityCloseButton> createState() => _ActivityCloseButtonState();
-}
-
-class _ActivityCloseButtonState extends State<_ActivityCloseButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: widget.label, // aria-label
-      child: MouseRegion(
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          onTap: widget.onClose,
-          child: Container(
-            padding: const EdgeInsets.all(6), // p-1.5
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(6), // rounded-md
-              color: _hovered
-                  ? Theme.of(context).hoverColor
-                  : Colors.transparent,
-            ),
-            child: Icon(
-              LucideIcons.x,
-              size: 16,
-              color: _hovered
-                  ? Colors
-                        .white // hover:text-white
-                  : widget.th.textMuted, // text-muted
-            ),
-          ),
-        ),
       ),
     );
   }

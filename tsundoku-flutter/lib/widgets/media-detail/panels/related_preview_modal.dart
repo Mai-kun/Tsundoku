@@ -150,7 +150,7 @@ class RelatedPreviewModal extends ConsumerWidget {
                                             FontWeight.w600, // font-semibold
                                         letterSpacing: 0.6, // tracking-wider
                                         color:
-                                            th.accentSoft, // text-accent-soft
+                                            th.accentSoft,
                                       ),
                                     ),
                                   ),
@@ -165,7 +165,7 @@ class RelatedPreviewModal extends ConsumerWidget {
                                           999,
                                         ),
                                         border: Border.all(
-                                          color: Colors.white.withAlpha(64),
+                                          color: th.textMuted,
                                         ), // accent/40
                                         color: th.accent.withAlpha(
                                           51,
@@ -188,8 +188,8 @@ class RelatedPreviewModal extends ConsumerWidget {
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(999),
                                       border: Border.all(
-                                        color: Colors.white.withAlpha(26),
-                                      ), // white/10
+                                        color: th.bgHover,
+                                      ),
                                       color: th.bgSurface, // bg-field
                                     ),
                                     child: Text(
@@ -207,10 +207,10 @@ class RelatedPreviewModal extends ConsumerWidget {
                                 padding: const EdgeInsets.only(top: 4), // mt-1
                                 child: Text(
                                   entry.title,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 18, // text-lg
                                     fontWeight: FontWeight.w700, // font-bold
-                                    color: Colors.white,
+                                    color: th.textPrimary,
                                   ),
                                 ),
                               ),
@@ -238,7 +238,7 @@ class RelatedPreviewModal extends ConsumerWidget {
                                             6,
                                           ), // md
                                           border: Border.all(
-                                            color: Colors.white.withAlpha(26),
+                                            color: th.bgHover,
                                           ),
                                           color: th.bgSurface, // bg-field
                                         ),
@@ -259,37 +259,33 @@ class RelatedPreviewModal extends ConsumerWidget {
                                             if (r.score != null && r.score! > 0)
                                               Row(
                                                 children: [
-                                                  const Icon(
+                                                  Icon(
                                                     LucideIcons.star,
                                                     size: 11,
-                                                    color: Color(
-                                                      0xFFF59E0B,
-                                                    ), // text-star
+                                                    color: th.warning, // text-star
                                                   ),
                                                   const SizedBox(
                                                     width: 2,
                                                   ), // gap-0.5
                                                   Text(
                                                     r.score!.toStringAsFixed(1),
-                                                    style: const TextStyle(
+                                                    style: TextStyle(
                                                       fontSize: 12,
                                                       fontWeight: FontWeight
                                                           .w700, // font-bold
-                                                      color: Color(
-                                                        0xFFF59E0B,
-                                                      ), // text-star
+                                                      color: th.warning, // text-star
                                                     ),
                                                   ),
                                                 ],
                                               )
                                             else if (loading)
-                                              const SizedBox(
+                                              SizedBox(
                                                 width: 12,
                                                 height: 12,
                                                 child:
                                                     CircularProgressIndicator(
                                                       strokeWidth: 2,
-                                                      color: Color(0xFF94A3B8),
+                                                      color: th.textMuted,
                                                     ),
                                               )
                                             else
@@ -312,9 +308,9 @@ class RelatedPreviewModal extends ConsumerWidget {
                                     vertical: 2,
                                   ),
                                   decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(6),
+                                    borderRadius: BorderRadius.circular(Workspace.radius),
                                     border: Border.all(
-                                      color: Colors.white.withAlpha(26),
+                                      color: th.bgHover,
                                     ),
                                     color: th.bgSurface, // bg-field
                                   ),
@@ -445,9 +441,9 @@ class RelatedPreviewModal extends ConsumerWidget {
                     Container(
                       margin: const EdgeInsets.only(top: 20), // mt-5
                       padding: const EdgeInsets.only(top: 16), // pt-4
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         border: Border(
-                          top: BorderSide(color: Color(0x14FFFFFF)),
+                          top: BorderSide(color: th.borderSubtle),
                         ), // border-border /[0.08]
                       ),
                       child: Column(
@@ -475,7 +471,7 @@ class RelatedPreviewModal extends ConsumerWidget {
                                     ? FontStyle.italic
                                     : FontStyle.normal,
                                 color: (entry.description?.isEmpty ?? true)
-                                    ? th.textMuted.withAlpha(178) // /70
+                                    ? th.textMuted.withAlpha(178)
                                     : th.textMuted, // text-muted
                               ),
                             ),
@@ -521,7 +517,7 @@ class RelatedPreviewModal extends ConsumerWidget {
               color: th.textPrimary, // text-ink
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: Workspace.related),
           Flexible(
             child: Text(
               value ?? t.detail.previewModal.noData,
@@ -624,7 +620,7 @@ class _AddToLibraryButton extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(8), // rounded-lg
           border: Border.all(
-            color: Colors.white.withAlpha(26), // border-white/10
+            color: TsundokuTheme.of(context).borderSubtle,
           ),
           color: th.bgSurface, // bg-field
         ),

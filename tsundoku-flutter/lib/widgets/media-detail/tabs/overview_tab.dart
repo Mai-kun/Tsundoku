@@ -280,18 +280,11 @@ class OverviewTab extends ConsumerWidget {
         );
       }
       return Container(
-        padding: const EdgeInsets.all(20), // p-5
+        padding: const EdgeInsets.all(Workspace.inset), // p-5
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12), // rounded-xl
-          border: Border.all(color: Colors.white.withAlpha(15)),
+          border: Border.all(color: th.borderSubtle),
           color: th.bgSurface, // panel-line
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x0D000000),
-              offset: Offset(0, 1),
-              blurRadius: 2,
-            ),
-          ],
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -310,10 +303,10 @@ class OverviewTab extends ConsumerWidget {
               padding: const EdgeInsets.only(top: 4), // mt-1
               child: Text(
                 statusLabel,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18, // text-lg
                   fontWeight: FontWeight.w700, // font-bold
-                  color: Colors.white,
+                  color: th.textPrimary,
                 ),
               ),
             ),
@@ -338,18 +331,11 @@ class OverviewTab extends ConsumerWidget {
         );
       }
       return Container(
-        padding: const EdgeInsets.all(20), // p-5
+        padding: const EdgeInsets.all(Workspace.inset), // p-5
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.white.withAlpha(15)),
+          border: Border.all(color: th.borderSubtle),
           color: th.bgSurface,
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x0D000000),
-              offset: Offset(0, 1),
-              blurRadius: 2,
-            ),
-          ],
         ),
         child: Row(
           children: [

@@ -88,7 +88,7 @@ void main() {
 
     expect(find.text('Titles without a progress estimate — 2'), findsOneWidget);
     expect(find.text('avg 0%'), findsNothing);
-    expect(find.text('POINT OF NO RETURN'), findsNothing);
+    expect(find.text('Point of No Return'), findsNothing);
     expect(find.text('(100%)'), findsOneWidget);
     expect(
       find.text(translationsFor(Locale.en).stats.dropInsightEven),
@@ -139,7 +139,7 @@ void main() {
 
     expect(find.text('Анатомия дропа'), findsOneWidget);
     expect(find.text('Всего брошено: 10'), findsOneWidget);
-    expect(find.text('ТОЧКА НЕВОЗВРАТА'), findsOneWidget);
+    expect(find.text('Точка невозврата'), findsOneWidget);
     expect(find.text('ср. 15%'), findsOneWidget);
     expect(
       find.text('В среднем вы бросаете произведения на 15% пути'),
@@ -152,7 +152,7 @@ void main() {
     expect(find.text('В шаге от финала (>70%)'), findsOneWidget);
 
     // Причины
-    expect(find.text('ТОП ПРИЧИН ДРОПА'), findsOneWidget);
+    expect(find.text('Топ причин дропа'), findsOneWidget);
     expect(find.text('5 '), findsOneWidget);
     expect(find.text('(50%)'), findsOneWidget);
 
@@ -219,7 +219,7 @@ void main() {
 
     expect(find.text('Drop Analysis'), findsOneWidget);
     expect(find.text('Total dropped: 5'), findsOneWidget);
-    expect(find.text('POINT OF NO RETURN'), findsOneWidget);
+    expect(find.text('Point of No Return'), findsOneWidget);
     expect(find.text('avg 12%'), findsOneWidget);
     expect(
       find.text('On average, you drop titles at 12% of progress'),

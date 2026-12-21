@@ -3,6 +3,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsundoku_flutter/shared/ui/panel.dart';
 
 import 'package:tsundoku_flutter/entities/media/model/genre_label.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
@@ -74,19 +75,10 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final locale = ref.watch(i18nProvider);
-    final theme =
-        Theme.of(context).extension<TsundokuTheme>() ?? TsundokuTheme.obsidian;
+    final theme = TsundokuTheme.of(context);
 
-    final palette = [
-      theme.chartAmber,
-      theme.chartCyan,
-      theme.chartIndigo,
-      theme.chartRose,
-      theme.chartBlue,
-      theme.chartPink,
-      theme.chartEmerald,
-      theme.chartViolet,
-    ];
+    final roles = theme.roles;
+    final palette = [roles.c0, roles.c1, roles.c2, roles.c3, roles.c4];
 
     final currentGenres =
         _filteredGenresCache[_selectedType] ?? const <GenreItem>[];
@@ -94,190 +86,37 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
         ? currentGenres.sublist(0, 8)
         : currentGenres;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF151A26), // bg-[#151a26]
-        border: Border.all(color: Colors.white.withAlpha(13)), // border-white/5
-        borderRadius: BorderRadius.circular(12), // rounded-xl
-      ),
-      padding: const EdgeInsets.all(20), // p-5
+    return TsundokuPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final isWide = constraints.maxWidth >= 640;
-
-              final titleWidget = Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    LucideIcons.sparkles,
-                    size: 16,
-                    color: Color(0xFFFBBF24), // text-amber-400
-                  ),
-                  const SizedBox(width: 8), // gap-2
-                  Text(
-                    t.stats.topGenres,
-                    style: const TextStyle(
-                      fontSize: 16, // text-base
-                      fontWeight: FontWeight.w600, // font-semibold
-                      letterSpacing: -0.4, // tracking-tight
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              );
-
-              Widget buildSelector(bool isWide) {
-                final selectedIdx = _categories
-                    .indexOf(_selectedType)
-                    .clamp(0, _categories.length - 1);
-
-                if (isWide) {
-                  return Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white.withAlpha(8), // bg-white/[0.03]
-                      borderRadius: BorderRadius.circular(8), // rounded-lg
-                    ),
-                    padding: const EdgeInsets.all(4), // p-1
-                    child: LayoutBuilder(
-                      builder: (context, box) {
-                        final cellWidth = box.maxWidth / _categories.length;
-                        return Stack(
-                          children: [
-                            AnimatedPositioned(
-                              duration: const Duration(milliseconds: 220),
-                              curve: Curves.easeOutCubic,
-                              left: cellWidth * selectedIdx,
-                              top: 0,
-                              bottom: 0,
-                              width: cellWidth,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: theme.accentBright.withAlpha(77),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                              ),
-                            ),
-                            Row(
-                              children: [
-                                for (final cat in _categories)
-                                  Expanded(
-                                    child: _buildCategoryBtn(cat, theme, t),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  );
-                }
-                return Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white.withAlpha(8), // bg-white/[0.03]
-                    borderRadius: BorderRadius.circular(8), // rounded-lg
-                  ),
-                  padding: const EdgeInsets.all(4), // p-1
-                  child: LayoutBuilder(
-                    builder: (context, box) {
-                      final cellWidth = box.maxWidth / 4;
-                      final rowIdx = selectedIdx < 4 ? 0 : 1;
-                      final colIdx = selectedIdx % 4;
-                      return Stack(
-                        children: [
-                          AnimatedPositioned(
-                            duration: const Duration(milliseconds: 220),
-                            curve: Curves.easeOutCubic,
-                            left: cellWidth * colIdx,
-                            top: rowIdx * 36.0,
-                            width: cellWidth,
-                            height: 32,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: theme.accentBright.withAlpha(77),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                            ),
-                          ),
-                          Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Row(
-                                children: [
-                                  for (var i = 0; i < 4; i++)
-                                    Expanded(
-                                      child: _buildCategoryBtn(
-                                        _categories[i],
-                                        theme,
-                                        t,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              const SizedBox(height: 4), // gap-1
-                              Row(
-                                children: [
-                                  for (var i = 4; i < 7; i++)
-                                    Expanded(
-                                      child: _buildCategoryBtn(
-                                        _categories[i],
-                                        theme,
-                                        t,
-                                      ),
-                                    ),
-                                  const Expanded(child: SizedBox.shrink()),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                );
-              }
-
-              if (isWide) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        titleWidget,
-                        const SizedBox(width: 12),
-                        Flexible(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 480),
-                            child: buildSelector(true),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                );
-              } else {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    titleWidget,
-                    const SizedBox(height: 12),
-                    buildSelector(false),
-                  ],
-                );
-              }
-            },
+          Wrap(
+            spacing:Workspace.related,
+            crossAxisAlignment:WrapCrossAlignment.center,
+            children:[
+              Icon(LucideIcons.sparkles,size:Workspace.iconSmall,color:theme.textMuted),
+              Text(t.stats.topGenres,style:Theme.of(context).textTheme.titleMedium),
+            ],
           ),
-          const SizedBox(height: 16), // mb-4
+          SizedBox(height:theme.gap),
+          Wrap(
+            spacing:Workspace.related,
+            runSpacing:Workspace.tight,
+            children:[
+              for (final cat in _categories)
+                ChoiceChip(label:Text(t['stats.genreCategories.$cat'] as String),
+                selected:cat == _selectedType,
+                onSelected: (_) => setState(() => _selectedType = cat)),
+            ],
+          ),
+          SizedBox(height:theme.padding),
 
           RepaintBoundary(
             child: TweenAnimationBuilder<double>(
               key: ValueKey(_selectedType),
               tween: Tween<double>(begin: 0.0, end: 1.0),
-              duration: const Duration(milliseconds: 140),
+              duration: theme.motion(Workspace.quick),
               curve: Curves.easeOutCubic,
               builder: (context, opacity, child) =>
                   Opacity(opacity: opacity, child: child),
@@ -286,13 +125,13 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(9999),
+                    borderRadius: BorderRadius.circular(Workspace.tight),
                     child: Container(
                       height: 12, // h-3
                       width: double.infinity,
-                      color: Colors.white.withAlpha(13), // bg-white/5
+                      color: theme.roles.line,
                       child: displayGenres.isEmpty
-                          ? ColoredBox(color: Colors.white.withAlpha(13))
+                          ? ColoredBox(color: theme.roles.line)
                           : LayoutBuilder(
                               builder: (context, constraints) {
                                 final w = constraints.maxWidth;
@@ -344,7 +183,7 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
                             ),
                     ),
                   ),
-                  const SizedBox(height: 16), // mt-4
+                  const SizedBox(height: 16),
 
                   if (displayGenres.isEmpty)
                     Container(
@@ -353,8 +192,8 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
                       child: Text(
                         t.stats.noGenresInCategory,
                         style: TextStyle(
-                          fontSize: 12, // text-xs
-                          color: theme.textSecondary, // text-muted
+                          fontSize: 12,
+                          color: theme.textSecondary,
                         ),
                       ),
                     )
@@ -362,11 +201,7 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
                     LayoutBuilder(
                       builder: (context, constraints) {
                         final width = constraints.maxWidth;
-                        final cols = width >= 768
-                            ? 4
-                            : width >= 640
-                            ? 3
-                            : 2;
+                        final cols = (width / MediaQuery.textScalerOf(context).scale(208)).floor().clamp(1,4).toInt();
 
                         Widget buildGenreCard(GenreItem item, int index) {
                           final color = palette[index % palette.length];
@@ -387,10 +222,10 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
                                 child: Text(
                                   label,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 14, // text-sm
-                                    fontWeight: FontWeight.w500, // font-medium
-                                    color: Color(0xFFE2E8F0), // text-slate-200
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                    color: theme.roles.text,
                                   ),
                                 ),
                               ),
@@ -398,8 +233,8 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
                               Text(
                                 '${item.count}',
                                 style: TextStyle(
-                                  fontSize: 12, // text-xs
-                                  color: theme.textSecondary, // text-slate-400
+                                  fontSize: 12,
+                                  color: theme.textSecondary,
                                   fontFeatures: const [
                                     FontFeature.tabularFigures(),
                                   ],
@@ -410,11 +245,9 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 4,
                                   vertical: 2,
-                                ), // px-1 py-0.5
+                                ),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withAlpha(
-                                    13,
-                                  ), // bg-white/5
+                                  color: theme.roles.line,
                                   borderRadius: BorderRadius.circular(
                                     4,
                                   ), // rounded
@@ -422,9 +255,9 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
                                 child: Text(
                                   '${item.percentage.round()}%',
                                   style: TextStyle(
-                                    fontSize: 10, // text-[10px]
+                                    fontSize: 12,
                                     color:
-                                        theme.textSecondary, // text-slate-400
+                                        theme.textSecondary,
                                   ),
                                 ),
                               ),
@@ -440,7 +273,7 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
                               i < displayGenres.length;
                               i += cols
                             ) ...[
-                              if (i > 0) const SizedBox(height: 12), // gap-3
+                              if (i > 0) const SizedBox(height: 12),
                               Row(
                                 children: [
                                   for (var c = 0; c < cols; c++) ...[
@@ -471,39 +304,4 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
     );
   }
 
-  Widget _buildCategoryBtn(String cat, TsundokuTheme theme, Translations t) {
-    final isSelected = _selectedType == cat;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        setState(() {
-          _selectedType = cat;
-        });
-      },
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: Container(
-          height: 32, // h-8
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 4), // px-1
-          child: AnimatedDefaultTextStyle(
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
-            style: TextStyle(
-              fontSize: 12, // text-xs
-              fontWeight: FontWeight.w500, // font-medium
-              color: isSelected
-                  ? Colors.white
-                  : const Color(0xFF94A3B8), // text-slate-400
-            ),
-            child: Text(
-              t['stats.genreCategories.$cat'] as String,
-              maxLines: 1,
-              overflow: TextOverflow.clip,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

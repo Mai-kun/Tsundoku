@@ -123,7 +123,7 @@ void main() {
     );
     await pumpRatingPsychology(tester, stats: stats);
 
-    expect(find.text('СРЕДНИЙ БАЛЛ ПО КАТЕГОРИЯМ'), findsOneWidget);
+    expect(find.text('Средний балл по категориям'), findsOneWidget);
     expect(find.text('Игры: '), findsOneWidget);
     expect(find.text('8.5 ★'), findsOneWidget);
     expect(find.text('Фильмы: '), findsOneWidget);
@@ -141,6 +141,6 @@ void main() {
     final stats = _makeStats(averageScoreByType: {'game': 0.0, 'movie': 0.0});
     await pumpRatingPsychology(tester, stats: stats);
 
-    expect(find.text('СРЕДНИЙ БАЛЛ ПО КАТЕГОРИЯМ'), findsNothing);
+    expect(find.text('Средний балл по категориям'), findsNothing);
   });
 }

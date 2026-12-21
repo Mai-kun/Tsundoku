@@ -2,6 +2,7 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:tsundoku_flutter/shared/ui/panel.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -19,12 +20,13 @@ class _Cell {
   static const _Cell empty = _Cell(null, null, 0);
 }
 
-Color _intensity(num count, Color accentBright) {
-  if (count == 0) return Colors.white.withAlpha(10); // bg-white/[0.04]
-  if (count <= 2) return accentBright.withAlpha((255 * 0.35).round());
-  if (count <= 5) return accentBright.withAlpha((255 * 0.65).round());
-  if (count <= 9) return accentBright;
-  return const Color(0xFF818CF8); // bg-[#818cf8]
+Color _intensity(num count, TsundokuTheme theme) {
+  final r = theme.roles;
+  if(count == 0) return r.track;
+  // Increase luminance separation as activity grows, always starting with
+  // a tested chart mark. The legend uses these same steps.
+  final level = count <= 2 ? 0 : count <= 5 ? 1 : count <= 9 ? 2 : 3;
+  return Color.lerp(r.c2,r.text,level / 3)!;
 }
 
 class ActivityHeatmap extends ConsumerWidget {
@@ -36,7 +38,7 @@ class ActivityHeatmap extends ConsumerWidget {
 
   const ActivityHeatmap({super.key, required this.dailyActivity, this.today});
 
-  static const double _gap = 4; // gap-1
+  static const double _gap = 4;
   static const double _minGridWidth = 760; // min-w-[760px]
 
   static final Set<String> _initializedLocales = <String>{};
@@ -83,40 +85,17 @@ class ActivityHeatmap extends ConsumerWidget {
         .round();
     final totalLabel = t.stats.heatmapTotal(count: totalActivity);
 
-    return Container(
-      padding: const EdgeInsets.all(20), // p-5
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12), // rounded-xl
-        border: Border.all(color: Colors.white.withAlpha(13)), // white/5
-        color: const Color(0xFF151A26), // bg-[#151a26]
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return TsundokuPanel(
+      child:Column(
+        crossAxisAlignment:CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                t.stats.heatmapTitle,
-                style: const TextStyle(
-                  fontSize: 16, // text-base
-                  fontWeight: FontWeight.w600, // font-semibold
-                  letterSpacing: -0.4, // tracking-tight
-                  color: Colors.white,
-                ),
-              ),
-              Text(
-                totalLabel,
-                style: TextStyle(
-                  fontSize: 12, // text-xs
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFFA5B4FC), // text-[#a5b4fc]
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16), // mb-4
+        children:[
+          Wrap(alignment:WrapAlignment.spaceBetween,spacing:Workspace.field,
+              runSpacing:Workspace.tight, children:[
+            Text(t.stats.heatmapTitle,style:Theme.of(context).textTheme.titleMedium),
+            Text(totalLabel,style:Theme.of(context).textTheme.labelMedium?.copyWith(color:th.textMuted)),
+          ]),
+          const SizedBox(height:Workspace.inset),
           LayoutBuilder(
             builder: (context, constraints) {
               final available = constraints.maxWidth.isFinite
@@ -163,7 +142,7 @@ class ActivityHeatmap extends ConsumerWidget {
                                         borderRadius: BorderRadius.circular(2),
                                         color: _intensity(
                                           cell.count,
-                                          th.accentBright,
+                                          th,
                                         ),
                                       ),
                                     ),
@@ -190,52 +169,36 @@ class ActivityHeatmap extends ConsumerWidget {
               return SizedBox(height: 7 * cellSize, child: grid);
             },
           ),
-          const SizedBox(height: 8), // mt-2
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Row(
-                children: [
+          const SizedBox(height: 8),
+          Wrap(alignment:WrapAlignment.end,crossAxisAlignment:WrapCrossAlignment.center,children:[
                   Text(
                     t.stats.less,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: Color(0xFF94A3B8), // text-slate-400
+                      color: th.roles.muted,
                     ),
                   ),
-                  const SizedBox(width: 6), // gap-1.5
-                  for (final color in [
-                    Colors.white.withAlpha(10), // bg-white/[0.04]
-                    th.accentBright.withAlpha(
-                      (255 * 0.35).round(),
-                    ), // bg-accent-bright/35
-                    th.accentBright.withAlpha(
-                      (255 * 0.65).round(),
-                    ), // bg-accent-bright/65
-                    th.accentBright, // bg-accent-bright
-                    const Color(0xFF818CF8), // bg-[#818cf8]
-                  ]) ...[
+                  const SizedBox(width: Workspace.tight),
+                  for(final level in [0,1,3,6,10]) ...[
                     Container(
                       width: 12, // size-3
                       height: 12,
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(2), // rounded-[2px]
-                        color: color,
+                        borderRadius: BorderRadius.circular(2),
+                        color: _intensity(level, th),
                       ),
                     ),
-                    const SizedBox(width: 6), // gap-1.5
+                    const SizedBox(width: Workspace.tight),
                   ],
                   Text(
                     t.stats.more,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: Color(0xFF94A3B8), // text-slate-400
+                      color: th.roles.muted,
                     ),
                   ),
                 ],
               ),
-            ],
-          ),
         ],
       ),
     );

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsundoku_flutter/shared/ui/panel.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
@@ -23,52 +24,40 @@ class EraAffinityCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
-    final theme =
-        Theme.of(context).extension<TsundokuTheme>() ?? TsundokuTheme.obsidian;
+    final theme = TsundokuTheme.of(context);
 
     final maxPercentage = eras.isNotEmpty
         ? math.max(eras.map((era) => era.percentage).reduce(math.max), 0.01)
         : 1.0;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF151A26), // bg-[#151a26]
-        border: Border.all(color: Colors.white.withAlpha(13)), // border-white/5
-        borderRadius: BorderRadius.circular(12), // rounded-xl
-      ),
-      padding: const EdgeInsets.all(20), // p-5
+    return TsundokuPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 LucideIcons.crown,
                 size: 16,
-                color: Color(0xFFFBBF24), // text-amber-400
+                color: theme.roles.warning,
               ),
-              const SizedBox(width: 8), // gap-2
+              const SizedBox(width: 8),
               Text(
                 t.stats.taste.eraTitle,
-                style: const TextStyle(
-                  fontSize: 16, // text-base
-                  fontWeight: FontWeight.w600, // font-semibold
-                  letterSpacing: -0.4, // tracking-tight
-                  color: Colors.white,
-                ),
+                style: Theme.of(context).textTheme.titleMedium,
               ),
             ],
           ),
-          const SizedBox(height: 4), // mb-1
+          const SizedBox(height: 4),
           Text(
             t.stats.taste.eraHint,
-            style: const TextStyle(
-              fontSize: 12, // text-xs
-              color: Color(0xFF94A3B8), // text-slate-400
+            style: TextStyle(
+              fontSize: 12,
+              color: theme.roles.muted,
             ),
           ),
-          const SizedBox(height: 16), // mb-4
+          const SizedBox(height: 16),
 
           if (eras.isEmpty)
             Container(
@@ -78,8 +67,8 @@ class EraAffinityCard extends ConsumerWidget {
                 t.stats.taste.emptyData,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 12, // text-xs
-                  color: theme.textSecondary, // text-muted
+                  fontSize: 12,
+                  color: theme.textSecondary,
                 ),
               ),
             )
@@ -88,14 +77,14 @@ class EraAffinityCard extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (int i = 0; i < eras.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 12), // space-y-3
+                  if (i > 0) const SizedBox(height: 12),
                   _EraRow(
                     stat: eras[i],
                     maxPercentage: maxPercentage,
                     label: _eraLabel(t, eras[i].era),
                     barColor: i % 2 == 0
                         ? theme.accent
-                        : const Color(0xFF818CF8),
+                        : theme.roles.link,
                   ),
                 ],
               ],
@@ -125,6 +114,7 @@ class _EraRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ink = TsundokuTheme.of(context).roles;
     final factor = maxPercentage > 0
         ? (stat.percentage / maxPercentage).clamp(0.0, 1.0)
         : 0.0;
@@ -135,20 +125,20 @@ class _EraRow extends StatelessWidget {
           width: 96, // w-24
           child: Text(
             label,
-            style: const TextStyle(
-              fontSize: 14, // text-sm
-              fontWeight: FontWeight.w500, // font-medium
-              color: Color(0xFFE2E8F0), // text-slate-200
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: ink.text,
             ),
           ),
         ),
-        const SizedBox(width: 12), // gap-3
+        const SizedBox(width: 12),
         Expanded(
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(9999), // rounded-full
+            borderRadius: BorderRadius.circular(9999),
             child: Container(
               height: 10, // h-2.5
-              color: Colors.white.withAlpha(13), // bg-white/5
+              color: ink.line,
               child: FractionallySizedBox(
                 alignment: Alignment.centerLeft,
                 widthFactor: factor,
@@ -162,15 +152,15 @@ class _EraRow extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: 12), // gap-3
+        const SizedBox(width: 12),
         SizedBox(
           width: 96, // w-24
           child: Text(
             '${stat.count} · ${_formatNum(stat.percentage)}%',
             textAlign: TextAlign.right,
-            style: const TextStyle(
-              fontSize: 12, // text-xs
-              color: Color(0xFF94A3B8), // text-slate-400
+            style: TextStyle(
+              fontSize: 12,
+              color: ink.muted,
               fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),

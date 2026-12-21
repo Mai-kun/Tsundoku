@@ -31,16 +31,15 @@ class CycleStatsPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
-    final theme =
-        Theme.of(context).extension<TsundokuTheme>() ?? TsundokuTheme.obsidian;
+    final theme = TsundokuTheme.of(context);
     return Material(
       color: theme.bgCard,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(Workspace.panelRadius),
       child: ExpansionTile(
         title: Text(t.cycleStats.title),
         leading: const Icon(LucideIcons.history),
         expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-        childrenPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        childrenPadding: EdgeInsets.fromLTRB(theme.padding,Workspace.related,theme.padding,theme.padding),
         children: [_Counters(refreshKey: refreshKey)],
       ),
     );
@@ -170,11 +169,15 @@ class _CountersState extends ConsumerState<_Counters> {
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Row(
                         children: [
+                          if (key == 'repeatedCompletions') ...[
+                            CustomPaint(painter:_RepeatHatch(TsundokuTheme.of(context).roles.c1,TsundokuTheme.of(context).bgCard), child:const SizedBox.square(dimension:Workspace.field)),
+                            const SizedBox(width:Workspace.related),
+                          ],
                           Expanded(child: Text(label)),
                           const SizedBox(width: 8),
                           Text(
                             '$value',
-                            style: const TextStyle(fontWeight: FontWeight.w600),
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
                           ),
                         ],
                       ),
@@ -182,9 +185,26 @@ class _CountersState extends ConsumerState<_Counters> {
                   );
                 }
 
+                final completed = stats['completedCycles'];
+                final repeated = stats['repeatedCompletions'];
+                final roles = TsundokuTheme.of(context).roles;
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (completed is int && completed > 0 && repeated is int && repeated >= 0 && repeated <= completed)
+                      Padding(
+                        padding:const EdgeInsets.symmetric(vertical: Workspace.field),
+                        // This compares repeat completions with *all* completions.
+                        // Unique works in the period remain a separate metric.
+                        child:Semantics(
+                          label:labels.repeated,
+                          value:'$repeated / $completed',
+                          child: SizedBox(height:Workspace.field,child:Row(children:[
+                            if(completed > repeated) Expanded(flex:completed - repeated,child:ColoredBox(color:roles.c0,child:const SizedBox.expand())),
+                            if(repeated > 0) Expanded(flex: repeated,child: CustomPaint(painter:_RepeatHatch(roles.c1,roles.card),child:const SizedBox.expand())),
+                          ])),
+                        ),
+                      ),
                     counter(labels.works, 'completedWorks'),
                     counter(labels.cycles, 'completedCycles'),
                     counter(labels.repeated, 'repeatedCompletions'),
@@ -213,4 +233,24 @@ class _CountersState extends ConsumerState<_Counters> {
       ],
     );
   }
+}
+
+class _RepeatHatch extends CustomPainter {
+  const _RepeatHatch(this.mark,this.gap);
+  final Color mark;
+  final Color gap;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bounds=Offset.zero & size;
+    canvas.save();
+    canvas.clipRect(bounds);
+    canvas.drawRect(bounds, Paint()..color=mark);
+    final pen = Paint()..color=gap..strokeWidth=Workspace.micro;
+    for(double x=-size.height; x<=size.width; x+=Workspace.related) {
+      canvas.drawLine(Offset(x,0),Offset(x+size.height,size.height),pen);
+    }
+    canvas.restore();
+  }
+  @override
+  bool shouldRepaint(_RepeatHatch oldDelegate) => oldDelegate.mark != mark || oldDelegate.gap != gap;
 }

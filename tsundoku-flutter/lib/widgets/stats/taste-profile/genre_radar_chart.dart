@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsundoku_flutter/shared/ui/panel.dart';
 
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
@@ -22,49 +23,37 @@ class GenreRadarChart extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
     final locale = ref.watch(i18nProvider);
-    final theme =
-        Theme.of(context).extension<TsundokuTheme>() ?? TsundokuTheme.obsidian;
+    final theme = TsundokuTheme.of(context);
     final filteredAxes = axes.where((a) => !isMediaTypeGenre(a.genre)).toList();
 
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF151A26), // bg-[#151a26]
-        border: Border.all(color: Colors.white.withAlpha(13)), // border-white/5
-        borderRadius: BorderRadius.circular(12), // rounded-xl
-      ),
-      padding: const EdgeInsets.all(20), // p-5
+    return TsundokuPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 LucideIcons.sparkles,
                 size: 16,
-                color: Color(0xFF818CF8), // text-indigo-400
+                color: theme.roles.link,
               ),
-              const SizedBox(width: 8), // gap-2
+              const SizedBox(width: 8),
               Text(
                 t.stats.taste.radarTitle,
-                style: const TextStyle(
-                  fontSize: 16, // text-base
-                  fontWeight: FontWeight.w600, // font-semibold
-                  letterSpacing: -0.4, // tracking-tight
-                  color: Colors.white,
-                ),
+                style: Theme.of(context).textTheme.titleMedium,
               ),
             ],
           ),
-          const SizedBox(height: 12), // mb-3
+          const SizedBox(height: 12),
           Text(
             t.stats.taste.radarHint,
-            style: const TextStyle(
-              fontSize: 12, // text-xs
-              color: Color(0xFF94A3B8), // text-slate-400
+            style: TextStyle(
+              fontSize: 12,
+              color: theme.roles.muted,
             ),
           ),
-          const SizedBox(height: 8), // mb-2
+          const SizedBox(height: 8),
 
           if (filteredAxes.isEmpty)
             Container(
@@ -74,8 +63,8 @@ class GenreRadarChart extends ConsumerWidget {
                 t.stats.taste.emptyData,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 12, // text-xs
-                  color: theme.textSecondary, // text-muted
+                  fontSize: 12,
+                  color: theme.textSecondary,
                 ),
               ),
             )
@@ -92,12 +81,21 @@ class GenreRadarChart extends ConsumerWidget {
                           : filteredAxes,
                       t: t,
                       locale: locale,
-                      accentColor: theme.accent,
+                      accentColor: theme.roles.c0, gridColor:theme.roles.input,axisInk:theme.textPrimary,
                     ),
                   ),
                 ),
               ),
             ),
+          for(final axis in filteredAxes.take(6))
+            MergeSemantics(child:Padding(
+              padding:const EdgeInsets.symmetric(vertical:Workspace.tight),
+              child:Wrap(spacing:Workspace.related,children:[
+                Text(genreLabel(axis.genre,t,locale)),
+                Text('${formatStatsScore(axis.volumeScore)} / 100'),
+                if(axis.averageScore>0) Text('★ ${formatStatsScore(axis.averageScore)}'),
+              ]),
+            )),
         ],
       ),
     );
@@ -108,7 +106,7 @@ class _RadarChartPainter extends CustomPainter {
   final List<RadarAxis> axes;
   final Translations t;
   final Locale locale;
-  final Color accentColor;
+  final Color accentColor, gridColor, axisInk;
 
   static const double centerCoord = 170.0;
   static const double maxR = 100.0;
@@ -121,7 +119,7 @@ class _RadarChartPainter extends CustomPainter {
     required this.axes,
     required this.t,
     required this.locale,
-    required this.accentColor,
+    required this.accentColor,required this.gridColor,required this.axisInk,
   });
 
   static Offset _axisPoint(int index, double radius) {
@@ -146,7 +144,7 @@ class _RadarChartPainter extends CustomPainter {
     final gridPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0
-      ..color = Colors.white.withAlpha(20); // rgba(255,255,255,0.08)
+      ..color = gridColor; // rgba(255,255,255,0.08)
 
     const gridLevels = [maxR / 3, (maxR * 2) / 3, maxR];
     for (final level in gridLevels) {
@@ -193,12 +191,12 @@ class _RadarChartPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.0
         ..strokeJoin = StrokeJoin.round
-        ..color = const Color(0xFF818CF8); // stroke="#818cf8"
+        ..color = accentColor; // stroke="#818cf8"
       canvas.drawPath(dataPath, strokePaint);
 
       final dotPaint = Paint()
         ..style = PaintingStyle.fill
-        ..color = const Color(0xFF818CF8);
+        ..color = accentColor;
       for (final pt in points) {
         canvas.drawCircle(pt, 4.0, dotPaint);
       }
@@ -217,7 +215,7 @@ class _RadarChartPainter extends CustomPainter {
               fontFamily: 'Inter',
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: Color(0xFFC7D2FE),
+              color: axisInk,
             ),
           ),
           textDirection: TextDirection.ltr,
@@ -243,7 +241,7 @@ class _RadarChartPainter extends CustomPainter {
             fontFamily: 'Inter',
             fontSize: 12,
             fontWeight: FontWeight.w400,
-            color: Color(0xFF94A3B8),
+            color: axisInk,
           ),
         ),
         textDirection: TextDirection.ltr,
@@ -278,6 +276,6 @@ class _RadarChartPainter extends CustomPainter {
       }
     }
     return oldDelegate.locale != locale ||
-        oldDelegate.accentColor != accentColor;
+        oldDelegate.accentColor != accentColor || oldDelegate.gridColor != gridColor || oldDelegate.axisInk != axisInk;
   }
 }

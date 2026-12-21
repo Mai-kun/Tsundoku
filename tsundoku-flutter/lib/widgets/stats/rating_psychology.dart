@@ -19,8 +19,7 @@ class RatingPsychology extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
-    final theme =
-        Theme.of(context).extension<TsundokuTheme>() ?? TsundokuTheme.obsidian;
+    final theme = TsundokuTheme.of(context);
 
     final typeLabels = <String, String>{
       'game': t.stats.games,
@@ -58,10 +57,10 @@ class RatingPsychology extends ConsumerWidget {
             Text(
               t.stats.ratingPsychology,
               style: TextStyle(
-                fontSize: 16, // text-base
-                fontWeight: FontWeight.w600, // font-semibold
-                letterSpacing: -0.4, // tracking-tight
-                color: theme.textPrimary, // text-ink
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.4,
+                color: theme.textPrimary,
               ),
             ),
             if (stats.averageScore > 0)
@@ -69,22 +68,22 @@ class RatingPsychology extends ConsumerWidget {
                 t.stats.averageScoreChip(
                   score: formatStatsScore(stats.averageScore),
                 ),
-                style: const TextStyle(
-                  fontSize: 12, // text-xs
-                  fontWeight: FontWeight.w500, // font-medium
-                  color: Color(0xE6FBBF24), // text-amber-400/90
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: theme.roles.warning,
                 ),
               ),
           ],
         ),
-        const SizedBox(height: 16), // space-y-4
+        const SizedBox(height: 16),
 
         Semantics(
           label: t.stats.ratingDistribution,
           child: Column(
             children: [
               for (int i = 0; i < distribution.length; i++) ...[
-                if (i > 0) const SizedBox(height: 6), // space-y-1.5
+                if (i > 0) const SizedBox(height: Workspace.tight),
                 _DistributionRow(
                   score: distribution[i].score,
                   count: distribution[i].count,
@@ -103,8 +102,8 @@ class RatingPsychology extends ConsumerWidget {
             decoration: BoxDecoration(
               border: Border(
                 top: BorderSide(
-                  color: Colors.white.withAlpha(10),
-                ), // border-white/[0.04]
+                  color: theme.roles.subdued,
+                ),
               ),
             ),
             padding: const EdgeInsets.only(top: 8), // pt-2
@@ -112,17 +111,17 @@ class RatingPsychology extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  t.stats.averageByCategory.toUpperCase(),
+                  t.stats.averageByCategory,
                   style: TextStyle(
-                    fontSize: 11, // text-[11px]
-                    fontWeight: FontWeight.w500, // font-medium
-                    letterSpacing: 1.0, // tracking-wider
-                    color: theme.textSecondary, // text-muted
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: 1.0,
+                    color: theme.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 8), // mb-2
+                const SizedBox(height: 8),
                 Wrap(
-                  spacing: 8, // gap-2
+                  spacing: 8,
                   runSpacing: 8,
                   children: [
                     for (final item in typeScores)
@@ -130,33 +129,31 @@ class RatingPsychology extends ConsumerWidget {
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
                           vertical: 4,
-                        ), // px-2.5 py-1
+                        ),
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(6), // rounded-md
+                          borderRadius: BorderRadius.circular(6),
                           border: Border.all(
-                            color: const Color(
-                              0x26F59E0B,
-                            ), // border-amber-500/15
+                            color: theme.roles.subdued,
                           ),
-                          color: const Color(0x0DF59E0B), // bg-amber-500/5
+                          color: theme.roles.subdued,
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
                               '${item.label}: ',
-                              style: const TextStyle(
-                                fontSize: 12, // text-xs
-                                fontWeight: FontWeight.w500, // font-medium
-                                color: Color(0xFFFCD34D), // text-amber-300
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: theme.roles.warning,
                               ),
                             ),
                             Text(
                               '${formatStatsScore(item.score)} ★',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
-                                fontWeight: FontWeight.w700, // font-bold
-                                color: Color(0xFFFCD34D),
+                                fontWeight: FontWeight.w700,
+                                color: theme.roles.warning,
                               ),
                             ),
                           ],
@@ -188,57 +185,53 @@ class _DistributionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ink = TsundokuTheme.of(context).roles;
     final pct = maxCount > 0 ? (count / maxCount) : 0.0;
 
     return Row(
       children: [
         SizedBox(
-          width: 32, // w-8
+          width: MediaQuery.textScalerOf(context).scale(36),
           child: Text(
             '$score ★',
             textAlign: TextAlign.right,
-            style: const TextStyle(
-              fontSize: 12, // text-xs
-              fontWeight: FontWeight.w600, // font-semibold
-              color: Color(0xFFFBBF24), // text-amber-400
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: ink.warning,
             ),
           ),
         ),
-        const SizedBox(width: 10), // gap-2.5
+        const SizedBox(width: Workspace.related),
         Expanded(
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(9999), // rounded-full
+            borderRadius: BorderRadius.circular(9999),
             child: Container(
               height: 12, // h-3
-              color: Colors.white.withAlpha(10), // bg-white/[0.04]
+              color: ink.track,
               child: FractionallySizedBox(
                 alignment: Alignment.centerLeft,
                 widthFactor: pct.clamp(0.0, 1.0),
                 child: Container(
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     borderRadius: BorderRadius.all(Radius.circular(9999)),
-                    gradient: LinearGradient(
-                      colors: [
-                        Color(0xB3F59E0B), // from-amber-500/70
-                        Color(0xFFFBBF24), // to-amber-400
-                      ],
-                    ),
+                    color: ink.c1,
                   ),
                 ),
               ),
             ),
           ),
         ),
-        const SizedBox(width: 10), // gap-2.5
+        const SizedBox(width: Workspace.related),
         SizedBox(
-          width: 28, // w-7
+          width: MediaQuery.textScalerOf(context).scale(32),
           child: Text(
             '$count',
             textAlign: TextAlign.right,
             style: TextStyle(
-              fontSize: 12, // text-xs
-              fontWeight: FontWeight.w500, // font-medium
-              color: textSecondary, // text-muted
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: textSecondary,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),

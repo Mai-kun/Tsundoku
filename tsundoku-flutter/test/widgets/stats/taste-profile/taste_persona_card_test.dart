@@ -60,7 +60,7 @@ void main() {
       expect(find.byIcon(LucideIcons.scale), findsOneWidget);
 
       // Бейдж
-      expect(find.text('АРХЕТИП ВКУСА'), findsOneWidget);
+      expect(find.text('Архетип вкуса'), findsOneWidget);
 
       // Локализованный заголовок
       expect(find.text('Строгий критик'), findsOneWidget);
@@ -129,7 +129,7 @@ void main() {
 
     await pumpTastePersonaCard(tester, persona: persona, locale: Locale.en);
 
-    expect(find.text('TASTE ARCHETYPE'), findsOneWidget);
+    expect(find.text('Taste archetype'), findsOneWidget);
     expect(find.text('Strict Critic'), findsOneWidget);
     expect(
       find.textContaining('Your scores are stricter than average'),
@@ -151,6 +151,6 @@ void main() {
     await pumpTastePersonaCard(tester, persona: persona, width: 360);
 
     expect(find.byIcon(LucideIcons.gamepad2), findsOneWidget);
-    expect(find.text('АРХЕТИП ВКУСА'), findsOneWidget);
+    expect(find.text('Архетип вкуса'), findsOneWidget);
   });
 }

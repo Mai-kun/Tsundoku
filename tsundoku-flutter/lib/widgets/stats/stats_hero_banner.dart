@@ -34,67 +34,30 @@ class StatsHeroBanner extends ConsumerWidget {
     final titles = formatStatsNumber(stats.totalTitles, locale);
     final days = formatStatsNumber(stats.totalDays, locale);
 
+    final type = Theme.of(context).textTheme;
     Widget metricCard({
       required IconData icon,
-      required Color iconBg,
-      required Color iconColor,
       required String label,
       required String value,
-    }) => Container(
-      padding: const EdgeInsets.all(16), // p-4
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12), // rounded-xl
-        border: Border.all(color: Colors.white.withAlpha(13)), // white/5
-        color: const Color(0xFF151A26), // bg-[#151a26]
-      ),
-      child: Row(
+    }) => MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8), // rounded-lg
-              color: iconBg,
-            ),
-            alignment: Alignment.center,
-            child: Icon(icon, size: 18, color: iconColor),
-          ),
-          const SizedBox(width: 14), // gap-3.5
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12, // text-xs
-                    fontWeight: FontWeight.w500,
-                    color: th.textMuted,
-                  ),
-                ),
-                const SizedBox(height: 2), // mt-0.5
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 16, // text-base
-                    fontWeight: FontWeight.w700,
-                    color: th.textPrimary, // text-ink
-                  ),
-                ),
-              ],
-            ),
-          ),
+          Row(children:[
+            Icon(icon,size: Workspace.iconSmall,color:th.textMuted),
+            const SizedBox(width:Workspace.related),
+            Expanded(child:Text(label,style:type.labelMedium?.copyWith(color:th.textMuted))),
+          ]),
+          const SizedBox(height:Workspace.tight),
+          Text(value,style:type.titleLarge?.copyWith(fontFeatures:const [FontFeature.tabularFigures()])),
         ],
       ),
     );
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isSm = constraints.maxWidth >= 640;
-        final columns = isSm ? 3 : 1; // sm:grid-cols-3
-        final gap = 14.0; // gap-3.5
+        final columns = constraints.maxWidth >= MediaQuery.textScalerOf(context).scale(640) ? 3 : 1;
+        final gap = th.padding;
         final cardWidth =
             (constraints.maxWidth - gap * (columns - 1)) / columns;
 
@@ -103,25 +66,17 @@ class StatsHeroBanner extends ConsumerWidget {
           children: [
             Text(
               t.stats.heroTitle(hours: hours, titles: titles),
-              style: TextStyle(
-                fontSize: isSm ? 30 : 24, // text-2xl sm:text-3xl
-                fontWeight: FontWeight.w800, // font-extrabold
-                letterSpacing: isSm ? -0.75 : -0.6, // tracking-tight
-                color: th.textPrimary, // text-ink
-              ),
+              style: type.headlineSmall,
             ),
-            const SizedBox(height: 4), // mt-1
+            const SizedBox(height: 4),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 672), // max-w-2xl
               child: Text(
                 t.stats.heroSubtitle(days: days),
-                style: TextStyle(
-                  fontSize: isSm ? 16 : 14, // text-sm sm:text-base
-                  color: th.textMuted, // text-muted
-                ),
+                style:type.bodyMedium?.copyWith(color: th.textMuted),
               ),
             ),
-            const SizedBox(height: 16), // space-y-4
+            const SizedBox(height: 16),
             Wrap(
               spacing: gap,
               runSpacing: gap,
@@ -130,8 +85,6 @@ class StatsHeroBanner extends ConsumerWidget {
                   width: cardWidth,
                   child: metricCard(
                     icon: LucideIcons.flame,
-                    iconBg: const Color(0x1AF59E0B), // bg-amber-500/10
-                    iconColor: const Color(0xFFF59E0B), // text-amber-500
                     label: t.stats.activityStreak,
                     value: t.stats.streakDays(count: stats.currentStreakDays),
                   ),
@@ -140,8 +93,6 @@ class StatsHeroBanner extends ConsumerWidget {
                   width: cardWidth,
                   child: metricCard(
                     icon: LucideIcons.star,
-                    iconBg: const Color(0x1AEAB308), // bg-yellow-500/10
-                    iconColor: const Color(0xFFFACC15), // text-yellow-400
                     label: t.stats.averageScore,
                     value:
                         '${stats.averageScore > 0 ? formatStatsScore(stats.averageScore) : '—'} / 10',
@@ -151,8 +102,6 @@ class StatsHeroBanner extends ConsumerWidget {
                   width: cardWidth,
                   child: metricCard(
                     icon: LucideIcons.checkCircle,
-                    iconBg: const Color(0x1A10B981), // bg-emerald-500/10
-                    iconColor: const Color(0xFF34D399), // text-emerald-400
                     label: t.stats.completed,
                     value:
                         '${stats.completedTitles} / ${stats.totalTitles} (${stats.completionRatePercent.round()}%)',

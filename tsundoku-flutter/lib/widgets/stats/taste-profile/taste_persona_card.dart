@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsundoku_flutter/shared/ui/panel.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
@@ -76,8 +77,7 @@ class TastePersonaCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
-    final theme =
-        Theme.of(context).extension<TsundokuTheme>() ?? TsundokuTheme.obsidian;
+    final theme = TsundokuTheme.of(context);
 
     final isKnown = _knownPersonas.contains(persona.icon);
     final title = isKnown
@@ -92,13 +92,7 @@ class TastePersonaCard extends ConsumerWidget {
 
     final iconData = _getPersonaIcon(persona.icon);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.bgSurface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.borderSubtle),
-      ),
-      padding: const EdgeInsets.all(20),
+    return TsundokuPanel(
       child: LayoutBuilder(
         builder: (context, constraints) {
           final isSm = constraints.maxWidth >= 640;
@@ -108,7 +102,7 @@ class TastePersonaCard extends ConsumerWidget {
             height: 40,
             decoration: BoxDecoration(
               color: theme.bgElevated,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(Workspace.radius),
               border: Border.all(color: theme.borderSubtle),
             ),
             alignment: Alignment.center,
@@ -121,7 +115,7 @@ class TastePersonaCard extends ConsumerWidget {
                 : CrossAxisAlignment.center,
             children: [
               Text(
-                t.stats.taste.personaBadge.toUpperCase(),
+                t.stats.taste.personaBadge,
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -139,7 +133,7 @@ class TastePersonaCard extends ConsumerWidget {
                   color: theme.textPrimary,
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: Workspace.tight),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 672),
                 child: Text(
@@ -152,7 +146,7 @@ class TastePersonaCard extends ConsumerWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: Workspace.field),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -165,16 +159,16 @@ class TastePersonaCard extends ConsumerWidget {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white.withAlpha(13),
-                        border: Border.all(color: Colors.white.withAlpha(26)),
+                        color: theme.roles.line,
+                        border: Border.all(color: theme.roles.line),
                         borderRadius: BorderRadius.circular(9999),
                       ),
                       child: Text(
                         trait,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
-                          color: Color(0xFFE2E8F0),
+                          color: theme.roles.text,
                         ),
                       ),
                     ),

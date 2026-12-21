@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsundoku_flutter/shared/ui/panel.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
@@ -36,6 +37,7 @@ class MonthlyActivityChart extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final ink = TsundokuTheme.of(context).roles;
     final t = ref.watch(tProvider);
     final locale = ref.watch(i18nProvider);
     final totalCompletions = completions.fold<int>(0, (s, c) => s + c.count);
@@ -45,76 +47,26 @@ class MonthlyActivityChart extends ConsumerWidget {
     );
     final maxEffective = maxCount < 1 ? 1 : maxCount;
 
-    return Container(
-      padding: const EdgeInsets.all(20), // p-5
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12), // rounded-xl
-        border: Border.all(color: Colors.white.withAlpha(13)), // white/5
-        color: const Color(0xFF151A26), // bg-[#151a26]
-      ),
+    return TsundokuPanel(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      LucideIcons.calendarDays,
-                      size: 16,
-                      color: const Color(0xFF818CF8),
-                    ),
-                    const SizedBox(width: 8), // gap-2
-                    Flexible(
-                      child: Text(
-                        t.stats.monthlyActivity,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 16, // text-base
-                          fontWeight: FontWeight.w600, // font-semibold
-                          letterSpacing: -0.4, // tracking-tight
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ), // px-2.5 py-1
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(6), // rounded-md
-                  border: Border.all(color: const Color(0x4D818CF8)),
-                  color: const Color(0x26818CF8),
-                ),
-                child: Text(
-                  t.stats.completedInYear(count: totalCompletions),
-                  style: TextStyle(
-                    fontSize: 12, // text-xs
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFF818CF8),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16), // mb-4
+        crossAxisAlignment:CrossAxisAlignment.stretch,
+        mainAxisSize:MainAxisSize.min,
+        children:[
+          Wrap(spacing:Workspace.field, runSpacing:Workspace.tight,
+            crossAxisAlignment:WrapCrossAlignment.center,
+            children:[
+              Icon(LucideIcons.calendarDays,size:Workspace.iconSmall,color:ink.muted),
+              Text(t.stats.monthlyActivity,style:Theme.of(context).textTheme.titleMedium),
+              Text(t.stats.completedInYear(count: totalCompletions),style:Theme.of(context).textTheme.labelMedium?.copyWith(color:ink.muted)),
+            ]),
+          const SizedBox(height:Workspace.inset),
           LayoutBuilder(
             builder: (context, constraints) {
               final available = constraints.maxWidth.isFinite
                   ? constraints.maxWidth
                   : 340.0;
-              final chartWidth = available < 340
-                  ? 340.0
-                  : available; // min-w-[340px]
+              final measuredWidth = completions.length * MediaQuery.textScalerOf(context).scale(52);
+              final chartWidth = measuredWidth < 340 ? 340.0 : measuredWidth;
               Widget chart = Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -132,7 +84,7 @@ class MonthlyActivityChart extends ConsumerWidget {
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 4,
-                              ), // gap-2
+                              ),
                               child: _MonthColumn(
                                 item: c,
                                 maxCount: maxEffective,
@@ -145,8 +97,8 @@ class MonthlyActivityChart extends ConsumerWidget {
                   Container(
                     decoration: BoxDecoration(
                       border: Border(
-                        top: BorderSide(color: Colors.white.withAlpha(13)),
-                      ), // border-t border-white/5
+                        top: BorderSide(color: ink.line),
+                      ),
                     ),
                     padding: const EdgeInsets.only(top: 8), // pt-2
                     child: Row(
@@ -156,14 +108,14 @@ class MonthlyActivityChart extends ConsumerWidget {
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 4,
-                              ), // gap-2
+                              ),
                               child: Text(
                                 _formatMonth(c.monthYear, locale),
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 12, // text-xs
-                                  fontWeight: FontWeight.w500, // font-medium
-                                  color: Color(0xFF94A3B8), // text-slate-400
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: ink.muted,
                                 ),
                               ),
                             ),
@@ -176,7 +128,7 @@ class MonthlyActivityChart extends ConsumerWidget {
               return chartWidth > available
                   ? SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
-                      child: SizedBox(width: 340, child: chart),
+                      child: SizedBox(width: chartWidth, child: chart),
                     )
                   : chart;
             },
@@ -195,22 +147,28 @@ class _MonthColumn extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final ink = TsundokuTheme.of(context).roles;
     final t = ref.watch(tProvider);
     final locale = ref.watch(i18nProvider);
     final heightPercent = (item.count / maxCount) * 100;
 
     if (item.count > 0) {
-      return Tooltip(
-        message: _tooltip(item, t, locale),
+      final message = _tooltip(item,t,locale);
+      return Focus(
+        child:Builder(builder:(context) => DecoratedBox(
+          decoration:BoxDecoration(
+            border:Focus.of(context).hasFocus ? Border.all(color:ink.ring,width:Workspace.focusWidth) : null,
+          ),
+          child:Tooltip(message:message,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
             Text(
               '${item.count}',
               style: TextStyle(
-                fontSize: 11, // text-[11px]
+                fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFFCBD5E1), // text-slate-300
+                color: ink.text,
                 fontFeatures: const [
                   FontFeature.tabularFigures(), // tabular-nums
                 ],
@@ -225,16 +183,8 @@ class _MonthColumn extends ConsumerWidget {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.vertical(
                         top: Radius.circular(6),
-                      ), // rounded-t-md
-                      gradient: LinearGradient(
-                        begin: Alignment.bottomCenter,
-                        end: Alignment.topCenter,
-                        colors: [
-                          TsundokuTheme.of(context)
-                              .accentBright, // from-accent-bright
-                          const Color(0xFF818CF8), // to-[#818cf8]
-                        ],
                       ),
+                      color: ink.c0,
                     ),
                   ),
                 ),
@@ -242,7 +192,7 @@ class _MonthColumn extends ConsumerWidget {
             ),
           ],
         ),
-      );
+      ))));
     }
     return Align(
       alignment: Alignment.bottomCenter,
@@ -250,7 +200,7 @@ class _MonthColumn extends ConsumerWidget {
         height: 4,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.vertical(top: Radius.circular(2)),
-          color: Colors.white.withAlpha(13),
+          color: ink.line,
         ),
       ),
     );

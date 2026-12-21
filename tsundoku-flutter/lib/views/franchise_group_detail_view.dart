@@ -300,7 +300,11 @@ class _FranchiseGroupDetailViewState
         if (current.cycleToken != item.cycleToken) throw ApiError(409);
         for (final step in seriesStepsToTotal(current.seasons ?? [], next)) {
           if (!isCurrentServerData || !identical(api, _api)) return;
-          await api.setSeasonProgress(step.seasonId, step.currentEpisode, cycleToken: item.cycleToken);
+          await api.setSeasonProgress(
+            step.seasonId,
+            step.currentEpisode,
+            cycleToken: item.cycleToken,
+          );
         }
       case MediaType.book:
         await _writeBookProgress(api, item, next, progress.progressUnit);
@@ -322,7 +326,12 @@ class _FranchiseGroupDetailViewState
     if (progressUnit == 'pages' ||
         progressUnit == 'chapters' ||
         progressUnit == 'volumes') {
-      await api.setFranchiseBookProgress(book.id, next, progressUnit!, cycleToken: book.cycleToken);
+      await api.setFranchiseBookProgress(
+        book.id,
+        next,
+        progressUnit!,
+        cycleToken: book.cycleToken,
+      );
       return;
     }
     final novel = book.format == 'light_novel' || book.format == 'web_novel';
@@ -330,7 +339,12 @@ class _FranchiseGroupDetailViewState
     if (unit == (novel ? 'chapters' : 'pages')) {
       await api.setProgress(book.id, next, cycleToken: book.cycleToken);
     } else {
-      await api.setFranchiseBookProgress(book.id, next, unit, cycleToken: book.cycleToken);
+      await api.setFranchiseBookProgress(
+        book.id,
+        next,
+        unit,
+        cycleToken: book.cycleToken,
+      );
     }
   }
 

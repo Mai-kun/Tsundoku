@@ -119,7 +119,8 @@ class _ShowSeasonsViewState extends ConsumerState<ShowSeasonsView>
                 t: t,
                 th: th,
                 show: _show!,
-                onProgress: (id, value) => api.setSeasonProgress(id, value, cycleToken: cycleToken),
+                onProgress: (id, value) =>
+                    api.setSeasonProgress(id, value, cycleToken: cycleToken),
                 onMediaChanged: widget.onMediaChanged,
               ),
             ],

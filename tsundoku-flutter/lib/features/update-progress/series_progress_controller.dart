@@ -171,7 +171,11 @@ class SeriesProgressController {
     if (pending != null && pending.latest.after.cycleToken != token) {
       unawaited(_debouncers.remove(id)?.cancel());
       _pending.remove(id);
-      clearOptimisticProgress(_container, id, cycleToken: pending.latest.after.cycleToken);
+      clearOptimisticProgress(
+        _container,
+        id,
+        cycleToken: pending.latest.after.cycleToken,
+      );
     }
     if (_promotions[id]?.latest.after.cycleToken != token) {
       _dismissPromotion(id);
@@ -221,7 +225,10 @@ class SeriesProgressController {
     }
     if (!_isCurrent) return;
     final pending = _pending[id];
-    if (pending != null && pending.latest.after.cycleToken != edit.after.cycleToken) return;
+    if (pending != null &&
+        pending.latest.after.cycleToken != edit.after.cycleToken) {
+      return;
+    }
     if (error != null) {
       pending?.failure = error;
       _showFailure(error);
@@ -271,7 +278,11 @@ class SeriesProgressController {
   ) async {
     for (final step in steps) {
       if (!_isCurrent) return;
-      await api.setSeasonProgress(step.seasonId, step.currentEpisode, cycleToken: cycleToken);
+      await api.setSeasonProgress(
+        step.seasonId,
+        step.currentEpisode,
+        cycleToken: cycleToken,
+      );
     }
   }
 
@@ -302,7 +313,11 @@ class SeriesProgressController {
     final promotesBeforeProgress =
         explicitPromotion && detail.status == MediaStatus.completed;
     if (promotesBeforeProgress) {
-      await api.updateStatus(id, MediaStatus.inProgress, cycleToken: cycleToken);
+      await api.updateStatus(
+        id,
+        MediaStatus.inProgress,
+        cycleToken: cycleToken,
+      );
       final reset = _applySteps(seasons, [
         for (final season in seasons)
           if (season.currentEpisode != 0)
@@ -312,7 +327,11 @@ class SeriesProgressController {
     }
     await _writeSteps(api, steps, cycleToken);
     if (_isCurrent && explicitPromotion && !promotesBeforeProgress) {
-      await api.updateStatus(id, MediaStatus.inProgress, cycleToken: cycleToken);
+      await api.updateStatus(
+        id,
+        MediaStatus.inProgress,
+        cycleToken: cycleToken,
+      );
     }
   }
 
@@ -383,7 +402,13 @@ class SeriesProgressController {
           () => _writeEdit(
             api,
             edit,
-            () => _writeTotal(api, id, value, cycleToken: item.cycleToken, promote: retainFirstEpisode),
+            () => _writeTotal(
+              api,
+              id,
+              value,
+              cycleToken: item.cycleToken,
+              promote: retainFirstEpisode,
+            ),
           ),
         );
       },
@@ -429,13 +454,18 @@ class SeriesProgressController {
     final api = _ref.read(apiClientProvider);
     final write = _enqueue(
       id,
-      () => _writeEdit(api, edit, () => _writeSteps(api, steps, item.cycleToken)),
+      () =>
+          _writeEdit(api, edit, () => _writeSteps(api, steps, item.cycleToken)),
     );
     if (promote && showPromotion) _showPromotion(edit);
     await write;
   }
 
-  Future<void> changeSeriesStatus(String id, MediaStatus status, {String? cycleToken}) {
+  Future<void> changeSeriesStatus(
+    String id,
+    MediaStatus status, {
+    String? cycleToken,
+  }) {
     if (!_isCurrent) return Future<void>.value();
     _bindCycle(id, cycleToken);
     _flushCard(id);
@@ -547,7 +577,9 @@ class SeriesProgressController {
       _enqueue(
         id,
         () => _writeEdit(api, edit, () async {
-          if (undo) await _writeTotal(api, id, value, cycleToken: previous.cycleToken);
+          if (undo) {
+            await _writeTotal(api, id, value, cycleToken: previous.cycleToken);
+          }
           if (!_isCurrent) return;
           if (previous.status == MediaStatus.dropped) {
             await api.updateStatusWithDropInfo(
@@ -558,7 +590,11 @@ class SeriesProgressController {
               cycleToken: previous.cycleToken,
             );
           } else {
-            await api.updateStatus(id, previous.status, cycleToken: previous.cycleToken);
+            await api.updateStatus(
+              id,
+              previous.status,
+              cycleToken: previous.cycleToken,
+            );
           }
         }, reconcile: true),
       ),

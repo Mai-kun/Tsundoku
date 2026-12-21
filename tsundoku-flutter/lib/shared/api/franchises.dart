@@ -8,11 +8,16 @@ extension FranchisesApi on TsundokuApi {
   Future<void> setFranchiseBookProgress(
     String id,
     int value,
-    String bookUnit, {String? cycleToken}
-  ) => requestVoid(
+    String bookUnit, {
+    String? cycleToken,
+  }) => requestVoid(
     '$mediaEndpoint/${Uri.encodeComponent(id)}/progress',
     method: 'PUT',
-    body: {'currentProgress': value, 'bookUnit': bookUnit, 'cycleToken': ?cycleToken},
+    body: {
+      'currentProgress': value,
+      'bookUnit': bookUnit,
+      'cycleToken': ?cycleToken,
+    },
   );
 
   Future<FranchiseDetails> getFranchiseDetails(

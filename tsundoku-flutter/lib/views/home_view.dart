@@ -626,8 +626,10 @@ class _HomeViewState extends ConsumerState<HomeView>
           onProgressCommitted: widget.onMediaChanged,
           onStatusChange: (item, status) {
             if (!isCurrentServerData ||
-                !_items.any((row) =>
-                    row.id == item.id && row.cycleToken == item.cycleToken)) {
+                !_items.any(
+                  (row) =>
+                      row.id == item.id && row.cycleToken == item.cycleToken,
+                )) {
               return;
             }
             var updated = item.copyWithFields(status: status);

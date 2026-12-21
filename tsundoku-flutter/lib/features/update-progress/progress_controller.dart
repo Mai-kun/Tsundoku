@@ -110,8 +110,17 @@ class CardProgressState {
           _currentProgress = _committedProgress;
           _committedProgress = _currentProgress;
           _hasOptimisticProgress = false;
-          clearOptimisticProgress(options.ref, id, cycleToken: _sendingCycleToken);
-          updateCachedDetailProgressRef(options.ref, id, _currentProgress, cycleToken: _sendingCycleToken);
+          clearOptimisticProgress(
+            options.ref,
+            id,
+            cycleToken: _sendingCycleToken,
+          );
+          updateCachedDetailProgressRef(
+            options.ref,
+            id,
+            _currentProgress,
+            cycleToken: _sendingCycleToken,
+          );
           _error = failure;
           if (!_disposed) _notifyChanged();
         },
@@ -143,7 +152,8 @@ class CardProgressState {
       if (!_hasOptimisticProgress) {
         _committedProgress = readCardProgress(item);
         // didUpdateWidget must not mutate providers while building.
-        _currentProgress = options.ref.read(optimisticProgressProvider).valueFor(item) ??
+        _currentProgress =
+            options.ref.read(optimisticProgressProvider).valueFor(item) ??
             _committedProgress;
       }
       _notifyChanged();
@@ -182,7 +192,12 @@ class CardProgressState {
     ).copyWithFields(status: previousStatus);
     if (undo) {
       clearOptimisticProgress(options.ref, target.id, cycleToken: token);
-      updateCachedDetailProgressRef(options.ref, target.id, value, cycleToken: token);
+      updateCachedDetailProgressRef(
+        options.ref,
+        target.id,
+        value,
+        cycleToken: token,
+      );
     }
     final api = options.ref.read(apiClientProvider);
     final committed = _onProgressSaved;
@@ -197,7 +212,12 @@ class CardProgressState {
       if (!_owns(target.id, token)) return;
       await api.setProgress(target.id, value, cycleToken: token);
       if (!_owns(target.id, token)) return;
-      resolveOptimisticProgress(options.ref, target.id, value, cycleToken: token);
+      resolveOptimisticProgress(
+        options.ref,
+        target.id,
+        value,
+        cycleToken: token,
+      );
       await api.updateStatus(target.id, previousStatus, cycleToken: token);
     } catch (failure) {
       if (!_owns(target.id, token)) return;
@@ -238,7 +258,11 @@ class CardProgressState {
         steppedItem,
         options.getOnStatusChange?.call(),
         updateStatus: (id, status) {
-          final promotion = api.updateStatus(id, status, cycleToken: item.cycleToken);
+          final promotion = api.updateStatus(
+            id,
+            status,
+            cycleToken: item.cycleToken,
+          );
           _promoting = promotion.catchError((Object _) {});
           return promotion;
         },
@@ -250,7 +274,8 @@ class CardProgressState {
         t: options.ref.read(tProvider),
         handlers: StatusPromotionHandlers(
           undo: () => _settlePromotion(flipped, previousStatus, undo: true),
-          keepStatus: () => _settlePromotion(flipped, previousStatus, undo: false),
+          keepStatus: () =>
+              _settlePromotion(flipped, previousStatus, undo: false),
         ),
       );
       _trackedItem = flipped;
@@ -261,10 +286,20 @@ class CardProgressState {
     _currentProgress = next;
     _hasOptimisticProgress = true;
     _error = null;
-    applyOptimisticProgress(options.ref, item.id, next, cycleToken: item.cycleToken);
+    applyOptimisticProgress(
+      options.ref,
+      item.id,
+      next,
+      cycleToken: item.cycleToken,
+    );
     // The cached detail payload (hover prefetch) would otherwise open the
     // detail screen with the pre-step number and snap only after refetch.
-    updateCachedDetailProgressRef(options.ref, item.id, next, cycleToken: item.cycleToken);
+    updateCachedDetailProgressRef(
+      options.ref,
+      item.id,
+      next,
+      cycleToken: item.cycleToken,
+    );
     _onProgressSaved = options.getOnProgressCommitted();
     _debounce.schedule(
       item.id,

@@ -20,7 +20,11 @@ class OptimisticEntry {
   final DateTime at;
   final String? cycleToken;
 
-  const OptimisticEntry({required this.value, required this.at, this.cycleToken});
+  const OptimisticEntry({
+    required this.value,
+    required this.at,
+    this.cycleToken,
+  });
 }
 
 @immutable
@@ -77,7 +81,11 @@ class OptimisticProgressController extends Notifier<OptimisticProgressState> {
     if (entry.value == confirmed) {
       next.remove(id);
     } else {
-      next[id] = OptimisticEntry(value: entry.value, at: DateTime.now(), cycleToken: cycleToken);
+      next[id] = OptimisticEntry(
+        value: entry.value,
+        at: DateTime.now(),
+        cycleToken: cycleToken,
+      );
     }
     state = state.copyWith(entries: next);
   }

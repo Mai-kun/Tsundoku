@@ -62,7 +62,9 @@ Future<void> _pump(WidgetTester tester, _StatsApi api, Locale locale) async {
 }
 
 void main() {
-  testWidgets('summary loads on demand and keeps data from the selected year', (tester) async {
+  testWidgets('summary loads on demand and keeps data from the selected year', (
+    tester,
+  ) async {
     final api = _StatsApi();
     final t = translationsFor(Locale.en);
     await _pump(tester, api, Locale.en);
@@ -86,7 +88,9 @@ void main() {
     expect(api.requests.last, {'year': DateTime.now().year - 1});
   });
 
-  testWidgets('narrow Russian controls survive a profile switch during load', (tester) async {
+  testWidgets('narrow Russian controls survive a profile switch during load', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(320, 700);
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.textScaleFactorTestValue = 2;
@@ -98,10 +102,15 @@ void main() {
     await tester.tap(find.text(t.cycleStats.title));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
-    final container = ProviderScope.containerOf(tester.element(find.byType(CycleStatsPanel)), listen: false);
-    container.read(serverSessionProvider.notifier).activate(
-      (profileId: 'other', url: 'https://other.invalid', token: null),
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(CycleStatsPanel)),
+      listen: false,
     );
+    container.read(serverSessionProvider.notifier).activate((
+      profileId: 'other',
+      url: 'https://other.invalid',
+      token: null,
+    ));
     await tester.pumpAndSettle();
     api.first.complete({'manualGameHours': 991});
     await tester.pumpAndSettle();

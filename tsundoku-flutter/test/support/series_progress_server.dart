@@ -118,12 +118,18 @@ class _SeriesProgressApi extends TsundokuApi {
   }
 
   @override
-  Future<void> setSeasonProgress(String id, int currentEpisode,{String? cycleToken}) =>
-      server._writeProgress((id, currentEpisode));
+  Future<void> setSeasonProgress(
+    String id,
+    int currentEpisode, {
+    String? cycleToken,
+  }) => server._writeProgress((id, currentEpisode));
 
   @override
-  Future<void> updateStatus(String id, MediaStatus status,{String? cycleToken}) =>
-      server._writeProgress(('status', status.value));
+  Future<void> updateStatus(
+    String id,
+    MediaStatus status, {
+    String? cycleToken,
+  }) => server._writeProgress(('status', status.value));
 
   @override
   Future<void> updateStatusWithDropInfo(

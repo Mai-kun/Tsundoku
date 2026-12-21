@@ -986,14 +986,17 @@ class TsundokuApi {
         parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
       );
 
-  Future<MediaDetail> updateMedia(String id, UpdateMediaPayload payload,{String? cycleToken}) =>
-      requestJson<MediaDetail>(
-        '$mediaEndpoint/$id',
-        method: 'PUT',
-        body: {...payload.toJson(), 'cycleToken': ?cycleToken},
-        contentType: 'application/json',
-        parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
-      );
+  Future<MediaDetail> updateMedia(
+    String id,
+    UpdateMediaPayload payload, {
+    String? cycleToken,
+  }) => requestJson<MediaDetail>(
+    '$mediaEndpoint/$id',
+    method: 'PUT',
+    body: {...payload.toJson(), 'cycleToken': ?cycleToken},
+    contentType: 'application/json',
+    parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
+  );
 
   /// Fills empty fields from the chosen source. Existing field values stay in
   /// place.
@@ -1006,20 +1009,32 @@ class TsundokuApi {
         parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
       );
 
-  Future<void> setProgress(String id, int currentProgress,{String? cycleToken}) => requestVoid(
+  Future<void> setProgress(
+    String id,
+    int currentProgress, {
+    String? cycleToken,
+  }) => requestVoid(
     '$mediaEndpoint/$id/progress',
     method: 'PUT',
     body: {'currentProgress': currentProgress, 'cycleToken': ?cycleToken},
   );
 
-  Future<void> setSeasonProgress(String id, int currentEpisode,{String? cycleToken}) => requestVoid(
+  Future<void> setSeasonProgress(
+    String id,
+    int currentEpisode, {
+    String? cycleToken,
+  }) => requestVoid(
     '/api/seasons/$id/progress',
     method: 'PUT',
     body: {'currentEpisode': currentEpisode, 'cycleToken': ?cycleToken},
   );
 
   /// Updates only the media status using a status payload.
-  Future<void> updateStatus(String id, MediaStatus status,{String? cycleToken}) => requestVoid(
+  Future<void> updateStatus(
+    String id,
+    MediaStatus status, {
+    String? cycleToken,
+  }) => requestVoid(
     '$mediaEndpoint/$id/status',
     method: 'PUT',
     body: {'status': status.value, 'cycleToken': ?cycleToken},

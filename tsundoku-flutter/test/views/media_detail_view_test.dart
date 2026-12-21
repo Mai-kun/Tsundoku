@@ -170,7 +170,9 @@ void main() {
     return container;
   }
 
-  testWidgets('detail actions open repeat history for this work', (tester) async {
+  testWidgets('detail actions open repeat history for this work', (
+    tester,
+  ) async {
     final reads = <String>[];
     final container = await pumpView(
       tester,
@@ -199,10 +201,16 @@ void main() {
     );
     final t = container.read(tProvider);
     final menu = tester.widget<TsundokuPopoverMenu<String>>(
-      find.byWidgetPredicate((w) =>
-        w is TsundokuPopoverMenu<String> && w.id == 'detail-actions-more-m1'),
+      find.byWidgetPredicate(
+        (w) =>
+            w is TsundokuPopoverMenu<String> &&
+            w.id == 'detail-actions-more-m1',
+      ),
     );
-    expect(menu.options.any((option) => option.label == t.cycles.heading), isTrue);
+    expect(
+      menu.options.any((option) => option.label == t.cycles.heading),
+      isTrue,
+    );
     expect(reads, isEmpty);
     menu.onSelect('cycles');
     await tester.pumpAndSettle();
@@ -1663,21 +1671,27 @@ void main() {
     await flushTimers(tester);
   });
 
-  testWidgets('repeat status and drop reason keep the original cycle token', (tester) async {
+  testWidgets('repeat status and drop reason keep the original cycle token', (
+    tester,
+  ) async {
     final writes = <Object?>[];
     final container = await pumpView(
       tester,
       handler: (request) {
         if (request.uri.path.endsWith('/status')) writes.add(request.data);
         return request.uri.path == '/api/media/m1'
-            ? jsonBody(mediaPayload({'cycleToken': 'attempt-two', 'cycleOrdinal': 2}))
+            ? jsonBody(
+                mediaPayload({'cycleToken': 'attempt-two', 'cycleOrdinal': 2}),
+              )
             : jsonBody([]);
       },
     );
     final sidebar = tester.widget<DetailSidebar>(find.byType(DetailSidebar));
     await sidebar.onChangeStatus(MediaStatus.dropped);
     await tester.pump();
-    expect(writes, [{'status': 4, 'cycleToken': 'attempt-two'}]);
+    expect(writes, [
+      {'status': 4, 'cycleToken': 'attempt-two'},
+    ]);
     expect(container.read(dropPromptStateProvider)?.cycleToken, 'attempt-two');
     await flushTimers(tester);
   });

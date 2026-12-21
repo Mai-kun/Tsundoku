@@ -460,7 +460,11 @@ Future<void> _persistGamePayloads(
   });
   await container
       .read(apiClientProvider)
-      .updateMedia(item.id, UpdateMediaPayload(achievementsJson: payload), cycleToken: item.cycleToken,)
+      .updateMedia(
+        item.id,
+        UpdateMediaPayload(achievementsJson: payload),
+        cycleToken: item.cycleToken,
+      )
       .then((_) {}, onError: (Object _) {});
 }
 
@@ -636,11 +640,18 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       onCommitted: (id, value) {
         final container = _progressContainer!;
         if (!_pendingProgressState!.isActive) return;
-        resolveOptimisticProgress(container, id, value, cycleToken: _sendingCycleToken);
+        resolveOptimisticProgress(
+          container,
+          id,
+          value,
+          cycleToken: _sendingCycleToken,
+        );
         if (!_progressDebounce.hasPending && _promotedProgressMediaId == id) {
           _promotedProgressMediaId = null;
         }
-        if (!isCurrentServerData || id != _media?.id || _media?.cycleToken != _sendingCycleToken) {
+        if (!isCurrentServerData ||
+            id != _media?.id ||
+            _media?.cycleToken != _sendingCycleToken) {
           _onProgressSaved?.call();
           return;
         }
@@ -655,7 +666,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
         final container = _progressContainer!;
         if (!_pendingProgressState!.isActive) return;
         clearOptimisticProgress(container, id, cycleToken: _sendingCycleToken);
-        if (!isCurrentServerData || id != _media?.id || _media?.cycleToken != _sendingCycleToken) {
+        if (!isCurrentServerData ||
+            id != _media?.id ||
+            _media?.cycleToken != _sendingCycleToken) {
           container.read(mediaDetailCacheProvider).invalidate(id);
           return;
         }
@@ -664,7 +677,12 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
           _pendingSnapshot = null;
           _progressError = error;
         });
-        updateCachedDetailProgressRef(container, id, _progressValue, cycleToken: _sendingCycleToken);
+        updateCachedDetailProgressRef(
+          container,
+          id,
+          _progressValue,
+          cycleToken: _sendingCycleToken,
+        );
       },
     ),
   );
@@ -690,7 +708,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
         if (!_pendingProgressState!.isActive) return;
         await api.setProgress(id, value, cycleToken: target.cycleToken);
         if (promote && value != 1 && _pendingProgressState!.isActive) {
-          await api.updateStatus(id, MediaStatus.inProgress, cycleToken: target.cycleToken);
+          await api.updateStatus(
+            id,
+            MediaStatus.inProgress,
+            cycleToken: target.cycleToken,
+          );
         }
       },
     );
@@ -829,7 +851,12 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       final incoming = info?.current ?? 0;
       _progressValue = item.type == MediaType.tvshow
           ? incoming
-          : reconcileProgress(_container, item.id, incoming, cycleToken: item.cycleToken);
+          : reconcileProgress(
+              _container,
+              item.id,
+              incoming,
+              cycleToken: item.cycleToken,
+            );
       _committedProgress = info?.current ?? 0;
       _pendingSnapshot = null;
       if (_hasCachedMedia) {
@@ -862,7 +889,12 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
           final incoming = info?.current ?? 0;
           _progressValue = item.type == MediaType.tvshow
               ? incoming
-              : reconcileProgress(_container, item.id, incoming, cycleToken: item.cycleToken);
+              : reconcileProgress(
+                  _container,
+                  item.id,
+                  incoming,
+                  cycleToken: item.cycleToken,
+                );
           _committedProgress = info?.current ?? 0;
           _pendingSnapshot = null;
           _didSyncInitialMedia = true;
@@ -1653,7 +1685,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
         try {
           final patched = await api.updateMedia(
             media.id,
-            UpdateMediaPayload(franchiseName: media.title), cycleToken: media.cycleToken,);
+            UpdateMediaPayload(franchiseName: media.title),
+            cycleToken: media.cycleToken,
+          );
           updatedMedia = patched;
         } catch (_) {}
       }
@@ -1936,9 +1970,19 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     });
     // Publish the optimistic value so cards showing this title (and the
     // prefetch cache) pick it up before the debounced PUT confirms.
-    applyOptimisticProgress(_container, target.id, next, cycleToken: target.cycleToken);
+    applyOptimisticProgress(
+      _container,
+      target.id,
+      next,
+      cycleToken: target.cycleToken,
+    );
     writeCardProgress(target, next);
-    updateCachedDetailProgressRef(_container, target.id, next, cycleToken: target.cycleToken);
+    updateCachedDetailProgressRef(
+      _container,
+      target.id,
+      next,
+      cycleToken: target.cycleToken,
+    );
     _scheduleProgressWrite(target, next);
   }
 
@@ -1955,10 +1999,14 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     final cache = container.read(mediaDetailCacheProvider);
     bool replaced() {
       final current = cache.peek(target.id);
-      if (current != null && current.cycleToken != target.cycleToken) return true;
-      return isCurrentServerData && widget.mediaId == target.id &&
+      if (current != null && current.cycleToken != target.cycleToken) {
+        return true;
+      }
+      return isCurrentServerData &&
+          widget.mediaId == target.id &&
           (_media == null || _media?.cycleToken != target.cycleToken);
     }
+
     if (replaced()) return;
     final writing = isCurrent || !isCurrentServerData
         ? _progressDebounce.cancel()
@@ -1968,10 +2016,19 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
         ? 0
         : isCurrent
         ? _progressValue
-        : peekOptimisticProgress(container, target.id, cycleToken: target.cycleToken) ??
+        : peekOptimisticProgress(
+                container,
+                target.id,
+                cycleToken: target.cycleToken,
+              ) ??
               readCardProgress(current);
     if (_promotedProgressMediaId == target.id) _promotedProgressMediaId = null;
-    applyOptimisticProgress(container, target.id, value, cycleToken: target.cycleToken);
+    applyOptimisticProgress(
+      container,
+      target.id,
+      value,
+      cycleToken: target.cycleToken,
+    );
     final patched = (writeCardProgress(current, value) as MediaDetail)
         .copyWithFields(status: previousStatus);
     cache.set(target.id, patched);
@@ -1989,14 +2046,27 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       if (!optimistic.isActive || replaced()) return;
       await api.setProgress(target.id, value, cycleToken: target.cycleToken);
       if (!optimistic.isActive || replaced()) return;
-      await api.updateStatus(target.id, previousStatus, cycleToken: target.cycleToken);
+      await api.updateStatus(
+        target.id,
+        previousStatus,
+        cycleToken: target.cycleToken,
+      );
       if (!optimistic.isActive) return;
-      resolveOptimisticProgress(container, target.id, value, cycleToken: target.cycleToken);
+      resolveOptimisticProgress(
+        container,
+        target.id,
+        value,
+        cycleToken: target.cycleToken,
+      );
       _onProgressSaved?.call();
     } catch (error) {
       if (!optimistic.isActive || replaced()) return;
       cache.invalidate(target.id);
-      clearOptimisticProgress(container, target.id, cycleToken: target.cycleToken);
+      clearOptimisticProgress(
+        container,
+        target.id,
+        cycleToken: target.cycleToken,
+      );
       if (!isCurrentServerData || _media?.id != target.id) return;
       showToast(
         ref,
@@ -2013,7 +2083,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       isCurrentServerData && widget.mediaId == id && _media?.id == id;
 
   void _paintSeries(MediaDetail updated, {Object? error}) {
-    if (!_isCurrentSeries(updated.id) || updated.cycleToken != _media?.cycleToken) return;
+    if (!_isCurrentSeries(updated.id) ||
+        updated.cycleToken != _media?.cycleToken) {
+      return;
+    }
     final current = _media!;
     setState(() {
       _media = current.copyWithFields(
@@ -2248,8 +2321,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       // committed snapshot before asking to archive the current cycle.
       await flushPendingProgressWrites();
       await _recordWrite;
-      if (!mounted || !_isCurrentSeries(media.id) ||
-          _media?.cycleToken != media.cycleToken) return;
+      if (!mounted ||
+          !_isCurrentSeries(media.id) ||
+          _media?.cycleToken != media.cycleToken) {
+        return;
+      }
       await showDialog<void>(
         context: context,
         barrierDismissible: false,
@@ -2261,7 +2337,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
           onChanged: () {
             if (!isCurrentServerData) return;
             ref.read(mediaDetailCacheProvider).invalidate(media.id);
-            clearOptimisticProgress(_container, media.id, cycleToken: media.cycleToken);
+            clearOptimisticProgress(
+              _container,
+              media.id,
+              cycleToken: media.cycleToken,
+            );
             if (widget.mediaId == media.id) {
               _promotedProgressMediaId = null;
               _watchedOnDirty = false;
@@ -2281,7 +2361,8 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     if (target == null || _statusBusy) return;
     if (value == _statusValue) return;
     final isSeries = target.type == MediaType.tvshow;
-    bool showsTarget() => _isCurrentSeries(target.id) && _media?.cycleToken == target.cycleToken;
+    bool showsTarget() =>
+        _isCurrentSeries(target.id) && _media?.cycleToken == target.cycleToken;
 
     final previous = _statusValue;
     final previousCommitted = _committedProgress;
@@ -2310,7 +2391,12 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
           ],
         );
       }
-      updateCachedDetailProgress(cache, target.id, 0, cycleToken: target.cycleToken);
+      updateCachedDetailProgress(
+        cache,
+        target.id,
+        0,
+        cycleToken: target.cycleToken,
+      );
     }
     cache.set(target.id, nextMedia);
 
@@ -2330,9 +2416,15 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       if (isSeries) {
         await ref
             .read(seriesProgressControllerProvider)
-            .changeSeriesStatus(target.id, value, cycleToken: target.cycleToken);
+            .changeSeriesStatus(
+              target.id,
+              value,
+              cycleToken: target.cycleToken,
+            );
       } else {
-        await ref.read(apiClientProvider).updateStatus(target.id, value, cycleToken: target.cycleToken);
+        await ref
+            .read(apiClientProvider)
+            .updateStatus(target.id, value, cycleToken: target.cycleToken);
       }
       if (!showsTarget()) return;
       showToast(
@@ -2380,7 +2472,12 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
         } else {
           cache.set(target.id, target);
           if (progressBeforeReset != null) {
-            updateCachedDetailProgress(cache, target.id, progressBeforeReset, cycleToken: target.cycleToken);
+            updateCachedDetailProgress(
+              cache,
+              target.id,
+              progressBeforeReset,
+              cycleToken: target.cycleToken,
+            );
           }
         }
       }
@@ -2435,7 +2532,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
           .read(apiClientProvider)
           .updateMedia(
             target.id,
-            UpdateMediaPayload(score: next, clearScore: next == null), cycleToken: target.cycleToken,);
+            UpdateMediaPayload(score: next, clearScore: next == null),
+            cycleToken: target.cycleToken,
+          );
       if (!isCurrentServerData) return;
       showToast(
         ref,
@@ -2527,7 +2626,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
               score: null,
               clearScore: true,
               clearDetailedScore: true,
-            ), cycleToken: target.cycleToken,);
+            ),
+            cycleToken: target.cycleToken,
+          );
       if (!isCurrentServerData) return;
       showToast(
         ref,
@@ -2588,7 +2689,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
         clearDetailedScore: detailedJson == null,
         score: newScore,
       );
-      await ref.read(apiClientProvider).updateMedia(target.id, payload, cycleToken: target.cycleToken);
+      await ref
+          .read(apiClientProvider)
+          .updateMedia(target.id, payload, cycleToken: target.cycleToken);
       if (!isCurrentServerData) return;
       showToast(
         ref,
@@ -3030,7 +3133,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
             UpdateMediaPayload(
               watchedOn: value.isEmpty ? null : value,
               clearWatchedOn: value.isEmpty,
-            ), cycleToken: target.cycleToken,);
+            ),
+            cycleToken: target.cycleToken,
+          );
     } catch (err) {
       final cached = cache.peek(target.id);
       if (cached != null && cached.watchedOn == optimistic.watchedOn) {
@@ -3086,7 +3191,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
             UpdateMediaPayload(
               userPlatform: val.isEmpty ? null : val,
               clearUserPlatform: val.isEmpty,
-            ), cycleToken: target.cycleToken,);
+            ),
+            cycleToken: target.cycleToken,
+          );
     } catch (err) {
       final cached = cache.peek(target.id);
       if (cached != null && cached.userPlatform == optimistic.userPlatform) {
@@ -3156,7 +3263,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
         UpdateMediaPayload(
           translatedSynopsis: translated,
           translationLanguage: targetLang,
-        ), cycleToken: media.cycleToken,);
+        ),
+        cycleToken: media.cycleToken,
+      );
       final cached = cache.peek(media.id);
       if (cached != null) {
         cache.set(
@@ -3315,7 +3424,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
           .read(apiClientProvider)
           .updateMedia(
             media.id,
-            UpdateMediaPayload(unlockedAchievements: jsonStr), cycleToken: media.cycleToken,);
+            UpdateMediaPayload(unlockedAchievements: jsonStr),
+            cycleToken: media.cycleToken,
+          );
     } catch (err) {
       final cached = cache.peek(media.id);
       if (cached != null && cached.unlockedAchievements == jsonStr) {
@@ -4379,9 +4490,19 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
               st._progressValue = next;
               st._progressError = null;
             });
-            applyOptimisticProgress(_container, target.id, next, cycleToken: target.cycleToken);
+            applyOptimisticProgress(
+              _container,
+              target.id,
+              next,
+              cycleToken: target.cycleToken,
+            );
             writeCardProgress(target, next);
-            updateCachedDetailProgressRef(_container, target.id, next, cycleToken: target.cycleToken);
+            updateCachedDetailProgressRef(
+              _container,
+              target.id,
+              next,
+              cycleToken: target.cycleToken,
+            );
             st._scheduleProgressWrite(target, next);
           },
           achievements: st._gameAchievements,

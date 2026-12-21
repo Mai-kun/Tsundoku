@@ -131,46 +131,52 @@ void main() {
     );
 
     for (final undo in [true, false]) {
-      test('promotion and ${undo ? "Undo" : "Keep Status"} retain the token', () async {
-        final item = cycle('active');
+      test(
+        'promotion and ${undo ? "Undo" : "Keep Status"} retain the token',
+        () async {
+          final item = cycle('active');
+          final toasts = <StatusPromotionToastSpec>[];
+          final controller = stepper(() => item, toasts);
+          addTearDown(controller.dispose);
+          controller.step(1);
+          if (undo) {
+            toasts.single.undo();
+          } else {
+            toasts.single.actions.single.onClick();
+          }
+          await restoredStatus.future;
+          expect(adapter.seen.map((request) => request.data), [
+            {'status': 1, 'cycleToken': 'active'},
+            {'currentProgress': undo ? 0 : 1, 'cycleToken': 'active'},
+            {'status': 0, 'cycleToken': 'active'},
+          ]);
+        },
+      );
+    }
+
+    test(
+      'same work, new attempt rejects the old undo and queued value',
+      () async {
+        var item = cycle('first');
         final toasts = <StatusPromotionToastSpec>[];
         final controller = stepper(() => item, toasts);
         addTearDown(controller.dispose);
         controller.step(1);
-        if (undo) {
-          toasts.single.undo();
-        } else {
-          toasts.single.actions.single.onClick();
-        }
-        await restoredStatus.future;
+        await promotedStatus.future;
+        item = cycle('second', page: 10);
+        controller.onItemReplaced(item);
+        expect(controller.value, 10);
+        controller.step(1);
+        toasts.single.undo();
+        toasts.single.actions.single.onClick();
+        await flushPendingProgressWrites();
+        expect(controller.value, 11);
         expect(adapter.seen.map((request) => request.data), [
-          {'status': 1, 'cycleToken': 'active'},
-          {'currentProgress': undo ? 0 : 1, 'cycleToken': 'active'},
-          {'status': 0, 'cycleToken': 'active'},
+          {'status': 1, 'cycleToken': 'first'},
+          {'currentProgress': 11, 'cycleToken': 'second'},
         ]);
-      });
-    }
-
-    test('same work, new attempt rejects the old undo and queued value', () async {
-      var item = cycle('first');
-      final toasts = <StatusPromotionToastSpec>[];
-      final controller = stepper(() => item, toasts);
-      addTearDown(controller.dispose);
-      controller.step(1);
-      await promotedStatus.future;
-      item = cycle('second', page: 10);
-      controller.onItemReplaced(item);
-      expect(controller.value, 10);
-      controller.step(1);
-      toasts.single.undo();
-      toasts.single.actions.single.onClick();
-      await flushPendingProgressWrites();
-      expect(controller.value, 11);
-      expect(adapter.seen.map((request) => request.data), [
-        {'status': 1, 'cycleToken': 'first'},
-        {'currentProgress': 11, 'cycleToken': 'second'},
-      ]);
-    });
+      },
+    );
 
     test('a stale response cannot clear newer optimistic and detail data', () {
       final item = cycle('second', page: 7);
@@ -182,30 +188,41 @@ void main() {
       updateCachedDetailProgressRef(container, item.id, 0, cycleToken: 'first');
       expect(cache.peek(item.id)!.currentPage, 7);
       expect(reconcileListProgress(container, [item]).single.currentPage, 9);
-      expect(reconcileListProgress(container, [cycle('first')]).single.currentPage, 0);
+      expect(
+        reconcileListProgress(container, [cycle('first')]).single.currentPage,
+        0,
+      );
     });
 
-    test('reset confirmation expires when the originating cycle changes', () async {
-      var item = cycle('first', page: 100).copyWithFields(status: MediaStatus.completed);
-      final controller = createCardStatus(
-        CardStatusOptions(
-          getItem: () => item,
-          getOnStatusChange: null,
-          getOnProgressCommitted: () => () {},
-          ref: container,
-        ),
-      );
-      final write = controller.changeStatus(MediaStatus.inProgress);
-      item = cycle('second');
-      await container.read(confirmDialogProvider.notifier).settle(true, ConfirmRemember.none);
-      await write;
-      expect(adapter.seen, isEmpty);
-      await controller.changeStatus(MediaStatus.dropped);
-      expect(adapter.seen.single.data['cycleToken'], 'second');
-      expect(container.read(dropPromptStateProvider)?.cycleToken, 'second');
-      container.read(serverSessionProvider.notifier).invalidateData();
-      expect(container.read(dropPromptStateProvider), isNull);
-    });
+    test(
+      'reset confirmation expires when the originating cycle changes',
+      () async {
+        var item = cycle(
+          'first',
+          page: 100,
+        ).copyWithFields(status: MediaStatus.completed);
+        final controller = createCardStatus(
+          CardStatusOptions(
+            getItem: () => item,
+            getOnStatusChange: null,
+            getOnProgressCommitted: () => () {},
+            ref: container,
+          ),
+        );
+        final write = controller.changeStatus(MediaStatus.inProgress);
+        item = cycle('second');
+        await container
+            .read(confirmDialogProvider.notifier)
+            .settle(true, ConfirmRemember.none);
+        await write;
+        expect(adapter.seen, isEmpty);
+        await controller.changeStatus(MediaStatus.dropped);
+        expect(adapter.seen.single.data['cycleToken'], 'second');
+        expect(container.read(dropPromptStateProvider)?.cycleToken, 'second');
+        container.read(serverSessionProvider.notifier).invalidateData();
+        expect(container.read(dropPromptStateProvider), isNull);
+      },
+    );
 
     test('profile switch stops season writes and queued status after an in-flight PUT', () async {
       final entered = Completer<void>();
@@ -245,7 +262,10 @@ void main() {
       container.read(serverSessionProvider.notifier).invalidateData();
       released.complete(jsonBody(null));
       await Future.wait([writing, queued]);
-      expect(barrier.seen.single.data, {'currentEpisode': 1, 'cycleToken': 'first'});
+      expect(barrier.seen.single.data, {
+        'currentEpisode': 1,
+        'cycleToken': 'first',
+      });
     });
   });
 

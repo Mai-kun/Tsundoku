@@ -61,9 +61,7 @@ class _TvShowCardState extends ConsumerState<TvShowCard> {
 
     final watched =
         ref.watch(
-          optimisticProgressProvider.select(
-            (state) => state.valueFor(item),
-          ),
+          optimisticProgressProvider.select((state) => state.valueFor(item)),
         ) ??
         _localEpisodesWatched;
 

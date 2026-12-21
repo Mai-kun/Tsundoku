@@ -210,7 +210,11 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal>
     status: MediaStatus.planned,
   );
 
-  Future<void> _apply(MediaItem item, String title, {MediaStatus? status}) async {
+  Future<void> _apply(
+    MediaItem item,
+    String title, {
+    MediaStatus? status,
+  }) async {
     if (!isCurrentServerData) return;
     setState(() {
       _allInProgress = _allInProgress.where((x) => x.id != item.id).toList();
@@ -247,7 +251,10 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal>
       return;
     }
     if (!isCurrentServerData) return;
-    showToast(ref, ToastOptions(title: title, description: t.toast.descUpdated));
+    showToast(
+      ref,
+      ToastOptions(title: title, description: t.toast.descUpdated),
+    );
     widget.onMediaChanged?.call();
     if (status == MediaStatus.dropped && isCurrentServerData) {
       ref

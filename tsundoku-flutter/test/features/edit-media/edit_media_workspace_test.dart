@@ -139,7 +139,11 @@ class _DelayedApi extends TsundokuApi {
   }
 
   @override
-  Future<MediaDetail> updateMedia(String id, UpdateMediaPayload payload,{String? cycleToken}) async {
+  Future<MediaDetail> updateMedia(
+    String id,
+    UpdateMediaPayload payload, {
+    String? cycleToken,
+  }) async {
     writes.add(payload);
     return detail;
   }

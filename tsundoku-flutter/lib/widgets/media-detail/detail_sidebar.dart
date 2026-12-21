@@ -1063,11 +1063,13 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     }
 
     if (media.cycleOrdinal > 1 && widget.onCycles != null) {
-      addRow(TextButton.icon(
-        onPressed: widget.onCycles,
-        icon: const Icon(LucideIcons.history),
-        label: Text(t.cycles.current(number: media.cycleOrdinal)),
-      ));
+      addRow(
+        TextButton.icon(
+          onPressed: widget.onCycles,
+          icon: const Icon(LucideIcons.history),
+          label: Text(t.cycles.current(number: media.cycleOrdinal)),
+        ),
+      );
     }
     // Skip the start date for movies, which track a single watch date.
     if (media.type != MediaType.movie) {

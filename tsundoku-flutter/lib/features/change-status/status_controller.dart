@@ -105,6 +105,7 @@ CardStatusState createCardStatus(CardStatusOptions options) {
       final current = options.getItem();
       return current.id == item.id && current.cycleToken == item.cycleToken;
     }
+
     final prevItem = item;
     final prevStatus = item.status;
     final leavesCompleted =
@@ -123,16 +124,27 @@ CardStatusState createCardStatus(CardStatusOptions options) {
       // Rule 2: leaving Completed is the only status change that resets
       // progress.
       current = writeCardProgress(current, 0);
-      updateCachedDetailProgressRef(ref, item.id, 0, cycleToken: item.cycleToken);
+      updateCachedDetailProgressRef(
+        ref,
+        item.id,
+        0,
+        cycleToken: item.cycleToken,
+      );
     }
     options.getOnStatusChange?.call()?.call(current, newStatus);
     try {
       if (item.type == MediaType.tvshow) {
         await ref
             .read(seriesProgressControllerProvider)
-            .changeSeriesStatus(item.id, newStatus, cycleToken: item.cycleToken);
+            .changeSeriesStatus(
+              item.id,
+              newStatus,
+              cycleToken: item.cycleToken,
+            );
       } else {
-        await ref.read(apiClientProvider).updateStatus(item.id, newStatus, cycleToken: item.cycleToken);
+        await ref
+            .read(apiClientProvider)
+            .updateStatus(item.id, newStatus, cycleToken: item.cycleToken);
       }
       if (!ownsItem()) return;
       options.getOnProgressCommitted()();
@@ -166,7 +178,12 @@ CardStatusState createCardStatus(CardStatusOptions options) {
       if (progressBeforeReset != null) {
         // The reset never happened server-side: restore the old progress.
         restored = writeCardProgress(restored, progressBeforeReset);
-        updateCachedDetailProgressRef(ref, item.id, progressBeforeReset, cycleToken: item.cycleToken);
+        updateCachedDetailProgressRef(
+          ref,
+          item.id,
+          progressBeforeReset,
+          cycleToken: item.cycleToken,
+        );
       }
       options.getOnStatusChange?.call()?.call(restored, prevStatus);
     }

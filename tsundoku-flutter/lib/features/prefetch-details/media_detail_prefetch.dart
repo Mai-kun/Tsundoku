@@ -64,7 +64,12 @@ void updateCachedDetailProgressRef(
   int value, {
   String? cycleToken,
 }) {
-  updateCachedDetailProgress(ref.read(mediaDetailCacheProvider), id, value, cycleToken: cycleToken);
+  updateCachedDetailProgress(
+    ref.read(mediaDetailCacheProvider),
+    id,
+    value,
+    cycleToken: cycleToken,
+  );
 }
 
 /// Prefetch is best-effort. An error is shown only when the user opens the item.

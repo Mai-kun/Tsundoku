@@ -50,15 +50,17 @@ Future<ProviderContainer> _open(
   VoidCallback? onChanged,
   bool narrow = false,
 }) async {
-  tester.view.physicalSize = narrow ? const Size(344, 580) : const Size(1200, 900);
+  tester.view.physicalSize = narrow
+      ? const Size(344, 580)
+      : const Size(1200, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final dio = Dio()
     ..options.baseUrl = 'http://127.0.0.1:5150'
     ..httpClientAdapter = adapter;
-  final container = ProviderContainer(overrides: [
-    apiClientProvider.overrideWithValue(TsundokuApi(dio)),
-  ]);
+  final container = ProviderContainer(
+    overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+  );
   addTearDown(container.dispose);
   await tester.pumpWidget(
     UncontrolledProviderScope(
@@ -91,12 +93,23 @@ Future<void> _press(WidgetTester tester, Finder finder) async {
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('reread on a small screen confirms start and exact removal', (tester) async {
+  testWidgets('reread on a small screen confirms start and exact removal', (
+    tester,
+  ) async {
     var changes = 0;
-    final adapter = StubAdapter((options) => jsonBody(
-      options.method == 'GET' || options.path.endsWith('/remove') ? _firstPage : _repeating,
-    ));
-    final container = await _open(tester, adapter, narrow: true, onChanged: () => changes++);
+    final adapter = StubAdapter(
+      (options) => jsonBody(
+        options.method == 'GET' || options.path.endsWith('/remove')
+            ? _firstPage
+            : _repeating,
+      ),
+    );
+    final container = await _open(
+      tester,
+      adapter,
+      narrow: true,
+      onChanged: () => changes++,
+    );
     final t = container.read(tProvider);
     final c = t.cycles;
     expect(find.text(c.remove), findsNothing);
@@ -125,62 +138,81 @@ void main() {
     await tester.pump(const Duration(seconds: 16));
   });
 
-  testWidgets('correcting history validates range and preserves untouched data', (tester) async {
-    final adapter = StubAdapter((_) => jsonBody(_repeating));
-    final container = await _open(tester, adapter);
-    final t = container.read(tProvider);
-    final c = t.cycles;
-    await _press(tester, find.text(c.correct(number: 1)));
-    await _press(tester, find.byTooltip(c.clear(label: c.start)));
-    await tester.enterText(find.byType(TextFormField), '101');
-    await _press(tester, find.widgetWithText(FilledButton, t.common.save));
-    expect(find.text(c.bounds), findsOneWidget);
-    expect(adapter.seen, hasLength(1));
-    await tester.enterText(find.byType(TextFormField), '0');
-    await _press(tester, find.widgetWithText(FilledButton, t.common.save));
-    expect(adapter.seen.last.path, '/api/media/item/cycles/original');
-    expect(adapter.seen.last.method, 'PATCH');
-    expect(adapter.seen.last.data, {
-      'currentId': 'second',
-      'revision': 1,
-      'status': 2,
-      'startedAt': null,
-      'finishedAt': _first['finishedAt'],
-      'progress': {'mediaType': 'Book', 'currentPage': 0, 'totalPages': 100},
-    });
-    await tester.pump(const Duration(seconds: 16));
-  });
+  testWidgets(
+    'correcting history validates range and preserves untouched data',
+    (tester) async {
+      final adapter = StubAdapter((_) => jsonBody(_repeating));
+      final container = await _open(tester, adapter);
+      final t = container.read(tProvider);
+      final c = t.cycles;
+      await _press(tester, find.text(c.correct(number: 1)));
+      await _press(tester, find.byTooltip(c.clear(label: c.start)));
+      await tester.enterText(find.byType(TextFormField), '101');
+      await _press(tester, find.widgetWithText(FilledButton, t.common.save));
+      expect(find.text(c.bounds), findsOneWidget);
+      expect(adapter.seen, hasLength(1));
+      await tester.enterText(find.byType(TextFormField), '0');
+      await _press(tester, find.widgetWithText(FilledButton, t.common.save));
+      expect(adapter.seen.last.path, '/api/media/item/cycles/original');
+      expect(adapter.seen.last.method, 'PATCH');
+      expect(adapter.seen.last.data, {
+        'currentId': 'second',
+        'revision': 1,
+        'status': 2,
+        'startedAt': null,
+        'finishedAt': _first['finishedAt'],
+        'progress': {'mediaType': 'Book', 'currentPage': 0, 'totalPages': 100},
+      });
+      await tester.pump(const Duration(seconds: 16));
+    },
+  );
 
-  testWidgets('film records a viewing without a counter and a conflict requires reload', (tester) async {
-    final adapter = StubAdapter((options) => options.method == 'GET'
-        ? jsonBody({..._firstPage, 'current': {..._first, 'progress': {'mediaType': 'Movie'}}})
-        : jsonBody({}, 409));
-    final container = await _open(tester, adapter, type: MediaType.movie);
-    final c = container.read(tProvider).cycles;
-    await _press(tester, find.widgetWithText(FilledButton, c.watched));
-    await _press(tester, find.widgetWithText(FilledButton, c.watched));
-    expect((adapter.seen.last.data as Map)['complete'], isTrue);
-    expect(find.text(c.stale), findsOneWidget);
-    expect(find.text(c.saved), findsNothing);
-    expect(find.byType(FilledButton), findsNothing);
-    await _press(tester, find.text(c.reload));
-    expect(adapter.seen.map((x) => x.method), ['GET', 'POST', 'GET']);
-    await tester.pump(const Duration(seconds: 16));
-  });
+  testWidgets(
+    'film records a viewing without a counter and a conflict requires reload',
+    (tester) async {
+      final adapter = StubAdapter(
+        (options) => options.method == 'GET'
+            ? jsonBody({
+                ..._firstPage,
+                'current': {
+                  ..._first,
+                  'progress': {'mediaType': 'Movie'},
+                },
+              })
+            : jsonBody({}, 409),
+      );
+      final container = await _open(tester, adapter, type: MediaType.movie);
+      final c = container.read(tProvider).cycles;
+      await _press(tester, find.widgetWithText(FilledButton, c.watched));
+      await _press(tester, find.widgetWithText(FilledButton, c.watched));
+      expect((adapter.seen.last.data as Map)['complete'], isTrue);
+      expect(find.text(c.stale), findsOneWidget);
+      expect(find.text(c.saved), findsNothing);
+      expect(find.byType(FilledButton), findsNothing);
+      await _press(tester, find.text(c.reload));
+      expect(adapter.seen.map((x) => x.method), ['GET', 'POST', 'GET']);
+      await tester.pump(const Duration(seconds: 16));
+    },
+  );
 
-  testWidgets('profile change discards a pending response and its repeat actions', (tester) async {
-    final result = Completer<ResponseBody>();
-    final adapter = StubAdapter((_) => result.future);
-    final container = await _open(tester, adapter);
-    final c = container.read(tProvider).cycles;
-    container.read(serverSessionProvider.notifier).activate(
-      (profileId: 'other', url: 'https://other.invalid', token: null),
-    );
-    result.complete(jsonBody(_firstPage));
-    await tester.pumpAndSettle();
-    expect(find.text(c.read), findsNothing);
-    expect(find.text(c.unavailable), findsOneWidget);
-    expect(adapter.seen, hasLength(1));
-    await tester.pump(const Duration(seconds: 16));
-  });
+  testWidgets(
+    'profile change discards a pending response and its repeat actions',
+    (tester) async {
+      final result = Completer<ResponseBody>();
+      final adapter = StubAdapter((_) => result.future);
+      final container = await _open(tester, adapter);
+      final c = container.read(tProvider).cycles;
+      container.read(serverSessionProvider.notifier).activate((
+        profileId: 'other',
+        url: 'https://other.invalid',
+        token: null,
+      ));
+      result.complete(jsonBody(_firstPage));
+      await tester.pumpAndSettle();
+      expect(find.text(c.read), findsNothing);
+      expect(find.text(c.unavailable), findsOneWidget);
+      expect(adapter.seen, hasLength(1));
+      await tester.pump(const Duration(seconds: 16));
+    },
+  );
 }

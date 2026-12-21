@@ -78,16 +78,18 @@ class _MangaCardState extends ConsumerState<MangaCard> {
         ? item.mangaFormat!.trim()
         : t.types.manga;
 
+    final value = _progress!.value;
+    final progressText = t.card.chapters(current:value,total:totalChapters ?? 0);
     return BaseCard(
       props: widget.props,
+      progress: widget.props.showProgress
+          ? (label:progressText, current:value, total:totalChapters)
+          : null,
       hoverBuilder: widget.props.showProgress
           ? () => CardProgressControls(
-              text: t.card.chapters(
-                current: _progress!.value,
-                total: totalChapters ?? 0,
-              ),
+              text: progressText,
               onStep: _progress!.step,
-              decrementDisabled: _progress!.value <= 0,
+              decrementDisabled: value <= 0,
               error: _progress!.error,
             )
           : null,

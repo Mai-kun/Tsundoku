@@ -21,7 +21,7 @@ import '../../shared/api/api.dart';
 import '../../shared/api/server_connections.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/platform/platform.dart';
-import '../../shared/theme/tsundoku_theme.dart';
+import 'card_title_block.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/enums.dart';
 import '../../shared/types/models.dart';
@@ -38,6 +38,7 @@ class BaseCard extends ConsumerStatefulWidget {
 
   /// Rendered below the poster: title, progress, type-specific controls.
   final Widget children;
+  final ProgressCaption? progress;
 
   /// Hover layer swapped in over [children] (stepper / quick actions).
   final Widget? hover;
@@ -49,6 +50,7 @@ class BaseCard extends ConsumerStatefulWidget {
     super.key,
     required this.props,
     required this.children,
+    this.progress,
     this.hover,
     this.hoverBuilder,
   });
@@ -455,48 +457,49 @@ class _BaseCardState extends ConsumerState<BaseCard>
             ? null
             : widget.hoverBuilder?.call());
 
-    final borderRadius = BorderRadius.circular(TsundokuPalette.radiusBox);
+    final borderRadius = BorderRadius.circular(Workspace.radius);
 
     final useAnimatedHover = !props.deferHover || _hoverActivated;
 
-    final passiveLayer = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final showControls = resolvedHover != null && _hoverActive;
+    final caption = widget.progress == null
+        ? widget.children
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children:[widget.children,CardProgressReadout(widget.progress!)],
+          );
+    final footer = !useAnimatedHover || resolvedHover == null ? caption : Stack(
       children: [
-        if (props.timeHint != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8), // pb-2
-            child: _TimeHintChip(hint: props.timeHint!),
+        ExcludeSemantics(
+          excluding:showControls,
+          child:AnimatedOpacity(
+            opacity: showControls ? 0 : 1,
+            duration: th.motion(Workspace.quick),
+            curve: Workspace.curve,
+            child: caption,
           ),
-        widget.children,
-      ],
-    );
-    final footer = Stack(
-      children: [
-        if (useAnimatedHover)
-          AnimatedOpacity(
-            opacity: _hoverActive ? 0 : 1,
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
-            child: passiveLayer,
-          )
-        else
-          passiveLayer,
-        if (resolvedHover != null)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: IgnorePointer(
-              ignoring: !_hoverActive,
-              child: AnimatedOpacity(
-                opacity: _hoverActive ? 1 : 0,
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOutCubic,
-                child: resolvedHover,
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: IgnorePointer(
+            ignoring: !showControls,
+            child: ExcludeSemantics(
+              excluding: !showControls,
+              child: ExcludeFocus(
+                excluding: widget.hover == null && !showControls,
+                child: AnimatedOpacity(
+                  opacity: showControls ? 1 : 0,
+                  duration: th.motion(Workspace.quick),
+                  curve: Workspace.curve,
+                  child: resolvedHover,
+                ),
               ),
             ),
           ),
+        ),
       ],
     );
 
@@ -519,40 +522,10 @@ class _BaseCardState extends ConsumerState<BaseCard>
           onLongPress: showCardMenu,
           child: AspectRatio(
             aspectRatio: 2 / 3, // aspect-[2/3]
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              curve: Curves.easeOutCubic,
-              decoration: BoxDecoration(
-                color: TsundokuPalette.posterSurface,
-                borderRadius: borderRadius, // rounded-xl
-                border: Border.all(
-                  color: _focused
-                      ? th.accentSoft
-                      : _hovered
-                      ? th.borderHover
-                      : th.borderSubtle,
-                ),
-                boxShadow: const [
-                  // shadow-lg: 0 10px 15px -3px rgb(0 0 0/0.1),
-                  //            0 4px 6px -4px rgb(0 0 0/0.1)
-                  BoxShadow(
-                    color: Color(0x1A000000),
-                    offset: Offset(0, 10),
-                    blurRadius: 15,
-                    spreadRadius: -3,
-                  ),
-                  BoxShadow(
-                    color: Color(0x1A000000),
-                    offset: Offset(0, 4),
-                    blurRadius: 6,
-                    spreadRadius: -4,
-                  ),
-                ],
-              ),
-              child: PosterCardSurface(
-                borderRadius: BorderRadius.circular(
-                  TsundokuPalette.radiusBox - 1,
-                ),
+            child: PosterCardSurface(
+                borderRadius: borderRadius,
+                focused:_focused,
+                hovered:_hovered,
                 poster: MediaPoster(
                   src: item.coverUrl != null
                       ? proxiedExternalCoverUrl(item.coverUrl!)
@@ -561,12 +534,12 @@ class _BaseCardState extends ConsumerState<BaseCard>
                   blurred: coverBlurred,
                   cacheWidth: 360,
                   syncing: item.syncStatus == SyncStatus.syncing,
-                  needsReview: item.syncStatus == SyncStatus.needsReview,
-                  actions: coverBlurControl(
+                  needsReview: !props.selecting && item.syncStatus == SyncStatus.needsReview,
+                  actions: props.selecting ? null : coverBlurControl(
                     ref.watch(tProvider),
                     hovered: _hovered,
                   ),
-                  badges: Row(
+                  badges: props.selecting ? null : Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       MediaStatusBadge(
@@ -580,39 +553,34 @@ class _BaseCardState extends ConsumerState<BaseCard>
                   ),
                 ),
                 footer: footer,
-                foreground: _deleteError == null
-                    ? null
-                    : Positioned(
-                        left: 8, // inset-x-2
-                        right: 8,
-                        top: 48, // top-12
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ), // px-2 py-1
-                          decoration: BoxDecoration(
-                            color: const Color(0xE64C0526), // bg-rose-950/90
-                            borderRadius: BorderRadius.circular(
-                              6,
-                            ), // rounded-md
-                          ),
-                          child: Text(
-                            errorMessage(
-                              _deleteError!,
-                              ref.watch(i18nProvider),
-                            ),
-                            maxLines: 4,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12, // text-xs
-                              height: 16 / 12, // leading-4
-                              color: Color(0xFFFECDD3), // text-rose-200
+                foreground: _deleteError != null
+                    ? Positioned(
+                        left: Workspace.related,
+                        right: Workspace.related,
+                        bottom: Workspace.related,
+                        child: Semantics(
+                          liveRegion:true,
+                          child: Material(
+                            color: th.bgOverlay,
+                            borderRadius: borderRadius,
+                            child:Padding(
+                              padding: const EdgeInsets.all(Workspace.related),
+                              child: Text(
+                                errorMessage(_deleteError!,ref.watch(i18nProvider)),
+                                maxLines: 4,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: th.roles.error),
+                              ),
                             ),
                           ),
                         ),
+                      )
+                    : props.timeHint == null ? null : Positioned(
+                        bottom:Workspace.related,
+                        left:Workspace.related,
+                        right:Workspace.related,
+                        child: _TimeHintChip(hint:props.timeHint!),
                       ),
-              ),
             ),
           ),
         ),
@@ -640,34 +608,19 @@ class _TimeHintChip extends ConsumerWidget {
     final canFinish = hint.canFinishNow;
 
     return Tooltip(
-      message: hint.label, // title={timeHint.label}
+      message: hint.label,
       child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 8,
-          vertical: 2,
-        ), // px-2 py-0.5
-        constraints: const BoxConstraints(maxWidth: double.infinity),
+        padding: const EdgeInsets.symmetric(horizontal:Workspace.related, vertical:Workspace.tight),
         decoration: BoxDecoration(
-          color: canFinish
-              ? const Color(0x3310B981) // bg-emerald-500/20
-              : th.accent.withAlpha(51), // bg-accent/20
-          borderRadius: BorderRadius.circular(6), // rounded-md
-          border: Border.all(
-            color: canFinish
-                ? const Color(0x6634D399) // border-emerald-400/40
-                : th.accent.withAlpha(77), // border-accent/30
-          ),
+          color: th.bgCard,
+          borderRadius: BorderRadius.circular(Workspace.radius),
         ),
         child: Text(
           hint.label,
           maxLines: 1,
-          overflow: TextOverflow.ellipsis, // truncate
-          style: TextStyle(
-            fontSize: 11, // text-[11px]
-            fontWeight: canFinish ? FontWeight.w600 : FontWeight.w500,
-            color: canFinish
-                ? const Color(0xFF6EE7B7) // text-emerald-300
-                : th.accentSoft, // text-accent-soft
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: canFinish ? th.roles.success : th.textPrimary,
           ),
         ),
       ),

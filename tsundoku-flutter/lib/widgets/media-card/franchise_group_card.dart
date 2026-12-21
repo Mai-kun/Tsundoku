@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../entities/media/model/progress_rules.dart';
 import '../../entities/media/ui/placeholder404.dart';
 import '../../shared/i18n/index.dart';
-import '../../shared/theme/tsundoku_theme.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/models.dart';
 import '../../shared/ui/context_menu_controller.dart';
@@ -27,6 +26,7 @@ class FranchiseGroupCard extends ConsumerStatefulWidget {
 class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
     with CardPresentationActions<FranchiseGroupCard> {
   bool _hovered = false;
+  bool _focused = false;
   final _cardFocus = FocusNode();
 
   @override
@@ -44,163 +44,121 @@ class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
     return [ratingMenu(t), ...coverBlurMenu(t)];
   }
 
-  static const _numbers = TextStyle(
-    fontFamily: 'Inter',
-    fontFeatures: [FontFeature.tabularFigures()],
-  );
-
   @override
   Widget build(BuildContext context) {
     final props = widget.props;
     final theme = TsundokuTheme.of(context);
     final item = props.item;
     final t = ref.watch(tProvider);
-    final radius = BorderRadius.circular(TsundokuPalette.radiusField);
+    final radius = BorderRadius.circular(Workspace.radius);
     final open = props.onOpen;
     final rating = cardRating;
     final current = item.sumCurrent ?? readCardProgress(item);
     final total = item.sumTotal ?? cardProgressTotal(item) ?? 0;
     final cover = item.coverUrl ?? item.coverUrls.firstOrNull;
-    final blurControl = coverBlurControl(t, hovered: _hovered);
+    final blurControl = props.selecting ? null : coverBlurControl(t, hovered: _hovered || _focused);
+    final count = t.franchiseNavigation.memberCount(count:item.memberCount);
+    final label = Theme.of(context).textTheme.labelSmall?.copyWith(color:theme.textPrimary,fontFeatures:const [FontFeature.tabularFigures()]);
 
     final card = AspectRatio(
       aspectRatio: 2 / 3,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          for (var layer = item.memberCount > 2 ? 1 : 0; layer >= 0; layer--)
-            Positioned(
-              key: ValueKey('franchise-poster-layer-$layer'),
-              top: 5.0 + layer * 4,
-              bottom: 3.0 - layer * 2,
-              left: 6.0 + layer * 4,
-              right: 4.0 - layer * 4,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: layer == 0 ? theme.bgCard : theme.bgSurface,
-                  border: Border.all(color: theme.borderStrong),
-                  borderRadius: radius,
+      child: Material(
+        type: MaterialType.transparency,
+        child:InkWell(
+          focusNode:_cardFocus,
+          onFocusChange:(focused)=> setState(()=>_focused=focused),
+          onHover: (hovered) => setState(() => _hovered = hovered),
+          onTap: open == null || presentationSaving ? null : () => open(item),
+          onSecondaryTapUp: (details) => showCardMenu(details.globalPosition),
+          onLongPress: showCardMenu,
+          borderRadius:radius,
+          child:PosterCardSurface(
+            borderRadius:radius,
+            hovered:_hovered,
+            focused:_focused,
+            poster:Stack(
+              fit:StackFit.expand,
+              children:[
+                // Offset layers convey multiple volumes without fetching
+                // additional covers. Only the front image is decoded.
+                for (var layer = item.memberCount > 2 ? 1 : 0; layer >= 0; layer--)
+                  Positioned(
+                    key: ValueKey('franchise-poster-layer-$layer'),
+                    top:Workspace.tight + layer * Workspace.tight,
+                    bottom:Workspace.tight + layer * Workspace.tight,
+                    left:Workspace.tight,
+                    right:item.memberCount > 2 && layer == 0 ? Workspace.tight : 0,
+                    child:DecoratedBox(decoration:BoxDecoration(
+                      color:layer == 0 ? theme.bgCard : theme.bgElevated,
+                      border:Border.all(color:theme.borderStrong),
+                      borderRadius:radius,
+                    )),
+                  ),
+                Padding(
+                  padding:EdgeInsets.only(right:item.memberCount > 2 ? Workspace.related : Workspace.tight),
+                  child:ClipRRect(
+                    borderRadius:radius,
+                    child: cover != null && cover.isNotEmpty
+                        ? TsundokuImage(
+                            src: cover,
+                            fit: BoxFit.cover,
+                            cacheWidth: 384,
+                            blurred: coverBlurred,
+                            errorWidget: const Placeholder404(),
+                          )
+                        : const Placeholder404(),
+                  ),
                 ),
-              ),
-            ),
-          Positioned(
-            top: 1,
-            left: 0,
-            right: item.memberCount > 2 ? 12 : 8,
-            bottom: 1,
-            child: Material(
-              color: TsundokuPalette.posterSurface,
-              shape: RoundedRectangleBorder(
-                borderRadius: radius,
-                side: BorderSide(color: theme.borderStrong),
-              ),
-              child: InkWell(
-                focusNode: _cardFocus,
-                onHover: (hovered) => setState(() => _hovered = hovered),
-                onTap: open == null || presentationSaving
-                    ? null
-                    : () => open(item),
-                onSecondaryTapUp: (details) =>
-                    showCardMenu(details.globalPosition),
-                onLongPress: showCardMenu,
-                child: PosterCardSurface(
-                  borderRadius: radius,
-                  poster: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (cover != null && cover.isNotEmpty)
-                        TsundokuImage(
-                          src: cover,
-                          fit: BoxFit.cover,
-                          cacheWidth: 384,
-                          blurred: coverBlurred,
-                          errorWidget: const Placeholder404(),
-                        )
-                      else
-                        const Placeholder404(),
-                      Positioned(
-                        top: 8,
-                        right: 8,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 6,
-                          children: [
-                            ?blurControl,
-                            Tooltip(
-                              message: t.franchiseNavigation.memberCount(
-                                count: item.memberCount,
-                              ),
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: theme.bgCanvas.withValues(alpha: .93),
-                                  borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(color: theme.borderStrong),
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 3,
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        LucideIcons.layers,
-                                        size: 12,
-                                        color: theme.accentSoft,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        item.memberCount.toString(),
-                                        style: _numbers.copyWith(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: theme.textPrimary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
+                Positioned(
+                  top:Workspace.tight,
+                  right:Workspace.field,
+                  child:Row(
+                    mainAxisSize:MainAxisSize.min,
+                    spacing:Workspace.tight,
+                    children:[
+                      ?blurControl,
+                      Tooltip(
+                        message:count,
+                        child:Container(
+                          padding:const EdgeInsets.symmetric(horizontal:Workspace.related,vertical:Workspace.tight),
+                          decoration:BoxDecoration(color:theme.bgCard,borderRadius:radius),
+                          child:Row(
+                            mainAxisSize:MainAxisSize.min, spacing:Workspace.tight,
+                            children:[
+                              Icon(LucideIcons.layers,size:Workspace.iconSmall,color:theme.textPrimary),
+                              Text(item.memberCount.toString(),style:label),
+                            ],
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  footer: CardTitleBlock(
-                    title: item.title,
-                    subtitle: props.showProgress && total > 0
-                        ? '$current / $total'
-                        : '',
-                    deferTooltip: props.deferHover,
-                    trailing: rating == null
-                        ? null
-                        : Row(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: 3,
-                            children: [
-                              Icon(
-                                LucideIcons.star,
-                                size: 10,
-                                color: theme.accentSoft,
-                              ),
-                              Text(
-                                rating.toStringAsFixed(1),
-                                maxLines: 1,
-                                style: _numbers.copyWith(
-                                  fontSize: 10,
-                                  color: theme.textPrimary,
-                                ),
-                              ),
-                            ],
-                          ),
+                ),
+              ],
+            ),
+            footer:Column(
+              mainAxisSize:MainAxisSize.min,
+              crossAxisAlignment:CrossAxisAlignment.stretch,
+              children:[
+                CardTitleBlock(
+                  title:item.title,
+                  subtitle:props.showProgress && total > 0 ? '$current / $total' : count,
+                  deferTooltip:props.deferHover,
+                  trailing:rating == null ? null : Row(
+                    mainAxisSize:MainAxisSize.min,
+                    spacing:Workspace.tight,
+                    children:[
+                      Icon(LucideIcons.star,size:Workspace.iconSmall,color:theme.roles.warning),
+                      Text(rating.toStringAsFixed(1),maxLines:1,style:label),
+                    ],
                   ),
                 ),
-              ),
+                if(props.showProgress)
+                  CardProgressReadout((label:total > 0 ? count : '',current:current,total:total)),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
     return Focus(

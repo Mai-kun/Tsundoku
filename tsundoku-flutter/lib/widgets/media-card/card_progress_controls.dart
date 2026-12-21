@@ -31,149 +31,57 @@ class CardProgressControls extends ConsumerWidget {
     final t = ref.watch(tProvider);
     final locale = ref.watch(i18nProvider);
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            _StepButton(
-              // aria-label={i18n.t.card.decrement}
-              semanticLabel: t.card.decrement,
-              disabled: decrementDisabled,
-              onPressed: () => onStep(-1),
-              icon: LucideIcons.minus, // Minus size={14}
-            ),
-            const SizedBox(width: 6), // gap-1.5 (6px)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8), // px-2
-                child: Text(
-                  text,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12, // text-xs
-                    fontWeight: FontWeight.w500, // font-medium
-                    color: Color(0xE6FFFFFF), // text-white/90
-                    // tabular-nums
-                    fontFeatures: [FontFeature.tabularFigures()],
-                    shadows: [
-                      // drop-shadow-sm
-                      Shadow(
-                        color: Color(0x0D000000),
-                        offset: Offset(0, 1),
-                        blurRadius: 1,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 6), // gap-1.5 (6px)
-            _StepButton(
-              semanticLabel: t.card.increment,
-              disabled: incrementDisabled,
-              onPressed: () => onStep(1),
-              icon: LucideIcons.plus, // Plus size={14}
-            ),
-          ],
-        ),
-        if (error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              // role="alert"
-              errorMessage(error!, locale),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12, // text-xs
-                height: 16 / 12, // leading-4
-                color: Color(0xFFFDA4AF), // text-rose-300
-              ),
-            ),
-          ),
-      ],
+    final th = TsundokuTheme.of(context);
+    final stepSize = th.target(context);
+    final stepDown = IconButton(
+      tooltip: t.card.decrement,
+      onPressed: decrementDisabled ? null : () => onStep(-1),
+      icon: const Icon(LucideIcons.minus, size: Workspace.icon),
     );
-  }
-}
-
-class _StepButton extends StatefulWidget {
-  final String semanticLabel;
-  final bool disabled;
-  final VoidCallback onPressed;
-  final IconData icon;
-
-  const _StepButton({
-    required this.semanticLabel,
-    required this.disabled,
-    required this.onPressed,
-    required this.icon,
-  });
-
-  @override
-  State<_StepButton> createState() => _StepButtonState();
-}
-
-class _StepButtonState extends State<_StepButton> {
-  bool _hovered = false;
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final disabled = widget.disabled;
-    final hovered = _hovered && !disabled;
-    final pressed = _pressed && !disabled;
-
-    return Semantics(
-      button: true,
-      enabled: !disabled,
-      label: widget.semanticLabel,
-      child: MouseRegion(
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          onTap: disabled ? null : widget.onPressed,
-          onTapDown: disabled ? null : (_) => setState(() => _pressed = true),
-          onTapUp: (_) => setState(() => _pressed = false),
-          onTapCancel: () => setState(() => _pressed = false),
-          child: Container(
-            width: 28, // h-7 w-7
-            height: 28,
-            padding: const EdgeInsets.all(7),
-            decoration: BoxDecoration(
-              color: pressed
-                  ? const Color(0xFF2D374A) // active:bg-[#2d374a]
-                  : hovered
-                  ? const Color(0xFF252D3D) // hover:bg-[#252d3d]
-                  : const Color(0xE61A202C), // bg-[#1a202c]/90
-              borderRadius: BorderRadius.circular(6), // rounded-md
-              border: Border.all(
-                color: hovered
-                    ? TsundokuTheme.of(context).borderHover
-                    : Colors.white.withAlpha(26),
-              ),
-              boxShadow: const [
-                // shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05)
-                BoxShadow(
-                  color: Color(0x0D000000),
-                  offset: Offset(0, 1),
-                  blurRadius: 2,
-                ),
-              ],
-            ),
-            child: Opacity(
-              opacity: disabled ? 0.4 : 1, // disabled:opacity-40
-              child: Icon(
-                widget.icon,
-                size: 14,
-                color: hovered
-                    ? Colors.white
-                    : const Color(0xFFD4D4D8), // text-zinc-300
+    final stepUp = IconButton(
+      tooltip: t.card.increment,
+      onPressed: incrementDisabled ? null : () => onStep(1),
+      icon: const Icon(LucideIcons.plus, size: Workspace.icon),
+    );
+    final value = Text(
+      text,
+      textAlign:TextAlign.center,
+      maxLines:2,
+      overflow:TextOverflow.ellipsis,
+      style:Theme.of(context).textTheme.labelSmall?.copyWith(
+        color:th.textPrimary,
+        fontFeatures:const [FontFeature.tabularFigures()],
+      ),
+    );
+    return Material(
+      type:MaterialType.transparency,
+      child:Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(builder:(context,constraints) {
+            // Reserve enough room for both full hit areas, even when a
+            // translated progress label must sit above rather than between.
+            final textWidth = MediaQuery.textScalerOf(context).scale(12) * 9;
+            if (constraints.maxWidth < stepSize * 2 + textWidth) {
+              return Column(mainAxisSize:MainAxisSize.min,children:[
+                value,
+                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children:[stepDown,stepUp]),
+              ]);
+            }
+            return Row(children:[stepDown,Expanded(child:value),stepUp]);
+          }),
+          if (error != null)
+            Semantics(
+              liveRegion:true,
+              child: Text(
+                errorMessage(error!,locale),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: th.roles.error),
               ),
             ),
-          ),
-        ),
+        ],
       ),
     );
   }

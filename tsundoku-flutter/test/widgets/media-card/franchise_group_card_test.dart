@@ -76,7 +76,7 @@ void main() {
   });
 
   testWidgets(
-    'group and regular posters align their fade and supporting line',
+    'group and regular posters align their artwork and supporting line',
     (tester) async {
       MediaItem book(String title, Map<String, Object?> details) =>
           MediaItem.fromJson({

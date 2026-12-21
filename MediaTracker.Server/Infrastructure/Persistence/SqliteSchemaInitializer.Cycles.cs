@@ -112,7 +112,12 @@ public static partial class SqliteSchemaInitializer
 
         async Task TrackUpdatesAsync(string table, string parent, IEnumerable<string> names)
         {
-            var changed = string.Join(" OR ", names.Select(field => $"OLD.{field} IS NOT NEW.{field}"));
+            // Only games derive a snapshot field (cumulative hours) from
+            // source identity. Linking a book or show cannot change its units.
+            var changed = string.Join(" OR ", names.Select(field =>
+                field is "SteamLastPlayedAt" or "ImportSource" or "ExternalSource" or "LinkedSourcesJson"
+                    ? $"(NEW.MediaType = 'Game' COLLATE NOCASE AND OLD.{field} IS NOT NEW.{field})"
+                    : $"OLD.{field} IS NOT NEW.{field}"));
             cmd.CommandText = $"""
                 CREATE TRIGGER IF NOT EXISTS TR_{table}_CycleUpdate
                 AFTER UPDATE OF {string.Join(", ", names)} ON {table}

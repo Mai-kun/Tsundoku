@@ -899,7 +899,9 @@ public sealed class ImportMediaHandler(
             break;
         }
 
-        var (toAdd, healedMatches, _, _, _, result) = plan;
+        var toAdd = plan.Added;
+        var healedMatches = plan.Updated;
+        var result = plan.Result;
         // The committed library is visible even if enrichment is delayed, rejected or cancelled.
         if (toAdd.Count != 0 || healedMatches.Count != 0)
         {
@@ -941,6 +943,7 @@ public sealed class ImportMediaHandler(
     private sealed record ImportPlan(
         List<MediaItem> Added,
         List<MediaItem> Updated,
+        Dictionary<Guid, int> SteamHours,
         List<(string FolderName, MediaItem Item)> Folders,
         List<MediaItem> NewToEnrich,
         List<MediaItem> MergedToEnrich,
@@ -973,6 +976,7 @@ public sealed class ImportMediaHandler(
         var batchIndex = new LibraryDuplicateIndex();
         var toAdd = new List<MediaItem>();
         var healedMatches = new List<MediaItem>();
+        var steamHours = new Dictionary<Guid, int>();
         var mergedToEnrich = new List<MediaItem>();
         var resultItems = new List<ImportResultItemDto>(parsed.Count);
         var cleanImportedCount = 0;
@@ -1095,7 +1099,7 @@ public sealed class ImportMediaHandler(
                         continue;
                     }
 
-                    SafeMerge(match, dto);
+                    MergeSelected(match, dto);
                     ApplyCustomFolderStatus(match, dto, folderSetting, customFolderStatus);
                     if (existingMatch)
                     {
@@ -1124,7 +1128,7 @@ public sealed class ImportMediaHandler(
                 {
                     if (explicitMerge)
                     {
-                        SafeMerge(match, dto);
+                        MergeSelected(match, dto);
                         ApplyCustomFolderStatus(match, dto, folderSetting, customFolderStatus);
                         healedMatches.Add(match);
                         mergedToEnrich.Add(match);
@@ -1222,8 +1226,22 @@ public sealed class ImportMediaHandler(
         var totalFound = Math.Max(totalPreviewCount ?? 0, parsed.Count + (preSkippedItems?.Count ?? 0));
         var result = new ImportResultDto(totalFound, cleanImportedCount, duplicateCount, null, null, skippedTitles,
             MergedCount: mergedCount, ClarificationCount: clarificationCount, Items: resultItems);
-        return new ImportPlan(toAdd, healedMatches.DistinctBy(item => item.Id).ToList(), customFolderAssignments,
+        return new ImportPlan(toAdd, healedMatches.DistinctBy(item => item.Id).ToList(), steamHours, customFolderAssignments,
             importedToEnrich, mergedIdsToEnrich, result);
+
+        void MergeSelected(MediaItem match, ParsedMediaItemDto candidate)
+        {
+            // A linked Steam app reports lifetime minutes. Never infer them from
+            // flat progress, a skipped row, or a newly attached source.
+            if (match is VideoGame && candidate.PlaytimeMinutes > 0 &&
+                string.Equals(candidate.ExternalSource, "steam", StringComparison.OrdinalIgnoreCase) &&
+                !string.IsNullOrWhiteSpace(candidate.ExternalId) &&
+                candidate.ExternalId == GameAchievementEnrichment.GetSteamAppId(match))
+            {
+                steamHours[match.Id] = Math.Max(steamHours.GetValueOrDefault(match.Id), ResolveGameHours(candidate));
+            }
+            SafeMerge(match, candidate);
+        }
 
         void Skip(ParsedMediaItemDto dto)
         {
@@ -1308,6 +1326,18 @@ public sealed class ImportMediaHandler(
             ct.ThrowIfCancellationRequested();
             if (await db.UpdateMediaItemAsync(item, ct, transaction: transaction) != 1)
                 throw new InvalidOperationException("The imported row was no longer present.");
+            if (plan.SteamHours.TryGetValue(item.Id, out var hours))
+            {
+                using var lifetime = db.Connection.CreateCommand();
+                lifetime.Transaction = transaction;
+                lifetime.CommandText = """
+                    UPDATE MediaItems SET HoursPlayed = @hours
+                    WHERE Id = @id AND CycleToken IS NOT NULL AND COALESCE(HoursPlayed, 0) < @hours
+                    """;
+                lifetime.Parameters.AddWithValue("@id", item.Id.ToString().ToUpperInvariant());
+                lifetime.Parameters.AddWithValue("@hours", hours);
+                await lifetime.ExecuteNonQueryAsync(ct);
+            }
             await SaveSeasonsAsync(item);
         }
         if (list is not null)

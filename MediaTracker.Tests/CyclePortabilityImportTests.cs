@@ -16,6 +16,34 @@ namespace MediaTracker.Tests;
 
 public sealed class CyclePortabilityImportTests
 {
+    [Fact]
+    public async Task OnlyMergedLifetimeMinutesCanAdvanceAnExistingSteamPlaythrough()
+    {
+        await using var db = MediaFixtures.CreateDatabase("Data Source=:memory:");
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var game = new VideoGame
+        {
+            Title = "Game", Platform = "PC", Status = MediaStatus.Completed,
+            HoursPlayed = 10, ExternalSource = "steam", ExternalId = "42",
+        };
+        await db.InsertMediaItemAsync(game);
+        var cycles = new CycleService(db, cache);
+        var first = (await cycles.ReadAsync(game.Id, 0, 10, default)).Value;
+        var started = (await cycles.StartAsync(game.Id, new(game.Id, first.Revision, new DateTime(2024, 1, 1)), default)).Value;
+        var handler = new ImportMediaHandler(db, null!, new ConfigurationBuilder().Build(), Options.Create(new ExternalApiOptions()));
+        var row = new ParsedMediaItemDto("Game", "game", MediaStatus.Completed, ExternalId: "42", ExternalSource: "steam",
+            MatchedLibraryItemId: game.Id, PlaytimeMinutes: 1200, ResolutionAction: DuplicateResolutionActions.Skip);
+        Assert.True((await handler.CommitAsync(new([row]), default)).IsSuccess);
+        Assert.Equal(10, Assert.IsType<VideoGame>(await db.LoadMediaItemAsync(game.Id)).HoursPlayed);
+        row = row with { ResolutionAction = DuplicateResolutionActions.Merge };
+        Assert.True((await handler.CommitAsync(new([row]), default)).IsSuccess);
+        var page = (await cycles.ReadAsync(game.Id, 0, 10, default)).Value;
+        Assert.Equal(started.Token, page.Token);
+        Assert.Equal(20, page.Current.Progress.HoursPlayed);
+        Assert.Equal(10, Assert.Single(page.History).Progress.HoursPlayed);
+        Assert.Equal((int)MediaStatus.InProgress, page.Current.Status);
+    }
+
     [Theory]
     [InlineData("json", true)]
     [InlineData("csv", true)]

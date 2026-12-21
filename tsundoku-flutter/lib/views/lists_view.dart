@@ -196,15 +196,6 @@ class ListsViewState extends ConsumerState<ListsView>
     }
   }
 
-  Color? _parseColor(String? hex) {
-    if (hex == null || hex.isEmpty) return null;
-    final cleaned = hex.replaceFirst('#', '');
-    if (cleaned.length != 6) return null;
-    final value = int.tryParse(cleaned, radix: 16);
-    if (value == null) return null;
-    return Color(0xFF000000 | value);
-  }
-
   String _formatUpdatedDate(String value, Locale locale) {
     try {
       final date = DateTime.parse(value);
@@ -521,7 +512,7 @@ class ListsViewState extends ConsumerState<ListsView>
     final Widget child = _selected != null
         ? KeyedSubtree(
             key: ValueKey('list-detail-${_selected!.id}'),
-            child: _buildSelectedView(_selected!, t, locale, tokens),
+            child: _buildSelectedView(_selected!, t, tokens),
           )
         : KeyedSubtree(
             key: const ValueKey('lists-overview'),
@@ -529,17 +520,23 @@ class ListsViewState extends ConsumerState<ListsView>
                 ? _buildListsView(t, locale, tokens)
                 : SingleChildScrollView(
                     controller: widget.scrollController,
-                    padding: const EdgeInsets.all(24),
+                    padding: EdgeInsets.all(Workspace.margin(MediaQuery.sizeOf(context).width)),
                     child: _buildListsView(t, locale, tokens),
                   ),
           );
 
     if (widget.scrollController != null) return child;
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 160),
-      switchInCurve: Curves.easeOutCubic,
+    final animated = AnimatedSwitcher(
+      duration: tokens.reducedMotion || MediaQuery.disableAnimationsOf(context) ? Duration.zero : Workspace.settle,
+      switchInCurve: Workspace.curve,
       switchOutCurve: Curves.easeInCubic,
       child: child,
+    );
+    // Standalone routes may already live inside another vertical scroll view.
+    return LayoutBuilder(
+      builder: (context, constraints) => constraints.hasBoundedHeight
+          ? SingleChildScrollView(child: animated)
+          : animated,
     );
   }
 
@@ -547,336 +544,82 @@ class ListsViewState extends ConsumerState<ListsView>
   Widget _buildSelectedView(
     CustomListDetail selected,
     Translations t,
-    Locale locale,
     TsundokuTheme tokens,
   ) {
-    final listColor = _parseColor(selected.color) ?? tokens.accent;
-    final selectedIcon = _listIcon(selected.icon);
+    final listColor = customListColor(selected.color);
     final summary = _lists.where((l) => l.id == selected.id).firstOrNull;
-    final smartQuery = _SmartQueryData.tryParse(selected.smartQueryJson);
-
+    final type = Theme.of(context).textTheme;
+    final margin = Workspace.margin(MediaQuery.sizeOf(context).width);
     final header = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: tokens.gap,
       children: [
-        // Top row: Back button & Info
         Wrap(
           alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.start,
-          spacing: 16,
-          runSpacing: 16,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: Workspace.related,
+          runSpacing: Workspace.related,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            TextButton.icon(
+              icon: const Icon(LucideIcons.arrowLeft),
+              label: Text(t.views.listBack),
+              onPressed: closeList,
+            ),
+            Wrap(
+              spacing: Workspace.related,
+              runSpacing: Workspace.related,
               children: [
+                OutlinedButton.icon(
+                  onPressed: summary == null ? null : () => openCreate(summary),
+                  icon: const Icon(LucideIcons.pencil),
+                  label: Text(t.views.listEdit),
+                ),
                 TsundokuButton(
-                  variant: ButtonVariant.ghost,
-                  size: ButtonSize.sm,
-                  onPressed: closeList,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [const Text('← '), Text(t.views.listBack)],
-                  ),
+                  variant: ButtonVariant.danger,
+                  onPressed: summary != null ? () => removeList(summary) : null,
+                  disabled: summary == null,
+                  child: Text(t.views.listDelete),
                 ),
-                const SizedBox(height: 16),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: listColor,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(selectedIcon, size: 23, color: Colors.white),
-                    ),
-                    const SizedBox(width: 12),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          selected.name,
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            color: tokens.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          t.views.listTitles(count: selected.items.length),
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: tokens.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                if (selected.description != null &&
-                    selected.description!.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 640),
-                    child: Text(
-                      selected.description!,
-                      style: TextStyle(
-                        fontSize: 14,
-                        height: 1.5,
-                        color: tokens.textMuted,
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ),
-
-            // Edit & Delete actions
-            Padding(
-              padding: const EdgeInsets.only(top: 40),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+          ],
+        ),
+        Row(
+          spacing: Workspace.field,
+          children: [
+            CircleAvatar(
+              backgroundColor: listColor,
+              foregroundColor: customListForeground(listColor),
+              child: Icon(_listIcon(selected.icon)),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TsundokuButton(
-                    variant: ButtonVariant.secondary,
-                    size: ButtonSize.lg,
-                    onPressed: () => openCreate(summary),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(LucideIcons.pencil, size: 15),
-                        const SizedBox(width: 8),
-                        Text(t.views.listEdit),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  TsundokuButton(
-                    variant: ButtonVariant.danger,
-                    size: ButtonSize.lg,
-                    onPressed: summary != null
-                        ? () => removeList(summary)
-                        : null,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(LucideIcons.trash2, size: 15),
-                        const SizedBox(width: 8),
-                        Text(t.views.listDelete),
-                      ],
-                    ),
-                  ),
+                  Semantics(header: true, child: Text(selected.name, style: type.titleLarge)),
+                  Text(t.views.listTitles(count: selected.items.length), style: type.bodySmall?.copyWith(color: tokens.textMuted)),
                 ],
               ),
             ),
           ],
         ),
-
-        // Smart List rules banner
-        if (selected.isSmart && smartQuery != null) ...[
-          const SizedBox(height: 24),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: BoxDecoration(
-              color: const Color(0xFFA78BFA).withAlpha(13),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFA78BFA).withAlpha(51)),
-            ),
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          LucideIcons.zap,
-                          size: 12,
-                          color: Color(0xFFC4B5FD),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          t.views.smartBadge,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFFC4B5FD),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (smartQuery.categories.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFA78BFA).withAlpha(38),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          smartQuery.categories.join(' · '),
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Color(0xFFDDD6FE),
-                          ),
-                        ),
-                      ),
-                    if (smartQuery.statuses.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFA78BFA).withAlpha(38),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          smartQuery.statuses
-                              .map(
-                                (s) => statusLabel(
-                                  MediaStatus.tryValue(s) ??
-                                      MediaStatus.planned,
-                                  t,
-                                ),
-                              )
-                              .join(' · '),
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Color(0xFFDDD6FE),
-                          ),
-                        ),
-                      ),
-                    if (smartQuery.maxEpisodes != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFA78BFA).withAlpha(38),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          t.views.listMaxEpisodes(
-                            count: smartQuery.maxEpisodes!,
-                          ),
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Color(0xFFDDD6FE),
-                          ),
-                        ),
-                      ),
-                    if (smartQuery.maxDurationMinutes != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFA78BFA).withAlpha(38),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          t.views.listMaxDuration(
-                            count: smartQuery.maxDurationMinutes!,
-                          ),
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Color(0xFFDDD6FE),
-                          ),
-                        ),
-                      ),
-                    if (smartQuery.maxPages != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFA78BFA).withAlpha(38),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          t.views.listMaxPages(count: smartQuery.maxPages!),
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Color(0xFFDDD6FE),
-                          ),
-                        ),
-                      ),
-                    if (smartQuery.minScore != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFA78BFA).withAlpha(38),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          '★${smartQuery.minScore}+',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Color(0xFFDDD6FE),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                InkWell(
-                  onTap: () => openCreate(summary),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFA78BFA).withAlpha(26),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: const Color(0xFFA78BFA).withAlpha(76),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          LucideIcons.pencil,
-                          size: 12,
-                          color: Color(0xFFE9D5FF),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          t.views.smartEditRules,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: Color(0xFFE9D5FF),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+        if (selected.description?.isNotEmpty ?? false)
+          Text(selected.description!, style: type.bodyMedium),
+        if (selected.isSmart)
+          Wrap(
+            spacing: Workspace.field,
+            runSpacing: Workspace.related,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _ruleSummary(t, tokens, selected.smartQueryJson, compact: false),
+              TextButton.icon(
+                onPressed: summary == null ? null : () => openCreate(summary),
+                icon: const Icon(LucideIcons.pencil),
+                label: Text(t.views.smartEditRules),
+              ),
+            ],
           ),
-        ],
-
-        const SizedBox(height: 24),
+        const SizedBox(height: Workspace.related),
       ],
     );
     final grid = MediaGrid(
@@ -901,11 +644,11 @@ class ListsViewState extends ConsumerState<ListsView>
       controller: controller,
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+          padding: EdgeInsets.fromLTRB(margin, margin, margin, 0),
           sliver: SliverToBoxAdapter(child: header),
         ),
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          padding: EdgeInsets.fromLTRB(margin, 0, margin, margin),
           sliver: grid,
         ),
       ],
@@ -921,44 +664,28 @@ class ListsViewState extends ConsumerState<ListsView>
         Wrap(
           alignment: WrapAlignment.end,
           crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
+          spacing: Workspace.related,
+          runSpacing: Workspace.related,
           children: [
-            TsundokuButton(
-              variant: ButtonVariant.secondary,
-              size: ButtonSize.lg,
+            OutlinedButton.icon(
               onPressed: openImport,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(LucideIcons.layers, size: 16),
-                  const SizedBox(width: 8),
-                  Text(t.importModal.start),
-                ],
-              ),
+              icon: const Icon(LucideIcons.layers),
+              label: Text(t.importModal.start),
             ),
             if (_lists.isNotEmpty)
-              TsundokuButton(
-                variant: ButtonVariant.primary,
-                size: ButtonSize.lg,
+              FilledButton.icon(
                 onPressed: () => openCreate(),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(LucideIcons.plus, size: 16),
-                    const SizedBox(width: 8),
-                    Text(t.views.listCreate),
-                  ],
-                ),
+                icon: const Icon(LucideIcons.plus),
+                label: Text(t.views.listCreate),
               ),
           ],
         ),
 
-        const SizedBox(height: 24),
+        const SizedBox(height: Workspace.group),
 
         // Main content
         if (_loading)
-          _buildLoadingGrid(tokens)
+          _buildLoadingGrid()
         else if (_error.isNotEmpty)
           _buildErrorBox(t, tokens)
         else if (_lists.isEmpty)
@@ -969,167 +696,112 @@ class ListsViewState extends ConsumerState<ListsView>
     );
   }
 
-  Widget _buildLoadingGrid(TsundokuTheme tokens) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth >= 1280
-            ? 4
-            : constraints.maxWidth >= 1024
-            ? 3
-            : constraints.maxWidth >= 640
-            ? 2
-            : 1;
+  Widget _buildLoadingGrid() => const Padding(
+    padding: EdgeInsets.all(Workspace.group),
+    child: Center(child: CircularProgressIndicator()),
+  );
 
-        return GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: 4,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: crossAxisCount,
-            crossAxisSpacing: 16,
-            mainAxisSpacing: 16,
-            childAspectRatio: 1.1,
-          ),
-          itemBuilder: (context, index) {
-            return Container(
-              height: 224,
-              decoration: BoxDecoration(
-                color: tokens.bgCard,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.white.withAlpha(15)),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Widget _buildErrorBox(Translations t, TsundokuTheme tokens) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFB7185).withAlpha(13),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFFB7185).withAlpha(51)),
-      ),
-      child: Center(
+  Widget _buildErrorBox(Translations t, TsundokuTheme tokens) =>
+      Semantics(
+        liveRegion: true,
         child: Wrap(
+          alignment: WrapAlignment.center,
           crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
+          spacing: Workspace.field,
           children: [
-            Text(
-              _error,
-              style: const TextStyle(fontSize: 14, color: Color(0xFFFECDD3)),
-            ),
-            TextButton(
-              onPressed: _loadLists,
-              child: Text(
-                t.common.retry,
-                style: const TextStyle(
-                  decoration: TextDecoration.underline,
-                  color: Color(0xFFFECDD3),
-                ),
-              ),
-            ),
+            Text(_error, style: TextStyle(color: tokens.dangerText)),
+            TextButton(onPressed: _loadLists, child: Text(t.common.retry)),
           ],
         ),
-      ),
-    );
-  }
+      );
 
-  Widget _buildEmptyBox(Translations t, TsundokuTheme tokens) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 288),
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: tokens.bgSurface,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Center(
+  Widget _buildEmptyBox(Translations t, TsundokuTheme tokens) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: Workspace.section),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
+          spacing: tokens.gap,
           children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: tokens.bgCard,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(
-                LucideIcons.sparkles,
-                size: 22,
-                color: tokens.textMuted,
-              ),
-            ),
-            const SizedBox(height: 12),
             Text(
               t.views.listsEmptyTitle,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: tokens.textPrimary,
-              ),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleLarge,
             ),
-            const SizedBox(height: 4),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Text(
-                t.views.listsEmptyHint,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.5,
-                  color: tokens.textMuted,
-                ),
-              ),
+            Text(
+              t.views.listsEmptyHint,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: tokens.textMuted),
             ),
-            const SizedBox(height: 20),
-            IntrinsicWidth(
-              child: TsundokuButton(
-                variant: ButtonVariant.primary,
-                size: ButtonSize.lg,
-                onPressed: () => openCreate(),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(LucideIcons.plus, size: 16),
-                    const SizedBox(width: 8),
-                    Text(t.views.listCreateFirst),
-                  ],
-                ),
-              ),
+            FilledButton.icon(
+              onPressed: () => openCreate(),
+              icon: const Icon(LucideIcons.plus),
+              label: Text(t.views.listCreateFirst),
             ),
           ],
         ),
-      ),
+      );
+
+  Widget _ruleSummary(Translations t, TsundokuTheme tokens, String? raw, {required bool compact}) {
+    final query = _SmartQueryData.tryParse(raw);
+    final labels = t.views;
+    String category(String value) => switch (value) {
+      'game' => labels.smartCategoryGame,
+      'anime' => labels.smartCategoryAnime,
+      'manga' => labels.smartCategoryManga,
+      'movie' => labels.smartCategoryMovie,
+      'tvshow' => labels.smartCategoryTvShow,
+      'book' => labels.smartCategoryBook,
+      _ => value,
+    };
+    final details = <String>[
+      if (query != null) ...[
+        ...query.categories.map(category),
+        if (!compact)
+          for (final code in query.statuses)
+            if (MediaStatus.tryValue(code) case final status?) statusLabel(status, t),
+        if (query.minScore case final score?) '\u2605$score+',
+        if (query.maxEpisodes case final count?) labels.listMaxEpisodes(count: count),
+        if (query.maxDurationMinutes case final minutes?)
+          compact ? labels.listMaxDurationCompact(count: minutes) : labels.listMaxDuration(count: minutes),
+        if (!compact && query.maxPages != null) labels.listMaxPages(count: query.maxPages!),
+      ],
+    ];
+    return Wrap(
+      spacing: Workspace.related,
+      runSpacing: Workspace.tight,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: Workspace.tight,
+          children: [
+            Icon(LucideIcons.zap, size: Workspace.iconSmall, color: tokens.accentSoft),
+            Flexible(child: Text(labels.smartBadge, style: Theme.of(context).textTheme.labelMedium)),
+          ],
+        ),
+        for (final label in details)
+          Text(label, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: tokens.textMuted)),
+      ],
     );
   }
 
   Widget _buildListsGrid(Translations t, Locale locale, TsundokuTheme tokens) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth >= 1280
-            ? 4
-            : constraints.maxWidth >= 1024
-            ? 3
-            : constraints.maxWidth >= 640
-            ? 2
-            : 1;
-
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final minimum = 300 * scale.clamp(1.0, double.infinity);
+        final crossAxisCount = ((constraints.maxWidth + tokens.padding) /
+            (minimum + tokens.padding)).floor().clamp(1, 4).toInt();
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             for (var i = 0; i < _lists.length; i += crossAxisCount) ...[
-              if (i > 0) const SizedBox(height: 16),
+              if (i > 0) SizedBox(height: tokens.padding),
               IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (var c = 0; c < crossAxisCount; c++) ...[
-                      if (c > 0) const SizedBox(width: 16),
+                      if (c > 0) SizedBox(width: tokens.padding),
                       if (i + c < _lists.length)
                         Expanded(
                           child: _buildListCard(
@@ -1158,422 +830,111 @@ class ListsViewState extends ConsumerState<ListsView>
     Locale locale,
     TsundokuTheme tokens,
   ) {
-    final listColor = _parseColor(list.color) ?? tokens.accent;
-    final icon = _listIcon(list.icon);
-    final smartQuery = _SmartQueryData.tryParse(list.smartQueryJson);
-    bool isHovered = false;
-
-    return StatefulBuilder(
-      builder: (context, setCardState) {
-        return MouseRegion(
-          onEnter: (_) => setCardState(() => isHovered = true),
-          onExit: (_) => setCardState(() => isHovered = false),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
-            decoration: BoxDecoration(
-              color: tokens.bgCard,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: isHovered
-                    ? TsundokuTheme.of(context).borderHover
-                    : Colors.white.withAlpha(18),
-              ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Clickable top area (Covers + details)
-                InkWell(
-                  onTap: () => openList(list),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Cover area (height 176)
-                      SizedBox(
-                        height: 176,
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            _buildCardCovers(list, listColor, icon, tokens),
-                            // Gradient shadow at bottom of cover
-                            Positioned(
-                              left: 0,
-                              right: 0,
-                              bottom: 0,
-                              height: 64,
-                              child: Container(
-                                decoration: const BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [
-                                      Colors.transparent,
-                                      Color(0xB3000000),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                            // Smart badge
-                            if (list.isSmart)
-                              Positioned(
-                                top: 8,
-                                right: 8,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xCC1E1B4B),
-                                    borderRadius: BorderRadius.circular(999),
-                                    border: Border.all(
-                                      color: const Color(0xFFA78BFA)
-                                          .withAlpha(76),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(
-                                        LucideIcons.zap,
-                                        size: 11,
-                                        color: Color(0xFFDDD6FE),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        t.views.smartBadge,
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: Color(0xFFDDD6FE),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-
-                      // Info area (Name, description, chips)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              list.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                color: tokens.textPrimary,
-                              ),
-                            ),
-                            if (list.description != null &&
-                                list.description!.isNotEmpty) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                list.description!,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  height: 1.4,
-                                  color: tokens.textMuted,
-                                ),
-                              ),
-                            ],
-                            if (list.isSmart && smartQuery != null) ...[
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 4,
-                                runSpacing: 4,
-                                children: [
-                                  if (smartQuery.categories.isNotEmpty)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFA78BFA)
-                                            .withAlpha(26),
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                      child: Text(
-                                        smartQuery.categories.join(', '),
-                                        style: const TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w500,
-                                          color: Color(0xFFC4B5FD),
-                                        ),
-                                      ),
-                                    ),
-                                  if (smartQuery.minScore != null)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFFBBF24)
-                                            .withAlpha(26),
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                      child: Text(
-                                        '★${smartQuery.minScore}+',
-                                        style: const TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w500,
-                                          color: Color(0xFFFCD34D),
-                                        ),
-                                      ),
-                                    ),
-                                  if (smartQuery.maxEpisodes != null)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white.withAlpha(26),
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                      child: Text(
-                                        t.views.listMaxEpisodes(
-                                          count: smartQuery.maxEpisodes!,
-                                        ),
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w500,
-                                          color: tokens.textMuted,
-                                        ),
-                                      ),
-                                    ),
-                                  if (smartQuery.maxDurationMinutes != null)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white.withAlpha(26),
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                      child: Text(
-                                        t.views.listMaxDurationCompact(
-                                          count: smartQuery.maxDurationMinutes!,
-                                        ),
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w500,
-                                          color: tokens.textMuted,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Bottom card footer with metadata and actions
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          t.views.listMetaUpdated(
-                            titles: t.views.listTitles(count: list.itemsCount),
-                            date: _formatUpdatedDate(list.updatedAt, locale),
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: tokens.textMuted,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      AnimatedOpacity(
-                        duration: const Duration(milliseconds: 150),
-                        curve: Curves.easeOutCubic,
-                        opacity: isHovered ? 1.0 : 0.0,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              icon: const Icon(LucideIcons.pencil, size: 15),
-                              tooltip: t.views.listEdit,
-                              onPressed: () => openCreate(list),
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(
-                                minWidth: 28,
-                                minHeight: 28,
-                              ),
-                            ),
-                            IconButton(
-                              icon: const Icon(LucideIcons.trash2, size: 15),
-                              tooltip: t.views.listDelete,
-                              onPressed: () => removeList(list),
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(
-                                minWidth: 28,
-                                minHeight: 28,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildCardCovers(
-    CustomListSummary list,
-    Color listColor,
-    IconData icon,
-    TsundokuTheme tokens,
-  ) {
-    final covers = list.previewCovers.whereType<String>().toList();
-
-    if (covers.isEmpty) {
-      return Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [listColor.withAlpha(69), Colors.transparent],
-          ),
-        ),
-        child: Center(
-          child: Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              color: listColor,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white.withAlpha(26)),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withAlpha(76),
-                  blurRadius: 8,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Icon(icon, size: 27, color: Colors.white),
-          ),
-        ),
-      );
-    }
-
-    if (covers.length == 1) {
-      final cover = covers[0];
-      return Stack(
-        fit: StackFit.expand,
+    final listColor = customListColor(list.color);
+    final type = Theme.of(context).textTheme;
+    return Card(
+      key: ValueKey(list.id),
+      margin: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          if (!_brokenCovers.contains(cover)) ...[
-            Opacity(
-              opacity: 0.25,
-              child: TsundokuImage(
-                src: fullSizeCoverUrl(cover),
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  _markBroken(cover);
-                  return const SizedBox.shrink();
-                },
+          InkWell(
+            borderRadius: BorderRadius.circular(Workspace.panelRadius),
+            onTap: () => openList(list),
+            child: Padding(
+              padding: EdgeInsets.all(tokens.padding),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: tokens.gap,
+                children: [
+                  _buildCardCovers(list, listColor),
+                  Text(list.name, style: type.titleMedium),
+                  if (list.description?.isNotEmpty ?? false)
+                    Text(
+                      list.description!,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: type.bodyMedium?.copyWith(color: tokens.textMuted),
+                    ),
+                  if (list.isSmart)
+                    _ruleSummary(t, tokens, list.smartQueryJson, compact: true),
+                ],
               ),
             ),
-          ],
-          Center(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: SizedBox(
-                height: 144,
-                child: AspectRatio(
-                  aspectRatio: 2 / 3,
-                  child: !_brokenCovers.contains(cover)
-                      ? TsundokuImage(
-                          src: fullSizeCoverUrl(cover),
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) =>
-                              const MediaCoverPlaceholder(),
-                          placeholder: const MediaCoverPlaceholder(),
-                        )
-                      : const MediaCoverPlaceholder(),
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: tokens.padding, vertical: Workspace.tight),
+            child: Row(
+              spacing: Workspace.related,
+              children: [
+                Expanded(
+                  child: Text(
+                    t.views.listMetaUpdated(
+                      titles: t.views.listTitles(count: list.itemsCount),
+                      date: _formatUpdatedDate(list.updatedAt, locale),
+                    ),
+                    style: type.bodySmall?.copyWith(color: tokens.textMuted),
+                  ),
                 ),
-              ),
+                IconButton(
+                  icon: const Icon(LucideIcons.pencil),
+                  tooltip: t.views.listEdit,
+                  onPressed: () => openCreate(list),
+                ),
+                IconButton(
+                  icon: const Icon(LucideIcons.trash2),
+                  tooltip: t.views.listDelete,
+                  onPressed: () => removeList(list),
+                ),
+              ],
             ),
           ),
         ],
-      );
-    }
+      ),
+    );
+  }
 
-    // 2 or more covers: overlapping row
-    return Center(
-      child: SizedBox(
-        height: 144,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: List.generate(covers.length, (i) {
-            final cover = covers[i];
-            return Transform.translate(
-              offset: Offset(i * -20.0, 0),
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withAlpha(128),
-                      blurRadius: 8,
-                      offset: const Offset(0, 4),
+  Widget _buildCardCovers(CustomListSummary list, Color listColor) {
+    final covers = list.previewCovers.whereType<String>().where((s) => s.isNotEmpty).toList(growable: false);
+    // Bound artwork to a 2:3 slot. Each cover uses one image instance, even
+    // when the list has only one cover. Never overflow a narrow card.
+    return SizedBox(
+      height: 144,
+      child: Center(
+        child: covers.isEmpty
+            ? CircleAvatar(
+                radius: Workspace.group,
+                backgroundColor: listColor,
+                foregroundColor: customListForeground(listColor),
+                child: Icon(_listIcon(list.icon)),
+              )
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: Workspace.tight,
+                children: [
+                  for (final cover in covers)
+                    Flexible(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(Workspace.radius),
+                        child: AspectRatio(
+                          aspectRatio: 2 / 3,
+                          child: !_brokenCovers.contains(cover)
+                              ? TsundokuImage(
+                                  src: fullSizeCoverUrl(cover),
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) {
+                                    _markBroken(cover);
+                                    return const MediaCoverPlaceholder();
+                                  },
+                                  placeholder: const MediaCoverPlaceholder(),
+                                )
+                              : const MediaCoverPlaceholder(),
+                        ),
+                      ),
                     ),
-                  ],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: AspectRatio(
-                    aspectRatio: 2 / 3,
-                    child: !_brokenCovers.contains(cover)
-                        ? TsundokuImage(
-                            src: fullSizeCoverUrl(cover),
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                const MediaCoverPlaceholder(),
-                            placeholder: const MediaCoverPlaceholder(),
-                          )
-                        : const MediaCoverPlaceholder(),
-                  ),
-                ),
+                ],
               ),
-            );
-          }),
-        ),
       ),
     );
   }

@@ -138,6 +138,7 @@ Future<void> _pumpListsView(
   void Function(CustomListSummary? list)? onOpenCreateList,
   VoidCallback? onOpenImport,
   double width = 1200,
+  double textScale = 1,
 }) async {
   tester.view.physicalSize = Size(width, 900);
   tester.view.devicePixelRatio = 1.0;
@@ -151,6 +152,10 @@ Future<void> _pumpListsView(
       ],
       child: MaterialApp(
         theme: buildTsundokuTheme(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
         home: Material(
           child: Stack(
             children: [
@@ -173,6 +178,16 @@ Future<void> _pumpListsView(
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
+  testWidgets('list controls remain reachable at 320dp and double text size', (tester) async {
+    await _pumpListsView(tester, width: 320, textScale: 2);
+    expect(tester.takeException(), isNull);
+    final edit = find.byIcon(LucideIcons.pencil).last;
+    await tester.ensureVisible(edit);
+    await tester.pumpAndSettle();
+    expect(edit.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('renders empty state when there are no lists', (tester) async {
@@ -209,7 +224,7 @@ void main() {
       // Smart list badge
       expect(find.text('Умный'), findsOneWidget);
       expect(find.byIcon(LucideIcons.zap), findsOneWidget);
-      expect(find.text('anime'), findsOneWidget);
+      expect(find.text('\u0410\u043d\u0438\u043c\u0435'), findsOneWidget);
       expect(find.text('★8+'), findsOneWidget);
       expect(find.text('≤24 эп.'), findsOneWidget);
     },
@@ -391,6 +406,10 @@ void main() {
           ],
           child: MaterialApp(
             theme: buildTsundokuTheme(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
             home: const Material(
               child: SingleChildScrollView(
                 child: Padding(padding: EdgeInsets.all(24), child: ListsView()),

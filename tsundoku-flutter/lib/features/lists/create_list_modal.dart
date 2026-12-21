@@ -1,4 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/features/lists/CreateListModal.svelte`.
 library;
 
 import 'dart:convert';
@@ -19,12 +18,13 @@ import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_scroll.dart';
 
 const List<String> kCustomListColors = <String>[
-  '#473bb8',
+  '#087f88',
   '#4a72b8',
   '#3f8f6b',
   '#c08a3e',
   '#b85a86',
   '#3d8fa3',
+  '#473bb8',
 ];
 
 const List<({String key, IconData icon})> kCustomListIcons =
@@ -36,6 +36,19 @@ const List<({String key, IconData icon})> kCustomListIcons =
       (key: 'sparkles', icon: LucideIcons.sparkles),
       (key: 'flame', icon: LucideIcons.flame),
     ];
+
+/// List colors are saved metadata. Resolve malformed input for display only.
+Color customListColor(String? hex) {
+  final raw = hex?.replaceFirst(RegExp(r'^#'), '') ?? '';
+  final value = RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(raw)
+      ? int.parse(raw, radix: 16)
+      : int.parse(kCustomListColors.first.substring(1), radix: 16);
+  return Color(0xFF000000 | value);
+}
+
+/// Choose the higher contrast foreground for an arbitrary saved swatch.
+Color customListForeground(Color color) =>
+    color.computeLuminance() > 0.179 ? Colors.black : Colors.white;
 
 class CreateListModal extends ConsumerStatefulWidget {
   final bool isOpen;
@@ -172,14 +185,6 @@ class CreateListModalState extends ConsumerState<CreateListModal>
     }
   }
 
-  Color _parseHex(String hex) {
-    try {
-      return Color(int.parse(hex.replaceAll('#', '0xFF')));
-    } catch (_) {
-      return const Color(0xFF473BB8);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     ref.watch(serverDataRevisionProvider);
@@ -193,7 +198,10 @@ class CreateListModalState extends ConsumerState<CreateListModal>
     }
 
     final t = ref.watch(tProvider);
-    final accentColor = TsundokuTheme.of(context).accent;
+    final theme = TsundokuTheme.of(context);
+    final type = Theme.of(context).textTheme;
+    final motion = theme.reducedMotion || MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero : Workspace.settle;
 
     return TsundokuModal(
       isOpen: true,
@@ -209,68 +217,36 @@ class CreateListModalState extends ConsumerState<CreateListModal>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 1. Header
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-              decoration: const BoxDecoration(
-                color: Color(0xFF151A26),
-                border: Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              widget.list != null
-                                  ? t.views.listEdit
-                                  : t.views.listCreate,
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              t.views.listModalHint,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: Color(0xFF94A3B8),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        padding: const EdgeInsets.all(4),
-                        constraints: const BoxConstraints(),
-                        icon: const Icon(
-                          LucideIcons.x,
-                          size: 18,
-                          color: Color(0xFF94A3B8),
-                        ),
-                        onPressed: _busy ? null : widget.onClose,
-                      ),
-                    ],
-                  ),
-                  if (widget.list == null) ...[
-                    const SizedBox(height: 12),
+            Flexible(
+              child: TsundokuSmoothScrollView(
+                padding: EdgeInsets.all(theme.padding),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Row(
                       children: [
-                        Expanded(
-                          child: _buildTypeButton(
-                            icon: LucideIcons.folder,
-                            label: t.views.listTypeManual,
-                            active: _listType == 'manual',
-                            activeColor: accentColor,
-                            onTap: () {
+                        Expanded(child: Text(
+                          widget.list != null ? t.views.listEdit : t.views.listCreate,
+                          style: type.titleLarge,
+                        )),
+                        IconButton(
+                          tooltip: t.common.close,
+                          icon: const Icon(LucideIcons.x),
+                          onPressed: _busy ? null : widget.onClose,
+                        ),
+                      ],
+                    ),
+                    Text(t.views.listModalHint, style: type.bodySmall?.copyWith(color: theme.textMuted)),
+                    if (widget.list == null) ...[
+                      const SizedBox(height: Workspace.field),
+                      Wrap(
+                        spacing: Workspace.related,
+                        runSpacing: Workspace.related,
+                        children: [
+                          ChoiceChip(
+                            label: Text(t.views.listTypeManual),
+                            selected: _listType == 'manual',
+                            onSelected: (_) {
                               setState(() {
                                 _listType = 'manual';
                                 _validInput = true;
@@ -279,43 +255,21 @@ class CreateListModalState extends ConsumerState<CreateListModal>
                               });
                             },
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _buildTypeButton(
-                            icon: LucideIcons.zap,
-                            label: t.views.listTypeSmart,
-                            active: _listType == 'smart',
-                            activeColor: const Color(0xFFA78BFA), // violet-400
-                            onTap: () {
-                              setState(() => _listType = 'smart');
-                            },
+                          ChoiceChip(
+                            label: Text(t.views.listTypeSmart),
+                            selected: _listType == 'smart',
+                            onSelected: (_) => setState(() => _listType = 'smart'),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-
-            // 2. Body
-            Flexible(
-              child: TsundokuSmoothScrollView(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: Workspace.inset),
                     // Name
                     Text(
                       t.views.listName,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white,
-                      ),
+                      style: type.labelLarge,
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: Workspace.related),
                     TsundokuTextField(
                       controller: _nameController,
                       autofocus: true,
@@ -333,13 +287,9 @@ class CreateListModalState extends ConsumerState<CreateListModal>
                     // Description
                     Text(
                       t.views.listDescription,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white,
-                      ),
+                      style: type.labelLarge,
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: Workspace.related),
                     TsundokuTextField(
                       controller: _descriptionController,
                       maxLength: 500,
@@ -350,99 +300,47 @@ class CreateListModalState extends ConsumerState<CreateListModal>
                     ),
                     const SizedBox(height: 16),
 
-                    // Color
-                    Text(
-                      t.views.listColor,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
+                    Text(t.views.listColor, style: type.labelLarge),
+                    const SizedBox(height: Workspace.related),
                     Wrap(
-                      spacing: 12,
-                      runSpacing: 8,
-                      children: kCustomListColors.map((colorHex) {
-                        final isSelected = _color == colorHex;
-                        final parsed = _parseHex(colorHex);
-                        return InkWell(
-                          borderRadius: BorderRadius.circular(16),
-                          onTap: () => setState(() => _color = colorHex),
-                          child: Container(
-                            width: 32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              color: parsed,
-                              shape: BoxShape.circle,
-                              border: isSelected
-                                  ? Border.all(color: Colors.white, width: 2)
-                                  : null,
-                              boxShadow: isSelected
-                                  ? const [
-                                      BoxShadow(
-                                        color: Colors.black45,
-                                        blurRadius: 4,
-                                        spreadRadius: 1,
-                                      ),
-                                    ]
+                      spacing: Workspace.related,
+                      runSpacing: Workspace.related,
+                      children: [
+                        for (final hex in kCustomListColors)
+                          IconButton(
+                            key: ValueKey(hex),
+                            tooltip: '${t.views.listColor} $hex',
+                            isSelected: _color.toLowerCase() == hex,
+                            onPressed: () => setState(() => _color = hex),
+                            icon: CircleAvatar(
+                              radius: Workspace.field,
+                              backgroundColor: customListColor(hex),
+                              child: _color.toLowerCase() == hex
+                                  ? Icon(LucideIcons.check, size: Workspace.iconSmall, color: customListForeground(customListColor(hex)))
                                   : null,
                             ),
                           ),
-                        );
-                      }).toList(),
+                      ],
                     ),
-                    const SizedBox(height: 16),
-
-                    // Icon
-                    Text(
-                      t.views.listIcon,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: Workspace.inset),
+                    Text(t.views.listIcon, style: type.labelLarge),
+                    const SizedBox(height: Workspace.related),
                     Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: kCustomListIcons.map((entry) {
-                        final isSelected = _icon == entry.key;
-                        return InkWell(
-                          borderRadius: BorderRadius.circular(8),
-                          onTap: () => setState(() => _icon = entry.key),
-                          child: Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? accentColor.withValues(alpha: 0.15)
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: isSelected
-                                    ? accentColor
-                                    : const Color(0x1AFFFFFF),
-                              ),
-                            ),
-                            child: Center(
-                              child: Icon(
-                                entry.icon,
-                                size: 18,
-                                color: isSelected
-                                    ? accentColor
-                                    : const Color(0xFF94A3B8),
-                              ),
-                            ),
+                      spacing: Workspace.related,
+                      runSpacing: Workspace.related,
+                      children: [
+                        for (final (index, option) in kCustomListIcons.indexed)
+                          IconButton.filledTonal(
+                            tooltip: '${t.views.listIcon} ${index + 1}',
+                            isSelected: _icon == option.key,
+                            icon: Icon(option.icon),
+                            onPressed: () => setState(() => _icon = option.key),
                           ),
-                        );
-                      }).toList(),
+                      ],
                     ),
-                    const SizedBox(height: 20),
-
+                    const SizedBox(height: Workspace.inset),
                     AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 160),
+                      duration: motion,
                       switchInCurve: Curves.easeOutCubic,
                       switchOutCurve: Curves.easeInCubic,
                       child: _listType == 'smart'
@@ -450,7 +348,7 @@ class CreateListModalState extends ConsumerState<CreateListModal>
                               key: const ValueKey('smart-builder-open'),
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                const Divider(color: Colors.white10, height: 1),
+                                const Divider(height: Workspace.hairline),
                                 const SizedBox(height: 16),
                                 SmartListBuilder(
                                   key: ValueKey(_generation),
@@ -471,7 +369,7 @@ class CreateListModalState extends ConsumerState<CreateListModal>
                     ),
 
                     AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 160),
+                      duration: motion,
                       switchInCurve: Curves.easeOutCubic,
                       switchOutCurve: Curves.easeInCubic,
                       child: _error != null
@@ -480,10 +378,7 @@ class CreateListModalState extends ConsumerState<CreateListModal>
                               padding: const EdgeInsets.only(bottom: 12),
                               child: Text(
                                 _error!,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: Color(0xFFFDA4AF),
-                                ),
+                                style: type.bodySmall?.copyWith(color: theme.dangerText),
                               ),
                             )
                           : const SizedBox.shrink(
@@ -495,12 +390,10 @@ class CreateListModalState extends ConsumerState<CreateListModal>
               ),
             ),
 
-            // 3. Footer
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-              decoration: const BoxDecoration(
-                color: Color(0xE612151C),
-                border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
+              padding: EdgeInsets.all(theme.padding),
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: theme.borderSubtle)),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -530,96 +423,26 @@ class CreateListModalState extends ConsumerState<CreateListModal>
                     children: [
                       TextButton(
                         onPressed: _busy ? null : widget.onClose,
-                        child: Text(
-                          t.views.listModal.cancel,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFF94A3B8),
-                          ),
-                        ),
+                        child: Text(t.views.listModal.cancel),
                       ),
-                      ElevatedButton(
+                      FilledButton(
                         onPressed:
                             _nameController.text.trim().isEmpty ||
                                 _busy ||
                                 _invalidRules
                             ? null
                             : _save,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: accentColor,
-                          foregroundColor: Colors.white,
-                          disabledBackgroundColor: accentColor.withValues(
-                            alpha: 0.4,
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 10,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
                         child: Text(
                           _busy
                               ? t.views.listModal.saving
                               : widget.list != null
                               ? t.views.listModal.save
                               : t.views.listCreate,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
                         ),
                       ),
                     ],
                   ),
                 ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTypeButton({
-    required IconData icon,
-    required String label,
-    required bool active,
-    required Color activeColor,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(8),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: active
-              ? activeColor.withValues(alpha: 0.15)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: active ? activeColor : const Color(0x1AFFFFFF),
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 15,
-              color: active ? activeColor : const Color(0xFF94A3B8),
-            ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: active ? activeColor : const Color(0xFF94A3B8),
-                ),
               ),
             ),
           ],

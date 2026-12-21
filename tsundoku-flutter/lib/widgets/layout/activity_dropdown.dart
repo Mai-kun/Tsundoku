@@ -20,7 +20,8 @@ import '../../shared/ui/tsundoku_scroll.dart';
 import 'job_cancellation_notice.dart';
 
 class ActivityDropdown extends ConsumerStatefulWidget {
-  const ActivityDropdown({super.key});
+  final bool compact;
+  const ActivityDropdown({super.key, this.compact = false});
 
   @override
   ConsumerState<ActivityDropdown> createState() => _ActivityDropdownState();
@@ -204,6 +205,7 @@ class _ActivityDropdownState extends ConsumerState<ActivityDropdown> {
           key: _buttonKey,
           t: t,
           th: th,
+          compact: widget.compact,
           activeCount: activeCount,
           pendingCount: pendingCount,
           onPressed: _toggle,
@@ -216,6 +218,7 @@ class _ActivityDropdownState extends ConsumerState<ActivityDropdown> {
 class _ActivityButton extends StatefulWidget {
   final Translations t;
   final TsundokuTheme th;
+  final bool compact;
   final int activeCount;
   final int pendingCount;
   final VoidCallback onPressed;
@@ -224,6 +227,7 @@ class _ActivityButton extends StatefulWidget {
     super.key,
     required this.t,
     required this.th,
+    required this.compact,
     required this.activeCount,
     required this.pendingCount,
     required this.onPressed,
@@ -283,6 +287,9 @@ class _ActivityButtonState extends State<_ActivityButton>
         clipBehavior: Clip.none,
         children: [
           TsundokuButton(
+            variant: widget.compact
+                ? ButtonVariant.ghost
+                : ButtonVariant.secondary,
             size: ButtonSize.icon,
             iconOnly: true,
             onPressed: widget.onPressed,

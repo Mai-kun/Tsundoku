@@ -53,11 +53,8 @@ class Header extends ConsumerWidget {
 
     final vpWidth = MediaQuery.sizeOf(context).width;
     final target = th.target(context);
-    // Reserve room for all actions, including offline status and job activity.
-    final padH = vpWidth < 360 ? Workspace.related : Workspace.margin(vpWidth);
-
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: padH),
+      padding: EdgeInsets.symmetric(horizontal: Workspace.margin(vpWidth)),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
@@ -107,9 +104,12 @@ class Header extends ConsumerWidget {
                           ),
                         ),
                       )
-                    : const SizedBox.shrink(key: ValueKey('idle')),
+                    : SizedBox(
+                        key: const ValueKey('idle'),
+                        width: compact ? Workspace.icon : 0,
+                      ),
               ),
-              SizedBox(width: compact ? Workspace.tight : Workspace.related),
+              const SizedBox(width: Workspace.related),
               TsundokuPopoverMenu<Locale>(
                 id: 'language-select',
                 options: localeOptions,
@@ -126,8 +126,8 @@ class Header extends ConsumerWidget {
                           dimension: target,
                           child: Icon(
                             LucideIcons.languages,
-                            size: Workspace.iconSmall,
-                            color: th.textPrimary,
+                            size: Workspace.icon,
+                            color: ctx.isOpen ? th.roles.link : th.textMuted,
                           ),
                         ),
                       )
@@ -138,17 +138,19 @@ class Header extends ConsumerWidget {
                       ),
               ),
               if (onExitClick != null) ...[
-                SizedBox(width: compact ? Workspace.tight : Workspace.related),
+                const SizedBox(width: Workspace.related),
                 Tooltip(
                   message: t.header.exit,
                   child: TsundokuButton(
-                    variant: ButtonVariant.secondary,
+                    variant: compact
+                        ? ButtonVariant.ghost
+                        : ButtonVariant.secondary,
                     size: ButtonSize.icon,
                     iconOnly: true,
                     onPressed: onExitClick,
                     child: Icon(
                       LucideIcons.power,
-                      size: Workspace.iconSmall,
+                      size: compact ? Workspace.icon : Workspace.iconSmall,
                       color: th.textMuted,
                     ),
                   ),
@@ -156,17 +158,46 @@ class Header extends ConsumerWidget {
               ],
             ],
           );
+          final search = _CenteredSearch(
+            t: t,
+            th: th,
+            isOffline: isOffline,
+            onSearch: onSearch,
+            showSearchShortcut: showSearchShortcut,
+            searchWidth: centered ? searchWidth : null,
+            compact: compact,
+          );
+          // AppShell allows the header to grow. Reserve space for transient
+          // activity so a background refresh never pushes the title to a new row.
+          final canWrap = compact && !constraints.hasBoundedHeight;
           final heading = Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: EdgeInsets.only(
+              right: Workspace.related,
+              top: canWrap ? Workspace.tight : 0,
+              bottom: canWrap ? Workspace.tight : 0,
+            ),
             child: Text(
               title,
               semanticsLabel: title,
-              maxLines: 1,
+              maxLines: canWrap ? 2 : 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.titleMedium
                   ?.copyWith(color: th.textPrimary),
             ),
           );
+          if (canWrap) {
+            return OverflowBar(
+              alignment: MainAxisAlignment.spaceBetween,
+              overflowAlignment: OverflowBarAlignment.start,
+              children: [
+                heading,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [search, trailing],
+                ),
+              ],
+            );
+          }
           return Row(
             children: [
               Expanded(
@@ -199,15 +230,7 @@ class Header extends ConsumerWidget {
                       )
                     : heading,
               ),
-              _CenteredSearch(
-                t: t,
-                th: th,
-                isOffline: isOffline,
-                onSearch: onSearch,
-                showSearchShortcut: showSearchShortcut,
-                searchWidth: centered ? searchWidth : null,
-                compact: compact,
-              ),
+              search,
               if (centered)
                 Expanded(
                   child: Align(
@@ -297,14 +320,16 @@ class _CenteredSearch extends ConsumerWidget {
               return Tooltip(
                 message: searchTooltip,
                 child: TsundokuButton(
-                  variant: ButtonVariant.secondary,
+                  variant: compact
+                      ? ButtonVariant.ghost
+                      : ButtonVariant.secondary,
                   size: ButtonSize.icon,
                   iconOnly: true,
                   onPressed: onSearch,
                   child: Icon(
                     LucideIcons.search,
-                    size: Workspace.iconSmall,
-                    color: th.textMuted,
+                    size: compact ? Workspace.icon : Workspace.iconSmall,
+                    color: compact ? th.textPrimary : th.textMuted,
                   ),
                 ),
               );
@@ -371,7 +396,7 @@ class _CenteredSearch extends ConsumerWidget {
         ),
         Padding(
           padding: const EdgeInsets.only(left: Workspace.related),
-          child: const ActivityDropdown(),
+          child: ActivityDropdown(compact: compact),
         ),
       ],
     );

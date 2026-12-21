@@ -273,7 +273,49 @@ void main() {
   );
 
   testWidgets(
-    '320px rail reveals active promoted category, keeping Tools reachable',
+    'phone rail fits full targets and exposes displaced categories in Tools',
+    (tester) async {
+      for (final width in [320.0, 390.0]) {
+        await pumpSidebar(
+          tester,
+          activeView: 'comics',
+          size: Size(width, 800),
+        );
+        final rail = [
+          'home',
+          'tvshow',
+          'movie',
+          if (width == 390) 'anime',
+          if (width == 390) 'manga',
+          'comics',
+          'tools-menu',
+        ];
+        var left = 0.0;
+        for (final id in rail) {
+          final rect = tester.getRect(find.byKey(ValueKey(id)));
+          expect(rect.left, greaterThanOrEqualTo(left));
+          expect(rect.right, lessThanOrEqualTo(width));
+          expect(rect.width, greaterThanOrEqualTo(Workspace.touch));
+          expect(rect.height, greaterThanOrEqualTo(Workspace.touch));
+          left = rect.right + Workspace.related;
+        }
+        await tester.tap(find.byIcon(LucideIcons.menu));
+        await tester.pumpAndSettle();
+        expect(find.text('Категории'), findsOneWidget);
+        expect(find.text('Инструменты'), findsOneWidget);
+        expect(find.text('Книги'), findsOneWidget);
+        final displaced = width == 320 ? 'anime' : 'game';
+        await tester.tap(find.byKey(ValueKey(displaced)));
+        await tester.pumpAndSettle();
+        expect(navigated, [displaced]);
+        expect(find.text('Категории'), findsNothing);
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
+  testWidgets(
+    '320px rail presents active promoted category, keeping Tools reachable',
     (tester) async {
       await pumpSidebar(
         tester,

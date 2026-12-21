@@ -212,6 +212,16 @@ Future<void> _pumpCalendarView(
 }
 
 void main() {
+  testWidgets('phone calendar keeps scaled event rows and dates readable', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _pumpCalendarView(tester, width: 320, height: 800);
+    expect(tester.takeException(), isNull);
+    expect(find.text('One Piece'), findsWidgets);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });

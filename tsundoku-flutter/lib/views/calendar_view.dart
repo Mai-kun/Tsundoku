@@ -910,7 +910,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                     onTap: () => widget.onOpenMedia?.call(item.mediaId),
                     borderRadius: BorderRadius.circular(Workspace.panelRadius),
                     child: Container(
-                      padding: const EdgeInsets.all(10),
+                      padding: const EdgeInsets.all(Workspace.related),
                       decoration: BoxDecoration(
                         color: tokens.bgCard,
                         borderRadius: BorderRadius.circular(
@@ -1184,120 +1184,134 @@ class _CalendarViewState extends ConsumerState<CalendarView>
         final date = entry.key;
         final items = entry.value;
 
+        final heading = Wrap(
+          spacing: Workspace.related,
+          runSpacing: Workspace.tight,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              _dayHeading(date, locale),
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: tokens.textPrimary,
+              ),
+            ),
+            if (date == _todayStr)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: tokens.accent,
+                  borderRadius: BorderRadius.circular(Workspace.radius),
+                ),
+                child: Text(
+                  t.views.calendarToday,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: tokens.roles.onAccent,
+                  ),
+                ),
+              )
+            else if (date == _tomorrowStr)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: tokens.roles.selected,
+                  borderRadius: BorderRadius.circular(Workspace.radius),
+                  border: Border.all(color: tokens.roles.line),
+                ),
+                child: Text(
+                  t.views.calendarTomorrow,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: tokens.accentSoft,
+                  ),
+                ),
+              ),
+            Text(
+              _formatEventsCount(items.length, t),
+              style: TextStyle(fontSize: 12, color: tokens.textMuted),
+            ),
+            if (_selectedDay != null)
+              TextButton(
+                onPressed: () => setState(() => _selectedDay = null),
+                child: Text('✕ ${t.views.calendarAllDays}'),
+              ),
+          ],
+        );
+        final events = LayoutBuilder(
+          builder: (context, constraints) {
+            final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+            final width = constraints.maxWidth / scale;
+            final crossAxisCount = width >= 1150
+                ? 3
+                : width >= 700
+                ? 2
+                : 1;
+
+            return GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: items.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: crossAxisCount,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                // Reserve room for scaled text, the event label and a touch-sized refresh action.
+                mainAxisExtent: math.max(
+                  98.0,
+                  Workspace.field + 48 * scale + tokens.target(context),
+                ),
+              ),
+              itemBuilder: (context, index) {
+                final item = items[index];
+                return _FeedCard(
+                  checkTooltip: t.views.calendarCheckUpdatesTooltip,
+                  item: item,
+                  typeAndProgress:
+                      '${_typeLabel(item, t)}${_formatItemProgress(item, locale, t) != null ? ' · ${_formatItemProgress(item, locale, t)}' : ''}',
+                  eventLabel: _formatEventShortLabel(item, t),
+                  kindLabel: item.kind == CalendarEventKind.autoRefresh
+                      ? t.views.calendarKindCheck
+                      : item.kind == CalendarEventKind.airDate
+                      ? t.views.calendarKindEpisode
+                      : t.views.calendarKindEvent,
+                  isChecking: _checkingIds.contains(item.mediaId),
+                  onCheckNow: () => _checkNow(item),
+                  onOpenMedia: () => widget.onOpenMedia?.call(item.mediaId),
+                  tokens: tokens,
+                );
+              },
+            );
+          },
+        );
         return Padding(
-          padding: const EdgeInsets.only(bottom: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Header of day
-              Row(
-                children: [
-                  Text(
-                    _dayHeading(date, locale),
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: tokens.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  if (date == _todayStr)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: tokens.accent,
-                        borderRadius: BorderRadius.circular(Workspace.radius),
-                      ),
-                      child: Text(
-                        t.views.calendarToday,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: tokens.roles.onAccent,
-                        ),
-                      ),
-                    )
-                  else if (date == _tomorrowStr)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: tokens.roles.selected,
-                        borderRadius: BorderRadius.circular(Workspace.radius),
-                        border: Border.all(color: tokens.roles.line),
-                      ),
-                      child: Text(
-                        t.views.calendarTomorrow,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: tokens.accentSoft,
-                        ),
-                      ),
-                    ),
-                  const SizedBox(width: 8),
-                  Text(
-                    '· ${_formatEventsCount(items.length, t)}',
-                    style: TextStyle(fontSize: 12, color: tokens.textMuted),
-                  ),
-                  const Spacer(),
-                  if (_selectedDay != null)
-                    TextButton(
-                      onPressed: () => setState(() => _selectedDay = null),
-                      child: Text('✕ ${t.views.calendarAllDays}'),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              // Cards grid (compact horizontal cards: 2–3 per row on desktop)
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final width = constraints.maxWidth;
-                  final crossAxisCount = width >= 1150
-                      ? 3
-                      : width >= 700
-                      ? 2
-                      : 1;
-
-                  return GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: items.length,
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: crossAxisCount,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      mainAxisExtent: 98,
-                    ),
-                    itemBuilder: (context, index) {
-                      final item = items[index];
-                      return _FeedCard(
-                        item: item,
-                        typeAndProgress:
-                            '${_typeLabel(item, t)}${_formatItemProgress(item, locale, t) != null ? ' · ${_formatItemProgress(item, locale, t)}' : ''}',
-                        eventLabel: _formatEventShortLabel(item, t),
-                        kindLabel: item.kind == CalendarEventKind.autoRefresh
-                            ? t.views.calendarKindCheck
-                            : item.kind == CalendarEventKind.airDate
-                            ? t.views.calendarKindEpisode
-                            : t.views.calendarKindEvent,
-                        isChecking: _checkingIds.contains(item.mediaId),
-                        onCheckNow: () => _checkNow(item),
-                        onOpenMedia: () =>
-                            widget.onOpenMedia?.call(item.mediaId),
-                        tokens: tokens,
-                      );
-                    },
-                  );
-                },
-              ),
-            ],
+          padding: const EdgeInsets.only(bottom: Workspace.group),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // Reserve a date column only when two useful event slots still fit.
+              final dateWidth = MediaQuery.textScalerOf(context).scale(14) * 15;
+              if (constraints.maxWidth >=
+                  dateWidth +
+                      Workspace.group +
+                      MediaQuery.textScalerOf(context).scale(14) * 50) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: Workspace.group,
+                  children: [
+                    SizedBox(width: dateWidth, child: heading),
+                    Expanded(child: events),
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: Workspace.field,
+                children: [heading, events],
+              );
+            },
           ),
         );
       }).toList(),
@@ -1776,7 +1790,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
         '${_typeLabel(item, t)}${_formatItemProgress(item, locale, t) != null ? ' · ${_formatItemProgress(item, locale, t)}' : ''}';
 
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(Workspace.related),
       decoration: BoxDecoration(
         color: tokens.bgCard,
         borderRadius: BorderRadius.circular(Workspace.radius),
@@ -2120,6 +2134,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
 
 // ── Feed Card ────────────────────────────────────────────────────────────────
 class _FeedCard extends StatelessWidget {
+  final String checkTooltip;
   final CalendarItemDto item;
   final String typeAndProgress;
   final String eventLabel;
@@ -2130,6 +2145,7 @@ class _FeedCard extends StatelessWidget {
   final TsundokuTheme tokens;
 
   const _FeedCard({
+    required this.checkTooltip,
     required this.item,
     required this.typeAndProgress,
     required this.eventLabel,
@@ -2152,7 +2168,10 @@ class _FeedCard extends StatelessWidget {
       onTap: onOpenMedia,
       borderRadius: BorderRadius.circular(Workspace.radius),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Workspace.field,
+          vertical: Workspace.related,
+        ),
         decoration: BoxDecoration(
           color: tokens.bgCard,
           borderRadius: BorderRadius.circular(Workspace.radius),
@@ -2203,9 +2222,10 @@ class _FeedCard extends StatelessWidget {
                       if (item.kind == CalendarEventKind.autoRefresh) ...[
                         const SizedBox(width: 4),
                         SizedBox(
-                          width: 24,
-                          height: 24,
+                          width: tokens.target(context),
+                          height: tokens.target(context),
                           child: IconButton(
+                            tooltip: checkTooltip,
                             onPressed: isChecking ? null : onCheckNow,
                             padding: EdgeInsets.zero,
                             iconSize: 14,

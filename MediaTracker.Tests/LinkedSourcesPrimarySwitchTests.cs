@@ -6,6 +6,7 @@ using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.External.RefreshMetadata;
+using MediaTracker.Server.Features.External.RelinkMedia;
 using MediaTracker.Server.Features.Jobs;
 using MediaTracker.Server.Features.Media.MediaContract;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
@@ -41,6 +42,85 @@ public class LinkedSourcesPrimarySwitchTests : IDisposable
     {
         var dbPath = Path.Combine(_tempDir, $"{Guid.NewGuid():N}.db");
         return MediaFixtures.CreateDatabase($"Data Source={dbPath}");
+    }
+
+    [Fact]
+    public async Task RelinkInvalidatesThePreviousTitlesRecommendationsOnlyOnSuccess()
+    {
+        await using var db = CreateDbContext();
+        var manga = new Manga { Title = "Original", ExternalSource = "AniList", ExternalId = "10" };
+        const string previous = """[{"id":"11","source":"AniList","title":"Old suggestion"}]""";
+        manga.CacheRecommendations(previous, DateTime.UtcNow);
+        await db.InsertMediaItemAsync(manga);
+        var provider = new StubProvider("anilist", "AniList", _ => [], (id, _) =>
+            id == "20"
+                ? new ExternalMediaDto
+                {
+                    ExternalId = id,
+                    ExternalSource = "AniList",
+                    Type = "manga",
+                    Title = "Replacement",
+                }
+                : null);
+        using var services = (ServiceProvider)BuildServices(db, ["anilist"], provider);
+        var handler = new RelinkMediaHandler(
+            db, services.GetRequiredService<MetadataAggregatorService>(),
+            services.GetRequiredService<IImageStorageService>(), services.GetRequiredService<IMemoryCache>());
+
+        var missing = await handler.HandleAsync(new(manga.Id, new("19", "anilist", "manga")), default);
+        Assert.True(missing.IsFailure);
+        var unchanged = (await db.LoadMediaItemAsync(manga.Id))!;
+        Assert.Equal(previous, unchanged.RecommendationsJson);
+        Assert.True(unchanged.HasFreshRecommendations(DateTime.UtcNow));
+
+        var result = await handler.HandleAsync(new(manga.Id, new("20", "anilist", "manga")), default);
+        Assert.True(result.TryGetValue(out var detail));
+        Assert.Equal("20", detail.ExternalId);
+        Assert.Empty(detail.Recommendations);
+        Assert.Null(detail.RecommendationsUpdatedAt);
+        var reloaded = (await db.LoadMediaItemAsync(manga.Id))!;
+        Assert.Null(reloaded.RecommendationsJson);
+        Assert.Null(reloaded.RecommendationsUpdatedAt);
+    }
+
+    [Theory]
+    [InlineData("AniList", true)]
+    [InlineData("Kitsu", true)]
+    [InlineData("Kitsu", false)]
+    public async Task RelinkUsesTheSelectedRecommendationIdAndPreservesOtherBindings(string primary, bool storedLinks)
+    {
+        await using var db = CreateDbContext();
+        var manga = new Manga
+        {
+            Title = "Original",
+            ExternalSource = primary,
+            ExternalId = primary == "AniList" ? "10" : "30",
+            LinkedSourcesJson = storedLinks ? LinkedSourceCatalog.Serialize(
+            [
+                new("AniList", "10", "https://anilist.co/manga/10", primary == "AniList", "Original", null),
+                new("Kitsu", "30", null, primary == "Kitsu", "Other title", null),
+            ]) : null,
+        };
+        await db.InsertMediaItemAsync(manga);
+        var provider = new StubProvider("anilist", "AniList", _ => [], (id, _) =>
+            new ExternalMediaDto { ExternalId = id, ExternalSource = "AniList", Type = "manga", Title = "New" });
+        using var services = (ServiceProvider)BuildServices(db, ["anilist"], provider);
+        var handler = new RelinkMediaHandler(
+            db, services.GetRequiredService<MetadataAggregatorService>(),
+            services.GetRequiredService<IImageStorageService>(), services.GetRequiredService<IMemoryCache>());
+
+        var result = await handler.HandleAsync(new(manga.Id, new("20", "anilist", "manga")), default);
+
+        Assert.True(result.IsSuccess);
+        var reloaded = (await db.LoadMediaItemAsync(manga.Id))!;
+        Assert.Equal("AniList", reloaded.ExternalSource);
+        Assert.Equal("20", reloaded.ExternalId);
+        var links = LinkedSourceCatalog.GetFor(reloaded);
+        var selected = Assert.Single(links, link => link.IsPrimary);
+        Assert.Equal("AniList", selected.Source);
+        Assert.Equal("20", selected.ExternalId);
+        Assert.Equal("https://anilist.co/manga/20", selected.Url);
+        Assert.Equal("30", Assert.Single(links, link => link.Source == "Kitsu").ExternalId);
     }
 
     [Fact]

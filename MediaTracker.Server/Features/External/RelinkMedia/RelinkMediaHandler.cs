@@ -70,6 +70,9 @@ public sealed class RelinkMediaHandler(
                 Error.NotFound($"'{request.Source}' has no record for '{request.ExternalId}'."));
         }
 
+        // Snapshot the old bindings before overwrite changes ExternalId. For legacy
+        // rows GetFor seeds the catalog from the current source and id.
+        var links = LinkedSourceCatalog.GetFor(item);
         await MediaMetadataApplier.ApplyOverwriteAsync(
             item,
             external,
@@ -78,12 +81,47 @@ public sealed class RelinkMediaHandler(
             trackNewSeason: null,
             fillMissing: false);
 
-        // The cached relations were fetched through the old provider for a different entity id.
+        // Relation lookups consult the catalog before the base row. Replace the
+        // selected binding there too, without carrying its previous URL forward.
+        var requested = request.Source.Trim();
+        var key = MediaMerger.NormalizeSourceIdentity(requested);
+        var canonical = MediaMerger.GetCanonicalSourceName(requested);
+        var source = MediaMerger.NormalizeSourceIdentity(canonical) == key ? canonical : requested;
+        var id = LinkedSourceCatalog.NormalizeExternalId(source, request.ExternalId);
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            id = request.ExternalId.Trim();
+        }
+        var url = string.IsNullOrWhiteSpace(external.ExternalUrl)
+            ? LinkedSourceCatalog.BuildSourcePageUrl(source, id, item)
+            : external.ExternalUrl;
+        var selected = new LinkedSourceDto(source, id, url, true, external.Title, null);
+        var index = links.FindIndex(link => MediaMerger.NormalizeSourceIdentity(link.Source) == key);
+        for (var i = 0; i < links.Count; i++)
+        {
+            if (links[i].IsPrimary)
+            {
+                links[i] = links[i] with { IsPrimary = false };
+            }
+        }
+        if (index < 0)
+        {
+            links.Add(selected);
+        }
+        else
+        {
+            links[index] = selected;
+        }
+        LinkedSourceCatalog.SaveFor(item, links);
+
+        // Both caches belong to the previous source binding. A successful relink
+        // must leave recommendations unrequested, including a cached empty list.
         item.RelatedMediaJson = null;
         item.RelatedSource = null;
         item.RelationsCheckedAt = null;
+        item.RecommendationsJson = null;
+        item.RecommendationsUpdatedAt = null;
 
-        item.MarkUpdated();
         await db.UpdateMediaItemAsync(item, ct, writeRelationCache: true);
         MediaListCache.Invalidate();
         AdvancedStatsCalculator.InvalidateCache(cache);

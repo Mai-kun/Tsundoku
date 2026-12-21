@@ -178,6 +178,64 @@ void main() {
       },
     );
 
+    test('leaving a completed Steam replay preserves lifetime hours', () async {
+      final game = {
+        ...cycle('replay').toJson(),
+        'type': 'game',
+        'hoursPlayed': 87,
+        'status': MediaStatus.completed.value,
+        'searchSources': ['rawg', ' Steam '],
+      };
+      final item = MediaItem.fromJson(game);
+      final cache = container.read(mediaDetailCacheProvider);
+      cache.set(item.id, MediaDetail.fromJson(game));
+      MediaItem? changed;
+      final controller = createCardStatus(
+        CardStatusOptions(
+          getItem: () => item,
+          getOnStatusChange: () => (updated, _) => changed = updated,
+          getOnProgressCommitted: () => () {},
+          ref: container,
+        ),
+      );
+      final write = controller.changeStatus(MediaStatus.inProgress);
+      expect(container.read(confirmDialogProvider).current, isNull);
+      expect(changed?.hoursPlayed, 87);
+      expect(cache.peek(item.id)!.hoursPlayed, 87);
+      await write;
+      expect(adapter.seen.single.data, {'status': 1, 'cycleToken': 'replay'});
+    });
+
+    test('Steam sources and legacy game resets match the server rule', () {
+      final game = {
+        ...cycle('replay').toJson(),
+        'type': 'game',
+        'status': MediaStatus.completed.value,
+      };
+      for (final fields in [
+        {'steamLastPlayedAt': '2024-06-01T00:00:00Z'},
+        {'externalSource': ' Steam '},
+        {'importSource': 'STEAM'},
+        {
+          'linkedSources': [
+            {'source': 'steam', 'externalId': '123'},
+          ],
+        },
+      ]) {
+        final detail = MediaDetail.fromJson({...game, ...fields});
+        expect(detail.usesCumulativeHours, isTrue);
+        expect(detail.resetsProgressOnStatusChange(MediaStatus.onHold), isFalse);
+        final legacy = MediaDetail.fromJson({
+          ...game,
+          ...fields,
+          'cycleToken': null,
+        });
+        expect(legacy.resetsProgressOnStatusChange(MediaStatus.onHold), isTrue);
+      }
+      final manual = MediaItem.fromJson(game);
+      expect(manual.resetsProgressOnStatusChange(MediaStatus.onHold), isTrue);
+    });
+
     test('a stale response cannot clear newer optimistic and detail data', () {
       final item = cycle('second', page: 7);
       final cache = container.read(mediaDetailCacheProvider);

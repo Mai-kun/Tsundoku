@@ -633,8 +633,7 @@ class _HomeViewState extends ConsumerState<HomeView>
               return;
             }
             var updated = item.copyWithFields(status: status);
-            if (item.status == MediaStatus.completed &&
-                status != MediaStatus.completed) {
+            if (item.resetsProgressOnStatusChange(status)) {
               updated = writeCardProgress(updated, 0);
             }
             _replaceItem(item.id, updated);

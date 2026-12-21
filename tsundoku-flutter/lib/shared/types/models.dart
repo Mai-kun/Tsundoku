@@ -519,6 +519,26 @@ class MediaItem {
     required this.director,
   });
 
+  /// Steam reports lifetime playtime, including when it is a secondary source.
+  bool get usesCumulativeHours {
+    if (type != MediaType.game) return false;
+    bool steam(String? source) => source?.trim().toLowerCase() == 'steam';
+    final item = this;
+    return steamLastPlayedAt != null ||
+        steam(importSource) ||
+        steam(externalSource) ||
+        searchSources.any(steam) ||
+        searchLinks.any((link) => steam(link.source)) ||
+        (item is MediaDetail &&
+            (item.linkedSources?.any((link) => steam(link.source)) ?? false));
+  }
+
+  /// Mirror VideoGame.ResetProgress without changing legacy, untokened resets.
+  bool resetsProgressOnStatusChange(MediaStatus next) =>
+      status == MediaStatus.completed &&
+      next != MediaStatus.completed &&
+      !(cycleToken != null && usesCumulativeHours);
+
   /// Clear drop fields through the JSON representation because copyWithFields
   /// treats null as no change.
   MediaItem clearDropReasons() {

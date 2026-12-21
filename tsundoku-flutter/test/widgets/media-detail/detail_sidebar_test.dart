@@ -173,8 +173,8 @@ void main() {
   ) async {
     await pumpSidebar(tester, media: media({}));
 
-    expect(find.text('ВАША ИСТОРИЯ'), findsOneWidget);
-    expect(find.text('ДЕЙСТВИЯ'), findsOneWidget);
+    expect(find.text('Ваша история'), findsOneWidget);
+    expect(find.text('Действия'), findsOneWidget);
     expect(find.text('ХАРАКТЕРИСТИКИ'), findsOneWidget);
     expect(find.text('Начало'), findsOneWidget); // startedLabel
     expect(find.text('Обновить метаданные'), findsOneWidget);
@@ -548,16 +548,17 @@ void main() {
   );
 
   testWidgets(
-    'рейтинг-кнопка с оценкой не проигрывает ScaleTransition-анимацию при наведении',
+    'rating remains stationary on hover and uses the shared action control',
     (tester) async {
       await pumpSidebar(tester, media: media({'score': 9}), scoreValue: 9);
       await tester.pumpAndSettle();
 
-      final scaleFinder = find.ancestor(
+      final scoreButton = find.ancestor(
         of: find.text('9'),
-        matching: find.byType(ScaleTransition),
+        matching: find.byType(TsundokuButton),
       );
-      expect(tester.widget<ScaleTransition>(scaleFinder).scale.value, 1.0);
+      expect(scoreButton, findsOneWidget);
+      final scoreBounds = tester.getRect(find.text('9'));
 
       final gesture = await tester.createGesture(
         kind: PointerDeviceKind.mouse,
@@ -568,9 +569,30 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 30));
 
-      expect(tester.widget<ScaleTransition>(scaleFinder).scale.value, 1.0);
+      expect(tester.getRect(find.text('9')), scoreBounds);
+      expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('rating grid keeps a touch target and the selected score', (tester) async {
+    await pumpSidebar(tester, media: media({'score':9}), scoreValue:9,
+      sidebarWidth:320, ratingOpen:true);
+    final seven = find.ancestor(
+      of: find.text('7'),
+      matching: find.byType(TsundokuButton),
+    );
+    expect(seven, findsOneWidget);
+    expect(tester.getSize(seven).shortestSide, greaterThanOrEqualTo(48));
+    expect(find.ancestor(
+      of: find.text('9'),
+      matching: find.byWidgetPredicate((widget) =>
+        widget is Semantics && widget.properties.selected == true),
+    ), findsOneWidget);
+    await tester.tap(find.text('7'));
+    await tester.pump();
+    expect(recorder['score'], 7);
+    expect(tester.takeException(), isNull);
+  },variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets(
     'кнопка удаления в панели сбрасывает прогресс наполнения при отжатии и действия используют TsundokuButton',

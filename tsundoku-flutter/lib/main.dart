@@ -22,8 +22,7 @@ import 'shared/api/server_connections.dart';
 import 'shared/i18n/index.dart' as app_i18n;
 import 'shared/platform/dev_tools.dart';
 import 'shared/platform/platform.dart';
-import 'shared/theme/tsundoku_theme.dart' show buildTsundokuTheme;
-import 'shared/theme/tsundoku_tokens.dart';
+import 'shared/theme/appearance.dart';
 import 'shared/ui/tsundoku_image.dart';
 import 'shared/ui/tsundoku_scroll.dart';
 import 'shared/utils/app_version.dart';
@@ -222,20 +221,27 @@ class _ApiBootstrapState extends ConsumerState<_ApiBootstrap> {
       return TsundokuApp(debugOverlayBuilder: widget.debugOverlayBuilder);
     }
 
+    final themes = ref.watch(appThemesProvider);
     return MaterialApp(
       locale: ref.watch(app_i18n.i18nProvider).appLocale.flutterLocale,
       supportedLocales: app_i18n.AppLocaleUtils.supportedLocales,
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       title: 'Tsundoku',
       debugShowCheckedModeBanner: false,
-      theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
-      builder: widget.debugOverlayBuilder,
+      theme: themes.light,
+      darkTheme: themes.dark,
+      themeMode: themes.mode,
+      themeAnimationDuration: Duration.zero,
+      builder: (context, child) => withMotionPreference(
+        context,
+        themes.reduced,
+        widget.debugOverlayBuilder?.call(context, child) ??
+            child ??
+            const SizedBox.shrink(),
+      ),
       home: connState.isInitialized
           ? const ServerConnectView()
-          : Scaffold(
-              backgroundColor: TsundokuTheme.obsidian.bgCanvas,
-              body: const Center(child: CircularProgressIndicator()),
-            ),
+          : const Scaffold(body: Center(child: CircularProgressIndicator())),
     );
   }
 }

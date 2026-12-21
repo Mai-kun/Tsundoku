@@ -33,8 +33,8 @@ import '../shared/platform/app_icon.dart';
 import '../shared/platform/windows_update_close.dart';
 import '../shared/search/omni_library.dart';
 import '../shared/search/search_commands.dart';
-import '../shared/theme/tsundoku_theme.dart'
-    show TsundokuPalette, buildTsundokuTheme;
+import '../shared/theme/appearance.dart';
+import '../shared/theme/tsundoku_theme.dart' show TsundokuPalette;
 import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/types/enums.dart' hide SettingsTab;
 import '../shared/types/models.dart';
@@ -106,6 +106,7 @@ class TsundokuApp extends StatelessWidget {
               cache.clear();
               cache.clearLiveImages();
             });
+            final themes = ref.watch(appThemesProvider);
             return MaterialApp(
               key: ValueKey(epoch),
               navigatorKey: ref.watch(serverSessionNavigatorKeyProvider),
@@ -114,7 +115,10 @@ class TsundokuApp extends StatelessWidget {
               localizationsDelegates: GlobalMaterialLocalizations.delegates,
               title: 'Tsundoku',
               debugShowCheckedModeBanner: false,
-              theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+              theme: themes.light,
+              darkTheme: themes.dark,
+              themeMode: themes.mode,
+              themeAnimationDuration: Duration.zero,
               builder: (context, child) {
                 final selectionStyle = DefaultSelectionStyle.of(context);
                 Widget built = Overlay.wrap(
@@ -138,7 +142,7 @@ class TsundokuApp extends StatelessWidget {
                   cursorColor: selectionStyle.cursorColor,
                   selectionColor: selectionStyle.selectionColor,
                   mouseCursor: MouseCursor.defer,
-                  child: built,
+                  child: withMotionPreference(context, themes.reduced, built),
                 );
               },
               home: _AppRouter(key: ValueKey(revision)),

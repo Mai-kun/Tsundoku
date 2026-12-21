@@ -10,9 +10,8 @@ import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
+import 'package:tsundoku_flutter/shared/theme/visual_preferences.dart';
 
-/// Тест сборки [buildTsundokuTheme] — 1-в-1 daisyUI-слой + `:root`-правила
-/// `app.css`. Значения самих токенов — в `tsundoku_tokens_test.dart`.
 class _StubAdapter implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(
@@ -45,9 +44,6 @@ Dio _themeStubDio() {
 }
 
 void main() {
-  Color rgb(int r, int g, int b, [double a = 1.0]) =>
-      Color.fromRGBO(r, g, b, a);
-
   setUpAll(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
@@ -88,11 +84,10 @@ void main() {
 
     test('colorScheme из токенов', () {
       expect(data.colorScheme.primary, TsundokuTheme.obsidian.accent);
-      expect(data.colorScheme.onPrimary, TsundokuPalette.primaryContent);
-      expect(data.colorScheme.surface, TsundokuTheme.obsidian.bgCard);
+      expect(data.colorScheme.onPrimary, TsundokuTheme.obsidian.roles.onAccent);
+      expect(data.colorScheme.surface, TsundokuTheme.obsidian.bgCanvas);
       expect(data.colorScheme.onSurface, TsundokuTheme.obsidian.textPrimary);
-      // daisyUI secondary = --accent-soft.
-      expect(data.colorScheme.secondary, TsundokuTheme.obsidian.accentSoft);
+      expect(data.colorScheme.secondary, TsundokuTheme.obsidian.roles.link);
     });
 
     test('dialog/modal — opaque overlay над постерами', () {
@@ -103,59 +98,109 @@ void main() {
       expect(data.popupMenuTheme.color, TsundokuTheme.obsidian.bgOverlay);
     });
 
-    test('hover overlays share the slate tint and preserve other states', () {
+    test('semantic controls retain independent state colors', () {
       const hovered = {WidgetState.hovered};
       const pressed = {WidgetState.hovered, WidgetState.pressed};
       const focused = {WidgetState.focused};
-      const tint = Color(0x40516E96);
-
-      expect(data.hoverColor, tint);
-      for (final overlay in [
-        data.checkboxTheme.overlayColor,
-        data.datePickerTheme.dayOverlayColor,
-        data.datePickerTheme.yearOverlayColor,
-        data.datePickerTheme.rangeSelectionOverlayColor,
-      ]) {
-        expect(overlay?.resolve(hovered), tint);
-        expect(overlay?.resolve(pressed), isNull);
-        expect(overlay?.resolve(focused), isNull);
-      }
-      final checkbox = data.checkboxTheme;
-      expect(
-        checkbox.overlayColor?.resolve({
-          WidgetState.hovered,
-          WidgetState.selected,
-        }),
-        isNull,
-      );
-      final hoverSide = checkbox.side as WidgetStateBorderSide;
-      expect(
-        WidgetStateProperty.resolveAs<BorderSide?>(hoverSide, hovered)?.color,
-        TsundokuTheme.obsidian.accentSoft,
-      );
-      expect(
-        WidgetStateProperty.resolveAs<BorderSide?>(hoverSide, focused),
-        isNull,
-      );
+      const selected = {WidgetState.selected};
+      const disabled = {WidgetState.disabled, WidgetState.hovered};
+      final r = TsundokuTheme.obsidian.roles;
+      final fill = data.filledButtonTheme.style!;
+      expect(fill.backgroundColor!.resolve(hovered), r.hover);
+      expect(fill.backgroundColor!.resolve(pressed), r.pressed);
+      expect(fill.backgroundColor!.resolve(disabled), r.subdued);
+      expect(fill.foregroundColor!.resolve(disabled), r.disabled);
+      expect(fill.side!.resolve(focused)!.width, 2);
+      expect(fill.side!.resolve(focused)!.color, r.onAccent);
+      expect(data.textButtonTheme.style!.side!.resolve(focused)!.color, r.ring);
+      expect(data.datePickerTheme.dayBackgroundColor!.resolve(hovered), r.subtle);
+      expect(data.datePickerTheme.yearBackgroundColor!.resolve(pressed), r.selected);
+      expect(data.datePickerTheme.dayForegroundColor!.resolve(selected), r.onAccent);
+      expect(data.checkboxTheme.fillColor!.resolve(selected), r.accent);
+      expect(data.checkboxTheme.checkColor!.resolve(selected), r.onAccent);
+      expect(data.switchTheme.thumbColor!.resolve(selected), r.onAccent);
+      expect(data.radioTheme.fillColor!.resolve(selected), r.edge);
+      expect(data.sliderTheme.activeTrackColor, r.progress);
+      expect(data.textSelectionTheme.cursorColor, r.edge);
+      expect(data.inputDecorationTheme.focusedBorder!.borderSide.color, r.ring);
+      final side = data.checkboxTheme.side as WidgetStateBorderSide;
+      expect(WidgetStateProperty.resolveAs<BorderSide?>(side, focused)?.color, r.ring);
     });
+
+    test('reduced motion and density are independent from colors', () {
+      final tokens = TsundokuTheme.resolve(
+        const VisualPreferences(
+          density: InterfaceDensity.comfortable,
+          motion: MotionPreference.reduced,
+        ),
+        Brightness.dark,
+      );
+      final comfortable = buildTsundokuTheme(tokens: tokens);
+      expect(comfortable.filledButtonTheme.style!.animationDuration, Duration.zero);
+      expect(comfortable.colorScheme, data.colorScheme);
+      expect(comfortable.textTheme.bodyMedium!.fontSize, 16);
+      expect(data.textTheme.bodyMedium!.fontSize, 14);
+    });
+
+    testWidgets('Material controls resolve actual surfaces and foregrounds across brightness changes', (tester) async {
+      for (final brightness in Brightness.values) {
+        final tokens = TsundokuTheme.resolve(
+          const VisualPreferences(palette: PaletteFamily.lightGreen),
+          brightness,
+        );
+        final r = tokens.roles;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildTsundokuTheme(tokens: tokens),
+            themeMode: ThemeMode.light,
+            themeAnimationDuration: Duration.zero,
+            home: Scaffold(
+              body: Column(
+                children: [
+                  FilledButton(onPressed: () {}, child: const Text('Save')),
+                  const FilledButton(onPressed: null, child: Text('Unavailable')),
+                  const TextField(),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        for (final enabled in [true, false]) {
+          final label = find.text(enabled ? 'Save' : 'Unavailable');
+          final material = tester.widget<Material>(
+            find.ancestor(of: label, matching: find.byType(Material)).first,
+          );
+          final ink = DefaultTextStyle.of(tester.element(label)).style.color!;
+          final fill = Color.alphaBlend(material.color!, r.bg);
+          expect(material.color, enabled ? r.accent : r.subdued);
+          expect(ink, enabled ? r.onAccent : r.disabled);
+          expect(_contrast(Color.alphaBlend(ink, fill), fill), greaterThanOrEqualTo(enabled ? 4.5 : 3.0));
+          expect(tester.getSize(find.ancestor(of: label, matching: find.byType(FilledButton))).height, greaterThanOrEqualTo(48));
+        }
+        final field = tester.widget<EditableText>(find.byType(EditableText));
+        expect(field.cursorColor, r.edge);
+        expect(field.style.color, r.text);
+      }
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
     test('checkbox border survives an animated app theme change', () {
       final transition = ThemeData.lerp(data, buildTsundokuTheme(), 0.5);
 
       expect(
         transition.checkboxTheme.side?.color,
-        data.colorScheme.onSurfaceVariant,
+        TsundokuTheme.obsidian.roles.input,
       );
     });
 
-    test('scrollbar 1-в-1 с app.css', () {
+    test('scrollbar uses functional surface contrast', () {
       expect(
         data.scrollbarTheme.thumbColor?.resolve(const <WidgetState>{}),
-        TsundokuPalette.scrollbarThumb,
+        TsundokuTheme.obsidian.roles.input,
       );
       expect(
         data.scrollbarTheme.trackColor?.resolve(const <WidgetState>{}),
-        TsundokuTheme.obsidian.bgSurface,
+        TsundokuTheme.obsidian.roles.card,
       );
       expect(
         data.scrollbarTheme.thickness?.resolve(const <WidgetState>{}),
@@ -175,20 +220,11 @@ void main() {
     test('input-поля на --color-field (bg-surface)', () {
       expect(
         data.inputDecorationTheme.fillColor,
-        TsundokuTheme.obsidian.bgSurface,
+        TsundokuTheme.obsidian.roles.card,
       );
     });
 
-    test('TsundokuPalette: литералы @theme static 1-в-1', () {
-      expect(TsundokuPalette.panel, rgb(26, 30, 40)); // #1a1e28
-      expect(TsundokuPalette.overlayStrong, rgb(30, 34, 45)); // #1e222d
-      expect(TsundokuPalette.rose500, rgb(185, 43, 66)); // #b92b42
-      expect(TsundokuPalette.indigo600, rgb(67, 56, 202)); // #4338ca
-      expect(TsundokuPalette.scoreBg, rgb(74, 99, 201)); // #4a63c9
-      expect(TsundokuPalette.slateDeep, rgb(3, 37, 65)); // #032541
-      expect(TsundokuPalette.dangerSurface, rgb(43, 16, 22)); // #2b1016
-      expect(TsundokuPalette.successSurface, rgb(15, 36, 29)); // #0f241d
-      expect(TsundokuPalette.warningSurface, rgb(40, 30, 14)); // #281e0e
+    test('shared geometry and duration constants', () {
       expect(TsundokuPalette.radiusBox, 12.0);
       expect(TsundokuPalette.radiusField, 8.0);
       expect(TsundokuPalette.radiusSelector, 6.0);
@@ -211,9 +247,15 @@ void main() {
         tokens: TsundokuTheme.obsidian.copyWith().lerp(
           TsundokuTheme.obsidian,
           0,
-        ) as TsundokuTheme,
+        ),
       );
       expect(custom.scaffoldBackgroundColor, TsundokuTheme.obsidian.bgCanvas);
     });
   });
+}
+
+double _contrast(Color a, Color b) {
+  final x = a.computeLuminance();
+  final y = b.computeLuminance();
+  return x > y ? (x + .05) / (y + .05) : (y + .05) / (x + .05);
 }

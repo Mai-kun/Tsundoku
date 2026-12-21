@@ -42,6 +42,7 @@ class DetailHeader extends ConsumerStatefulWidget {
 
   /// Romaji / original title; null for types that do not carry one.
   final String? originalTitle;
+  final Widget? facts;
   final List<String> alternateTitles;
   final List<RatingBadge> ratings;
   final String? synopsisText;
@@ -54,6 +55,7 @@ class DetailHeader extends ConsumerStatefulWidget {
     super.key,
     required this.title,
     this.originalTitle,
+    this.facts,
     this.alternateTitles = const [],
     required this.ratings,
     required this.synopsisText,
@@ -126,7 +128,7 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!DetailPageLayout.isStacked(context))
+          if (!DetailPageLayout.isStacked(context)) ...[
             Semantics(
               header: true,
               child: Text(
@@ -135,6 +137,11 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
                     ?.copyWith(color: th.textPrimary),
               ),
             ),
+            if (widget.facts case final facts?) ...[
+              const SizedBox(height: Workspace.tight),
+              facts,
+            ],
+          ],
           if (titles.isNotEmpty || (widget.originalTitle?.isNotEmpty ?? false))
             Padding(
               padding: const EdgeInsets.only(top: Workspace.tight),

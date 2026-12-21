@@ -205,8 +205,10 @@ void main() {
       );
       final action = tester.getRect(find.text('Обложки'));
       final title = tester.getRect(find.text('Frieren'));
-      expect(cover.size, const Size(144, 216));
-      expect(action.top, greaterThanOrEqualTo(cover.bottom));
+      expect(cover.size, const Size(96, 144));
+      expect(action.left, greaterThan(cover.right));
+      expect(action.right, lessThanOrEqualTo(width));
+      expect(title.top, greaterThanOrEqualTo(cover.bottom));
       expect(title.top, greaterThanOrEqualTo(action.bottom));
       expect(title.bottom, lessThan(600));
       expect(

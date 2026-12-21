@@ -55,6 +55,7 @@ import '../widgets/media-detail/rating_badges.dart';
 import '../widgets/media-detail/related_matching.dart';
 import '../widgets/media-detail/relation_sources.dart';
 import '../widgets/media-detail/relink_source_modal.dart';
+import '../widgets/media-detail/sections/quick_facts_section.dart';
 import '../widgets/media-detail/sync_rows_skeleton.dart';
 import '../widgets/media-detail/tabs/episodes_tab.dart';
 import '../widgets/media-detail/tabs/gallery_tab.dart';
@@ -4070,7 +4071,22 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
         ),
       ),
       _ => (
-        _buildSidebar(media, t),
+        Builder(
+          builder: (context) {
+            // Keep the title, status and counter stable above all tabs in
+            // the single scrolling column. Only mount one editor per work.
+            final progress = DetailPageLayout.isStacked(context)
+                ? _buildProgress(media, t)
+                : null;
+            return _buildSidebar(
+              media,
+              t,
+              stackedProgress: progress == null
+                  ? null
+                  : Theme(data: detailTheme, child: progress),
+            );
+          },
+        ),
         Theme(
           data: detailTheme,
           child: _RightColumn(state: this, t: t, media: media),
@@ -4193,8 +4209,58 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     );
   }
 
-  Widget _buildSidebar(MediaDetail media, Translations t) => DetailSidebar(
+  Widget? _buildProgress(MediaDetail media, Translations t) => overviewProgress(
+    t: t,
     media: media,
+    support: _overviewSupport,
+    progressValue: _overviewValue,
+    progressPercent: _overviewPercent,
+    progressError: _progressError,
+    onStep: _stepOverview,
+    onCounterChange: _changeOverviewCounter,
+    onEdit: _startEdit,
+    onChangeStatus: _changeStatus,
+  );
+
+  void _changeOverviewCounter(int val) {
+    if (!isCurrentServerData) return;
+    // Shows route through the per-season endpoint; the generic PUT
+    // /progress rejects them.
+    if (_isSeriesOverview) {
+      unawaited(_commitSeriesCounter(val));
+      return;
+    }
+    final target = _media;
+    if (target == null) return;
+    final next = val > 0 ? val : 0;
+    setState(() {
+      _pendingSnapshot ??= _committedProgress;
+      _progressValue = next;
+      _progressError = null;
+    });
+    applyOptimisticProgress(
+      _container,
+      target.id,
+      next,
+      cycleToken: target.cycleToken,
+    );
+    writeCardProgress(target, next);
+    updateCachedDetailProgressRef(
+      _container,
+      target.id,
+      next,
+      cycleToken: target.cycleToken,
+    );
+    _scheduleProgressWrite(target, next);
+  }
+
+  Widget _buildSidebar(
+    MediaDetail media,
+    Translations t, {
+    required Widget? stackedProgress,
+  }) => DetailSidebar(
+    media: media,
+    stackedProgress: stackedProgress,
     detailArtwork: _artwork,
     statusOptions: const [
       MediaStatus.planned,
@@ -4381,6 +4447,7 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
         DetailHeroColumns(
           primary: detail_header.DetailHeader(
             key: ValueKey(('detail-header', media.id)),
+            facts: QuickFactsSection(media: media),
             title: media.title,
             originalTitle: null,
             alternateTitles: alternativeTitles(media),
@@ -4483,42 +4550,9 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
         return OverviewTab(
           media: media,
           waitingForDetail: st._hasInitialItemFallback,
-          support: st._overviewSupport,
-          progressValue: st._overviewValue,
-          progressPercent: st._overviewPercent,
-          progressError: st._progressError,
-          onStep: st._stepOverview,
-          onCounterChange: (val) {
-            if (!st.isCurrentServerData) return;
-            // Shows route through the per-season endpoint; the generic PUT
-            // /progress rejects them.
-            if (st._isSeriesOverview) {
-              unawaited(st._commitSeriesCounter(val));
-              return;
-            }
-            final target = st._media;
-            if (target == null) return;
-            final next = val > 0 ? val : 0;
-            st.setState(() {
-              st._pendingSnapshot ??= st._committedProgress;
-              st._progressValue = next;
-              st._progressError = null;
-            });
-            applyOptimisticProgress(
-              _container,
-              target.id,
-              next,
-              cycleToken: target.cycleToken,
-            );
-            writeCardProgress(target, next);
-            updateCachedDetailProgressRef(
-              _container,
-              target.id,
-              next,
-              cycleToken: target.cycleToken,
-            );
-            st._scheduleProgressWrite(target, next);
-          },
+          progress: DetailPageLayout.isStacked(context)
+              ? null
+              : st._buildProgress(media, t),
           achievements: st._gameAchievements,
           achievementsTotal: st._gameAchievementsTotal,
           achievementsLoading: st._gameAchievementsLoading,
@@ -4531,7 +4565,6 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
           achievementsTruncated: st._achievementsTruncated,
           unlockedAchievementNames: st._unlockedAchievementNames,
           onOpenMedia: widget.state.widget.onOpenRelated,
-          onEdit: st._startEdit,
           onSaveNotes: (text) async {
             final saved = await st._queueRecordWrite(
               originalApi,
@@ -4594,7 +4627,6 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
           onSyncAchievements: _steamAchievementAppId(media) == null
               ? null
               : st._syncSteamAchievements,
-          onChangeStatus: st._changeStatus,
         );
       case SubTab.gallery:
         return GalleryTab(

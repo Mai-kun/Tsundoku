@@ -3,10 +3,12 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../entities/media/model/media_labels.dart' show statusLabel;
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/index.dart';
 import '../../../shared/utils/ui_settings.dart';
+import '../detail_page_layout.dart';
 import '../detail_types.dart';
 import '../progress_stepper.dart';
 import '../sections/book_edition_section.dart';
@@ -20,23 +22,103 @@ import '../sections/manga_progress_section.dart';
 import '../sections/media_files_section.dart';
 import '../sections/movie_status_section.dart';
 import '../sections/notes_section.dart';
-import '../sections/quick_facts_section.dart';
 import '../sections/quotes_section.dart';
 import '../sections/tv_show_progress_section.dart';
 import '../sections/trailer_section.dart';
+
+/// One counter for the work, next to its status on a stacked page and
+/// at the start of the overview column on desktop.
+Widget? overviewProgress({
+  required Translations t,
+  required MediaDetail media,
+  required ProgressInfo? support,
+  required int progressValue,
+  required double progressPercent,
+  required Object? progressError,
+  required ValueChanged<int> onStep,
+  required ValueChanged<int> onCounterChange,
+  required VoidCallback onEdit,
+  required ValueChanged<MediaStatus>? onChangeStatus,
+}) {
+  if (media.type == MediaType.game) {
+    return gamePlaytime(
+      t: t,
+      progressLabel: support?.label ?? t.detail.hoursLabel,
+      progressValue: progressValue,
+      progressError: progressError,
+      onCounterChange: onCounterChange,
+    );
+  }
+  if (media.type == MediaType.book && support != null) {
+    return BookProgressSection(
+      totalPages: media.totalPages ?? 0,
+      currentPage: media.currentPage ?? 0,
+      format: media.format,
+      totalChapters: media.totalChapters,
+      currentChapter: media.currentChapter,
+      finishedAt: media.finishedAt,
+      progress: support,
+      value: progressValue,
+      percent: progressPercent,
+      error: progressError,
+      onStep: onStep,
+      onCounterChange: onCounterChange,
+    );
+  }
+  if (media.type == MediaType.manga && support != null) {
+    return MangaProgressSection(
+      media: media,
+      totalChapters: media.totalChapters ?? 0,
+      currentChapter: media.currentChapter ?? 0,
+      progress: support,
+      value: progressValue,
+      percent: progressPercent,
+      error: progressError,
+      onStep: onStep,
+      onCounterChange: onCounterChange,
+    );
+  }
+  if (media.type == MediaType.tvshow && support != null) {
+    return TvShowProgressSection(
+      media: media,
+      totalEpisodes: media.totalEpisodesCount ?? 0,
+      watchedEpisodes: progressValue,
+      progress: support,
+      value: progressValue,
+      percent: progressPercent,
+      error: progressError,
+      onStep: onStep,
+      onCounterChange: onCounterChange,
+    );
+  }
+  if (media.type == MediaType.movie) {
+    return MovieStatusSection(
+      media: media,
+      statusLabel: statusLabel(media.status, t),
+      onEdit: onEdit,
+      onChangeStatus: onChangeStatus,
+    );
+  }
+  if (support != null && support.editable) {
+    return ProgressStepper(
+      progress: support,
+      value: progressValue,
+      percent: progressPercent,
+      error: progressError,
+      onStep: onStep,
+      onCounterChange: onCounterChange,
+    );
+  }
+  // The sidebar already shows the current status. In particular, a series
+  // with no loaded seasons has no editable episode counter.
+  return null;
+}
 
 class OverviewTab extends ConsumerWidget {
   final MediaDetail media;
   final bool waitingForDetail;
 
-  /// Null for media without a progress counter.
-  final ProgressInfo? support;
-  final int progressValue;
-  final double progressPercent;
-  final Object? progressError;
-  final void Function(int delta) onStep;
-
-  final void Function(int value) onCounterChange;
+  final Widget? progress;
   final List<GameAchievementItem> achievements;
   final int achievementsTotal;
   final bool achievementsLoading;
@@ -49,7 +131,6 @@ class OverviewTab extends ConsumerWidget {
   final bool achievementsSyncing;
   final void Function(MediaItem item) onOpenMedia;
   final void Function(String query) onSearch;
-  final VoidCallback onEdit;
   final Future<bool> Function(String) onSaveNotes;
 
   final VoidCallback? onOpenRelink;
@@ -57,18 +138,12 @@ class OverviewTab extends ConsumerWidget {
   final VoidCallback? onChanged;
   final ValueChanged<String>? onQuotesJsonChanged;
   final Future<void> Function(String)? onSaveQuotesJson;
-  final void Function(MediaStatus status)? onChangeStatus;
 
   const OverviewTab({
     super.key,
     required this.media,
     this.waitingForDetail = false,
-    required this.support,
-    required this.progressValue,
-    required this.progressPercent,
-    required this.progressError,
-    required this.onStep,
-    required this.onCounterChange,
+    required this.progress,
     required this.achievements,
     required this.achievementsTotal,
     required this.achievementsLoading,
@@ -81,13 +156,11 @@ class OverviewTab extends ConsumerWidget {
     this.achievementsSyncing = false,
     required this.onOpenMedia,
     required this.onSearch,
-    required this.onEdit,
     required this.onSaveNotes,
     this.onOpenRelink,
     this.onChanged,
     this.onQuotesJsonChanged,
     this.onSaveQuotesJson,
-    this.onChangeStatus,
   });
 
   ({String name, CreatorRole role, String label})? _creator(Translations t) {
@@ -156,21 +229,6 @@ class OverviewTab extends ConsumerWidget {
       ? 'anime'
       : media.type.wire;
 
-  String _statusLabel(Translations t) {
-    switch (media.status) {
-      case MediaStatus.planned:
-        return t.status.planned;
-      case MediaStatus.inProgress:
-        return t.status.inProgress;
-      case MediaStatus.completed:
-        return t.status.completed;
-      case MediaStatus.onHold:
-        return t.status.paused;
-      case MediaStatus.dropped:
-        return t.status.dropped;
-    }
-  }
-
   bool get _hasCast =>
       (media.type == MediaType.movie ||
           media.type == MediaType.tvshow ||
@@ -181,12 +239,9 @@ class OverviewTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
-    final isDesktop = MediaQuery.sizeOf(context).width >= 1024; // lg:
 
     final isBook = media.type == MediaType.book;
     final isManga = media.type == MediaType.manga;
-    final isMovie = media.type == MediaType.movie;
-    final isTvShow = media.type == MediaType.tvshow;
     final hasQuotes = media.quotesJson != null && media.quotesJson != '[]';
     final showQuotes =
         isBook ||
@@ -195,103 +250,7 @@ class OverviewTab extends ConsumerWidget {
         ref.watch(uiSettingsProvider.select((s) => s.quotesNotesSideBySide));
     final creator = _creator(t);
     final staff = media.staff ?? const <StaffMember>[];
-    final statusLabel = _statusLabel(t);
-
-    Widget progressBlock() {
-      final support = this.support;
-      if (media.type == MediaType.game) {
-        return GameDetailSection(
-          key: ValueKey(media.id),
-          progressValue: progressValue,
-          progressLabel: support?.label ?? t.detail.hoursLabel,
-          progressError: progressError,
-          onCounterChange: onCounterChange,
-          achievements: achievements,
-          achievementsTotal: achievementsTotal,
-          achievementsLoading: achievementsLoading,
-          achievementsBusy: achievementsBusy,
-          achievementsTruncated: achievementsTruncated,
-          unlockedNames: unlockedAchievementNames.keys.toSet(),
-          onToggleAchievement: onToggleAchievement,
-          onToggleAllAchievements: onToggleAllAchievements,
-          onSyncAchievements: onSyncAchievements,
-          achievementsSyncing: achievementsSyncing,
-          achievementsStored: media.achievementsJson?.isNotEmpty ?? false,
-        );
-      }
-      if (isBook && support != null) {
-        return BookProgressSection(
-          totalPages: media.totalPages ?? 0,
-          currentPage: media.currentPage ?? 0,
-          format: media.format,
-          totalChapters: media.totalChapters,
-          currentChapter: media.currentChapter,
-          finishedAt: media.finishedAt,
-          progress: support,
-          value: progressValue,
-          percent: progressPercent,
-          error: progressError,
-          onStep: onStep,
-          onCounterChange: onCounterChange,
-        );
-      }
-      if (isManga && support != null) {
-        return MangaProgressSection(
-          media: media,
-          totalChapters: media.totalChapters ?? 0,
-          currentChapter: media.currentChapter ?? 0,
-          progress: support,
-          value: progressValue,
-          percent: progressPercent,
-          error: progressError,
-          onStep: onStep,
-          onCounterChange: onCounterChange,
-        );
-      }
-      if (isTvShow && support != null) {
-        return TvShowProgressSection(
-          media: media,
-          totalEpisodes: media.totalEpisodesCount ?? 0,
-          watchedEpisodes: progressValue,
-          progress: support,
-          value: progressValue,
-          percent: progressPercent,
-          error: progressError,
-          onStep: onStep,
-          onCounterChange: onCounterChange,
-        );
-      }
-      if (isMovie) {
-        return MovieStatusSection(
-          media: media,
-          statusLabel: statusLabel,
-          onEdit: onEdit,
-          onChangeStatus: onChangeStatus,
-        );
-      }
-      if (support != null && support.editable) {
-        return ProgressStepper(
-          progress: support,
-          value: progressValue,
-          percent: progressPercent,
-          error: progressError,
-          onStep: onStep,
-          onCounterChange: onCounterChange,
-        );
-      }
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: Workspace.tight,
-        children: [
-          Text(
-            t.status.label,
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: th.textMuted),
-          ),
-          Text(statusLabel, style: Theme.of(context).textTheme.titleMedium),
-        ],
-      );
-    }
+    final stacked = DetailPageLayout.isStacked(context);
 
     Widget creatorBlock() {
       if (creator != null || staff.isNotEmpty) {
@@ -340,94 +299,65 @@ class OverviewTab extends ConsumerWidget {
       onOpenRelink: onOpenRelink,
       onChanged: onChanged,
     );
-    final leftColumn = <Widget>[
-      progressBlock(),
+    final primary = <Widget>[
+      ?progress,
+      if (media.type == MediaType.game)
+        GameDetailSection(
+          key: ValueKey(media.id),
+          achievements: achievements,
+          achievementsTotal: achievementsTotal,
+          achievementsLoading: achievementsLoading,
+          achievementsBusy: achievementsBusy,
+          achievementsTruncated: achievementsTruncated,
+          unlockedNames: unlockedAchievementNames.keys.toSet(),
+          onToggleAchievement: onToggleAchievement,
+          onToggleAllAchievements: onToggleAllAchievements,
+          onSyncAchievements: onSyncAchievements,
+          achievementsSyncing: achievementsSyncing,
+          achievementsStored: media.achievementsJson?.isNotEmpty ?? false,
+        ),
       records,
       if (media.trailerVideoId != null && media.trailerVideoId!.isNotEmpty)
         TrailerSection(
           trailerVideoId: media.trailerVideoId,
           title: media.title,
         ),
+    ];
+    final secondary = <Widget>[
+      if (_hasCast) CastSection(media: media),
+      if (creator != null || staff.isNotEmpty) creatorBlock(),
+      if (isBook) BookEditionSection(media: media),
+      linkedSources,
       MediaFilesSection(
         mediaId: media.id,
         attachments: media.attachments ?? const <MediaAttachment>[],
         onChanged: onChanged,
       ),
-      linkedSources,
-    ];
-    final rightColumn = <Widget>[
-      if (_hasCast) CastSection(media: media),
-      creatorBlock(),
-      if (isBook) BookEditionSection(media: media),
+      if (creator == null && staff.isEmpty) creatorBlock(),
     ];
 
-    if (isDesktop) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          QuickFactsSection(media: media),
-          const SizedBox(height: Workspace.group),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start, // items-start
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (var i = 0; i < leftColumn.length; i++) ...[
-                      if (i > 0) const SizedBox(height: 16), // gap-4
-                      leftColumn[i],
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: 16), // gap-4
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (var i = 0; i < rightColumn.length; i++) ...[
-                      if (i > 0) const SizedBox(height: 16), // gap-4
-                      rightColumn[i],
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      );
-    }
+    Widget column(List<Widget> children) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: Workspace.inset,
+      children: children,
+    );
 
-    final mobileBlocks = <Widget>[
-      progressBlock(),
-      if (_hasCast) CastSection(media: media),
-      records,
-      creatorBlock(),
-      if (media.trailerVideoId != null && media.trailerVideoId!.isNotEmpty)
-        TrailerSection(
-          trailerVideoId: media.trailerVideoId,
-          title: media.title,
-        ),
-      if (isBook) BookEditionSection(media: media),
-      MediaFilesSection(
-        mediaId: media.id,
-        attachments: media.attachments ?? const <MediaAttachment>[],
-        onChanged: onChanged,
-      ),
-      linkedSources,
-    ];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        QuickFactsSection(media: media),
-        const SizedBox(height: Workspace.group),
-        for (var i = 0; i < mobileBlocks.length; i++) ...[
-          if (i > 0) const SizedBox(height: 16), // gap-4
-          mobileBlocks[i],
-        ],
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Align both columns with the synopsis and facts above. Reserve
+        // enough width for the two-pane notes editor and the source picker.
+        if (stacked || constraints.maxWidth < 720) {
+          return column([...primary, ...secondary]);
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: Workspace.group,
+          children: [
+            Expanded(flex: 3, child: column(primary)),
+            Expanded(flex: 2, child: column(secondary)),
+          ],
+        );
+      },
     );
   }
 }

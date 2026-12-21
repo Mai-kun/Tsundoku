@@ -37,6 +37,8 @@ import 'package:tsundoku_flutter/widgets/media-detail/panels/related_preview_mod
 import 'package:tsundoku_flutter/widgets/media-detail/relink_source_modal.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/linked_sources_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/notes_section.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/sections/progress_card.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/sections/quick_facts_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/quotes_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/tabs/episodes_tab.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/tabs/overview_tab.dart';
@@ -694,6 +696,9 @@ void main() {
   OverviewTab overview(WidgetTester tester) =>
       tester.widget<OverviewTab>(find.byType(OverviewTab));
 
+  ProgressCard counter(WidgetTester tester) =>
+      tester.widget<ProgressCard>(find.byType(ProgressCard));
+
   const source = {'source': 'anilist', 'externalId': '12', 'isPrimary': false};
   final section = find.byType(LinkedSourcesSection);
 
@@ -815,9 +820,9 @@ void main() {
       final firstWrite = server.gates[('s1', 1)] = Completer<bool>();
       final container = await pumpView(tester, api: server.api);
 
-      overview(tester).onStep(1);
+      counter(tester).onStep(1);
       await tester.pump();
-      expect(overview(tester).progressValue, 1);
+      expect(counter(tester).value, 1);
       final toast = container.read(toastStoreProvider).single;
       toast.actions.single.onClick();
       await tester.pump();
@@ -828,7 +833,7 @@ void main() {
       expect(server.writes, [('s1', 1), ('status', MediaStatus.dropped.value)]);
       await tester.pumpWidget(const SizedBox.shrink());
       await pumpView(tester, api: server.api);
-      expect(overview(tester).progressValue, 1);
+      expect(counter(tester).value, 1);
       expect(overview(tester).media.status, MediaStatus.dropped);
       expect(overview(tester).media.dropReason, 'other');
       expect(overview(tester).media.dropNotes, 'Original note');
@@ -846,11 +851,11 @@ void main() {
     final server = SeriesProgressServer();
     final firstWrite = server.gates[('s1', 1)] = Completer<bool>();
     final container = await pumpView(tester, api: server.api);
-    overview(tester).onStep(1);
+    counter(tester).onStep(1);
     await tester.pump();
-    overview(tester).onStep(1);
+    counter(tester).onStep(1);
     await tester.pump();
-    expect(overview(tester).progressValue, 2);
+    expect(counter(tester).value, 2);
     final toast = container.read(toastStoreProvider).single;
     toast.undo!();
     toast.undo!();
@@ -867,7 +872,7 @@ void main() {
       ('s1', 0),
       ('status', MediaStatus.planned.value),
     ]);
-    expect(overview(tester).progressValue, 0);
+    expect(counter(tester).value, 0);
     expect(overview(tester).media.status, MediaStatus.planned);
     expect(overview(tester).media.seasons!.map((s) => s.status), [
       MediaStatus.inProgress,
@@ -883,7 +888,7 @@ void main() {
     final statusWrite = server.gates[('status', MediaStatus.planned.value)] =
         Completer<bool>();
     final container = await pumpView(tester, api: server.api);
-    overview(tester).onStep(1);
+    counter(tester).onStep(1);
     await tester.pumpAndSettle();
     container.read(toastStoreProvider).single.undo!();
     await tester.pump();
@@ -891,7 +896,7 @@ void main() {
     statusWrite.complete(false);
     await tester.pumpAndSettle();
 
-    expect(overview(tester).progressValue, 0);
+    expect(counter(tester).value, 0);
     expect(overview(tester).media.status, MediaStatus.inProgress);
     expect(container.read(toastStoreProvider).last.type, ToastType.error);
     await flushTimers(tester);
@@ -908,12 +913,12 @@ void main() {
       api: server.api,
       onUpdate: () => libraryRefreshes++,
     );
-    overview(tester).onStep(1);
+    counter(tester).onStep(1);
     await tester.pump();
     final toast = container.read(toastStoreProvider).single;
     await tester.pumpWidget(const SizedBox.shrink());
     await pumpView(tester, existingContainer: container);
-    expect(overview(tester).progressValue, 1);
+    expect(counter(tester).value, 1);
     toast.undo!();
     await tester.pump();
     expect(server.writes, [('s1', 1)]);
@@ -922,7 +927,7 @@ void main() {
 
     expect(server.episodes, [0, 0]);
     expect(server.status, MediaStatus.planned);
-    expect(overview(tester).progressValue, 0);
+    expect(counter(tester).value, 0);
     expect(overview(tester).media.status, MediaStatus.planned);
     expect(libraryRefreshes, 1);
     expect(tester.takeException(), isNull);
@@ -935,20 +940,20 @@ void main() {
       final server = SeriesProgressServer();
       final firstWrite = server.gates[('s1', 1)] = Completer<bool>();
       await pumpView(tester, api: server.api);
-      overview(tester).onStep(1);
+      counter(tester).onStep(1);
       await tester.pump();
-      overview(tester).onStep(1);
+      counter(tester).onStep(1);
       await tester.pump();
       server.rejectReads = true;
       firstWrite.complete(false);
       await tester.pumpAndSettle();
 
-      expect(overview(tester).progressValue, 0);
+      expect(counter(tester).value, 0);
       expect(server.episodes, [0, 1]);
       server.rejectReads = false;
       await tester.pumpWidget(const SizedBox.shrink());
       await pumpView(tester, api: server.api);
-      expect(overview(tester).progressValue, 1);
+      expect(counter(tester).value, 1);
       await flushTimers(tester);
     },
   );
@@ -1034,10 +1039,10 @@ void main() {
     final server = SeriesProgressServer();
     final firstWrite = server.gates[('s1', 1)] = Completer<bool>();
     final container = await pumpView(tester, api: server.api);
-    overview(tester).onStep(1);
+    counter(tester).onStep(1);
     await tester.pump();
     final outdatedToast = container.read(toastStoreProvider).single;
-    overview(tester).onCounterChange(3);
+    counter(tester).onCounterChange!(3);
     await tester.pump();
     final sidebar = tester.widget<DetailSidebar>(find.byType(DetailSidebar));
     final statusWrite = sidebar.onChangeStatus(MediaStatus.onHold);
@@ -1054,7 +1059,7 @@ void main() {
       ('status', MediaStatus.onHold.value),
     ]);
     expect(server.episodes, [1, 2]);
-    expect(overview(tester).progressValue, 3);
+    expect(counter(tester).value, 3);
     expect(overview(tester).media.status, MediaStatus.onHold);
     await flushTimers(tester);
   });
@@ -1107,9 +1112,9 @@ void main() {
                 : jsonBody([]);
           },
         );
-        overview(tester).onStep(1);
+        counter(tester).onStep(1);
         await tester.pump();
-        overview(tester).onStep(1);
+        counter(tester).onStep(1);
         await tester.pump();
         final toast = container.read(toastStoreProvider).first;
         if (started) {
@@ -1140,9 +1145,9 @@ void main() {
     final server = SeriesProgressServer();
     final firstWrite = server.gates[('s1', 1)] = Completer<bool>();
     final container = await pumpView(tester, api: server.api);
-    overview(tester).onStep(1);
+    counter(tester).onStep(1);
     await tester.pump();
-    overview(tester).onStep(1);
+    counter(tester).onStep(1);
     await tester.pump();
     final toast = container.read(toastStoreProvider).first;
     container.read(serverSessionProvider.notifier).activate((
@@ -1305,7 +1310,7 @@ void main() {
     expect(header, findsOneWidget);
     expect(
       find.descendant(of: header, matching: find.text('Манга')),
-      findsNothing,
+      findsOneWidget,
     );
     // Загрузка закончена (скелетон ушёл) — заголовок Frieren из sidebar-постера
     // semanticLabel недоступен; проверяем через статус-триггер.
@@ -1506,6 +1511,46 @@ void main() {
         expect(
           header.top - tester.getTopLeft(find.byType(DetailHeader)).dy,
           closeTo(sidebarTravel, 1),
+        );
+      }
+      await flushTimers(tester);
+    });
+  }
+
+  for (final width in [320.0, 390.0, 1440.0]) {
+    testWidgets('one chapter counter leads the detail workflow at $width', (
+      tester,
+    ) async {
+      await pumpView(
+        tester,
+        size: Size(width, 844),
+        handler: (request) => request.uri.path == '/api/media/m1'
+            ? jsonBody(mediaPayload({'currentChapter': 18}))
+            : jsonBody([]),
+      );
+
+      final facts = find.byType(QuickFactsSection);
+      final progress = find.byType(ProgressCard);
+      expect(counter(tester).value, 18);
+      expect(facts, findsOneWidget);
+      expect(find.text('В процессе'), findsOneWidget);
+      expect(tester.getRect(facts).bottom, lessThan(tester.getRect(progress).top));
+      expect(
+        tester.getRect(progress).bottom,
+        lessThan(tester.getRect(find.byType(NotesSection)).top),
+      );
+      if (width < 400) {
+        final history = find.text('Ваша история');
+        expect(tester.getRect(progress).bottom, lessThan(tester.getRect(history).top));
+        expect(tester.getRect(progress).top, lessThan(480));
+        expect(
+          find.descendant(of: find.byType(DetailSidebar), matching: progress),
+          findsOneWidget,
+        );
+      } else {
+        expect(
+          tester.getRect(progress).left,
+          closeTo(tester.getRect(find.byType(DetailHeader)).left, 1),
         );
       }
       await flushTimers(tester);

@@ -40,6 +40,7 @@ import 'detail_characteristics_panel.dart';
 import 'detail_page_layout.dart';
 import 'detail_types.dart';
 import 'media_activity_modal.dart';
+import 'sections/quick_facts_section.dart';
 
 /// Secondary commands remain reachable from the compact menu.
 enum _MoreAction { covers, lists, relink, activity, cycles }
@@ -84,6 +85,7 @@ class DetailSidebar extends ConsumerStatefulWidget {
   /// Metadata enrichment is waiting for the poster.
   final bool syncing;
   final DetailArtwork? detailArtwork;
+  final Widget? stackedProgress;
 
   /// The item returned by the latest refresh or mutation.
   final void Function(MediaDetail media)? onAutoRefreshed;
@@ -92,6 +94,7 @@ class DetailSidebar extends ConsumerStatefulWidget {
   const DetailSidebar({
     super.key,
     this.detailArtwork,
+    this.stackedProgress,
     required this.media,
     required this.statusOptions,
     required this.statusBusy,
@@ -448,18 +451,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _buildPoster(t, th, stacked: stacked),
-              if (stacked) ...[
-                const SizedBox(height: Workspace.related),
-                Semantics(
-                  header: true,
-                  child: Text(
-                    widget.media.title,
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                ),
-                const SizedBox(height: Workspace.inset),
-              ] else
-                const SizedBox(height: Workspace.group),
+              const SizedBox(height: Workspace.inset),
               _buildStatusRow(t, th),
               if (widget.statusError != null)
                 Padding(
@@ -473,8 +465,12 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 const SizedBox(height: 16),
                 _DropReasonPill(media: widget.media),
               ],
+              if (widget.stackedProgress case final progress?) ...[
+                const SizedBox(height: Workspace.field),
+                progress,
+              ],
               if (_savedSummary != null) ...[
-                const SizedBox(height: Workspace.group),
+                const SizedBox(height: Workspace.field),
                 _buildSavedDetailedCard(t, th),
               ],
               const SizedBox(height: Workspace.group),
@@ -661,13 +657,51 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     );
     if (!stacked) return poster;
 
-    // Keep the action outside the thumbnail so large text can wrap freely.
-    return Column(
-      spacing: Workspace.tight,
-      children: [
-        SizedBox(width: 144, child: poster),
-        covers,
-      ],
+    final title = Semantics(
+      header: true,
+      child: Text(
+        media.title,
+        style: Theme.of(context).textTheme.titleLarge,
+      ),
+    );
+    final facts = QuickFactsSection(media: media);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Preserve the cover aspect ratio and allow the title and cover
+        // manager action to wrap at accessibility text sizes.
+        final coverWidth = constraints.maxWidth >= 600 ? 144.0 : 96.0;
+        final thumbnail = SizedBox(width: coverWidth, child: poster);
+        final titleWidth = constraints.maxWidth - coverWidth - Workspace.inset;
+        if (titleWidth < MediaQuery.textScalerOf(context).scale(16) * 10) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: Workspace.related,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                spacing: Workspace.inset,
+                children: [thumbnail, Flexible(child: covers)],
+              ),
+              title,
+              facts,
+            ],
+          );
+        }
+        return Row(
+          spacing: Workspace.inset,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            thumbnail,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: Workspace.related,
+                children: [title, facts, covers],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 

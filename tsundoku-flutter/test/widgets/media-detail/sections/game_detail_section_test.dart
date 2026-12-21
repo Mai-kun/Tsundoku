@@ -45,23 +45,27 @@ void main() {
               child: SizedBox(
                 width: width,
                 child: SingleChildScrollView(
-                  child: GameDetailSection(
-                    progressValue: progressValue,
-                    progressLabel: i18n
-                        .translationsFor(locale)
-                        .detail
-                        .hoursLabel,
-                    progressError: null,
-                    onCounterChange: onCounterChange,
-                    achievements: achievements,
-                    achievementsTotal: achievementsTotal,
-                    achievementsLoading: loading,
-                    achievementsBusy: false,
-                    achievementsTruncated: false,
-                    unlockedNames: unlocked,
-                    onToggleAchievement: (name) async =>
-                        onToggleAchievement(name),
-                    onToggleAllAchievements: () async => onToggleAll(),
+                  child: Column(
+                    children: [
+                      gamePlaytime(
+                        t: i18n.translationsFor(locale),
+                        progressLabel: i18n.translationsFor(locale).detail.hoursLabel,
+                        progressValue: progressValue,
+                        progressError: null,
+                        onCounterChange: onCounterChange,
+                      ),
+                      GameDetailSection(
+                        achievements: achievements,
+                        achievementsTotal: achievementsTotal,
+                        achievementsLoading: loading,
+                        achievementsBusy: false,
+                        achievementsTruncated: false,
+                        unlockedNames: unlocked,
+                        onToggleAchievement: (name) async =>
+                            onToggleAchievement(name),
+                        onToggleAllAchievements: () async => onToggleAll(),
+                      ),
+                    ],
                   ),
                 ),
               ),

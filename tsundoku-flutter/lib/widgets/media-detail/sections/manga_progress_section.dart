@@ -49,7 +49,6 @@ class MangaProgressSection extends ConsumerWidget {
       label: t.progress.unitsChapters,
       unitShort: t.progress.unitShortCh,
       unitNoun: t.progress.unitNounChapter,
-      accent: ProgressAccent.amber,
       value: value,
       total: effectiveTotal,
       percent: percent,

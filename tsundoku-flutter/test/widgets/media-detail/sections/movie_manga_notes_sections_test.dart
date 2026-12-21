@@ -150,7 +150,7 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(find.text('ГЛАВЫ'), findsOneWidget);
+      expect(find.text('Главы'), findsOneWidget);
       expect(find.textContaining('/ 120'), findsOneWidget);
       expect(find.text('5'), findsOneWidget); // pace чип 5
       expect(find.text('50'), findsNothing); // не книжные темпы

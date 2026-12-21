@@ -67,7 +67,6 @@ class TvShowProgressSection extends ConsumerWidget {
       label: t.progress.unitsEpisodes,
       unitShort: t.progress.unitShortEp,
       unitNoun: t.progress.unitNounSeries,
-      accent: ProgressAccent.indigo,
       value: value,
       total: effectiveTotal,
       percent: percent,

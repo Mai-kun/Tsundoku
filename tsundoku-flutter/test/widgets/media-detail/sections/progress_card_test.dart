@@ -17,6 +17,7 @@ void main() {
     required int value,
     required int total,
     double percent = 50,
+    bool narrow=false,
     String label = 'Эпизоды',
     String unitShort = 'эп.',
     double? minsPerUnit,
@@ -26,12 +27,13 @@ void main() {
     void Function(int delta)? onStep,
     void Function(int value)? onCounterChange,
   }) async {
-    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.physicalSize = narrow ? const Size(320,800) : const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
+          builder: (context,child)=>MediaQuery(data:MediaQuery.of(context).copyWith(textScaler:TextScaler.linear(narrow ? 2 : 1)),child:child!),
           home: Material(
             child: SingleChildScrollView(
               child: ProgressCard(
@@ -46,7 +48,6 @@ void main() {
                 paceOptions: paceOptions,
                 startHint: 'Отметьте первый шаг',
                 finishedAt: finishedAt,
-                accent: ProgressAccent.theme,
                 error: error,
                 onStep: onStep ?? (_) {},
                 onCounterChange: onCounterChange,
@@ -60,13 +61,26 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('шапка: label, счётчик, /total, проценты кольца', (tester) async {
+  testWidgets('narrow scaled progress keeps steps and pace available', (tester) async {
+    final steps=<int>[];
+    await pumpCard(tester,narrow:true,value:6,total:12,minsPerUnit:24,paceOptions:[1,2,3],onStep:steps.add);
+    expect(tester.takeException(),isNull);
+    expect(find.byType(ChoiceChip),findsNWidgets(3));
+    final plus=find.text('+1');
+    await tester.ensureVisible(plus);
+    await tester.tap(plus);
+    expect(steps,[1]);
+    final bar=find.byKey(const ValueKey('progress-bar'));
+    expect(tester.getSize(bar).height,greaterThanOrEqualTo(48));
+  });
+
+  testWidgets('шапка: label, счётчик, /total, проценты', (tester) async {
     await pumpCard(tester, value: 6, total: 12, percent: 50);
 
-    expect(find.text('ЭПИЗОДЫ'), findsOneWidget); // uppercase
+    expect(find.text('Эпизоды'), findsOneWidget);
     expect(find.text('6'), findsOneWidget);
     expect(find.textContaining('/ 12'), findsOneWidget); // unitShort
-    expect(find.text('50%'), findsOneWidget); // центр кольца
+    expect(find.text('50%'), findsOneWidget);
   });
 
   testWidgets('счётчик меняет размер только при изменении прогресса', (
@@ -209,13 +223,13 @@ void main() {
       find.textContaining('Завершено'),
       findsOneWidget,
     ); // progress.completedBadge
-    expect(find.text('ВСЕГО'), findsOneWidget); // totalTimeLabel uppercase
+    expect(find.text('Всего'), findsOneWidget); // totalTimeLabel
     expect(find.textContaining('4 ч 48 мин'), findsOneWidget); // 12*24=288мин
     expect(find.text('Дата окончания'), findsOneWidget);
     expect(find.text('+1'), findsNothing); // кнопки − только
   });
 
-  testWidgets('error → errorMessage в rose', (tester) async {
+  testWidgets('error → errorMessage в цвете ошибки', (tester) async {
     await pumpCard(tester, value: 6, total: 12, error: StateError('boom'));
     expect(find.text('Произошла непредвиденная ошибка.'), findsOneWidget);
   });

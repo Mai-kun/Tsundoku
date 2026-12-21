@@ -143,7 +143,7 @@ void main() {
         find.textContaining(RegExp('Быстрые факты', caseSensitive: false)),
         findsOneWidget,
       );
-      expect(find.text('СТРАНИЦЫ'), findsOneWidget);
+      expect(find.text('Страницы'), findsOneWidget);
       expect(find.text('ОБ ИЗДАНИИ'), findsOneWidget);
       expect(find.text('Ваши заметки и мысли'), findsOneWidget);
       expect(find.text('АВТОР'), findsOneWidget);
@@ -167,7 +167,7 @@ void main() {
     ); // status-секция + quick-facts
   });
 
-  testWidgets('tvshow с support: СЕРИИ + «В вашей коллекции» нет без автора', (
+  testWidgets('tvshow с support: Серии + «В вашей коллекции» нет без автора', (
     tester,
   ) async {
     await pumpTab(
@@ -187,7 +187,7 @@ void main() {
       progressPercent: 23.1,
     );
 
-    expect(find.text('СЕРИИ'), findsOneWidget);
+    expect(find.text('Серии'), findsOneWidget);
     // Creator: studio отсутствует → noCreator-заглушка.
     expect(find.textContaining('Информация о создателе'), findsOneWidget);
   });

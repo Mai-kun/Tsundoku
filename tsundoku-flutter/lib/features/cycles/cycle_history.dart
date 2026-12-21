@@ -9,7 +9,7 @@ import '../../shared/api/server_session.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/enums.dart';
-import '../../shared/ui/panel.dart';
+import '../../shared/ui/button.dart';
 
 typedef _Json = Map<String, dynamic>;
 
@@ -93,6 +93,22 @@ class _CycleHistoryDialogState extends ConsumerState<CycleHistoryDialog>
   String? _start;
   String? _end;
   final _form = GlobalKey<FormState>();
+  final _returnFocus = FocusNode();
+
+  @override
+  void dispose(){
+    _returnFocus.dispose();
+    super.dispose();
+  }
+
+  // This action survives transitions, including removal of the originating row.
+  void _focusHeader() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if(mounted && !_busy && _returnFocus.context != null) {
+        _returnFocus.requestFocus();
+      }
+    });
+  }
 
   String get _path =>
       '/api/media/${Uri.encodeComponent(widget.mediaId)}/cycles';
@@ -163,6 +179,7 @@ class _CycleHistoryDialogState extends ConsumerState<CycleHistoryDialog>
       _start = mode == _Mode.start ? _iso(DateTime.now()) : cycle?.start;
       _end = cycle?.end;
     });
+    _focusHeader();
   }
 
   Future<void> _submit() async {
@@ -222,6 +239,7 @@ class _CycleHistoryDialogState extends ConsumerState<CycleHistoryDialog>
         _canUndo = mode == _Mode.start;
         _notice = mode == _Mode.remove ? _t.cycles.removed : _t.cycles.saved;
       });
+      _focusHeader();
       widget.onChanged();
     } catch (error) {
       if (!isCurrentServerData) return;
@@ -287,7 +305,7 @@ class _CycleHistoryDialogState extends ConsumerState<CycleHistoryDialog>
     final canRemove =
         _offset == 0 && current.ordinal > 1 && page.past.isNotEmpty;
     return [
-      Text(c.count(count: page.completed)),
+      Text(c.count(count: page.completed), style: Theme.of(context).textTheme.titleMedium),
       _summary(t, current, current: true),
       if (canStart)
         FilledButton(
@@ -352,24 +370,40 @@ class _CycleHistoryDialogState extends ConsumerState<CycleHistoryDialog>
         '${c.start} · ${_day(cycle.start, t)}',
       '${c.finish} · ${_day(cycle.end, t)}',
     ];
-    return TsundokuPanel(
+    final th = TsundokuTheme.of(context);
+    final type = Theme.of(context).textTheme;
+    final (icon, ink) = switch(cycle.status) {
+      MediaStatus.completed => (Icons.check_circle_outline, th.success),
+      MediaStatus.dropped => (Icons.stop_circle_outlined, th.warning),
+      MediaStatus.inProgress => (Icons.play_circle_outline, th.roles.info),
+      MediaStatus.onHold => (Icons.pause_circle_outline, th.textMuted),
+      MediaStatus.planned => (Icons.schedule, th.textMuted),
+    };
+
+    return Container(
+      padding: EdgeInsets.symmetric(vertical: th.gap),
+      decoration: BoxDecoration(border:Border(top:BorderSide(color:th.borderSubtle))),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Semantics(
             header: true,
-            child: Text(
-              '$title · ${statusLabel(cycle.status, t)}',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
+            child: Row(children:[
+              Icon(icon,size: Workspace.icon,color:ink),
+              const SizedBox(width:Workspace.related),
+              Expanded(child:Text(
+                '$title · ${statusLabel(cycle.status, t)}',
+                style: current ? type.titleMedium : type.titleSmall,
+              )),
+            ]),
           ),
           if (current &&
               cycle.status != MediaStatus.completed &&
               _page!.completed > 0)
             Text(c.previous),
           const SizedBox(height: 8),
-          Text(dates.join('\n')),
-          if (counters.isNotEmpty) Text(counters.join('\n')),
+          Text(dates.join('\n'),style:type.bodySmall?.copyWith(color:th.textMuted)),
+          if (counters.isNotEmpty) Text(counters.join('\n'),style:type.bodyMedium),
           if (counters.isEmpty && !_movie) Text(c.noData),
           if (p['watchedOn'] case final String platform) Text(platform),
           if (p['dropNotes'] case final String notes) Text(notes),
@@ -484,7 +518,7 @@ class _CycleHistoryDialogState extends ConsumerState<CycleHistoryDialog>
         if (!popped && !_busy && !list) _open(_Mode.history);
       },
       child: Dialog(
-        backgroundColor: th.bgCanvas,
+        backgroundColor: th.bgOverlay,
         insetPadding: const EdgeInsets.all(12),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520, maxHeight: 680),
@@ -492,7 +526,7 @@ class _CycleHistoryDialogState extends ConsumerState<CycleHistoryDialog>
             mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
+                padding: const EdgeInsetsDirectional.fromSTEB(Workspace.inset,Workspace.related,Workspace.related,Workspace.tight),
                 child: Row(
                   children: [
                     Expanded(
@@ -507,6 +541,7 @@ class _CycleHistoryDialogState extends ConsumerState<CycleHistoryDialog>
                       ),
                     ),
                     IconButton(
+                      focusNode:_returnFocus,
                       tooltip: list ? t.common.close : t.common.back,
                       onPressed: _busy
                           ? null
@@ -530,7 +565,7 @@ class _CycleHistoryDialogState extends ConsumerState<CycleHistoryDialog>
                         key: _form,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: 12,
+                          spacing: Workspace.field,
                           children: [
                             Text(
                               widget.title,
@@ -557,18 +592,14 @@ class _CycleHistoryDialogState extends ConsumerState<CycleHistoryDialog>
                                   ),
                                 ),
                             ],
-                            if (!list && !_reloadRequired)
-                              FilledButton(
-                                style: _mode == _Mode.remove
-                                    ? FilledButton.styleFrom(
-                                        backgroundColor: th.danger,
-                                      )
-                                    : null,
-                                onPressed: _busy ? null : _submit,
-                                child: Text(
-                                  _mode == _Mode.edit ? t.common.save : caption,
+                            if(!list && !_reloadRequired)
+                              if(_mode == _Mode.remove)
+                                TsundokuButton(variant:ButtonVariant.danger,onPressed:_busy ? null : _submit,child:Text(caption))
+                              else
+                                FilledButton(
+                                  onPressed: _busy ? null : _submit,
+                                  child: Text(_mode==_Mode.edit ? t.common.save : caption),
                                 ),
-                              ),
                             if (!list)
                               TextButton(
                                 onPressed: () => _open(_Mode.history),

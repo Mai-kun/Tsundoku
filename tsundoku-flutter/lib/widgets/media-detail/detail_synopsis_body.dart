@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
-import '../../shared/ui/panel.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
 import 'detail_synopsis_tab.dart';
 
@@ -22,20 +21,18 @@ class DetailSynopsisPanel extends StatelessWidget {
   final Widget? footer;
 
   @override
-  Widget build(BuildContext context) => TsundokuPanel(
-    // Fill the aligned desktop row while allowing a shrinking body to clip.
-    child: Align(
+  Widget build(BuildContext context) => Align(
       alignment: Alignment.topCenter,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           header,
-          const SizedBox(height: 18),
+          const SizedBox(height: Workspace.inset),
           Flexible(child: body),
           if (footer case final footer?)
             Padding(
-              padding: const EdgeInsets.only(top: 6),
+              padding: const EdgeInsets.only(top: Workspace.related),
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: footer,
@@ -43,7 +40,6 @@ class DetailSynopsisPanel extends StatelessWidget {
             ),
         ],
       ),
-    ),
   );
 }
 

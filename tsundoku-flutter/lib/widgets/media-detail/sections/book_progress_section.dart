@@ -56,7 +56,6 @@ class BookProgressSection extends ConsumerWidget {
       label: isNovel ? t.progress.unitsChapters : t.progress.unitsPages,
       unitShort: isNovel ? t.progress.unitShortCh : t.progress.unitShortPg,
       unitNoun: isNovel ? t.progress.unitNounChapter : t.progress.unitNounPage,
-      accent: ProgressAccent.amber,
       value: value,
       total: effectiveTotal,
       percent: percent,

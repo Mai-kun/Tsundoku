@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
@@ -23,6 +24,7 @@ import '../../shared/search/search_commands.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/index.dart' hide SettingsTab;
 import '../../shared/ui/modal.dart';
+import '../../shared/ui/badge.dart';
 import '../../shared/ui/popover_menu.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
 import '../../shared/ui/toast.dart';
@@ -48,104 +50,6 @@ const List<String> kSearchCategories = [
 const int kSearchDebounceMs = 500;
 const int kMinQueryLength = 3;
 const String kFallbackPlatform = 'PC';
-
-({Color bg, Color text, Color border}) sourceBadgeColors(String? source) {
-  final s = (source ?? '').toLowerCase();
-  if (s.contains('anilist')) {
-    return (
-      bg: const Color(0x1F38BDF8),
-      text: const Color(0xFF38BDF8),
-      border: const Color(0x4D38BDF8),
-    );
-  }
-  if (s.contains('sociallib') ||
-      s.contains('ranobelib') ||
-      s.contains('mangalib') ||
-      s.contains('animelib') ||
-      s.contains('slashlib') ||
-      s.contains('hentailib')) {
-    return (
-      bg: const Color(0x1FFA7268),
-      text: const Color(0xFFFA7268),
-      border: const Color(0x4DFA7268),
-    );
-  }
-  if (s.contains('shikimori')) {
-    return (
-      bg: const Color(0x1F2CA5FF),
-      text: const Color(0xFF2CA5FF),
-      border: const Color(0x4D2CA5FF),
-    );
-  }
-  if (s.contains('mangadex')) {
-    return (
-      bg: const Color(0x1FFF6740),
-      text: const Color(0xFFFF6740),
-      border: const Color(0x4DFF6740),
-    );
-  }
-  if (s.contains('mal') || s.contains('myanimelist') || s.contains('jikan')) {
-    return (
-      bg: const Color(0x1F2E51A2),
-      text: const Color(0xFF6B8BFF),
-      border: const Color(0x4D2E51A2),
-    );
-  }
-  if (s.contains('mangaupdate')) {
-    return (
-      bg: const Color(0x1F94A3B8),
-      text: const Color(0xFF94A3B8),
-      border: const Color(0x3394A3B8),
-    );
-  }
-  if (s.contains('tmdb')) {
-    return (
-      bg: const Color(0x1F01B4E4),
-      text: const Color(0xFF01B4E4),
-      border: const Color(0x4D01B4E4),
-    );
-  }
-  if (s.contains('kitsu')) {
-    return (
-      bg: const Color(0x1FFD755C),
-      text: const Color(0xFFFD755C),
-      border: const Color(0x4DFD755C),
-    );
-  }
-  if (s.contains('rawg')) {
-    return (
-      bg: const Color(0x1AFFFFFF),
-      text: const Color(0xFFE2E8F0),
-      border: const Color(0x24FFFFFF),
-    );
-  }
-  if (s.contains('steam')) {
-    return (
-      bg: const Color(0xFF171A21),
-      text: const Color(0xFF66C0F4),
-      border: const Color(0x6666C0F4),
-    );
-  }
-  if (s.contains('igdb')) {
-    return (
-      bg: const Color(0x1F9146FF),
-      text: const Color(0xFFA970FF),
-      border: const Color(0x4D9146FF),
-    );
-  }
-  if (s.contains('openlibrary')) {
-    return (
-      bg: const Color(0x26F59E0B),
-      text: const Color(0xFFFCD34D),
-      border: const Color(0x4DF59E0B),
-    );
-  }
-  return (
-    bg: const Color(0x1AFFFFFF),
-    text: const Color(0xFF94A3B8),
-    border: const Color(0x14FFFFFF),
-  );
-}
 
 typedef _SearchRow = ({
   double height,
@@ -1460,24 +1364,27 @@ class SearchModalState extends ConsumerState<SearchModal>
                       Expanded(
                         child: Text(
                           t.searchModal.title,
-                          style: Theme.of(context).textTheme.titleLarge,
+                          style: Theme.of(context).textTheme.titleLarge,maxLines:2,overflow:TextOverflow.ellipsis,
                         ),
                       ),
                       if (widget.onCreateManually case final create?)
                         IconButton(
                           tooltip: t.searchModal.createManually,
-                          icon: const Icon(LucideIcons.plus, size: 18),
+                          icon: const Icon(LucideIcons.plus, size: Workspace.icon),
                           onPressed: create,
                         ),
                       IconButton(
                         tooltip: t.searchModal.close,
-                        icon: const Icon(LucideIcons.x, size: 18),
+                        icon: const Icon(LucideIcons.x, size: Workspace.icon),
                         onPressed: widget.onClose,
                       ),
                     ],
                   ),
                 ),
-                _buildSearchControls(t),
+                ConstrainedBox(
+                  constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(context).height*.29),
+                  child:SingleChildScrollView(primary:false,child:_buildSearchControls(t)),
+                ),
                 const Divider(height: 1),
                 Expanded(
                   child: draft != null
@@ -1530,13 +1437,13 @@ class SearchModalState extends ConsumerState<SearchModal>
                 const Divider(height: 1),
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
+                    horizontal: Workspace.inset,
                     vertical: 8,
                   ),
-                  child: Text(
+                  child:SingleChildScrollView(scrollDirection:Axis.horizontal,primary:false,child: Text(
                     t.searchModal.quickSearchShortcuts,
-                    style: TextStyle(fontSize: 11, color: theme.textMuted),
-                  ),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color:theme.textMuted),
+                  )),
                 ),
               ],
             ),
@@ -1552,6 +1459,11 @@ class SearchModalState extends ConsumerState<SearchModal>
       ],
     );
   }
+
+  // Budget the same space in the row builder and keyboard scroll offsets.
+  double get _scale => math.max(1.0, MediaQuery.textScalerOf(context).scale(14)/14);
+  bool get _narrow => MediaQuery.sizeOf(context).width < 660 || _scale > 1.28;
+  double _controlExtent(double extent)=> math.max(TsundokuTheme.of(context).target(context),extent*_scale);
 
   Widget _buildSearchControls(Translations t) {
     final badge = detectQueryBadge(_query.trim());
@@ -1573,10 +1485,10 @@ class SearchModalState extends ConsumerState<SearchModal>
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 6,
+        spacing: Workspace.related,
         children: [
           Row(
-            spacing: 6,
+            spacing: Workspace.related,
             children: [
               Expanded(
                 child: SearchCommandField(
@@ -1589,7 +1501,7 @@ class SearchModalState extends ConsumerState<SearchModal>
                   placeholder: t.searchModal.placeholder(
                     category: _labelForCategory(_activeType, t).toLowerCase(),
                   ),
-                  suffix: badge == null
+                  suffix: badge == null || _narrow
                       ? null
                       : Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -1617,22 +1529,23 @@ class SearchModalState extends ConsumerState<SearchModal>
                     : null,
                 tooltip: t.searchModal.refreshResultsTooltip,
                 icon: const Icon(LucideIcons.refreshCw, size: 16),
-                style: IconButton.styleFrom(
-                  minimumSize: const Size.square(36),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
               ),
             ],
           ),
+          if(badge!=null && _narrow)
+            Text(badge.type==QueryBadgeType.link?t.searchModal.badgeLink:t.searchModal.badgeIsbn,style:Theme.of(context).textTheme.bodySmall),
           if (!_settingsOnly)
-            Row(
-              spacing: 6,
+            Flex(
+              direction:_narrow?Axis.vertical:Axis.horizontal,
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment:_narrow?CrossAxisAlignment.stretch:CrossAxisAlignment.center,
+              spacing: Workspace.related,
               children: [
-                Expanded(
+                Flexible(
                   flex: 2,
                   child: TsundokuSelect<String>(
                     id: 'search-modal-category',
-                    height: 34,
+
                     value: _activeType,
                     options: [
                       for (final cat in kSearchCategories)
@@ -1645,11 +1558,11 @@ class SearchModalState extends ConsumerState<SearchModal>
                         _changeFilter(() => _setCategory(value)),
                   ),
                 ),
-                Expanded(
+                Flexible(
                   flex: 3,
                   child: TsundokuSelect<String>(
                     id: 'search-modal-source',
-                    height: 34,
+
                     value: _selectedSource,
                     options: [
                       PopoverOption(value: '', label: t.searchModal.allSources),
@@ -1666,8 +1579,7 @@ class SearchModalState extends ConsumerState<SearchModal>
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: InputChip(
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+
                 label: Text(
                   _settingsOnly
                       ? t.searchModal.settingsScope
@@ -1700,11 +1612,13 @@ class SearchModalState extends ConsumerState<SearchModal>
           child: Row(
             spacing: 8,
             children: [
-              TextButton.icon(
+              if(_narrow)
+                IconButton(tooltip:t.searchModal.backToLocal,onPressed:_showLocal,icon:const Icon(LucideIcons.arrowLeft))
+              else Flexible(flex:3,child:TextButton.icon(
                 onPressed: _showLocal,
                 icon: const Icon(LucideIcons.arrowLeft, size: 15),
                 label: Text(t.searchModal.backToLocal),
-              ),
+              )),
               Expanded(
                 child: Text(
                   t.searchModal.externalResults,
@@ -1794,7 +1708,7 @@ class SearchModalState extends ConsumerState<SearchModal>
     }
 
     return (
-      height: 42,
+      height: _controlExtent(Workspace.section),
       activate: activate,
       preview: null,
       build: (selected) => _highlightedRow(
@@ -1886,7 +1800,7 @@ class SearchModalState extends ConsumerState<SearchModal>
   }
 
   _SearchRow _heading(String label, TsundokuTheme theme) => (
-    height: 30,
+    height: Workspace.section*_scale,
     activate: null,
     preview: null,
     build: (_) => Padding(
@@ -1913,7 +1827,7 @@ class SearchModalState extends ConsumerState<SearchModal>
     void open() => _openLibraryItem(match.item);
 
     return (
-      height: QuickSearchResult.height,
+      height: QuickSearchResult.height(context,narrow:_narrow),
       activate: open,
       preview: _libraryPreview(match, t, locale),
       build: (selected) => QuickSearchResult(
@@ -1985,7 +1899,7 @@ class SearchModalState extends ConsumerState<SearchModal>
     required VoidCallback activate,
     required TsundokuTheme theme,
   }) => (
-    height: subtitle.isEmpty ? 44 : 56,
+    height: _controlExtent(subtitle.isEmpty ? 40 : 56),
     activate: activate,
     preview: null,
     build: (selected) => _highlightedRow(
@@ -2121,10 +2035,14 @@ class SearchModalState extends ConsumerState<SearchModal>
           : position.pixels;
       final target = offset.clamp(0.0, position.maxScrollExtent).toDouble();
       if (target != position.pixels) {
+        if(TsundokuTheme.of(context).reducedMotion){
+          _resultsScroll.jumpTo(target);
+          return KeyEventResult.handled;
+        }
         unawaited(
           _resultsScroll.animateTo(
             target,
-            duration: const Duration(milliseconds: 120),
+            duration: Workspace.quick,
             curve: Curves.easeOutCubic,
           ),
         );
@@ -2138,93 +2056,27 @@ class SearchModalState extends ConsumerState<SearchModal>
     final targetId = _addedId(item);
     final isAdding = _addingKey == key;
 
-    if (targetId != null) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              backgroundColor: const Color(0x1A10B981),
-              side: const BorderSide(color: Color(0x3310B981)),
-            ),
-            onPressed: isAdding ? null : () => _openAdded(item, targetId),
-            icon: isAdding
-                ? const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Color(0xFFF43F5E),
-                    ),
-                  )
-                : const Icon(
-                    LucideIcons.check,
-                    size: 14,
-                    color: Color(0xFF34D399),
-                  ),
-            label: Text(
-              isAdding
-                  ? t.searchModal.actions.addingToLibrary
-                  : t.searchModal.inLibrary,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF34D399),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              backgroundColor: const Color(0x0AFFFFFF),
-              side: const BorderSide(color: Color(0x1AFFFFFF)),
-            ),
-            onPressed: () => _openAdded(item, targetId),
-            icon: const Icon(
-              LucideIcons.arrowRight,
-              size: 14,
-              color: Colors.white,
-            ),
-            label: Text(
-              t.searchModal.preview,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ],
+    if(targetId!=null){
+      return Tooltip(
+        message:t.searchModal.goToTitle,
+        child:OutlinedButton.icon(
+          onPressed:isAdding?null:()=>_openAdded(item,targetId),
+          icon:const Icon(LucideIcons.check),
+          label:Text(t.searchModal.inLibrary),
+        ),
       );
     }
-
-    return ElevatedButton.icon(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: TsundokuTheme.of(context).accentBright,
-      ),
-      onPressed: isAdding ? null : () => _addResult(item),
-      icon: isAdding
-          ? const SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Colors.white,
-              ),
-            )
-          : const Icon(LucideIcons.plus, size: 14, color: Colors.white),
-      label: Text(
-        isAdding
-            ? t.searchModal.actions.addingToLibrary
-            : t.searchModal.actions.addToLibrary,
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: Colors.white,
-        ),
-      ),
+    return FilledButton.icon(
+      onPressed:isAdding?null:()=>_addResult(item),
+      icon:isAdding? _addingIndicator(): const Icon(LucideIcons.plus),
+      label:Text(isAdding?t.searchModal.actions.addingToLibrary:t.searchModal.actions.addToLibrary),
     );
   }
+
+  Widget _addingIndicator()=>const SizedBox.square(
+    dimension:Workspace.iconSmall,
+    child:CircularProgressIndicator(strokeWidth:Workspace.focusWidth),
+  );
 
   Widget _failureNotice(Translations t) {
     final theme = TsundokuTheme.of(context);
@@ -2310,92 +2162,25 @@ class SearchModalState extends ConsumerState<SearchModal>
     List<_SearchRow> rows,
     int selected,
   ) {
-    if (!canSearch) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              height: 48,
-              width: 48,
-              decoration: BoxDecoration(
-                color: const Color(0x0FFFFFFF),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Icon(
-                LucideIcons.search,
-                size: 22,
-                color: Color(0xFF64748B),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              t.searchModal.emptyQueryTitle,
-              style: const TextStyle(
-                fontSize: 14,
-                color: Color(0xFF94A3B8),
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              t.searchModal.emptyQueryHint,
-              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-            ),
-          ],
-        ),
-      );
+    final theme=TsundokuTheme.of(context);
+    final type=Theme.of(context).textTheme;
+    Widget message(String title,String hint,{bool error=false})=>Center(
+      child:SingleChildScrollView(
+        primary:false,
+        padding:EdgeInsets.all(theme.padding),
+        child:Semantics(liveRegion:error,child:Column(mainAxisSize:MainAxisSize.min,spacing:Workspace.tight,children:[
+          Text(title,textAlign:TextAlign.center,style:type.titleSmall?.copyWith(color:error?theme.dangerText:theme.textPrimary)),
+          Text(hint,textAlign:TextAlign.center,style:type.bodySmall?.copyWith(color:theme.textMuted)),
+        ])),
+      ),
+    );
+    if (!canSearch) {return message(t.searchModal.emptyQueryTitle,t.searchModal.emptyQueryHint); }
+    if (_searching && _activeType != 'all' && _results.isEmpty) { return _buildSkeletons(); }
+    if (_searchError != null) { return message(_formatErrorMessage(_searchError,locale),t.searchModal.errorHint,error:true); }
+    if(_results.isEmpty && !_searching){
+      if(_failedCategories.isNotEmpty)return const SizedBox.shrink();
+      return message(t.searchModal.emptyTitle,t.searchModal.emptyHint);
     }
-
-    if (_searching && _activeType != 'all' && _results.isEmpty) {
-      return _buildSkeletons();
-    }
-
-    if (_searchError != null) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              _formatErrorMessage(_searchError, locale),
-              style: const TextStyle(fontSize: 14, color: Color(0xFFFECDD3)),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              t.searchModal.errorHint,
-              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      );
-    }
-
-    if (_results.isEmpty && !_searching) {
-      if (_failedCategories.isNotEmpty) return const SizedBox.shrink();
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              t.searchModal.emptyTitle,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              t.searchModal.emptyHint,
-              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-            ),
-          ],
-        ),
-      );
-    }
-
     return _buildResultsList(
       rows,
       selected,
@@ -2407,6 +2192,7 @@ class SearchModalState extends ConsumerState<SearchModal>
   }
 
   Widget _buildSkeletons({bool shrinkWrap = false}) {
+    final placeholder=TsundokuTheme.of(context).roles.subdued;
     return ListView.separated(
       controller: shrinkWrap ? null : _skeletonsScrollController,
       padding: shrinkWrap ? EdgeInsets.zero : const EdgeInsets.only(right: 14),
@@ -2417,14 +2203,14 @@ class SearchModalState extends ConsumerState<SearchModal>
       separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (_, _) {
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: Workspace.related),
           child: Row(
             children: [
               Container(
                 width: QuickSearchResult.posterSize.width,
                 height: QuickSearchResult.posterSize.height,
                 decoration: BoxDecoration(
-                  color: const Color(0x14FFFFFF),
+                  color: placeholder,
                   borderRadius: BorderRadius.circular(6),
                 ),
               ),
@@ -2437,7 +2223,7 @@ class SearchModalState extends ConsumerState<SearchModal>
                       width: 140,
                       height: 16,
                       decoration: BoxDecoration(
-                        color: const Color(0x14FFFFFF),
+                        color: placeholder,
                         borderRadius: BorderRadius.circular(4),
                       ),
                     ),
@@ -2446,7 +2232,7 @@ class SearchModalState extends ConsumerState<SearchModal>
                       width: double.infinity,
                       height: 12,
                       decoration: BoxDecoration(
-                        color: const Color(0x14FFFFFF),
+                        color: placeholder,
                         borderRadius: BorderRadius.circular(4),
                       ),
                     ),
@@ -2455,7 +2241,7 @@ class SearchModalState extends ConsumerState<SearchModal>
                       width: 200,
                       height: 12,
                       decoration: BoxDecoration(
-                        color: const Color(0x14FFFFFF),
+                        color: placeholder,
                         borderRadius: BorderRadius.circular(4),
                       ),
                     ),
@@ -2488,7 +2274,7 @@ class SearchModalState extends ConsumerState<SearchModal>
       if (grouped && items.isEmpty && _loadingByCategory[category] == true) {
         rows.add(_heading(_labelForCategory(category, t), theme));
         rows.add((
-          height: 273,
+          height: 278,
           activate: null,
           preview: null,
           build: (_) => _buildSkeletons(shrinkWrap: true),
@@ -2556,7 +2342,7 @@ class SearchModalState extends ConsumerState<SearchModal>
           : t.searchModal.inspectorOpen,
     );
     return (
-      height: 106,
+      height: (_narrow ? 176.0 : 106.0)*_scale,
       preview: preview,
       activate: () {
         if (mediaId == null) {
@@ -2594,356 +2380,93 @@ class SearchModalState extends ConsumerState<SearchModal>
 
     final meta = _metaLine(result);
     final count = _countLabel(result, t);
-    return SearchResultSurface(
-      key: ValueKey(preview.id),
-      selected: selected,
-      onTap: () => _openPreview(result),
-      onHover: (hovered) {
-        if (hovered) {
-          _scheduleHoverPrefetch(result);
-        } else {
-          _cancelHoverPrefetch(result);
-        }
-      },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Cover poster
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: Container(
-                width: QuickSearchResult.posterSize.width,
-                height: QuickSearchResult.posterSize.height,
-                color: const Color(0xFF151821),
-                child: preview.cover != null && preview.cover!.isNotEmpty
-                    ? TsundokuImage(
-                        src: preview.cover,
-                        blurred: preview.blurred,
-                        forceRefresh: _coverForceRefresh,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => const Center(
-                          child: Icon(
-                            LucideIcons.image,
-                            size: 24,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                      )
-                    : const Center(
-                        child: Icon(
-                          LucideIcons.image,
-                          size: 24,
-                          color: Color(0xFF64748B),
-                        ),
-                      ),
-              ),
-            ),
-            const SizedBox(width: 16),
-
-            // Details
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Title + Action button
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              result.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                              ),
-                            ),
-                            if (result.originalTitle != null &&
-                                result.originalTitle!.isNotEmpty)
-                              Text(
-                                result.originalTitle!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFF94A3B8),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-
-                      // Add / Added buttons
-                      if (targetId != null) ...[
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              iconSize: 14,
-                              constraints: const BoxConstraints(
-                                minWidth: 32,
-                                minHeight: 32,
-                              ),
-                              padding: EdgeInsets.zero,
-                              style: IconButton.styleFrom(
-                                minimumSize: const Size.square(32),
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                backgroundColor: const Color(0x1A10B981),
-                                shape: const CircleBorder(
-                                  side: BorderSide(color: Color(0x3310B981)),
-                                ),
-                              ),
-                              tooltip: t.searchModal.added,
-                              onPressed: isAdding
-                                  ? null
-                                  : () => _openAdded(result, targetId),
-                              icon: isAdding
-                                  ? const SizedBox(
-                                      width: 12,
-                                      height: 12,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Color(0xFFF43F5E),
-                                      ),
-                                    )
-                                  : const Icon(
-                                      LucideIcons.check,
-                                      color: Color(0xFF34D399),
-                                    ),
-                            ),
-                            const SizedBox(width: 4),
-                            IconButton(
-                              iconSize: 14,
-                              constraints: const BoxConstraints(
-                                minWidth: 32,
-                                minHeight: 32,
-                              ),
-                              padding: EdgeInsets.zero,
-                              style: IconButton.styleFrom(
-                                minimumSize: const Size.square(32),
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                backgroundColor: const Color(0x0AFFFFFF),
-                                shape: const CircleBorder(
-                                  side: BorderSide(color: Color(0x1AFFFFFF)),
-                                ),
-                              ),
-                              tooltip: t.searchModal.goToTitle,
-                              onPressed: () => _openAdded(result, targetId),
-                              icon: const Icon(
-                                LucideIcons.arrowRight,
-                                color: Color(0xFFA78BFA),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ] else ...[
-                        IconButton(
-                          iconSize: 14,
-                          constraints: const BoxConstraints(
-                            minWidth: 32,
-                            minHeight: 32,
-                          ),
-                          padding: EdgeInsets.zero,
-                          style: IconButton.styleFrom(
-                            minimumSize: const Size.square(32),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            backgroundColor: const Color(0x0AFFFFFF),
-                            shape: const CircleBorder(
-                              side: BorderSide(color: Color(0x1AFFFFFF)),
-                            ),
-                          ),
-                          tooltip: t.searchModal.actions.addToLibrary,
-                          onPressed: isAdding ? null : () => _addResult(result),
-                          icon: isAdding
-                              ? const SizedBox(
-                                  width: 12,
-                                  height: 12,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Color(0xFFA78BFA),
-                                  ),
-                                )
-                              : const Icon(
-                                  LucideIcons.plus,
-                                  color: Color(0xFF94A3B8),
-                                ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 3),
-
-                  // Badges line
-                  Flexible(
-                    child: ClipRect(
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          if (result.isDirectUrl == true)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0x2610B981),
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(
-                                  color: const Color(0x6610B981),
-                                ),
-                              ),
-                              child: Text(
-                                t.searchModal.foundViaDirectLink,
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF6EE7B7),
-                                ),
-                              ),
-                            ),
-                          if (result.externalSource != null &&
-                              result.externalSource!.isNotEmpty) ...[
-                            Builder(
-                              builder: (context) {
-                                final colors = sourceBadgeColors(
-                                  result.externalSource,
-                                );
-                                return Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: colors.bg,
-                                    borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(color: colors.border),
-                                  ),
-                                  child: Text(
-                                    result.externalSource!,
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w600,
-                                      color: colors.text,
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ],
-                          if (isNovel)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0x26A855F7),
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(
-                                  color: const Color(0x4DA855F7),
-                                ),
-                              ),
-                              child: Text(
-                                t.detail.formats.novel,
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFFD8B4FE),
-                                ),
-                              ),
-                            ),
-                          if (result.rating != null &&
-                              (result.externalSource == null ||
-                                  !disabledSources.contains(
-                                    result.externalSource!.toLowerCase(),
-                                  )))
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  LucideIcons.star,
-                                  size: 11,
-                                  color: Color(0xFFFBBF24),
-                                ),
-                                const SizedBox(width: 2),
-                                Text(
-                                  result.rating!.toStringAsFixed(1),
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFFFBBF24),
-                                    fontFeatures: [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          if (meta.isNotEmpty)
-                            Text(
-                              meta,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: Color(0xFF94A3B8),
-                                fontFeatures: [FontFeature.tabularFigures()],
-                              ),
-                            ),
-                          if (count != null)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 1,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0x14FFFFFF),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text(
-                                count,
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF94A3B8),
-                                  fontFeatures: [FontFeature.tabularFigures()],
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  // Description clamp
-                  if (_cleanDescription(result.description)
-                      case final desc?) ...[
-                    const SizedBox(height: 3),
-                    Text(
-                      desc,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.3,
-                        color: TsundokuTheme.of(context).textMuted,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
+    final theme=TsundokuTheme.of(context);
+    final type=Theme.of(context).textTheme;
+    final muted=type.bodySmall?.copyWith(color:theme.textMuted);
+    final provider=result.externalSource;
+    final missing=ColoredBox(color:theme.bgElevated,child:Icon(LucideIcons.image,size:Workspace.iconLarge,color:theme.textMuted));
+    final poster=ClipRRect(
+      borderRadius:BorderRadius.circular(Workspace.radius),
+      child:SizedBox.fromSize(
+        size:QuickSearchResult.posterSize,
+        child:preview.cover!=null && preview.cover!.isNotEmpty
+          ? TsundokuImage(src:preview.cover,blurred:preview.blurred,forceRefresh:_coverForceRefresh,fit:BoxFit.cover,errorWidget:missing)
+          : missing,
       ),
     );
+    final actions=Row(mainAxisSize:MainAxisSize.min,spacing:Workspace.related,children:[
+      if(targetId!=null)...[
+        IconButton(
+          tooltip:t.searchModal.added,
+          onPressed:isAdding?null:()=>_openAdded(result,targetId),
+          icon:isAdding?_addingIndicator():Icon(LucideIcons.check,color:theme.success),
+        ),
+        IconButton(tooltip:t.searchModal.goToTitle,onPressed:()=>_openAdded(result,targetId),icon:const Icon(LucideIcons.arrowRight)),
+      ] else IconButton(
+        tooltip:t.searchModal.actions.addToLibrary,
+        onPressed:isAdding?null:()=>_addResult(result),
+        icon:isAdding?_addingIndicator():const Icon(LucideIcons.plus),
+      ),
+    ]);
+    final caption=Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(result.title,maxLines:1,overflow:TextOverflow.ellipsis,style:type.titleSmall),
+      if(result.originalTitle case final original? when original.isNotEmpty && original!=result.title)
+        Text(original,maxLines:1,overflow:TextOverflow.ellipsis,style:muted),
+    ]);
+    // Keep every metadata field reachable, including long direct-link labels.
+    final facts=SingleChildScrollView(
+      scrollDirection:Axis.horizontal,
+      primary:false,
+      child:DefaultTextStyle.merge(style:muted,child:Row(spacing:Workspace.related,children:[
+        if(result.isDirectUrl==true) TsundokuBadge(size:BadgeSize.xs,tone:BadgeTone.success,child:Text(t.searchModal.foundViaDirectLink)),
+        if(provider!=null && provider.isNotEmpty) _sourceLabel(provider,theme),
+        if(isNovel) TsundokuBadge(size:BadgeSize.xs,child:Text(t.detail.formats.novel)),
+        if(result.rating!=null && (provider==null || !disabledSources.contains(provider.toLowerCase())))
+          Row(spacing:Workspace.micro,children:[
+            Icon(LucideIcons.star,size:Workspace.iconSmall,color:theme.warningText),
+            Text(result.rating!.toStringAsFixed(1),style:muted?.copyWith(color:theme.warningText,fontFeatures:const [FontFeature.tabularFigures()])),
+          ]),
+        if(meta.isNotEmpty) Text(meta),
+        if(count!=null)Text(count),
+      ])),
+    );
+    final desc=_cleanDescription(result.description);
+    final description=desc==null?null:Text(desc,maxLines:1,overflow:TextOverflow.ellipsis,style:muted);
+    return SearchResultSurface(
+      key:ValueKey(preview.id),selected:selected,
+      onTap:()=>_openPreview(result),
+      onHover:(hovered){
+        if(hovered){_scheduleHoverPrefetch(result);} else {_cancelHoverPrefetch(result);}
+      },
+      child:Padding(
+        padding:const EdgeInsets.symmetric(horizontal:Workspace.related,vertical:Workspace.tight),
+        child:_narrow
+          ? Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.stretch,spacing:Workspace.tight,children:[
+              Row(spacing:Workspace.related,children:[
+                poster,
+                Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[caption,actions])),
+              ]),
+              facts,
+              ?description,
+            ])
+          : Row(spacing:Workspace.field,children:[
+              poster,
+              Expanded(child:Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.start,spacing:Workspace.tight,children:[
+                caption,
+                facts,
+                ?description,
+              ])),
+              actions,
+            ]),
+      ),
+    );
+  }
+
+  Widget _sourceLabel(String provider,TsundokuTheme theme){
+    final source=theme.sourceTheme(provider);
+    return ColoredBox(color:source.surface,child:Padding(
+      padding:const EdgeInsets.symmetric(horizontal:Workspace.tight,vertical:Workspace.micro),
+      child:Text(provider,style:Theme.of(context).textTheme.labelSmall?.copyWith(color:source.text)),
+    ));
   }
 }

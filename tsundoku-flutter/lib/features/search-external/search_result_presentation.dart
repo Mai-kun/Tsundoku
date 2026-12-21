@@ -26,15 +26,10 @@ class SearchResultSurface extends StatelessWidget {
       selected: selected,
       button: true,
       child: Material(
-        color: Colors.transparent,
+        color: selected ? theme.roles.selected : Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: BorderSide(
-            color: selected
-                ? theme.accent.withValues(alpha: 0.55)
-                : Colors.transparent,
-            width: 1.5,
-          ),
+          borderRadius: BorderRadius.circular(Workspace.radius),
+          side: selected ? BorderSide(color: theme.roles.ring,width:Workspace.focusWidth) : BorderSide.none,
         ),
         clipBehavior: Clip.antiAlias,
         child: ExcludeFocus(
@@ -44,7 +39,7 @@ class SearchResultSurface extends StatelessWidget {
             onHover: onHover,
             hoverColor: selected
                 ? Colors.transparent
-                : theme.accent.withValues(alpha: 0.06),
+                : theme.roles.subtle,
             child: child,
           ),
         ),
@@ -79,7 +74,7 @@ class SearchResultInspector extends StatelessWidget {
     final data = result;
     return ClipRect(
       child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 180),
+        duration: TsundokuTheme.of(context).motion(Workspace.settle),
         layoutBuilder: (current, previous) => Stack(
           alignment: Alignment.topCenter,
           children: [
@@ -123,7 +118,7 @@ class _InspectorContent extends StatelessWidget {
               child: SizedBox.fromSize(
                 size: SearchResultInspector.coverSize,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(Workspace.radius),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -156,7 +151,7 @@ class _InspectorContent extends StatelessWidget {
             ),
             Text(
               data.title,
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+              style: Theme.of(context).textTheme.titleMedium,
             ),
             if (data.alternateTitle case final alternate?
                 when alternate.isNotEmpty && alternate != data.title)
@@ -164,7 +159,7 @@ class _InspectorContent extends StatelessWidget {
             Text(data.summary, style: muted),
             if (data.source != null || data.rating != null)
               Wrap(
-                spacing: 6,
+                spacing: Workspace.related,
                 runSpacing: 4,
                 children: [
                   if (data.source case final source?)

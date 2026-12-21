@@ -16,6 +16,7 @@ import 'package:tsundoku_flutter/shared/search/search_command_field.dart';
 import 'package:tsundoku_flutter/shared/search/omni_library.dart';
 import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
@@ -161,6 +162,7 @@ class _FakeSearchAdapter implements HttpClientAdapter {
 }
 
 Widget _buildSubject({
+  double textScale=1,
   bool isOpen = true,
   bool initialExternal = true,
   bool autoExternal = true,
@@ -201,7 +203,8 @@ Widget _buildSubject({
       if (aliases != null) searchAliasesProvider.overrideWithValue(aliases),
     ],
     child: MaterialApp(
-      theme: buildTsundokuTheme(),
+      theme:buildTsundokuTheme(),
+      builder:(context,child)=>MediaQuery(data:MediaQuery.of(context).copyWith(textScaler:TextScaler.linear(textScale)),child:child!),
       home: Scaffold(
         body: SearchModal(
           isOpen: isOpen,
@@ -414,6 +417,25 @@ void main() {
     expect(opened, '0e926cb5-7df0-44aa-a885-a6eae9c8b32e');
     expect(adapter.requests, isEmpty);
   });
+
+  testWidgets('narrow scaled results keep the provider and touch action reachable',(tester)async{
+    tester.view.physicalSize=const Size(320,800);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.reset);
+    final adapter=_FakeSearchAdapter(searchResults:[
+      {'externalId':'sample','externalSource':'rawg','type':'game','title':'Example game','originalTitle':'Sample','rating':8.5},
+    ]);
+    await tester.pumpWidget(_buildSubject(adapter:adapter,textScale:2,initialQuery:'Example',initialType:'game'));
+    await tester.pumpAndSettle();
+    final list=find.byKey(const ValueKey('search-cat-game'));
+    expect(find.descendant(of:list,matching:find.text('rawg')),findsOneWidget);
+    final button=find.ancestor(of:find.byIcon(LucideIcons.plus),matching:find.byType(IconButton));
+    expect(tester.getSize(button).shortestSide,greaterThanOrEqualTo(Workspace.touch));
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    expect(button.hitTestable(),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  },variant:TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('renders header, inputs and empty query placeholder', (
     tester,
@@ -930,9 +952,10 @@ void main() {
         find.descendant(of: entry, matching: find.byType(Material)).first,
       );
       final border = material.shape! as RoundedRectangleBorder;
-      expect(material.color, Colors.transparent);
-      expect(border.side.width, 1.5);
-      expect(border.side.color.a, closeTo(0.55, 0.01));
+      final theme=TsundokuTheme.of(tester.element(entry));
+      expect(material.color,theme.roles.selected);
+      expect(border.side.width,Workspace.focusWidth);
+      expect(border.side.color,theme.roles.ring);
       await mouse.moveTo(tester.getCenter(group));
       await tester.pumpAndSettle();
       expect(inPreview(find.text('Shortlist Collection')), findsOneWidget);

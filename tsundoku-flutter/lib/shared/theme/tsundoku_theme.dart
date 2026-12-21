@@ -1,7 +1,8 @@
 /// Theme builders, fixed palette values, radii, and shared animation timings.
 library;
 
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
 import 'tsundoku_tokens.dart';
@@ -10,67 +11,13 @@ import 'visual_roles.dart';
 
 /// Fixed palette values. Theme-dependent colors come from [TsundokuTheme].
 abstract final class TsundokuPalette {
-  // daisyUI theme `tsundoku`.
-  static const Color base300 = Color(0xFF14171F);
-  static const Color primaryContent = Color(0xFFFFFFFF);
-  static const Color secondaryContent = Color(0xFF101114);
-  static const Color neutral = Color(0xFF242D42);
-  static const Color info = Color(0xFF7DD3FC);
-  static const Color daisySuccess = Color(0xFF2EA879);
-  static const Color daisyWarning = Color(0xFFC2821B);
-  static const Color daisyError = Color(0xFFE05265);
-
-  // Selector, field, and panel corner radii.
+  // Invariant geometry and remaining content-specific colors.
   static const double radiusSelector = 6.0;
-  static const double radiusField = 8.0;
-  static const double radiusBox = 12.0;
-
-  // Fixed application palette colors.
-  static const Color subtleSurface = Color.fromRGBO(255, 255, 255, 0.06);
-  static const Color cardHover = Color(0xFF1A1E28);
-  static const Color panel = Color(0xFF1A1E28);
-  static const Color panelRaised = Color(0xFF1A1E28);
-  static const Color overlayStrong = Color(0xFF1E222D);
-  static const Color accentLine = Color(0xFF7786EE);
-  static const Color accentDeep = Color(0xFF6B58EB);
-  static const Color inkFaint = Color(0xFF93C5FD);
-  static const Color infoSoft = Color(0xFF7DD3FC);
-  static const Color infoLine = Color(0xFF66C0F4);
-  static const Color successSoft = Color(0xFF86EFAC);
+  static const double radiusField = Workspace.radius;
+  static const double radiusBox = Workspace.panelRadius;
   static const Color successLine = Color(0xFF34D399);
-  static const Color successDeep = Color(0xFF13231B);
-  static const Color successSurface = Color(0xFF0F241D);
-  static const Color warningLine = Color(0xFFD97706);
-  static const Color warningSurface = Color(0xFF281E0E);
-  static const Color dangerSurface = Color(0xFF2B1016);
-  static const Color scoreBg = Color(0xFF4A63C9);
   static const Color posterSurface = Color(0xFF131520);
-  static const Color track = Color(0xFF2A3040);
-  static const Color trackDeep = Color(0xFF12151C);
-  static const Color trackMid = Color(0xFF14171F);
-  static const Color trackSoft = Color(0xFF1A1E28);
-  static const Color trackFaint = Color(0xFF161A22);
-  static const Color trackAlt = Color(0xFF181B24);
-  static const Color brandBlue = Color(0xFF2563EB);
-  static const Color brandGreen = Color(0xFF228B57);
-  static const Color brandSky = Color(0xFF38BDF8);
-  static const Color slateDeep = Color(0xFF032541);
-
-  // Muted solid-button colors maintain contrast against dark surfaces.
-  static const Color indigo600 = Color(0xFF4338CA);
-  static const Color indigo500 = Color(0xFF4F46E5);
-  static const Color rose600 = Color(0xFF9F2437);
-  static const Color rose500 = Color(0xFFB92B42);
-  static const Color emerald600 = Color(0xFF1B7348);
-  static const Color emerald500 = Color(0xFF228B57);
-  static const Color amber500 = Color(0xFFB87C14);
-  static const Color amber600 = Color(0xFF9A650D);
-
-  // Shared scrollbar styling.
-  static const Color scrollbarThumb = Color(0xFF2B3348);
-  static const Color scrollbarThumbHover = Color(0xFF39435C);
-  static const Color thinScrollbarThumb = Color(0xFF39435C);
-  static const Color thinScrollbarThumbHover = Color(0xFF4A5573);
+  static const Color subtleSurface = Color.fromRGBO(255, 255, 255, .06);
   static const double scrollbarWidth = 4;
   static const double scrollbarContentInset = 24;
 
@@ -81,9 +28,9 @@ abstract final class TsundokuPalette {
   static const Cubic curveEnter = Cubic(0.16, 1, 0.3, 1);
 
   /// `.view-fade` — 150ms; dialog — 150ms; popover — 140ms.
-  static const Duration durationViewFade = Duration(milliseconds: 150);
-  static const Duration durationModal = Duration(milliseconds: 150);
-  static const Duration durationPopover = Duration(milliseconds: 140);
+  static const Duration durationViewFade = Workspace.settle;
+  static const Duration durationModal = Workspace.settle;
+  static const Duration durationPopover = Workspace.quick;
 }
 
 /// Resolve once per appearance change. No Material seed or generated tones.
@@ -91,13 +38,17 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
   final theme = tokens ?? TsundokuTheme.obsidian;
   final r = theme.roles;
   final touch = switch (defaultTargetPlatform) {
-    TargetPlatform.android || TargetPlatform.iOS || TargetPlatform.fuchsia => true,
+    TargetPlatform.android ||
+    TargetPlatform.iOS ||
+    TargetPlatform.fuchsia => true,
     _ => false,
   };
   final density = theme.preferences.density;
-  final height = touch ? 48.0 : theme.controlHeight;
+  final height = touch ? Workspace.touch : theme.controlHeight;
   final compact = !touch && density == InterfaceDensity.compact;
-  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(TsundokuPalette.radiusField));
+  final shape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(TsundokuPalette.radiusField),
+  );
   final panel = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(TsundokuPalette.radiusBox),
     side: BorderSide(color: r.line),
@@ -113,7 +64,9 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
     minimumSize: WidgetStatePropertyAll(Size(height, height)),
     shape: WidgetStatePropertyAll(shape),
     elevation: const WidgetStatePropertyAll(0),
-    animationDuration: theme.reducedMotion ? Duration.zero : TsundokuPalette.durationPopover,
+    animationDuration: theme.reducedMotion
+        ? Duration.zero
+        : TsundokuPalette.durationPopover,
     splashFactory: NoSplash.splashFactory,
     overlayColor: const WidgetStatePropertyAll(Colors.transparent),
     foregroundColor: WidgetStateProperty.resolveWith(
@@ -121,10 +74,13 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
     ),
     backgroundColor: WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.disabled)) return r.subdued;
-      if (states.contains(WidgetState.pressed) || states.contains(WidgetState.selected)) {
+      if (states.contains(WidgetState.pressed) ||
+          states.contains(WidgetState.selected)) {
         return r.selected;
       }
-      return states.contains(WidgetState.hovered) ? r.subtle : Colors.transparent;
+      return states.contains(WidgetState.hovered)
+          ? r.subtle
+          : Colors.transparent;
     }),
     side: WidgetStateProperty.resolveWith(
       (states) => states.contains(WidgetState.focused)
@@ -134,7 +90,8 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
   );
   final filled = buttons.copyWith(
     foregroundColor: WidgetStateProperty.resolveWith(
-      (states) => states.contains(WidgetState.disabled) ? r.disabled : r.onAccent,
+      (states) =>
+          states.contains(WidgetState.disabled) ? r.disabled : r.onAccent,
     ),
     backgroundColor: WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.disabled)) return r.subdued;
@@ -153,14 +110,20 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
   );
   final outlined = buttons.copyWith(
     side: WidgetStateProperty.resolveWith((states) {
-      if (states.contains(WidgetState.focused)) return BorderSide(width: 2, color: r.ring);
-      return BorderSide(color: states.contains(WidgetState.disabled) ? r.line : r.input);
+      if (states.contains(WidgetState.focused)) {
+        return BorderSide(width: 2, color: r.ring);
+      }
+      return BorderSide(
+        color: states.contains(WidgetState.disabled) ? r.line : r.input,
+      );
     }),
   );
 
   final stateLayer = WidgetStateProperty.resolveWith<Color>((states) {
     if (states.contains(WidgetState.disabled)) return Colors.transparent;
-    if (states.contains(WidgetState.focused)) return r.ring.withValues(alpha: .22);
+    if (states.contains(WidgetState.focused)) {
+      return r.ring.withValues(alpha: .22);
+    }
     if (states.contains(WidgetState.pressed)) return r.selected;
     return states.contains(WidgetState.hovered) ? r.subtle : Colors.transparent;
   });
@@ -176,7 +139,8 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
   final dateFill = WidgetStateProperty.resolveWith<Color>((states) {
     if (states.contains(WidgetState.disabled)) return r.subdued;
     if (states.contains(WidgetState.selected)) return r.accent;
-    if (states.contains(WidgetState.focused) || states.contains(WidgetState.pressed)) {
+    if (states.contains(WidgetState.focused) ||
+        states.contains(WidgetState.pressed)) {
       return r.selected;
     }
     return states.contains(WidgetState.hovered) ? r.subtle : Colors.transparent;
@@ -188,11 +152,18 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
     brightness: theme.brightness,
     extensions: <ThemeExtension<dynamic>>[theme],
     fontFamily: 'Inter',
-    fontFamilyFallback: const ['Segoe UI', 'Roboto', 'Yu Gothic', 'Segoe UI Emoji'],
+    fontFamilyFallback: const [
+      'Segoe UI',
+      'Roboto',
+      'Yu Gothic',
+      'Segoe UI Emoji',
+    ],
     textTheme: _type(r.text, density),
     primaryTextTheme: _type(r.onAccent, density),
     visualDensity: VisualDensity.standard,
-    materialTapTargetSize: touch ? MaterialTapTargetSize.padded : MaterialTapTargetSize.shrinkWrap,
+    materialTapTargetSize: touch
+        ? MaterialTapTargetSize.padded
+        : MaterialTapTargetSize.shrinkWrap,
     colorScheme: _scheme(r, theme.brightness),
     primaryColor: r.accent,
     primaryColorLight: r.selected,
@@ -230,8 +201,12 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
         return states.contains(WidgetState.error) ? _ink(r.error) : r.onAccent;
       }),
       side: WidgetStateBorderSide.resolveWith((states) {
-        if (states.contains(WidgetState.focused)) return BorderSide(color: r.ring, width: 2);
-        if (states.contains(WidgetState.hovered)) return BorderSide(color: r.edge, width: 2);
+        if (states.contains(WidgetState.focused)) {
+          return BorderSide(color: r.ring, width: 2);
+        }
+        if (states.contains(WidgetState.hovered)) {
+          return BorderSide(color: r.edge, width: 2);
+        }
         return BorderSide(color: toggle.resolve(states), width: 2);
       }),
     ),
@@ -312,12 +287,17 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
     ),
     scrollbarTheme: ScrollbarThemeData(
       thickness: const WidgetStatePropertyAll(TsundokuPalette.scrollbarWidth),
-      thumbColor: WidgetStateProperty.resolveWith((states) =>
-          states.contains(WidgetState.hovered) || states.contains(WidgetState.dragged)
-              ? r.edge
-              : r.input),
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.hovered) ||
+                states.contains(WidgetState.dragged)
+            ? r.edge
+            : r.input,
+      ),
       trackVisibility: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.hovered) || states.contains(WidgetState.dragged),
+        (states) =>
+            states.contains(WidgetState.hovered) ||
+            states.contains(WidgetState.dragged),
       ),
       trackColor: WidgetStatePropertyAll(r.card),
       trackBorderColor: WidgetStatePropertyAll(r.card),
@@ -342,10 +322,11 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
 }
 
 InputDecorationThemeData _inputs(VisualRoles r, bool compact) {
-  OutlineInputBorder outline(Color color, [double width = 1]) => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(TsundokuPalette.radiusField),
-    borderSide: BorderSide(color: color, width: width),
-  );
+  OutlineInputBorder outline(Color color, [double width = 1]) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(TsundokuPalette.radiusField),
+        borderSide: BorderSide(color: color, width: width),
+      );
   return InputDecorationThemeData(
     filled: true,
     fillColor: r.card,
@@ -365,7 +346,8 @@ InputDecorationThemeData _inputs(VisualRoles r, bool compact) {
   );
 }
 
-Color _ink(Color fill) => fill.computeLuminance() > .179 ? Colors.black : Colors.white;
+Color _ink(Color fill) =>
+    fill.computeLuminance() > .179 ? Colors.black : Colors.white;
 
 ColorScheme _scheme(VisualRoles r, Brightness brightness) => ColorScheme(
   brightness: brightness,

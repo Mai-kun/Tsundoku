@@ -113,9 +113,18 @@ void main() {
       expect(fill.side!.resolve(focused)!.width, 2);
       expect(fill.side!.resolve(focused)!.color, r.onAccent);
       expect(data.textButtonTheme.style!.side!.resolve(focused)!.color, r.ring);
-      expect(data.datePickerTheme.dayBackgroundColor!.resolve(hovered), r.subtle);
-      expect(data.datePickerTheme.yearBackgroundColor!.resolve(pressed), r.selected);
-      expect(data.datePickerTheme.dayForegroundColor!.resolve(selected), r.onAccent);
+      expect(
+        data.datePickerTheme.dayBackgroundColor!.resolve(hovered),
+        r.subtle,
+      );
+      expect(
+        data.datePickerTheme.yearBackgroundColor!.resolve(pressed),
+        r.selected,
+      );
+      expect(
+        data.datePickerTheme.dayForegroundColor!.resolve(selected),
+        r.onAccent,
+      );
       expect(data.checkboxTheme.fillColor!.resolve(selected), r.accent);
       expect(data.checkboxTheme.checkColor!.resolve(selected), r.onAccent);
       expect(data.switchTheme.thumbColor!.resolve(selected), r.onAccent);
@@ -124,7 +133,10 @@ void main() {
       expect(data.textSelectionTheme.cursorColor, r.edge);
       expect(data.inputDecorationTheme.focusedBorder!.borderSide.color, r.ring);
       final side = data.checkboxTheme.side as WidgetStateBorderSide;
-      expect(WidgetStateProperty.resolveAs<BorderSide?>(side, focused)?.color, r.ring);
+      expect(
+        WidgetStateProperty.resolveAs<BorderSide?>(side, focused)?.color,
+        r.ring,
+      );
     });
 
     test('reduced motion and density are independent from colors', () {
@@ -136,53 +148,76 @@ void main() {
         Brightness.dark,
       );
       final comfortable = buildTsundokuTheme(tokens: tokens);
-      expect(comfortable.filledButtonTheme.style!.animationDuration, Duration.zero);
+      expect(
+        comfortable.filledButtonTheme.style!.animationDuration,
+        Duration.zero,
+      );
       expect(comfortable.colorScheme, data.colorScheme);
       expect(comfortable.textTheme.bodyMedium!.fontSize, 16);
       expect(data.textTheme.bodyMedium!.fontSize, 14);
     });
 
-    testWidgets('Material controls resolve actual surfaces and foregrounds across brightness changes', (tester) async {
-      for (final brightness in Brightness.values) {
-        final tokens = TsundokuTheme.resolve(
-          const VisualPreferences(palette: PaletteFamily.lightGreen),
-          brightness,
-        );
-        final r = tokens.roles;
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: buildTsundokuTheme(tokens: tokens),
-            themeMode: ThemeMode.light,
-            themeAnimationDuration: Duration.zero,
-            home: Scaffold(
-              body: Column(
-                children: [
-                  FilledButton(onPressed: () {}, child: const Text('Save')),
-                  const FilledButton(onPressed: null, child: Text('Unavailable')),
-                  const TextField(),
-                ],
+    testWidgets(
+      'Material controls resolve actual surfaces and foregrounds across brightness changes',
+      (tester) async {
+        for (final brightness in Brightness.values) {
+          final tokens = TsundokuTheme.resolve(
+            const VisualPreferences(palette: PaletteFamily.lightGreen),
+            brightness,
+          );
+          final r = tokens.roles;
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: buildTsundokuTheme(tokens: tokens),
+              themeMode: ThemeMode.light,
+              themeAnimationDuration: Duration.zero,
+              home: Scaffold(
+                body: Column(
+                  children: [
+                    FilledButton(onPressed: () {}, child: const Text('Save')),
+                    const FilledButton(
+                      onPressed: null,
+                      child: Text('Unavailable'),
+                    ),
+                    const TextField(),
+                  ],
+                ),
               ),
             ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        for (final enabled in [true, false]) {
-          final label = find.text(enabled ? 'Save' : 'Unavailable');
-          final material = tester.widget<Material>(
-            find.ancestor(of: label, matching: find.byType(Material)).first,
           );
-          final ink = DefaultTextStyle.of(tester.element(label)).style.color!;
-          final fill = Color.alphaBlend(material.color!, r.bg);
-          expect(material.color, enabled ? r.accent : r.subdued);
-          expect(ink, enabled ? r.onAccent : r.disabled);
-          expect(_contrast(Color.alphaBlend(ink, fill), fill), greaterThanOrEqualTo(enabled ? 4.5 : 3.0));
-          expect(tester.getSize(find.ancestor(of: label, matching: find.byType(FilledButton))).height, greaterThanOrEqualTo(48));
+          await tester.pumpAndSettle();
+          for (final enabled in [true, false]) {
+            final label = find.text(enabled ? 'Save' : 'Unavailable');
+            final material = tester.widget<Material>(
+              find.ancestor(of: label, matching: find.byType(Material)).first,
+            );
+            final ink = DefaultTextStyle.of(tester.element(label)).style.color!;
+            final fill = Color.alphaBlend(material.color!, r.bg);
+            expect(material.color, enabled ? r.accent : r.subdued);
+            expect(ink, enabled ? r.onAccent : r.disabled);
+            expect(
+              _contrast(Color.alphaBlend(ink, fill), fill),
+              greaterThanOrEqualTo(enabled ? 4.5 : 3.0),
+            );
+            expect(
+              tester
+                  .getSize(
+                    find.ancestor(
+                      of: label,
+                      matching: find.byType(FilledButton),
+                    ),
+                  )
+                  .height,
+              greaterThanOrEqualTo(48),
+            );
+          }
+          final field = tester.widget<EditableText>(find.byType(EditableText));
+          expect(field.cursorColor, r.edge);
+          expect(field.style.color, r.text);
         }
-        final field = tester.widget<EditableText>(find.byType(EditableText));
-        expect(field.cursorColor, r.edge);
-        expect(field.style.color, r.text);
-      }
-    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
 
     test('checkbox border survives an animated app theme change', () {
       final transition = ThemeData.lerp(data, buildTsundokuTheme(), 0.5);

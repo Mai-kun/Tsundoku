@@ -5,6 +5,9 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'visual_preferences.dart';
+import 'visual_roles.dart';
+
 /// Accent, border, surface, and text colors for an import provider or source.
 @immutable
 class ImportSourceTheme {
@@ -94,387 +97,441 @@ class BadgeSourceTheme {
   int get hashCode => Object.hash(color, surface, border, borderSubtle, text);
 }
 
-/// Semantic tokens for the Obsidian theme.
+/// One resolved theme for both legacy controls and role-based components.
 @immutable
 class TsundokuTheme extends ThemeExtension<TsundokuTheme> {
-  // --- Surfaces (Steam Deck Dark base) ---
-  final Color bgCanvas;
-  final Color bgSurface;
-  final Color bgCard;
-  final Color bgElevated;
+  final VisualRoles roles;
+  final VisualPreferences preferences;
+  final Brightness brightness;
+  final Color? systemAccent;
+  final Color? artwork;
 
-  /// Popovers, dialogs and other chrome that must stay fully opaque over posters.
-  final Color bgOverlay;
-  final Color bgHover;
-  final Color bgActive;
+  TsundokuTheme._(
+    this.preferences,
+    this.brightness,
+    this.roles,
+    this.systemAccent,
+    this.artwork,
+  );
 
-  // --- Borders ---
-  final Color borderSubtle;
-  final Color borderStrong;
+  factory TsundokuTheme.resolve(
+    VisualPreferences prefs,
+    Brightness brightness, {
+    Color? systemAccent,
+    Color? artwork,
+  }) => TsundokuTheme._(
+    prefs,
+    brightness,
+    VisualRoles.resolve(
+      prefs,
+      brightness,
+      systemAccent: systemAccent,
+      artwork: artwork,
+    ),
+    systemAccent,
+    artwork,
+  );
 
-  /// The stronger edge tint uses two layers of the hover surface color.
-  Color get borderHover => Color.alphaBlend(bgHover, bgHover);
-
-  // --- Text ---
-  final Color textPrimary;
-  final Color textSecondary;
-  final Color textMuted;
-
-  // --- Accent ---
-  final Color accent;
-  final Color accentHover;
-  final Color accentSoft;
-  final Color accentBright;
-
-  /// Hover step for accent-bright CTAs: one notch lighter, still matte.
-  final Color accentBrightHover;
-
-  // --- Status ---
-  final Color danger;
-  final Color dangerHover;
-  final Color dangerSoft;
-  final Color dangerText;
-  final Color success;
-  final Color warning;
-  final Color warningText;
-
-  // --- Chart series palette (muted hues, 8+ series distinguishable) ---
-  final Color chartIndigo;
-  final Color chartCyan;
-  final Color chartBlue;
-  final Color chartViolet;
-  final Color chartPurple;
-  final Color chartAmber;
-  final Color chartOrange;
-  final Color chartYellow;
-  final Color chartLime;
-  final Color chartGreen;
-  final Color chartEmerald;
-  final Color chartRose;
-  final Color chartPink;
-
-  // --- Source Themes (import providers + settings sources) ---
-  final ImportSourceTheme importMangalib;
-  final ImportSourceTheme importSociallib;
-  final ImportSourceTheme importTmdb;
-  final ImportSourceTheme importRawg;
-  final ImportSourceTheme importSimkl;
-  final ImportSourceTheme importKinopoisk;
-  final ImportSourceTheme importImdb;
-  final ImportSourceTheme importKitsu;
-  final ImportSourceTheme importMangadex;
-  final ImportSourceTheme importMangaupdates;
-  final ImportSourceTheme importOpenlibrary;
-  final ImportSourceTheme importLetterboxd;
-  final ImportSourceTheme importGoodreads;
-  final ImportSourceTheme importSteam;
-  final ImportSourceTheme importAnilist;
-  final ImportSourceTheme importShikimori;
-  final ImportSourceTheme importCustom;
-  final ImportSourceTheme importAnixart;
-
-  // --- External Search & Source Badges ---
-  final BadgeSourceTheme badgeAnilist;
-  final BadgeSourceTheme badgeSociallib;
-  final BadgeSourceTheme badgeShikimori;
-  final Color badgeMalText;
-  final BadgeSourceTheme badgeMangadex;
-  final BadgeSourceTheme badgeMangaupdates;
-  final BadgeSourceTheme badgeTmdb;
-  final BadgeSourceTheme badgeKitsu;
-  final BadgeSourceTheme badgeIgdb;
-
-  const TsundokuTheme({
-    required this.bgCanvas,
-    required this.bgSurface,
-    required this.bgCard,
-    required this.bgElevated,
-    required this.bgOverlay,
-    required this.bgHover,
-    required this.bgActive,
-    required this.borderSubtle,
-    required this.borderStrong,
-    required this.textPrimary,
-    required this.textSecondary,
-    required this.textMuted,
-    required this.accent,
-    required this.accentHover,
-    required this.accentSoft,
-    required this.accentBright,
-    required this.accentBrightHover,
-    required this.danger,
-    required this.dangerHover,
-    required this.dangerSoft,
-    required this.dangerText,
-    required this.success,
-    required this.warning,
-    required this.warningText,
-    required this.chartIndigo,
-    required this.chartCyan,
-    required this.chartBlue,
-    required this.chartViolet,
-    required this.chartPurple,
-    required this.chartAmber,
-    required this.chartOrange,
-    required this.chartYellow,
-    required this.chartLime,
-    required this.chartGreen,
-    required this.chartEmerald,
-    required this.chartRose,
-    required this.chartPink,
-    required this.importMangalib,
-    required this.importSociallib,
-    required this.importTmdb,
-    required this.importRawg,
-    required this.importSimkl,
-    required this.importKinopoisk,
-    required this.importImdb,
-    required this.importKitsu,
-    required this.importMangadex,
-    required this.importMangaupdates,
-    required this.importOpenlibrary,
-    required this.importLetterboxd,
-    required this.importGoodreads,
-    required this.importSteam,
-    required this.importAnilist,
-    required this.importShikimori,
-    required this.importCustom,
-    required this.importAnixart,
-    required this.badgeAnilist,
-    required this.badgeSociallib,
-    required this.badgeShikimori,
-    required this.badgeMalText,
-    required this.badgeMangadex,
-    required this.badgeMangaupdates,
-    required this.badgeTmdb,
-    required this.badgeKitsu,
-    required this.badgeIgdb,
+  // The legacy key also names existing golden fixtures.
+  static final obsidian = TsundokuTheme.resolve(
+    const VisualPreferences(),
+    Brightness.dark,
+  );
+  static final _light = TsundokuTheme.resolve(
+    const VisualPreferences(),
+    Brightness.light,
+  );
+  static final themes = Map<String, TsundokuTheme>.unmodifiable({
+    'obsidian': obsidian,
   });
 
-  /// Default Obsidian values.
-  static const TsundokuTheme obsidian = TsundokuTheme(
-    // --- Surfaces ---
-    bgCanvas: Color(0xFF0D0F14),
-    bgSurface: Color(0xFF12151C),
-    bgCard: Color(0xFF151A26),
-    bgElevated: Color(0xFF171B24),
-    bgOverlay: Color(0xFF181B24),
-    bgHover: Color(0x40516E96),
-    bgActive: Color.fromRGBO(255, 255, 255, 0.1),
-    // --- Borders ---
-    borderSubtle: Color.fromRGBO(255, 255, 255, 0.06),
-    borderStrong: Color.fromRGBO(255, 255, 255, 0.14),
-    // --- Text ---
-    textPrimary: Color(0xFFF3F4F6),
-    textSecondary: Color(0xFFD1D5DB),
-    textMuted: Color(0xFF9CA3AF),
-    // --- Accent ---
-    accent: Color(0xFF473BB8),
-    accentHover: Color(0xFF3D32A0),
-    accentSoft: Color(0xFFA5B4FC),
-    accentBright: Color(0xFF5446CF),
-    accentBrightHover: Color(0xFF5F52B8),
-    // --- Status ---
-    danger: Color(0xFFB92B42),
-    dangerHover: Color(0xFFC63349),
-    dangerSoft: Color.fromRGBO(185, 43, 66, 0.12),
-    dangerText: Color(0xFFFDA4AF),
-    success: Color(0xFF228B57),
-    warning: Color(0xFFB87C14),
-    warningText: Color(0xFFFCD34D),
-    // --- Chart series palette ---
-    chartIndigo: Color(0xFF6366F1),
-    chartCyan: Color(0xFF3D8FA3),
-    chartBlue: Color(0xFF4A72B8),
-    chartViolet: Color(0xFF7A63C4),
-    chartPurple: Color(0xFF8F63C4),
-    chartAmber: Color(0xFFC08A3E),
-    chartOrange: Color(0xFFC98A5A),
-    chartYellow: Color(0xFFB39A3C),
-    chartLime: Color(0xFF8FAE4A),
-    chartGreen: Color(0xFF7FA63F),
-    chartEmerald: Color(0xFF3F8F6B),
-    chartRose: Color(0xFFC94F68),
-    chartPink: Color(0xFFB85A86),
-    // --- Source Themes ---
-    importMangalib: ImportSourceTheme(
+  static TsundokuTheme of(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.extension<TsundokuTheme>() ??
+        (theme.brightness == Brightness.dark ? obsidian : _light);
+  }
+
+  TsundokuTheme withArtwork(Color color) => preferences.artwork
+      ? TsundokuTheme.resolve(
+          preferences,
+          brightness,
+          systemAccent: systemAccent,
+          artwork: color,
+        )
+      : this;
+
+  @override
+  TsundokuTheme copyWith({
+    VisualPreferences? preferences,
+    Brightness? brightness,
+    VisualRoles? roles,
+    Color? systemAccent,
+    Color? artwork,
+    bool clearSystemAccent = false,
+    bool clearArtwork = false,
+  }) {
+    final prefs = preferences ?? this.preferences;
+    final mode = brightness ?? this.brightness;
+    final system = clearSystemAccent ? null : systemAccent ?? this.systemAccent;
+    final art = clearArtwork ? null : artwork ?? this.artwork;
+    if (roles != null) return TsundokuTheme._(prefs, mode, roles, system, art);
+    if (prefs == this.preferences &&
+        mode == this.brightness &&
+        system == this.systemAccent &&
+        art == this.artwork) {
+      return this;
+    }
+    return TsundokuTheme.resolve(
+      prefs,
+      mode,
+      systemAccent: system,
+      artwork: art,
+    );
+  }
+
+  @override
+  TsundokuTheme lerp(covariant TsundokuTheme? other, double t) {
+    if (other == null || t <= 0) return this;
+    if (t >= 1) return other;
+    final side = t < .5 ? this : other;
+    if (brightness != other.brightness ||
+        reducedMotion ||
+        other.reducedMotion) {
+      return side;
+    }
+    return side.copyWith(roles: roles.lerp(other.roles, t));
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is TsundokuTheme &&
+      preferences == other.preferences &&
+      brightness == other.brightness &&
+      roles == other.roles &&
+      systemAccent == other.systemAccent &&
+      artwork == other.artwork;
+  @override
+  int get hashCode =>
+      Object.hash(preferences, brightness, roles, systemAccent, artwork);
+
+  bool get reducedMotion => preferences.motion == MotionPreference.reduced;
+  Duration motion(Duration normal) => reducedMotion ? Duration.zero : normal;
+  double get controlHeight => switch (preferences.density) {
+    InterfaceDensity.compact => 32,
+    InterfaceDensity.standard => 40,
+    InterfaceDensity.comfortable => 48,
+  };
+  double get gap => switch (preferences.density) {
+    InterfaceDensity.compact => 8,
+    InterfaceDensity.standard => 12,
+    InterfaceDensity.comfortable => 16,
+  };
+
+  double get padding => switch (preferences.density) {
+    InterfaceDensity.compact => Workspace.field,
+    InterfaceDensity.standard => Workspace.inset,
+    InterfaceDensity.comfortable => Workspace.group,
+  };
+  double get rowHeight => controlHeight + Workspace.tight;
+  double target(BuildContext context) => switch (Theme.of(context).platform) {
+    TargetPlatform.iOS ||
+    TargetPlatform.android ||
+    TargetPlatform.fuchsia => Workspace.touch,
+    _ => controlHeight,
+  };
+  Color get bgCanvas => roles.bg;
+  Color get bgSurface => roles.card;
+  Color get bgCard => roles.card;
+  Color get bgElevated => roles.pan;
+  Color get bgOverlay => roles.pan;
+  Color get bgHover => roles.subdued;
+  Color get bgActive => roles.selected;
+  Color get borderSubtle => roles.line;
+  Color get borderStrong => roles.input;
+  Color get textPrimary => roles.text;
+  Color get textSecondary => roles.muted;
+  Color get textMuted => roles.muted;
+  Color get accent => roles.accent;
+  Color get accentHover => roles.hover;
+  Color get accentSoft => roles.link;
+  Color get accentBright => roles.accent;
+  Color get accentBrightHover => roles.hover;
+  Color get danger => roles.error;
+  Color get dangerHover => roles.error;
+  Color get dangerSoft => roles.subtle;
+  Color get dangerText => roles.error;
+  Color get success => roles.success;
+  Color get warning => roles.warning;
+  Color get warningText => roles.warning;
+  Color get chartIndigo => roles.c0;
+  Color get chartCyan => roles.c2;
+  Color get chartBlue => roles.c0;
+  Color get chartViolet => roles.c3;
+  Color get chartPurple => roles.c4;
+  Color get chartAmber => roles.c1;
+  Color get chartOrange => roles.c1;
+  Color get chartYellow => roles.c4;
+  Color get chartLime => roles.c2;
+  Color get chartGreen => roles.c2;
+  Color get chartEmerald => roles.c2;
+  Color get chartRose => roles.c3;
+  Color get chartPink => roles.c3;
+
+  Color get borderHover => roles.input;
+
+  // Provider identity is decorative. Badge labels need a readable tone even
+  // on a light panel or in the independently colored navigation area.
+  Color _ink(Color? preferred, Color tint) {
+    if (preferred == null) return roles.text;
+    final a = preferred.computeLuminance() + .05;
+    for (final base in [roles.card, roles.bg, roles.pan]) {
+      final b = Color.alphaBlend(tint, base).computeLuminance() + .05;
+      if (a / b < 4.5 && b / a < 4.5) return roles.text;
+    }
+    return preferred;
+  }
+
+  ImportSourceTheme _import(ImportSourceTheme brand) => ImportSourceTheme(
+    accent: brand.accent,
+    accentDim: brand.accentDim,
+    border: brand.border,
+    surface: brand.surface,
+    text: _ink(brand.text, brand.surface),
+  );
+  BadgeSourceTheme _badge(BadgeSourceTheme brand) => BadgeSourceTheme(
+    color: brand.color,
+    border: brand.border,
+    borderSubtle: brand.borderSubtle,
+    surface: brand.surface,
+    text: _ink(brand.text ?? brand.color, brand.surface),
+  );
+
+  late final importCustom = ImportSourceTheme(
+    accent: accent,
+    accentDim: null,
+    border: roles.edge,
+    surface: roles.subtle,
+    text: roles.link,
+  );
+  Color get badgeMalText => roles.info;
+  late final importMangalib = _import(
+    const ImportSourceTheme(
       accent: Color(0xFFE87D0D),
       accentDim: Color.fromRGBO(232, 125, 13, 0.75),
       border: Color.fromRGBO(232, 125, 13, 0.25),
       surface: Color.fromRGBO(232, 125, 13, 0.08),
       text: Color(0xFFFFA048),
     ),
-    importSociallib: ImportSourceTheme(
+  );
+  late final importSociallib = _import(
+    const ImportSourceTheme(
       accent: Color(0xFFE87D0D),
       accentDim: Color.fromRGBO(232, 125, 13, 0.75),
       border: Color.fromRGBO(232, 125, 13, 0.25),
       surface: Color.fromRGBO(232, 125, 13, 0.08),
       text: Color(0xFFFFA048),
     ),
-    importTmdb: ImportSourceTheme(
+  );
+  late final importTmdb = _import(
+    const ImportSourceTheme(
       accent: Color(0xFF90CEA1),
       accentDim: null,
       border: Color.fromRGBO(144, 206, 161, 0.2),
       surface: Color.fromRGBO(144, 206, 161, 0.05),
       text: Color(0xFFBBF7D0),
     ),
-    importRawg: ImportSourceTheme(
+  );
+  late final importRawg = _import(
+    const ImportSourceTheme(
       accent: Color(0xFFF87171),
       accentDim: null,
       border: Color.fromRGBO(248, 113, 113, 0.2),
       surface: Color.fromRGBO(248, 113, 113, 0.05),
       text: Color(0xFFFCA5A5),
     ),
-    importSimkl: ImportSourceTheme(
+  );
+  late final importSimkl = _import(
+    const ImportSourceTheme(
       accent: Color(0xFF94B447),
       accentDim: null,
       border: Color.fromRGBO(148, 180, 71, 0.22),
       surface: Color.fromRGBO(148, 180, 71, 0.06),
       text: Color(0xFFC8DC8F),
     ),
-    importKinopoisk: ImportSourceTheme(
+  );
+  late final importKinopoisk = _import(
+    const ImportSourceTheme(
       accent: Color(0xFFC79438),
       accentDim: null,
       border: Color.fromRGBO(199, 148, 56, 0.22),
       surface: Color.fromRGBO(199, 148, 56, 0.06),
       text: Color(0xFFFCD34D),
     ),
-    importImdb: ImportSourceTheme(
+  );
+  late final importImdb = _import(
+    const ImportSourceTheme(
       accent: Color(0xFFCFA63E),
       accentDim: null,
       border: Color.fromRGBO(207, 166, 62, 0.22),
       surface: Color.fromRGBO(207, 166, 62, 0.06),
       text: Color(0xFFFDE68A),
     ),
-    importKitsu: ImportSourceTheme(
+  );
+  late final importKitsu = _import(
+    const ImportSourceTheme(
       accent: Color(0xFFE0646C),
       accentDim: null,
       border: Color.fromRGBO(224, 100, 108, 0.22),
       surface: Color.fromRGBO(224, 100, 108, 0.06),
       text: Color(0xFFFDA4AF),
     ),
-    importMangadex: ImportSourceTheme(
+  );
+  late final importMangadex = _import(
+    const ImportSourceTheme(
       accent: Color(0xFFC9603F),
       accentDim: null,
       border: Color.fromRGBO(201, 96, 63, 0.22),
       surface: Color.fromRGBO(201, 96, 63, 0.06),
       text: Color(0xFFE8A28C),
     ),
-    importMangaupdates: ImportSourceTheme(
+  );
+  late final importMangaupdates = _import(
+    const ImportSourceTheme(
       accent: Color(0xFFA78BFA),
       accentDim: null,
       border: Color.fromRGBO(167, 139, 250, 0.2),
       surface: Color.fromRGBO(167, 139, 250, 0.05),
       text: Color(0xFFC4B5FD),
     ),
-    importOpenlibrary: ImportSourceTheme(
+  );
+  late final importOpenlibrary = _import(
+    const ImportSourceTheme(
       accent: Color(0xFFD6A858),
       accentDim: null,
       border: Color.fromRGBO(214, 168, 88, 0.2),
       surface: Color.fromRGBO(214, 168, 88, 0.05),
       text: Color(0xFFFDE68A),
     ),
-    importLetterboxd: ImportSourceTheme(
+  );
+  late final importLetterboxd = _import(
+    const ImportSourceTheme(
       accent: Color(0xFF228B57),
       accentDim: null,
       border: Color.fromRGBO(34, 139, 87, 0.25),
       surface: Color.fromRGBO(34, 139, 87, 0.08),
       text: Color(0xFF72D59E),
     ),
-    importGoodreads: ImportSourceTheme(
+  );
+  late final importGoodreads = _import(
+    const ImportSourceTheme(
       accent: Color(0xFFD6A858),
       accentDim: null,
       border: Color.fromRGBO(214, 168, 88, 0.2),
       surface: Color.fromRGBO(214, 168, 88, 0.05),
       text: Color(0xFFFDE68A),
     ),
-    importSteam: ImportSourceTheme(
+  );
+  late final importSteam = _import(
+    const ImportSourceTheme(
       accent: Color(0xFF66C0F4),
       accentDim: null,
       border: Color.fromRGBO(102, 192, 244, 0.2),
       surface: Color.fromRGBO(102, 192, 244, 0.05),
       text: Color(0xFFBAE6FD),
     ),
-    importAnilist: ImportSourceTheme(
+  );
+  late final importAnilist = _import(
+    const ImportSourceTheme(
       accent: Color(0xFF3D8FC9),
       accentDim: null,
       border: Color.fromRGBO(61, 143, 201, 0.22),
       surface: Color.fromRGBO(61, 143, 201, 0.06),
       text: Color(0xFF7DD3FC),
     ),
-    importShikimori: ImportSourceTheme(
+  );
+  late final importShikimori = _import(
+    const ImportSourceTheme(
       accent: Color(0xFF688CE4),
       accentDim: null,
       border: Color.fromRGBO(104, 140, 228, 0.2),
       surface: Color.fromRGBO(104, 140, 228, 0.05),
       text: Color(0xFFC7D2FE),
     ),
-    importCustom: ImportSourceTheme(
-      accent: Color(0xFF473BB8),
-      accentDim: null,
-      border: Color.fromRGBO(71, 59, 184, 0.2),
-      surface: Color.fromRGBO(88, 68, 224, 0.05),
-      text: Color(0xFFA5B4FC),
-    ),
-    importAnixart: ImportSourceTheme(
+  );
+  late final importAnixart = _import(
+    const ImportSourceTheme(
       accent: Color(0xFF9A68D0),
       accentDim: null,
       border: Color.fromRGBO(154, 104, 208, 0.25),
       surface: Color.fromRGBO(154, 104, 208, 0.08),
       text: Color(0xFFC9A8EC),
     ),
-    // --- External Search & Source Badges ---
-    badgeAnilist: BadgeSourceTheme(
+  );
+  late final badgeAnilist = _badge(
+    const BadgeSourceTheme(
       color: Color(0xFF02A9FF),
       surface: Color.fromRGBO(2, 169, 255, 0.15),
       border: Color.fromRGBO(2, 169, 255, 0.3),
       borderSubtle: null,
       text: null,
     ),
-    badgeSociallib: BadgeSourceTheme(
+  );
+  late final badgeSociallib = _badge(
+    const BadgeSourceTheme(
       color: Color(0xFFEC4899),
       surface: Color.fromRGBO(236, 72, 153, 0.15),
       border: Color.fromRGBO(236, 72, 153, 0.3),
       borderSubtle: null,
       text: Color(0xFFF472B6),
     ),
-    badgeShikimori: BadgeSourceTheme(
+  );
+  late final badgeShikimori = _badge(
+    const BadgeSourceTheme(
       color: Color(0xFF2E51A2),
       surface: Color.fromRGBO(46, 81, 162, 0.2),
       border: Color.fromRGBO(46, 81, 162, 0.4),
       borderSubtle: Color.fromRGBO(46, 81, 162, 0.3),
       text: Color(0xFF688CE4),
     ),
-    badgeMalText: Color(0xFF60A5FA),
-    badgeMangadex: BadgeSourceTheme(
+  );
+  late final badgeMangadex = _badge(
+    const BadgeSourceTheme(
       color: Color(0xFFFF6740),
       surface: Color.fromRGBO(255, 103, 64, 0.15),
       border: Color.fromRGBO(255, 103, 64, 0.3),
       borderSubtle: null,
       text: null,
     ),
-    badgeMangaupdates: BadgeSourceTheme(
+  );
+  late final badgeMangaupdates = _badge(
+    const BadgeSourceTheme(
       color: Color(0xFF3B82F6),
       surface: Color.fromRGBO(59, 130, 246, 0.2),
       border: Color.fromRGBO(59, 130, 246, 0.3),
       borderSubtle: null,
       text: null,
     ),
-    badgeTmdb: BadgeSourceTheme(
+  );
+  late final badgeTmdb = _badge(
+    const BadgeSourceTheme(
       color: Color(0xFF01B4E4),
       surface: Color.fromRGBO(1, 180, 228, 0.15),
       border: Color.fromRGBO(1, 180, 228, 0.3),
       borderSubtle: null,
       text: null,
     ),
-    badgeKitsu: BadgeSourceTheme(
+  );
+  late final badgeKitsu = _badge(
+    const BadgeSourceTheme(
       color: Color(0xFFFD755C),
       surface: Color.fromRGBO(253, 117, 92, 0.15),
       border: Color.fromRGBO(253, 117, 92, 0.3),
       borderSubtle: null,
       text: Color(0xFFFB923C),
     ),
-    badgeIgdb: BadgeSourceTheme(
+  );
+  late final badgeIgdb = _badge(
+    const BadgeSourceTheme(
       color: Color(0xFF9146FF),
       surface: Color.fromRGBO(145, 70, 255, 0.2),
       border: Color.fromRGBO(145, 70, 255, 0.4),
@@ -482,101 +539,6 @@ class TsundokuTheme extends ThemeExtension<TsundokuTheme> {
       text: Color(0xFFA855F7),
     ),
   );
-
-  /// Available theme variants.
-  static const Map<String, TsundokuTheme> themes = <String, TsundokuTheme>{
-    'obsidian': obsidian,
-  };
-
-  /// Copies without overrides can return this immutable theme. Theme
-  /// transitions use lerp.
-  @override
-  ThemeExtension<TsundokuTheme> copyWith() => this;
-
-  @override
-  TsundokuTheme lerp(TsundokuTheme other, double t) {
-    if (identical(this, other)) return this;
-    if (t == 0.0) return this;
-    if (t == 1.0) return other;
-    ImportSourceTheme i(ImportSourceTheme a, ImportSourceTheme b) =>
-        a.lerpWith(b, t);
-    BadgeSourceTheme b(BadgeSourceTheme a, BadgeSourceTheme b2) =>
-        a.lerpWith(b2, t);
-    return TsundokuTheme(
-      bgCanvas: Color.lerp(bgCanvas, other.bgCanvas, t)!,
-      bgSurface: Color.lerp(bgSurface, other.bgSurface, t)!,
-      bgCard: Color.lerp(bgCard, other.bgCard, t)!,
-      bgElevated: Color.lerp(bgElevated, other.bgElevated, t)!,
-      bgOverlay: Color.lerp(bgOverlay, other.bgOverlay, t)!,
-      bgHover: Color.lerp(bgHover, other.bgHover, t)!,
-      bgActive: Color.lerp(bgActive, other.bgActive, t)!,
-      borderSubtle: Color.lerp(borderSubtle, other.borderSubtle, t)!,
-      borderStrong: Color.lerp(borderStrong, other.borderStrong, t)!,
-      textPrimary: Color.lerp(textPrimary, other.textPrimary, t)!,
-      textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,
-      textMuted: Color.lerp(textMuted, other.textMuted, t)!,
-      accent: Color.lerp(accent, other.accent, t)!,
-      accentHover: Color.lerp(accentHover, other.accentHover, t)!,
-      accentSoft: Color.lerp(accentSoft, other.accentSoft, t)!,
-      accentBright: Color.lerp(accentBright, other.accentBright, t)!,
-      accentBrightHover: Color.lerp(
-        accentBrightHover,
-        other.accentBrightHover,
-        t,
-      )!,
-      danger: Color.lerp(danger, other.danger, t)!,
-      dangerHover: Color.lerp(dangerHover, other.dangerHover, t)!,
-      dangerSoft: Color.lerp(dangerSoft, other.dangerSoft, t)!,
-      dangerText: Color.lerp(dangerText, other.dangerText, t)!,
-      success: Color.lerp(success, other.success, t)!,
-      warning: Color.lerp(warning, other.warning, t)!,
-      warningText: Color.lerp(warningText, other.warningText, t)!,
-      chartIndigo: Color.lerp(chartIndigo, other.chartIndigo, t)!,
-      chartCyan: Color.lerp(chartCyan, other.chartCyan, t)!,
-      chartBlue: Color.lerp(chartBlue, other.chartBlue, t)!,
-      chartViolet: Color.lerp(chartViolet, other.chartViolet, t)!,
-      chartPurple: Color.lerp(chartPurple, other.chartPurple, t)!,
-      chartAmber: Color.lerp(chartAmber, other.chartAmber, t)!,
-      chartOrange: Color.lerp(chartOrange, other.chartOrange, t)!,
-      chartYellow: Color.lerp(chartYellow, other.chartYellow, t)!,
-      chartLime: Color.lerp(chartLime, other.chartLime, t)!,
-      chartGreen: Color.lerp(chartGreen, other.chartGreen, t)!,
-      chartEmerald: Color.lerp(chartEmerald, other.chartEmerald, t)!,
-      chartRose: Color.lerp(chartRose, other.chartRose, t)!,
-      chartPink: Color.lerp(chartPink, other.chartPink, t)!,
-      importMangalib: i(importMangalib, other.importMangalib),
-      importSociallib: i(importSociallib, other.importSociallib),
-      importTmdb: i(importTmdb, other.importTmdb),
-      importRawg: i(importRawg, other.importRawg),
-      importSimkl: i(importSimkl, other.importSimkl),
-      importKinopoisk: i(importKinopoisk, other.importKinopoisk),
-      importImdb: i(importImdb, other.importImdb),
-      importKitsu: i(importKitsu, other.importKitsu),
-      importMangadex: i(importMangadex, other.importMangadex),
-      importMangaupdates: i(importMangaupdates, other.importMangaupdates),
-      importOpenlibrary: i(importOpenlibrary, other.importOpenlibrary),
-      importLetterboxd: i(importLetterboxd, other.importLetterboxd),
-      importGoodreads: i(importGoodreads, other.importGoodreads),
-      importSteam: i(importSteam, other.importSteam),
-      importAnilist: i(importAnilist, other.importAnilist),
-      importShikimori: i(importShikimori, other.importShikimori),
-      importCustom: i(importCustom, other.importCustom),
-      importAnixart: i(importAnixart, other.importAnixart),
-      badgeAnilist: b(badgeAnilist, other.badgeAnilist),
-      badgeSociallib: b(badgeSociallib, other.badgeSociallib),
-      badgeShikimori: b(badgeShikimori, other.badgeShikimori),
-      badgeMalText: Color.lerp(badgeMalText, other.badgeMalText, t)!,
-      badgeMangadex: b(badgeMangadex, other.badgeMangadex),
-      badgeMangaupdates: b(badgeMangaupdates, other.badgeMangaupdates),
-      badgeTmdb: b(badgeTmdb, other.badgeTmdb),
-      badgeKitsu: b(badgeKitsu, other.badgeKitsu),
-      badgeIgdb: b(badgeIgdb, other.badgeIgdb),
-    );
-  }
-
-  /// Looks up the theme extension on the nearest material theme.
-  static TsundokuTheme of(BuildContext context) =>
-      Theme.of(context).extension<TsundokuTheme>() ?? obsidian;
 
   /// Provider colors for import and source cards.
   ImportSourceTheme sourceTheme(String sourceId) {
@@ -632,147 +594,34 @@ class TsundokuTheme extends ThemeExtension<TsundokuTheme> {
         );
     }
   }
+}
 
-  @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-    return other is TsundokuTheme &&
-        other.bgCanvas == bgCanvas &&
-        other.bgSurface == bgSurface &&
-        other.bgCard == bgCard &&
-        other.bgElevated == bgElevated &&
-        other.bgOverlay == bgOverlay &&
-        other.bgHover == bgHover &&
-        other.bgActive == bgActive &&
-        other.borderSubtle == borderSubtle &&
-        other.borderStrong == borderStrong &&
-        other.textPrimary == textPrimary &&
-        other.textSecondary == textSecondary &&
-        other.textMuted == textMuted &&
-        other.accent == accent &&
-        other.accentHover == accentHover &&
-        other.accentSoft == accentSoft &&
-        other.accentBright == accentBright &&
-        other.accentBrightHover == accentBrightHover &&
-        other.danger == danger &&
-        other.dangerHover == dangerHover &&
-        other.dangerSoft == dangerSoft &&
-        other.dangerText == dangerText &&
-        other.success == success &&
-        other.warning == warning &&
-        other.warningText == warningText &&
-        other.chartIndigo == chartIndigo &&
-        other.chartCyan == chartCyan &&
-        other.chartBlue == chartBlue &&
-        other.chartViolet == chartViolet &&
-        other.chartPurple == chartPurple &&
-        other.chartAmber == chartAmber &&
-        other.chartOrange == chartOrange &&
-        other.chartYellow == chartYellow &&
-        other.chartLime == chartLime &&
-        other.chartGreen == chartGreen &&
-        other.chartEmerald == chartEmerald &&
-        other.chartRose == chartRose &&
-        other.chartPink == chartPink &&
-        other.importMangalib == importMangalib &&
-        other.importSociallib == importSociallib &&
-        other.importTmdb == importTmdb &&
-        other.importRawg == importRawg &&
-        other.importSimkl == importSimkl &&
-        other.importKinopoisk == importKinopoisk &&
-        other.importImdb == importImdb &&
-        other.importKitsu == importKitsu &&
-        other.importMangadex == importMangadex &&
-        other.importMangaupdates == importMangaupdates &&
-        other.importOpenlibrary == importOpenlibrary &&
-        other.importLetterboxd == importLetterboxd &&
-        other.importGoodreads == importGoodreads &&
-        other.importSteam == importSteam &&
-        other.importAnilist == importAnilist &&
-        other.importShikimori == importShikimori &&
-        other.importCustom == importCustom &&
-        other.importAnixart == importAnixart &&
-        other.badgeAnilist == badgeAnilist &&
-        other.badgeSociallib == badgeSociallib &&
-        other.badgeShikimori == badgeShikimori &&
-        other.badgeMalText == badgeMalText &&
-        other.badgeMangadex == badgeMangadex &&
-        other.badgeMangaupdates == badgeMangaupdates &&
-        other.badgeTmdb == badgeTmdb &&
-        other.badgeKitsu == badgeKitsu &&
-        other.badgeIgdb == badgeIgdb;
-  }
-
-  @override
-  int get hashCode => Object.hash(
-    // Split hashing across groups because Object.hash accepts at most 20
-    // arguments.
-    Object.hash(
-      bgCanvas,
-      bgSurface,
-      bgCard,
-      bgElevated,
-      bgOverlay,
-      bgHover,
-      bgActive,
-      borderSubtle,
-      borderStrong,
-      textPrimary,
-      textSecondary,
-      textMuted,
-      accent,
-      accentHover,
-      accentSoft,
-      accentBright,
-      accentBrightHover,
-      danger,
-      dangerHover,
-      dangerSoft,
-    ),
-    Object.hash(
-      dangerText,
-      success,
-      warning,
-      warningText,
-      chartIndigo,
-      chartCyan,
-      chartBlue,
-      chartViolet,
-      chartPurple,
-      chartAmber,
-      chartOrange,
-      chartYellow,
-      chartLime,
-      chartGreen,
-      chartEmerald,
-      chartRose,
-      chartPink,
-      importMangalib,
-      importSociallib,
-      importTmdb,
-    ),
-    Object.hash(
-      importRawg,
-      importSimkl,
-      importKinopoisk,
-      importImdb,
-      importKitsu,
-      importMangadex,
-      importMangaupdates,
-      importOpenlibrary,
-      importLetterboxd,
-      importGoodreads,
-      importSteam,
-      importAnilist,
-      importShikimori,
-      importCustom,
-      importAnixart,
-      badgeAnilist,
-      badgeSociallib,
-      badgeShikimori,
-      badgeMalText,
-      badgeMangadex,
-    ),
-    Object.hash(badgeMangaupdates, badgeTmdb, badgeKitsu, badgeIgdb),
-  );
+/// Shared keylines and optical metrics. Use available content width, not
+/// the physical display. Touch targets stay independent of visual density.
+abstract final class Workspace {
+  static const double micro = 2,
+      tight = 4,
+      related = 8,
+      field = 12,
+      inset = 16,
+      group = 24,
+      section = 32,
+      touch = 48,
+      spacious = 64;
+  static const double radius = 8,
+      panelRadius = 12,
+      iconSmall = 16,
+      icon = 20,
+      iconLarge = 24,
+      hairline = 1,
+      focusWidth = 2;
+  static const double desktop = 1024, wide = 1440;
+  static double margin(double width) => width < desktop
+      ? inset
+      : width < wide
+      ? group
+      : section;
+  static const quick = Duration(milliseconds: 120);
+  static const settle = Duration(milliseconds: 180);
+  static const curve = Curves.easeOutCubic;
 }

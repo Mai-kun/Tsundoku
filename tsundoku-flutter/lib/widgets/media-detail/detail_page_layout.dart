@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/theme/tsundoku_theme.dart' show TsundokuPalette;
+import '../../shared/theme/tsundoku_tokens.dart' show Workspace;
 import '../../shared/ui/tsundoku_scroll.dart';
 
 /// Keeps the sidebar in its own viewport when the detail columns fit side by side.
@@ -18,6 +19,11 @@ class DetailPageLayout extends StatelessWidget {
 
   static const sidebarWidth = 288.0;
 
+  /// The sidebar owns the title only when it precedes the content.
+  /// Use the available column width, including any navigation rail inset.
+  static bool isStacked(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_StackedDetails>() != null;
+
   final EdgeInsets padding;
   final Widget header;
   final Widget? sidebar;
@@ -28,24 +34,33 @@ class DetailPageLayout extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final sidebar = this.sidebar;
-      final rightInset = math.max(
-        padding.right,
-        TsundokuPalette.scrollbarContentInset,
-      );
+      final rightInset = switch (Theme.of(context).platform) {
+        TargetPlatform.windows ||
+        TargetPlatform.linux ||
+        TargetPlatform.macOS => math.max(
+          padding.right,
+          TsundokuPalette.scrollbarContentInset,
+        ),
+        _ => padding.right,
+      };
       if (sidebar == null ||
-          constraints.maxWidth - padding.left - rightInset < 1024) {
+          constraints.maxWidth - padding.left - rightInset < Workspace.desktop) {
+        final body = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            header,
+            const SizedBox(height: Workspace.inset),
+            if (sidebar != null) ...[
+              sidebar,
+              const SizedBox(height: Workspace.group),
+            ],
+            content,
+          ],
+        );
         return TsundokuSmoothScrollView(
           controller: contentScrollController,
           padding: padding.copyWith(right: rightInset),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              header,
-              const SizedBox(height: 20),
-              if (sidebar != null) ...[sidebar, const SizedBox(height: 24)],
-              content,
-            ],
-          ),
+          child: sidebar == null ? body : _StackedDetails(child: body),
         );
       }
 
@@ -59,11 +74,11 @@ class DetailPageLayout extends StatelessWidget {
               padding: EdgeInsets.only(right: rightInset),
               child: header,
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: Workspace.inset),
             Expanded(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 24,
+                spacing: Workspace.group,
                 children: [
                   SizedBox(
                     width: sidebarWidth,
@@ -91,4 +106,11 @@ class DetailPageLayout extends StatelessWidget {
       );
     },
   );
+}
+
+class _StackedDetails extends InheritedWidget {
+  const _StackedDetails({required super.child});
+
+  @override
+  bool updateShouldNotify(_StackedDetails oldWidget) => false;
 }

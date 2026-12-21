@@ -37,6 +37,7 @@ import '../../shared/ui/toast.dart';
 import '../../shared/utils/ui_settings.dart';
 import 'cover_manager_modal.dart';
 import 'detail_characteristics_panel.dart';
+import 'detail_page_layout.dart';
 import 'detail_types.dart';
 import 'media_activity_modal.dart';
 
@@ -436,18 +437,29 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
 
-    final isLg = MediaQuery.sizeOf(context).width >= Workspace.desktop;
+    final stacked = DetailPageLayout.isStacked(context);
 
     return Stack(
       clipBehavior: Clip.none,
       children: [
         SizedBox(
-          width: isLg ? 320 : double.infinity, // lg:w-80
+          width: stacked ? double.infinity : 320,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _buildPoster(t, th),
-              const SizedBox(height: Workspace.group),
+              _buildPoster(t, th, stacked: stacked),
+              if (stacked) ...[
+                const SizedBox(height: Workspace.related),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    widget.media.title,
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                ),
+                const SizedBox(height: Workspace.inset),
+              ] else
+                const SizedBox(height: Workspace.group),
               _buildStatusRow(t, th),
               if (widget.statusError != null)
                 Padding(
@@ -526,7 +538,11 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     );
   }
 
-  Widget _buildPoster(Translations t, TsundokuTheme th) {
+  Widget _buildPoster(
+    Translations t,
+    TsundokuTheme th, {
+    required bool stacked,
+  }) {
     ref.listen<JobsState>(jobsClientProvider, (previous, next) {
       if (previous == null || previous.settledVersion == next.settledVersion) {
         return;
@@ -602,7 +618,17 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       coverArea = const MediaCoverPlaceholder();
     }
 
-    return AspectRatio(
+    final covers = TextButton.icon(
+      onPressed: () => setState(() => _isCoverManagerOpen = true),
+      icon: const Icon(LucideIcons.image, size: Workspace.iconSmall),
+      label: Text(
+        (media.covers?.length ?? 0) > 1
+            ? '${t.coversModal.openCovers} (${media.covers!.length})'
+            : t.coversModal.openCovers,
+        textAlign: TextAlign.center,
+      ),
+    );
+    final poster = AspectRatio(
       aspectRatio: 2 / 3,
       child: Container(
         decoration: BoxDecoration(
@@ -615,34 +641,33 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
           fit: StackFit.expand,
           children: [
             coverArea,
-            Positioned(
-              top: Workspace.related,
-              right: Workspace.related,
-              left: Workspace.related,
-              child: Align(
-                alignment: AlignmentDirectional.topEnd,
-                child: Material(
-                  color: th.bgOverlay,
-                  borderRadius: BorderRadius.circular(Workspace.radius),
-                  child: TextButton.icon(
-                    onPressed: () => setState(() => _isCoverManagerOpen = true),
-                    icon: const Icon(
-                      LucideIcons.image,
-                      size: Workspace.iconSmall,
-                    ),
-                    label: Text(
-                      (media.covers?.length ?? 0) > 1
-                          ? '${t.coversModal.openCovers} (${media.covers!.length})'
-                          : t.coversModal.openCovers,
-                      textAlign: TextAlign.center,
-                    ),
+            if (!stacked)
+              Positioned(
+                top: Workspace.related,
+                right: Workspace.related,
+                left: Workspace.related,
+                child: Align(
+                  alignment: AlignmentDirectional.topEnd,
+                  child: Material(
+                    color: th.bgOverlay,
+                    borderRadius: BorderRadius.circular(Workspace.radius),
+                    child: covers,
                   ),
                 ),
               ),
-            ),
           ],
         ),
       ),
+    );
+    if (!stacked) return poster;
+
+    // Keep the action outside the thumbnail so large text can wrap freely.
+    return Column(
+      spacing: Workspace.tight,
+      children: [
+        SizedBox(width: 144, child: poster),
+        covers,
+      ],
     );
   }
 
@@ -685,8 +710,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                       Expanded(
                         child: Text(
                           statusLabel(widget.media.status, t),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis, // truncate
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
@@ -792,7 +815,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       },
       child: _HoverBuilder(
         builder: (context, hovered) => Container(
-          padding: const EdgeInsets.all(12), // p-3
+          padding: const EdgeInsets.all(Workspace.field),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(Workspace.panelRadius),
             border: Border.all(
@@ -805,8 +828,10 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: Workspace.related,
+                runSpacing: Workspace.tight,
                 children: [
                   Text(
                     t.detail.detailedScoreTitle,
@@ -827,28 +852,26 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 ],
               ),
               Padding(
-                padding: const EdgeInsets.only(top: 2),
+                padding: const EdgeInsets.only(top: Workspace.micro),
                 child: Column(
                   children: [
                     for (final axis in _axes)
                       if (savedMap[axis.key] != null)
                         Padding(
-                          padding: const EdgeInsets.only(top: 6),
+                          padding: const EdgeInsets.only(top: Workspace.related),
                           child: Row(
                             children: [
                               SizedBox(
                                 width: 96,
                                 child: Text(
                                   axis.label(t),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: 11,
                                     color: th.textMuted,
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: Workspace.related),
                               Expanded(
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(
@@ -868,9 +891,11 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              SizedBox(
-                                width: 16,
+                              const SizedBox(width: Workspace.related),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minWidth: Workspace.iconSmall,
+                                ),
                                 child: Text(
                                   '${savedMap[axis.key]}',
                                   textAlign: TextAlign.right,

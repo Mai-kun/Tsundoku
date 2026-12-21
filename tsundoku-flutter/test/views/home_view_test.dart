@@ -14,6 +14,8 @@ import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
+import 'package:tsundoku_flutter/shared/theme/visual_preferences.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 import 'package:tsundoku_flutter/shared/ui/total_badge.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
@@ -82,6 +84,8 @@ void main() {
     VoidCallback? clearCategory,
     VoidCallback? listsChanged,
     Size size = const Size(1440, 900),
+    ThemeData? theme,
+    double textScale = 1,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -92,7 +96,11 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
-          theme: buildTsundokuTheme(),
+          theme: theme ?? buildTsundokuTheme(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
           home: Scaffold(
             body: CustomScrollView(
               slivers: [
@@ -667,10 +675,10 @@ void main() {
     );
   });
 
-  testWidgets('поле поиска в тулбаре имеет высоту 36px наравне с кнопками', (
+  testWidgets('toolbar aligns search and selection controls on touch', (
     tester,
   ) async {
-    await pumpHome(tester);
+    await pumpHome(tester, listsChanged: () {});
     final searchFieldFinder = find.byType(TsundokuTextField);
     final searchContainerFinder = find
         .descendant(of: searchFieldFinder, matching: find.byType(Container))
@@ -678,15 +686,52 @@ void main() {
     final randomButtonFinder = find
         .ancestor(
           of: find.byIcon(LucideIcons.dices),
-          matching: find.byType(Container),
+          matching: find.byType(IconButton),
         )
         .first;
     final fieldRect = tester.getRect(searchFieldFinder);
     final searchRect = tester.getRect(searchContainerFinder);
     final buttonRect = tester.getRect(randomButtonFinder);
     expect(fieldRect, searchRect);
-    expect(searchRect.height, 36.0);
+    expect(searchRect.height, Workspace.touch);
     expect(buttonRect.height, searchRect.height);
+    expect(buttonRect.center.dy, searchRect.center.dy);
+    expect(tester.getCenter(find.byKey(const ValueKey('library-select'))).dy,searchRect.center.dy);
+    await tester.tap(find.byKey(const ValueKey('library-select')));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(searchFieldFinder),searchRect);
+    expect(tester.getTopLeft(find.textContaining('Выбирайте отдельные')).dy, greaterThan(searchRect.bottom));
+  });
+
+  testWidgets('a palette change reuses sorted sections and the search draft', (tester) async {
+    await pumpHome(tester);
+    final controller = tester.widget<TextField>(find.byType(TextField)).controller!;
+    final grid = find.byType(MediaGrid);
+    final sections = tester.widget<MediaGrid>(grid).sections;
+    expect(sections, isNotEmpty);
+    await pumpHome(tester, theme: buildTsundokuTheme(tokens: TsundokuTheme.resolve(
+      const VisualPreferences(palette: PaletteFamily.raspberry),Brightness.light,
+    )));
+    expect(tester.widget<MediaGrid>(grid).sections, same(sections));
+    expect(tester.widget<TextField>(find.byType(TextField)).controller, same(controller));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('narrow scaled filters keep time, random and selection actions reachable', (tester) async {
+    await pumpHome(tester,size: const Size(288,900),textScale: 2,listsChanged: () {});
+    expect(tester.takeException(),isNull);
+    for (final finder in [
+      find.byKey(const ValueKey('library-select')),
+      find.byKey(const ValueKey('library-row-limit')),
+      find.widgetWithIcon(IconButton,LucideIcons.dices),
+    ]) {
+      expect(tester.getSize(finder).height, greaterThanOrEqualTo(Workspace.touch));
+      expect(tester.getRect(finder).right,lessThanOrEqualTo(288));
+    }
+    await tester.tap(find.byIcon(LucideIcons.clock3));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(TsundokuTextField),findsNWidgets(2));
   });
 
   for (final (label, category) in [('Home', null), ('Library', 'book')]) {
@@ -721,15 +766,14 @@ void main() {
       final limit = find.byKey(const ValueKey('library-row-limit'));
       final clock = find.byIcon(LucideIcons.clock3);
       final dice = find.byIcon(LucideIcons.dices);
-      Finder buttonSurface(Finder icon) =>
-          find.ancestor(of: icon, matching: find.byType(Container)).first;
       final toggleIcon = find.descendant(
         of: limit,
         matching: find.byIcon(LucideIcons.layoutGrid),
       );
-      final size = tester.getSize(buttonSurface(dice));
-      expect(size, const Size.square(36));
-      expect(tester.getSize(buttonSurface(clock)), size);
+      final random = find.widgetWithIcon(IconButton, LucideIcons.dices);
+      final size = tester.getSize(random);
+      expect(size, const Size.square(Workspace.touch));
+      expect(tester.getSize(find.ancestor(of: clock, matching: find.byType(Container)).first), size);
       expect(tester.getSize(limit), size);
       expect(tester.getCenter(limit).dy, tester.getCenter(clock).dy);
       expect(tester.getCenter(limit).dy, tester.getCenter(dice).dy);
@@ -738,10 +782,6 @@ void main() {
         find.descendant(of: limit, matching: find.byType(Text)),
         findsNothing,
       );
-      BoxDecoration decoration(Finder icon) =>
-          tester.widget<Container>(buttonSurface(icon)).decoration!
-              as BoxDecoration;
-      final neighbor = decoration(dice);
       final selection = find.descendant(
         of: limit,
         matching: find.byWidgetPredicate(
@@ -750,10 +790,10 @@ void main() {
       );
 
       void expectMode(bool compact) {
-        final surface = decoration(toggleIcon);
-        expect(surface.borderRadius, neighbor.borderRadius);
-        expect(surface.border!.dimensions, neighbor.border!.dimensions);
-        expect(surface.color, compact ? neighbor.color : isNot(neighbor.color));
+        expect(tester.widget<IconButton>(limit).isSelected, !compact);
+        final style = IconButtonTheme.of(tester.element(limit)).style!;
+        expect(style.backgroundColor!.resolve({WidgetState.selected}),
+            isNot(style.backgroundColor!.resolve({})));
         expect(
           tester.widget<Semantics>(selection).properties.selected,
           !compact,

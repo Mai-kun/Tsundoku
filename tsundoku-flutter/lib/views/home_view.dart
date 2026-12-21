@@ -492,13 +492,11 @@ class _HomeViewState extends ConsumerState<HomeView>
       settings.mangaChapterMinutes,
       countMembers,
       t,
-      th,
     );
     if (_viewKey != viewKey) {
       _viewKey = viewKey;
       _deriveSections(
         t,
-        th,
         settings,
         promoted,
         selectedStatus,
@@ -541,17 +539,31 @@ class _HomeViewState extends ConsumerState<HomeView>
             onSearchChange: _updateSearch,
             onSearchCommand: _applySearchCommand,
             onSearchCommandSettings: widget.onSearchCommandSettings,
-            footer: _tools(t, th, compact),
+            tools: _tools(t, compact),
           ),
         ),
-        if (_selection case final ids?)
+        if (_searchType != null || _searchSource != null || _search.trim().isNotEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.only(top: th.gap),
+              child: _filterChips(th),
+            ),
+          ),
+        if (_selection case final ids?) ...[
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: th.gap),
+              child: Text(t.selectFlow.individual, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: th.textMuted)),
+            ),
+          ),
           PinnedHeaderSliver(
             child: Material(
               color: th.bgSurface,
               child: Padding(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(Workspace.related),
                 child: Wrap(
-                  spacing: 8,
+                  runSpacing: Workspace.related,
+                  spacing: th.gap,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Semantics(
@@ -574,6 +586,7 @@ class _HomeViewState extends ConsumerState<HomeView>
               ),
             ),
           ),
+        ],
         if (_partial && _loading)
           SliverToBoxAdapter(
             child: LinearProgressIndicator(
@@ -585,8 +598,10 @@ class _HomeViewState extends ConsumerState<HomeView>
           SliverToBoxAdapter(
             child: Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: th.gap,
+              runSpacing: th.gap,
               children: [
-                Text(errorMessage(_loadError!, ref.watch(i18nProvider))),
+                Semantics(liveRegion: true, child: Text(errorMessage(_loadError!, ref.watch(i18nProvider)),style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: th.roles.error))),
                 TextButton(
                   key: const ValueKey('library-retry'),
                   onPressed: _refresh,
@@ -595,19 +610,32 @@ class _HomeViewState extends ConsumerState<HomeView>
               ],
             ),
           ),
-        const SliverToBoxAdapter(child: SizedBox(height: 16)),
+        const SliverToBoxAdapter(child: SizedBox(height: Workspace.inset)),
         if (!_partial && _timeBudget != null && _fits + _unknownPace > 0) ...[
           SliverToBoxAdapter(
-            child: _TimeBudgetSummary(
-              t: t,
-              th: th,
-              totalFitting: _fits,
-              unknownPace: _unknownPace,
-              totalFinishable: _finishable,
-              onReset: () => setState(() => _timeBudget = null),
+            child: Wrap(
+              spacing: th.gap,
+              runSpacing: th.gap,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    [
+                      if (_fits > 0) t.timeBudget.summary(fitting: _fits,finishable: _finishable),
+                      if (_unknownPace > 0) t.gridFlow.unknownCount(count: _unknownPace),
+                    ].join('\n'),
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => setState(() => _timeBudget = null),
+                  child: Text(t.timeBudget.reset),
+                ),
+              ],
             ),
           ),
-          const SliverToBoxAdapter(child: SizedBox(height: 16)),
+          const SliverToBoxAdapter(child: SizedBox(height: Workspace.inset)),
         ],
         MediaGrid(
           items: const [],
@@ -716,14 +744,7 @@ class _HomeViewState extends ConsumerState<HomeView>
   ) {
     final empty = _items.isEmpty;
     final budget = _timeBudget;
-    if (!empty && budget != null && !_hasSearch && status == null) {
-      return _TimeBudgetEmpty(
-        t: t,
-        th: th,
-        label: formatTimeBudgetChip(budget, t: t),
-        onReset: () => setState(() => _timeBudget = null),
-      );
-    }
+    final budgetOnly = !empty && budget != null && !_hasSearch && status == null;
     final category = widget.selectedCategory;
     final filters = [
       if (category != null)
@@ -736,45 +757,39 @@ class _HomeViewState extends ConsumerState<HomeView>
       if (_search.trim().isNotEmpty) '"${_search.trim()}"',
       if (budget != null) formatTimeBudgetChip(budget, t: t),
     ];
-    return Container(
-      padding: const EdgeInsets.all(24),
-      constraints: const BoxConstraints(minHeight: 240),
-      decoration: BoxDecoration(
-        color: th.bgSurface,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      alignment: Alignment.center,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
+    final type = Theme.of(context).textTheme;
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: th.padding),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          spacing: 12,
+          spacing: Workspace.field,
           children: [
             Icon(
-              empty ? LucideIcons.inbox : LucideIcons.search,
+              empty ? LucideIcons.inbox : budgetOnly ? LucideIcons.clock3 : LucideIcons.search,
+              size: Workspace.iconLarge,
               color: th.textMuted,
             ),
             Semantics(
               liveRegion: true,
               child: Text(
-                empty ? t.gridFlow.emptyLibrary : t.library.emptyTitle,
+                empty ? t.gridFlow.emptyLibrary : budgetOnly ? t.timeBudget.emptyTitle : t.library.emptyTitle,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  color: th.textPrimary,
-                ),
+                style: type.titleMedium,
               ),
             ),
-            if (filters.isNotEmpty)
+            if (budgetOnly || filters.isNotEmpty)
               Text(
-                filters.join(' · '),
+                budgetOnly ? t.timeBudget.emptyHint(timeLabel: formatTimeBudgetChip(budget,t:t)) : filters.join(' · '),
                 textAlign: TextAlign.center,
-                style: TextStyle(color: th.textSecondary),
+                style: type.bodyMedium?.copyWith(color: th.textSecondary),
               ),
             Wrap(
               alignment: WrapAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
+              spacing: th.gap,
+              runSpacing: th.gap,
               children: [
                 if (empty && widget.onSearchLibrary != null)
                   FilledButton(
@@ -786,7 +801,12 @@ class _HomeViewState extends ConsumerState<HomeView>
                     onPressed: widget.onImportLibrary,
                     child: Text(t.gridFlow.importTitles),
                   ),
-                if (filters.isNotEmpty)
+                if (budgetOnly)
+                  FilledButton(
+                    onPressed: () => setState(() => _timeBudget = null),
+                    child: Text(t.timeBudget.reset),
+                  )
+                else if (filters.isNotEmpty)
                   TextButton(
                     onPressed: _clearFilters,
                     child: Text(t.gridFlow.clearFilters),
@@ -796,12 +816,12 @@ class _HomeViewState extends ConsumerState<HomeView>
           ],
         ),
       ),
+      ),
     );
   }
 
   void _deriveSections(
     Translations t,
-    TsundokuTheme th,
     UiSettingsState settings,
     List<PromotedSubcategory> promoted,
     StatusFilter status,
@@ -950,54 +970,44 @@ class _HomeViewState extends ConsumerState<HomeView>
       bool inProgress = false,
     }) {
       final stale = inProgress ? items.where(isStaleInProgress).length : 0;
+      final count = _partial
+          ? null
+          : countMembers && status.isAll && group == groupByStatus
+          ? items.length
+          : visibleCount(items);
       return (
         key: key,
+        // Resolve styles inside the heading. A palette change must not sort
+        // or regroup an otherwise unchanged library.
         heading: Builder(
-          builder: (_) => Row(
-            children: [
-              Flexible(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 25,
-                      fontWeight: FontWeight.w700,
-                      color: th.textPrimary,
-                    ),
-                  ),
-                ),
-              ),
-              if (!_partial) ...[
-                const SizedBox(width: 8),
-                Badge(
-                  backgroundColor: th.bgCard,
-                  textColor: th.textMuted,
-                  label: Text(
-                    '${countMembers && status.isAll && group == groupByStatus ? items.length : visibleCount(items)}',
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ),
-              ],
-              if (!_partial && stale > 0 && widget.onOpenStaleBacklog != null)
+          builder: (context) {
+            final type = Theme.of(context).textTheme;
+            final th = TsundokuTheme.of(context);
+            return Row(
+              spacing: Workspace.related,
+              children: [
                 Flexible(
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 12),
-                    child: _StaleBadge(
-                      t: t,
-                      th: th,
-                      count: stale,
-                      onTap: widget.onOpenStaleBacklog,
-                    ),
+                  child: Semantics(
+                    header: true,
+                    child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: type.titleLarge),
                   ),
                 ),
-            ],
-          ),
+                if (count != null)
+                  Text(
+                    '$count',
+                    style: type.labelMedium?.copyWith(
+                      color: th.textMuted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                if (count != null && stale > 0 && widget.onOpenStaleBacklog != null)
+                  _StaleAction(
+                    label: t.staleTriage.staleCountBadge(count: stale),
+                    onTap: widget.onOpenStaleBacklog!,
+                  ),
+              ],
+            );
+          },
         ),
         items: clamp(items),
       );
@@ -1078,11 +1088,7 @@ class _HomeViewState extends ConsumerState<HomeView>
     );
   }
 
-  Widget _tools(Translations t, TsundokuTheme th, bool compact) => Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    crossAxisAlignment: WrapCrossAlignment.center,
-    children: [
+  List<Widget> _tools(Translations t, bool compact) => [
       TsundokuPopoverMenu<int?>(
         id: 'library-time-budget',
         options: [
@@ -1096,7 +1102,7 @@ class _HomeViewState extends ConsumerState<HomeView>
         ],
         selected: _timeBudget,
         onSelect: (value) => setState(() => _timeBudget = value),
-        label: t.timeBudget.filterTitle,
+        label: _timeBudget == null ? t.timeBudget.filterTitle : '${t.timeBudget.filterTitle}, ${formatTimeBudgetChip(_timeBudget!, t: t)}',
         placement: PopoverPlacement.bottomStart,
         openOnHover: true,
         closeDelay: 220,
@@ -1108,31 +1114,23 @@ class _HomeViewState extends ConsumerState<HomeView>
             footer.close();
           },
         ),
-        trigger: (context, ctx) => _timeBudget == null
-            ? _PanelIconButton(
-                tooltip: t.timeBudget.filterTitle,
-                icon: LucideIcons.clock3,
-                th: th,
-                showTooltip: !ctx.isOpen,
-              )
-            : _PanelTextButton(
-                label: formatTimeBudgetChip(_timeBudget!, t: t),
-                icon: LucideIcons.clock3,
-                th: th,
-              ),
+        trigger: (context, ctx) => FilterTrigger(
+          icon: LucideIcons.clock3,
+          tooltip: t.timeBudget.filterTitle,
+          label: _timeBudget == null ? null : formatTimeBudgetChip(_timeBudget!, t: t),
+          open: ctx.isOpen,
+        ),
       ),
-      _PanelIconButton(
+      IconButton(
         tooltip: t.home.randomPick,
-        icon: LucideIcons.dices,
-        th: th,
+        icon: const Icon(LucideIcons.dices, size: Workspace.iconSmall),
         onPressed: _partial ? null : _pickRandomTitle,
       ),
-      _PanelIconButton(
+      IconButton(
         key: const ValueKey('library-row-limit'),
         tooltip: compact ? t.home.showAllRows : t.home.limitToSixRows,
-        icon: LucideIcons.layoutGrid,
-        th: th,
-        selected: !compact,
+        icon: const Icon(LucideIcons.layoutGrid, size: Workspace.iconSmall),
+        isSelected: !compact,
         onPressed: () {
           if (widget.selectedCategory == null) {
             unawaited(
@@ -1149,11 +1147,16 @@ class _HomeViewState extends ConsumerState<HomeView>
         TextButton.icon(
           key: const ValueKey('library-select'),
           onPressed: () => setState(() => _selection = <String>{}),
-          icon: const Icon(LucideIcons.squareCheck, size: 16),
+          icon: const Icon(LucideIcons.squareCheck, size: Workspace.iconSmall),
           label: Text(t.selectFlow.select),
         ),
-      if (_selection != null)
-        Text(t.selectFlow.individual, style: TextStyle(color: th.textMuted)),
+    ];
+
+  Widget _filterChips(TsundokuTheme th) => Wrap(
+    spacing: th.gap,
+    runSpacing: th.gap,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
       if (_searchType != null || _searchSource != null)
         SearchFilterChips(
           category: _searchType,
@@ -1165,7 +1168,7 @@ class _HomeViewState extends ConsumerState<HomeView>
         InputChip(
           label: Text('"${_search.trim()}"'),
           onDeleted: () => _updateSearch(''),
-          deleteIcon: const Icon(LucideIcons.x, size: 14),
+          deleteIcon: const Icon(LucideIcons.x, size: Workspace.iconSmall),
         ),
     ],
   );
@@ -1261,210 +1264,22 @@ class _HomeViewState extends ConsumerState<HomeView>
   }
 }
 
-class _StaleBadge extends StatelessWidget {
-  final Translations t;
-  final TsundokuTheme th;
-  final int count;
-  final VoidCallback? onTap;
-
-  const _StaleBadge({
-    required this.t,
-    required this.th,
-    required this.count,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 4,
-          ), // px-2.5 py-1
-          decoration: BoxDecoration(
-            color: const Color(0x1AF59E0B), // bg-amber-500/10
-            borderRadius: BorderRadius.circular(999), // rounded-full
-            border: Border.all(
-              color: const Color(0x4DF59E0B),
-            ), // border-amber-500/30
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('🕸'),
-              const SizedBox(width: 6), // gap-1.5
-              Text(
-                t.staleTriage.staleCountBadge(count: count),
-                style: const TextStyle(
-                  fontSize: 12, // text-xs
-                  fontWeight: FontWeight.w500, // font-medium
-                  color: Color(0xFFFBBF24), // text-amber-400
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Time summary with an accent border and a reset action.
-class _TimeBudgetSummary extends StatelessWidget {
-  final Translations t;
-  final TsundokuTheme th;
-  final int totalFitting;
-  final int unknownPace;
-  final int totalFinishable;
-  final VoidCallback onReset;
-
-  const _TimeBudgetSummary({
-    required this.t,
-    required this.th,
-    required this.totalFitting,
-    required this.unknownPace,
-    required this.totalFinishable,
-    required this.onReset,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 10,
-        ), // px-4 py-2.5
-        decoration: BoxDecoration(
-          color: th.accent.withAlpha(26), // bg-accent/10
-          borderRadius: BorderRadius.circular(12), // rounded-xl
-          border: Border.all(
-            color: th.accent.withAlpha(77),
-          ), // border-accent/30
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 24, // h-6 w-6
-              height: 24,
-              decoration: BoxDecoration(
-                color: th.accent.withAlpha(51), // bg-accent/20
-                borderRadius: BorderRadius.circular(8), // rounded-lg
-              ),
-              child: const Icon(
-                LucideIcons.clock3,
-                size: 14,
-                color: Color(0xFFA5B4FC),
-              ),
-            ),
-            const SizedBox(width: 8), // gap-2
-            Expanded(
-              child: Text(
-                [
-                  if (totalFitting > 0)
-                    t.timeBudget.summary(
-                      fitting: totalFitting,
-                      finishable: totalFinishable,
-                    ),
-                  if (unknownPace > 0)
-                    t.gridFlow.unknownCount(count: unknownPace),
-                ].join('\n'),
-                style: TextStyle(
-                  fontSize: 12, // text-xs
-                  fontWeight: FontWeight.w500, // font-medium
-                  color: th.textPrimary, // text-ink
-                ),
-              ),
-            ),
-            TextButton(
-              onPressed: onReset,
-              child: Text(
-                t.timeBudget.reset,
-                style: TextStyle(
-                  fontSize: 12, // text-xs
-                  fontWeight: FontWeight.w500, // font-medium
-                  color: th.textMuted, // text-muted
-                  decoration: TextDecoration.underline, // underline
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Empty state for the time budget.
-class _TimeBudgetEmpty extends StatelessWidget {
-  final Translations t;
-  final TsundokuTheme th;
+class _StaleAction extends StatelessWidget {
   final String label;
-  final VoidCallback onReset;
+  final VoidCallback onTap;
 
-  const _TimeBudgetEmpty({
-    required this.t,
-    required this.th,
-    required this.label,
-    required this.onReset,
-  });
+  const _StaleAction({required this.label, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 240), // min-h-60
-      decoration: BoxDecoration(
-        color: th.bgSurface.withAlpha(153), // bg-surface/60
-        borderRadius: BorderRadius.circular(12), // rounded-xl
-        border: Border.all(color: Colors.white.withAlpha(13)), // white/5
-      ),
-      padding: const EdgeInsets.all(32), // p-8
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 48, // h-12 w-12
-            height: 48,
-            decoration: BoxDecoration(
-              color: th.bgCard, // bg-card
-              borderRadius: BorderRadius.circular(12), // rounded-xl
-            ),
-            child: Icon(
-              LucideIcons.clock3, // Clock3 size={24}
-              size: 24,
-              color: th.accentSoft, // text-accent-soft
-            ),
-          ),
-          const SizedBox(height: 12), // gap-3
-          Text(
-            t.timeBudget.emptyTitle,
-            style: TextStyle(
-              fontWeight: FontWeight.w600, // font-semibold
-              color: th.textPrimary, // text-ink
-            ),
-          ),
-          const SizedBox(height: 4), // mt-1
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 384), // max-w-sm
-            child: Text(
-              t.timeBudget.emptyHint(timeLabel: label),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 14, // text-sm
-                color: th.textMuted, // text-muted
-              ),
-            ),
-          ),
-          const SizedBox(height: 8), // mt-2
-          FilledButton(onPressed: onReset, child: Text(t.timeBudget.reset)),
-        ],
-      ),
-    );
+    // The virtualized grid reserves a single title line. Keep the full
+    // actionable label in the tooltip when the text cannot fit beside it.
+    const icon = Icon(LucideIcons.history, size: Workspace.iconSmall);
+    if (MediaQuery.sizeOf(context).width < Workspace.desktop ||
+        MediaQuery.textScalerOf(context).scale(14) > 18) {
+      return IconButton(tooltip: label, onPressed: onTap, icon: icon);
+    }
+    return TextButton.icon(onPressed: onTap, icon: icon, label: Text(label));
   }
 }
 
@@ -1492,10 +1307,7 @@ class _CustomTimeBudgetState extends State<_CustomTimeBudget> {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Row(
-        children: [
-          Expanded(
-            child: TsundokuTextField(
+      TsundokuTextField(
               placeholder: widget.t.timeBudget.customTimePlaceholder,
               keyboardType: TextInputType.number,
               inputFormatters: [
@@ -1506,9 +1318,13 @@ class _CustomTimeBudgetState extends State<_CustomTimeBudget> {
                   setState(() => _amount = int.tryParse(value)),
               onSubmitted: (_) => _apply(),
             ),
-          ),
-          const SizedBox(width: 6),
+          const SizedBox(height: Workspace.related),
           TsundokuSegmentedControl<int>(
+            expand: true,
+            itemHeight: math.max(
+              TsundokuTheme.of(context).target(context),
+              MediaQuery.textScalerOf(context).scale(18) + Workspace.related,
+            ),
             value: _minutesPerUnit,
             options: [
               SegmentedOption(value: 1, label: widget.t.timeBudget.unitMin),
@@ -1516,9 +1332,7 @@ class _CustomTimeBudgetState extends State<_CustomTimeBudget> {
             ],
             onChanged: (value) => setState(() => _minutesPerUnit = value),
           ),
-        ],
-      ),
-      const SizedBox(height: 6),
+      const SizedBox(height: Workspace.related),
       TsundokuButton(
         size: ButtonSize.sm,
         onPressed: (_amount ?? 0) > 0 ? _apply : null,
@@ -1526,98 +1340,4 @@ class _CustomTimeBudgetState extends State<_CustomTimeBudget> {
       ),
     ],
   );
-}
-
-class _PanelIconButton extends StatelessWidget {
-  final String tooltip;
-  final IconData icon;
-  final TsundokuTheme th;
-  final bool showTooltip;
-  final bool? selected;
-  final VoidCallback? onPressed;
-
-  const _PanelIconButton({
-    super.key,
-    required this.tooltip,
-    required this.icon,
-    required this.th,
-    this.showTooltip = true,
-    this.selected,
-    this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final active = selected == true;
-    final radius = BorderRadius.circular(8);
-    final square = Container(
-      width: 36,
-      height: 36,
-      decoration: BoxDecoration(
-        color: active ? th.accent.withAlpha(32) : th.bgElevated,
-        borderRadius: radius,
-        border: Border.all(
-          color: active ? th.accent.withAlpha(102) : Colors.white.withAlpha(26),
-        ),
-      ),
-      child: Icon(icon, size: 16, color: active ? th.accentSoft : th.textMuted),
-    );
-    final body = onPressed == null
-        ? IgnorePointer(child: square)
-        : Semantics(
-            button: true,
-            selected: selected,
-            child: InkWell(
-              onTap: onPressed,
-              borderRadius: radius,
-              child: square,
-            ),
-          );
-    if (showTooltip && tooltip.isNotEmpty) {
-      return Tooltip(message: tooltip, child: body);
-    }
-    return body;
-  }
-}
-
-class _PanelTextButton extends StatelessWidget {
-  final String label;
-  final IconData? icon;
-  final TsundokuTheme th;
-
-  const _PanelTextButton({required this.label, this.icon, required this.th});
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Container(
-        height: 36,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: th.bgElevated,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.white.withAlpha(26)), // white/10
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 15, color: th.textPrimary),
-              const SizedBox(width: 8),
-            ],
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: th.textPrimary,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Icon(LucideIcons.chevronDown, size: 14, color: th.textMuted),
-          ],
-        ),
-      ),
-    );
-  }
 }

@@ -48,6 +48,14 @@ class _BookCardState extends ConsumerState<BookCard> {
   }
 
   @override
+  void didUpdateWidget(covariant BookCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(widget.props.item, oldWidget.props.item)) {
+      _progress?.onItemReplaced(widget.props.item);
+    }
+  }
+
+  @override
   void dispose() {
     _progress
       ?..removeChangeListener(_onControllerChanged)

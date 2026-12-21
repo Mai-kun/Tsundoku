@@ -4,7 +4,10 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/api/server_session.dart';
+
 class DropPromptTarget {
+  final String? cycleToken;
   final String id;
   final String title;
   final String? type;
@@ -16,6 +19,7 @@ class DropPromptTarget {
 
   const DropPromptTarget({
     required this.id,
+    this.cycleToken,
     required this.title,
     this.type,
     this.isAnime,
@@ -28,7 +32,10 @@ class DropPromptTarget {
 
 class DropReasonPromptController extends Notifier<DropPromptTarget?> {
   @override
-  DropPromptTarget? build() => null;
+  DropPromptTarget? build() {
+    ref.watch(serverDataRevisionProvider);
+    return null;
+  }
 
   void open(DropPromptTarget target) {
     state = target;

@@ -77,8 +77,12 @@ class DropReasonModalState extends ConsumerState<DropReasonModal> {
     });
   }
 
+  bool _isCurrent(DropPromptTarget target) =>
+      mounted &&
+      identical(target, _effectiveTarget(ref.read(dropPromptStateProvider)));
+
   Future<void> _handleSave(DropPromptTarget target) async {
-    if (_saving) return;
+    if (_saving || !_isCurrent(target)) return;
     setState(() {
       _saving = true;
       _saveError = null;
@@ -92,13 +96,15 @@ class DropReasonModalState extends ConsumerState<DropReasonModal> {
       await api.updateStatusWithDropInfo(
         target.id,
         MediaStatus.dropped,
+        cycleToken: target.cycleToken,
         dropReason: _selectedReason,
         dropNotes: cleanNotes,
       );
+      if (!_isCurrent(target)) return;
       target.onSaved?.call(_selectedReason, cleanNotes);
       _close();
     } catch (e) {
-      if (mounted) {
+      if (_isCurrent(target)) {
         setState(() {
           _saveError = e;
         });
@@ -113,7 +119,7 @@ class DropReasonModalState extends ConsumerState<DropReasonModal> {
   }
 
   Future<void> _handleDeleteReason(DropPromptTarget target) async {
-    if (_saving) return;
+    if (_saving || !_isCurrent(target)) return;
     setState(() {
       _saving = true;
       _saveError = null;
@@ -124,13 +130,15 @@ class DropReasonModalState extends ConsumerState<DropReasonModal> {
       await api.updateStatusWithDropInfo(
         target.id,
         MediaStatus.dropped,
+        cycleToken: target.cycleToken,
         dropReason: '',
         dropNotes: '',
       );
+      if (!_isCurrent(target)) return;
       target.onSaved?.call(null, null);
       _close();
     } catch (e) {
-      if (mounted) {
+      if (_isCurrent(target)) {
         setState(() {
           _saveError = e;
         });

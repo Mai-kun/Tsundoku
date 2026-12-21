@@ -46,6 +46,14 @@ class _GameCardState extends ConsumerState<GameCard> {
   }
 
   @override
+  void didUpdateWidget(covariant GameCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(widget.props.item, oldWidget.props.item)) {
+      _progress?.onItemReplaced(widget.props.item);
+    }
+  }
+
+  @override
   void dispose() {
     _progress
       ?..removeChangeListener(_onControllerChanged)

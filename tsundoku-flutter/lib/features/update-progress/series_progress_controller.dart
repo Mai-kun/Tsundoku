@@ -164,6 +164,20 @@ class SeriesProgressController {
     }
   }
 
+  // Keep the per-work FIFO, but never carry debounced values, promotion
+  // handlers or failure state over to a different attempt at the same work.
+  void _bindCycle(String id, String? token) {
+    final pending = _pending[id];
+    if (pending != null && pending.latest.after.cycleToken != token) {
+      unawaited(_debouncers.remove(id)?.cancel());
+      _pending.remove(id);
+      clearOptimisticProgress(_container, id, cycleToken: pending.latest.after.cycleToken);
+    }
+    if (_promotions[id]?.latest.after.cycleToken != token) {
+      _dismissPromotion(id);
+    }
+  }
+
   void _publish(_SeriesEdit edit) {
     final item = edit.after;
     final id = item.id;
@@ -173,13 +187,13 @@ class SeriesProgressController {
         edit;
     if (_promotions[id] case final promotion?) promotion.latest = edit;
     final count = item.totalEpisodesWatched ?? 0;
-    applyOptimisticProgress(_container, id, count);
+    applyOptimisticProgress(_container, id, count, cycleToken: item.cycleToken);
     final cache = _ref.read(mediaDetailCacheProvider);
     final cached = cache.peek(id);
     MediaDetail? detail;
     if (edit.refreshAfterWrite && item is MediaDetail) {
       detail = item;
-    } else if (cached != null) {
+    } else if (cached != null && cached.cycleToken == item.cycleToken) {
       final seasons = cached.seasons;
       detail = cached.copyWithFields(
         status: item.status,
@@ -207,6 +221,7 @@ class SeriesProgressController {
     }
     if (!_isCurrent) return;
     final pending = _pending[id];
+    if (pending != null && pending.latest.after.cycleToken != edit.after.cycleToken) return;
     if (error != null) {
       pending?.failure = error;
       _showFailure(error);
@@ -234,24 +249,29 @@ class SeriesProgressController {
         stored ??
         (writeFailure == null ? edit.after : pending.knownBeforeWrites);
     final reportedError = error ?? (stored == null ? writeFailure : null);
-    clearOptimisticProgress(_container, id);
+    clearOptimisticProgress(_container, id, cycleToken: edit.after.cycleToken);
     if (result is MediaDetail) {
       for (final listener
           in _detailListeners[id]?.toList() ?? <_DetailListener>[]) {
         listener.saved(result, reportedError);
       }
     }
-    edit.onSaved?.call(result, reportedError);
+    if (result.cycleToken != edit.after.cycleToken) {
+      _dismissPromotion(id);
+    } else {
+      edit.onSaved?.call(result, reportedError);
+    }
     edit.onCommitted?.call();
   }
 
   Future<void> _writeSteps(
     TsundokuApi api,
     List<SeriesEpisodeStep> steps,
+    String? cycleToken,
   ) async {
     for (final step in steps) {
       if (!_isCurrent) return;
-      await api.setSeasonProgress(step.seasonId, step.currentEpisode);
+      await api.setSeasonProgress(step.seasonId, step.currentEpisode, cycleToken: cycleToken);
     }
   }
 
@@ -259,10 +279,14 @@ class SeriesProgressController {
     TsundokuApi api,
     String id,
     int value, {
+    required String? cycleToken,
     bool promote = false,
   }) async {
     final detail = await api.getMediaItem(id);
     if (!_isCurrent) return;
+    if (detail.cycleToken != cycleToken) {
+      throw ApiError(409);
+    }
     final seasons = detail.seasons ?? const <TvSeason>[];
     if (seasons.isEmpty) throw StateError('Series has no seasons');
 
@@ -278,7 +302,7 @@ class SeriesProgressController {
     final promotesBeforeProgress =
         explicitPromotion && detail.status == MediaStatus.completed;
     if (promotesBeforeProgress) {
-      await api.updateStatus(id, MediaStatus.inProgress);
+      await api.updateStatus(id, MediaStatus.inProgress, cycleToken: cycleToken);
       final reset = _applySteps(seasons, [
         for (final season in seasons)
           if (season.currentEpisode != 0)
@@ -286,9 +310,9 @@ class SeriesProgressController {
       ]);
       steps = seriesStepsToTotal(reset, value);
     }
-    await _writeSteps(api, steps);
+    await _writeSteps(api, steps, cycleToken);
     if (_isCurrent && explicitPromotion && !promotesBeforeProgress) {
-      await api.updateStatus(id, MediaStatus.inProgress);
+      await api.updateStatus(id, MediaStatus.inProgress, cycleToken: cycleToken);
     }
   }
 
@@ -301,6 +325,7 @@ class SeriesProgressController {
   }) {
     if (!_isCurrent) return null;
     final id = item.id;
+    _bindCycle(id, item.cycleToken);
     final previous = _pending[id]?.latest.after ?? item;
     final current = previous.totalEpisodesWatched ?? 0;
     final next = clampProgress(current + delta, item.totalEpisodesCount);
@@ -358,7 +383,7 @@ class SeriesProgressController {
           () => _writeEdit(
             api,
             edit,
-            () => _writeTotal(api, id, value, promote: retainFirstEpisode),
+            () => _writeTotal(api, id, value, cycleToken: item.cycleToken, promote: retainFirstEpisode),
           ),
         );
       },
@@ -397,29 +422,31 @@ class SeriesProgressController {
       },
       refreshAfterWrite: true,
     );
+    _bindCycle(id, item.cycleToken);
     _flushCard(id);
     if (!showPromotion) _dismissPromotion(id);
     _publish(edit);
     final api = _ref.read(apiClientProvider);
     final write = _enqueue(
       id,
-      () => _writeEdit(api, edit, () => _writeSteps(api, steps)),
+      () => _writeEdit(api, edit, () => _writeSteps(api, steps, item.cycleToken)),
     );
     if (promote && showPromotion) _showPromotion(edit);
     await write;
   }
 
-  Future<void> changeSeriesStatus(String id, MediaStatus status) {
+  Future<void> changeSeriesStatus(String id, MediaStatus status, {String? cycleToken}) {
     if (!_isCurrent) return Future<void>.value();
+    _bindCycle(id, cycleToken);
     _flushCard(id);
     _dismissPromotion(id);
     if (_pending.remove(id) != null) {
-      clearOptimisticProgress(_container, id);
+      clearOptimisticProgress(_container, id, cycleToken: cycleToken);
     }
     final api = _ref.read(apiClientProvider);
     return _enqueue(id, () async {
       try {
-        await api.updateStatus(id, status);
+        await api.updateStatus(id, status, cycleToken: cycleToken);
       } finally {
         if (_isCurrent && !_pending.containsKey(id)) {
           final stored = _detailListeners.containsKey(id)
@@ -481,6 +508,7 @@ class SeriesProgressController {
     final previous = origin.before;
     final cache = _ref.read(mediaDetailCacheProvider);
     final current = cache.peek(id) ?? latest.after;
+    if (current.cycleToken != previous.cycleToken) return;
     final value = undo
         ? previous.totalEpisodesWatched ?? 0
         : current.totalEpisodesWatched ?? 0;
@@ -519,7 +547,7 @@ class SeriesProgressController {
       _enqueue(
         id,
         () => _writeEdit(api, edit, () async {
-          if (undo) await _writeTotal(api, id, value);
+          if (undo) await _writeTotal(api, id, value, cycleToken: previous.cycleToken);
           if (!_isCurrent) return;
           if (previous.status == MediaStatus.dropped) {
             await api.updateStatusWithDropInfo(
@@ -527,9 +555,10 @@ class SeriesProgressController {
               previous.status,
               dropReason: previous.dropReason,
               dropNotes: previous.dropNotes,
+              cycleToken: previous.cycleToken,
             );
           } else {
-            await api.updateStatus(id, previous.status);
+            await api.updateStatus(id, previous.status, cycleToken: previous.cycleToken);
           }
         }, reconcile: true),
       ),

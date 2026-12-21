@@ -44,9 +44,10 @@ class _TvShowCardState extends ConsumerState<TvShowCard> {
     final oldItem = oldWidget.props.item;
     final item = widget.props.item;
     if (item.id != oldItem.id ||
+        item.cycleToken != oldItem.cycleToken ||
         item.totalEpisodesWatched != oldItem.totalEpisodesWatched) {
       _localEpisodesWatched =
-          ref.read(optimisticProgressProvider).entries[item.id]?.value ??
+          ref.read(optimisticProgressProvider).valueFor(item) ??
           item.totalEpisodesWatched ??
           0;
     }
@@ -61,7 +62,7 @@ class _TvShowCardState extends ConsumerState<TvShowCard> {
     final watched =
         ref.watch(
           optimisticProgressProvider.select(
-            (state) => state.entries[item.id]?.value,
+            (state) => state.valueFor(item),
           ),
         ) ??
         _localEpisodesWatched;
@@ -90,7 +91,10 @@ class _TvShowCardState extends ConsumerState<TvShowCard> {
     Future<void> stepEpisode(int delta) async {
       final onEpisodeStep = props.onEpisodeStep;
       if (onEpisodeStep == null) return;
-      bool showsSameItem() => mounted && widget.props.item.id == item.id;
+      bool showsSameItem() =>
+          mounted &&
+          widget.props.item.id == item.id &&
+          widget.props.item.cycleToken == item.cycleToken;
       final next = ref
           .read(seriesProgressControllerProvider)
           .stepSeriesEpisodes(

@@ -107,7 +107,8 @@ class _RelationLoadButtonState extends ConsumerState<RelationLoadButton> {
         : relations.loadRecommendations;
 
     return Wrap(
-      spacing: 8, // gap-2
+      spacing: Workspace.related,
+      runSpacing: Workspace.related,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         ExcludeFocus(
@@ -132,47 +133,36 @@ class _RelationLoadButtonState extends ConsumerState<RelationLoadButton> {
               placement: PopoverPlacement.bottomEnd,
               trigger: (context, ctx) => IgnorePointer(
                 child: Container(
-                  height: 32, // h-8
-                  padding: const EdgeInsets.symmetric(horizontal: 10), // px-2.5
+                  constraints: BoxConstraints(minHeight: th.target(context)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Workspace.field,
+                  ),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(Workspace.radius),
-                    border: Border.all(color: th.borderSubtle),
+                    border: Border.all(color: th.roles.input),
                     color: th.bgSurface,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(LucideIcons.link2, size: 13, color: th.accentSoft),
-                      const SizedBox(width: 8), // gap-2
+                      Icon(
+                        LucideIcons.link2,
+                        size: Workspace.iconSmall,
+                        color: th.accentSoft,
+                      ),
+                      const SizedBox(width: Workspace.related),
                       Flexible(
                         child: Text(
                           relations.sourceValue(name: _selectedLabel(t)),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12, // text-xs
-                            fontWeight: FontWeight.w600, // font-semibold
-                            color: th.textPrimary,
-                          ),
+                          style: Theme.of(context).textTheme.labelLarge,
                         ),
                       ),
-                      if (widget.loading) ...[
-                        const SizedBox(width: 8),
-                        SizedBox(
-                          width: 13,
-                          height: 13,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: th.success,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(width: 8),
+                      const SizedBox(width: Workspace.related),
                       Icon(
                         LucideIcons.chevronDown,
-                        size: 13,
+                        size: Workspace.iconSmall,
                         color: th.textMuted,
-                      ), // slate-400
+                      ),
                     ],
                   ),
                 ),
@@ -180,47 +170,20 @@ class _RelationLoadButtonState extends ConsumerState<RelationLoadButton> {
             ),
           ),
         ),
-        GestureDetector(
-          onTap: (widget.loading || _selected.isEmpty)
+        OutlinedButton.icon(
+          onPressed: widget.loading || _selected.isEmpty
               ? null
               : () => widget.onLoad(_selected, force: true),
-          child: Container(
-            height: 32, // h-8
-            padding: const EdgeInsets.symmetric(horizontal: 12), // px-3
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(Workspace.radius),
-              border: Border.all(
-                color: th.accent.withAlpha(102),
-              ), // border-accent/40
-              color: th.accent.withAlpha(26), // bg-accent/10
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (widget.loading) ...[
-                  SizedBox(
-                    width: 13,
-                    height: 13,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: th.roles.link,
-                    ),
+          icon: widget.loading
+              ? SizedBox.square(
+                  dimension: Workspace.iconSmall,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: th.roles.link,
                   ),
-                  const SizedBox(width: 8), // gap-2
-                ],
-                Flexible(
-                  child: Text(
-                    widget.loading ? t.common.loading : label,
-                    style: TextStyle(
-                      fontSize: 12, // text-xs
-                      fontWeight: FontWeight.w600, // font-semibold
-                      color: th.accentSoft,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+                )
+              : null,
+          label: Text(widget.loading ? t.common.loading : label),
         ),
       ],
     );

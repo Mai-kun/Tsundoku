@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/types/index.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart' as i18n;
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_types.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/notes_section.dart';
@@ -57,12 +58,18 @@ void main() {
             child: SingleChildScrollView(
               child: OverviewTab(
                 media: media,
-                support: support,
-                progressValue: progressValue,
-                progressPercent: progressPercent,
-                progressError: null,
-                onStep: (_) {},
-                onCounterChange: (_) {},
+                progress: overviewProgress(
+                  t: i18n.translationsFor(i18n.Locale.ru),
+                  media: media,
+                  support: support,
+                  progressValue: progressValue,
+                  progressPercent: progressPercent,
+                  progressError: null,
+                  onStep: (_) {},
+                  onCounterChange: (_) {},
+                  onEdit: () {},
+                  onChangeStatus: null,
+                ),
                 achievements: const [],
                 achievementsTotal: 0,
                 achievementsLoading: false,
@@ -73,7 +80,6 @@ void main() {
                 onToggleAllAchievements: () async {},
                 onOpenMedia: (_) {},
                 onSearch: (_) {},
-                onEdit: () {},
                 onSaveNotes: (_) async => true,
               ),
             ),
@@ -124,7 +130,7 @@ void main() {
   );
 
   testWidgets(
-    'книга: БЫСТРЫЕ ФАКТЫ + прогресс-страницы + Об издании + заметки',
+    'книга: прогресс-страницы + Об издании + заметки',
     (tester) async {
       await pumpTab(
         tester,
@@ -140,8 +146,8 @@ void main() {
       );
 
       expect(
-        find.textContaining(RegExp('Быстрые факты', caseSensitive: false)),
-        findsOneWidget,
+        tester.getTopLeft(find.text('Страницы')).dy,
+        lessThan(tester.getTopLeft(find.byType(NotesSection)).dy),
       );
       expect(find.text('Страницы'), findsOneWidget);
       expect(find.text('Об издании'), findsOneWidget);

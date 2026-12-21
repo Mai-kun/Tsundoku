@@ -59,7 +59,7 @@ void main() {
     );
 
     expect(
-      find.textContaining(RegExp('Быстрые факты', caseSensitive: false)),
+      find.bySemanticsLabel(RegExp('Быстрые факты', caseSensitive: false)),
       findsOneWidget,
     );
     expect(find.text('Аниме'), findsOneWidget);

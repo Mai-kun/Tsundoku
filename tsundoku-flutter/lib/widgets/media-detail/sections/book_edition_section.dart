@@ -36,8 +36,8 @@ class _BookEditionSectionState extends ConsumerState<BookEditionSection> {
     if (isbn == null || isbn.isEmpty) return;
     unawaited(
       platformService.copyText(isbn).then((_) {
+        if (!mounted || widget.media.isbn != isbn) return;
         final t = ref.read(tProvider);
-        if (!mounted) return;
         setState(() => _copied = true);
         showToast(
           ref,
@@ -152,52 +152,46 @@ class _BookEditionSectionState extends ConsumerState<BookEditionSection> {
                     ),
                   if (media.isbn?.isNotEmpty ?? false)
                     SizedBox(
-                      width: constraints.maxWidth, // col-span-2
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ), // px-3 py-2
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: th.borderSubtle),
-                          color: TsundokuTheme.of(context).bgHover,
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    t.searchModal.badgeIsbn,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w500,
-                                      color: th.textMuted,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    media.isbn!,
-                                    style: TextStyle(
-                                      fontFamily: 'monospace',
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      letterSpacing: 0.6, // tracking-wide
-                                      color: th.textPrimary,
-                                    ),
-                                  ),
-                                ],
+                      width: constraints.maxWidth,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: Workspace.related,
+                        runSpacing: Workspace.related,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                t.searchModal.badgeIsbn,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: th.textMuted),
+                              ),
+                              Text(
+                                media.isbn!,
+                                style: Theme.of(context).textTheme.labelLarge,
+                              ),
+                            ],
+                          ),
+                          Tooltip(
+                            message: edition.copyIsbn,
+                            excludeFromSemantics: true,
+                            child: TextButton.icon(
+                              onPressed: _copyIsbn,
+                              icon: Icon(
+                                _copied ? LucideIcons.check : LucideIcons.copy,
+                                size: Workspace.iconSmall,
+                                color: _copied ? th.success : null,
+                              ),
+                              label: Text(
+                                _copied ? edition.copied : edition.copy,
+                                semanticsLabel: _copied
+                                    ? edition.isbnCopied
+                                    : edition.copyIsbn,
                               ),
                             ),
-                            _CopyIsbnButton(
-                              t: t,
-                              copied: _copied,
-                              onTap: _copyIsbn,
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                 ],
@@ -205,99 +199,6 @@ class _BookEditionSectionState extends ConsumerState<BookEditionSection> {
             },
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _CopyIsbnButton extends StatefulWidget {
-  final Translations t;
-  final bool copied;
-  final VoidCallback onTap;
-
-  const _CopyIsbnButton({
-    required this.t,
-    required this.copied,
-    required this.onTap,
-  });
-
-  @override
-  State<_CopyIsbnButton> createState() => _CopyIsbnButtonState();
-}
-
-class _CopyIsbnButtonState extends State<_CopyIsbnButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: widget.t.mediaDetailUi.bookEdition.copyIsbn,
-      child: Semantics(
-        button: true,
-        label: widget.t.mediaDetailUi.bookEdition.copyIsbn,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() => _hovered = false),
-          child: GestureDetector(
-            onTap: widget.onTap,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 140),
-              curve: Curves.easeOutCubic,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 4,
-              ), // px-2.5 py-1
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(Workspace.radius),
-                border: Border.all(
-                  color: TsundokuTheme.of(context).borderSubtle,
-                ),
-                color: _hovered
-                    ? Theme.of(context).hoverColor
-                    : TsundokuTheme.of(context).bgHover,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (widget.copied) ...[
-                    Icon(
-                      LucideIcons.check,
-                      size: 13,
-                      color: TsundokuTheme.of(context).success,
-                    ),
-                    const SizedBox(width: Workspace.related), // gap-1.5
-                    Text(
-                      widget.t.mediaDetailUi.bookEdition.copied,
-                      style: TextStyle(
-                        fontSize: 11, // text-[11px]
-                        fontWeight: FontWeight.w500, // font-medium
-                        color: TsundokuTheme.of(context).success,
-                      ),
-                    ),
-                  ] else ...[
-                    Icon(
-                      LucideIcons.copy,
-                      size: 13,
-                      color: TsundokuTheme.of(context).textMuted,
-                    ),
-                    const SizedBox(width: Workspace.related),
-                    Text(
-                      widget.t.mediaDetailUi.bookEdition.copy,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: _hovered
-                            ? TsundokuTheme.of(context).textPrimary
-                            : TsundokuTheme.of(context).textPrimary,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

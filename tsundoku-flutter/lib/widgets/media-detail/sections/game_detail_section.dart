@@ -17,11 +17,35 @@ import '../../../shared/ui/tsundoku_image.dart';
 import '../../../shared/ui/tsundoku_scroll.dart';
 import 'progress_card.dart';
 
+/// Games track hours without a known total. Keep the achievement browser
+/// in Overview when the counter moves beside the title on narrow screens.
+Widget gamePlaytime({
+  required Translations t,
+  required String progressLabel,
+  required int progressValue,
+  required Object? progressError,
+  required ValueChanged<int> onCounterChange,
+}) => ProgressCard(
+  label: progressLabel,
+  unitShort: t.progress.unitShortH,
+  value: progressValue,
+  counterText: t.detail.factsHours(
+    count: progressValue,
+    displayCount: formatNumber(progressValue, t.locale),
+  ),
+  total: 0,
+  percent: 0,
+  minsPerUnit: null,
+  doneLabel: t.progress.playedVerb,
+  remainLabel: t.progress.remainPlayVerb,
+  paceOptions: const [],
+  startHint: t.progress.startHours,
+  error: progressError,
+  onStep: (delta) => onCounterChange(progressValue + delta),
+  onCounterChange: onCounterChange,
+);
+
 class GameDetailSection extends ConsumerStatefulWidget {
-  final int progressValue;
-  final String progressLabel;
-  final Object? progressError;
-  final void Function(int value) onCounterChange;
   final List<GameAchievementItem> achievements;
   final int achievementsTotal;
   final bool achievementsLoading;
@@ -38,10 +62,6 @@ class GameDetailSection extends ConsumerStatefulWidget {
 
   const GameDetailSection({
     super.key,
-    required this.progressValue,
-    required this.progressLabel,
-    required this.progressError,
-    required this.onCounterChange,
     required this.achievements,
     required this.achievementsTotal,
     required this.achievementsLoading,
@@ -145,39 +165,7 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
-    final locale = ref.watch(i18nProvider);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Games track hours without a known total.
-        ProgressCard(
-          label: widget.progressLabel,
-          unitShort: t.progress.unitShortH,
-          value: widget.progressValue,
-          counterText: t.detail.factsHours(
-            count: widget.progressValue,
-            displayCount: formatNumber(widget.progressValue, locale),
-          ),
-          total: 0,
-          percent: 0,
-          minsPerUnit: null,
-          doneLabel: t.progress.playedVerb,
-          remainLabel: t.progress.remainPlayVerb,
-          paceOptions: const [],
-          startHint: t.progress.startHours,
-          error: widget.progressError,
-          onStep: (delta) =>
-              widget.onCounterChange(widget.progressValue + delta),
-          onCounterChange: widget.onCounterChange,
-        ),
-        const SizedBox(height: 16), // gap-4
-        _achievementsSection(t, th),
-      ],
-    );
-  }
-
-  Widget _achievementsSection(Translations t, TsundokuTheme th) {
     final filtered = _filteredAchievements;
     final paged = _pagedAchievements;
     final strings = t.detail.gameAchievements;

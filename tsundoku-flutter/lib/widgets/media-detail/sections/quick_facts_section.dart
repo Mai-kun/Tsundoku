@@ -120,48 +120,30 @@ class QuickFactsSection extends ConsumerWidget {
       country = flag.isNotEmpty ? '$flag $name' : name;
     }
 
-    final chips = <String>[
+    final facts = <String>[
       typeLabel,
+      ?measure,
+      ?statusLabel,
       ?language,
       ?country,
-      ?statusLabel,
-      ?measure,
     ];
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          t.detail.quickFacts,
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
-        const SizedBox(height: 8), // space-y-2
-        Wrap(
-          spacing: 8, // gap-2
-          runSpacing: 8,
-          children: [
-            for (final chip in chips)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ), // px-3 py-1.5
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8), // rounded-lg
-                  border: Border.all(color: th.borderSubtle),
-                  color: th.bgSurface.withAlpha(153), // bg-surface/60
-                ),
-                child: Text(
-                  chip,
-                  style: TextStyle(
-                    fontSize: 12, // text-xs
-                    color: th.textMuted, // text-muted
-                  ),
-                ),
+    return Semantics(
+      container: true,
+      label: t.detail.quickFacts,
+      child: Wrap(
+        spacing: Workspace.field,
+        runSpacing: Workspace.tight,
+        children: [
+          for (final fact in facts)
+            Text(
+              fact,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: th.textMuted,
               ),
-          ],
-        ),
-      ],
+            ),
+        ],
+      ),
     );
   }
 }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -255,6 +256,86 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(HomeView), findsOneWidget);
+  });
+
+  testWidgets('F01a Back and Escape dismiss the anchored language menu', (
+    tester,
+  ) async {
+    final container = await _pumpShell(tester);
+    final route = ModalRoute.of(tester.element(find.byType(HomeView)))!;
+    final trigger = find.byType(TsundokuPopoverMenu<i18n.Locale>);
+    final menu = tester.widget<TsundokuPopoverMenu<i18n.Locale>>(trigger);
+    final other = find.text(
+      menu.options.firstWhere((o) => o.value != menu.selected).label,
+    );
+    expect(route.popDisposition, RoutePopDisposition.bubble);
+    await tester.tap(trigger);
+    await tester.pumpAndSettle();
+    expect(other, findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(other, findsNothing);
+    expect(route.popDisposition, RoutePopDisposition.bubble);
+
+    final home = tester.widget<HomeView>(find.byType(HomeView));
+    home.onOpen(MediaItem.fromJson(_book));
+    await tester.pumpAndSettle();
+    for (final escape in [true, false]) {
+      await tester.tap(trigger);
+      await tester.pumpAndSettle();
+      expect(other, findsOneWidget);
+      if (escape) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      } else {
+        await tester.binding.handlePopRoute();
+      }
+      await tester.pumpAndSettle();
+      expect(other, findsNothing);
+      expect(find.byType(MediaDetailView), findsOneWidget);
+      expect(container.read(navigationHistoryProvider).canGoBack, isTrue);
+    }
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeView), findsOneWidget);
+    expect(container.read(navigationHistoryProvider).canGoForward, isTrue);
+  });
+
+  testWidgets('F01a a popover belongs to its dialog and restores focus', (
+    tester,
+  ) async {
+    await _pumpShell(tester);
+    final home = tester.element(find.byType(HomeView));
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    final dialog = showDialog<void>(
+      context: home,
+      builder: (_) => Dialog(
+        child: TsundokuPopoverMenu<int>(
+          id: 'nested',
+          options: const [PopoverOption(value: 1, label: 'Option')],
+          selected: 1,
+          onSelect: (_) {},
+          label: 'Choice',
+          trigger: (_, _) => Focus(focusNode: focus, child: const Text('Open')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    focus.requestFocus();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Option'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Option'), findsNothing);
+    expect(find.text('Open'), findsOneWidget);
+    expect(focus.hasFocus, isTrue);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Open'), findsNothing);
+    await dialog;
+    expect(ModalRoute.of(home)!.popDisposition, RoutePopDisposition.bubble);
   });
 
   testWidgets('F01a system back leaves the underlying list picker open', (

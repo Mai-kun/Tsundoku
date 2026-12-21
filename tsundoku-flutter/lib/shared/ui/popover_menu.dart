@@ -53,30 +53,55 @@ class PopoverCoordinator {
   static final PopoverCoordinator instance = PopoverCoordinator._();
 
   VoidCallback? _activeDismiss;
+  ModalRoute<dynamic>? _route;
+  LocalHistoryEntry? _entry;
 
   /// Registers an opened popover. If another popover is currently open,
   /// its dismiss callback is invoked immediately.
-  void registerOpen(VoidCallback dismiss) {
-    if (_activeDismiss != null && _activeDismiss != dismiss) {
-      final prev = _activeDismiss;
-      _activeDismiss = null;
-      prev?.call();
-    }
+  void registerOpen(BuildContext context, VoidCallback dismiss) {
+    if (_activeDismiss == dismiss) return;
+    closeAll();
     _activeDismiss = dismiss;
+    final route = ModalRoute.of(context);
+    _route = route;
+    if (route == null) return;
+    // Let Back dismiss the menu on its own route, including inside dialogs
+    // and on Home where the next Back should bubble to the platform.
+    final entry = LocalHistoryEntry(
+      impliesAppBarDismissal: false,
+      onRemove: () {
+        if (_activeDismiss == dismiss) closeAll();
+      },
+    );
+    _entry = entry;
+    route.addLocalHistoryEntry(entry);
   }
 
   /// Unregisters the dismiss callback if it was active.
   void unregister(VoidCallback dismiss) {
     if (_activeDismiss == dismiss) {
       _activeDismiss = null;
+      _route = null;
+      final entry = _entry;
+      _entry = null;
+      entry?.remove();
     }
+  }
+
+  // The shell can veto route pops when it owns navigation history.
+  // Leave a menu behind a newer dialog alone until its route is current.
+  bool dismissIfCurrent() {
+    if (_route?.isCurrent != true) return false;
+    closeAll();
+    return true;
   }
 
   /// Closes the currently active popover if any.
   void closeAll() {
     final active = _activeDismiss;
-    _activeDismiss = null;
-    active?.call();
+    if (active == null) return;
+    unregister(active);
+    active();
   }
 }
 
@@ -168,7 +193,7 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
 
   void _show() {
     _cancelPendingClose();
-    PopoverCoordinator.instance.registerOpen(_hide);
+    PopoverCoordinator.instance.registerOpen(context, _hide);
     setState(() => _isOpen = true);
     _portalController.show();
     _animController.forward(from: 0.0);

@@ -45,6 +45,7 @@ import '../shared/ui/image_lightbox.dart';
 import '../shared/ui/context_menu_controller.dart';
 import '../shared/ui/lightbox.dart';
 import '../shared/ui/modal.dart';
+import '../shared/ui/popover_menu.dart';
 import '../shared/ui/tsundoku_image.dart';
 import '../shared/ui/tsundoku_scroll.dart';
 import '../shared/ui/toast.dart';
@@ -598,6 +599,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
         ref.read(lightboxProvider.notifier).closeLightbox();
         return true;
       }
+      if (PopoverCoordinator.instance.dismissIfCurrent()) return true;
       final rootNav = Navigator.maybeOf(context, rootNavigator: true);
       if (rootNav != null && rootNav.canPop()) {
         unawaited(rootNav.maybePop());

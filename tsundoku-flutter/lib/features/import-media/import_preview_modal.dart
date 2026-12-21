@@ -13,6 +13,7 @@ import 'package:tsundoku_flutter/shared/i18n/generated/legacy_features.g.dart'
     as legacy;
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
 import 'package:tsundoku_flutter/shared/types/import_file_report.dart';
 import 'package:tsundoku_flutter/shared/ui/modal.dart';
@@ -25,19 +26,6 @@ typedef PreviewCommitCallback = Future<void> Function(
   int? totalPreviewCount,
   List<ParsedMediaItemDto>? skippedItems,
 });
-
-const Color _cBg = Color(0xFF0B0D14);
-const Color _cPanel = Color(0xFF121624);
-const Color _cPanel2 = Color(0xFF171C2E);
-const Color _cLine = Color(0xFF262D45);
-const Color _cTx = Color(0xFFEEF0F8);
-const Color _cTx2 = Color(0xFFAAB1C8);
-const Color _cAc = Color(0xFF6D5EFC);
-const Color _cAc2 = Color(0xFF8B7FFF);
-const Color _cOk = Color(0xFF4ADE9B);
-const Color _cWarn = Color(0xFFFBBF24);
-const Color _cBad = Color(0xFFFB7185);
-const Color _cInfo = Color(0xFF38BDF8);
 
 enum PreviewMediaKind {
   game,
@@ -65,15 +53,22 @@ enum PreviewMediaKind {
 }
 
 enum TargetStatus {
-  reading(1, _cInfo),
-  postponed(3, _cWarn),
-  planned(0, _cAc2),
-  completed(2, _cOk),
-  dropped(4, _cBad);
+  reading(1),
+  postponed(3),
+  planned(0),
+  completed(2),
+  dropped(4);
 
-  const TargetStatus(this.statusValue, this.color);
+  const TargetStatus(this.statusValue);
   final int statusValue;
-  final Color color;
+
+  Color color(TsundokuTheme th) => switch (this) {
+    TargetStatus.reading => th.roles.info,
+    TargetStatus.postponed => th.warning,
+    TargetStatus.planned => th.accentSoft,
+    TargetStatus.completed => th.success,
+    TargetStatus.dropped => th.danger,
+  };
 
   String labelFor(PreviewMediaKind kind, Translations t) {
     final s = t.importModal.preview.statuses;
@@ -174,17 +169,12 @@ class _PreviewEntry {
   final String key;
   final ParsedMediaItemDto item;
   final String groupName;
-  final double hue;
-  final Color gradStart;
-  final Color gradEnd;
 
   const _PreviewEntry({
     required this.key,
     required this.item,
     required this.groupName,
-    required this.hue,
-    required this.gradStart,
-    required this.gradEnd,
+
   });
 
   bool get isExisting =>
@@ -371,14 +361,11 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
         usedKeys.add(key);
       }
       final groupName = _groupNameFor(item);
-      final hue = ((i * 47) % 360).toDouble();
+
       final entry = _PreviewEntry(
         key: key,
         item: item,
         groupName: groupName,
-        hue: hue,
-        gradStart: HSLColor.fromAHSL(1, hue, .55, .42).toColor(),
-        gradEnd: HSLColor.fromAHSL(1, (hue + 40) % 360, .5, .28).toColor(),
       );
       nextEntries.add(entry);
       byGroup.putIfAbsent(groupName, () => <_PreviewEntry>[]).add(entry);
@@ -737,6 +724,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
       );
 
   Widget _buildFileReport(Translations t, ImportFileReport report) {
+    final th = TsundokuTheme.of(context);
     final copy = t.importsFlow;
     final json = report.format == 'json';
     String rowLabel(int position, String code) {
@@ -752,11 +740,11 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
     }
 
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(Workspace.inset),
       children: [
         Text(copy.report, style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
-        Text(_fileSummary(t, report), style: const TextStyle(color: _cTx)),
+        Text(_fileSummary(t, report), style: TextStyle(color: th.textPrimary)),
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,
@@ -778,7 +766,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
           ],
         ),
         if (report.rejectedCount > 0) ...[
-          const Divider(height: 28, color: _cLine),
+          Divider(height: 28, color: th.borderSubtle),
           Text(json ? copy.jsonHint : copy.csvHint),
           if (report.rejectedRows.length < report.rejectedCount)
             Text(copy.limited(count: report.rejectedRows.length)),
@@ -794,11 +782,14 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
 
   @override
   Widget build(BuildContext context) {
+    final th = TsundokuTheme.of(context);
     final preview = widget.preview;
     final t = ref.watch(tProvider);
     final p = t.importModal.preview;
     final vp = MediaQuery.sizeOf(context);
-    final wide = vp.width >= 760;
+    // Stack the controls and keep both lazy lists bounded on short or scaled displays.
+    final wide = vp.width >= Workspace.desktop && vp.height >= 720 &&
+        MediaQuery.textScalerOf(context).scale(14) <= 15;
     final modalHeight = math.max(280.0, math.min(820.0, vp.height * 0.86 - 32));
     if (_showFileReport && preview != null) {
       return TsundokuModal(
@@ -810,49 +801,24 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
       );
     }
 
-    final visible = preview != null
-        ? _filteredEntries()
-        : const <_PreviewEntry>[];
-    final existingCount =
-        preview?.existingCount ?? _entries.where((e) => e.isExisting).length;
-    final probableCount =
-        preview?.probableDuplicateCount ??
-        _entries
-            .where((e) => e.item.duplicateStatus == 'ProbableDuplicate')
-            .length;
+    if (preview == null) return const SizedBox.shrink();
+    final visible = _filteredEntries();
+    final existingCount = preview.existingCount;
+    final probableCount = preview.probableDuplicateCount;
     final baseUrl = ref.watch(apiBaseUrlProvider);
     final apiToken = ref.watch(apiTokenProvider);
     final authHeaders = TsundokuApi.authHeadersForToken(apiToken);
     final imageHeaders = authHeaders.isEmpty ? null : authHeaders;
 
-    return OverlayPortal(
-      controller: _lightboxPortal,
-      overlayChildBuilder: (_) => _CoverLightboxOverlay(
-        url: _lightboxUrl,
-        title: _lightboxTitle,
-        onClose: _closeCoverLightbox,
-      ),
-      child: TsundokuModal(
-        isOpen: widget.isOpen && preview != null,
-        size: ModalSize.xl,
-        closable: !_committing,
-        onClose: widget.onClose,
-        contentPadding: EdgeInsets.zero,
-        child: preview == null
-            ? const SizedBox.shrink()
-            : Container(
-                constraints: BoxConstraints(
-                  maxWidth: 1180,
-                  maxHeight: modalHeight,
-                ),
-                height: modalHeight,
-                decoration: BoxDecoration(
-                  color: _cPanel,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: _cLine),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
+    final items = _buildMainPanel(
+      visible: visible,
+      wide: wide,
+      translations: t,
+      previewTranslations: p,
+      baseUrl: baseUrl,
+      imageHeaders: imageHeaders,
+    );
+    final layout = Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _Header(
@@ -881,63 +847,24 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                       onNewFilterChanged: (val) =>
                           setState(() => _newFilter = val),
                     ),
-                    const Divider(height: 1, thickness: 1, color: _cLine),
-                    Expanded(
-                      child: wide
-                          ? Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                SizedBox(width: 340, child: _buildSidePanel(t)),
-                                const VerticalDivider(
-                                  width: 1,
-                                  thickness: 1,
-                                  color: _cLine,
-                                ),
-                                Expanded(
-                                  child: _buildMainPanel(
-                                    visible: visible,
-                                    wide: true,
-                                    translations: t,
-                                    previewTranslations: p,
-                                    baseUrl: baseUrl,
-                                    imageHeaders: imageHeaders,
-                                  ),
-                                ),
-                              ],
-                            )
-                          : LayoutBuilder(
-                              builder: (context, bodyConstraints) => Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  ConstrainedBox(
-                                    constraints: BoxConstraints(
-                                      maxHeight: math.min(
-                                        vp.height * 0.34,
-                                        bodyConstraints.maxHeight * 0.42,
-                                      ),
-                                    ),
-                                    child: _buildSidePanel(t),
-                                  ),
-                                  const Divider(
-                                    height: 1,
-                                    thickness: 1,
-                                    color: _cLine,
-                                  ),
-                                  Expanded(
-                                    child: _buildMainPanel(
-                                      visible: visible,
-                                      wide: false,
-                                      translations: t,
-                                      previewTranslations: p,
-                                      baseUrl: baseUrl,
-                                      imageHeaders: imageHeaders,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                    ),
-                    const Divider(height: 1, thickness: 1, color: _cLine),
+                    Divider(height: 1, thickness: 1, color: th.borderSubtle),
+                    if (wide)
+                      Expanded(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SizedBox(width: 340, child: _buildSidePanel(t)),
+                            VerticalDivider(width: 1, color: th.borderSubtle),
+                            Expanded(child: items),
+                          ],
+                        ),
+                      )
+                    else ...[
+                      SizedBox(height: modalHeight * .42, child: _buildSidePanel(t)),
+                      Divider(height: 1, color: th.borderSubtle),
+                      items,
+                    ],
+                    Divider(height: 1, thickness: 1, color: th.borderSubtle),
                     _Footer(
                       selectedCount: _selectedKeys.length,
                       selectedBySite: _selectedBySite,
@@ -947,13 +874,35 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                       onImport: _handleCommit,
                     ),
                   ],
+                );
+    return OverlayPortal(
+      controller: _lightboxPortal,
+      overlayChildBuilder: (_) => _CoverLightboxOverlay(
+        url: _lightboxUrl,
+        title: _lightboxTitle,
+        onClose: _closeCoverLightbox,
+      ),
+      child: TsundokuModal(
+        isOpen: widget.isOpen,
+        size: ModalSize.xl,
+        closable: !_committing,
+        onClose: widget.onClose,
+        contentPadding: EdgeInsets.zero,
+        child: Container(
+                constraints: BoxConstraints(
+                  maxWidth: 1180,
+                  maxHeight: modalHeight,
                 ),
+                height: modalHeight,
+
+                child: wide ? layout : SingleChildScrollView(child: layout),
               ),
       ),
     );
   }
 
   Widget _buildSidePanel(Translations t) {
+    final th = TsundokuTheme.of(context);
     final p = t.importModal.preview;
     final onlyCompletedLabel = switch (_previewMediaKind) {
       PreviewMediaKind.game => p.presetOnlyCompletedGame,
@@ -989,31 +938,31 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                       : () => setState(() => _showFileReport = true),
                   child: Text(t.importsFlow.report),
                 ),
-              const Divider(height: 16, color: _cLine),
+              Divider(height: 16, color: th.borderSubtle),
             ],
             Wrap(
-              spacing: 6,
-              runSpacing: 6,
+              spacing: Workspace.related,
+              runSpacing: Workspace.related,
               children: [
-                _PresetButton(
-                  label: p.presetAll,
-                  onTap: () => _applyPreset(_ImportPreset.all),
+                OutlinedButton(
+                  onPressed: () => _applyPreset(_ImportPreset.all),
+                  child: Text(p.presetAll),
                 ),
-                _PresetButton(
-                  label: onlyCompletedLabel,
-                  onTap: () => _applyPreset(_ImportPreset.read),
+                OutlinedButton(
+                  onPressed: () => _applyPreset(_ImportPreset.read),
+                  child: Text(onlyCompletedLabel),
                 ),
-                _PresetButton(
-                  label: p.presetNone,
-                  onTap: () => _applyPreset(_ImportPreset.none),
+                OutlinedButton(
+                  onPressed: () => _applyPreset(_ImportPreset.none),
+                  child: Text(p.presetNone),
                 ),
               ],
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
+              padding: const EdgeInsets.symmetric(vertical: Workspace.related),
               child: Text(
                 onlyCompletedHint,
-                style: const TextStyle(fontSize: 13, color: _cTx2),
+                style: TextStyle(fontSize: 13, color: th.textMuted),
               ),
             ),
             for (final g in _groupNames) ...[
@@ -1078,6 +1027,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
     required String baseUrl,
     required Map<String, String>? imageHeaders,
   }) {
+    final th = TsundokuTheme.of(context);
     final p = translations.importModal.preview;
     final visibleSelectedCount = visible
         .where((e) => _selectedKeys.contains(e.key))
@@ -1091,145 +1041,11 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
           e.item.duplicateStatus == 'ProbableDuplicate' &&
           (e.item.matchedLibraryTitle?.trim().isNotEmpty ?? false),
     );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: _cLine)),
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final selectAllControl = InkWell(
-                onTap: visible.isEmpty ? null : () => _toggleVisible(visible),
-                borderRadius: BorderRadius.circular(6),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _CompactCheckbox(
-                        tristate: true,
-                        value: visibleState,
-                        onChanged: visible.isEmpty
-                            ? null
-                            : (_) => _toggleVisible(visible),
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          p.selectAllVisible,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: _cTx,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-
-              final countText = Text(
-                p.visibleSelectionSummary(
-                  visible: visible.length,
-                  selected: visibleSelectedCount,
-                ),
-                style: const TextStyle(fontSize: 13, color: _cTx2),
-              );
-
-              final chips = <Widget>[
-                if (_selectedGroup != null)
-                  _FilterChip(
-                    label: p.statusFilter(status: _selectedGroup!),
-                    onRemove: () => setState(() => _selectedGroup = null),
-                  ),
-                if (_selectedSite != null)
-                  _FilterChip(
-                    label: p.siteFilter(site: _selectedSite!),
-                    onRemove: () => setState(() => _selectedSite = null),
-                  ),
-                if (_searchQuery.trim().isNotEmpty)
-                  _FilterChip(
-                    label: '«${_searchQuery.trim()}»',
-                    onRemove: () {
-                      _searchController.clear();
-                      setState(() => _searchQuery = '');
-                    },
-                  ),
-              ];
-
-              final quickClarifyBtn =
-                  _newFilter == _NewFilter.needsClarification && hasClarifyItems
-                  ? _QuickClarifyActionsButton(
-                      previewTranslations: previewTranslations,
-                      onSelectAction: (action) =>
-                          _applyBulkResolutionAction(visible, action),
-                    )
-                  : null;
-
-              final sortDropdown = _CustomSelect<_ImportSort>(
-                id: 'import-preview-sort',
-                value: _sort,
-                height: 36,
-                options: [
-                  PopoverOption(
-                    value: _ImportSort.byDefault,
-                    label: p.sortDefault,
-                  ),
-                  PopoverOption(value: _ImportSort.byTitle, label: p.sortTitle),
-                  PopoverOption(value: _ImportSort.bySite, label: p.sortSite),
-                ],
-                onChanged: (val) => setState(() => _sort = val),
-              );
-
-              if (constraints.maxWidth >= 500) {
-                return Row(
-                  children: [
-                    Expanded(
-                      child: Wrap(
-                        spacing: 10,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          selectAllControl,
-                          countText,
-                          ...chips,
-                          ?quickClarifyBtn,
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    sortDropdown,
-                  ],
-                );
-              }
-
-              return Wrap(
-                spacing: 10,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  selectAllControl,
-                  countText,
-                  ...chips,
-                  ?quickClarifyBtn,
-                  sortDropdown,
-                ],
-              );
-            },
-          ),
-        ),
-        Expanded(
-          child: visible.isEmpty
+    final results = visible.isEmpty
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
+                      horizontal: Workspace.inset,
                       vertical: 40,
                     ),
                     child: Column(
@@ -1237,20 +1053,11 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                       children: [
                         Text(
                           p.nothingFound,
-                          style: TextStyle(fontSize: 15, color: _cTx2),
+                          style: TextStyle(fontSize: 15, color: th.textMuted),
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: Workspace.related),
                         FilledButton(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: _cAc,
-                            foregroundColor: Colors.white,
-                            overlayColor: _cAc2,
-                            minimumSize: const Size(0, 36),
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(9),
-                            ),
-                          ),
+
                           onPressed: _resetFilters,
                           child: Text(p.clearFilters),
                         ),
@@ -1271,10 +1078,10 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                     child: ListView.builder(
                       controller: _listScrollController,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
+                        horizontal: Workspace.related,
+                        vertical: Workspace.related,
                       ),
-                      itemExtent: hasComparisonBoxes ? null : 84.0,
+                      itemExtent: hasComparisonBoxes || !wide ? null : 84.0,
                       scrollCacheExtent: const ScrollCacheExtent.pixels(600),
                       addAutomaticKeepAlives: false,
                       itemCount: visible.length,
@@ -1310,8 +1117,147 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                       },
                     ),
                   ),
+                );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: Workspace.related),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: th.borderSubtle)),
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final selectAllControl = InkWell(
+                onTap: visible.isEmpty ? null : () => _toggleVisible(visible),
+                borderRadius: BorderRadius.circular(Workspace.radius),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Checkbox(
+                        tristate: true,
+                        value: visibleState,
+                        onChanged: visible.isEmpty
+                            ? null
+                            : (_) => _toggleVisible(visible),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          p.selectAllVisible,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: th.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+              );
+
+              final countText = Text(
+                p.visibleSelectionSummary(
+                  visible: visible.length,
+                  selected: visibleSelectedCount,
+                ),
+                style: TextStyle(fontSize: 13, color: th.textMuted),
+              );
+
+              final chips = <Widget>[
+                if (_selectedGroup != null)
+                  InputChip(
+                    label: Text(p.statusFilter(status: _selectedGroup!)),
+                    onDeleted: () => setState(() => _selectedGroup = null),
+                  ),
+                if (_selectedSite != null)
+                  InputChip(
+                    label: Text(p.siteFilter(site: _selectedSite!)),
+                    onDeleted: () => setState(() => _selectedSite = null),
+                  ),
+                if (_searchQuery.trim().isNotEmpty)
+                  InputChip(
+                    label: Text('«${_searchQuery.trim()}»'),
+                    onDeleted: () {
+                      _searchController.clear();
+                      setState(() => _searchQuery = '');
+                    },
+                  ),
+              ];
+
+              final quickClarifyBtn =
+                  _newFilter == _NewFilter.needsClarification && hasClarifyItems
+                  ? _QuickClarifyActionsButton(
+                      previewTranslations: previewTranslations,
+                      onSelectAction: (action) =>
+                          _applyBulkResolutionAction(visible, action),
+                    )
+                  : null;
+
+              final sortDropdown = _CustomSelect<_ImportSort>(
+                id: 'import-preview-sort',
+                value: _sort,
+
+                options: [
+                  PopoverOption(
+                    value: _ImportSort.byDefault,
+                    label: p.sortDefault,
+                  ),
+                  PopoverOption(value: _ImportSort.byTitle, label: p.sortTitle),
+                  PopoverOption(value: _ImportSort.bySite, label: p.sortSite),
+                ],
+                onChanged: (val) => setState(() => _sort = val),
+              );
+
+              if (constraints.maxWidth >= 500) {
+                return Row(
+                  children: [
+                    Expanded(
+                      child: Wrap(
+                        spacing: Workspace.related,
+                        runSpacing: Workspace.related,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          selectAllControl,
+                          countText,
+                          ...chips,
+                          ?quickClarifyBtn,
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: Workspace.related),
+                    sortDropdown,
+                  ],
+                );
+              }
+
+              return Wrap(
+                spacing: Workspace.related,
+                runSpacing: Workspace.related,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  selectAllControl,
+                  countText,
+                  ...chips,
+                  ?quickClarifyBtn,
+                  sortDropdown,
+                ],
+              );
+            },
+          ),
         ),
+        if (wide)
+          Expanded(child: results)
+        else
+          SizedBox(
+            height: math.max(320.0, MediaQuery.sizeOf(context).height * .55),
+            child: results,
+          ),
       ],
     );
   }
@@ -1334,9 +1280,10 @@ class _Header extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final th = TsundokuTheme.of(context);
     final p = ref.watch(tProvider).importModal.preview;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 14, 12),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1346,36 +1293,32 @@ class _Header extends ConsumerWidget {
               children: [
                 Text(
                   p.title,
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
-                    color: _cTx,
-                  ),
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 2),
                 Text(
                   p.importInstructions,
-                  style: TextStyle(fontSize: 14, color: _cTx2),
+                  style: TextStyle(fontSize: 14, color: th.textMuted),
                 ),
                 const SizedBox(height: 8),
                 Wrap(
-                  spacing: 18,
+                  spacing: Workspace.inset,
                   runSpacing: 4,
                   children: [
                     _StatLabel(
                       label: p.foundCaption,
                       value: foundCount,
-                      valueColor: _cTx,
+                      valueColor: th.textPrimary,
                     ),
                     _StatLabel(
                       label: p.selectedCaption,
                       value: selectedCount,
-                      valueColor: _cOk,
+                      valueColor: th.success,
                     ),
                     _StatLabel(
                       label: p.alreadyInLibrary,
                       value: existingCount,
-                      valueColor: _cTx,
+                      valueColor: th.textPrimary,
                     ),
                   ],
                 ),
@@ -1386,16 +1329,7 @@ class _Header extends ConsumerWidget {
           IconButton(
             tooltip: ref.watch(tProvider).importModal.close,
             onPressed: committing ? null : onClose,
-            icon: const Icon(Icons.close, size: 20, color: _cTx2),
-            style: IconButton.styleFrom(
-              fixedSize: const Size(32, 32),
-              minimumSize: const Size(32, 32),
-              padding: EdgeInsets.zero,
-              hoverColor: _cPanel2,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
+            icon: Icon(Icons.close, size: 20, color: th.textMuted),
           ),
         ],
       ),
@@ -1416,12 +1350,13 @@ class _StatLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final th = TsundokuTheme.of(context);
     return Text.rich(
       TextSpan(
         children: [
           TextSpan(
             text: '$label ',
-            style: const TextStyle(fontSize: 14, color: _cTx2),
+            style: TextStyle(fontSize: 14, color: th.textMuted),
           ),
           TextSpan(
             text: '$value',
@@ -1469,54 +1404,29 @@ class _Toolbar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ref.watch(tProvider).importModal.preview;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final searchBox = Container(
-            height: 38,
-            decoration: BoxDecoration(
-              color: _cBg,
-              borderRadius: BorderRadius.circular(9),
-              border: Border.all(color: _cLine),
-            ),
-            alignment: Alignment.center,
-            child: TextField(
-              controller: searchController,
-              onChanged: onSearchChanged,
-              style: const TextStyle(fontSize: 14, color: _cTx),
-              decoration: InputDecoration(
-                isDense: true,
-                border: InputBorder.none,
-                hintText: p.searchTitleOrOriginal,
-                hintStyle: const TextStyle(fontSize: 14, color: _cTx2),
-                prefixIcon: const Icon(Icons.search, size: 18, color: _cTx2),
-                prefixIconConstraints: const BoxConstraints(
-                  minWidth: 34,
-                  minHeight: 36,
-                ),
-                suffixIcon: searchQuery.isNotEmpty
-                    ? IconButton(
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 28,
-                          minHeight: 28,
-                        ),
-                        icon: const Icon(Icons.close, size: 15, color: _cTx2),
-                        onPressed: onClearSearch,
-                      )
-                    : null,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 9,
-                ),
-              ),
+          final searchBox = TextField(
+            controller: searchController,
+            onChanged: onSearchChanged,
+            decoration: InputDecoration(
+              hintText: p.searchTitleOrOriginal,
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: searchQuery.isNotEmpty
+                  ? IconButton(
+                      tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
+                      icon: const Icon(Icons.close),
+                      onPressed: onClearSearch,
+                    )
+                  : null,
             ),
           );
 
           final siteDropdown = _CustomSelect<String>(
             id: 'import-preview-site',
             value: selectedSite ?? '',
-            height: 38,
+
             options: [
               PopoverOption(
                 value: '',
@@ -1531,9 +1441,9 @@ class _Toolbar extends ConsumerWidget {
           final filterDropdown = _CustomSelect<_NewFilter>(
             id: 'import-preview-filter',
             value: newFilter,
-            height: 38,
+
             triggerBadge: probableCount > 0
-                ? const _ExclamationBadge(size: 15)
+                ? const _ExclamationBadge(size: Workspace.iconSmall)
                 : null,
             options: [
               PopoverOption(value: _NewFilter.all, label: p.filterAll),
@@ -1550,7 +1460,7 @@ class _Toolbar extends ConsumerWidget {
             optionTrailingBuilder: (option) =>
                 option.value == _NewFilter.needsClarification &&
                     probableCount > 0
-                ? const _ExclamationBadge(size: 15)
+                ? const _ExclamationBadge(size: Workspace.iconSmall)
                 : null,
             onChanged: onNewFilterChanged,
           );
@@ -1578,46 +1488,6 @@ class _Toolbar extends ConsumerWidget {
             ],
           );
         },
-      ),
-    );
-  }
-}
-
-class _PresetButton extends StatefulWidget {
-  final String label;
-  final VoidCallback onTap;
-
-  const _PresetButton({required this.label, required this.onTap});
-
-  @override
-  State<_PresetButton> createState() => _PresetButtonState();
-}
-
-class _PresetButtonState extends State<_PresetButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: InkWell(
-        onTap: widget.onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          height: 30,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: _cPanel2,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: _hovered ? _cAc : _cLine),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            widget.label,
-            style: TextStyle(fontSize: 13, color: _hovered ? _cTx : _cTx2),
-          ),
-        ),
       ),
     );
   }
@@ -1654,17 +1524,18 @@ class _GroupCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final th = TsundokuTheme.of(context);
     return Container(
       margin: const EdgeInsets.only(bottom: 4),
       decoration: BoxDecoration(
-        color: active ? _cPanel2 : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: active ? _cAc : Colors.transparent),
+        color: active ? th.bgHover : Colors.transparent,
+        borderRadius: BorderRadius.circular(Workspace.radius),
+        border: Border.all(color: active ? th.accent : Colors.transparent),
       ),
       child: InkWell(
         onTap: onTapCard,
-        hoverColor: _cPanel2,
-        borderRadius: BorderRadius.circular(10),
+        hoverColor: th.bgHover,
+        borderRadius: BorderRadius.circular(Workspace.radius),
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: Column(
@@ -1672,49 +1543,49 @@ class _GroupCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  _CompactCheckbox(
+                  Checkbox(
                     tristate: true,
                     value: checkboxState,
                     onChanged: (_) => onToggleCheck(),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: Workspace.related),
                   Expanded(
                     child: Text(
                       name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: _cTx,
+                        color: th.textPrimary,
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Text(
                     '$selectedCount / $totalCount',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
-                      color: _cTx2,
+                      color: th.textMuted,
                       fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],
               ),
               Padding(
-                padding: const EdgeInsets.only(left: 28, top: 6),
+                padding: const EdgeInsets.only(left: Workspace.section, top: Workspace.related),
                 child: Row(
                   children: [
-                    const Text(
+                    Text(
                       '→ ',
-                      style: TextStyle(fontSize: 13, color: _cTx2),
+                      style: TextStyle(fontSize: 13, color: th.textMuted),
                     ),
                     const SizedBox(width: 4),
                     Expanded(
                       child: _CustomSelect<TargetStatus>(
                         id: 'import-preview-group-$name',
                         value: targetStatus,
-                        height: 30,
+
                         fontSize: 13,
                         isExpanded: true,
                         options: [
@@ -1737,47 +1608,12 @@ class _GroupCard extends StatelessWidget {
                     translations.importModal.preview.removedWarning(
                       status: targetStatus.labelFor(mediaKind, translations),
                     ),
-                    style: const TextStyle(fontSize: 12.5, color: _cWarn),
+                    style: TextStyle(fontSize: 12, color: th.warningText),
                   ),
                 ),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _FilterChip extends StatelessWidget {
-  final String label;
-  final VoidCallback onRemove;
-
-  const _FilterChip({required this.label, required this.onRemove});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 2, 4, 2),
-      decoration: BoxDecoration(
-        color: _cPanel2,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: _cLine),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(label, style: const TextStyle(fontSize: 12.5, color: _cTx)),
-          const SizedBox(width: 2),
-          InkWell(
-            onTap: onRemove,
-            borderRadius: BorderRadius.circular(999),
-            child: const SizedBox(
-              width: 22,
-              height: 22,
-              child: Icon(Icons.close, size: 13, color: _cTx2),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1844,6 +1680,7 @@ class _ItemRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final th = TsundokuTheme.of(context);
     final item = entry.item;
     final subtitle = _buildSubtitle(item, translations);
     final isExact = entry.isExisting;
@@ -1854,28 +1691,15 @@ class _ItemRow extends StatelessWidget {
         matchedTitle.isNotEmpty &&
         matchedTitle.toLowerCase() != item.title.trim().toLowerCase();
 
-    final gradientPlaceholder = Container(
+    final coverPlaceholder = Container(
       width: 44,
       height: 60,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(7),
-        gradient: LinearGradient(
-          colors: [entry.gradStart, entry.gradEnd],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        borderRadius: BorderRadius.circular(Workspace.radius),
+        color: th.bgHover,
       ),
-      child: item.title.isNotEmpty
-          ? Text(
-              item.title[0],
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-                fontSize: 18,
-              ),
-            )
-          : Icon(fallbackIcon, size: 19, color: Colors.white),
+      child: Icon(fallbackIcon, size: Workspace.icon, color: th.textMuted),
     );
 
     final Widget coverWidget = resolvedCoverUrl.isNotEmpty
@@ -1885,16 +1709,16 @@ class _ItemRow extends StatelessWidget {
               behavior: HitTestBehavior.opaque,
               onTap: onPreviewCover,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(7),
+                borderRadius: BorderRadius.circular(Workspace.radius),
                 child: _FastCoverThumbnail(
                   url: resolvedCoverUrl,
                   headers: imageHeaders,
-                  placeholder: gradientPlaceholder,
+                  placeholder: coverPlaceholder,
                 ),
               ),
             ),
           )
-        : gradientPlaceholder;
+        : coverPlaceholder;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -1902,19 +1726,19 @@ class _ItemRow extends StatelessWidget {
       child: Stack(
         children: [
           Padding(
-            padding: EdgeInsets.fromLTRB(10, 10, isProbable ? 28 : 10, 10),
+            padding: const EdgeInsets.fromLTRB(Workspace.related, Workspace.related, isProbable ? Workspace.section : Workspace.related, Workspace.related),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    _CompactCheckbox(
+                    Checkbox(
                       value: checked,
                       onChanged: (_) => onToggle(),
                     ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: Workspace.related),
                     coverWidget,
-                    const SizedBox(width: 14),
+                    const SizedBox(width: Workspace.related),
                     Expanded(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -1924,10 +1748,10 @@ class _ItemRow extends StatelessWidget {
                             item.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 16.5,
                               fontWeight: FontWeight.w600,
-                              color: _cTx,
+                              color: th.textPrimary,
                             ),
                           ),
                           if (subtitle.isNotEmpty)
@@ -1935,9 +1759,9 @@ class _ItemRow extends StatelessWidget {
                               subtitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14,
-                                color: _cTx2,
+                                color: th.textMuted,
                               ),
                             ),
                           if (isExact)
@@ -1950,9 +1774,9 @@ class _ItemRow extends StatelessWidget {
                                         as String,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                color: _cOk,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: th.success,
                               ),
                             ),
                           if (isProbable)
@@ -1963,9 +1787,9 @@ class _ItemRow extends StatelessWidget {
                                         as String,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                color: _cWarn,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: th.warningText,
                               ),
                             ),
                         ],
@@ -1973,55 +1797,34 @@ class _ItemRow extends StatelessWidget {
                     ),
                     if (item.sourceSiteName != null &&
                         item.sourceSiteName!.trim().isNotEmpty) ...[
-                      const SizedBox(width: 10),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: _cLine),
-                        ),
+                      const SizedBox(width: Workspace.related),
+                      Flexible(
                         child: Text(
                           item.sourceSiteName!,
-                          style: const TextStyle(fontSize: 13, color: _cTx2),
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ),
                     ],
                     if (wide) ...[
-                      const SizedBox(width: 10),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 3,
+                      const SizedBox(width: Workspace.related),
+                      Text(
+                        target.labelFor(
+                          PreviewMediaKind.fromItemType(item.type),
+                          translations,
                         ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: target.color),
-                        ),
-                        child: Text(
-                          target.labelFor(
-                            PreviewMediaKind.fromItemType(item.type),
-                            translations,
-                          ),
-                          style: TextStyle(fontSize: 13, color: target.color),
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: target.color(th),
                         ),
                       ),
                     ],
                   ],
                 ),
                 if (isProbable && matchedTitle.isNotEmpty) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: Workspace.related),
                   Container(
                     width: double.infinity,
-                    margin: const EdgeInsets.only(left: 34),
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0x1AF59E0B),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0x40FBBF24)),
-                    ),
+                    padding: EdgeInsets.only(left: th.target(context)),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -2034,7 +1837,7 @@ class _ItemRow extends StatelessWidget {
                             count: item.totalCount,
                             type: item.type,
                           ),
-                          titleColor: _cTx,
+                          titleColor: th.textPrimary,
                         ),
                         const SizedBox(height: 4),
                         _ComparisonLine(
@@ -2050,40 +1853,24 @@ class _ItemRow extends StatelessWidget {
                                 previewTranslations.ratingLabel(score: count)
                                     as String,
                           ),
-                          titleColor: _cOk,
+                          titleColor: th.success,
                         ),
                         const SizedBox(height: 8),
                         Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
+                          spacing: Workspace.related,
+                          runSpacing: Workspace.related,
                           children: [
-                            _ResolutionActionChip(
-                              label:
-                                  previewTranslations.actionClarify as String,
-                              active:
-                                  (resolutionAction ?? 'Clarify') == 'Clarify',
-                              activeColor: _cWarn,
-                              onTap: () => onSelectAction('Clarify'),
-                            ),
-                            _ResolutionActionChip(
-                              label: previewTranslations.actionMerge as String,
-                              active: resolutionAction == 'Merge',
-                              activeColor: _cOk,
-                              onTap: () => onSelectAction('Merge'),
-                            ),
-                            _ResolutionActionChip(
-                              label:
-                                  previewTranslations.actionCreateNew as String,
-                              active: resolutionAction == 'CreateNew',
-                              activeColor: _cInfo,
-                              onTap: () => onSelectAction('CreateNew'),
-                            ),
-                            _ResolutionActionChip(
-                              label: previewTranslations.actionSkip as String,
-                              active: resolutionAction == 'Skip',
-                              activeColor: _cBad,
-                              onTap: () => onSelectAction('Skip'),
-                            ),
+                            for (final (action, label) in [
+                              ('Clarify', previewTranslations.actionClarify as String),
+                              ('Merge', previewTranslations.actionMerge as String),
+                              ('CreateNew', previewTranslations.actionCreateNew as String),
+                              ('Skip', previewTranslations.actionSkip as String),
+                            ])
+                              ChoiceChip(
+                                label: Text(label),
+                                selected: (resolutionAction ?? 'Clarify') == action,
+                                onSelected: (_) => onSelectAction(action),
+                              ),
                           ],
                         ),
                       ],
@@ -2123,25 +1910,25 @@ class _ComparisonLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final th = TsundokuTheme.of(context);
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           '$label ',
-          style: const TextStyle(
-            fontSize: 11.5,
+          style: TextStyle(
+            fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: _cTx2,
+            color: th.textMuted,
           ),
         ),
-        Expanded(
-          child: Text.rich(
+          Text.rich(
             TextSpan(
               children: [
                 TextSpan(
                   text: title,
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: titleColor,
                   ),
@@ -2149,57 +1936,12 @@ class _ComparisonLine extends StatelessWidget {
                 if (details.isNotEmpty)
                   TextSpan(
                     text: ' ($details)',
-                    style: const TextStyle(fontSize: 11.5, color: _cTx2),
+                    style: TextStyle(fontSize: 12, color: th.textMuted),
                   ),
               ],
             ),
           ),
-        ),
       ],
-    );
-  }
-}
-
-class _ResolutionActionChip extends StatelessWidget {
-  final String label;
-  final bool active;
-  final Color activeColor;
-  final VoidCallback onTap;
-
-  const _ResolutionActionChip({
-    required this.label,
-    required this.active,
-    required this.activeColor,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: active
-              ? activeColor.withValues(alpha: 0.20)
-              : Colors.white.withValues(alpha: 0.05),
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(
-            color: active
-                ? activeColor.withValues(alpha: 0.70)
-                : Colors.white.withValues(alpha: 0.14),
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-            color: active ? Colors.white : _cTx2,
-          ),
-        ),
-      ),
     );
   }
 }
@@ -2223,32 +1965,33 @@ class _Footer extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final th = TsundokuTheme.of(context);
     final p = ref.watch(tProvider).importModal.preview;
     final breakdown = selectedBySite.entries
         .map((e) => '${e.key} ${e.value}')
         .join(', ');
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: Workspace.inset, vertical: 12),
       child: committing
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   p.importingCount(count: selectedCount),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: _cTx,
+                    color: th.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 8),
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: const LinearProgressIndicator(
+                  borderRadius: BorderRadius.circular(Workspace.radius),
+                  child: LinearProgressIndicator(
                     minHeight: 8,
-                    backgroundColor: _cPanel2,
-                    color: _cAc,
+                    backgroundColor: th.roles.track,
+                    color: th.roles.progress,
                   ),
                 ),
               ],
@@ -2262,10 +2005,10 @@ class _Footer extends ConsumerWidget {
                       selectedCount == 0
                           ? p.nothingSelected
                           : p.willImportCount(count: selectedCount),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: _cTx,
+                        color: th.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -2274,46 +2017,24 @@ class _Footer extends ConsumerWidget {
                           (breakdown.isEmpty
                               ? p.selectGroupsOrTitles
                               : breakdown),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                      maxLines: error == null ? 2 : null,
+                      overflow: error == null ? TextOverflow.ellipsis : TextOverflow.visible,
                       style: TextStyle(
                         fontSize: 13,
-                        color: error != null ? _cBad : _cTx2,
+                        color: error != null ? th.danger : th.textMuted,
                       ),
                     ),
                   ],
                 );
 
                 final cancelBtn = OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 40),
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    foregroundColor: _cTx,
-                    overlayColor: _cAc2,
-                    side: const BorderSide(color: _cLine),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
+
                   onPressed: onCancel,
                   child: Text(p.cancel),
                 );
 
                 final importBtn = FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(170, 40),
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    backgroundColor: _cAc,
-                    disabledBackgroundColor: _cAc.withValues(alpha: 0.4),
-                    foregroundColor: Colors.white,
-                    overlayColor: _cAc2,
-                    disabledForegroundColor: Colors.white.withValues(
-                      alpha: 0.55,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
+
                   onPressed: selectedCount == 0 ? null : onImport,
                   child: Text(
                     p.importCountButton(count: selectedCount),
@@ -2324,7 +2045,7 @@ class _Footer extends ConsumerWidget {
                   ),
                 );
 
-                if (constraints.maxWidth >= 560) {
+                if (constraints.maxWidth >= 560 && MediaQuery.textScalerOf(context).scale(14) <= 18) {
                   return Row(
                     children: [
                       Expanded(child: summary),
@@ -2359,21 +2080,8 @@ class _ExclamationBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: const BoxDecoration(color: _cWarn, shape: BoxShape.circle),
-      alignment: Alignment.center,
-      child: Text(
-        '!',
-        style: TextStyle(
-          color: _cBg,
-          fontSize: size * 0.72,
-          fontWeight: FontWeight.w800,
-          height: 1.0,
-        ),
-      ),
-    );
+    final th = TsundokuTheme.of(context);
+    return Icon(Icons.error_outline, size: size, color: th.warningText);
   }
 }
 
@@ -2382,7 +2090,7 @@ class _CustomSelect<T> extends StatelessWidget {
   final T value;
   final List<PopoverOption<T>> options;
   final ValueChanged<T> onChanged;
-  final double height;
+
   final double fontSize;
   final bool isExpanded;
   final Widget? triggerBadge;
@@ -2393,7 +2101,7 @@ class _CustomSelect<T> extends StatelessWidget {
     required this.value,
     required this.options,
     required this.onChanged,
-    this.height = 38,
+
     this.fontSize = 14,
     this.isExpanded = false,
     this.triggerBadge,
@@ -2402,6 +2110,7 @@ class _CustomSelect<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final th = TsundokuTheme.of(context);
     final selectedLabel =
         options
             .where((o) => o.value == value)
@@ -2429,87 +2138,50 @@ class _CustomSelect<T> extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: ctx.selected ? FontWeight.w600 : FontWeight.w400,
-                  color: ctx.selected ? _cAc2 : _cTx,
+                  color: ctx.selected ? th.accentSoft : th.textPrimary,
                 ),
               ),
             ),
-            if (trailing != null) ...[const SizedBox(width: 6), trailing],
+            if (trailing != null) ...[const SizedBox(width: Workspace.related), trailing],
             if (ctx.selected) ...[
-              const SizedBox(width: 6),
-              const Icon(Icons.check, size: 14, color: _cAc2),
+              const SizedBox(width: Workspace.related),
+              Icon(Icons.check, size: Workspace.iconSmall, color: th.accentSoft),
             ],
           ],
         );
       },
       trigger: (context, ctx) => Container(
-        height: height,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
+          constraints: BoxConstraints(minHeight: th.target(context)),
+        padding: const EdgeInsets.symmetric(horizontal: Workspace.related),
         decoration: BoxDecoration(
-          color: _cBg,
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: ctx.isOpen ? _cAc : _cLine),
+          color: th.bgSurface,
+          borderRadius: BorderRadius.circular(Workspace.radius),
+          border: Border.all(color: ctx.isOpen ? th.accent : th.borderSubtle),
         ),
         child: Row(
           mainAxisSize: isExpanded ? MainAxisSize.max : MainAxisSize.min,
           children: [
-            if (isExpanded)
-              Expanded(
-                child: Text(
-                  selectedLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: fontSize, color: _cTx),
-                ),
-              )
-            else
-              Text(
+            Flexible(
+              fit: isExpanded ? FlexFit.tight : FlexFit.loose,
+              child: Text(
                 selectedLabel,
-                maxLines: 1,
+                maxLines: isExpanded ? 2 : 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: fontSize, color: _cTx),
+                style: TextStyle(fontSize: fontSize, color: th.textPrimary),
               ),
+            ),
             if (triggerBadge != null) ...[
-              const SizedBox(width: 6),
+              const SizedBox(width: Workspace.related),
               triggerBadge!,
             ],
-            const SizedBox(width: 6),
+            const SizedBox(width: Workspace.related),
             Icon(
               ctx.isOpen ? Icons.expand_less : Icons.expand_more,
               size: 16,
-              color: _cTx2,
+              color: th.textMuted,
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _CompactCheckbox extends StatelessWidget {
-  final bool? value;
-  final bool tristate;
-  final ValueChanged<bool?>? onChanged;
-
-  const _CompactCheckbox({
-    required this.value,
-    this.tristate = false,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 20,
-      height: 20,
-      child: Checkbox(
-        tristate: tristate,
-        value: value,
-        onChanged: onChanged,
-        activeColor: _cAc,
-        checkColor: Colors.white,
-        side: const BorderSide(color: _cTx2, width: 1.5),
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.compact,
       ),
     );
   }
@@ -2618,6 +2290,7 @@ class _QuickClarifyActionsButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final th = TsundokuTheme.of(context);
     final p = ref.watch(tProvider).importModal.preview;
     final options = <PopoverOption<String>>[
       PopoverOption(
@@ -2646,33 +2319,33 @@ class _QuickClarifyActionsButton extends ConsumerWidget {
       label: p.quickActions,
       placement: PopoverPlacement.bottomStart,
       trigger: (_, ctx) => Container(
-        height: 32,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
+        constraints: BoxConstraints(minHeight: th.target(context)),
+        padding: const EdgeInsets.symmetric(horizontal: Workspace.related),
         decoration: BoxDecoration(
-          color: const Color(0x1AF59E0B),
-          borderRadius: BorderRadius.circular(8),
+          color: th.bgHover,
+          borderRadius: BorderRadius.circular(Workspace.radius),
           border: Border.all(
-            color: ctx.isOpen ? _cWarn : const Color(0x66FBBF24),
+            color: ctx.isOpen ? th.warningText : th.borderSubtle,
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const _ExclamationBadge(size: 14),
-            const SizedBox(width: 6),
+            const _ExclamationBadge(size: Workspace.iconSmall),
+            const SizedBox(width: Workspace.related),
             Text(
               p.quickActions,
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: _cTx,
+                color: th.textPrimary,
               ),
             ),
             const SizedBox(width: 4),
             Icon(
               ctx.isOpen ? Icons.expand_less : Icons.expand_more,
-              size: 15,
-              color: _cWarn,
+              size: Workspace.iconSmall,
+              color: th.warningText,
             ),
           ],
         ),
@@ -2728,20 +2401,13 @@ class _CoverLightboxOverlay extends ConsumerWidget {
                           Flexible(
                             child: DecoratedBox(
                               decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(Workspace.radius),
                                 border: Border.all(
                                   color: Colors.white.withAlpha(51),
                                 ),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0x80000000),
-                                    blurRadius: 48,
-                                    offset: Offset(0, 20),
-                                  ),
-                                ],
                               ),
                               child: ClipRRect(
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(Workspace.radius),
                                 child: TsundokuImage(
                                   imageUrl: targetUrl,
                                   fit: BoxFit.contain,
@@ -2752,7 +2418,7 @@ class _CoverLightboxOverlay extends ConsumerWidget {
                                     child: Center(
                                       child: Icon(
                                         Icons.broken_image_outlined,
-                                        color: _cTx2,
+                                        color: Colors.white,
                                         size: 40,
                                       ),
                                     ),
@@ -2772,7 +2438,7 @@ class _CoverLightboxOverlay extends ConsumerWidget {
                                 style: const TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w500,
-                                  color: _cTx,
+                                  color: Colors.white,
                                 ),
                               ),
                             ),
@@ -2791,12 +2457,6 @@ class _CoverLightboxOverlay extends ConsumerWidget {
                       Icons.close,
                       size: 22,
                       color: Colors.white,
-                    ),
-                    style: IconButton.styleFrom(
-                      backgroundColor: const Color(0x26FFFFFF),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
                     ),
                   ),
                 ),

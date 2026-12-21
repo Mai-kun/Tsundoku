@@ -1,5 +1,6 @@
 using Dapper;
 using MediaTracker.Server.Domain.Entities;
+using MediaTracker.Server.Features.Media.Cycles;
 using MediaTracker.Server.Features.Media.UpdateMedia;
 using MediaTracker.Server.Features.Media.UpdateProgress;
 using MediaTracker.Server.Features.Media.UpdateStatus;
@@ -11,6 +12,39 @@ namespace MediaTracker.Tests;
 
 public sealed class CycleWriteFenceTests
 {
+    [Fact]
+    public async Task DelayedProgressFromAnotherSessionCannotCrossStartOrUndo()
+    {
+        var connection = $"Data Source={Guid.NewGuid():N};Mode=Memory;Cache=Shared;Pooling=False";
+        await using var db = MediaFixtures.CreateDatabase(connection);
+        await using var peer = MediaFixtures.CreateDatabase(connection);
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var book = new Book { Title = "A", Author = "B", TotalPages = 90, Status = MediaStatus.Completed };
+        await db.InsertMediaItemAsync(book);
+        var cycles = new CycleService(db, cache);
+        var progress = new UpdateProgressHandler(peer, new UpdateProgressRequestValidator(), cache);
+        var initial = (await cycles.ReadAsync(book.Id, 0, 10, default)).Value;
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task<bool> SendAsync(string? token)
+        {
+            await release.Task;
+            return (await progress.HandleAsync(new(book.Id, 32, CycleToken: token), default)).IsSuccess;
+        }
+
+        var delayed = SendAsync(initial.Token);
+        var started = (await cycles.StartAsync(book.Id, new(initial.Current.Id, initial.Revision, new DateTime(2025, 1, 1)), default)).Value;
+        release.SetResult();
+        Assert.False(await delayed);
+        release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var repeatWrite = SendAsync(started.Token);
+        var restored = (await cycles.RemoveAsync(book.Id, started.Current.Id, new(started.Current.Id, started.Revision), default)).Value;
+        release.SetResult();
+        Assert.False(await repeatWrite);
+        Assert.False(await SendAsync(initial.Token));
+        Assert.Equal(initial.Current.Id, restored.Current.Id);
+        Assert.True(await SendAsync(restored.Token));
+    }
+
     [Theory]
     [InlineData("Steam", 86)]
     [InlineData("manual", 0)]

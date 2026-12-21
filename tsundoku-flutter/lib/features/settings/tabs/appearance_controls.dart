@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/api/server_session.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/appearance.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
@@ -10,6 +11,7 @@ import '../../../shared/theme/visual_preferences.dart';
 import '../../../shared/theme/visual_roles.dart';
 import '../../../shared/ui/segmented_control.dart';
 import '../../../shared/ui/text_field.dart';
+import '../../../shared/ui/toast.dart';
 import '../../../shared/utils/ui_settings.dart';
 import '../settings_layout.dart';
 
@@ -116,6 +118,8 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
       if (!mounted || confirmed != true || !identical(_draft, value)) return;
     }
 
+    final host = Navigator.of(context, rootNavigator: true);
+    final epoch = ref.read(serverSessionEpochProvider);
     setState(() => _status = _SaveState.saving);
     try {
       await ref
@@ -126,7 +130,26 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
             reset: _reset,
           );
     } catch (_) {
-      if (mounted) setState(() => _status = _SaveState.failed);
+      if (mounted &&
+          identical(_draft, value) &&
+          TickerMode.valuesOf(context).enabled) {
+        setState(() => _status = _SaveState.failed);
+        return;
+      }
+      // The pane can be hidden or disposed while its write is in the queue.
+      // Report in the original session only, without retaining a retry action.
+      if (mounted) _finish(_SaveState.idle);
+      if (!host.mounted) return;
+      final scope = ProviderScope.containerOf(host.context, listen: false);
+      if (scope.read(serverSessionEpochProvider) != epoch) return;
+      final t = scope.read(tProvider);
+      scope.read(toastStoreProvider.notifier).show(
+        ToastOptions(
+          title: t.toast.actionFailed,
+          description: t.appearance.failed,
+          type: ToastType.error,
+        ),
+      );
       return;
     }
     if (mounted) _finish(_SaveState.saved);
@@ -163,13 +186,12 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
 
     // Settings panes are kept alive by IndexedStack. End an unconfirmed
     // preview when leaving this pane, even when it is not disposed.
-    if (!TickerMode.valuesOf(context).enabled && _draft != null && !saving) {
+    if (!TickerMode.valuesOf(context).enabled && _draft != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted &&
             !TickerMode.valuesOf(context).enabled &&
-            _draft != null &&
-            _status != _SaveState.saving) {
-          _finish(_SaveState.idle);
+            _draft != null) {
+          _finish(_status == _SaveState.saving ? _status : _SaveState.idle);
         }
       });
     }

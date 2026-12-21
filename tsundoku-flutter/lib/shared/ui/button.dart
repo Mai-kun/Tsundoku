@@ -291,23 +291,29 @@ class _TsundokuButtonState extends State<TsundokuButton> {
         curve: Curves.easeOutCubic,
         child: Stack(
           children: [
-            // Paint the hold fill from the left behind the label.
+            button,
+            // A short track above the surface remains visible on opaque
+            // destructive actions without tinting the label or focus outline.
             if (widget.holdProgress != null)
-              Positioned.fill(
+              Positioned(
+                left: Workspace.related,
+                right: Workspace.related,
+                bottom: Workspace.tight,
+                height: Workspace.focusWidth,
                 child: IgnorePointer(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(geometry.radius),
-                    child: AnimatedFractionallySizedBox(
-                      duration: th.motion(Workspace.quick),
-                      curve: Curves.easeOutCubic,
-                      alignment: Alignment.centerLeft, // origin-left
-                      widthFactor: widget.holdProgress!.clamp(0.0, 1.0),
-                      child: Container(color: th.danger.withValues(alpha: 0.3)),
+                  child: AnimatedFractionallySizedBox(
+                    duration: th.motion(Workspace.quick),
+                    curve: Workspace.curve,
+                    alignment: AlignmentDirectional.centerStart,
+                    widthFactor: widget.holdProgress!.clamp(0.0, 1.0),
+                    child: ColoredBox(
+                      color: enabled && widget.variant == ButtonVariant.ghost
+                          ? th.danger
+                          : effectiveText,
                     ),
                   ),
                 ),
               ),
-            button,
           ],
         ),
       ),

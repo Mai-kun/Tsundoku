@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/ui/button.dart';
 
 /// Widget/golden-тесты `Button.svelte` (варианты/размеры/loading/hold-fill).
@@ -58,7 +59,10 @@ void main() {
     tester,
   ) async {
     await pump(tester, holdProgress: 0.5);
-    expect(find.byType(FractionallySizedBox), findsOneWidget);
+    final fill = find.byType(FractionallySizedBox);
+    expect(fill, findsOneWidget);
+    expect(tester.getSize(fill).height, 2);
+    expect(tester.widget<FractionallySizedBox>(fill).widthFactor, .5);
   });
 
   testWidgets('iconOnly: квадрат минимальной ширины = высоте', (tester) async {
@@ -76,9 +80,7 @@ void main() {
     expect(container.constraints!.minHeight, target);
   });
 
-  testWidgets('golden: primary/md — 1440×900 эталон (Svelte-parity)', (
-    tester,
-  ) async {
+  testWidgets('golden: primary/md at natural size', (tester) async {
     tester.view.devicePixelRatio = 1.0;
     tester.view.physicalSize = const Size(1440, 900);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -86,11 +88,14 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: buildTsundokuTheme(),
         home: Center(
-          child: TsundokuButton(
-            variant: ButtonVariant.primary,
-            onPressed: () {},
-            child: const Text('OK'),
+          child: RepaintBoundary(
+            child: TsundokuButton(
+              variant: ButtonVariant.primary,
+              onPressed: () {},
+              child: const Text('OK'),
+            ),
           ),
         ),
       ),
@@ -110,12 +115,15 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: buildTsundokuTheme(),
         home: Center(
-          child: TsundokuButton(
-            variant: ButtonVariant.danger,
-            holdProgress: 0.6,
-            onPressed: () {},
-            child: const Text('Удалить'),
+          child: RepaintBoundary(
+            child: TsundokuButton(
+              variant: ButtonVariant.danger,
+              holdProgress: 0.6,
+              onPressed: () {},
+              child: const Text('Удалить'),
+            ),
           ),
         ),
       ),

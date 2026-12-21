@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsundoku_flutter/shared/ui/panel.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
@@ -20,40 +21,28 @@ class CriticalDivergenceCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
-    final theme =
-        Theme.of(context).extension<TsundokuTheme>() ?? TsundokuTheme.obsidian;
+    final theme = TsundokuTheme.of(context);
 
     final hasGem = divergence.hiddenGem != null;
     final hasDisappointment = divergence.disappointment != null;
     final isEmpty = !hasGem && !hasDisappointment;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF151A26), // bg-[#151a26]
-        border: Border.all(color: Colors.white.withAlpha(13)), // border-white/5
-        borderRadius: BorderRadius.circular(12), // rounded-xl
-      ),
-      padding: const EdgeInsets.all(20), // p-5
+    return TsundokuPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 LucideIcons.sparkles,
                 size: 16,
-                color: Color(0xFFFBBF24), // text-amber-400
+                color: theme.roles.warning,
               ),
-              const SizedBox(width: 8), // gap-2
+              const SizedBox(width: 8),
               Text(
                 t.stats.taste.divergenceTitle,
-                style: const TextStyle(
-                  fontSize: 16, // text-base
-                  fontWeight: FontWeight.w600, // font-semibold
-                  letterSpacing: -0.4, // tracking-tight
-                  color: Colors.white,
-                ),
+                style: Theme.of(context).textTheme.titleMedium,
               ),
             ],
           ),
@@ -66,13 +55,13 @@ class CriticalDivergenceCard extends ConsumerWidget {
                 t.stats.taste.divergenceEmpty,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 12, // text-xs
-                  color: theme.textSecondary, // text-muted
+                  fontSize: 12,
+                  color: theme.textSecondary,
                 ),
               ),
             )
           else ...[
-            const SizedBox(height: 16), // mb-4
+            const SizedBox(height: 16),
             LayoutBuilder(
               builder: (context, constraints) {
                 final isWide = constraints.maxWidth >= 640;
@@ -105,7 +94,7 @@ class CriticalDivergenceCard extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Expanded(child: cards[0]),
-                          const SizedBox(width: 16), // gap-4
+                          const SizedBox(width: 16),
                           Expanded(child: cards[1]),
                         ],
                       ),
@@ -126,12 +115,12 @@ class CriticalDivergenceCard extends ConsumerWidget {
                 }
               },
             ),
-            const SizedBox(height: 12), // mt-3
+            const SizedBox(height: 12),
             Text(
               t.stats.taste.scoreComparisonHeader,
-              style: const TextStyle(
-                fontSize: 11, // text-[11px]
-                color: Color(0xFF64748B), // text-slate-500
+              style: TextStyle(
+                fontSize: 11,
+                color: theme.roles.muted,
               ),
             ),
           ],
@@ -176,6 +165,7 @@ class _DivergenceItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ink = TsundokuTheme.of(context).roles;
     final headerText = isGem
         ? t.stats.taste.hiddenGem
         : t.stats.taste.disappointment;
@@ -183,38 +173,29 @@ class _DivergenceItemCard extends StatelessWidget {
         ? t.stats.taste.hiddenGemHint
         : t.stats.taste.disappointmentHint;
     final headerColor = isGem
-        ? const Color(0xFF6EE7B7)
-        : const Color(0xFFFDA4AF); // emerald-300 / rose-300
-    final borderColor = isGem
-        ? const Color(0x3310B981) // border-emerald-500/20
-        : const Color(0x33F43F5E); // border-rose-500/20
-    final bgColor = isGem
-        ? const Color(0x0D10B981) // bg-emerald-500/5
-        : const Color(0x0DF43F5E); // bg-rose-500/5
-
-    final deltaBg = item.delta >= 0
-        ? const Color(0x1A10B981) // bg-emerald-500/10
-        : const Color(0x1AF43F5E); // bg-rose-500/10
-    final deltaBorder = item.delta >= 0
-        ? const Color(0x3310B981) // border-emerald-500/20
-        : const Color(0x33F43F5E); // border-rose-500/20
+        ? ink.success
+        : ink.error; // emerald-300 / rose-300
+    final borderColor = ink.line;
+    final bgColor = ink.card;
+    final deltaBg = ink.subdued;
+    final deltaBorder = ink.line;
     final deltaText = item.delta >= 0
-        ? const Color(0xFF6EE7B7) // text-emerald-300
-        : const Color(0xFFFDA4AF); // text-rose-300
+        ? ink.success
+        : ink.error;
 
     return Container(
       decoration: BoxDecoration(
         color: bgColor,
         border: Border.all(color: borderColor),
-        borderRadius: BorderRadius.circular(8), // rounded-lg
+        borderRadius: BorderRadius.circular(Workspace.radius),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(Workspace.radius),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(16), // p-4
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -230,27 +211,27 @@ class _DivergenceItemCard extends StatelessWidget {
                           size: 13,
                           color: headerColor,
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: Workspace.tight),
                         Expanded(
                           child: Text(
-                            headerText.toUpperCase(),
+                            headerText,
                             style: TextStyle(
-                              fontSize: 11, // text-[11px]
-                              fontWeight: FontWeight.w600, // font-semibold
-                              letterSpacing: 0.5, // tracking-wide
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.5,
                               color: headerColor,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12), // gap-3
+                    const SizedBox(height: 12),
 
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(6), // rounded-md
+                          borderRadius: BorderRadius.circular(6),
                           child:
                               item.coverUrl != null && item.coverUrl!.isNotEmpty
                               ? TsundokuImage(
@@ -261,32 +242,28 @@ class _DivergenceItemCard extends StatelessWidget {
                                   errorWidget: Container(
                                     width: 56,
                                     height: 80,
-                                    color: Colors.white.withAlpha(
-                                      13,
-                                    ), // bg-white/5
+                                    color: ink.line,
                                     alignment: Alignment.center,
-                                    child: const Icon(
+                                    child: Icon(
                                       LucideIcons.image,
                                       size: 20,
-                                      color: Color(
-                                        0xFF64748B,
-                                      ), // text-slate-500
+                                      color: ink.muted,
                                     ),
                                   ),
                                 )
                               : Container(
                                   width: 56,
                                   height: 80,
-                                  color: Colors.white.withAlpha(13),
+                                  color: ink.line,
                                   alignment: Alignment.center,
-                                  child: const Icon(
+                                  child: Icon(
                                     LucideIcons.image,
                                     size: 20,
-                                    color: Color(0xFF64748B),
+                                    color: ink.muted,
                                   ),
                                 ),
                         ),
-                        const SizedBox(width: 12), // gap-3
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -295,87 +272,75 @@ class _DivergenceItemCard extends StatelessWidget {
                                 item.title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 14, // text-sm
-                                  fontWeight: FontWeight.w600, // font-semibold
-                                  color: Colors.white,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: ink.text,
                                 ),
                               ),
-                              const SizedBox(height: 2), // mt-0.5
+                              const SizedBox(height: 2),
                               Text(
                                 '${_typeLabel(t, item.type)} · $hintText',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 12, // text-xs
-                                  color: Color(0xFF94A3B8), // text-slate-400
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: ink.muted,
                                 ),
                               ),
-                              const SizedBox(height: 8), // mt-2
+                              const SizedBox(height: 8),
                               Wrap(
                                 crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 12, // gap-x-3
-                                runSpacing: 4, // gap-y-1
+                                spacing: 12,
+                                runSpacing: 4,
                                 children: isGem
                                     ? [
                                         Text(
                                           '★ ${_formatScore(item.userScore)}',
-                                          style: const TextStyle(
-                                            fontSize: 12, // text-xs
+                                          style: TextStyle(
+                                            fontSize: 12,
                                             fontWeight: FontWeight.bold,
-                                            color: Color(
-                                              0xFFFCD34D,
-                                            ), // text-amber-300
+                                            color: ink.warning,
                                           ),
                                         ),
                                         Text(
                                           t.stats.taste.comparisonDivider,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 12,
-                                            color: Color(
-                                              0xFF64748B,
-                                            ), // text-slate-500
+                                            color: ink.muted,
                                           ),
                                         ),
                                         Text(
                                           '★ ${_formatScore(item.worldRating)}',
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w500,
-                                            color: Color(
-                                              0xFFCBD5E1,
-                                            ), // text-slate-300
+                                            color: ink.text,
                                           ),
                                         ),
                                       ]
                                     : [
                                         Text(
                                           '★ ${_formatScore(item.worldRating)}',
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.bold,
-                                            color: Color(
-                                              0xFFCBD5E1,
-                                            ), // text-slate-300
+                                            color: ink.text,
                                           ),
                                         ),
                                         Text(
                                           t.stats.taste.comparisonDivider,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 12,
-                                            color: Color(
-                                              0xFF64748B,
-                                            ), // text-slate-500
+                                            color: ink.muted,
                                           ),
                                         ),
                                         Text(
                                           '★ ${_formatScore(item.userScore)}',
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w500,
-                                            color: Color(
-                                              0xFFFDA4AF,
-                                            ), // text-rose-300
+                                            color: ink.error,
                                           ),
                                         ),
                                       ],
@@ -387,35 +352,35 @@ class _DivergenceItemCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12), // gap-3
+                const SizedBox(height: 12),
 
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
                       t.stats.taste.divergenceBadge,
-                      style: const TextStyle(
-                        fontSize: 12, // text-xs
-                        color: Color(0xFF94A3B8), // text-slate-400
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: ink.muted,
                       ),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
                         vertical: 2,
-                      ), // px-2.5 py-0.5
+                      ),
                       decoration: BoxDecoration(
                         color: deltaBg,
                         border: Border.all(color: deltaBorder),
                         borderRadius: BorderRadius.circular(
                           9999,
-                        ), // rounded-full
+                        ),
                       ),
                       child: Text(
                         _formatDelta(item.delta),
                         style: TextStyle(
-                          fontSize: 12, // text-xs
-                          fontWeight: FontWeight.bold, // font-bold
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
                           color: deltaText,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),

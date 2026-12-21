@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsundoku_flutter/widgets/stats/chart_colors.dart';
 
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
@@ -24,8 +25,7 @@ class TimeDistributionDonut extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
     final locale = ref.watch(i18nProvider);
-    final theme =
-        Theme.of(context).extension<TsundokuTheme>() ?? TsundokuTheme.obsidian;
+    final theme = TsundokuTheme.of(context);
 
     String chapters(int count) =>
         t.stats.chaptersFormattedValue(count: formatStatsNumber(count, locale));
@@ -42,14 +42,14 @@ class TimeDistributionDonut extends ConsumerWidget {
         id: 'game',
         label: t.stats.games,
         hours: stats.gameHours,
-        color: theme.chartIndigo,
+        color: mediaSeries(theme,'game'),
         extraText: null,
       ),
       (
         id: 'series',
         label: t.stats.series,
         hours: stats.seriesHours,
-        color: theme.chartCyan,
+        color: mediaSeries(theme,'series'),
         extraText: t.stats.episodesFormattedValue(
           count: formatStatsNumber(
             stats.seriesEpisodesWatched ?? stats.totalEpisodesWatched,
@@ -61,14 +61,14 @@ class TimeDistributionDonut extends ConsumerWidget {
         id: 'movie',
         label: t.stats.movies,
         hours: stats.movieHours,
-        color: theme.chartBlue,
+        color: mediaSeries(theme,'movie'),
         extraText: null,
       ),
       (
         id: 'anime',
         label: t.stats.anime,
         hours: stats.animeHours,
-        color: theme.chartPurple,
+        color: mediaSeries(theme,'anime'),
         extraText: t.stats.episodesFormattedValue(
           count: formatStatsNumber(
             stats.animeEpisodesWatched ?? stats.totalEpisodesWatched,
@@ -80,7 +80,7 @@ class TimeDistributionDonut extends ConsumerWidget {
         id: 'book',
         label: t.stats.books,
         hours: stats.bookHours,
-        color: theme.chartAmber,
+        color: mediaSeries(theme,'book'),
         extraText: [
           if (stats.totalPagesRead > 0 || bookChapters == 0)
             t.stats.pagesFormattedValue(
@@ -93,7 +93,7 @@ class TimeDistributionDonut extends ConsumerWidget {
         id: 'manga',
         label: t.stats.manga,
         hours: stats.mangaHours,
-        color: theme.chartEmerald,
+        color: mediaSeries(theme,'manga'),
         extraText: mangaChapters == null ? null : chapters(mangaChapters),
       ),
     ];
@@ -127,124 +127,39 @@ class TimeDistributionDonut extends ConsumerWidget {
             ? (cat.hours / totalCalculatedHours * 100).round()
             : 0;
 
-        return Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 8,
-          ), // p-2 px-3
-          decoration: BoxDecoration(
-            color: Colors.white.withAlpha(5), // bg-white/[0.02]
-            border: Border.all(
-              color: Colors.white.withAlpha(8), // border-white/[0.03]
+        final type=Theme.of(context).textTheme;
+        return Focus(
+          child:Builder(builder:(context) => DecoratedBox(
+            decoration:BoxDecoration(
+              border: Focus.of(context).hasFocus ? Border.all(color:theme.roles.ring,width:Workspace.focusWidth) : null,
+              borderRadius:BorderRadius.circular(Workspace.radius),
             ),
-            borderRadius: BorderRadius.circular(8), // rounded-lg
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Container(
-                      width: 10, // h-2.5 w-2.5
-                      height: 10,
-                      decoration: BoxDecoration(
-                        color: cat.color,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 10), // gap-2.5
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            cat.label,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12, // text-xs
-                              fontWeight: FontWeight.w500, // font-medium
-                              color: theme.textPrimary, // text-ink
-                            ),
-                          ),
-                          if (cat.extraText != null)
-                            Text(
-                              cat.extraText!,
-                              style: TextStyle(
-                                fontSize: 11, // text-[11px]
-                                color: theme.textSecondary, // text-muted
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+            child: MergeSemantics(
+              child: Padding(padding:const EdgeInsets.symmetric(horizontal:Workspace.tight,vertical:Workspace.related),
+                child:Row(children:[
+                  Container(width:Workspace.field,height:Workspace.field,decoration:BoxDecoration(
+                    color:cat.color,shape: cat.id=='anime' ? BoxShape.rectangle : BoxShape.circle)),
+                  const SizedBox(width:Workspace.related),
+                  Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                    Text(cat.label,style:type.labelLarge),
+                    if(cat.extraText!=null)Text(cat.extraText!,style:type.bodySmall?.copyWith(color:theme.textMuted)),
+                  ])),
+                  const SizedBox(width:Workspace.tight),
+                  Flexible(child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[
+                    Text(t.stats.hoursFormattedValue(hours:formatStatsNumber(cat.hours,locale)),style:type.labelMedium?.copyWith(fontFeatures:const [FontFeature.tabularFigures()])),
+                    Text('$pct%',style:type.bodySmall?.copyWith(color:theme.textMuted,fontFeatures:const [FontFeature.tabularFigures()])),
+                  ])),
+                ]),
               ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    t.stats.hoursFormattedValue(
-                      hours: formatStatsNumber(cat.hours, locale),
-                    ),
-                    style: TextStyle(
-                      fontSize: 12, // text-xs
-                      fontWeight: FontWeight.w600, // font-semibold
-                      color: theme.textPrimary, // text-ink
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  Text(
-                    '$pct%',
-                    style: TextStyle(
-                      fontSize: 11, // text-[11px]
-                      color: theme.textSecondary, // text-muted
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+            ),
+          )),
         );
       }
 
-      Widget buildCardsGrid() {
-        if (isSm) {
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < categories.length; i += 2) ...[
-                if (i > 0) const SizedBox(height: 10), // gap-2.5
-                Row(
-                  children: [
-                    Expanded(child: buildCategoryCard(categories[i])),
-                    const SizedBox(width: 10), // gap-2.5
-                    if (i + 1 < categories.length)
-                      Expanded(child: buildCategoryCard(categories[i + 1]))
-                    else
-                      const Expanded(child: SizedBox.shrink()),
-                  ],
-                ),
-              ],
-            ],
-          );
-        } else {
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < categories.length; i++) ...[
-                if (i > 0) const SizedBox(height: 10), // gap-2.5
-                buildCategoryCard(categories[i]),
-              ],
-            ],
-          );
-        }
-      }
+      Widget buildCardsGrid() => Column(
+        mainAxisSize: MainAxisSize.min,
+        children:[for(final cat in categories)buildCategoryCard(cat)],
+      );
 
       final donutWidget = SizedBox(
         width: 192, // w-48
@@ -253,9 +168,9 @@ class TimeDistributionDonut extends ConsumerWidget {
           alignment: Alignment.center,
           children: [
             SizedBox.expand(
-              child: CustomPaint(painter: _DonutPainter(segments: segments)),
+              child: CustomPaint(painter: _DonutPainter(segments:segments,base:theme.bgCard,track:theme.roles.track)),
             ),
-            Column(
+            SizedBox(width:120,child:FittedBox(fit: BoxFit.scaleDown,child:Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
@@ -263,23 +178,23 @@ class TimeDistributionDonut extends ConsumerWidget {
                     hours: formatStatsNumber(stats.totalHours, locale),
                   ),
                   style: TextStyle(
-                    fontSize: 24, // text-2xl
-                    fontWeight: FontWeight.w900, // font-black
-                    letterSpacing: -0.5, // tracking-tight
-                    color: theme.textPrimary, // text-ink
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.5,
+                    color: theme.textPrimary,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
                 Text(
                   t.stats.totalTime,
                   style: TextStyle(
-                    fontSize: 12, // text-xs
-                    fontWeight: FontWeight.w500, // font-medium
-                    color: theme.textSecondary, // text-muted
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: theme.textSecondary,
                   ),
                 ),
               ],
-            ),
+            ))),
           ],
         ),
       );
@@ -289,7 +204,7 @@ class TimeDistributionDonut extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             donutWidget,
-            const SizedBox(width: 24), // gap-6
+            const SizedBox(width: 24),
             Expanded(child: buildCardsGrid()),
           ],
         );
@@ -298,7 +213,7 @@ class TimeDistributionDonut extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             donutWidget,
-            const SizedBox(height: 24), // gap-6
+            const SizedBox(height: 24),
             buildCardsGrid(),
           ],
         );
@@ -310,7 +225,7 @@ class TimeDistributionDonut extends ConsumerWidget {
     }
     return LayoutBuilder(
       builder: (context, constraints) =>
-          buildContent(constraints.maxWidth >= 480),
+          buildContent(constraints.maxWidth >= MediaQuery.textScalerOf(context).scale(480)),
     );
   }
 }
@@ -318,7 +233,8 @@ class TimeDistributionDonut extends ConsumerWidget {
 class _DonutPainter extends CustomPainter {
   final List<({Color color, double ratio})> segments;
 
-  const _DonutPainter({required this.segments});
+  final Color base,track;
+  const _DonutPainter({required this.segments,required this.base,required this.track});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -331,7 +247,7 @@ class _DonutPainter extends CustomPainter {
       final emptyPaint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 10.0 * scale
-        ..color = Colors.white.withAlpha(26); // text-white/10
+        ..color = track;
       canvas.drawCircle(center, radius, emptyPaint);
       return;
     }
@@ -352,13 +268,17 @@ class _DonutPainter extends CustomPainter {
         false,
         paint,
       );
+      if(segments.length > 1) {
+        final axis = Offset(math.cos(startAngle),math.sin(startAngle));
+        canvas.drawLine(center+axis*(radius-strokeWidth/2),center+axis*(radius+strokeWidth/2), Paint()..color=base..strokeWidth=Workspace.micro);
+      }
       startAngle += sweepAngle;
     }
   }
 
   @override
   bool shouldRepaint(covariant _DonutPainter oldDelegate) {
-    if (oldDelegate.segments.length != segments.length) return true;
+    if(base!=oldDelegate.base || track!=oldDelegate.track || oldDelegate.segments.length != segments.length) return true;
     for (var i = 0; i < segments.length; i++) {
       if (oldDelegate.segments[i] != segments[i]) return true;
     }

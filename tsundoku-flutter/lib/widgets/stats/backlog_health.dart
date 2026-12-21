@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsundoku_flutter/shared/ui/panel.dart';
 
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
@@ -30,8 +31,7 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
-    final theme =
-        Theme.of(context).extension<TsundokuTheme>() ?? TsundokuTheme.obsidian;
+    final theme = TsundokuTheme.of(context);
 
     final totalTitles = widget.stats.totalTitles;
     final completedTitles = widget.stats.completedTitles;
@@ -66,13 +66,7 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
       verdictText = t.stats.tsundokuVerdict;
     }
 
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF151A26), // bg-[#151a26]
-        border: Border.all(color: Colors.white.withAlpha(13)), // border-white/5
-        borderRadius: BorderRadius.circular(12), // rounded-xl
-      ),
-      padding: const EdgeInsets.all(20), // p-5
+    return TsundokuPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -82,33 +76,28 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
               Icon(
                 LucideIcons.scale,
                 size: 16,
-                color: const Color(0xFF34D399), // text-emerald-400
+                color: theme.roles.success,
               ),
-              const SizedBox(width: 8), // gap-2
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   t.stats.backlogTitle,
-                  style: const TextStyle(
-                    fontSize: 16, // text-base
-                    fontWeight: FontWeight.w600, // font-semibold
-                    letterSpacing: -0.4, // tracking-tight
-                    color: Colors.white,
-                  ),
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16), // mb-4
+          const SizedBox(height: 16),
 
           ClipRRect(
             borderRadius: BorderRadius.circular(9999),
             child: Container(
               height: 12, // h-3
               width: double.infinity,
-              color: Colors.white.withAlpha(13), // bg-white/5
+              color: theme.roles.line,
               child: totalTitles == 0
                   ? ColoredBox(
-                      color: Colors.white.withAlpha(26), // bg-white/10
+                      color: theme.roles.line,
                     )
                   : LayoutBuilder(
                       builder: (context, constraints) {
@@ -136,7 +125,7 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
                                     count: completedTitles,
                                     percent: completedPercent.round(),
                                   ),
-                                  child: ColoredBox(color: theme.chartEmerald),
+                                  child: ColoredBox(color: theme.roles.c2),
                                 ),
                               ),
                             if (inProgressPercent > 0 && iW > 0)
@@ -149,7 +138,7 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
                                     count: inProgressCount,
                                     percent: inProgressPercent.round(),
                                   ),
-                                  child: ColoredBox(color: theme.chartViolet),
+                                  child: ColoredBox(color: theme.roles.c3),
                                 ),
                               ),
                             if (plannedPercent > 0 && pW > 0)
@@ -162,7 +151,7 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
                                     count: plannedCount,
                                     percent: plannedPercent.round(),
                                   ),
-                                  child: ColoredBox(color: theme.chartBlue),
+                                  child: ColoredBox(color: theme.roles.c0),
                                 ),
                               ),
                           ],
@@ -171,27 +160,27 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
                     ),
             ),
           ),
-          const SizedBox(height: 14), // mt-3.5
+          const SizedBox(height: Workspace.field),
 
           LayoutBuilder(
             builder: (context, constraints) {
               final isSm = constraints.maxWidth >= 640;
               return Wrap(
-                spacing: isSm ? 24 : 16, // gap-4 sm:gap-6
+                spacing: isSm ? 24 : 16,
                 runSpacing: 8,
                 children: [
                   _LegendItem(
-                    color: theme.chartEmerald,
+                    color: theme.roles.c2,
                     label: t.stats.completed,
                     count: completedTitles,
                   ),
                   _LegendItem(
-                    color: theme.chartViolet,
+                    color: theme.roles.c3,
                     label: t.stats.inProgress,
                     count: inProgressCount,
                   ),
                   _LegendItem(
-                    color: theme.chartBlue,
+                    color: theme.roles.c0,
                     label: t.stats.planned,
                     count: plannedCount,
                   ),
@@ -200,43 +189,12 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
             },
           ),
 
-          Container(
-            margin: const EdgeInsets.only(top: 16), // mt-4
-            padding: const EdgeInsets.all(14), // p-3.5
-            decoration: BoxDecoration(
-              color: Colors.white.withAlpha(5), // bg-white/[0.02]
-              border: Border.all(
-                color: Colors.white.withAlpha(13),
-              ), // border-white/5
-              borderRadius: BorderRadius.circular(8), // rounded-lg
-            ),
-            child: Text(
-              verdictText,
-              style: const TextStyle(
-                fontSize: 14, // text-sm
-                height: 1.625, // leading-relaxed
-                color: Color(0xFFCBD5E1), // text-slate-300
-              ),
-            ),
-          ),
-
-          Padding(
-            padding: const EdgeInsets.only(top: 12), // mt-3
-            child: InkWell(
-              onTap: widget.onOpenStaleBacklog,
-              borderRadius: BorderRadius.circular(4),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
-                child: Text(
-                  t.staleTriage.triageActionLink,
-                  style: TextStyle(
-                    fontSize: 12, // text-xs
-                    fontWeight: FontWeight.w500, // font-medium
-                    color: theme.accent, // text-accent
-                  ),
-                ),
-              ),
-            ),
+          const SizedBox(height:Workspace.inset),
+          Text(verdictText,style:Theme.of(context).textTheme.bodyMedium),
+          const SizedBox(height:Workspace.related),
+          TextButton(
+            onPressed:widget.onOpenStaleBacklog,
+            child:Text(t.staleTriage.triageActionLink),
           ),
         ],
       ),
@@ -257,6 +215,7 @@ class _LegendItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ink = TsundokuTheme.of(context).roles;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -265,20 +224,20 @@ class _LegendItem extends StatelessWidget {
           height: 10,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
-        const SizedBox(width: 8), // gap-2
+        const SizedBox(width: 8),
         Text(
           '$label: ',
-          style: const TextStyle(
-            fontSize: 12, // text-xs
-            color: Color(0xFFCBD5E1), // text-slate-300
+          style: TextStyle(
+            fontSize: 12,
+            color: ink.text,
           ),
         ),
         Text(
           '$count',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
-            fontWeight: FontWeight.w600, // font-semibold
-            color: Colors.white,
+            fontWeight: FontWeight.w600,
+            color: ink.text,
             fontFeatures: [FontFeature.tabularFigures()],
           ),
         ),

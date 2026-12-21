@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsundoku_flutter/shared/ui/panel.dart';
+import 'package:tsundoku_flutter/widgets/stats/chart_colors.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
@@ -9,25 +11,6 @@ class SunkCostCard extends ConsumerWidget {
   final SunkCost sunkCost;
 
   const SunkCostCard({super.key, required this.sunkCost});
-
-  static Color _getCategoryColor(String type, TsundokuTheme theme) {
-    switch (type) {
-      case 'game':
-        return theme.chartRose;
-      case 'movie':
-        return theme.chartOrange;
-      case 'series':
-        return theme.chartAmber;
-      case 'anime':
-        return theme.chartYellow;
-      case 'book':
-        return theme.chartLime;
-      case 'manga':
-        return theme.chartGreen;
-      default:
-        return theme.chartRose;
-    }
-  }
 
   static String _categoryLabel(Translations t, String type) {
     const known = {'all', 'anime', 'book', 'game', 'manga', 'movie', 'series'};
@@ -46,8 +29,7 @@ class SunkCostCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
-    final theme =
-        Theme.of(context).extension<TsundokuTheme>() ?? TsundokuTheme.obsidian;
+    final theme = TsundokuTheme.of(context);
 
     final breakdown =
         sunkCost.categoryBreakdown.entries.where((e) => e.value > 0).toList()
@@ -56,13 +38,7 @@ class SunkCostCard extends ConsumerWidget {
     final hoursStr = sunkCost.lowScoreHours.round().toString();
     final percentStr = _formatPercentage(sunkCost.percentageOfTotal);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF151A26), // bg-[#151a26]
-        border: Border.all(color: Colors.white.withAlpha(13)), // border-white/5
-        borderRadius: BorderRadius.circular(12), // rounded-xl
-      ),
-      padding: const EdgeInsets.all(20), // p-5
+    return TsundokuPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -70,26 +46,21 @@ class SunkCostCard extends ConsumerWidget {
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8, // gap-2
+            spacing: 8,
             runSpacing: 8,
             children: [
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     LucideIcons.hourglass,
                     size: 16,
-                    color: Color(0xFFFB7185), // text-rose-400
+                    color: theme.roles.error,
                   ),
-                  const SizedBox(width: 8), // gap-2
+                  const SizedBox(width: 8),
                   Text(
                     t.stats.taste.sunkCostTitle,
-                    style: const TextStyle(
-                      fontSize: 16, // text-base
-                      fontWeight: FontWeight.w600, // font-semibold
-                      letterSpacing: -0.4, // tracking-tight
-                      color: Colors.white,
-                    ),
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ],
               ),
@@ -97,65 +68,65 @@ class SunkCostCard extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
                   vertical: 2,
-                ), // px-2.5 py-0.5
+                ),
                 decoration: BoxDecoration(
-                  color: const Color(0x1AF43F5E), // bg-rose-500/10
+                  color: theme.roles.subdued,
                   border: Border.all(
-                    color: const Color(0x33F43F5E), // border-rose-500/20
+                    color: theme.roles.line,
                   ),
-                  borderRadius: BorderRadius.circular(9999), // rounded-full
+                  borderRadius: BorderRadius.circular(9999),
                 ),
                 child: Text(
                   '${_formatPercentage(sunkCost.percentageOfTotal)}%',
-                  style: const TextStyle(
-                    fontSize: 12, // text-xs
-                    fontWeight: FontWeight.bold, // font-bold
-                    color: Color(0xFFFDA4AF), // text-rose-300
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: theme.roles.error,
                     fontFeatures: [FontFeature.tabularFigures()],
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12), // mb-3
+          const SizedBox(height: 12),
 
           Text(
             t.stats.taste.sunkCostMessage(hours: hoursStr, percent: percentStr),
-            style: const TextStyle(
-              fontSize: 14, // text-sm
+            style: TextStyle(
+              fontSize: 14,
               height: 1.625, // leading-relaxed
-              color: Color(0xFFCBD5E1), // text-slate-300
+              color: theme.roles.text,
             ),
           ),
-          const SizedBox(height: 12), // mt-3
+          const SizedBox(height: 12),
 
           Container(
             padding: const EdgeInsets.symmetric(
               horizontal: 8,
               vertical: 2,
-            ), // px-2 py-0.5
+            ),
             decoration: BoxDecoration(
-              color: Colors.white.withAlpha(13), // bg-white/5
+              color: theme.roles.line,
               borderRadius: BorderRadius.circular(4), // rounded
             ),
             child: Text(
               t.stats.taste.sunkCostTitlesCount(count: sunkCost.titlesCount),
-              style: const TextStyle(
-                fontSize: 12, // text-xs
-                color: Color(0xFF94A3B8), // text-slate-400
+              style: TextStyle(
+                fontSize: 12,
+                color: theme.roles.muted,
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
           ),
 
           if (breakdown.isNotEmpty) ...[
-            const SizedBox(height: 16), // mt-4
+            const SizedBox(height: 16),
             ClipRRect(
-              borderRadius: BorderRadius.circular(9999), // rounded-full
+              borderRadius: BorderRadius.circular(9999),
               child: Container(
                 height: 12, // h-3
                 width: double.infinity,
-                color: Colors.white.withAlpha(13), // bg-white/5
+                color: theme.roles.line,
                 child: Row(
                   children: [
                     for (final entry in breakdown)
@@ -167,7 +138,7 @@ class SunkCostCard extends ConsumerWidget {
                             hours: entry.value.round(),
                           ),
                           child: Container(
-                            color: _getCategoryColor(entry.key, theme),
+                            color: mediaSeries(theme, entry.key),
                           ),
                         ),
                       ),
@@ -175,11 +146,11 @@ class SunkCostCard extends ConsumerWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 8), // mt-2
+            const SizedBox(height: 8),
 
             Wrap(
-              spacing: 16, // gap-x-4
-              runSpacing: 4, // gap-y-1
+              spacing: 16,
+              runSpacing: 4,
               children: [
                 for (final entry in breakdown)
                   Row(
@@ -189,24 +160,24 @@ class SunkCostCard extends ConsumerWidget {
                         width: 8, // size-2
                         height: 8,
                         decoration: BoxDecoration(
-                          color: _getCategoryColor(entry.key, theme),
+                          color: mediaSeries(theme, entry.key),
                           shape: BoxShape.circle,
                         ),
                       ),
-                      const SizedBox(width: 6), // gap-1.5
+                      const SizedBox(width: Workspace.tight),
                       Text(
                         _categoryLabel(t, entry.key),
-                        style: const TextStyle(
-                          fontSize: 12, // text-xs
-                          color: Color(0xFF94A3B8), // text-slate-400
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: theme.roles.muted,
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: Workspace.tight),
                       Text(
                         t.stats.hoursValue(hours: entry.value.round()),
-                        style: const TextStyle(
-                          fontSize: 12, // text-xs
-                          color: Color(0xFF64748B), // text-slate-500
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: theme.roles.muted,
                           fontFeatures: [FontFeature.tabularFigures()],
                         ),
                       ),
@@ -219,10 +190,10 @@ class SunkCostCard extends ConsumerWidget {
           const SizedBox(height: 12),
           Text(
             t.stats.taste.sunkCostAdvice,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               height: 1.5,
-              color: Color(0xFF94A3B8), // text-slate-400
+              color: theme.roles.muted,
             ),
           ),
         ],

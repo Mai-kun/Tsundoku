@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsundoku_flutter/shared/ui/panel.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
@@ -15,19 +16,12 @@ class GenreParadoxCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
     final locale = ref.watch(i18nProvider);
-    final theme =
-        Theme.of(context).extension<TsundokuTheme>() ?? TsundokuTheme.obsidian;
+    final theme = TsundokuTheme.of(context);
     final filteredParadox = paradox
         .where((s) => !isMediaTypeGenre(s.genre))
         .toList();
 
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF151A26), // bg-[#151a26]
-        border: Border.all(color: Colors.white.withAlpha(13)), // border-white/5
-        borderRadius: BorderRadius.circular(12), // rounded-xl
-      ),
-      padding: const EdgeInsets.all(20), // p-5
+    return TsundokuPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -35,31 +29,26 @@ class GenreParadoxCard extends ConsumerWidget {
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8, // gap-2
+            spacing: 8,
             runSpacing: 8,
             children: [
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     LucideIcons.scale,
                     size: 16,
-                    color: Color(0xFF38BDF8), // text-sky-400
+                    color: theme.roles.info,
                   ),
-                  const SizedBox(width: 8), // gap-2
+                  const SizedBox(width: 8),
                   Text(
                     t.stats.taste.paradoxTitle,
-                    style: const TextStyle(
-                      fontSize: 16, // text-base
-                      fontWeight: FontWeight.w600, // font-semibold
-                      letterSpacing: -0.4, // tracking-tight
-                      color: Colors.white,
-                    ),
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ],
               ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
+              Wrap(
+                spacing:Workspace.field, runSpacing:Workspace.tight,
                 children: [
                   Row(
                     mainAxisSize: MainAxisSize.min,
@@ -67,39 +56,38 @@ class GenreParadoxCard extends ConsumerWidget {
                       Container(
                         width: 8, // size-2
                         height: 8,
-                        decoration: const BoxDecoration(
-                          color: Color(0xE634D399), // bg-emerald-400/90
+                        decoration: BoxDecoration(
+                          color: theme.roles.success,
                           shape: BoxShape.circle,
                         ),
                       ),
-                      const SizedBox(width: 6), // gap-1.5
+                      const SizedBox(width: Workspace.tight),
                       Text(
                         t.stats.taste.paradoxCompletion,
-                        style: const TextStyle(
-                          fontSize: 11, // text-[11px]
-                          color: Color(0xFF94A3B8), // text-slate-400
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: theme.roles.muted,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(width: 12), // gap-3
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
                         width: 8, // size-2
                         height: 8,
-                        decoration: const BoxDecoration(
-                          color: Color(0xE6FB7185), // bg-rose-400/90
+                        decoration: BoxDecoration(
+                          color: theme.roles.error,
                           shape: BoxShape.circle,
                         ),
                       ),
-                      const SizedBox(width: 6), // gap-1.5
+                      const SizedBox(width: Workspace.tight),
                       Text(
                         t.stats.taste.paradoxDrop,
-                        style: const TextStyle(
-                          fontSize: 11, // text-[11px]
-                          color: Color(0xFF94A3B8), // text-slate-400
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: theme.roles.muted,
                         ),
                       ),
                     ],
@@ -108,7 +96,7 @@ class GenreParadoxCard extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 16), // mb-4
+          const SizedBox(height: 16),
 
           if (filteredParadox.isEmpty)
             Container(
@@ -118,8 +106,8 @@ class GenreParadoxCard extends ConsumerWidget {
                 t.stats.taste.emptyData,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 12, // text-xs
-                  color: theme.textSecondary, // text-muted
+                  fontSize: 12,
+                  color: theme.textSecondary,
                 ),
               ),
             )
@@ -128,7 +116,7 @@ class GenreParadoxCard extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (int i = 0; i < filteredParadox.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 12), // space-y-3
+                  if (i > 0) const SizedBox(height: 12),
                   _GenreParadoxRow(
                     stat: filteredParadox[i],
                     label: genreLabel(filteredParadox[i].genre, t, locale),
@@ -154,6 +142,7 @@ class _GenreParadoxRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ink = TsundokuTheme.of(context).roles;
     return Row(
       children: [
         SizedBox(
@@ -162,14 +151,14 @@ class _GenreParadoxRow extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 14, // text-sm
-              fontWeight: FontWeight.w500, // font-medium
-              color: Color(0xFFE2E8F0), // text-slate-200
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: ink.text,
             ),
           ),
         ),
-        const SizedBox(width: 12), // gap-3
+        const SizedBox(width: 12),
         Expanded(
           child: Column(
             children: [
@@ -178,32 +167,32 @@ class _GenreParadoxRow extends StatelessWidget {
                 child: Container(
                   height: 10, // h-2.5
                   width: double.infinity,
-                  color: Colors.white.withAlpha(13), // bg-white/5
+                  color: ink.line,
                   child: FractionallySizedBox(
                     alignment: Alignment.centerLeft,
                     widthFactor: (stat.completionRate / 100.0).clamp(0.0, 1.0),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: const Color(0xE634D399), // bg-emerald-400/90
+                        color: ink.success,
                         borderRadius: BorderRadius.circular(9999),
                       ),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(height: 4), // space-y-1
+              const SizedBox(height: 4),
               ClipRRect(
                 borderRadius: BorderRadius.circular(9999),
                 child: Container(
                   height: 10, // h-2.5
                   width: double.infinity,
-                  color: Colors.white.withAlpha(13), // bg-white/5
+                  color: ink.line,
                   child: FractionallySizedBox(
                     alignment: Alignment.centerLeft,
                     widthFactor: (stat.dropRate / 100.0).clamp(0.0, 1.0),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: const Color(0xE6FB7185), // bg-rose-400/90
+                        color: ink.error,
                         borderRadius: BorderRadius.circular(9999),
                       ),
                     ),
@@ -213,7 +202,7 @@ class _GenreParadoxRow extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(width: 12), // gap-3
+        const SizedBox(width: 12),
         SizedBox(
           width: 96, // w-24
           child: Column(
@@ -221,19 +210,19 @@ class _GenreParadoxRow extends StatelessWidget {
             children: [
               Text(
                 '${_formatNum(stat.completionRate)}%',
-                style: const TextStyle(
-                  fontSize: 11, // text-[11px]
+                style: TextStyle(
+                  fontSize: 11,
                   height: 1.25, // leading-tight
-                  color: Color(0xFF6EE7B7), // text-emerald-300
+                  color: ink.success,
                   fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
               Text(
                 '${_formatNum(stat.dropRate)}%',
-                style: const TextStyle(
-                  fontSize: 11, // text-[11px]
+                style: TextStyle(
+                  fontSize: 11,
                   height: 1.25, // leading-tight
-                  color: Color(0xFFFDA4AF), // text-rose-300
+                  color: ink.error,
                   fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),

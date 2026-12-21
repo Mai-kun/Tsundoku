@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsundoku_flutter/shared/ui/panel.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
@@ -196,9 +197,8 @@ class _StatsViewState extends ConsumerState<StatsView>
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final locale = ref.watch(i18nProvider);
-    final theme =
-        Theme.of(context).extension<TsundokuTheme>() ?? TsundokuTheme.obsidian;
-    final currentScope = ref.watch(uiSettingsProvider).statsScope;
+    final theme = TsundokuTheme.of(context);
+    final currentScope = ref.watch(uiSettingsProvider.select((s) => s.statsScope));
 
     return Align(
       alignment: Alignment.topCenter,
@@ -216,7 +216,7 @@ class _StatsViewState extends ConsumerState<StatsView>
                   adaptive: true,
                   equalWidth: true,
                   expand: !isSm,
-                  itemHeight: 36,
+                  itemHeight: theme.target(context),
                   options: [
                     SegmentedOption(
                       value: _StatsTab.summary,
@@ -241,7 +241,7 @@ class _StatsViewState extends ConsumerState<StatsView>
                   showCheckmark: true,
                   equalWidth: true,
                   expand: !isSm,
-                  itemHeight: 36,
+                  itemHeight: theme.target(context),
                   options: [
                     SegmentedOption(
                       value: 'completed',
@@ -249,12 +249,6 @@ class _StatsViewState extends ConsumerState<StatsView>
                     ),
                     SegmentedOption(value: 'all', label: t.stats.scopeAll),
                   ],
-                  activeColor: currentScope == 'completed'
-                      ? const Color(0x33228B57) // var(--success) #228b57
-                      : const Color(0x33F59E0B), // amber-500/20
-                  activeTextColor: currentScope == 'completed'
-                      ? const Color(0xFF6EE7B7) // emerald-300
-                      : const Color(0xFFFCD34D), // amber-300
                   onChanged: (val) => _setScope(val),
                 );
 
@@ -277,7 +271,7 @@ class _StatsViewState extends ConsumerState<StatsView>
                 }
               },
             ),
-            const SizedBox(height: 16), // space-y-6 (incl. 8px progress slot)
+            const SizedBox(height: 16),
             SizedBox(
               height: 8,
               child: Align(
@@ -290,8 +284,8 @@ class _StatsViewState extends ConsumerState<StatsView>
                         borderRadius: BorderRadius.circular(999),
                         child: LinearProgressIndicator(
                           minHeight: 2,
-                          color: theme.accent,
-                          backgroundColor: Colors.white.withAlpha(16),
+                          color: theme.roles.progress,
+                          backgroundColor: theme.roles.track,
                         ),
                       )
                     : const SizedBox.shrink(),
@@ -332,7 +326,6 @@ class _StatsViewState extends ConsumerState<StatsView>
       return _ErrorBox(
         errorText: errorMessage(_loadError!, locale),
         retryLabel: t.common.retry,
-        accentColor: theme.accent,
         onRetry: _retry,
       );
     }
@@ -342,77 +335,33 @@ class _StatsViewState extends ConsumerState<StatsView>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         StatsHeroBanner(stats: _stats!),
+        const SizedBox(height: Workspace.group),
+        CycleStatsPanel(refreshKey: widget.refreshKey),
         const SizedBox(height: 24),
         LayoutBuilder(
           builder: (context, constraints) {
-            final isLg = constraints.maxWidth >= 1024; // lg:grid-cols-12
-            if (isLg) {
-              final donutInnerWidth = (constraints.maxWidth - 24) * 7 / 12 - 40;
-              return IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      flex: 7,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF151A26),
-                          border: Border.all(color: Colors.white.withAlpha(13)),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        padding: const EdgeInsets.all(20),
-                        child: Center(
-                          child: TimeDistributionDonut(
-                            stats: _stats!,
-                            isSmLayout: donutInnerWidth >= 480,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 24),
-                    Expanded(
-                      flex: 5,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF151A26),
-                          border: Border.all(color: Colors.white.withAlpha(13)),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        padding: const EdgeInsets.all(20),
-                        child: RatingPsychology(stats: _stats!),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            } else {
-              return Column(
-                children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF151A26),
-                      border: Border.all(color: Colors.white.withAlpha(13)),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    padding: const EdgeInsets.all(20),
-                    child: TimeDistributionDonut(stats: _stats!),
-                  ),
-                  const SizedBox(height: 24),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF151A26),
-                      border: Border.all(color: Colors.white.withAlpha(13)),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    padding: const EdgeInsets.all(20),
-                    child: RatingPsychology(stats: _stats!),
-                  ),
-                ],
-              );
+            final isLg = constraints.maxWidth >= Workspace.desktop && MediaQuery.textScalerOf(context).scale(14) <= 18;
+            final time = TsundokuPanel(child:Center(
+              child:TimeDistributionDonut(stats:_stats!,
+                isSmLayout: isLg ? true : null),
+            ));
+            final rating = TsundokuPanel(child: RatingPsychology(stats:_stats!));
+            if(!isLg) {
+              return Column(crossAxisAlignment:CrossAxisAlignment.stretch, children:[
+                time, const SizedBox(height:Workspace.group), rating,
+              ]);
             }
+            return IntrinsicHeight(child:Row(
+              crossAxisAlignment:CrossAxisAlignment.stretch,
+              children:[
+                Expanded(flex:7,child:time),
+                const SizedBox(width:Workspace.group),
+                Expanded(flex:5,child:rating),
+              ],
+            ));
           },
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: Workspace.group),
         RepaintBoundary(
           child: MonthlyActivityChart(completions: _stats!.monthlyCompletions),
         ),
@@ -438,8 +387,7 @@ class _StatsViewState extends ConsumerState<StatsView>
         ),
         const SizedBox(height: 24),
         TrackerBadges(stats: _stats!),
-        const SizedBox(height: 24),
-        CycleStatsPanel(refreshKey: widget.refreshKey),
+
       ],
     );
   }
@@ -452,7 +400,6 @@ class _StatsViewState extends ConsumerState<StatsView>
       return _ErrorBox(
         errorText: errorMessage(_profileError!, locale),
         retryLabel: t.common.retry,
-        accentColor: theme.accent,
         onRetry: _retry,
       );
     }
@@ -513,75 +460,23 @@ class _StatsViewState extends ConsumerState<StatsView>
 class _ErrorBox extends StatelessWidget {
   final String errorText;
   final String retryLabel;
-  final Color accentColor;
   final VoidCallback onRetry;
 
   const _ErrorBox({
     required this.errorText,
     required this.retryLabel,
-    required this.accentColor,
     required this.onRetry,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 288), // min-h-72
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: const Color(0x0DF43F5E), // bg-rose-500/5
-        border: Border.all(
-          color: const Color(0x1AF43F5E),
-        ), // border-rose-500/10
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            errorText,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 14,
-              color: Color(0xFFFDA4AF), // text-rose-300
-            ),
-          ),
-          const SizedBox(height: 12),
-          Material(
-            color: accentColor,
-            borderRadius: BorderRadius.circular(8),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: onRetry,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      LucideIcons.refreshCw,
-                      size: 15,
-                      color: Colors.white,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      retryLabel,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return Padding(
+      padding:const EdgeInsets.symmetric(vertical:Workspace.group),
+      child:Column(children:[
+        Text(errorText, textAlign:TextAlign.center, style:Theme.of(context).textTheme.bodyMedium?.copyWith(color:TsundokuTheme.of(context).dangerText)),
+        const SizedBox(height:Workspace.field),
+        FilledButton.icon(onPressed:onRetry, icon:const Icon(LucideIcons.refreshCw),label:Text(retryLabel)),
+      ]),
     );
   }
 }
@@ -591,6 +486,7 @@ class _StatsSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ink = TsundokuTheme.of(context).roles;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -598,8 +494,8 @@ class _StatsSkeleton extends StatelessWidget {
         Container(
           height: 120,
           decoration: BoxDecoration(
-            color: Colors.white.withAlpha(13),
-            borderRadius: BorderRadius.circular(12),
+            color: ink.line,
+            borderRadius: BorderRadius.circular(Workspace.panelRadius),
           ),
         ),
         const SizedBox(height: 24),
@@ -611,9 +507,9 @@ class _StatsSkeleton extends StatelessWidget {
               child: Container(
                 height: 256,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF151A26),
-                  border: Border.all(color: Colors.white.withAlpha(13)),
-                  borderRadius: BorderRadius.circular(12),
+                  color: ink.card,
+                  border: Border.all(color: ink.line),
+                  borderRadius: BorderRadius.circular(Workspace.panelRadius),
                 ),
               ),
             ),
@@ -622,9 +518,9 @@ class _StatsSkeleton extends StatelessWidget {
               child: Container(
                 height: 256,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF151A26),
-                  border: Border.all(color: Colors.white.withAlpha(13)),
-                  borderRadius: BorderRadius.circular(12),
+                  color: ink.card,
+                  border: Border.all(color: ink.line),
+                  borderRadius: BorderRadius.circular(Workspace.panelRadius),
                 ),
               ),
             ),
@@ -636,18 +532,18 @@ class _StatsSkeleton extends StatelessWidget {
         Container(
           height: 200,
           decoration: BoxDecoration(
-            color: const Color(0xFF151A26),
-            border: Border.all(color: Colors.white.withAlpha(13)),
-            borderRadius: BorderRadius.circular(12),
+            color: ink.card,
+            border: Border.all(color: ink.line),
+            borderRadius: BorderRadius.circular(Workspace.panelRadius),
           ),
         ),
         const SizedBox(height: 24),
         Container(
           height: 160,
           decoration: BoxDecoration(
-            color: const Color(0xFF151A26),
-            border: Border.all(color: Colors.white.withAlpha(13)),
-            borderRadius: BorderRadius.circular(12),
+            color: ink.card,
+            border: Border.all(color: ink.line),
+            borderRadius: BorderRadius.circular(Workspace.panelRadius),
           ),
         ),
       ],

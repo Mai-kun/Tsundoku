@@ -431,7 +431,10 @@ class ListPickerState extends ConsumerState<ListPicker> {
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: Workspace.related,
               children: [
-                Text(t.views.listPickerTitle, style: Theme.of(context).textTheme.titleLarge),
+                Text(
+                  t.views.listPickerTitle,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
                 TextButton.icon(
                   icon: const Icon(LucideIcons.plus),
                   label: Text(t.views.listNew),
@@ -453,10 +456,7 @@ class ListPickerState extends ConsumerState<ListPicker> {
                 child: Text(
                   t.common.loading,
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: th.textMuted,
-                  ),
+                  style: TextStyle(fontSize: 14, color: th.textMuted),
                 ),
               )
             else if (_lists.isEmpty)
@@ -472,9 +472,7 @@ class ListPickerState extends ConsumerState<ListPicker> {
               Flexible(
                 child: Container(
                   margin: const EdgeInsets.only(top: 16),
-                  constraints: const BoxConstraints(
-                    maxHeight: 360,
-                  ),
+                  constraints: const BoxConstraints(maxHeight: 360),
                   child: TsundokuSmoothScrollView(
                     child: Column(
                       children: [

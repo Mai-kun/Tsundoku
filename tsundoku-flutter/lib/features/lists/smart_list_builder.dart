@@ -348,10 +348,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                       controller: _minScoreController,
                       keyboardType: TextInputType.number,
                       placeholder: '1–10',
-                      prefixIcon: const Icon(
-                        LucideIcons.star,
-                        size: 14,
-                      ),
+                      prefixIcon: const Icon(LucideIcons.star, size: 14),
                       onChanged: (val) {
                         final parsed = int.tryParse(val.trim());
                         _report(widget.query.copyWith(minScore: parsed));
@@ -376,10 +373,7 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                       controller: _minRatingController,
                       keyboardType: TextInputType.number,
                       placeholder: '0–10',
-                      prefixIcon: const Icon(
-                        LucideIcons.star,
-                        size: 14,
-                      ),
+                      prefixIcon: const Icon(LucideIcons.star, size: 14),
                       onChanged: (val) {
                         final parsed = double.tryParse(val.trim());
                         _report(
@@ -399,7 +393,9 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
                   value: widget.query.onlyUnrated ?? false,
                   title: Text(t.views.smartOnlyUnrated),
                   onChanged: (val) => _report(
-                    widget.query.copyWith(onlyUnrated: val == true ? true : null),
+                    widget.query.copyWith(
+                      onlyUnrated: val == true ? true : null,
+                    ),
                   ),
                 ),
               ),
@@ -414,14 +410,17 @@ class _SmartListBuilderState extends ConsumerState<SmartListBuilder> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final minWidth = MediaQuery.textScalerOf(context).scale(14) * 14;
-              final width = constraints.maxWidth < 2 * minWidth + Workspace.field
+              final width =
+                  constraints.maxWidth < 2 * minWidth + Workspace.field
                   ? constraints.maxWidth
                   : (constraints.maxWidth - Workspace.field) / 2;
               return Wrap(
                 spacing: Workspace.field,
                 runSpacing: Workspace.field,
                 children: [
-SizedBox(width: width, child: _buildVolumeField(
+                  SizedBox(
+                    width: width,
+                    child: _buildVolumeField(
                       label: t.views.smartMaxDuration,
                       hint: t.views.smartMaxDurationPlaceholder,
                       unit: t.views.smartUnitMinutes,
@@ -433,8 +432,11 @@ SizedBox(width: width, child: _buildVolumeField(
                           ),
                         );
                       },
-                    ),),
-SizedBox(width: width, child: _buildVolumeField(
+                    ),
+                  ),
+                  SizedBox(
+                    width: width,
+                    child: _buildVolumeField(
                       label: t.views.smartMaxEpisodes,
                       hint: t.views.smartMaxEpisodesPlaceholder,
                       unit: t.views.smartUnitEpisodes,
@@ -446,8 +448,11 @@ SizedBox(width: width, child: _buildVolumeField(
                           ),
                         );
                       },
-                    ),),
-SizedBox(width: width, child: _buildVolumeField(
+                    ),
+                  ),
+                  SizedBox(
+                    width: width,
+                    child: _buildVolumeField(
                       label: t.views.smartMaxPages,
                       hint: t.views.smartMaxPagesPlaceholder,
                       unit: t.views.smartUnitPages,
@@ -459,8 +464,11 @@ SizedBox(width: width, child: _buildVolumeField(
                           ),
                         );
                       },
-                    ),),
-SizedBox(width: width, child: _buildVolumeField(
+                    ),
+                  ),
+                  SizedBox(
+                    width: width,
+                    child: _buildVolumeField(
                       label: t.views.smartMaxChapters,
                       hint: t.views.smartMaxChaptersPlaceholder,
                       unit: t.views.smartUnitChapters,
@@ -472,7 +480,8 @@ SizedBox(width: width, child: _buildVolumeField(
                           ),
                         );
                       },
-                    ),),
+                    ),
+                  ),
                 ],
               );
             },
@@ -518,9 +527,7 @@ SizedBox(width: width, child: _buildVolumeField(
                   ),
                   const Padding(
                     padding: EdgeInsets.fromLTRB(8, 0, 8, 8),
-                    child: Text(
-                      '—',
-                    ),
+                    child: Text('—'),
                   ),
                   Flexible(
                     child: SizedBox(
@@ -563,10 +570,7 @@ SizedBox(width: width, child: _buildVolumeField(
                   TsundokuTextField(
                     controller: _creatorController,
                     placeholder: t.views.smartCreatorPlaceholder,
-                    prefixIcon: const Icon(
-                      LucideIcons.search,
-                      size: 14,
-                    ),
+                    prefixIcon: const Icon(LucideIcons.search, size: 14),
                     onChanged: (val) {
                       _report(
                         widget.query.copyWith(
@@ -740,19 +744,13 @@ SizedBox(width: width, child: _buildVolumeField(
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: Theme.of(context).textTheme.labelLarge,
-        ),
+        Text(label, style: Theme.of(context).textTheme.labelLarge),
         const SizedBox(height: Workspace.related),
         TsundokuTextField(
           controller: controller,
           keyboardType: TextInputType.number,
           placeholder: hint,
-          suffix: Text(
-            unit,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
+          suffix: Text(unit, style: Theme.of(context).textTheme.bodySmall),
           onChanged: onChanged,
         ),
       ],

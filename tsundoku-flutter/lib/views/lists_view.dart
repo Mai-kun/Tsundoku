@@ -520,14 +520,18 @@ class ListsViewState extends ConsumerState<ListsView>
                 ? _buildListsView(t, locale, tokens)
                 : SingleChildScrollView(
                     controller: widget.scrollController,
-                    padding: EdgeInsets.all(Workspace.margin(MediaQuery.sizeOf(context).width)),
+                    padding: EdgeInsets.all(
+                      Workspace.margin(MediaQuery.sizeOf(context).width),
+                    ),
                     child: _buildListsView(t, locale, tokens),
                   ),
           );
 
     if (widget.scrollController != null) return child;
     final animated = AnimatedSwitcher(
-      duration: tokens.reducedMotion || MediaQuery.disableAnimationsOf(context) ? Duration.zero : Workspace.settle,
+      duration: tokens.reducedMotion || MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : Workspace.settle,
       switchInCurve: Workspace.curve,
       switchOutCurve: Curves.easeInCubic,
       child: child,
@@ -596,8 +600,14 @@ class ListsViewState extends ConsumerState<ListsView>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Semantics(header: true, child: Text(selected.name, style: type.titleLarge)),
-                  Text(t.views.listTitles(count: selected.items.length), style: type.bodySmall?.copyWith(color: tokens.textMuted)),
+                  Semantics(
+                    header: true,
+                    child: Text(selected.name, style: type.titleLarge),
+                  ),
+                  Text(
+                    t.views.listTitles(count: selected.items.length),
+                    style: type.bodySmall?.copyWith(color: tokens.textMuted),
+                  ),
                 ],
               ),
             ),
@@ -701,46 +711,50 @@ class ListsViewState extends ConsumerState<ListsView>
     child: Center(child: CircularProgressIndicator()),
   );
 
-  Widget _buildErrorBox(Translations t, TsundokuTheme tokens) =>
-      Semantics(
-        liveRegion: true,
-        child: Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: Workspace.field,
-          children: [
-            Text(_error, style: TextStyle(color: tokens.dangerText)),
-            TextButton(onPressed: _loadLists, child: Text(t.common.retry)),
-          ],
-        ),
-      );
+  Widget _buildErrorBox(Translations t, TsundokuTheme tokens) => Semantics(
+    liveRegion: true,
+    child: Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: Workspace.field,
+      children: [
+        Text(_error, style: TextStyle(color: tokens.dangerText)),
+        TextButton(onPressed: _loadLists, child: Text(t.common.retry)),
+      ],
+    ),
+  );
 
-  Widget _buildEmptyBox(Translations t, TsundokuTheme tokens) =>
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: Workspace.section),
-        child: Column(
-          spacing: tokens.gap,
-          children: [
-            Text(
-              t.views.listsEmptyTitle,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            Text(
-              t.views.listsEmptyHint,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: tokens.textMuted),
-            ),
-            FilledButton.icon(
-              onPressed: () => openCreate(),
-              icon: const Icon(LucideIcons.plus),
-              label: Text(t.views.listCreateFirst),
-            ),
-          ],
+  Widget _buildEmptyBox(Translations t, TsundokuTheme tokens) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: Workspace.section),
+    child: Column(
+      spacing: tokens.gap,
+      children: [
+        Text(
+          t.views.listsEmptyTitle,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleLarge,
         ),
-      );
+        Text(
+          t.views.listsEmptyHint,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: tokens.textMuted),
+        ),
+        FilledButton.icon(
+          onPressed: () => openCreate(),
+          icon: const Icon(LucideIcons.plus),
+          label: Text(t.views.listCreateFirst),
+        ),
+      ],
+    ),
+  );
 
-  Widget _ruleSummary(Translations t, TsundokuTheme tokens, String? raw, {required bool compact}) {
+  Widget _ruleSummary(
+    Translations t,
+    TsundokuTheme tokens,
+    String? raw, {
+    required bool compact,
+  }) {
     final query = _SmartQueryData.tryParse(raw);
     final labels = t.views;
     String category(String value) => switch (value) {
@@ -757,12 +771,17 @@ class ListsViewState extends ConsumerState<ListsView>
         ...query.categories.map(category),
         if (!compact)
           for (final code in query.statuses)
-            if (MediaStatus.tryValue(code) case final status?) statusLabel(status, t),
+            if (MediaStatus.tryValue(code) case final status?)
+              statusLabel(status, t),
         if (query.minScore case final score?) '\u2605$score+',
-        if (query.maxEpisodes case final count?) labels.listMaxEpisodes(count: count),
+        if (query.maxEpisodes case final count?)
+          labels.listMaxEpisodes(count: count),
         if (query.maxDurationMinutes case final minutes?)
-          compact ? labels.listMaxDurationCompact(count: minutes) : labels.listMaxDuration(count: minutes),
-        if (!compact && query.maxPages != null) labels.listMaxPages(count: query.maxPages!),
+          compact
+              ? labels.listMaxDurationCompact(count: minutes)
+              : labels.listMaxDuration(count: minutes),
+        if (!compact && query.maxPages != null)
+          labels.listMaxPages(count: query.maxPages!),
       ],
     ];
     return Wrap(
@@ -774,12 +793,25 @@ class ListsViewState extends ConsumerState<ListsView>
           mainAxisSize: MainAxisSize.min,
           spacing: Workspace.tight,
           children: [
-            Icon(LucideIcons.zap, size: Workspace.iconSmall, color: tokens.accentSoft),
-            Flexible(child: Text(labels.smartBadge, style: Theme.of(context).textTheme.labelMedium)),
+            Icon(
+              LucideIcons.zap,
+              size: Workspace.iconSmall,
+              color: tokens.accentSoft,
+            ),
+            Flexible(
+              child: Text(
+                labels.smartBadge,
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+            ),
           ],
         ),
         for (final label in details)
-          Text(label, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: tokens.textMuted)),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: tokens.textMuted),
+          ),
       ],
     );
   }
@@ -789,8 +821,12 @@ class ListsViewState extends ConsumerState<ListsView>
       builder: (context, constraints) {
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
         final minimum = 300 * scale.clamp(1.0, double.infinity);
-        final crossAxisCount = ((constraints.maxWidth + tokens.padding) /
-            (minimum + tokens.padding)).floor().clamp(1, 4).toInt();
+        final crossAxisCount =
+            ((constraints.maxWidth + tokens.padding) /
+                    (minimum + tokens.padding))
+                .floor()
+                .clamp(1, 4)
+                .toInt();
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -864,7 +900,10 @@ class ListsViewState extends ConsumerState<ListsView>
             ),
           ),
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: tokens.padding, vertical: Workspace.tight),
+            padding: EdgeInsets.symmetric(
+              horizontal: tokens.padding,
+              vertical: Workspace.tight,
+            ),
             child: Row(
               spacing: Workspace.related,
               children: [
@@ -896,7 +935,10 @@ class ListsViewState extends ConsumerState<ListsView>
   }
 
   Widget _buildCardCovers(CustomListSummary list, Color listColor) {
-    final covers = list.previewCovers.whereType<String>().where((s) => s.isNotEmpty).toList(growable: false);
+    final covers = list.previewCovers
+        .whereType<String>()
+        .where((s) => s.isNotEmpty)
+        .toList(growable: false);
     // Bound artwork to a 2:3 slot. Each cover uses one image instance, even
     // when the list has only one cover. Never overflow a narrow card.
     return SizedBox(

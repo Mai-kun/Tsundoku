@@ -200,8 +200,10 @@ class CreateListModalState extends ConsumerState<CreateListModal>
     final t = ref.watch(tProvider);
     final theme = TsundokuTheme.of(context);
     final type = Theme.of(context).textTheme;
-    final motion = theme.reducedMotion || MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero : Workspace.settle;
+    final motion =
+        theme.reducedMotion || MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : Workspace.settle;
 
     return TsundokuModal(
       isOpen: true,
@@ -225,10 +227,14 @@ class CreateListModalState extends ConsumerState<CreateListModal>
                   children: [
                     Row(
                       children: [
-                        Expanded(child: Text(
-                          widget.list != null ? t.views.listEdit : t.views.listCreate,
-                          style: type.titleLarge,
-                        )),
+                        Expanded(
+                          child: Text(
+                            widget.list != null
+                                ? t.views.listEdit
+                                : t.views.listCreate,
+                            style: type.titleLarge,
+                          ),
+                        ),
                         IconButton(
                           tooltip: t.common.close,
                           icon: const Icon(LucideIcons.x),
@@ -236,7 +242,10 @@ class CreateListModalState extends ConsumerState<CreateListModal>
                         ),
                       ],
                     ),
-                    Text(t.views.listModalHint, style: type.bodySmall?.copyWith(color: theme.textMuted)),
+                    Text(
+                      t.views.listModalHint,
+                      style: type.bodySmall?.copyWith(color: theme.textMuted),
+                    ),
                     if (widget.list == null) ...[
                       const SizedBox(height: Workspace.field),
                       Wrap(
@@ -258,17 +267,15 @@ class CreateListModalState extends ConsumerState<CreateListModal>
                           ChoiceChip(
                             label: Text(t.views.listTypeSmart),
                             selected: _listType == 'smart',
-                            onSelected: (_) => setState(() => _listType = 'smart'),
+                            onSelected: (_) =>
+                                setState(() => _listType = 'smart'),
                           ),
                         ],
                       ),
                     ],
                     const SizedBox(height: Workspace.inset),
                     // Name
-                    Text(
-                      t.views.listName,
-                      style: type.labelLarge,
-                    ),
+                    Text(t.views.listName, style: type.labelLarge),
                     const SizedBox(height: Workspace.related),
                     TsundokuTextField(
                       controller: _nameController,
@@ -285,10 +292,7 @@ class CreateListModalState extends ConsumerState<CreateListModal>
                     const SizedBox(height: 16),
 
                     // Description
-                    Text(
-                      t.views.listDescription,
-                      style: type.labelLarge,
-                    ),
+                    Text(t.views.listDescription, style: type.labelLarge),
                     const SizedBox(height: Workspace.related),
                     TsundokuTextField(
                       controller: _descriptionController,
@@ -316,7 +320,13 @@ class CreateListModalState extends ConsumerState<CreateListModal>
                               radius: Workspace.field,
                               backgroundColor: customListColor(hex),
                               child: _color.toLowerCase() == hex
-                                  ? Icon(LucideIcons.check, size: Workspace.iconSmall, color: customListForeground(customListColor(hex)))
+                                  ? Icon(
+                                      LucideIcons.check,
+                                      size: Workspace.iconSmall,
+                                      color: customListForeground(
+                                        customListColor(hex),
+                                      ),
+                                    )
                                   : null,
                             ),
                           ),
@@ -378,7 +388,9 @@ class CreateListModalState extends ConsumerState<CreateListModal>
                               padding: const EdgeInsets.only(bottom: 12),
                               child: Text(
                                 _error!,
-                                style: type.bodySmall?.copyWith(color: theme.dangerText),
+                                style: type.bodySmall?.copyWith(
+                                  color: theme.dangerText,
+                                ),
                               ),
                             )
                           : const SizedBox.shrink(

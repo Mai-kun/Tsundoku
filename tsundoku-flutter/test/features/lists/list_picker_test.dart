@@ -119,7 +119,10 @@ void main() {
     expect(find.text('Films by rule'), findsNothing);
     expect(find.textContaining('5'), findsOneWidget); // listTitles(5)
     // Чекбокс l1 включён (accent-indigo).
-    expect(find.byWidgetPredicate((w) => w is CheckboxListTile && w.value == true), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((w) => w is CheckboxListTile && w.value == true),
+      findsOneWidget,
+    );
   });
 
   testWidgets('toggle: POST add → тост «Добавлено в список»', (tester) async {
@@ -166,7 +169,10 @@ void main() {
     final toasts = container.read(toastStoreProvider);
     expect(toasts.any((t) => t.title.contains('Добавлено в список')), isTrue);
     // Чекбокс стал включённым.
-    expect(find.byWidgetPredicate((w) => w is CheckboxListTile && w.value == true), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((w) => w is CheckboxListTile && w.value == true),
+      findsOneWidget,
+    );
   });
 
   testWidgets('toggle откат при ошибке: чекбокс возвращается + error-тост', (
@@ -211,7 +217,10 @@ void main() {
     await tester.tap(find.text('Читаю'));
     await tester.pumpAndSettle();
     // Чекбокс откатился (не включён).
-    expect(find.byWidgetPredicate((w) => w is CheckboxListTile && w.value == true), findsNothing);
+    expect(
+      find.byWidgetPredicate((w) => w is CheckboxListTile && w.value == true),
+      findsNothing,
+    );
     // Error-тост.
     final toasts = container.read(toastStoreProvider);
     expect(toasts.any((t) => t.type == ToastType.error), isTrue);

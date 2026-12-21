@@ -153,7 +153,8 @@ Future<void> _pumpListsView(
       child: MaterialApp(
         theme: buildTsundokuTheme(),
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
         home: Material(
@@ -180,7 +181,9 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  testWidgets('list controls remain reachable at 320dp and double text size', (tester) async {
+  testWidgets('list controls remain reachable at 320dp and double text size', (
+    tester,
+  ) async {
     await _pumpListsView(tester, width: 320, textScale: 2);
     expect(tester.takeException(), isNull);
     final edit = find.byIcon(LucideIcons.pencil).last;
@@ -406,10 +409,6 @@ void main() {
           ],
           child: MaterialApp(
             theme: buildTsundokuTheme(),
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
-          child: child!,
-        ),
             home: const Material(
               child: SingleChildScrollView(
                 child: Padding(padding: EdgeInsets.all(24), child: ListsView()),

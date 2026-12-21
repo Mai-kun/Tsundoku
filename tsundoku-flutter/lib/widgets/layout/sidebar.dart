@@ -191,7 +191,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
             color:th.roles.side,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Workspace.panelRadius),side:BorderSide(color:th.borderSubtle)),
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxHeight:(railTop-screen.padding.top-Workspace.inset).clamp(0,screen.size.height)),
+              constraints: BoxConstraints(maxHeight:(railTop-screen.padding.top-Workspace.inset).clamp(0.0,screen.size.height).toDouble()),
               child:SingleChildScrollView(padding:const EdgeInsets.all(Workspace.related),child:toolGroup),
             ),
           ),

@@ -13,6 +13,7 @@ import 'dart:convert';
 
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/ui/button.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/widgets/layout/header.dart';
 
 class _NoopJobs extends JobsClientController {
@@ -317,7 +318,7 @@ void main() {
   });
 
   testWidgets(
-    'поиск в Header имеет высоту 36px без нижнего падинга в Tooltip',
+    'поиск в Header использует общий размер кнопки без нижнего падинга в Tooltip',
     (tester) async {
       await pumpHeader(tester);
       final searchButtonFinder = find.ancestor(
@@ -330,8 +331,9 @@ void main() {
       );
       final buttonRect = tester.getRect(searchButtonFinder);
       final tooltipRect = tester.getRect(searchTooltipFinder);
-      expect(buttonRect.height, 36.0);
-      expect(tooltipRect.height, 36.0);
+      final context = tester.element(searchButtonFinder);
+      expect(buttonRect.height, TsundokuTheme.of(context).target(context));
+      expect(tooltipRect.height, buttonRect.height);
       expect(tooltipRect.bottom, buttonRect.bottom);
     },
   );

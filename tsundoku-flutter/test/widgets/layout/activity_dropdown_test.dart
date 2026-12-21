@@ -126,11 +126,11 @@ void main() {
     await pumpDropdown(tester);
     await tester.tap(find.byIcon(LucideIcons.activity));
     await tester.pumpAndSettle();
-    expect(find.text('ФОНОВЫЕ ПРОЦЕССЫ'), findsOneWidget);
+    expect(find.text('Фоновые процессы'), findsOneWidget);
     expect(polls(), 1);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('ФОНОВЫЕ ПРОЦЕССЫ'), findsNothing);
+    expect(find.text('Фоновые процессы'), findsNothing);
     await tester.pump(const Duration(seconds: 21));
     expect(polls(), 1);
   });
@@ -156,7 +156,7 @@ void main() {
     await tester.tap(find.byIcon(LucideIcons.activity));
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('ФОНОВЫЕ ПРОЦЕССЫ'), findsOneWidget);
+    expect(find.text('Фоновые процессы'), findsOneWidget);
     expect(find.text('Обновление метаданных'), findsOneWidget);
     expect(find.text('45%'), findsOneWidget);
     seedJob(tester, percent: 60);
@@ -260,7 +260,7 @@ void main() {
     await tester.tap(find.byIcon(LucideIcons.activity));
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('ЛИМИТЫ API'), findsOneWidget);
+    expect(find.text('Лимиты API'), findsOneWidget);
     expect(find.text('Shikimori'), findsOneWidget);
     expect(find.text('AniList'), findsOneWidget);
     expect(find.text('Steam'), findsOneWidget);

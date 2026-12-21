@@ -33,7 +33,7 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 # Add dependency libraries and include directories. Add any application-specific
 # dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
-target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
+target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib" "runtimeobject.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.
@@ -45,6 +45,6 @@ add_executable(runner_lifecycle_test EXCLUDE_FROM_ALL
 apply_standard_settings(runner_lifecycle_test)
 target_compile_definitions(runner_lifecycle_test PRIVATE NOMINMAX)
 target_include_directories(runner_lifecycle_test PRIVATE "${CMAKE_SOURCE_DIR}")
-target_link_libraries(runner_lifecycle_test PRIVATE flutter flutter_wrapper_app dwmapi.lib)
+target_link_libraries(runner_lifecycle_test PRIVATE flutter flutter_wrapper_app dwmapi.lib runtimeobject.lib)
 set_target_properties(runner_lifecycle_test PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/tests")

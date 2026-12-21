@@ -122,6 +122,7 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(UpdateMediaRequest))]
 [JsonSerializable(typeof(UpdateStatusRequest))]
 [JsonSerializable(typeof(CyclePage))]
+[JsonSerializable(typeof(CycleStats))]
 [JsonSerializable(typeof(CycleProgress))]
 [JsonSerializable(typeof(StartCycleRequest))]
 [JsonSerializable(typeof(CorrectCycleRequest))]

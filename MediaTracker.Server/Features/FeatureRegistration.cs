@@ -73,6 +73,7 @@ public static partial class FeatureRegistration
         services.AddScoped<IUpdateMediaHandler, UpdateMediaHandler>();
         services.AddScoped<IUpdateStatusHandler, UpdateStatusHandler>();
         services.AddScoped<CycleService>();
+        services.AddScoped<CycleStatsService>();
         services.AddScoped<IUpdateProgressHandler, UpdateProgressHandler>();
         services.AddScoped<IDeleteMediaHandler, DeleteMediaHandler>();
         services.AddScoped<ICoverManager, CoverManager>();

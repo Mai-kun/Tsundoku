@@ -32,6 +32,14 @@ public static class GoalEndpoints
             .WithSummary("Цели за год с рассчитанным прогрессом")
             .WithDescription("Возвращает годовые и тематические цели с живым прогрессом по завершённым тайтлам и превью обложек.");
 
+        group.MapPost("/preview", (
+                CreateGoalRequest request,
+                [FromServices] IGoalsHandler handler,
+                CancellationToken ct) =>
+            handler.PreviewAsync(request, ct).ToOk())
+            .WithTags("Цели / Goals")
+            .Produces<GoalDto>();
+
         group.MapPost("/", (
                 CreateGoalRequest request,
                 [FromServices] IGoalsHandler handler,

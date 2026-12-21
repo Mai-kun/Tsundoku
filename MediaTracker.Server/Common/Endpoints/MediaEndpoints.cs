@@ -40,6 +40,13 @@ public static class MediaEndpoints
         var group = app.MapGroup("/api/media");
         var imports = group.MapGroup("/import").RequireRateLimiting("imports");
 
+        group.MapGet("/cycle-chronicle", (
+            int? offset, int? limit, [FromServices] CycleChronicleService service, CancellationToken ct) =>
+            service.ReadAsync(offset ?? 0, limit ?? 100, ct).ToOk())
+            .WithTags("Медиатека / Media")
+            .Produces<CycleChroniclePage>()
+            .Produces<ApiErrorDetail>(StatusCodes.Status400BadRequest);
+
         group.MapGet("/cycle-stats", (
             int? year, int? month, [FromServices] CycleStatsService service, CancellationToken ct) =>
             service.ReadAsync(year, month, ct).ToOk())

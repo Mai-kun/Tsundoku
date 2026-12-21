@@ -18,6 +18,7 @@ import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
 import '../../../shared/utils/source_url_helper.dart';
 import '../../../shared/utils/url_media_parser.dart';
+import 'detail_record_panel.dart';
 
 class _SourceOption {
   final String value;
@@ -372,17 +373,16 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection>
                   ],
                 ),
               ),
-              _AddSourceButton(
-                label: t.detail.linkedSourcesAdd,
-                th: th,
-                onTap: () => setState(() => _addOpen = !_addOpen),
+              DetailRecordIconButton(
+                icon: LucideIcons.plus,
+                tooltip: t.detail.linkedSourcesAdd,
+                onPressed: () => setState(() => _addOpen = !_addOpen),
               ),
             ],
           ),
           if (_addOpen)
             _AddSourceForm(
               t: t,
-              th: th,
               options: addable,
               addSource: _addSource,
               onSourceChanged: (value) => setState(() => _addSource = value),
@@ -437,55 +437,8 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection>
   }
 }
 
-class _AddSourceButton extends StatefulWidget {
-  final String label;
-  final TsundokuTheme th;
-  final VoidCallback onTap;
-
-  const _AddSourceButton({
-    required this.label,
-    required this.th,
-    required this.onTap,
-  });
-
-  @override
-  State<_AddSourceButton> createState() => _AddSourceButtonState();
-}
-
-class _AddSourceButtonState extends State<_AddSourceButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: widget.label,
-      child: Semantics(
-        button: true,
-        label: widget.label,
-        child: MouseRegion(
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() => _hovered = false),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: widget.onTap,
-            child: SizedBox.square(
-              dimension: 32,
-              child: Icon(
-                LucideIcons.plus,
-                size: 16,
-                color: _hovered ? widget.th.textPrimary : widget.th.textMuted,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _AddSourceForm extends StatelessWidget {
   final Translations t;
-  final TsundokuTheme th;
   final List<_SourceOption> options;
   final String addSource;
   final void Function(String) onSourceChanged;
@@ -496,7 +449,6 @@ class _AddSourceForm extends StatelessWidget {
 
   const _AddSourceForm({
     required this.t,
-    required this.th,
     required this.options,
     required this.addSource,
     required this.onSourceChanged,
@@ -508,31 +460,12 @@ class _AddSourceForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(top: 12, bottom: 16), // mt-3 mb-4
-      padding: const EdgeInsets.all(14), // p-3.5
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12), // rounded-xl
-        border: Border.all(color: TsundokuTheme.of(context).borderSubtle),
-        color: TsundokuTheme.of(context).bgHover,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            flex: 1,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  t.detail.linkedSourcesSourceLabel,
-                  style: TextStyle(
-                    fontSize: 12, // text-xs
-                    fontWeight: FontWeight.w500, // font-medium
-                    color: TsundokuTheme.of(context).textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 4), // space-y-1
+    final label = Theme.of(context).textTheme.labelMedium;
+    final source = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: Workspace.tight,
+      children: [
+        Text(t.detail.linkedSourcesSourceLabel, style: label),
                 TsundokuSelect<_SourceOption>(
                   id: 'linked-source-select',
                   options: [
@@ -550,39 +483,41 @@ class _AddSourceForm extends StatelessWidget {
                   placeholder: options.isEmpty ? '—' : '',
                   label: t.detail.linkedSourcesSourceLabel,
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8), // gap-2
-          Expanded(
-            flex: 2,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  t.detail.linkedSourcesIdLabel,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: TsundokuTheme.of(context).textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                TsundokuTextField(
-                  controller: idController,
-                  onChanged: onIdChanged,
-                  placeholder: t.mediaDetailUi.linkedSourceIdExample,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8), // gap-2
-          FilledButton(
-            onPressed: canSubmit ? onSubmit : null,
-            child: Text(t.detail.linkedSourcesLink),
-          ),
-        ],
-      ),
+      ],
+    );
+    final identifier = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: Workspace.tight,
+      children: [
+        Text(t.detail.linkedSourcesIdLabel, style: label),
+        TsundokuTextField(
+          controller: idController,
+          onChanged: onIdChanged,
+          placeholder: t.mediaDetailUi.linkedSourceIdExample,
+        ),
+      ],
+    );
+    final submit = FilledButton(
+      onPressed: canSubmit ? onSubmit : null,
+      child: Text(t.detail.linkedSourcesLink),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: Workspace.field),
+      child: LayoutBuilder(builder: (context, bounds) {
+        // In the metadata column the translated labels need their own lines.
+        if (bounds.maxWidth < 36 * MediaQuery.textScalerOf(context).scale(14)) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: Workspace.field,
+            children: [source, identifier, submit],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          spacing: Workspace.related,
+          children: [Expanded(child: source), Expanded(flex: 2, child: identifier),submit],
+        );
+      }),
     );
   }
 }
@@ -623,114 +558,98 @@ class _LinkedSourceRow extends StatelessWidget {
         ? item.url
         : buildSourceUrl(item.source, item.externalId, mediaType: mediaType);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 6), // space-y-1.5
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 8,
-      ), // px-3 py-2
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8), // rounded-lg
-        border: Border.all(color: TsundokuTheme.of(context).borderSubtle),
-        color: TsundokuTheme.of(context).bgHover,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  item.source,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14, // text-sm
-                    fontWeight: FontWeight.w700, // font-bold
-                    letterSpacing: -0.25, // tracking-tight
-                    color: TsundokuTheme.of(context).textPrimary,
-                  ),
+    final fieldCount = item.providedFields?.length ?? 0;
+    final fieldsLabel=t.detail.linkedSourcesFieldsCount(count:fieldCount);
+    final label = Text(
+      item.source,
+      style: Theme.of(context).textTheme.titleSmall,
+    );
+    final summary = Row(
+      children: [
+        Expanded(child: label),
+        if (hasFields)
+          Semantics(
+            expanded: expanded,
+            child: Tooltip(
+              message: fieldsLabel,
+              excludeFromSemantics:true,
+              child: TextButton.icon(
+                onPressed: onToggleFields,
+                icon: AnimatedRotation(
+                  duration: th.motion(Workspace.settle),
+                  curve: Workspace.curve,
+                  turns: expanded ? 0.5 : 0,
+                  child: const Icon(LucideIcons.chevronDown, size: Workspace.iconSmall),
                 ),
+                label: Text('$fieldCount',semanticsLabel:fieldsLabel),
               ),
-              if (!hasFields && siteUrl != null)
-                Flexible(
-                  child: _SourceLink(text: caption, url: siteUrl, th: th),
-                )
-              else if (!hasFields)
-                Flexible(
-                  child: Text(
-                    caption,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12, // text-xs
-                      fontWeight: FontWeight.w500, // font-medium
-                      color: th.textMuted, // text-muted
-                    ),
-                  ),
-                ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (hasFields)
-                    _FieldsCountButton(
-                      count: item.providedFields!.length,
-                      tooltip: t.detail.linkedSourcesFieldsCount(
-                        count: item.providedFields!.length,
-                      ),
-                      expanded: expanded,
-                      th: th,
-                      onTap: onToggleFields,
-                    ),
-                  if (siteUrl != null)
-                    _IconLinkButton(
-                      icon: LucideIcons.externalLink,
-                      tooltip: t.detail.linkedSourcesOpen,
-                      url: siteUrl,
-                      th: th,
-                    )
-                  else
-                    const SizedBox(width: 28, height: 28),
-                  if (item.isPrimary)
-                    Tooltip(
-                      message: t.detail.linkedSourcesPrimarySource,
-                      child: SizedBox(
-                        width: 28, // h-7 w-7
-                        height: 28,
-                        child: Icon(
-                          LucideIcons.crown,
-                          size: 15,
-                          color: TsundokuTheme.of(context).warning,
-                        ), // amber-400
-                      ),
-                    )
-                  else
-                    _CrownButton(
-                      tooltip: t.detail.linkedSourcesMakePrimary,
-                      busy: busy == 'primary:${item.source}',
-                      th: th,
-                      onTap: onMakePrimary,
-                    ),
-                  _PlainIconButton(
-                    icon: LucideIcons.pencil,
-                    tooltip: t.detail.linkedSourcesRelink,
-                    th: th,
-                    onTap: onRelink,
-                  ),
-                  if (!item.isPrimary)
-                    _PlainIconButton(
-                      icon: LucideIcons.trash2,
-                      tooltip: t.detail.linkedSourcesRemove,
-                      danger: true,
-                      th: th,
-                      onTap: onRemove,
-                    )
-                  else
-                    const SizedBox(width: 28, height: 28),
-                ],
-              ),
-            ],
+            ),
+          )
+        else
+          Flexible(
+            child: siteUrl != null
+              ? _SourceLink(text:caption,url:siteUrl,th:th)
+              : Text(caption,maxLines:1,overflow:TextOverflow.ellipsis,
+                style:Theme.of(context).textTheme.bodySmall?.copyWith(color:th.textMuted)),
           ),
+      ],
+    );
+    final actions = Wrap(
+      spacing: Workspace.related,
+      runSpacing: Workspace.related,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (siteUrl != null)
+          LinkContextArea(
+            url:siteUrl,
+            child: DetailRecordIconButton(
+              icon:LucideIcons.externalLink,
+              tooltip:t.detail.linkedSourcesOpen,
+              onPressed:()=>platformService.openExternalUrl(siteUrl),
+            ),
+          ),
+        if(item.isPrimary)
+          Tooltip(
+            message:t.detail.linkedSourcesPrimarySource,
+            child:SizedBox.square(
+              dimension:th.target(context),
+              child:Icon(LucideIcons.crown,size:Workspace.iconSmall,color:th.warning),
+            ),
+          )
+        else
+          DetailRecordIconButton(
+            tooltip:t.detail.linkedSourcesMakePrimary,
+            icon:LucideIcons.crown,
+            onPressed:busy.isEmpty?onMakePrimary:null,
+          ),
+        DetailRecordIconButton(
+          tooltip:t.detail.linkedSourcesRelink,
+          icon:LucideIcons.pencil,
+          onPressed:onRelink,
+        ),
+        if(!item.isPrimary)
+          SizedBox.square(
+            dimension:th.target(context),
+            child:IconButton(
+              tooltip:t.detail.linkedSourcesRemove,
+              icon:Icon(LucideIcons.trash2,size:Workspace.iconSmall,color:busy.isEmpty?th.dangerText:null),
+              onPressed:busy.isEmpty?onRemove:null,
+            ),
+          ),
+      ],
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical:Workspace.tight),
+      child: Column(
+        crossAxisAlignment:CrossAxisAlignment.stretch,
+        children:[
+          LayoutBuilder(builder:(context,bounds){
+            final actionWidth = 4*th.target(context) + 3*Workspace.related;
+            if(bounds.maxWidth < actionWidth + 18*MediaQuery.textScalerOf(context).scale(14)){
+              return Column(crossAxisAlignment:CrossAxisAlignment.start,spacing:Workspace.tight,children:[summary,actions]);
+            }
+            return Row(spacing:Workspace.related,children:[Expanded(child:summary),actions]);
+          }),
           if (hasFields)
             AnimatedSize(
               duration: TsundokuTheme.of(context).motion(Workspace.settle),
@@ -762,7 +681,6 @@ class _LinkedSourceRow extends StatelessWidget {
                                       text: caption,
                                       url: siteUrl,
                                       th: th,
-                                      small: true,
                                     ),
                                   )
                                 else
@@ -841,29 +759,27 @@ class _LinkedSourceRow extends StatelessWidget {
 
 class _SourceLink extends StatelessWidget {
   final String text;
-  final String? url;
+  final String url;
   final TsundokuTheme th;
-  final bool small;
 
   const _SourceLink({
     required this.text,
     required this.url,
     required this.th,
-    this.small = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return LinkContextArea(
       url: url,
-      child: GestureDetector(
-        onTap: url != null ? () => platformService.openExternalUrl(url!) : null,
+      child: InkWell(
+        onTap: () => platformService.openExternalUrl(url),
         child: Text(
           text,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: small ? 12 : 12, // text-xs
+            fontSize: 12, // text-xs
             fontWeight: FontWeight.w500, // font-medium
             color: th.accentSoft,
           ),
@@ -871,230 +787,4 @@ class _SourceLink extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Shared hover wrapper for source row action controls (0.55 at rest → 1.0 on hover).
-class _SourceActionHover extends StatefulWidget {
-  final Widget Function(BuildContext context, bool hovered) builder;
-
-  const _SourceActionHover({required this.builder});
-
-  @override
-  State<_SourceActionHover> createState() => _SourceActionHoverState();
-}
-
-class _SourceActionHoverState extends State<_SourceActionHover> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: widget.builder(context, _hovered),
-    );
-  }
-}
-
-class _FieldsCountButton extends StatelessWidget {
-  final int count;
-  final String tooltip;
-  final bool expanded;
-  final TsundokuTheme th;
-  final VoidCallback onTap;
-
-  const _FieldsCountButton({
-    required this.count,
-    required this.tooltip,
-    required this.expanded,
-    required this.th,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Semantics(
-        button: true,
-        label: tooltip,
-        toggled: expanded, // aria-expanded
-        child: _SourceActionHover(
-          builder: (context, hovered) {
-            final color = hovered
-                ? TsundokuTheme.of(context).textPrimary
-                : TsundokuTheme.of(context).textMuted;
-            return GestureDetector(
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 4,
-                  vertical: 4,
-                ), // px-1 py-1
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '$count',
-                      style: TextStyle(
-                        fontSize: 12, // text-xs
-                        fontWeight: FontWeight.w500, // font-medium
-                        color: color,
-                      ),
-                    ),
-                    AnimatedRotation(
-                      duration: TsundokuTheme.of(context)
-                          .motion(Workspace.settle),
-                      curve: Curves.easeOutCubic,
-                      turns: expanded ? 0.5 : 0.0, // rotate-180
-                      child: Icon(
-                        LucideIcons.chevronDown,
-                        size: 12,
-                        color: color,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _IconLinkButton extends StatelessWidget {
-  final IconData icon;
-  final String tooltip;
-  final String url;
-  final TsundokuTheme th;
-
-  const _IconLinkButton({
-    required this.icon,
-    required this.tooltip,
-    required this.url,
-    required this.th,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return LinkContextArea(
-      url: url,
-      child: Tooltip(
-        message: tooltip,
-        child: Semantics(
-          button: true,
-          label: tooltip,
-          child: _SourceActionHover(
-            builder: (context, hovered) => GestureDetector(
-              onTap: () => platformService.openExternalUrl(url),
-              child: SizedBox(
-                width: 28, // h-7 w-7
-                height: 28,
-                child: Icon(
-                  icon,
-                  size: 14,
-                  color: hovered
-                      ? TsundokuTheme.of(context).textPrimary
-                      : TsundokuTheme.of(context).textMuted,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CrownButton extends StatelessWidget {
-  final String tooltip;
-  final bool busy;
-  final TsundokuTheme th;
-  final VoidCallback onTap;
-
-  const _CrownButton({
-    required this.tooltip,
-    required this.busy,
-    required this.th,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Semantics(
-        button: true,
-        label: tooltip,
-        child: _SourceActionHover(
-          builder: (context, hovered) => GestureDetector(
-            onTap: busy ? null : onTap,
-            child: SizedBox(
-              width: 28, // h-7 w-7
-              height: 28,
-              child: Icon(
-                LucideIcons.crown,
-                size: 15,
-                color: busy
-                    ? TsundokuTheme.of(context).textMuted
-                    : hovered
-                    ? TsundokuTheme.of(context).textPrimary
-                    : TsundokuTheme.of(context).textMuted,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PlainIconButton extends StatelessWidget {
-  final IconData icon;
-  final String tooltip;
-  final bool danger;
-  final TsundokuTheme th;
-  final VoidCallback onTap;
-
-  const _PlainIconButton({
-    required this.icon,
-    required this.tooltip,
-    required this.th,
-    required this.onTap,
-    this.danger = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Semantics(
-        button: true,
-        label: tooltip,
-        child: _SourceActionHover(
-          builder: (context, hovered) => GestureDetector(
-            onTap: onTap,
-            child: SizedBox(
-              width: 28, // h-7 w-7
-              height: 28,
-              child: Icon(
-                widgetIcon,
-                size: 14,
-                color: hovered
-                    ? (danger
-                          ? TsundokuTheme.of(context)
-                                .danger // hover:text-rose-400
-                          : TsundokuTheme.of(context).textPrimary)
-                    : TsundokuTheme.of(context).textMuted,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  IconData get widgetIcon => icon;
 }

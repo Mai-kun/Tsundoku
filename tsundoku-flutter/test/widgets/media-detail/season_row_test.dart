@@ -1,7 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/index.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/season_row.dart';
 
@@ -25,16 +28,23 @@ void main() {
 
   Future<void> pumpRow(
     WidgetTester tester, {
+    double width = 1440,
+    double scale = 1,
     required TvSeason tvSeason,
     required Future<void> Function(String id, int episode) onProgress,
     void Function()? onProgressCommitted,
   }) async {
-    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.physicalSize = Size(width, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
           home: Material(
             child: SingleChildScrollView(
               child: SeasonRow(
@@ -50,6 +60,20 @@ void main() {
     await tester.pump();
     await tester.pump();
   }
+
+  testWidgets('season stepper supports touch and keyboard at 320 dp', (tester) async {
+    int? written;
+    await pumpRow(tester, tvSeason:season({}), width:320, scale:2, onProgress:(id, value) async {written = value;});
+    for(final icon in [LucideIcons.minus, LucideIcons.plus]) {
+      expect(tester.getSize(find.widgetWithIcon(IconButton,icon)).shortestSide, greaterThanOrEqualTo(48));
+    }
+    Focus.of(tester.element(find.byIcon(LucideIcons.plus))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump(const Duration(seconds:4));
+    expect(written,4);
+    expect(tester.takeException(),isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('рендер: номер сезона, title, счётчик 3 / 10, бар', (
     tester,

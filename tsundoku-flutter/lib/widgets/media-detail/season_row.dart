@@ -114,7 +114,6 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
     final th = TsundokuTheme.of(context);
     final locale = ref.watch(i18nProvider);
     final season = widget.season;
-    final isDesktop = MediaQuery.sizeOf(context).width >= 640; // sm:
 
     final poster = Container(
       decoration: BoxDecoration(
@@ -231,61 +230,55 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
       ],
     );
 
-    final controls = Container(
-      height: 36, // h-9
+    final target = th.target(context);
+    final controls = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(Workspace.radius),
-        color: th.bgCanvas, // bg-canvas
+        color: th.bgCanvas,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _StepperButton(
-            icon: LucideIcons.minus,
-            label: t.card.decrement,
-            th: th,
-            borderRadius: const BorderRadius.horizontal(
-              left: Radius.circular(6),
+          SizedBox.square(
+            dimension:target,
+            child:IconButton(
+              icon:Icon(LucideIcons.minus,size:Workspace.iconSmall,semanticLabel:t.card.decrement),
+              onPressed:()=>_scheduleProgress(-1),
             ),
-            onTap: () => _scheduleProgress(-1),
           ),
           ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 40), // min-w-10
+            constraints: const BoxConstraints(minWidth:40),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8), // px-2
-              child: Center(
-                child: Text(
-                  _format(_currentEpisode, locale),
-                  style: TextStyle(
-                    fontSize: 12, // text-xs
-                    fontWeight: FontWeight.w600, // font-semibold
-                    color: th.textPrimary, // text-ink
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
+              padding:const EdgeInsets.symmetric(horizontal:Workspace.related),
+              child:Text(
+                _format(_currentEpisode, locale),
+                textAlign:TextAlign.center,
+                style:Theme.of(context).textTheme.labelLarge?.copyWith(
+                  fontFeatures:const [FontFeature.tabularFigures()],
                 ),
               ),
             ),
           ),
-          _StepperButton(
-            icon: LucideIcons.plus,
-            label: t.card.increment,
-            th: th,
-            borderRadius: const BorderRadius.horizontal(
-              right: Radius.circular(6),
+          SizedBox.square(
+            dimension:target,
+            child:IconButton(
+              icon:Icon(LucideIcons.plus,size:Workspace.iconSmall,semanticLabel:t.card.increment),
+              onPressed:()=>_scheduleProgress(1),
             ),
-            onTap: () => _scheduleProgress(1),
           ),
         ],
       ),
     );
 
-    final card = Container(
+    return LayoutBuilder(builder:(context,bounds) {
+      final inline = bounds.maxWidth >= math.max(640,32*MediaQuery.textScalerOf(context).scale(14));
+      return Container(
       padding: const EdgeInsets.all(12), // p-3
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8), // rounded-lg
         color: th.bgCard, // bg-card
       ),
-      child: isDesktop
+      child: inline
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.center, // items-center
               children: [
@@ -314,65 +307,6 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
             ),
     );
 
-    return card;
-  }
-}
-
-class _StepperButton extends StatefulWidget {
-  final IconData icon;
-  final String label;
-  final TsundokuTheme th;
-  final BorderRadius borderRadius;
-  final VoidCallback onTap;
-
-  const _StepperButton({
-    required this.icon,
-    required this.label,
-    required this.th,
-    required this.borderRadius,
-    required this.onTap,
-  });
-
-  @override
-  State<_StepperButton> createState() => _StepperButtonState();
-}
-
-class _StepperButtonState extends State<_StepperButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: widget.label, // aria-label card.decrement/increment
-      child: MouseRegion(
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          child: Container(
-            width: 36, // w-9
-            height: 36,
-            decoration: BoxDecoration(
-              borderRadius: widget.borderRadius,
-              color: _hovered
-                  ? widget
-                        .th
-                        .bgSurface // hover:bg-panel
-                  : Colors.transparent,
-            ),
-            child: Icon(
-              widget.icon,
-              size: 15,
-              color: _hovered
-                  ? widget
-                        .th
-                        .textPrimary // hover:text-ink
-                  : widget.th.textMuted, // text-muted
-            ),
-          ),
-        ),
-      ),
-    );
+    });
   }
 }

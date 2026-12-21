@@ -1,5 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/widgets/layout/BackgroundJobsModal.svelte`.
-///
+
 /// Background jobs: the Queue tab shows progress, cancellation and batch ETA.
 /// The Review tab lists pending matches and lets you search for candidates,
 /// including by direct link, then score, sort, resolve, keep or delete them.
@@ -413,16 +412,6 @@ String _candidateSourceLabel(String source) => switch (source.toLowerCase()) {
   _ => source,
 };
 
-ButtonStyle _reviewButtonStyle(TsundokuTheme th, Color foreground) =>
-    TextButton.styleFrom(
-      foregroundColor: foreground,
-      disabledForegroundColor: th.textMuted,
-      overlayColor: th.accentSoft,
-      minimumSize: const Size(0, 32),
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-    );
 
 /// Manual-search panel state per review card. `results` stays null until the
 /// user searches.
@@ -677,86 +666,41 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
     int pendingCount,
     int activeCount,
   ) {
+    Widget tab(JobsModalTab id, String label, int count) => ChoiceChip(
+      label: Wrap(
+        spacing: Workspace.related,
+        children: [Text(label), if (count > 0) Text('$count')],
+      ),
+      selected: jobs.modalTab == id,
+      onSelected: (_) => ref.read(jobsClientProvider.notifier).setModalTab(id),
+    );
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
+      padding: EdgeInsets.all(th.padding),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: th.borderSubtle)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              // Header icon uses the accent token.
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: th.accentBright.withAlpha(51), // /20
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(
-                  LucideIcons.activity,
-                  size: 19,
-                  color: Color(0xFF8F7FFF),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                t.activity.label,
-                style: TextStyle(
-                  fontSize: 16, // text-base
-                  fontWeight: FontWeight.w700, // font-bold
-                  color: th.textPrimary, // text-ink
-                ),
-              ),
-              const Spacer(),
-              _HeaderCloseButton(
-                semanticLabel: t.backgroundJobs.close,
-                onClose: () {
-                  ref.read(jobsClientProvider.notifier).closeModal();
-                },
+              Expanded(child: Text(t.activity.label, style: Theme.of(context).textTheme.titleLarge)),
+              IconButton(
+                tooltip: t.backgroundJobs.close,
+                icon: const Icon(LucideIcons.x),
+                onPressed: () => ref.read(jobsClientProvider.notifier).closeModal(),
               ),
             ],
           ),
-          const SizedBox(height: 12), // gap-3
-          // role=tablist: bg-black/25 rounded-lg p-1.
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: Colors.black.withAlpha(64), // bg-black/25
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _JobsTabButton(
-                  label: t.backgroundJobs.tabQueue,
-                  count: activeCount > 0 ? activeCount : null,
-                  active: jobs.modalTab == JobsModalTab.jobs,
-                  activeBackground: th.accentBright,
-                  activeForeground: Colors.white,
-                  th: th,
-                  onTap: () => ref
-                      .read(jobsClientProvider.notifier)
-                      .setModalTab(JobsModalTab.jobs),
-                ),
-                if (pendingCount > 0)
-                  _JobsTabButton(
-                    label: t.backgroundJobs.tabReview,
-                    count: pendingCount,
-                    active: jobs.modalTab == JobsModalTab.review,
-                    activeBackground: const Color(
-                      0xE6F59E0B,
-                    ), // bg-amber-500/90
-                    activeForeground: Colors.black,
-                    th: th,
-                    onTap: () => ref
-                        .read(jobsClientProvider.notifier)
-                        .setModalTab(JobsModalTab.review),
-                  ),
-              ],
-            ),
+          SizedBox(height: th.gap),
+          Wrap(
+            spacing: Workspace.related,
+            runSpacing: Workspace.tight,
+            children: [
+              tab(JobsModalTab.jobs, t.backgroundJobs.tabQueue, activeCount),
+              if (pendingCount > 0)
+                tab(JobsModalTab.review, t.backgroundJobs.tabReview, pendingCount),
+            ],
           ),
         ],
       ),
@@ -773,68 +717,29 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
   ) {
     return TsundokuSmoothScrollView(
       key: const ValueKey('jobs-queue-scroll'),
-      padding: const EdgeInsets.all(20), // p-5
+      padding: EdgeInsets.all(th.padding),
       child: Column(
         children: [
           if (pendingCount > 0) ...[
-            // Banner: border-amber-500/40 bg-amber-500/10.
-            Container(
-              margin: const EdgeInsets.only(bottom: 16), // mb-4
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12), // rounded-xl
-                border: Border.all(
-                  color: const Color(0x66F59E0B),
-                ), // border-amber-500/40
-                color: const Color(0x1AF59E0B), // bg-amber-500/10
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    LucideIcons.triangleAlert,
-                    size: 18,
-                    color: Color(0xFFFBBF24),
-                  ), // text-amber-400
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      jobs.franchiseSuggestions.isEmpty
-                          ? t.backgroundJobs.banner(count: pendingCount)
-                          : t.backgroundJobs.pendingCount(count: pendingCount),
-                      style: const TextStyle(
-                        fontSize: 14, // text-sm
-                        fontWeight: FontWeight.w500,
-                        color: Color(0xFFFDE68A), // text-amber-200
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  GestureDetector(
-                    onTap: () => ref
-                        .read(jobsClientProvider.notifier)
-                        .setModalTab(JobsModalTab.review),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 6,
-                      ), // px-3.5 py-1.5
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(8),
-                        color: const Color(0xE6F59E0B), // bg-amber-500/90
-                      ),
-                      child: Text(
-                        t.backgroundJobs.gotoReview,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700, // font-bold
-                          color: Colors.black,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            Wrap(
+              spacing: Workspace.related,
+              runSpacing: Workspace.tight,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Icon(LucideIcons.triangleAlert, color: th.warningText),
+                Text(
+                  jobs.franchiseSuggestions.isEmpty
+                      ? t.backgroundJobs.banner(count: pendingCount)
+                      : t.backgroundJobs.pendingCount(count: pendingCount),
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                TextButton(
+                  onPressed: () => ref.read(jobsClientProvider.notifier).setModalTab(JobsModalTab.review),
+                  child: Text(t.backgroundJobs.gotoReview),
+                ),
+              ],
             ),
+            SizedBox(height: th.gap),
           ],
           if (jobs.jobs.isEmpty)
             _emptyState(t, th)
@@ -863,20 +768,10 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 64),
       child: Column(
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: amber
-                  ? const Color(0x1AF59E0B) // bg-amber-500/10
-                  : Colors.white.withAlpha(10), // bg-white/[0.04]
-            ),
-            child: Icon(
-              amber ? LucideIcons.triangleAlert : LucideIcons.activity,
-              size: 24,
-              color: amber ? const Color(0xFFFBBF24) : th.textMuted,
-            ),
+          Icon(
+            amber ? LucideIcons.triangleAlert : LucideIcons.activity,
+            size: Workspace.iconLarge,
+            color: amber ? th.warningText : th.textMuted,
           ),
           const SizedBox(height: 8),
           Text(
@@ -1034,7 +929,6 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
                 spacing: 8,
                 children: [
                   TextButton.icon(
-                    style: _reviewButtonStyle(th, th.accentSoft),
                     onPressed: submitting || !canAccept
                         ? null
                         : () => unawaited(
@@ -1043,11 +937,10 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
                               accept: true,
                             ),
                           ),
-                    icon: const Icon(LucideIcons.link2, size: 14),
+                    icon: const Icon(LucideIcons.link2, size: Workspace.iconSmall),
                     label: Text(t.backgroundJobs.combineFranchise),
                   ),
                   TextButton.icon(
-                    style: _reviewButtonStyle(th, th.textSecondary),
                     onPressed: submitting
                         ? null
                         : () => unawaited(
@@ -1056,7 +949,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
                               accept: false,
                             ),
                           ),
-                    icon: const Icon(LucideIcons.unlink, size: 14),
+                    icon: const Icon(LucideIcons.unlink, size: Workspace.iconSmall),
                     label: Text(t.backgroundJobs.doNotCombineFranchise),
                   ),
                 ],
@@ -1132,7 +1025,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
   ) {
     if (jobs.pendingMatches.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.all(20), // p-4 sm:p-5
+        padding: EdgeInsets.all(th.padding),
         child: _emptyState(t, th, amber: true),
       );
     }
@@ -1154,7 +1047,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
       children: [
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          padding: EdgeInsets.symmetric(horizontal: th.padding, vertical: Workspace.related),
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: th.borderSubtle)),
           ),
@@ -1170,10 +1063,9 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
                   onPressed: bulkActionsEnabled
                       ? () => unawaited(_resolveAllByPriority())
                       : null,
-                  style: _reviewButtonStyle(th, th.accentSoft),
                   icon: _resolvingAll
                       ? _ReviewProgress(color: th.accentSoft)
-                      : const Icon(LucideIcons.zap, size: 14),
+                      : const Icon(LucideIcons.zap, size: Workspace.iconSmall),
                   label: Text(t.backgroundJobs.resolveAllPriority),
                 ),
               ),
@@ -1183,10 +1075,9 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
                   onPressed: bulkActionsEnabled
                       ? () => unawaited(_keepAll())
                       : null,
-                  style: _reviewButtonStyle(th, th.textSecondary),
                   icon: _dismissingAll
                       ? _ReviewProgress(color: th.textMuted)
-                      : const Icon(LucideIcons.listChecks, size: 14),
+                      : const Icon(LucideIcons.listChecks, size: Workspace.iconSmall),
                   label: Text(t.backgroundJobs.keepAll),
                 ),
               ),
@@ -1239,17 +1130,9 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
               TsundokuTextField(
                 controller: _pendingQueryController,
                 onChanged: (_) => setState(() {}),
-                backgroundColor: th.bgSurface,
-                borderColor: th.borderStrong,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                prefixIcon: Icon(
-                  LucideIcons.search,
-                  size: 14,
-                  color: th.textMuted,
-                ),
+                prefixIcon: const Icon(LucideIcons.search),
                 placeholder: t.backgroundJobs.listSearchPlaceholder,
-                hintStyle: TextStyle(color: th.textMuted, fontSize: 12),
-                style: TextStyle(fontSize: 12, color: th.textPrimary),
+
               ),
               const SizedBox(height: 8),
               Text(
@@ -1316,8 +1199,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
                   ),
                 TextButton.icon(
                   onPressed: selectedItem == null ? null : _skipCurrent,
-                  style: _reviewButtonStyle(th, th.textSecondary),
-                  icon: const Icon(LucideIcons.chevronRight, size: 14),
+                  icon: const Icon(LucideIcons.chevronRight, size: Workspace.iconSmall),
                   label: Text(t.backgroundJobs.skipNext),
                 ),
               ],
@@ -1348,10 +1230,8 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
         (item.isAnime ?? false) ? t.stats.episodesShort : t.stats.chaptersShort,
     };
 
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+    final header = Container(
+          padding: EdgeInsets.all(th.padding),
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: th.borderSubtle)),
           ),
@@ -1401,105 +1281,73 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
                     ),
                   ],
                   const SizedBox(width: 12),
-                  _IconActionButton(
-                    icon: LucideIcons.x,
-                    size: 15,
+                  IconButton(
                     tooltip: t.backgroundJobs.keepWithoutLink,
-                    semanticLabel: t.backgroundJobs.keepAsIs,
-                    th: th,
-                    onTap: () => unawaited(_keep(item)),
+                    icon: Icon(LucideIcons.x, semanticLabel: t.backgroundJobs.keepAsIs),
+                    onPressed: () => unawaited(_keep(item)),
                   ),
-                  const SizedBox(width: 6), // gap-1.5
-                  _DeleteActionButton(
-                    semanticLabel: t.backgroundJobs.delete,
+                  const SizedBox(width: Workspace.related),
+                  IconButton(
                     tooltip: t.backgroundJobs.deleteFromLibrary,
-                    onTap: () => _deleteItem(item.id),
+                    icon: Icon(LucideIcons.trash2, semanticLabel: t.backgroundJobs.delete, color: th.danger),
+                    onPressed: () => _deleteItem(item.id),
                   ),
                 ],
               ),
               if (duplicate == null) ...[
                 const SizedBox(height: 8), // mt-2
-                Row(
-                  children: [
-                    Expanded(
-                      child: TsundokuTextField(
-                        controller: _queryControllerFor(item.id, search.query),
-                        backgroundColor: th.bgSurface,
-                        borderColor: Colors.white.withAlpha(26),
-                        contentPadding: const EdgeInsets.only(
-                          left: 12,
-                          right: 8,
-                        ),
-                        onSubmitted: (_) => unawaited(_runSearch(item)),
-                        onChanged: (value) {
-                          search.query = value;
-                          setState(
-                            () {},
-                          ); // Refresh the active RU/EN language state.
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final field = TsundokuTextField(
+                      controller: _queryControllerFor(item.id, search.query),
+                      onSubmitted: (_) => unawaited(_runSearch(item)),
+                      onChanged: (value) => setState(() => search.query = value),
+                      placeholder: t.backgroundJobs.searchPlaceholder,
+                    );
+                    Widget language(String label, String tooltip, String query) {
+                      return ChoiceChip(
+                        label: Text(label),
+                        tooltip: tooltip,
+                        selected: search.query == query,
+                        onSelected: (_) {
+                          setState(() => search.query = query);
+                          _queryControllerFor(item.id, query).text = query;
+                          unawaited(_runSearch(item));
                         },
-                        placeholder: t.backgroundJobs.searchPlaceholder,
-                        hintStyle: TextStyle(
-                          color: Colors.white.withAlpha(115),
-                          fontSize: 14,
-                        ), // placeholder:text-zinc-500
-                        style: TextStyle(fontSize: 14, color: th.textPrimary),
-                        suffix: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // RU/EN language controls inside the field.
-                            _LanguageToggle(
-                              label: 'RU',
-                              tooltip: t.backgroundJobs.searchRussianTitle,
-                              active:
-                                  search.query == extractRussian(item.title),
-                              th: th,
-                              onTap: () {
-                                search.query = extractRussian(item.title);
-                                _queryControllerFor(
-                                  item.id,
-                                  search.query,
-                                ).text = search.query;
-                                setState(() {});
-                                unawaited(_runSearch(item));
-                              },
-                            ),
-                            _LanguageToggle(
-                              label: 'EN',
-                              tooltip: t.backgroundJobs.searchRomajiTitle,
-                              active:
-                                  search.query == _preferredSearchQuery(item),
-                              th: th,
-                              onTap: () {
-                                search.query = _preferredSearchQuery(item);
-                                _queryControllerFor(
-                                  item.id,
-                                  search.query,
-                                ).text = search.query;
-                                setState(() {});
-                                unawaited(_runSearch(item));
-                              },
-                            ),
-                          ],
+                      );
+                    }
+                    final actions = Wrap(
+                      spacing: Workspace.related,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        language('RU', t.backgroundJobs.searchRussianTitle, extractRussian(item.title)),
+                        language('EN', t.backgroundJobs.searchRomajiTitle, _preferredSearchQuery(item)),
+                        IconButton(
+                          tooltip: t.backgroundJobs.findManually,
+                          onPressed: search.loading ? null : () => unawaited(_runSearch(item)),
+                          icon: search.loading ? _ReviewProgress(color: th.textMuted)
+                              : const Icon(LucideIcons.search),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 8), // gap-2
-                    _SearchRunButton(
-                      th: th,
-                      loading: search.loading,
-                      semanticLabel: t.backgroundJobs.findManually,
-                      onTap: () => unawaited(_runSearch(item)),
-                    ),
-                  ],
+                      ],
+                    );
+                    if (constraints.maxWidth < 440 ||
+                        MediaQuery.textScalerOf(context).scale(14) > 18) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [field, const SizedBox(height: Workspace.related), actions],
+                      );
+                    }
+                    return Row(
+                      children: [Expanded(child: field), const SizedBox(width: Workspace.related), actions],
+                    );
+                  },
                 ),
               ],
             ],
           ),
-        ),
-        Expanded(
-          child: TsundokuSmoothScrollView(
-            key: ValueKey('jobs-pending-detail-${item.id}'),
-            child: duplicate != null || candidates.isEmpty
+        );
+    final key = ValueKey('jobs-pending-detail-${item.id}');
+    final results = duplicate != null || candidates.isEmpty
                 ? Padding(
                     padding: const EdgeInsets.all(16),
                     child: duplicate != null
@@ -1518,11 +1366,18 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
                       for (final candidate in candidates)
                         _candidateRow(t, th, item, candidate),
                     ],
-                  ),
-          ),
-        ),
-      ],
-    );
+                  );
+    if (MediaQuery.sizeOf(context).width < 768 ||
+        MediaQuery.textScalerOf(context).scale(14) > 18) {
+      return TsundokuSmoothScrollView(
+        key: key,
+        child: Column(children: [header, results]),
+      );
+    }
+    return Column(children: [
+      header,
+      Expanded(child: TsundokuSmoothScrollView(key: key, child: results)),
+    ]);
   }
 
   Widget _duplicateCard(
@@ -1567,7 +1422,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
-          color: Colors.black.withValues(alpha: 0.25),
+          color: th.bgCard,
           border: Border.all(color: accentColor.withValues(alpha: 0.30)),
         ),
         child: Column(
@@ -1601,7 +1456,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
                     width: 48,
                     height: 68,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF181E2C),
+                      color: th.bgHover,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     alignment: Alignment.center,
@@ -1620,11 +1475,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
                         title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
+                        style: Theme.of(context).textTheme.titleSmall,
                       ),
                       if (originalTitle != null &&
                           originalTitle.trim().isNotEmpty &&
@@ -1657,16 +1508,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.all(16), // p-4
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16), // rounded-2xl
-        border: Border.all(
-          color: const Color(0x4DF59E0B),
-        ), // border-amber-500/30
-        color: const Color(0x12F59E0B), // bg-amber-500/[0.07]
-      ),
-      child: Column(
+    return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (matchPct != null) ...[
@@ -1682,10 +1524,8 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
               incoming: duplicate.incomingTitle ?? item.title,
               existing: duplicate.existingTitle,
             ),
-            style: const TextStyle(
-              fontSize: 14, // text-sm
-              height: 1.625, // leading-relaxed
-              color: Color(0xFFFDE68A), // text-amber-200
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: th.warningText,
             ),
           ),
           const SizedBox(height: 12),
@@ -1707,7 +1547,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
                   duplicate.incomingTotalCount ?? item.totalCount,
                   null,
                 ),
-                accentColor: const Color(0xFFFBBF24),
+                accentColor: th.warningText,
               );
               final existingCard = sideCard(
                 label: t.importModal.preview.librarySideLabel.replaceAll(
@@ -1724,7 +1564,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
                   duplicate.existingTotalCount,
                   duplicate.existingScore,
                 ),
-                accentColor: const Color(0xFF34D399),
+                accentColor: th.success,
               );
               if (constraints.maxWidth >= 560) {
                 return Row(
@@ -1739,7 +1579,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
               return Column(
                 children: [
                   incomingCard,
-                  const SizedBox(height: 10),
+                  const SizedBox(height: Workspace.related),
                   existingCard,
                 ],
               );
@@ -1750,87 +1590,21 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
             spacing: 8, // gap-2
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              GestureDetector(
-                onTap: merging ? null : () => unawaited(_mergeDuplicate(item)),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ), // px-4 py-2
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
-                    color: th.accent, // bg-accent
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (merging)
-                        const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      else
-                        const Icon(
-                          LucideIcons.check,
-                          size: 14,
-                          color: Colors.white,
-                        ), // stroke-width 2.5 (#26)
-                      const SizedBox(width: 6), // gap-1.5
-                      Text(
-                        t.backgroundJobs.duplicateMerge,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700, // font-bold
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              FilledButton.icon(
+                onPressed: merging ? null : () => unawaited(_mergeDuplicate(item)),
+                icon: merging
+                    ? _ReviewProgress(color: th.textMuted)
+                    : const Icon(LucideIcons.check),
+                label: Text(t.backgroundJobs.duplicateMerge),
               ),
-              GestureDetector(
-                onTap: () => unawaited(_keepSeparate(item)),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
-                    color: th.bgSurface, // bg-field
-                    border: Border.all(
-                      color: Colors.white.withAlpha(26),
-                    ), // white/10
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        LucideIcons.x,
-                        size: 14,
-                        color: Color(0xFFCBD5E1),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        t.backgroundJobs.duplicateKeep,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500, // font-medium
-                          color: Color(0xFFCBD5E1), // text-slate-300
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              TextButton(
+                onPressed: () => unawaited(_keepSeparate(item)),
+                child: Text(t.backgroundJobs.duplicateKeep),
               ),
             ],
           ),
         ],
-      ),
+
     );
   }
 
@@ -1882,16 +1656,14 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
             children: [
               TextButton.icon(
                 onPressed: isResolving ? null : () => _resolve(item, candidate),
-                style: _reviewButtonStyle(th, th.accentSoft),
                 icon: isResolving
                     ? _ReviewProgress(color: th.accentSoft)
-                    : const Icon(LucideIcons.check, size: 14),
+                    : const Icon(LucideIcons.check, size: Workspace.iconSmall),
                 label: Text(t.backgroundJobs.choose),
               ),
               TextButton.icon(
                 onPressed: openPreview,
-                style: _reviewButtonStyle(th, th.textSecondary),
-                icon: const Icon(LucideIcons.eye, size: 14),
+                icon: const Icon(LucideIcons.eye, size: Workspace.iconSmall),
                 label: Text(t.backgroundJobs.details),
               ),
             ],
@@ -1999,9 +1771,10 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
     ({ExternalMedia item, PendingMatchItemDto parentItem}) preview,
   ) {
     final t = ref.watch(tProvider);
-    return _PreviewChooseButton(
-      label: t.backgroundJobs.choose,
-      onTap: () {
+    return FilledButton.icon(
+      icon: const Icon(LucideIcons.check),
+      label: Text(t.backgroundJobs.choose),
+      onPressed: () {
         setState(() => _previewCandidate = null);
         _resolve(preview.parentItem, preview.item);
       },
@@ -2455,134 +2228,6 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
 
 // Modal widgets
 
-/// Close button in the header.
-class _HeaderCloseButton extends StatefulWidget {
-  final VoidCallback onClose;
-  final String semanticLabel;
-  const _HeaderCloseButton({
-    required this.onClose,
-    required this.semanticLabel,
-  });
-
-  @override
-  State<_HeaderCloseButton> createState() => _HeaderCloseButtonState();
-}
-
-class _HeaderCloseButtonState extends State<_HeaderCloseButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final th = TsundokuTheme.of(context);
-    return Semantics(
-      button: true,
-      label: widget.semanticLabel, // aria-label common.close
-      child: MouseRegion(
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          onTap: widget.onClose,
-          child: Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-              color: _hovered
-                  ? Theme.of(context).hoverColor
-                  : Colors.transparent,
-            ),
-            child: Icon(
-              LucideIcons.x,
-              size: 18,
-              color: _hovered
-                  ? Colors
-                        .white // hover:text-white
-                  : th.textMuted, // text-muted
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Tab button.
-class _JobsTabButton extends StatelessWidget {
-  final String label;
-  final int? count;
-  final bool active;
-  final Color activeBackground;
-  final Color activeForeground;
-  final TsundokuTheme th;
-  final VoidCallback onTap;
-
-  const _JobsTabButton({
-    required this.label,
-    required this.count,
-    required this.active,
-    required this.activeBackground,
-    required this.activeForeground,
-    required this.th,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: active, // aria-selected
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(6), // rounded-md
-            color: active ? activeBackground : Colors.transparent,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12, // text-xs
-                  fontWeight: FontWeight.w600, // font-semibold
-                  color: active ? activeForeground : th.textMuted, // Hover does not change the tab status color.
-                ),
-              ),
-              if (count != null) ...[
-                const SizedBox(width: 8), // gap-2
-                Container(
-                  constraints: const BoxConstraints(minWidth: 16), // min-w-4
-                  padding: const EdgeInsets.symmetric(horizontal: 4), // px-1
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(999), // rounded-full
-                    color: active
-                        ? Colors.white.withAlpha(51) // bg-white/20
-                        : const Color(0xE6F59E0B), // bg-amber-500/90
-                  ),
-                  child: Text(
-                    '$count',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 10, // text-[10px]
-                      height: 1.0, // leading-4
-                      fontWeight: FontWeight.w700, // font-bold
-                      color: active
-                          ? activeForeground
-                          : Colors.black, // text-black
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 /// Queue job card with title, percentage, cancellation and progress.
 /// Batch imports also show a notice and ETA, plus a step or error.
@@ -2616,12 +2261,12 @@ class _JobCard extends StatelessWidget {
     final counts = stepCounts(job.currentStep);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12), // space-y-3
-      padding: const EdgeInsets.all(16), // p-4
+      margin: EdgeInsets.only(bottom: th.gap),
+      padding: EdgeInsets.all(th.padding),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12), // rounded-xl
-        border: Border.all(color: Colors.white.withAlpha(15)), // /[0.06]
-        color: Colors.white.withAlpha(8), // bg-white/[0.03]
+        borderRadius: BorderRadius.circular(Workspace.panelRadius),
+        border: Border.all(color: th.borderSubtle),
+        color: th.bgCard,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2631,13 +2276,7 @@ class _JobCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   jobDisplayTitle(job, t),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14, // text-sm
-                    fontWeight: FontWeight.w600, // font-semibold
-                    color: th.textPrimary, // text-ink
-                  ),
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
               ),
               const SizedBox(width: 12), // gap-3
@@ -2647,11 +2286,9 @@ class _JobCard extends StatelessWidget {
                         percent: _percentText,
                       )
                     : '$_percentText%',
-                style: const TextStyle(
-                  fontSize: 12, // text-xs
-                  fontWeight: FontWeight.w500, // font-medium
-                  color: Color(0xFF94A3B8), // text-slate-400
-                  fontFeatures: [FontFeature.tabularFigures()],
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: th.textMuted,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ],
@@ -2660,94 +2297,37 @@ class _JobCard extends StatelessWidget {
             TextButton(onPressed: onCancel, child: Text(t.activity.cancel)),
           if (cancellation case final request?)
             JobCancellationNotice(request: request, t: t, onRetry: onCancel),
-          const SizedBox(height: 12), // mt-3
-          // role=progressbar: h-2 rounded-full bg-white/[0.08]; fill
-          // scaleX(progress) — transition 500ms ease-out.
-          Semantics(
-            button: false,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: Container(
-                height: 8,
-                color: Colors.white.withAlpha(21),
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: job.progressPercent / 100),
-                  duration: const Duration(milliseconds: 500),
-                  curve: Curves.easeOut,
-                  builder: (context, value, _) => FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: value.clamp(0, 1),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(999),
-                        color: failed
-                            ? const Color(0xE6F43F5E) // bg-rose-500/90
-                            : job.status == JobStatus.completed
-                            ? const Color(0xE610B981) // bg-emerald-500/90
-                            : th.accentBright, // bg-accent-bright
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          SizedBox(height: th.gap),
+          LinearProgressIndicator(
+            semanticsLabel: jobDisplayTitle(job, t),
+            value: (job.progressPercent / 100).clamp(0.0, 1.0),
+            color: failed ? th.danger
+                : job.status == JobStatus.completed ? th.success : th.roles.progress,
+            backgroundColor: th.roles.track,
           ),
           if (batch) ...[
-            const SizedBox(height: 8), // mt-2
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
-                color: th.accentBright.withAlpha(26), // bg-accent-bright/10
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      t.backgroundJobs.throttleNotice,
-                      style: const TextStyle(
-                        fontSize: 11, // text-[11px]
-                        height: 1.625, // leading-relaxed
-                        color: Color(0xFFA99CFF), // text-[#a99cff]
-                      ),
-                    ),
+            SizedBox(height: th.gap),
+            Wrap(
+              spacing: Workspace.related,
+              runSpacing: Workspace.tight,
+              children: [
+                Text(
+                  t.backgroundJobs.throttleNotice,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                if (eta != null && counts != null)
+                  Text(
+                    t.backgroundJobs.remainingMin(min: eta),
+                    style: Theme.of(context).textTheme.labelMedium,
                   ),
-                  if (eta != null && counts != null) ...[
-                    const SizedBox(width: 8), // gap-2
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ), // px-2 py-0.5
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(6), // rounded-md
-                        color: th.accentBright, // bg-accent-bright
-                      ),
-                      child: Text(
-                        t.backgroundJobs.remainingMin(min: eta),
-                        style: const TextStyle(
-                          fontSize: 10, // text-[10px]
-                          fontWeight: FontWeight.w700, // font-bold
-                          color: Colors.white,
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+              ],
             ),
           ],
           const SizedBox(height: 8), // mt-2
           Text(
             job.errorMessage ?? statusLabelOf(job, t) ?? '',
-            maxLines: job.status == JobStatus.unknown ? 3 : 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12, // text-xs
-              color: failed
-                  ? const Color(0xFFFDA4AF) // text-rose-300
-                  : th.textMuted, // text-muted
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: failed ? th.dangerText : th.textMuted,
             ),
           ),
         ],
@@ -2770,22 +2350,11 @@ class _MatchBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strongMatch = score >= _priorityMatchThreshold;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(4),
-        color: strongMatch ? th.success.withAlpha(40) : th.bgElevated,
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: strongMatch
-              ? Color.lerp(th.success, th.textPrimary, 0.45)
-              : th.textMuted,
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
+    return Text(
+      label,
+      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+        color: strongMatch ? th.success : th.textMuted,
+        fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
   }
@@ -2876,327 +2445,6 @@ class _PendingRow extends StatelessWidget {
   }
 }
 
-/// Compact keep (X) or delete (Trash2) button.
-class _IconActionButton extends StatefulWidget {
-  final IconData icon;
-  final double size;
-  final String tooltip;
-  final String semanticLabel;
-  final TsundokuTheme th;
-  final VoidCallback onTap;
-
-  const _IconActionButton({
-    required this.icon,
-    required this.size,
-    required this.tooltip,
-    required this.semanticLabel,
-    required this.th,
-    required this.onTap,
-  });
-
-  @override
-  State<_IconActionButton> createState() => _IconActionButtonState();
-}
-
-class _IconActionButtonState extends State<_IconActionButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: widget.tooltip,
-      child: Semantics(
-        button: true,
-        label: widget.semanticLabel, // aria-label
-        child: MouseRegion(
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() => _hovered = false),
-          child: GestureDetector(
-            onTap: widget.onTap,
-            child: Container(
-              width: 32, // size-8
-              height: 32,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: Colors.white.withAlpha(26),
-                ), // border-white/10
-                color: _hovered
-                    ? TsundokuTheme.of(context)
-                          .bgElevated // hover:bg-elevated
-                    : TsundokuTheme.of(context).bgSurface, // bg-field
-              ),
-              child: Icon(
-                widget.icon,
-                size: widget.size,
-                color: _hovered
-                    ? Colors
-                          .white // hover:text-white
-                    : const Color(0xFFCBD5E1), // text-slate-300
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DeleteActionButton extends StatefulWidget {
-  final String semanticLabel;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  const _DeleteActionButton({
-    required this.semanticLabel,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  @override
-  State<_DeleteActionButton> createState() => _DeleteActionButtonState();
-}
-
-class _DeleteActionButtonState extends State<_DeleteActionButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: widget.tooltip,
-      child: Semantics(
-        button: true,
-        label: widget.semanticLabel,
-        child: MouseRegion(
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() => _hovered = false),
-          child: GestureDetector(
-            onTap: widget.onTap,
-            child: Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: _hovered
-                      ? const Color(0x66F43F5E) // hover:border-rose-500/40
-                      : const Color(0x33F43F5E), // border-rose-500/20
-                ),
-                color: _hovered
-                    ? const Color(0x33F43F5E) // hover:bg-rose-500/20
-                    : const Color(0x1AF43F5E), // bg-rose-500/10
-              ),
-              child: const Icon(
-                LucideIcons.trash2,
-                size: 15,
-                color: Color(0xFFF87171), // text-rose-400
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// RU/EN language switch in the search field.
-class _LanguageToggle extends StatefulWidget {
-  final String label;
-  final String tooltip;
-  final bool active;
-  final TsundokuTheme th;
-  final VoidCallback onTap;
-
-  const _LanguageToggle({
-    required this.label,
-    required this.tooltip,
-    required this.active,
-    required this.th,
-    required this.onTap,
-  });
-
-  @override
-  State<_LanguageToggle> createState() => _LanguageToggleState();
-}
-
-class _LanguageToggleState extends State<_LanguageToggle> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: widget.tooltip,
-      child: MouseRegion(
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          child: Container(
-            margin: const EdgeInsets.symmetric(vertical: 4),
-            padding: const EdgeInsets.symmetric(
-              horizontal: 6,
-              vertical: 2,
-            ), // px-1.5 py-0.5
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(6), // rounded-md
-              border: Border.all(
-                color: widget.active
-                    ? widget
-                          .th
-                          .accent // border-accent
-                    : Colors.white.withAlpha(26), // border-white/10
-              ),
-              color: widget.active
-                  ? widget
-                        .th
-                        .accent // bg-accent
-                  : Colors.white.withAlpha(10), // bg-white/[0.04]
-            ),
-            child: Text(
-              widget.label,
-              style: TextStyle(
-                fontSize: 10, // text-[10px]
-                fontWeight: FontWeight.w700, // font-bold
-                color: widget.active
-                    ? Colors.white
-                    : (_hovered
-                          ? Colors
-                                .white // hover:text-white
-                          : TsundokuTheme.of(context).textMuted),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Search button with a spinner while loading.
-class _SearchRunButton extends StatelessWidget {
-  final TsundokuTheme th;
-  final bool loading;
-  final String semanticLabel;
-  final VoidCallback onTap;
-
-  const _SearchRunButton({
-    required this.th,
-    required this.loading,
-    required this.semanticLabel,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: semanticLabel,
-      child: Semantics(
-        button: true,
-        label: semanticLabel,
-        child: GestureDetector(
-          onTap: loading ? null : onTap,
-          child: Container(
-            width: 36, // size-9
-            height: 36,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-              color: th.accent, // bg-accent
-            ),
-            child: Center(
-              child: loading
-                  ? const SizedBox(
-                      width: 15,
-                      height: 15,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(
-                      LucideIcons.search,
-                      size: 15,
-                      color: Colors.white,
-                    ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Select action in the preview.
-/// (hover:bg-emerald-500/90).
-class _PreviewChooseButton extends StatefulWidget {
-  final String label;
-  final VoidCallback onTap;
-
-  const _PreviewChooseButton({required this.label, required this.onTap});
-
-  @override
-  State<_PreviewChooseButton> createState() => _PreviewChooseButtonState();
-}
-
-class _PreviewChooseButtonState extends State<_PreviewChooseButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 10,
-          ), // px-4 py-2.5
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12), // rounded-xl
-            color: _hovered
-                ? const Color(0xE610B981) // hover:bg-emerald-500/90
-                : const Color(0xE6059669), // bg-emerald-600/90
-            boxShadow: const [
-              // shadow-md
-              BoxShadow(
-                color: Color(0x1A000000),
-                offset: Offset(0, 4),
-                blurRadius: 6,
-                spreadRadius: -1,
-              ),
-              BoxShadow(
-                color: Color(0x1A000000),
-                offset: Offset(0, 2),
-                blurRadius: 4,
-                spreadRadius: -2,
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                LucideIcons.check,
-                size: 16,
-                color: Colors.white,
-              ), // stroke-width 2.5 (#26)
-              const SizedBox(width: 8), // gap-2
-              Text(
-                widget.label,
-                style: const TextStyle(
-                  fontSize: 12, // text-xs
-                  fontWeight: FontWeight.w700, // font-bold
-                  color: Colors.white,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class _CandidatePoster extends StatelessWidget {
   const _CandidatePoster({

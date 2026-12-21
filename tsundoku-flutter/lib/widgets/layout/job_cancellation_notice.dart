@@ -35,7 +35,7 @@ class JobCancellationNotice extends StatelessWidget {
     final retry = request.stage == JobCancelStage.retryable;
     final failed = retry || request.stage == JobCancelStage.unverified;
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(top: Workspace.related),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -43,8 +43,7 @@ class JobCancellationNotice extends StatelessWidget {
             liveRegion: true,
             child: Text(
               message,
-              style: TextStyle(
-                fontSize: 12,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: failed ? theme.warningText : theme.textSecondary,
               ),
             ),

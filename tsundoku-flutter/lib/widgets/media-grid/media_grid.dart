@@ -182,7 +182,10 @@ class MediaGrid extends ConsumerWidget {
     final gap = th.padding;
     final caption = cardCaptionHeight(context, progress: showProgress);
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-    final heading = math.max(th.rowHeight, Workspace.section * scale);
+    final heading = math.max(
+      math.max(th.target(context), th.rowHeight),
+      Workspace.section * scale,
+    );
     // Keep the user's column cap. A narrow panel or larger system text
     // can require fewer columns even on a wide host display.
     final requested = columnsForWidth(MediaQuery.sizeOf(context).width);

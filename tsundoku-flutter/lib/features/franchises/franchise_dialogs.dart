@@ -401,27 +401,6 @@ class _ManualFranchiseDialogState
           SegmentedButton<bool>(
             expandedInsets: EdgeInsets.zero,
             showSelectedIcon: false,
-            style: ButtonStyle(
-              padding: const WidgetStatePropertyAll(
-                EdgeInsets.symmetric(horizontal: 6),
-              ),
-              side: WidgetStatePropertyAll(
-                BorderSide(color: theme.borderSubtle),
-              ),
-              backgroundColor: WidgetStateProperty.resolveWith(
-                (states) => states.contains(WidgetState.selected)
-                    ? Color.alphaBlend(
-                        theme.accent.withValues(alpha: .16),
-                        theme.bgSurface,
-                      )
-                    : theme.bgSurface,
-              ),
-              foregroundColor: WidgetStateProperty.resolveWith(
-                (states) => states.contains(WidgetState.selected)
-                    ? theme.textPrimary
-                    : theme.textMuted,
-              ),
-            ),
             segments: [
               ButtonSegment(
                 value: false,
@@ -1131,32 +1110,27 @@ class _DialogFrame extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 8,
+                  spacing: Workspace.related,
                   children: [
                     ?leading,
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            style: Theme.of(context).textTheme.titleLarge,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          if (subtitle != null)
-                            Text(
-                              subtitle!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: theme.textMuted),
-                            ),
-                        ],
+                      child: Text(
+                        title,
+                        style: Theme.of(context).textTheme.titleLarge,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],
                 ),
+                if (subtitle != null)
+                  Text(
+                    subtitle!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: theme.textMuted),
+                  ),
                 const SizedBox(height: 12),
                 Expanded(child: child),
                 if (error != null)

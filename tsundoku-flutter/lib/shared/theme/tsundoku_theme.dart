@@ -188,6 +188,29 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
     elevatedButtonTheme: ElevatedButtonThemeData(style: filled),
     outlinedButtonTheme: OutlinedButtonThemeData(style: outlined),
     textButtonTheme: TextButtonThemeData(style: buttons),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: outlined.copyWith(
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: Workspace.related),
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? r.disabled
+              : states.contains(WidgetState.selected)
+              ? theme.textPrimary
+              : theme.textMuted,
+        ),
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.selected) ||
+                  states.contains(WidgetState.pressed)
+              ? r.selected
+              : states.contains(WidgetState.hovered)
+              ? r.subtle
+              : theme.bgSurface,
+        ),
+      ),
+    ),
     iconButtonTheme: IconButtonThemeData(style: buttons),
     checkboxTheme: CheckboxThemeData(
       overlayColor: stateLayer,

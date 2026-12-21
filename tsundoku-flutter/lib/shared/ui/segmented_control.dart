@@ -242,6 +242,12 @@ class _TsundokuSegmentedControlState<T>
                   ? Workspace.tight
                   : 0,
             ),
+            foregroundDecoration: isSelected && _focusedIndex != i
+                ? BoxDecoration(
+                    border: Border.all(color: th.roles.edge),
+                    borderRadius: BorderRadius.circular(Workspace.radius),
+                  )
+                : null,
             decoration: BoxDecoration(
               color: !hasMeasuredPill && isSelected
                   ? actBg

@@ -643,76 +643,50 @@ class _GroupCoverViewer extends StatelessWidget {
   }
 }
 
-class _GroupPosterCoverAction extends StatefulWidget {
+class _GroupPosterCoverAction extends StatelessWidget {
   const _GroupPosterCoverAction({
     required this.label,
     required this.primary,
     required this.onPressed,
   });
-
   final String label;
   final bool primary;
   final VoidCallback? onPressed;
 
   @override
-  State<_GroupPosterCoverAction> createState() =>
-      _GroupPosterCoverActionState();
-}
-
-class _GroupPosterCoverActionState extends State<_GroupPosterCoverAction> {
-  bool _hovered = false;
-  bool _focused = false;
-
-  @override
   Widget build(BuildContext context) {
     final theme = TsundokuTheme.of(context);
-    final content = Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 5,
-      children: [
-        Icon(widget.primary ? LucideIcons.check : LucideIcons.image, size: 12),
-        Flexible(child: Text(widget.label, overflow: TextOverflow.ellipsis)),
-      ],
-    );
-
-    if (widget.primary) {
-      return DecoratedBox(
-        decoration: ShapeDecoration(
-          shape: const StadiumBorder(),
-          color: theme.bgCanvas.withValues(alpha: .8),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          child: DefaultTextStyle.merge(
-            style: TextStyle(fontSize: 11, color: theme.textSecondary),
-            child: IconTheme.merge(
-              data: IconThemeData(color: theme.textSecondary),
-              child: content,
-            ),
-          ),
-        ),
+    if (!primary) {
+      return OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: const Icon(LucideIcons.image),
+        label: Text(label),
       );
     }
-
-    return AnimatedOpacity(
-      opacity: _hovered || _focused ? 1 : .4,
-      duration: const Duration(milliseconds: 150),
-      curve: Curves.easeOutCubic,
-      child: TextButton(
-        style: TextButton.styleFrom(
-          foregroundColor: theme.textPrimary,
-          backgroundColor: theme.bgCanvas,
-          splashFactory: NoSplash.splashFactory,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          minimumSize: const Size(0, 24),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          shape: const StadiumBorder(),
-          textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.bgCanvas,
+        borderRadius: BorderRadius.circular(Workspace.radius),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: Workspace.related,
+          vertical: Workspace.tight,
         ),
-        onPressed: widget.onPressed,
-        onHover: (value) => setState(() => _hovered = value),
-        onFocusChange: (value) => setState(() => _focused = value),
-        child: content,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: Workspace.tight,
+          children: [
+            Icon(
+              LucideIcons.check,
+              size: Workspace.iconSmall,
+              color: theme.textSecondary,
+            ),
+            Flexible(
+              child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+            ),
+          ],
+        ),
       ),
     );
   }

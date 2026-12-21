@@ -941,15 +941,16 @@ void main() {
     await tester.tap(find.byTooltip('Second book'));
     await tester.pumpAndSettle();
     expect(makePrimary, findsOneWidget);
-    final opacity = find.ancestor(
+    final action = find.ancestor(
       of: makePrimary,
-      matching: find.byType(AnimatedOpacity),
+      matching: find.bySubtype<OutlinedButton>(),
     );
-    expect(tester.widget<AnimatedOpacity>(opacity).opacity, .4);
+    expect(tester.widget<OutlinedButton>(action).style, isNull);
+    expect(makePrimary.hitTestable(), findsOneWidget);
     final pointer = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await pointer.addPointer(location: tester.getCenter(makePrimary));
     await tester.pumpAndSettle();
-    expect(tester.widget<AnimatedOpacity>(opacity).opacity, 1);
+    expect(makePrimary.hitTestable(), findsOneWidget);
     await pointer.removePointer();
     await tester.tap(makePrimary);
     await tester.pumpAndSettle();

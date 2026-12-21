@@ -170,7 +170,10 @@ void main() {
 
       final segmented = find.byType(SegmentedButton<bool>);
       final theme = TsundokuTheme.of(tester.element(segmented));
-      final style = tester.widget<SegmentedButton<bool>>(segmented).style!;
+      expect(tester.widget<SegmentedButton<bool>>(segmented).style, isNull);
+      final style = Theme.of(tester.element(segmented))
+          .segmentedButtonTheme
+          .style!;
       expect(
         style.foregroundColor!.resolve({WidgetState.selected}),
         theme.textPrimary,

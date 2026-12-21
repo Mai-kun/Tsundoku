@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -5,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../i18n/index.dart';
 import '../theme/tsundoku_tokens.dart';
-import '../ui/badge.dart';
 import '../ui/text_field.dart';
 import '../utils/ui_settings.dart';
 import 'search_commands.dart';
@@ -140,6 +141,11 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
     });
   }
 
+  double get _optionHeight => math.max(
+    TsundokuTheme.of(context).target(context),
+    MediaQuery.textScalerOf(context).scale(24) + Workspace.related,
+  );
+
   KeyEventResult _handleKey(
     KeyEvent event,
     List<String> options,
@@ -165,10 +171,10 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
       final step = key == LogicalKeyboardKey.arrowDown ? 1 : -1;
       setState(() => _highlighted = (_highlighted + step) % options.length);
       if (_optionsScroll.hasClients) {
-        final top = _highlighted * 34.0;
+        final top = _highlighted * _optionHeight;
         final position = _optionsScroll.position;
         if (top < position.pixels ||
-            top + 34 > position.pixels + position.viewportDimension) {
+            top + _optionHeight > position.pixels + position.viewportDimension) {
           _optionsScroll.jumpTo(
             top.clamp(0, position.maxScrollExtent).toDouble(),
           );
@@ -212,7 +218,11 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
         final options = show
             ? searchCommandSuggestions(draft.token, aliases)
             : const <String>[];
+        // A focused field draws its two-pixel border inside the box.
+        // Leave the full device target available to both trailing actions.
         final field = TsundokuTextField(
+          height: th.target(context) + 2 * Workspace.focusWidth,
+          contentPadding: const EdgeInsetsDirectional.only(start:Workspace.related),
           controller: widget.controller,
           focusNode: _focus,
           autofocus: widget.autofocus,
@@ -229,7 +239,7 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
                     widget.controller.clear();
                     _emit('');
                   },
-                  child: Icon(LucideIcons.x, size: 14, color: th.textMuted),
+                  child: Icon(LucideIcons.x, size: Workspace.iconSmall, color: th.textMuted),
                 ),
               _button(
                 tooltip: t.searchModal.commandHint,
@@ -251,21 +261,21 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
               controller: _portal,
               overlayLocation: OverlayChildLocation.rootOverlay,
               overlayChildBuilder: (context) => Positioned(
-                width: 280,
+                width: math.min(280.0,MediaQuery.sizeOf(context).width - 2*Workspace.inset),
                 child: CompositedTransformFollower(
                   link: _anchor,
                   showWhenUnlinked: false,
                   targetAnchor: Alignment.bottomRight,
                   followerAnchor: Alignment.topRight,
-                  offset: const Offset(0, 5),
+                  offset: const Offset(0, Workspace.tight),
                   child: TextFieldTapRegion(
                     child: Material(
                       color: th.bgElevated,
-                      elevation: 8,
+                      elevation: 0,
                       clipBehavior: Clip.antiAlias,
                       shape: RoundedRectangleBorder(
                         side: BorderSide(color: th.borderSubtle),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(Workspace.radius),
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -277,7 +287,7 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
                                 controller: _optionsScroll,
                                 padding: EdgeInsets.zero,
                                 shrinkWrap: true,
-                                itemExtent: 34,
+                                itemExtent: _optionHeight,
                                 itemCount: options.length,
                                 itemBuilder: (context, index) {
                                   final name = options[index];
@@ -290,11 +300,11 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
                                     onTap: () => _useSuggestion(name, draft!),
                                     child: ColoredBox(
                                       color: index == _highlighted
-                                          ? th.accent.withValues(alpha: .13)
+                                          ? th.roles.selected
                                           : Colors.transparent,
                                       child: Padding(
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
+                                          horizontal: Workspace.field,
                                         ),
                                         child: Row(
                                           children: [
@@ -337,15 +347,9 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
                                 onPressed: widget.onCommandSettings,
                                 icon: const Icon(
                                   LucideIcons.settings2,
-                                  size: 13,
+                                  size: Workspace.iconSmall,
                                 ),
                                 label: Text(t.searchModal.commandSettings),
-                                style: TextButton.styleFrom(
-                                  textStyle: const TextStyle(fontSize: 11),
-                                  minimumSize: const Size(0, 30),
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                ),
                               ),
                             ),
                         ],
@@ -366,13 +370,13 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
     required String tooltip,
     required VoidCallback onPressed,
     required Widget child,
-  }) => IconButton(
-    tooltip: tooltip,
-    onPressed: onPressed,
-    padding: EdgeInsets.zero,
-    visualDensity: VisualDensity.compact,
-    constraints: const BoxConstraints.tightFor(width: 22, height: 24),
-    icon: child,
+  }) => SizedBox.square(
+    dimension:TsundokuTheme.of(context).target(context),
+    child:IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: child,
+    ),
   );
 }
 
@@ -402,16 +406,7 @@ class SearchSlashKey extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = TsundokuTheme.of(context);
-    return Container(
-      alignment: Alignment.center,
-      width: 18,
-      height: 18,
-      decoration: BoxDecoration(
-        border: Border.all(color: theme.borderSubtle),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text('/', style: TextStyle(fontSize: 12, color: theme.textMuted)),
-    );
+    return Text('/', style: Theme.of(context).textTheme.labelLarge?.copyWith(color:theme.textMuted));
   }
 }
 
@@ -447,30 +442,19 @@ class SearchFilterChips extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
-    Widget chip(String key, String label, VoidCallback remove) => TsundokuBadge(
-      key: ValueKey(key),
-      tone: BadgeTone.accent,
-      borderRadius: 16,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(label),
-          const SizedBox(width: 2),
-          IconButton(
-            tooltip: t.searchModal.removeFilter(name: label),
-            onPressed: remove,
-            icon: Icon(LucideIcons.x, color: th.accentSoft, size: 13),
-            padding: EdgeInsets.zero,
-            visualDensity: VisualDensity.compact,
-            constraints: const BoxConstraints.tightFor(width: 22, height: 20),
-          ),
-        ],
+    Widget chip(String key, String label, VoidCallback remove) => Tooltip(
+      message:t.searchModal.removeFilter(name: label),
+      child: OutlinedButton.icon(
+        key: ValueKey(key),
+        onPressed: remove,
+        icon: const Icon(LucideIcons.x),
+        label:Text(label),
       ),
     );
 
     return Wrap(
-      spacing: 6,
-      runSpacing: 5,
+      spacing: th.gap,
+      runSpacing: Workspace.related,
       children: [
         if (category case final category?)
           chip(

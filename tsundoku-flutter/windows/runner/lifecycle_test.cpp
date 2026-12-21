@@ -13,6 +13,7 @@ class TestWindow : public FlutterWindow {
     // Capture the original null-controller failure without triggering WER.
     __try {
       MessageHandler(hwnd, WM_FONTCHANGE, 0, 0);
+      MessageHandler(hwnd, WM_SETTINGCHANGE, 0, 0);
       return true;
     } __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION
                     ? EXCEPTION_EXECUTE_HANDLER

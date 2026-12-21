@@ -288,6 +288,8 @@ class _CapturingStubAdapter implements HttpClientAdapter {
         ]),
         'releaseDate': '2023-09-29',
       };
+    } else if (p == '/api/media/cycle-chronicle') {
+      data = {'version': 1, 'hasMore': false, 'rows': <dynamic>[]};
     } else if (p == '/api/media' &&
         options.queryParameters.containsKey('offset')) {
       data = <dynamic>[

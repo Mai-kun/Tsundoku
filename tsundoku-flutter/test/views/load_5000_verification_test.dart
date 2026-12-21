@@ -435,6 +435,16 @@ class _Load5000StubAdapter implements HttpClientAdapter {
       };
       final offset = (qp['offset'] as int?) ?? 0;
       final limit = (qp['limit'] as int?) ?? items.length;
+      if (path.endsWith('/cycle-chronicle')) {
+        return ok(jsonEncode({
+          'version': 1,
+          'hasMore': offset + limit < items.length,
+          'rows': [
+            for (final item in items.skip(offset).take(limit))
+              {...item, 'cycleId': item['id'], 'isCurrent': true},
+          ],
+        }));
+      }
       return ok(jsonEncode(items.skip(offset).take(limit).toList()), {
         'x-total-count': ['${items.length}'],
       });

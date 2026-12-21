@@ -97,17 +97,37 @@ List<HistoryEvent> _sampleEvents() {
 }
 
 class _StubHistoryApi extends TsundokuApi {
+  final Future<Map<String, dynamic>> Function(int offset)? onPage;
   final Future<List<MediaItem>> Function()? onGetMedia;
   final Future<List<HistoryEvent>> Function(String? date)? onGetHistoryEvents;
   final Future<void> Function(String id)? onDeleteHistoryEvent;
   final Future<void> Function()? onClearAllHistory;
 
   _StubHistoryApi({
+    this.onPage,
     this.onGetMedia,
     this.onGetHistoryEvents,
     this.onDeleteHistoryEvent,
     this.onClearAllHistory,
   }) : super(Dio());
+
+  @override
+  Future<T> requestJson<T>(
+    String path, {
+    String method = 'GET',
+    Object? body,
+    Map<String, dynamic>? query,
+    T Function(Object? json)? parse,
+    CancelToken? cancelToken,
+    String? contentType,
+    Duration? sendTimeout,
+    Duration? receiveTimeout,
+    bool trackActivity = true,
+  }) async {
+    expect(path, '/api/media/cycle-chronicle');
+    if (onPage == null) throw ApiError(404);
+    return (await onPage!(query!['offset'] as int)) as T;
+  }
 
   @override
   Future<List<MediaItem>> getMedia([
@@ -176,6 +196,74 @@ Future<void> pumpHistoryView(
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
+  testWidgets('pages two completions without duplicating work navigation', (tester) async {
+    final calls = <int>[];
+    final api = _StubHistoryApi(onPage: (offset) async {
+      calls.add(offset);
+      return {
+        'version': 4,
+        'hasMore': offset == 0,
+        'rows': [
+          {
+            ..._makeItem(
+              id: 'one',
+              title: 'Book',
+              type: MediaType.book,
+              finishedAt: '2025-01-01',
+            ).toJson(),
+            'cycleId': 'c$offset',
+            'isCurrent': offset == 0,
+            'cycleOrdinal': 2 - offset,
+          },
+        ],
+      };
+    });
+    String? opened;
+    await pumpHistoryView(tester, api: api, onOpenMedia: (id) => opened = id);
+    await tester.pumpAndSettle();
+    expect(find.text('Текущий цикл 2'), findsOneWidget);
+    await tester.tap(find.textContaining('Загрузить ещё'));
+    await tester.pumpAndSettle();
+    expect(calls, [0, 1]);
+    expect(find.text('Текущий цикл 2'), findsOneWidget);
+    final past = find.text('Цикл 1');
+    await tester.ensureVisible(past);
+    await tester.pumpAndSettle();
+    await tester.tap(past);
+    expect(opened, 'one');
+  });
+
+  testWidgets('an edited timeline refreshes before joining stale offsets', (tester) async {
+    final calls = <int>[];
+    final api = _StubHistoryApi(onPage: (offset) async {
+      calls.add(offset);
+      return {
+        'version': calls.length == 1 ? 1 : 2,
+        'hasMore': calls.length == 1,
+        'rows': [
+          {
+            ..._makeItem(
+              id: 'one',
+              title: 'Version ${calls.length}',
+              type: MediaType.book,
+              finishedAt: '2025-01-01',
+            ).toJson(),
+            'cycleId': 'c$offset',
+            'isCurrent': offset == 0,
+          },
+        ],
+      };
+    });
+    await pumpHistoryView(tester, api: api);
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Загрузить ещё'));
+    await tester.pumpAndSettle();
+    expect(calls, [0, 1, 0]);
+    expect(find.text('Version 3'), findsWidgets);
+    expect(find.text('Version 1'), findsNothing);
+    expect(find.text('Version 2'), findsNothing);
   });
 
   testWidgets('loading state: скелетоны отображаются во время запроса медиа', (

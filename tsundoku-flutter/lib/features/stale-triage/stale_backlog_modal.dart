@@ -292,55 +292,83 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal>
     ];
 
     final type = Theme.of(context).textTheme;
-    final th=TsundokuTheme.of(context);
+    final th = TsundokuTheme.of(context);
     return TsundokuModal(
       isOpen: widget.isOpen,
       onClose: widget.onClose,
       size: ModalSize.lg,
-      child: LayoutBuilder(builder:(context,box)=>Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ConstrainedBox(
-            constraints:BoxConstraints(maxHeight:box.maxHeight*.45),
-            child: SingleChildScrollView(primary:false,child:Column(
-              crossAxisAlignment:CrossAxisAlignment.stretch,
-              children:[
-                Row(children:[
-                  Expanded(child:Text(t.staleTriage.staleTriageTitle,style:type.titleLarge)),
-                  IconButton(onPressed:widget.onClose,tooltip:t.common.close,icon:const Icon(LucideIcons.x)),
-                ]),
-                Text(t.staleTriage.staleTriageSubtitle,style:type.bodyMedium?.copyWith(color:th.textMuted)),
-                SizedBox(height:th.gap),
-                Wrap(crossAxisAlignment:WrapCrossAlignment.center,spacing:Workspace.related,runSpacing:Workspace.related,
-                  children:[
-                    for(final (days,label) in thresholdOptions)
-                      ChoiceChip(label:Text(label),selected:_threshold==days,showCheckmark:true,
-                        onSelected:(_)=>setState(()=>_threshold=days)),
-                    if(!_loading&&!_loadFailed)
-                      Text(t.staleTriage.foundCount(count:stale.length),style:type.labelLarge),
-                  ]),
-              ],
-            )),
-          ),
-          SizedBox(height:th.gap),
-          Expanded(child:_buildBody(t,locale,stale)),
-        ],
-      )),
+      child: LayoutBuilder(
+        builder: (context, box) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: box.maxHeight * .45),
+              child: SingleChildScrollView(
+                primary: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            t.staleTriage.staleTriageTitle,
+                            style: type.titleLarge,
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: widget.onClose,
+                          tooltip: t.common.close,
+                          icon: const Icon(LucideIcons.x),
+                        ),
+                      ],
+                    ),
+                    Text(
+                      t.staleTriage.staleTriageSubtitle,
+                      style: type.bodyMedium?.copyWith(color: th.textMuted),
+                    ),
+                    SizedBox(height: th.gap),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: Workspace.related,
+                      runSpacing: Workspace.related,
+                      children: [
+                        for (final (days, label) in thresholdOptions)
+                          ChoiceChip(
+                            label: Text(label),
+                            selected: _threshold == days,
+                            showCheckmark: true,
+                            onSelected: (_) =>
+                                setState(() => _threshold = days),
+                          ),
+                        if (!_loading && !_loadFailed)
+                          Text(
+                            t.staleTriage.foundCount(count: stale.length),
+                            style: type.labelLarge,
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            SizedBox(height: th.gap),
+            Expanded(child: _buildBody(t, locale, stale)),
+          ],
+        ),
+      ),
     );
   }
 
   Widget _buildBody(Translations t, Locale locale, List<MediaItem> stale) {
-    final th=TsundokuTheme.of(context);
-    final type=Theme.of(context).textTheme;
-    final muted=type.bodySmall?.copyWith(color:th.textMuted);
+    final th = TsundokuTheme.of(context);
+    final type = Theme.of(context).textTheme;
+    final muted = type.bodySmall?.copyWith(color: th.textMuted);
     final Widget child;
     if (_loading) {
       child = Center(
         key: const ValueKey('loading'),
-        child: Text(
-          t.common.loading,
-          style: muted,
-        ),
+        child: Text(t.common.loading, style: muted),
       );
     } else if (_loadFailed) {
       child = Center(
@@ -363,76 +391,144 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal>
     } else if (stale.isEmpty) {
       child = Center(
         key: const ValueKey('empty'),
-        child: SingleChildScrollView(child:Column(
-          children:[
-            Icon(LucideIcons.checkCircle2,color:th.success,size:Workspace.iconLarge),
-            const SizedBox(height:Workspace.related),
-            Text(t.staleTriage.triageCompleteTitle,style:type.titleMedium,textAlign:TextAlign.center),
-            const SizedBox(height:Workspace.tight),
-            ConstrainedBox(constraints:const BoxConstraints(maxWidth:420),child:Text(
-              t.staleTriage.triageCompleteText(threshold:_threshold),
-              textAlign:TextAlign.center,style:muted)),
-          ],
-        )),
+        child: SingleChildScrollView(
+          child: Column(
+            children: [
+              Icon(
+                LucideIcons.checkCircle2,
+                color: th.success,
+                size: Workspace.iconLarge,
+              ),
+              const SizedBox(height: Workspace.related),
+              Text(
+                t.staleTriage.triageCompleteTitle,
+                style: type.titleMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: Workspace.tight),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Text(
+                  t.staleTriage.triageCompleteText(threshold: _threshold),
+                  textAlign: TextAlign.center,
+                  style: muted,
+                ),
+              ),
+            ],
+          ),
+        ),
       );
     } else {
       child = ListView.separated(
         key: const ValueKey('list'),
         controller: _listScrollController,
-        itemCount:stale.length,
-        separatorBuilder:(_,_)=>Divider(color:th.borderSubtle,height:Workspace.group),
-        itemBuilder:(context,index){
-          final item=stale[index];
-          final rawDate=item.lastActivityAt??item.startedAt??item.createdAt;
-          final days=getDaysInactive(lastActivityAt:item.lastActivityAt,startedAt:item.startedAt,createdAt:item.createdAt);
-          final progress=_formatProgress(item,t);
-          final fallback=Center(child:Icon(LucideIcons.image,color:th.textMuted));
+        itemCount: stale.length,
+        separatorBuilder: (_, _) =>
+            Divider(color: th.borderSubtle, height: Workspace.group),
+        itemBuilder: (context, index) {
+          final item = stale[index];
+          final rawDate =
+              item.lastActivityAt ?? item.startedAt ?? item.createdAt;
+          final days = getDaysInactive(
+            lastActivityAt: item.lastActivityAt,
+            startedAt: item.startedAt,
+            createdAt: item.createdAt,
+          );
+          final progress = _formatProgress(item, t);
+          final fallback = Center(
+            child: Icon(LucideIcons.image, color: th.textMuted),
+          );
           return Column(
-            crossAxisAlignment:CrossAxisAlignment.stretch,
-            children:[
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               Row(
-                crossAxisAlignment:CrossAxisAlignment.start,spacing:Workspace.field,
-                children:[
-                  ClipRRect(borderRadius:BorderRadius.circular(Workspace.radius),child:Container(
-                    width:56,height:84,color:th.bgSurface,child:item.coverUrl?.isNotEmpty==true
-                        ? TsundokuImage(imageUrl:item.coverUrl!,blurred:item.isCoverBlurred,fit:BoxFit.cover,errorWidget:fallback)
-                        : fallback,
-                  )),
-                  Expanded(child:Column(
-                    crossAxisAlignment:CrossAxisAlignment.start,spacing:Workspace.tight,
-                    children:[
-                      Text(item.title,style:type.titleSmall),
-                      Wrap(spacing:Workspace.related,children:[
-                        Text(cardTypeLabel(item,t),style:muted),
-                        if(progress.isNotEmpty) Text(progress,style:muted),
-                      ]),
-                      Text(t.staleTriage.daysInactive(days:days,date:_formatDate(rawDate,locale)),
-                        style:type.bodyMedium?.copyWith(color:th.warningText)),
-                    ],
-                  )),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: Workspace.field,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(Workspace.radius),
+                    child: Container(
+                      width: 56,
+                      height: 84,
+                      color: th.bgSurface,
+                      child: item.coverUrl?.isNotEmpty == true
+                          ? TsundokuImage(
+                              imageUrl: item.coverUrl!,
+                              blurred: item.isCoverBlurred,
+                              fit: BoxFit.cover,
+                              errorWidget: fallback,
+                            )
+                          : fallback,
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: Workspace.tight,
+                      children: [
+                        Text(item.title, style: type.titleSmall),
+                        Wrap(
+                          spacing: Workspace.related,
+                          children: [
+                            Text(cardTypeLabel(item, t), style: muted),
+                            if (progress.isNotEmpty)
+                              Text(progress, style: muted),
+                          ],
+                        ),
+                        Text(
+                          t.staleTriage.daysInactive(
+                            days: days,
+                            date: _formatDate(rawDate, locale),
+                          ),
+                          style: type.bodyMedium?.copyWith(
+                            color: th.warningText,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
-              SizedBox(height:th.gap),
-              Wrap(spacing:Workspace.related,runSpacing:Workspace.related,
-                children:[
-                  for (final (label,icon,apply) in [
-                    (t.staleTriage.actionFocus,LucideIcons.flame,_handleFocus),
-                    (t.staleTriage.actionOnHold,LucideIcons.pause,_handlePause),
-                    (t.staleTriage.actionDrop,LucideIcons.ban,_handleDrop),
-                    (t.staleTriage.actionToPlanned,LucideIcons.bookmark,_handleToPlanned),
+              SizedBox(height: th.gap),
+              Wrap(
+                spacing: Workspace.related,
+                runSpacing: Workspace.related,
+                children: [
+                  for (final (label, icon, apply) in [
+                    (
+                      t.staleTriage.actionFocus,
+                      LucideIcons.flame,
+                      _handleFocus,
+                    ),
+                    (
+                      t.staleTriage.actionOnHold,
+                      LucideIcons.pause,
+                      _handlePause,
+                    ),
+                    (t.staleTriage.actionDrop, LucideIcons.ban, _handleDrop),
+                    (
+                      t.staleTriage.actionToPlanned,
+                      LucideIcons.bookmark,
+                      _handleToPlanned,
+                    ),
                   ])
-                    OutlinedButton.icon(onPressed:()=>apply(item),icon:Icon(icon),label:Text(label)),
-                ]),
+                    OutlinedButton.icon(
+                      onPressed: () => apply(item),
+                      icon: Icon(icon),
+                      label: Text(label),
+                    ),
+                ],
+              ),
             ],
           );
         },
       );
     }
     return AnimatedSwitcher(
-      duration:th.motion(Workspace.settle),
-      switchInCurve:Workspace.curve,
-      switchOutCurve:Curves.easeInCubic,
-      child:child,
+      duration: th.motion(Workspace.settle),
+      switchInCurve: Workspace.curve,
+      switchOutCurve: Curves.easeInCubic,
+      child: child,
     );
   }
 }

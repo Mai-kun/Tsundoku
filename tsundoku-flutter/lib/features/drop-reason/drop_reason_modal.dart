@@ -178,43 +178,95 @@ class DropReasonModalState extends ConsumerState<DropReasonModal> {
       isAnime: target.isAnime,
     );
 
-    final th=TsundokuTheme.of(context);
-    final type=Theme.of(context).textTheme;
+    final th = TsundokuTheme.of(context);
+    final type = Theme.of(context).textTheme;
     return TsundokuModal(
-      isOpen:true,onClose:handleSkip,closable:!_saving,size:ModalSize.md,
-      child:SingleChildScrollView(child:Column(
-        crossAxisAlignment:CrossAxisAlignment.stretch,
-        children:[
-          Row(children:[
-            Expanded(child:Text(t.dropReason.modalTitle,style:type.titleLarge)),
-            IconButton(tooltip:t.common.close,icon:const Icon(LucideIcons.x),onPressed:_saving?null:handleSkip),
-          ]),
-          Text(target.title,style:type.bodyMedium?.copyWith(color:th.textMuted)),
-          SizedBox(height:th.padding),
-          Wrap(spacing:Workspace.related,runSpacing:Workspace.related,children:[
-            for(final option in options)
-              ChoiceChip(label:Text(option.label(t)),selected:_selectedReason==option.key,
-                showCheckmark:true,onSelected:_saving?null:(_)=>_toggleReason(option.key)),
-          ]),
-          SizedBox(height:th.padding),
-          TsundokuTextField(controller:_notesController,maxLength:200,
-            placeholder:t.dropReason.notesPlaceholder,onSubmitted:(_)=>_handleSave(target)),
-          if(_saveError!=null)...[
-            const SizedBox(height:Workspace.related),
-            Semantics(liveRegion:true,child:Text(errorMessage(_saveError!,t.locale),style:type.bodyMedium?.copyWith(color:th.dangerText))),
+      isOpen: true,
+      onClose: handleSkip,
+      closable: !_saving,
+      size: ModalSize.md,
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(t.dropReason.modalTitle, style: type.titleLarge),
+                ),
+                IconButton(
+                  tooltip: t.common.close,
+                  icon: const Icon(LucideIcons.x),
+                  onPressed: _saving ? null : handleSkip,
+                ),
+              ],
+            ),
+            Text(
+              target.title,
+              style: type.bodyMedium?.copyWith(color: th.textMuted),
+            ),
+            SizedBox(height: th.padding),
+            Wrap(
+              spacing: Workspace.related,
+              runSpacing: Workspace.related,
+              children: [
+                for (final option in options)
+                  ChoiceChip(
+                    label: Text(option.label(t)),
+                    selected: _selectedReason == option.key,
+                    showCheckmark: true,
+                    onSelected: _saving
+                        ? null
+                        : (_) => _toggleReason(option.key),
+                  ),
+              ],
+            ),
+            SizedBox(height: th.padding),
+            TsundokuTextField(
+              controller: _notesController,
+              maxLength: 200,
+              placeholder: t.dropReason.notesPlaceholder,
+              onSubmitted: (_) => _handleSave(target),
+            ),
+            if (_saveError != null) ...[
+              const SizedBox(height: Workspace.related),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  errorMessage(_saveError!, t.locale),
+                  style: type.bodyMedium?.copyWith(color: th.dangerText),
+                ),
+              ),
+            ],
+            SizedBox(height: th.padding),
+            Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: Workspace.related,
+              runSpacing: Workspace.related,
+              children: [
+                if (target.dropReason?.isNotEmpty == true)
+                  TsundokuButton(
+                    variant: ButtonVariant.danger,
+                    disabled: _saving,
+                    onPressed: () => _handleDeleteReason(target),
+                    child: Text(t.dropReason.deleteReason),
+                  ),
+                TextButton(
+                  onPressed: _saving ? null : handleSkip,
+                  child: Text(t.dropReason.skip),
+                ),
+                TsundokuButton(
+                  variant: ButtonVariant.primary,
+                  loading: _saving,
+                  onPressed: () => _handleSave(target),
+                  child: Text(t.dropReason.save),
+                ),
+              ],
+            ),
           ],
-          SizedBox(height:th.padding),
-          Wrap(alignment:WrapAlignment.end,crossAxisAlignment:WrapCrossAlignment.center,
-            spacing:Workspace.related,runSpacing:Workspace.related,children:[
-              if(target.dropReason?.isNotEmpty==true)
-                TsundokuButton(variant:ButtonVariant.danger,disabled:_saving,
-                  onPressed:()=>_handleDeleteReason(target),child:Text(t.dropReason.deleteReason)),
-              TextButton(onPressed:_saving?null:handleSkip,child:Text(t.dropReason.skip)),
-              TsundokuButton(variant:ButtonVariant.primary,loading:_saving,
-                onPressed:()=>_handleSave(target),child:Text(t.dropReason.save)),
-            ]),
-        ],
-      )),
+        ),
+      ),
     );
   }
 }

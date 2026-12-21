@@ -109,11 +109,11 @@ void main() {
     await tester.tap(chipFinder);
     await tester.pumpAndSettle();
 
-    final chip=find.widgetWithText(ChoiceChip, 'Скучно / Затянуто');
-    expect(tester.widget<ChoiceChip>(chip).selected,isTrue);
+    final chip = find.widgetWithText(ChoiceChip, 'Скучно / Затянуто');
+    expect(tester.widget<ChoiceChip>(chip).selected, isTrue);
     await tester.tap(chipFinder);
     await tester.pumpAndSettle();
-    expect(tester.widget<ChoiceChip>(chip).selected,isFalse);
+    expect(tester.widget<ChoiceChip>(chip).selected, isFalse);
   });
 
   testWidgets('saves selected reason and notes via API and triggers onSaved', (

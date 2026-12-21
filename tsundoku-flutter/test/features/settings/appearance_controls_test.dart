@@ -195,8 +195,6 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(320, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await _mount(tester, scale: 2);
-      final semantics = tester.ensureSemantics();
-      addTearDown(semantics.dispose);
       final scope = _container(tester);
       final name = scope.read(app.tProvider).appearance.graphite;
       await tester.ensureVisible(

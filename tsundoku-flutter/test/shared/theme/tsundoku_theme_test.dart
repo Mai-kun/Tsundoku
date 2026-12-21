@@ -267,14 +267,8 @@ void main() {
       // ease-tap: cubic-bezier(0.2, 0, 0, 1).
       expect(TsundokuPalette.easeTap, const Cubic(0.2, 0, 0, 1));
       expect(TsundokuPalette.curveEnter, const Cubic(0.16, 1, 0.3, 1));
-      expect(
-        TsundokuPalette.durationViewFade,
-        const Duration(milliseconds: 150),
-      );
-      expect(
-        TsundokuPalette.durationPopover,
-        const Duration(milliseconds: 140),
-      );
+      expect(TsundokuPalette.durationViewFade, Workspace.settle);
+      expect(TsundokuPalette.durationPopover, Workspace.quick);
     });
 
     test('buildTsundokuTheme с кастомными токенами подменяет палитру', () {

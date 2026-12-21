@@ -1107,7 +1107,10 @@ void main() {
       overview(tester).onStep(1);
       await tester.pump();
       final toast = container.read(toastStoreProvider).first;
-      if (started) await tester.pump(const Duration(seconds: 4));
+      if (started) {
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pump(Duration.zero);
+      }
       final expected = [if (started) '/api/media/m1/progress'];
       expect(writes, expected);
       container.read(serverSessionProvider.notifier).activate((
@@ -1755,13 +1758,14 @@ void main() {
     DetailSidebar sidebar() =>
         tester.widget<DetailSidebar>(find.byType(DetailSidebar));
     final writing = sidebar().onChangeStatus(MediaStatus.onHold);
-    await tester.pump();
+    await tester.pump(Duration.zero);
     expect(sidebar().statusBusy, isTrue);
     cycle = 'third';
     await pumpView(tester, existingContainer: container, refreshKey: 1);
     expect(sidebar().media.cycleToken, 'third');
     expect(sidebar().statusBusy, isFalse);
     pending.complete(jsonBody({}, 409));
+    await tester.pumpAndSettle();
     await writing;
     await tester.pump();
     expect(container.read(mediaDetailCacheProvider).peek('m1')?.cycleToken, 'third');
@@ -1788,7 +1792,7 @@ void main() {
     );
     final sidebar = tester.widget<DetailSidebar>(find.byType(DetailSidebar));
     final writing = sidebar.onChangeStatus(MediaStatus.onHold);
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(container.read(confirmDialogProvider).current, isNull);
     await writing;
     await tester.pump();
@@ -1814,8 +1818,9 @@ void main() {
       },
     );
     final sidebar = tester.widget<DetailSidebar>(find.byType(DetailSidebar));
-    await sidebar.onChangeStatus(MediaStatus.dropped);
-    await tester.pump();
+    final writing = sidebar.onChangeStatus(MediaStatus.dropped);
+    await tester.pumpAndSettle();
+    await writing;
     expect(writes, [
       {'status': 4, 'cycleToken': 'attempt-two'},
     ]);

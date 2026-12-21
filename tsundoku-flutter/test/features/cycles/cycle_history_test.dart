@@ -49,6 +49,7 @@ Future<ProviderContainer> _open(
   MediaType type = MediaType.book,
   VoidCallback? onChanged,
   bool narrow = false,
+  bool pending = false,
 }) async {
   tester.view.physicalSize = narrow
       ? const Size(344, 580)
@@ -78,8 +79,10 @@ Future<ProviderContainer> _open(
       ),
     ),
   );
-  await tester.pump();
-  await tester.pump();
+  // Dio dispatches interceptors through zero-duration timers. Advancing
+  // fake time runs them even when the caller holds the adapter response.
+  await tester.pump(Duration.zero);
+  if (!pending) await tester.pumpAndSettle();
   return container;
 }
 
@@ -87,6 +90,7 @@ Future<void> _press(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
   await tester.tap(finder);
+  await tester.pump(Duration.zero);
   await tester.pumpAndSettle();
 }
 
@@ -234,7 +238,7 @@ void main() {
     (tester) async {
       final result = Completer<ResponseBody>();
       final adapter = StubAdapter((_) => result.future);
-      final container = await _open(tester, adapter);
+      final container = await _open(tester, adapter, pending: true);
       final c = container.read(tProvider).cycles;
       container.read(serverSessionProvider.notifier).activate((
         profileId: 'other',

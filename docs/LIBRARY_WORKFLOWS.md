@@ -1,12 +1,14 @@
 # Organizing a library and following progress
 
-These workflows cover Packages B and C of the Phase 8 audit. [Core data safety](CORE_WORKFLOWS.md) continues to apply. Existing libraries need no migration.
+These workflows cover Packages B, C and D of the Phase 8 audit. [Core data safety](CORE_WORKFLOWS.md) continues to apply. Existing libraries need no migration.
 
 ## Library and discovery
 
 - **F02a, F02b, F12c**. Choose individual cards on Home, then add the selection to an existing manual list. A grouped card does not select its members. Counts represent confirmed membership, including existing links. Stopping lets the current request finish. Retrying omits confirmed IDs. Check section grouping at both 40 and 41 results and reopen Home after changing grouping or its row limit.
 - **F06b, F06c, F13c**. Preview smart rules before saving. The server evaluates the same rules in 256-row batches and returns the count and up to four covers. A failed preview has no confirmed count. Tags are editable on creation and after details load. A blank edit clears tags, an untouched field keeps the original encoding. Separate tags with commas or line breaks. Existing tags containing commas use one entry per line. Settings search also recognizes blur and quote layout terms.
-- **F03b, F07a**. A partial search keeps successful results and offers a retry for affected categories. Some providers return an empty result without surfacing an error. Related works use compatible source identities first and reject ambiguous title matches. Use the external preview when a safe local link cannot be made.
+- **F06b**. A pending duplicate conflict hidden from the saved list also stays out of its preview count, limit and covers. An empty conflict array does not hide a record.
+- **F03b, F07a**. A partial search keeps successful results and offers a retry for affected categories. A failed catalog request can surface even when optional rating data is unavailable. An unrecognized LiveLib page can still look empty. Related works use compatible source identities first and reject ambiguous title matches.
+- **F04d**. In Recommendations, explicitly load or refresh suggestions from the enabled source for the work. Movies and TV use TMDB, anime and manga need an AniList ID, and games use RAWG. A failed refresh leaves the previous suggestions available. Open a confirmed library match or inspect the external preview. Cached recommendations can still be read offline.
 - **F07b, F07c**. Compare proposed franchise members with the current group. Return removed members to their draft positions before saving. The UI cannot reconstruct the split when an older server omits member IDs.
 - **F08b, F08c, F08d**. Review accepted and rejected custom-file rows before committing. CSV positions refer to logical data records and JSON positions to zero-based indices. Search Settings for the file source. Use Goodreads or Letterboxd CSV, MyAnimeList XML or JSON (including gzip), Shikimori XML or JSON, or the custom file path as appropriate. Letterboxd assumes watched films. Do not use a watchlist, which can have the same columns as a watched export. Steam accepts JSON only.
 
@@ -20,7 +22,8 @@ These workflows cover Packages B and C of the Phase 8 audit. [Core data safety](
 ## Interaction and feedback
 
 - **F14c, F13a, F15b**. Use Shift+F10 or the menu key on a focused card. The source-default cover command removes the manual override and reads the effective blur from the response. Gallery actions are available by touch.
-- **F01a, F15a, F15d, F17c**. System Back prioritizes open dialogs over page history. Check the narrow editor actions, status header and saved-profile controls at 320 and 360 logical pixels. Standard date pickers follow the app language.
+- **F01a, F15a, F15d, F17c**. System Back dismisses the top dialog or anchored popover before navigating through page history. Check the narrow editor actions, status header and saved-profile controls at 320 and 360 logical pixels. Standard date pickers follow the app language.
+- **F14d, F13d**. Wide headers show Back and Forward when history is available. The unavailable direction is disabled. On Android the icon picker explains that the preference applies to the desktop app.
 - **F16c, F16d, F13b**. A saved address must pass validation before activation. Invalid credentials and a denied sources operation require different remedies. Removing the active profile prompts selection. Closing a remote client leaves the server running.
 - **F10a, F16e**. A manual metadata refresh needs the matching terminal job and a fresh detail read for confirmed success. A cancellation request can still be pending or unverified. Retry after confirmation that work remains active. A missing job does not establish success.
 - **F18c, F18d**. Reuse first-run settings in the same session and retry a failed path check. Home distinguishes waiting for cards, a loaded empty library and a restricted result. Search and import are available on an empty library.

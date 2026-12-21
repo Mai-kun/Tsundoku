@@ -15,5 +15,15 @@ public class VideoGame : MediaItem
 
     public void SetHoursPlayed(int hours) => HoursPlayed = Math.Max(hours, 0);
 
-    public override void ResetProgress() => HoursPlayed = 0;
+    public override void ResetProgress()
+    {
+        // Steam reports lifetime hours. A status change on a replay cannot reset them.
+        if (CycleToken is not null && (SteamLastPlayedAt.HasValue || IsSteam(ImportSource)
+            || IsSteam(ExternalSource) || Rules.LinkedSourceCatalog.Parse(LinkedSourcesJson).Any(s => IsSteam(s?.Source))))
+            return;
+
+        HoursPlayed = 0;
+
+        static bool IsSteam(string? value) => string.Equals(value?.Trim(), "steam", StringComparison.OrdinalIgnoreCase);
+    }
 }

@@ -11,6 +11,22 @@ namespace MediaTracker.Tests;
 
 public sealed class CycleWriteFenceTests
 {
+    [Theory]
+    [InlineData("Steam", 86)]
+    [InlineData("manual", 0)]
+    public async Task ReopeningCompletedPlaythroughPreservesLifetimeHoursOnly(string source, int expected)
+    {
+        await using var db = MediaFixtures.CreateDatabase("Data Source=:memory:");
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var game = new VideoGame { Title = "Game", Platform = "PC", ImportSource = source, HoursPlayed = 86 };
+        game.ChangeStatus(MediaStatus.Completed);
+        await db.InsertMediaItemAsync(game);
+        await db.Connection.ExecuteAsync("UPDATE MediaItems SET CycleId = 'c', CycleToken = 'play'");
+        var status = new UpdateStatusHandler(db, new UpdateStatusRequestValidator(), cache);
+        Assert.True((await status.HandleAsync(new(game.Id, MediaStatus.InProgress, CycleToken: "play"), default)).IsSuccess);
+        Assert.Equal(expected, Assert.IsType<VideoGame>(await db.LoadMediaItemAsync(game.Id)).HoursPlayed);
+    }
+
     [Fact]
     public async Task LegacyAndQueuedWritesCannotCrossAnAttemptBoundary()
     {

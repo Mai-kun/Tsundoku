@@ -154,6 +154,10 @@ class _Translations$appearance$ru extends Translations$appearance$en {
 	final TranslationsRu _root; // ignore: unused_field
 
 	// Translations
+	@override String get showSecret => 'Показать секрет';
+	@override String get hideSecret => 'Скрыть секрет';
+	@override String get increaseValue => 'Увеличить значение';
+	@override String get decreaseValue => 'Уменьшить значение';
 	@override String get device => 'На этом устройстве';
 	@override String get preview => 'Предпросмотр · есть несохранённые изменения';
 	@override String get resetVisual => 'Сбросить оформление';
@@ -5489,6 +5493,10 @@ extension on TranslationsRu {
 			'activity.syncing' => 'Синхронизация',
 			'activity.timedOut' => 'Таймаут выполнения',
 			'activity.timeoutError' => 'Превышено время ожидания задачи',
+			'appearance.showSecret' => 'Показать секрет',
+			'appearance.hideSecret' => 'Скрыть секрет',
+			'appearance.increaseValue' => 'Увеличить значение',
+			'appearance.decreaseValue' => 'Уменьшить значение',
 			'appearance.device' => 'На этом устройстве',
 			'appearance.preview' => 'Предпросмотр · есть несохранённые изменения',
 			'appearance.resetVisual' => 'Сбросить оформление',
@@ -5974,12 +5982,12 @@ extension on TranslationsRu {
 			'detail.formatBook' => 'Книга',
 			'detail.formatGame' => 'Игра',
 			'detail.formatLabel' => 'Формат',
+			_ => null,
+		} ?? switch (path) {
 			'detail.formatManga' => 'Манга',
 			'detail.formatMovie' => 'Фильм',
 			'detail.formatSeries' => 'Сериал',
 			'detail.formats.manga' => 'Манга',
-			_ => null,
-		} ?? switch (path) {
 			'detail.formats.movie' => 'Фильм',
 			'detail.formats.music' => 'Клип',
 			'detail.formats.novel' => 'Ранобэ',
@@ -6488,12 +6496,12 @@ extension on TranslationsRu {
 			'genres.genres.simulation' => 'Симулятор',
 			'genres.genres.slice_of_life' => 'Повседневность',
 			'genres.genres.space' => 'Космос',
+			_ => null,
+		} ?? switch (path) {
 			'genres.genres.space_opera' => 'Космоопера',
 			'genres.genres.sports' => 'Спорт',
 			'genres.genres.steampunk' => 'Стимпанк',
 			'genres.genres.strategy' => 'Стратегия',
-			_ => null,
-		} ?? switch (path) {
 			'genres.genres.superhero' => 'Супергерои',
 			'genres.genres.supernatural' => 'Сверхъестественное',
 			'genres.genres.survival' => 'Выживание',
@@ -7002,12 +7010,12 @@ extension on TranslationsRu {
 			'mediaDetailUi.creator.completed' => 'Завершено:',
 			'mediaDetailUi.voice' => 'сэйю',
 			'navigation.anime' => 'Аниме',
+			_ => null,
+		} ?? switch (path) {
 			'navigation.appName' => 'Tsundoku',
 			'navigation.book' => 'Книги',
 			'navigation.brand' => 'Медиа-трекер',
 			'navigation.calendar' => 'Календарь',
-			_ => null,
-		} ?? switch (path) {
 			'navigation.create' => 'Добавить медиа',
 			'navigation.game' => 'Игры',
 			'navigation.goals' => 'Цели',
@@ -7516,12 +7524,12 @@ extension on TranslationsRu {
 			'settingsModal.sources.proxy.description' => 'Выборочное проксирование внешних источников: HTTP/HTTPS/SOCKS5. Локальные адреса никогда не проксируются.',
 			'settingsModal.sources.proxy.enabledLabel' => 'Прокси включен',
 			'settingsModal.sources.proxy.latency' => ({required num value}) => '${value} мс',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.sources.proxy.needsUrlFirst' => 'Сначала задайте и сохраните адрес прокси',
 			'settingsModal.sources.proxy.passwordLabel' => 'Пароль (необязательно)',
 			'settingsModal.sources.proxy.passwordPlaceholder' => 'Введите пароль прокси...',
 			'settingsModal.sources.proxy.passwordStoredHint' => 'Пароль сохранён (шифруется в SQLite). Введите новый, чтобы заменить.',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.sources.proxy.perSourceHint' => 'Запросы этого источника (API и обложки) пойдут через настроенный прокси',
 			'settingsModal.sources.proxy.perSourceToggle' => 'Через прокси',
 			'settingsModal.sources.proxy.perSourceToggleStatus' => ({required String source, required String status}) => '${source}: Через прокси ${status}',
@@ -8030,12 +8038,12 @@ extension on TranslationsRu {
 			'toast.actionFailed' => 'Действие не выполнено',
 			'toast.close' => 'Закрыть',
 			'toast.collapse' => 'Свернуть',
+			_ => null,
+		} ?? switch (path) {
 			'toast.descActionDone' => 'Действие выполнено успешно.',
 			'toast.descAuth' => 'Токен авторизации сохранён, запросы к источнику будут выполняться от вашего аккаунта.',
 			'toast.descAuthOff' => 'Привязка аккаунта отвязана, источник доступен без авторизации.',
 			'toast.descCopied' => 'Значение скопировано в буфер обмена.',
-			_ => null,
-		} ?? switch (path) {
 			'toast.descCreated' => 'Новый элемент добавлен в библиотеку и готов к работе.',
 			'toast.descDeleted' => 'Элемент удалён из библиотеки безвозвратно.',
 			'toast.descNoItems' => 'Добавьте хотя бы один тайтл в библиотеку, чтобы получить рекомендацию.',

@@ -201,6 +201,18 @@ class Translations$appearance$en {
 
 	// Translations
 
+	/// en: 'Show secret'
+	String get showSecret => 'Show secret';
+
+	/// en: 'Hide secret'
+	String get hideSecret => 'Hide secret';
+
+	/// en: 'Increase value'
+	String get increaseValue => 'Increase value';
+
+	/// en: 'Decrease value'
+	String get decreaseValue => 'Decrease value';
+
 	/// en: 'On this device'
 	String get device => 'On this device';
 
@@ -10462,6 +10474,10 @@ extension on Translations {
 			'activity.syncing' => 'Syncing',
 			'activity.timedOut' => 'Task timed out',
 			'activity.timeoutError' => 'The task exceeded its time limit',
+			'appearance.showSecret' => 'Show secret',
+			'appearance.hideSecret' => 'Hide secret',
+			'appearance.increaseValue' => 'Increase value',
+			'appearance.decreaseValue' => 'Decrease value',
 			'appearance.device' => 'On this device',
 			'appearance.preview' => 'Preview · unsaved changes',
 			'appearance.resetVisual' => 'Reset appearance',
@@ -10947,12 +10963,12 @@ extension on Translations {
 			'detail.formatBook' => 'Book',
 			'detail.formatGame' => 'Game',
 			'detail.formatLabel' => 'Format',
+			_ => null,
+		} ?? switch (path) {
 			'detail.formatManga' => 'Manga',
 			'detail.formatMovie' => 'Movie',
 			'detail.formatSeries' => 'Series',
 			'detail.formats.manga' => 'Manga',
-			_ => null,
-		} ?? switch (path) {
 			'detail.formats.movie' => 'Movie',
 			'detail.formats.music' => 'Music Video',
 			'detail.formats.novel' => 'Light Novel',
@@ -11461,12 +11477,12 @@ extension on Translations {
 			'genres.genres.simulation' => 'Simulation',
 			'genres.genres.slice_of_life' => 'Slice of Life',
 			'genres.genres.space' => 'Space',
+			_ => null,
+		} ?? switch (path) {
 			'genres.genres.space_opera' => 'Space Opera',
 			'genres.genres.sports' => 'Sports',
 			'genres.genres.steampunk' => 'Steampunk',
 			'genres.genres.strategy' => 'Strategy',
-			_ => null,
-		} ?? switch (path) {
 			'genres.genres.superhero' => 'Superhero',
 			'genres.genres.supernatural' => 'Supernatural',
 			'genres.genres.survival' => 'Survival',
@@ -11975,12 +11991,12 @@ extension on Translations {
 			'mediaDetailUi.creator.completed' => 'Completed:',
 			'mediaDetailUi.voice' => 'voice',
 			'navigation.anime' => 'Anime',
+			_ => null,
+		} ?? switch (path) {
 			'navigation.appName' => 'Tsundoku',
 			'navigation.book' => 'Books',
 			'navigation.brand' => 'Media tracker',
 			'navigation.calendar' => 'Calendar',
-			_ => null,
-		} ?? switch (path) {
 			'navigation.create' => 'Add media',
 			'navigation.game' => 'Games',
 			'navigation.goals' => 'Goals',
@@ -12489,12 +12505,12 @@ extension on Translations {
 			'settingsModal.sources.enabledBadge' => 'Enabled',
 			'settingsModal.sources.filterAll' => 'All types',
 			'settingsModal.sources.filterLabel' => 'Filter by type',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.sources.filterLabelColon' => 'Filter by type:',
 			'settingsModal.sources.inputPlaceholder' => 'Enter API key...',
 			'settingsModal.sources.keyConfigured' => 'API key configured (encrypted in SQLite)',
 			'settingsModal.sources.keyMissing' => 'API key missing',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.sources.keyRequired' => 'API key required',
 			'settingsModal.sources.kindApi' => 'Official APIs',
 			'settingsModal.sources.kindScrapers' => 'Site scrapers',
@@ -13003,12 +13019,12 @@ extension on Translations {
 			'status.completed' => 'Completed',
 			'status.dropped' => 'Dropped',
 			'status.inProgress' => 'In progress',
+			_ => null,
+		} ?? switch (path) {
 			'status.label' => 'Status',
 			'status.paused' => 'On hold',
 			'status.planned' => 'Planned',
 			'timeBudget.applyCustomTime' => 'Apply',
-			_ => null,
-		} ?? switch (path) {
 			'timeBudget.customTimePlaceholder' => 'Time…',
 			'timeBudget.emptyHint' => ({required String timeLabel}) => 'Nothing in your backlog fits in ${timeLabel}. Try choosing a longer time slot or adding shorter titles.',
 			'timeBudget.emptyTitle' => 'Nothing fits this time slot',

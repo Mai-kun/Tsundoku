@@ -1,4 +1,8 @@
 {
+  "showSecret": "Show secret",
+  "hideSecret": "Hide secret",
+  "increaseValue": "Increase value",
+  "decreaseValue": "Decrease value",
   "device": "On this device",
   "preview": "Preview · unsaved changes",
   "resetVisual": "Reset appearance",

@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/index.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_types.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/panels/related_preview_modal.dart';
@@ -15,6 +17,8 @@ void main() {
 
   Future<void> pumpModal(
     WidgetTester tester, {
+    double width = 1440,
+    double scale = 1,
     RelatedEntry? item,
     List<RatingBadge> badges = const [],
     bool loading = false,
@@ -23,13 +27,18 @@ void main() {
     void Function(MediaStatus)? onStatusChange,
     void Function(MediaStatus)? onAdd,
   }) async {
-    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.physicalSize = Size(width, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
         // Модалка: без scrollview-предка — ModalBarrier требует bounded height.
         child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
           home: Material(
             child: RelatedPreviewModal(
               item: item,
@@ -62,6 +71,29 @@ void main() {
     author: 'Kentaro Miura',
     episodes: 25,
   );
+
+  testWidgets('narrow preview keeps its close and status actions reachable', (tester) async {
+    MediaStatus? added;
+    await pumpModal(tester, item:entry(), width:320, scale:2, onAdd:(value)=>added=value);
+    await tester.pumpAndSettle();
+    final close = find.widgetWithIcon(IconButton,LucideIcons.x);
+    expect(tester.getSize(close).shortestSide, greaterThanOrEqualTo(48));
+    final add = find.textContaining('Добавить в библиотеку');
+    await tester.ensureVisible(add);
+    await tester.pumpAndSettle();
+    await tester.tap(add);
+    await tester.pump();
+    expect(added,MediaStatus.planned);
+    expect(close.hitTestable(),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('pending addition keeps the dialog action disabled',(tester) async{
+    await pumpModal(tester,item:entry(),adding:true);
+    final add=tester.widget<FilledButton>(find.byWidgetPredicate((w)=>w is FilledButton));
+    expect(add.onPressed,isNull);
+    expect(find.byType(CircularProgressIndicator),findsOneWidget);
+  });
 
   testWidgets('null-item → ничего не рендерится', (tester) async {
     await pumpModal(tester, item: null);

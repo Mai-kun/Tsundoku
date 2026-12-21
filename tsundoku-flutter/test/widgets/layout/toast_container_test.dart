@@ -320,6 +320,27 @@ void main() {
     expect(length(strokes().last.$1), lessThan(partialLength));
   });
 
+  testWidgets('narrow scaled toast keeps labeled action targets reachable', (tester) async {
+    tester.view.physicalSize=const Size(320,640);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue=2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    var undone=false;
+    container.read(toastStoreProvider.notifier).show(ToastOptions(
+      title:'Save complete',description:'Drafts are kept.',durationMs:0,showOk:true,
+      undo:()=>undone=true,
+    ));
+    await pumpToasts(tester);
+    final action=find.widgetWithIcon(IconButton,LucideIcons.rotateCw);
+    expect(tester.getSize(action).shortestSide,greaterThanOrEqualTo(48));
+    await tester.ensureVisible(action);
+    await tester.tap(action);
+    await tester.pump();
+    expect(undone,isTrue);
+    expect(tester.takeException(),isNull);
+  },variant:TargetPlatformVariant.only(TargetPlatform.android));
+
   testWidgets('несколько тостов — стек до 5 (MAX_TOASTS)', (tester) async {
     for (var i = 0; i < 7; i++) {
       container

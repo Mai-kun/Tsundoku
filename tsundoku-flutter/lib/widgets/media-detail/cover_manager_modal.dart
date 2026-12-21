@@ -395,8 +395,9 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
                               : () async {
                                   final picked = await platformService
                                       .pickFile();
-                                  if (picked != null && mounted)
+                                  if (picked != null && mounted) {
                                     setState(() => _selectedFile = picked);
+                                  }
                                 },
                           child: Text(_selectedFile?.name ?? labels.chooseFile),
                         ),

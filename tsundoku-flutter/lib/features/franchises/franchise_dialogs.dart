@@ -358,7 +358,6 @@ class _ManualFranchiseDialogState
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final labels = t.franchiseDialog;
-    final theme = TsundokuTheme.of(context);
     final enabled =
         _libraryReady && (_existing ? _groupId != null : _selected.isNotEmpty);
     final search = _existing ? _groupSearch : _itemSearch;

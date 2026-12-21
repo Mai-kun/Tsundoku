@@ -76,7 +76,7 @@ void main() {
   });
 
   testWidgets(
-    'group and regular posters align their artwork and supporting line',
+    'group and regular posters align artwork and titles, with metadata directly below each title',
     (tester) async {
       MediaItem book(String title, Map<String, Object?> details) =>
           MediaItem.fromJson({
@@ -128,10 +128,18 @@ void main() {
         tester.getRect(surfaces.first).bottom,
         tester.getRect(surfaces.last).bottom,
       );
+      final titles = items.map((item) => find.text(item.title)).toList();
       expect(
-        tester.getBottomLeft(find.text('4 / 12')).dy,
-        tester.getBottomLeft(find.text('An author')).dy,
+        tester.getTopLeft(titles.first).dy,
+        tester.getTopLeft(titles.last).dy,
       );
+      for (final (index, label) in ['4 / 12', 'An author'].indexed) {
+        expect(
+          tester.getTopLeft(find.text(label)).dy -
+              tester.getBottomLeft(titles[index]).dy,
+          closeTo(2, 0.001),
+        );
+      }
     },
   );
 }

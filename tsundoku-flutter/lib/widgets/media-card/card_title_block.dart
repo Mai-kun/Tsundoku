@@ -10,7 +10,10 @@ import '../../shared/theme/tsundoku_tokens.dart';
 double cardCaptionHeight(BuildContext context, {required bool progress}) {
   final scaler = MediaQuery.textScalerOf(context);
   final type = Theme.of(context).textTheme;
-  final title = scaler.scale(type.titleSmall!.fontSize!) * 1.25;
+  // Flutter rounds each line independently. Reserve both full lines so
+  // a wrapped caption cannot shorten its poster relative to the next card.
+  final title = (scaler.scale(type.titleSmall!.fontSize!) * 1.25)
+      .ceilToDouble();
   final body = (scaler.scale(type.bodySmall!.fontSize!) * 1.4).ceilToDouble();
   return TsundokuTheme.of(context).gap +
       title * 2 +

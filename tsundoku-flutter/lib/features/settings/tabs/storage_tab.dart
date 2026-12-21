@@ -468,20 +468,17 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                             mode: StorageMode.defaultMode,
                             icon: LucideIcons.server,
                             label: t.settingsModal.storage.modeDefault,
-                            theme: theme,
                             disabled: storage.isDevSandbox,
                           ),
                           _buildModeCard(
                             mode: StorageMode.portable,
                             icon: LucideIcons.archive,
                             label: t.settingsModal.storage.modePortable,
-                            theme: theme,
                           ),
                           _buildModeCard(
                             mode: StorageMode.custom,
                             icon: LucideIcons.folderOpen,
                             label: t.settingsModal.storage.modeCustom,
-                            theme: theme,
                           ),
                         ];
 
@@ -1023,52 +1020,17 @@ class _StorageTabState extends ConsumerState<StorageTab> {
     required StorageMode mode,
     required IconData icon,
     required String label,
-    required TsundokuTheme theme,
     bool disabled = false,
   }) {
     final isSelected = _storageMode == mode;
 
-    return Opacity(
-      opacity: disabled ? 0.45 : 1.0,
-      child: InkWell(
-        onTap: disabled || _isSavingStorage || isSelected
+    return SettingsChoice(
+      title: label,
+      icon: icon,
+      selected: isSelected,
+      onTap: disabled || _isSavingStorage || isSelected
             ? null
             : () => setState(() => _storageMode = mode),
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? theme.accent.withAlpha(35)
-                : Colors.white.withAlpha(5),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: isSelected ? theme.accent : Colors.white.withAlpha(20),
-              width: isSelected ? 1.5 : 1.0,
-            ),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color: isSelected ? theme.accent : theme.textMuted,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                    color: isSelected ? Colors.white : theme.textSecondary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 

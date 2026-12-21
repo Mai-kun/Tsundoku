@@ -739,34 +739,34 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                 if (localServer) ...[
                   const SizedBox(height: 14),
 
-                  _buildRadioOption(
+                  SettingsChoice(
                     title: t.settingsModal.closeBehavior.ask,
                     description: t.settingsModal.closeBehavior.askDescription,
-                    isSelected: onCloseAction == OnCloseActionPref.ask,
+                    selected: onCloseAction == OnCloseActionPref.ask,
                     onTap: _saving
                         ? null
                         : () => _selectCloseAction(OnCloseActionPref.ask),
-                    theme: theme,
+
                   ),
                   const SizedBox(height: 10),
-                  _buildRadioOption(
+                  SettingsChoice(
                     title: t.settingsModal.closeBehavior.tray,
                     description: t.settingsModal.closeBehavior.trayDescription,
-                    isSelected: onCloseAction == OnCloseActionPref.tray,
+                    selected: onCloseAction == OnCloseActionPref.tray,
                     onTap: _saving
                         ? null
                         : () => _selectCloseAction(OnCloseActionPref.tray),
-                    theme: theme,
+
                   ),
                   const SizedBox(height: 10),
-                  _buildRadioOption(
+                  SettingsChoice(
                     title: t.settingsModal.closeBehavior.exit,
                     description: t.settingsModal.closeBehavior.exitDescription,
-                    isSelected: onCloseAction == OnCloseActionPref.exit,
+                    selected: onCloseAction == OnCloseActionPref.exit,
                     onTap: _saving
                         ? null
                         : () => _selectCloseAction(OnCloseActionPref.exit),
-                    theme: theme,
+
                   ),
                 ],
                 const SizedBox(height: 24),
@@ -897,71 +897,6 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
     );
   }
 
-  Widget _buildRadioOption({
-    required String title,
-    required String description,
-    required bool isSelected,
-    required VoidCallback? onTap,
-    required TsundokuTheme theme,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: isSelected ? theme.accent.withAlpha(25) : theme.bgSurface,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: isSelected ? theme.accent : theme.borderSubtle,
-            width: isSelected ? 1.5 : 1.0,
-          ),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              margin: const EdgeInsets.only(top: 2),
-              width: 16,
-              height: 16,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: isSelected ? theme.accent : Colors.white.withAlpha(80),
-                  width: isSelected ? 5.0 : 1.5,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: isSelected ? Colors.white : theme.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    description,
-                    style: TextStyle(
-                      fontSize: 11,
-                      height: 1.3,
-                      color: theme.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _ActiveBadge extends ConsumerWidget {

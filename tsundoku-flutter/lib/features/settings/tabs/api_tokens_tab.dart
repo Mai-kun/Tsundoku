@@ -970,17 +970,16 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
           children: [
             for (int i = 0; i < options.length; i++) ...[
               if (i > 0) const SizedBox(height: 8),
-              _PolicyOptionCard(
+              SettingsChoice(
                 key: ValueKey('auth-policy-${options[i].mode}'),
                 title: options[i].title,
                 description: options[i].desc,
                 icon: options[i].icon,
                 selected: _authRequirementMode == options[i].mode,
-                enabled: _authRequirementMode != null && _pendingPolicy == null,
+
                 pending:
                     !_confirmingPolicy && _pendingPolicy == options[i].mode,
-                theme: theme,
-                onTap: () => _handleSelectPolicy(options[i].mode, t),
+                onTap: _authRequirementMode != null && _pendingPolicy == null ? () => _handleSelectPolicy(options[i].mode, t) : null,
               ),
             ],
           ],
@@ -1865,97 +1864,6 @@ class _TokenFormResult {
 
   const _TokenFormResult.created(this.created) : updated = null;
   const _TokenFormResult.updated(this.updated) : created = null;
-}
-
-class _PolicyOptionCard extends StatelessWidget {
-  final String title;
-  final String description;
-  final IconData icon;
-  final bool selected;
-  final bool enabled;
-  final bool pending;
-  final TsundokuTheme theme;
-  final VoidCallback onTap;
-
-  const _PolicyOptionCard({
-    super.key,
-    required this.title,
-    required this.description,
-    required this.icon,
-    required this.selected,
-    required this.enabled,
-    required this.pending,
-    required this.theme,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: enabled ? onTap : null,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: selected
-              ? theme.accent.withAlpha(22)
-              : Colors.white.withAlpha(4),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: selected
-                ? theme.accent.withAlpha(140)
-                : Colors.white.withAlpha(18),
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: selected ? theme.accentBright : theme.textMuted,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: theme.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    description,
-                    style: TextStyle(
-                      fontSize: 11,
-                      height: 1.35,
-                      color: theme.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            if (pending)
-              const SizedBox.square(
-                dimension: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            else
-              Icon(
-                selected ? LucideIcons.circleCheck : LucideIcons.circle,
-                size: 16,
-                color: selected ? theme.accentBright : theme.textMuted,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _OperationCheckboxTile extends StatelessWidget {

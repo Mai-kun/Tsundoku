@@ -244,7 +244,7 @@ class SettingsView extends ConsumerStatefulWidget {
 
 class SettingsViewState extends ConsumerState<SettingsView>
     with TickerProviderStateMixin {
-  static const _transitionDuration = Duration(milliseconds: 180);
+  static const _transitionDuration = Workspace.settle;
 
   late final _paneTransition = AnimationController(
     vsync: this,
@@ -252,7 +252,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
     value: 1,
   );
   late final _paneOpacity = _paneTransition.drive(
-    Tween<double>(begin: 0.55, end: 1).chain(CurveTween(curve: Curves.easeOut)),
+    Tween<double>(begin: 0.55, end: 1).chain(CurveTween(curve: Workspace.curve)),
   );
   late SettingsTab _activeTab;
   final _mountedPages = <SettingsTab>{};
@@ -285,7 +285,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
     super.didChangeDependencies();
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : _transitionDuration;
+        : TsundokuTheme.of(context).motion(_transitionDuration);
     if (_subtabAnimationDuration == duration) return;
     _subtabAnimationDuration = duration;
     _disposeSubtabControllers();
@@ -381,7 +381,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
 
   void _updatePaneTransition(SettingsTab previous) {
     if (previous._section == _activeTab._section ||
-        MediaQuery.disableAnimationsOf(context)) {
+        MediaQuery.disableAnimationsOf(context) || TsundokuTheme.of(context).reducedMotion) {
       _paneTransition.value = 1;
     } else {
       _paneTransition.forward(from: 0);
@@ -402,22 +402,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
 
   Widget _buildHeader(Translations t, TsundokuTheme theme, bool narrow) {
     _settingsSearch.update(t);
-    final title = Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 8,
-      children: [
-        if (widget.onClose != null)
-          Icon(LucideIcons.settings, color: theme.accentSoft, size: 20),
-        Text(
-          t.settingsModal.title,
-          style: TextStyle(
-            color: theme.textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ],
-    );
+    final title = Text(t.settingsModal.title,style: Theme.of(context).textTheme.titleLarge);
     final close = widget.onClose == null
         ? null
         : IconButton(
@@ -437,12 +422,12 @@ class SettingsViewState extends ConsumerState<SettingsView>
           constraints: const BoxConstraints(maxWidth: 920),
           child: Padding(
             padding: EdgeInsets.symmetric(
-              horizontal: narrow ? 16 : 24,
-              vertical: 10,
+              horizontal: narrow ? Workspace.inset : Workspace.group,
+              vertical: theme.gap,
             ),
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final stackSearch = constraints.maxWidth < 430;
+                final stackSearch = constraints.maxWidth < MediaQuery.textScalerOf(context).scale(14) * 31;
                 final search = _buildHeaderSearch(t, theme);
                 if (stackSearch) {
                   return Column(
@@ -500,7 +485,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
                 controller: controller,
                 focusNode: focus,
                 onTapOutside: (_) => focus.unfocus(),
-                style: TextStyle(color: theme.textPrimary, fontSize: 13),
+                style: Theme.of(context).textTheme.bodyMedium,
                 decoration: InputDecoration(
                   isDense: true,
                   hintText: t.settingsModal.sections.searchHint,
@@ -512,27 +497,15 @@ class SettingsViewState extends ConsumerState<SettingsView>
                           child: const Icon(LucideIcons.searchX, size: 16),
                         )
                       : const Icon(LucideIcons.search, size: 16),
-                  prefixIconConstraints: const BoxConstraints(minWidth: 34),
-                  suffixIconConstraints: const BoxConstraints.tightFor(
-                    width: 36,
-                    height: 36,
-                  ),
+                  prefixIconConstraints: const BoxConstraints(minWidth: Workspace.section),
+                  suffixIconConstraints: BoxConstraints(minHeight: theme.target(context), minWidth: theme.target(context)),
                   suffixIcon: value.text.isNotEmpty
                       ? IconButton(
                           onPressed: controller.clear,
                           tooltip: t.settingsModal.sections.clearSearch,
-                          icon: const Icon(LucideIcons.x, size: 15),
+                          icon: const Icon(LucideIcons.x, size: Workspace.iconSmall),
                         )
                       : null,
-                  filled: true,
-                  fillColor: theme.bgSurface,
-                  contentPadding: const EdgeInsets.symmetric(
-                    vertical: 10,
-                    horizontal: 12,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
                 ),
                 onSubmitted: (_) => submit(),
               ),
@@ -546,55 +519,51 @@ class SettingsViewState extends ConsumerState<SettingsView>
   ) {
     final selected = section == _activeTab._section;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(
-          animationDuration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : _transitionDuration,
-          alignment: Alignment.centerLeft,
-          foregroundColor: selected ? theme.textPrimary : theme.textMuted,
-          backgroundColor: selected ? theme.accent.withAlpha(40) : null,
-          side: BorderSide(color: selected ? theme.accent : Colors.transparent),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+      padding: const EdgeInsets.symmetric(vertical: Workspace.micro),
+      child: Semantics(
+        selected: selected,
+        child: Material(
+          color: selected ? theme.bgActive : Colors.transparent,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Workspace.radius)),
+          child: TextButton(
+            onPressed: () => setTab(_lastTab[section] ?? section.tabs.first),
+            child: Row(
+              spacing: Workspace.related,
+              children: [
+                Icon(selected ? LucideIcons.check : section.icon, size: Workspace.iconSmall,
+                  color: selected ? theme.accentSoft : theme.textMuted),
+                Flexible(child: Text(section.copy(t).$1,style: TextStyle(
+                  color: selected ? theme.textPrimary : theme.textMuted))),
+              ],
+            ),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-          textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-            fontSize: 13,
-          ),
-          minimumSize: const Size(0, 40),
         ),
-        onPressed: () => setTab(_lastTab[section] ?? section.tabs.first),
-        icon: Icon(section.icon, size: 17),
-        label: Text(section.copy(t).$1),
       ),
     );
   }
 
   Widget _sidebar(Translations t, TsundokuTheme theme) {
     return Container(
-      width: 230,
+      width: 248,
       decoration: BoxDecoration(
         border: Border(right: BorderSide(color: theme.borderSubtle)),
       ),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 14, 12, 16),
+        padding: const EdgeInsets.all(Workspace.field),
         children: [
           for (final section in _SettingsSection.values) ...[
             if (section == _SettingsSection.general ||
                 section == _SettingsSection.sources ||
                 section == _SettingsSection.access)
               Padding(
-                padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
+                padding: const EdgeInsets.fromLTRB(Workspace.field, Workspace.inset, Workspace.field, Workspace.tight),
                 child: Text(switch (section) {
                   _SettingsSection.general =>
                     t.settingsModal.sections.applicationGroup,
                   _SettingsSection.sources =>
                     t.settingsModal.sections.contentGroup,
                   _ => t.settingsModal.sections.systemGroup,
-                }, style: TextStyle(color: theme.textMuted, fontSize: 12)),
+                }, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: theme.textMuted)),
               ),
             _sectionButton(section, t, theme),
           ],
@@ -609,14 +578,9 @@ class SettingsViewState extends ConsumerState<SettingsView>
     TsundokuTheme theme,
   ) {
     final materialTheme = Theme.of(context);
-    final density = materialTheme.visualDensity.baseSizeAdjustment;
-    final minTabHeight =
-        (materialTheme.materialTapTargetSize == MaterialTapTargetSize.padded
-            ? kMinInteractiveDimension
-            : 40.0) +
-        density.dy;
-    const indicatorHeight = 2.0;
-    final verticalPadding = (9.0 + density.dy).clamp(0.0, double.infinity);
+    final minTabHeight = theme.target(context);
+    const indicatorHeight = Workspace.focusWidth;
+    const verticalPadding = Workspace.related;
     final labelStyle = materialTheme.textTheme.labelLarge;
 
     return TabBar(
@@ -632,11 +596,9 @@ class SettingsViewState extends ConsumerState<SettingsView>
       isScrollable: true,
       tabAlignment: TabAlignment.start,
       onTap: (index) => setTab(section.tabs[index]),
-      splashFactory: NoSplash.splashFactory,
-      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
       dividerColor: theme.borderSubtle,
       indicator: UnderlineTabIndicator(
-        borderSide: BorderSide(color: theme.accent, width: indicatorHeight),
+        borderSide: BorderSide(color: theme.roles.edge, width: indicatorHeight),
       ),
       indicatorSize: TabBarIndicatorSize.tab,
       indicatorAnimation: TabIndicatorAnimation.linear,
@@ -645,7 +607,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
       unselectedLabelColor: theme.textMuted,
       labelStyle: labelStyle?.copyWith(fontWeight: FontWeight.w600),
       unselectedLabelStyle: labelStyle?.copyWith(fontWeight: FontWeight.w400),
-      labelPadding: const EdgeInsets.symmetric(horizontal: 14),
+      labelPadding: const EdgeInsets.symmetric(horizontal: Workspace.field),
       tabs: [
         for (final tab in section.tabs)
           ConstrainedBox(
@@ -685,9 +647,9 @@ class SettingsViewState extends ConsumerState<SettingsView>
       key: ValueKey(page),
       child: TsundokuSmoothScrollView(
         padding: EdgeInsets.fromLTRB(
-          narrow ? 16 : 28,
-          narrow ? 18 : 24,
-          narrow ? 16 : 28,
+          narrow ? Workspace.inset : Workspace.group,
+          narrow ? Workspace.inset : Workspace.group,
+          narrow ? Workspace.inset : Workspace.group,
           64,
         ),
         child: Align(
@@ -700,21 +662,17 @@ class SettingsViewState extends ConsumerState<SettingsView>
                 Text(
                   title,
                   key: _headingFor(page),
-                  style: TextStyle(
-                    color: theme.textPrimary,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 4),
                 Text(
                   description,
-                  style: TextStyle(color: theme.textMuted, fontSize: 13),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: theme.textMuted),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: Workspace.inset),
                 if (section.tabs.length > 1) ...[
                   _subtabs(section, t, theme),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: Workspace.group),
                 ],
                 ..._buildPanels(visibleTab),
               ],
@@ -816,10 +774,11 @@ class SettingsViewState extends ConsumerState<SettingsView>
                       key: const ValueKey('settings-sections'),
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 4,
+                        horizontal: Workspace.inset,
+                        vertical: Workspace.tight,
                       ),
                       child: Row(
+                        spacing: Workspace.related,
                         children: [
                           for (final section in _SettingsSection.values)
                             _sectionButton(section, t, theme),

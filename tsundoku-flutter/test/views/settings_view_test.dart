@@ -256,7 +256,7 @@ void main() {
 
     double underlineCenter() {
       final bar = find.byType(TabBar);
-      final accent = TsundokuTheme.of(tester.element(bar)).accent;
+      final accent = TsundokuTheme.of(tester.element(bar)).roles.edge;
       final paints = find.descendant(
         of: bar,
         matching: find.byType(CustomPaint),
@@ -278,7 +278,7 @@ void main() {
           }
         }
       }
-      fail('Expected one accent underline ($accent), found $lines');
+      fail('Expected one selection underline ($accent), found $lines');
     }
 
     Future<void> checkSlide(String label, Type panel) async {

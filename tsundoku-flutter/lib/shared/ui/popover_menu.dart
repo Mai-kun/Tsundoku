@@ -8,7 +8,6 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/tsundoku_theme.dart';
 import '../theme/tsundoku_tokens.dart';
 import 'tsundoku_scroll.dart';
 
@@ -130,6 +129,7 @@ class TsundokuPopoverMenu<T> extends StatefulWidget {
   /// Overrides the option row. A null builder uses the standard row.
   final Widget Function(BuildContext, PopoverOptionContext<T>)? optionBuilder;
   final bool initiallyOpen;
+  final bool enabled;
 
   const TsundokuPopoverMenu({
     super.key,
@@ -147,6 +147,7 @@ class TsundokuPopoverMenu<T> extends StatefulWidget {
     this.footer,
     this.optionBuilder,
     this.initiallyOpen = false,
+    this.enabled = true,
   });
 
   @override
@@ -163,17 +164,39 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
   Rect? _lastKnownTriggerRect;
   Timer? _closeTimer;
   bool _isOpen = false;
+  final _triggerFocus = FocusNode();
+  final _menuFocus = FocusScopeNode();
+  bool _focused = false;
+  bool _openedByHover = false;
+
+  @override
+  void didUpdateWidget(covariant TsundokuPopoverMenu<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.enabled && _isOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !widget.enabled) _hide();
+      });
+    }
+  }
+
+  @override
+  void didChangeDependencies(){
+    super.didChangeDependencies();
+    if (_isOpen && TsundokuTheme.of(context).reducedMotion) {
+      _animController.value = 1;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _animController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 140),
+      duration: Workspace.quick,
     );
     _fadeAnim = CurvedAnimation(
       parent: _animController,
-      curve: Curves.easeOutCubic,
+      curve: Workspace.curve,
     );
     _scaleAnim = Tween<double>(begin: 0.96, end: 1.0).animate(_fadeAnim);
     if (widget.initiallyOpen) {
@@ -191,18 +214,36 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
     }
   }
 
-  void _show() {
+  void _show({bool hover = false}) {
+    if (!widget.enabled) return;
+    _openedByHover = hover;
     _cancelPendingClose();
     PopoverCoordinator.instance.registerOpen(context, _hide);
     setState(() => _isOpen = true);
     _portalController.show();
-    _animController.forward(from: 0.0);
+    if (TsundokuTheme.of(context).reducedMotion) {
+      _animController.value = 1;
+    } else {
+      _animController.forward(from: 0);
+    }
+    if (!hover) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _isOpen && _menuFocus.parent != null) {
+          _menuFocus.requestFocus();
+        }
+      });
+    }
   }
 
   void _hide() {
+    _cancelPendingClose();
     PopoverCoordinator.instance.unregister(_hide);
     if (!mounted) return;
     if (_isOpen || _portalController.isShowing) {
+      if (!_openedByHover && _menuFocus.hasFocus && _triggerFocus.canRequestFocus &&
+          ModalRoute.of(context)?.isCurrent != false) {
+        _triggerFocus.requestFocus();
+      }
       _animController.reset();
       setState(() => _isOpen = false);
       if (_portalController.isShowing) _portalController.hide();
@@ -210,6 +251,7 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
   }
 
   void _select(T value) {
+    if (!widget.enabled) return;
     widget.onSelect(value);
     // A single-value select closes right after picking.
     if (!_isOpen) return;
@@ -243,6 +285,8 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
   void dispose() {
     PopoverCoordinator.instance.unregister(_hide);
     _cancelPendingClose();
+    _triggerFocus.dispose();
+    _menuFocus.dispose();
     _animController.dispose();
     super.dispose();
   }
@@ -251,37 +295,40 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
   Widget build(BuildContext context) {
     final triggerContext = PopoverTriggerContext(isOpen: _isOpen);
 
-    Widget trigger;
-    if (widget.openOnHover) {
-      trigger = KeyedSubtree(
-        key: _triggerKey,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          onEnter: (_) {
-            _cancelPendingClose();
-            if (!_isOpen) _show();
-          },
-          onExit: (_) => _scheduleClose(),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _toggle,
-            child: widget.trigger(context, triggerContext),
+    final theme = TsundokuTheme.of(context);
+    final trigger = Semantics(
+      key: _triggerKey,
+      button: true, expanded:_isOpen, enabled:widget.enabled,
+      label: widget.label, excludeSemantics:true,
+      focused: _focused, focusable:widget.enabled,
+      onTap: widget.enabled ? _toggle : null,
+      child: MouseRegion(
+        cursor: widget.enabled ? SystemMouseCursors.click : MouseCursor.defer,
+        onEnter: widget.openOnHover && widget.enabled ? (_) {
+          _cancelPendingClose();
+          if (!_isOpen) _show(hover:true);
+        } : null,
+        onExit: widget.openOnHover ? (_) => _scheduleClose() : null,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            focusNode: _triggerFocus,
+            canRequestFocus: widget.enabled,
+            onFocusChange: (focus) => setState(() => _focused = focus),
+            onTap: widget.enabled ? _toggle : null,
+            borderRadius: BorderRadius.circular(Workspace.radius),
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(Workspace.radius),
+                border: _focused ? Border.all(color:theme.roles.ring,width:Workspace.focusWidth) : null,
+              ),
+              child: ExcludeFocus(child:widget.trigger(context, triggerContext)),
+            ),
           ),
         ),
-      );
-    } else {
-      trigger = KeyedSubtree(
-        key: _triggerKey,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _toggle,
-            child: widget.trigger(context, triggerContext),
-          ),
-        ),
-      );
-    }
+      ),
+    );
 
     return OverlayPortal(
       controller: _portalController,
@@ -292,18 +339,16 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
             : null;
 
         final menu = Material(
-          color: const Color(
-            0xFF151922,
-          ), // bg-[#151922] strictly matching Svelte --bg-overlay
-          elevation: 12,
-          shadowColor: const Color(0x80000000),
-          borderOnForeground: true,
+          color: theme.bgOverlay,
+          surfaceTintColor: Colors.transparent,
+          elevation: 3,
+          animationDuration: Duration.zero,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(TsundokuPalette.radiusSelector),
-            side: const BorderSide(color: Color(0x14FFFFFF)), // border-white/10
+            borderRadius: BorderRadius.circular(Workspace.panelRadius),
+            side: BorderSide(color: theme.borderSubtle),
           ),
           child: Container(
-            padding: const EdgeInsets.all(4), // p-1
+            padding: const EdgeInsets.all(Workspace.tight),
             constraints: BoxConstraints(
               minWidth: widget.matchTriggerWidth
                   ? (triggerRect?.width ?? 110)
@@ -322,21 +367,16 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
                         option: option,
                         selected: option.value == widget.selected,
                         onSelect: _select,
-                        optionClass: widget.optionClass,
+
                         optionBuilder: widget.optionBuilder,
                       ),
                     if (widget.footer != null)
                       Container(
-                        margin: const EdgeInsets.only(top: 4),
-                        padding: const EdgeInsets.fromLTRB(
-                          6,
-                          6,
-                          6,
-                          4,
-                        ), // pt-1.5 pb-1 px-1.5
-                        decoration: const BoxDecoration(
+                        margin: const EdgeInsets.only(top: Workspace.tight),
+                        padding: const EdgeInsets.all(Workspace.related),
+                        decoration: BoxDecoration(
                           border: Border(
-                            top: BorderSide(color: Color(0x14FFFFFF)),
+                            top: BorderSide(color: theme.borderSubtle),
                           ),
                         ),
                         child: widget.footer!(
@@ -369,9 +409,9 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
           bindings: <ShortcutActivator, VoidCallback>{
             const SingleActivator(LogicalKeyboardKey.escape): _hide,
           },
-          child: Focus(
-            autofocus: !widget.openOnHover,
-            skipTraversal: true,
+          child: FocusScope(
+            node: _menuFocus,
+            autofocus: !_openedByHover,
             child: TapRegion(
               groupId: widget.id,
               onTapOutside: (_) => _hide(),
@@ -414,80 +454,53 @@ class _MenuOptionButton<T> extends StatelessWidget {
   final PopoverOption<T> option;
   final bool selected;
   final void Function(T value) onSelect;
-  final String optionClass;
   final Widget Function(BuildContext, PopoverOptionContext<T>)? optionBuilder;
 
   const _MenuOptionButton({
     required this.option,
     required this.selected,
     required this.onSelect,
-    required this.optionClass,
     this.optionBuilder,
   });
 
   @override
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
-    if (optionBuilder != null) {
-      return Material(
-        color: Colors.transparent,
+    final content = optionBuilder?.call(
+      context, PopoverOptionContext<T>(option:option,selected:selected),
+    );
+    final ink = selected ? th.roles.link : th.textPrimary;
+    return Semantics(
+      selected: selected,button:true,
+      child: Material(
+        color: selected ? th.roles.selected : Colors.transparent,
+        animationDuration: Duration.zero,
+        borderRadius:BorderRadius.circular(Workspace.radius),
         child: InkWell(
           onTap: () => onSelect(option.value),
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(Workspace.radius),
           hoverColor: th.bgHover,
           child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 6,
-            ), // px-3 py-1.5
-            child: optionBuilder!(
-              context,
-              PopoverOptionContext<T>(option: option, selected: selected),
-            ),
-          ),
-        ),
-      );
-    }
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => onSelect(option.value),
-        borderRadius: BorderRadius.circular(2), // rounded-sm = 2px
-        hoverColor: th.bgHover,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 8,
-          ), // px-3 py-2
-          child: Row(
-            children: [
-              if (option.leading != null) ...[
-                Icon(
-                  option.leading,
-                  size: 14,
-                  color: selected ? th.accentSoft : th.textMuted,
-                ),
-                const SizedBox(width: 8), // gap-2
-              ],
-              Expanded(
-                child: Text(
-                  option.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14, // text-sm = 14px
-                    fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
-                    color: selected ? th.accentSoft : th.textMuted,
+            constraints:BoxConstraints(minHeight:th.target(context).clamp(th.rowHeight,double.infinity)),
+            padding: const EdgeInsets.symmetric(horizontal:Workspace.field,vertical:Workspace.tight),
+            child: content ?? Row(
+              children: [
+                if (option.leading != null) ...[
+                  Icon(option.leading,size:Workspace.iconSmall,color:ink),
+                  const SizedBox(width:Workspace.related),
+                ],
+                Expanded(
+                  child: Text(
+                    option.label,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight:selected ? FontWeight.w600:FontWeight.w400,
+                      color:ink,
+                    ),
                   ),
                 ),
-              ),
-              if (selected)
-                Icon(
-                  Icons.check,
-                  size: 14,
-                  color: th.accentSoft,
-                ), // Check size={14}
-            ],
+                if(selected) Icon(Icons.check,size:Workspace.iconSmall,color:ink),
+              ],
+            ),
           ),
         ),
       ),
@@ -533,61 +546,39 @@ class TsundokuSelect<T> extends StatelessWidget {
             .firstOrNull ??
         placeholder;
 
-    return AbsorbPointer(
-      absorbing: disabled, // Consume taps while the trigger is disabled.
-      child: TsundokuPopoverMenu<T>(
-        id: id,
-        options: options,
-        selected: value,
-        onSelect: onChange,
-        label: label ?? selectedLabel,
-        placement: PopoverPlacement.bottomStart,
-        matchTriggerWidth: matchTriggerWidth,
-        // The outer gesture detector opens the menu. The visual button must not
-        // consume taps.
-        trigger: (context, ctx) => IgnorePointer(
-          // Keep the button outside the gesture arena. The absorbing wrapper
-          // handles disabled state.
-          child: TextButton(
-            onPressed: null,
-            style: TextButton.styleFrom(
-              foregroundColor: Colors.transparent,
-              backgroundColor: const Color(0xFF1C202B), // bg-[#1c202b]
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8), // rounded-lg = 8px
-                side: const BorderSide(
-                  color: Color(0x1AFFFFFF),
-                ), // border-white/10
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 12), // px-3
-              fixedSize: width != null
-                  ? Size(width!, height ?? 40)
-                  : Size.fromHeight(height ?? 40),
-              minimumSize: width != null
-                  ? Size(width!, height ?? 40)
-                  : Size.fromHeight(height ?? 40),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    selectedLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: Color(0xFFF3F4F6),
-                    ), // text-ink text-sm
-                  ),
+    final th = TsundokuTheme.of(context);
+    final minHeight = th.target(context);
+    return TsundokuPopoverMenu<T>(
+      id:id,
+      enabled:!disabled,
+      options:options,
+      selected:value,
+      onSelect:onChange,
+      label:label == null || label==selectedLabel ? selectedLabel : '$label, $selectedLabel',
+      matchTriggerWidth:matchTriggerWidth,
+      trigger:(context,ctx)=>Container(
+        width:width,
+        constraints:BoxConstraints(minHeight: (height ?? minHeight).clamp(minHeight,double.infinity)),
+        padding:const EdgeInsets.symmetric(horizontal:Workspace.field,vertical:Workspace.tight),
+        decoration:BoxDecoration(
+          color:disabled ? th.roles.subdued:th.bgCard,
+          borderRadius:BorderRadius.circular(Workspace.radius),
+          border:Border.all(color:disabled ? th.borderSubtle:ctx.isOpen ? th.roles.ring:th.roles.input),
+        ),
+        child: Row(
+          children:[
+            Expanded(
+              child:Text(
+                selectedLabel,
+                maxLines:2,
+                overflow:TextOverflow.ellipsis,
+                style:Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color:disabled ? th.textMuted:th.textPrimary,
                 ),
-                const Icon(
-                  Icons.expand_more,
-                  size: 14,
-                  color: Color(0xFF9CA3AF),
-                ), // ChevronDown text-muted
-              ],
+              ),
             ),
-          ),
+            Icon(Icons.expand_more,size:Workspace.icon,color:th.textMuted),
+          ],
         ),
       ),
     );

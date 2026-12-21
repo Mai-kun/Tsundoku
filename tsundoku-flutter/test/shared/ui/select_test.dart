@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
@@ -31,6 +32,16 @@ void main() {
     );
     await tester.pump();
   }
+
+  testWidgets('disabled select cannot open by pointer or keyboard',(tester)async{
+    await pumpSelect(tester,disabled:true);
+    await tester.tap(find.text('Newest'),warnIfMissed:false);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('Rating'), findsNothing);
+    expect(tester.widget<InkWell>(find.byType(InkWell)).canRequestFocus,isFalse);
+  });
 
   testWidgets('триггер показывает label выбранного', (tester) async {
     await pumpSelect(tester, selected: 'rating');

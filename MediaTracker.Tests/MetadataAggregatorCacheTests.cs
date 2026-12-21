@@ -164,6 +164,10 @@ public sealed class MetadataAggregatorCacheTests : IDisposable
                 "timeout" => throw new TaskCanceledException("private upstream timeout"),
                 "html" => Task.FromResult(new HttpResponseMessage { Content = new StringContent("<html>challenge</html>") }),
                 "challenge" => Task.FromResult(new HttpResponseMessage { Content = new StringContent("Доступ ограничен") }),
+                "emptyCreator" => Task.FromResult(new HttpResponseMessage
+                {
+                    Content = new StringContent("""{"data":{"Studio":{"media":{"nodes":[]}}}}"""),
+                }),
                 "graphql" => Task.FromResult(new HttpResponseMessage
                 {
                     Content = new StringContent("""{"errors":[{"message":"private response"}],"data":{"Page":{"media":[]}}}"""),
@@ -294,6 +298,31 @@ public sealed class MetadataAggregatorCacheTests : IDisposable
             aggregator.SearchSourceAsync("anime", "fixture", provider.Id, default, byCreator: true, reportFailure: failures.Add));
         Assert.Equal(provider.Id, Assert.Single(failures));
         Assert.Equal(1, replies.Calls);
+    }
+
+    [Theory]
+    [InlineData("503")]
+    [InlineData("graphql")]
+    [InlineData("invalid")]
+    public async Task AniListCreatorSearch_EmptyTitleFallbackCannotConfirmFailedCreatorSearch(string failure)
+    {
+        using var replies = new SearchReplies(failure, """{"data":{"Page":{"media":[]}}}""");
+        var provider = new AniListMetadataProvider(replies);
+        var aggregator = CreateAggregator(new FakePriorityService(provider.Id), provider);
+        List<string> failures = [];
+        Assert.Empty(await aggregator.SearchSourceAsync("anime", "fixture", provider.Id, default,
+            byCreator: true, reportFailure: failures.Add));
+        Assert.Equal(provider.Id, Assert.Single(failures));
+        Assert.Equal(2, replies.Calls);
+    }
+
+    [Fact]
+    public async Task AniListCreatorSearch_ConfirmedEmptyStillAllowsAnEmptyTitleFallback()
+    {
+        using var replies = new SearchReplies("emptyCreator", """{"data":{"Page":{"media":[]}}}""");
+        var provider = new AniListMetadataProvider(replies);
+        Assert.Empty(await provider.SearchByCreatorAsync("fixture", default));
+        Assert.Equal(2, replies.Calls);
     }
 
     [Fact]

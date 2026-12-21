@@ -68,6 +68,7 @@ public sealed partial class AniListMetadataProvider(
         var clean = creator.Trim();
         if (clean.Length == 0) return [];
 
+        var creatorLookupFailed = false;
         try
         {
             var data = await QueryAsync<AniListCreatorSearchResponse, AniListCreatorData>(
@@ -76,6 +77,8 @@ public sealed partial class AniListMetadataProvider(
                 ct);
             var isAnime = mediaType == "anime";
             var nodes = isAnime ? data?.Studio?.Media?.Nodes : data?.Staff?.StaffMedia?.Nodes;
+            creatorLookupFailed = data is null ||
+                (nodes is null && (isAnime ? data.Studio is not null : data.Staff is not null));
 
             var works = nodes?
                 .Where(node => node is not null
@@ -98,10 +101,17 @@ public sealed partial class AniListMetadataProvider(
         }
         catch (Exception ex) when (ex is not OperationCanceledException && !ExternalApiRetry.IsRateLimited(ex))
         {
-            // Fall through to the filtered search below.
+            creatorLookupFailed = true;
         }
 
         var results = await SearchAsync(clean, ct);
+        // A title fallback can rescue hits, but an empty one says nothing
+        // about whether this creator has any works.
+        if (creatorLookupFailed && results.Count == 0)
+        {
+            throw new HttpRequestException("AniList creator lookup failed.");
+        }
+
         var matched = results
             .Where(dto => (mediaType == "anime" ? dto.Studio : dto.Author)?
                 .Contains(clean, StringComparison.OrdinalIgnoreCase) is true)

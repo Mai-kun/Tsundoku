@@ -23,21 +23,14 @@ public sealed class MangaUpdatesMetadataProvider(
 
         try
         {
-            var res = await client.PostAsJsonAsync(
+            using var res = await client.PostAsJsonAsync(
                 "series/search", requestPayload, AppJsonSerializerContext.Default.MuSearchRequest, ct);
-            if (!res.IsSuccessStatusCode)
-            {
-                if (res.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
-                {
-                    throw new HttpRequestException("MangaUpdates rate limited", null, System.Net.HttpStatusCode.TooManyRequests);
-                }
-                return [];
-            }
+            res.EnsureSuccessStatusCode();
 
             var response = await res.Content.ReadFromJsonAsync(AppJsonSerializerContext.Default.MuSearchResponse, cancellationToken: ct);
-            if (response?.Results is null || response.Results.Count == 0)
+            if (response?.Results is null)
             {
-                return [];
+                throw new System.Text.Json.JsonException("MangaUpdates search requires a results array.");
             }
 
             return [.. response.Results

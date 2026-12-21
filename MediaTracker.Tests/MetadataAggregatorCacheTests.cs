@@ -3,12 +3,20 @@ using System.Net.Http.Json;
 using FluentAssertions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
+using MediaTracker.Server.Infrastructure.ExternalApis.Providers.Kinopoisk;
+using MediaTracker.Server.Infrastructure.ExternalApis.Providers.LiveLib;
+using MediaTracker.Server.Infrastructure.ExternalApis.Providers.MangaDex;
+using MediaTracker.Server.Infrastructure.ExternalApis.Providers.MangaUpdates;
+using MediaTracker.Server.Infrastructure.ExternalApis.Providers.OpenLibrary;
+using MediaTracker.Server.Infrastructure.ExternalApis.Providers.Simkl;
+using MediaTracker.Server.Infrastructure.ExternalApis.Providers.SocialLib;
 using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Infrastructure.Storage;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace MediaTracker.Tests;
@@ -44,7 +52,7 @@ public sealed class MetadataAggregatorCacheTests : IDisposable
 
     private MetadataAggregatorService CreateAggregator() => CreateAggregator(_priorities, _providerA, _providerB);
 
-    private MetadataAggregatorService CreateAggregator(FakePriorityService priorities, params CountingProvider[] providers) => new(
+    private MetadataAggregatorService CreateAggregator(FakePriorityService priorities, params IMetadataProvider[] providers) => new(
         new FakeResolver(providers),
         priorities,
         new MemoryCache(new MemoryCacheOptions()),
@@ -105,7 +113,7 @@ public sealed class MetadataAggregatorCacheTests : IDisposable
             Task.FromResult(new ConnectionTestResult(true, 0, "ok"));
     }
 
-    private sealed class FakeResolver(params CountingProvider[] providers) : IMetadataProviderResolver
+    private sealed class FakeResolver(params IMetadataProvider[] providers) : IMetadataProviderResolver
     {
         public IMetadataProvider? Resolve(string type, string? source = null) =>
             providers.FirstOrDefault(provider => provider.Id == source);
@@ -133,6 +141,144 @@ public sealed class MetadataAggregatorCacheTests : IDisposable
             _current = sources;
             Version++;
         }
+    }
+
+    private sealed class SearchReplies(string failure, string empty, int failedCalls = 1) : HttpMessageHandler, IHttpClientFactory
+    {
+        public int Calls { get; private set; }
+
+        public HttpClient CreateClient(string name) =>
+            new(this, disposeHandler: false) { BaseAddress = new Uri("https://fixture.invalid/") };
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (++Calls > failedCalls) return Task.FromResult(new HttpResponseMessage { Content = new StringContent(empty) });
+            return failure switch
+            {
+                "network" => throw new HttpRequestException("private upstream error"),
+                "timeout" => throw new TaskCanceledException("private upstream timeout"),
+                "html" => Task.FromResult(new HttpResponseMessage { Content = new StringContent("<html>challenge</html>") }),
+                "challenge" => Task.FromResult(new HttpResponseMessage { Content = new StringContent("Доступ ограничен") }),
+                "invalid" => Task.FromResult(new HttpResponseMessage { Content = new StringContent("{}") }),
+                _ => Task.FromResult(new HttpResponseMessage((System.Net.HttpStatusCode)int.Parse(failure))
+                {
+                    Content = new StringContent("private upstream response"),
+                }),
+            };
+        }
+    }
+
+    [Theory]
+    [InlineData("book", "401")]
+    [InlineData("book", "503")]
+    [InlineData("book", "network")]
+    [InlineData("book", "invalid")]
+    [InlineData("manga", "429")]
+    [InlineData("manga", "timeout")]
+    [InlineData("manga", "html")]
+    [InlineData("manga", "invalid")]
+    public async Task RealProviderFailure_PreservesHealthyRowsAndRetriesUntilConfirmedEmpty(string category, string failure)
+    {
+        using var replies = new SearchReplies(failure, category == "book" ? """{"docs":[]}""" : """{"data":[]}""");
+        IMetadataProvider upstream = category == "book"
+            ? new OpenLibraryMetadataProvider(replies)
+            : new MangaDexMetadataProvider(replies);
+        var healthy = new CountingProvider("healthy", category);
+        var aggregator = CreateAggregator(new FakePriorityService(healthy.Id, upstream.Id), healthy, upstream);
+        List<string> failures = [];
+
+        async Task Search()
+        {
+            var rows = await aggregator.SearchAsync(category, "fixture", default,
+                reportFailure: (type, id) => failures.Add($"{type}:{id}"));
+            Assert.Equal(healthy.Id, Assert.Single(rows).ExternalSource);
+        }
+
+        await Search();
+        Assert.Equal($"{category}:{upstream.Id}", Assert.Single(failures));
+        failures.Clear();
+        await Search();
+        await Search();
+        Assert.Empty(failures);
+        Assert.Equal(2, replies.Calls);
+        Assert.Equal(1, healthy.SearchCalls);
+    }
+
+    [Theory]
+    [InlineData("livelib", "challenge", "<html>no matches</html>", 1)]
+    [InlineData("livelib", "503", "<html>no matches</html>", 1)]
+    [InlineData("simkl", "403", "[]", 1)]
+    [InlineData("kinopoisk", "401", "{\"films\":[]}", 1)]
+    [InlineData("mangaupdates", "503", "{\"results\":[]}", 1)]
+    [InlineData("sociallib", "invalid", "[]", 1)]
+    [InlineData("sociallib", "503", "[]", 2)]
+    public async Task ExplicitProviderSearch_ReportsOnlyExhaustedSearches(string id, string failure, string empty, int failedCalls)
+    {
+        using var replies = new SearchReplies(failure, empty, failedCalls);
+        var options = Options.Create(new ExternalApiOptions { KinopoiskApiKey = "fixture", SimklApiKey = "fixture" });
+        IMetadataProvider upstream = id switch
+        {
+            "livelib" => new LiveLibMetadataProvider(replies),
+            "kinopoisk" => new KinopoiskMetadataProvider(replies, options),
+            "simkl" => new SimklMetadataProvider(replies, options),
+            "sociallib" => new SocialLibMetadataProvider(replies, options),
+            "mangaupdates" => new MangaUpdatesMetadataProvider(replies),
+            _ => throw new ArgumentOutOfRangeException(nameof(id)),
+        };
+        var aggregator = CreateAggregator(new FakePriorityService(id), upstream);
+        List<string> failures = [];
+        Task<IReadOnlyList<ExternalMediaDto>> Search() =>
+            aggregator.SearchSourceAsync(upstream.MediaTypes[0], "fixture", id, default, reportFailure: failures.Add);
+
+        Assert.Empty(await Search());
+        Assert.Equal(id, Assert.Single(failures));
+        failures.Clear();
+        Assert.Empty(await Search());
+        Assert.Empty(await Search());
+        Assert.Empty(failures);
+        Assert.Equal(failedCalls + 1, replies.Calls);
+    }
+
+    [Fact]
+    public async Task ExplicitProviderSearch_PreservesRateLimitAndSkipsUnsupportedSources()
+    {
+        using var replies = new SearchReplies("429", """{"docs":[]}""");
+        var provider = new OpenLibraryMetadataProvider(replies);
+        var aggregator = CreateAggregator(new FakePriorityService(provider.Id), provider);
+        List<string> failures = [];
+        Assert.Empty(await aggregator.SearchSourceAsync("book", "fixture", "unknown", default, reportFailure: failures.Add));
+        Assert.Empty(failures);
+        Assert.Equal(0, replies.Calls);
+
+        var error = await Assert.ThrowsAsync<SourceUnavailableException>(() =>
+            aggregator.SearchSourceAsync("book", "fixture", provider.Id, default, reportFailure: failures.Add));
+        Assert.True(ExternalApiRetry.IsRateLimited(error));
+        Assert.DoesNotContain("private", error.Message);
+        Assert.Equal(provider.Id, Assert.Single(failures));
+        Assert.Empty(await aggregator.SearchSourceAsync("book", "fixture", provider.Id, default));
+        Assert.Equal(2, replies.Calls);
+    }
+
+    [Fact]
+    public async Task SearchBasedConnectionProbe_DoesNotDiscloseUpstreamContent()
+    {
+        using var replies = new SearchReplies("network", """{"docs":[]}""");
+        var result = await new OpenLibraryMetadataProvider(replies).TestConnectionAsync(default);
+        Assert.False(result.Success);
+        Assert.DoesNotContain("private", result.Message);
+    }
+
+    [Fact]
+    public async Task DetailFallback_RemainsOptionalWhileSearchHonorsCallerCancellation()
+    {
+        using var replies = new SearchReplies("503", """{"docs":[]}""");
+        var provider = new OpenLibraryMetadataProvider(replies);
+        Assert.Null(await provider.GetDetailsAsync("", "fixture", default));
+        Assert.Equal(1, replies.Calls);
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => provider.SearchAsync("fixture", cancelled.Token));
     }
 
     [Fact]

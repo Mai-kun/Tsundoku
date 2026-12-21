@@ -29,39 +29,13 @@ public sealed class MangaDexMetadataProvider(
         var escapedQuery = Uri.EscapeDataString(query);
         var url = $"manga?title={escapedQuery}&limit=10&includes[]=cover_art&includes[]=author&includes[]=artist&order[relevance]=desc";
 
-        try
-        {
-            var res = await client.GetFromJsonAsync(url, AppJsonSerializerContext.Default.MdMangaListResponse, ct);
-            if (res?.Data is null || res.Data.Count == 0)
-            {
-                return [];
-            }
+        var res = await client.GetFromJsonAsync(url, AppJsonSerializerContext.Default.MdMangaListResponse, ct);
+        var data = res?.Data ?? throw new JsonException("MangaDex search requires a data array.");
+        if (data.Count == 0) return [];
 
-            // Fetch statistics (ratings) in batch
-            var ids = res.Data.ConvertAll(d => d.Id);
-            var stats = await GetBatchStatisticsAsync(client, ids, ct);
-
-            return res.Data.ConvertAll(d => MapItem(d, stats.GetValueOrDefault(d.Id)));
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (JsonException ex)
-        {
-            logger?.LogWarning(ex, "[MangaDex] Failed to parse search response for '{Query}', likely HTML/Cloudflare error: {Message}", query, ex.Message);
-            return [];
-        }
-        catch (HttpRequestException ex)
-        {
-            logger?.LogWarning(ex, "[MangaDex] HTTP request failed for '{Query}': {Message}", query, ex.Message);
-            return [];
-        }
-        catch (Exception ex)
-        {
-            logger?.LogWarning(ex, "[MangaDex] Search failed for '{Query}': {Message}", query, ex.Message);
-            return [];
-        }
+        // Ratings are optional. A failed statistics lookup does not erase the search hits.
+        var stats = await GetBatchStatisticsAsync(client, data.ConvertAll(d => d.Id), ct);
+        return data.ConvertAll(d => MapItem(d, stats.GetValueOrDefault(d.Id)));
     }
 
     public override async Task<ExternalMediaDto?> GetDetailsAsync(string externalId, string title, CancellationToken ct)

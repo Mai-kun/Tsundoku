@@ -53,11 +53,6 @@ public sealed partial class LiveLibMetadataProvider(
             var sw = Stopwatch.StartNew();
 
             var html = await FetchHtmlAsync(client, url, ct);
-            if (html is null)
-            {
-                ExternalApiLog.Returned(logger, Name, 0, sw.ElapsedMilliseconds);
-                return [];
-            }
 
             var items = LiveLibHtmlParser.ParseSearchResults(html)
                 .Select(item => new ExternalMediaDto
@@ -91,7 +86,7 @@ public sealed partial class LiveLibMetadataProvider(
         catch (Exception ex)
         {
             ExternalApiLog.Failed(logger, Name, ex, url);
-            return [];
+            throw;
         }
     }
 
@@ -105,7 +100,7 @@ public sealed partial class LiveLibMetadataProvider(
         {
             // Not a LiveLib id: resolve through the search so an ISBN or title-only lookup still works.
             var target = isExternalIdIsbn ? externalId : title;
-            var search = string.IsNullOrWhiteSpace(target) ? [] : await SearchAsync(target, ct);
+            var search = string.IsNullOrWhiteSpace(target) ? [] : await SearchForDetailsAsync(target, ct);
             return search.Count > 0 ? search[0] with { Type = MediaType.Book } : null;
         }
 
@@ -118,11 +113,6 @@ public sealed partial class LiveLibMetadataProvider(
             var sw = Stopwatch.StartNew();
 
             var html = await FetchHtmlAsync(client, url, ct);
-            if (html is null)
-            {
-                ExternalApiLog.Failed(logger, Name, System.Net.HttpStatusCode.NotFound, url);
-                return null;
-            }
 
             var details = LiveLibHtmlParser.ParseBookPage(html);
             if (string.IsNullOrWhiteSpace(details.Title))
@@ -273,34 +263,19 @@ public sealed partial class LiveLibMetadataProvider(
         return match.Success ? match.Groups[1].Value : null;
     }
 
-    private async Task<string?> FetchHtmlAsync(System.Net.Http.HttpClient client, string url, CancellationToken ct)
+    private static async Task<string> FetchHtmlAsync(System.Net.Http.HttpClient client, string url, CancellationToken ct)
     {
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutCts.CancelAfter(TimeSpan.FromSeconds(12));
-        try
+        using var request = CreateRequest(url, withReferer: true);
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeoutCts.Token);
+        response.EnsureSuccessStatusCode();
+        var html = await response.Content.ReadAsStringAsync(timeoutCts.Token);
+        if (IsCaptchaPage(html) || string.IsNullOrWhiteSpace(html))
         {
-            using var request = CreateRequest(url, withReferer: true);
-            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeoutCts.Token);
-            if (!response.IsSuccessStatusCode)
-            {
-                ExternalApiLog.Failed(logger, Name, response.StatusCode, url);
-                return null;
-            }
-
-            var html = await response.Content.ReadAsStringAsync(timeoutCts.Token);
-            // A rate-limit or anti-bot interstitial renders as an HTML challenge with no results;
-            // parsing it would only ever produce nothing, so it is treated as an empty answer.
-            return IsCaptchaPage(html) ? null : html;
+            throw new HttpRequestException("LiveLib did not return a catalog page.");
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            ExternalApiLog.Failed(logger, Name, ex, url);
-            return null;
-        }
+        return html;
     }
 
     /// <summary>The browser-shaped request LiveLib accepts: browser UA comes from the descriptor's

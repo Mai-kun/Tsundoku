@@ -2095,7 +2095,7 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
       _closeMenu();
       return;
     }
-    PopoverCoordinator.instance.registerOpen(_closeMenu);
+    PopoverCoordinator.instance.registerOpen(context, _closeMenu);
     if (!_isOpen) {
       setState(() => _isOpen = true);
       _portalController.show();

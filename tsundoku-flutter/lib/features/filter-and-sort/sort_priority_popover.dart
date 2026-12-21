@@ -68,7 +68,7 @@ class _SortPriorityPopoverState extends ConsumerState<SortPriorityPopover>
   void _toggle() => _isOpen ? _hide() : _show();
 
   void _show() {
-    PopoverCoordinator.instance.registerOpen(_hide);
+    PopoverCoordinator.instance.registerOpen(context, _hide);
     setState(() => _isOpen = true);
     _portalController.show();
     _animController.forward(from: 0.0);

@@ -22,6 +22,7 @@ using MediaTracker.Server.Features.Media.Import;
 using MediaTracker.Server.Features.Media.MediaContract;
 using MediaTracker.Server.Features.Media.PendingMatches;
 using MediaTracker.Server.Features.Media.UpdateMedia;
+using MediaTracker.Server.Features.Media.Cycles;
 using MediaTracker.Server.Features.Media.UpdateProgress;
 using MediaTracker.Server.Features.Media.UpdateStatus;
 using MediaTracker.Server.Features.Seasons.UpdateSeasonProgress;
@@ -120,6 +121,11 @@ namespace MediaTracker.Server.Common.Json;
 [JsonSerializable(typeof(CreateMediaRequest))]
 [JsonSerializable(typeof(UpdateMediaRequest))]
 [JsonSerializable(typeof(UpdateStatusRequest))]
+[JsonSerializable(typeof(CyclePage))]
+[JsonSerializable(typeof(CycleProgress))]
+[JsonSerializable(typeof(StartCycleRequest))]
+[JsonSerializable(typeof(CorrectCycleRequest))]
+[JsonSerializable(typeof(RemoveCycleRequest))]
 [JsonSerializable(typeof(UpdateProgressRequest))]
 [JsonSerializable(typeof(UpdateSeasonProgressRequest))]
 [JsonSerializable(typeof(RefreshMetadataRequest))]

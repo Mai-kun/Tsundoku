@@ -23,6 +23,7 @@ using MediaTracker.Server.Features.Media.ManageCovers;
 using MediaTracker.Server.Features.Media.MediaContract;
 using MediaTracker.Server.Features.Media.PendingMatches;
 using MediaTracker.Server.Features.Media.UpdateMedia;
+using MediaTracker.Server.Features.Media.Cycles;
 using MediaTracker.Server.Features.Media.UpdateProgress;
 using MediaTracker.Server.Features.Media.UpdateStatus;
 using MediaTracker.Server.Infrastructure.Persistence;
@@ -38,6 +39,42 @@ public static class MediaEndpoints
     {
         var group = app.MapGroup("/api/media");
         var imports = group.MapGroup("/import").RequireRateLimiting("imports");
+
+        group.MapGet("/{id:guid}/cycles", (
+            Guid id, int? offset, int? limit, [FromServices] CycleService service, CancellationToken ct) =>
+            service.ReadAsync(id, offset ?? 0, limit ?? 20, ct).ToOk())
+            .WithTags("Медиатека / Media")
+            .Produces<CyclePage>()
+            .Produces<ApiErrorDetail>(StatusCodes.Status400BadRequest)
+            .Produces<ApiErrorDetail>(StatusCodes.Status404NotFound)
+            .Produces<ApiErrorDetail>(StatusCodes.Status409Conflict);
+
+        group.MapPost("/{id:guid}/cycles", (
+            Guid id, StartCycleRequest request, [FromServices] CycleService service, CancellationToken ct) =>
+            service.StartAsync(id, request, ct).ToOk())
+            .WithTags("Медиатека / Media")
+            .Produces<CyclePage>()
+            .Produces<ApiErrorDetail>(StatusCodes.Status400BadRequest)
+            .Produces<ApiErrorDetail>(StatusCodes.Status404NotFound)
+            .Produces<ApiErrorDetail>(StatusCodes.Status409Conflict);
+
+        group.MapPatch("/{id:guid}/cycles/{cycleId:guid}", (
+            Guid id, Guid cycleId, CorrectCycleRequest request, [FromServices] CycleService service, CancellationToken ct) =>
+            service.CorrectAsync(id, cycleId, request, ct).ToOk())
+            .WithTags("Медиатека / Media")
+            .Produces<CyclePage>()
+            .Produces<ApiErrorDetail>(StatusCodes.Status400BadRequest)
+            .Produces<ApiErrorDetail>(StatusCodes.Status404NotFound)
+            .Produces<ApiErrorDetail>(StatusCodes.Status409Conflict);
+
+        group.MapPost("/{id:guid}/cycles/{cycleId:guid}/remove", (
+            Guid id, Guid cycleId, RemoveCycleRequest request, [FromServices] CycleService service, CancellationToken ct) =>
+            service.RemoveAsync(id, cycleId, request, ct).ToOk())
+            .WithTags("Медиатека / Media")
+            .Produces<CyclePage>()
+            .Produces<ApiErrorDetail>(StatusCodes.Status400BadRequest)
+            .Produces<ApiErrorDetail>(StatusCodes.Status404NotFound)
+            .Produces<ApiErrorDetail>(StatusCodes.Status409Conflict);
 
         // Per-title external source bindings ("Внешние источники" panel).
         app.MapLinkedSourcesEndpoints();

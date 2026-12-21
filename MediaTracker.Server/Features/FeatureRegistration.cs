@@ -27,6 +27,7 @@ using MediaTracker.Server.Features.Media.ManageAttachments;
 using MediaTracker.Server.Features.Media.ManageCovers;
 using MediaTracker.Server.Features.Media.PendingMatches;
 using MediaTracker.Server.Features.Media.UpdateMedia;
+using MediaTracker.Server.Features.Media.Cycles;
 using MediaTracker.Server.Features.Media.UpdateProgress;
 using MediaTracker.Server.Features.Media.UpdateStatus;
 using MediaTracker.Server.Features.Seasons.UpdateSeasonProgress;
@@ -71,6 +72,7 @@ public static partial class FeatureRegistration
             Features.Media.FindDuplicates.FindDuplicatesHandler>();
         services.AddScoped<IUpdateMediaHandler, UpdateMediaHandler>();
         services.AddScoped<IUpdateStatusHandler, UpdateStatusHandler>();
+        services.AddScoped<CycleService>();
         services.AddScoped<IUpdateProgressHandler, UpdateProgressHandler>();
         services.AddScoped<IDeleteMediaHandler, DeleteMediaHandler>();
         services.AddScoped<ICoverManager, CoverManager>();

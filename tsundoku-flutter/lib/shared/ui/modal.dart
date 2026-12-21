@@ -6,7 +6,7 @@ library;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/tsundoku_theme.dart';
+import '../theme/tsundoku_tokens.dart';
 import 'tsundoku_scroll.dart';
 
 enum ModalSize { md, lg, xl, search, jobs }
@@ -147,6 +147,9 @@ class _TsundokuModalState extends State<TsundokuModal>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _syncHost();
+    if (widget.isOpen && TsundokuTheme.of(context).reducedMotion) {
+      _animController.value = 1;
+    }
   }
 
   void _focusOnOpen() {
@@ -162,11 +165,11 @@ class _TsundokuModalState extends State<TsundokuModal>
     super.initState();
     _animController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 180),
+      duration:Workspace.settle,
     );
     _fadeAnim = CurvedAnimation(
       parent: _animController,
-      curve: Curves.easeOutCubic,
+      curve:Workspace.curve,
     );
     _scaleAnim = Tween<double>(begin: 0.95, end: 1.0).animate(_fadeAnim);
     if (widget.isOpen) {
@@ -180,7 +183,11 @@ class _TsundokuModalState extends State<TsundokuModal>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.isOpen != widget.isOpen) _syncHost();
     if (!oldWidget.isOpen && widget.isOpen) {
-      _animController.forward(from: 0.0);
+      if (TsundokuTheme.of(context).reducedMotion) {
+        _animController.value = 1;
+      } else {
+        _animController.forward(from: 0.0);
+      }
       _focusOnOpen();
     } else if (oldWidget.isOpen && !widget.isOpen) {
       _animController.reset();
@@ -198,6 +205,7 @@ class _TsundokuModalState extends State<TsundokuModal>
   @override
   Widget build(BuildContext context) {
     if (!widget.isOpen) return const SizedBox.shrink();
+    final theme = TsundokuTheme.of(context);
     final vp = MediaQuery.sizeOf(context);
     final geometry = ModalGeometry.of(widget.size, vp.width, vp.height);
 
@@ -211,13 +219,12 @@ class _TsundokuModalState extends State<TsundokuModal>
         child: TsundokuScrollBarrier(
           child: Stack(
             children: [
-              // backdrop: bg-[#090b10]/80
               FadeTransition(
                 opacity: _fadeAnim,
                 child: ModalBarrier(
                   dismissible: widget.closable,
                   onDismiss: widget.onClose,
-                  color: const Color(0xCC090B10),
+                  color:Theme.of(context).colorScheme.scrim.withValues(alpha:.56),
                 ),
               ),
               Center(
@@ -226,22 +233,15 @@ class _TsundokuModalState extends State<TsundokuModal>
                   child: ScaleTransition(
                     scale: _scaleAnim,
                     child: Padding(
-                      padding: const EdgeInsets.all(16), // p-4
+                      padding:const EdgeInsets.all(Workspace.inset),
                       child: Material(
-                        color: const Color(
-                          0xFF151A26,
-                        ), // bg-[#151a26] modal-panel
-                        elevation: 24,
-                        shadowColor: Colors.black.withAlpha(
-                          153,
-                        ), // shadow-2xl shadow-black/60
-                        // Set both the border and the radius through
-                        // Material's shape.
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            TsundokuPalette.radiusBox,
-                          ),
-                          side: BorderSide(color: Colors.white.withAlpha(20)),
+                        color:theme.bgOverlay,
+                        animationDuration:Duration.zero,
+                        surfaceTintColor:Colors.transparent,
+                        elevation:3,
+                        shape:RoundedRectangleBorder(
+                          borderRadius:BorderRadius.circular(Workspace.panelRadius),
+                          side:BorderSide(color:theme.borderSubtle),
                         ),
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
@@ -261,7 +261,8 @@ class _TsundokuModalState extends State<TsundokuModal>
                           child: Padding(
                             padding:
                                 widget.contentPadding ??
-                                const EdgeInsets.all(16),
+                                EdgeInsets.all(vp.width < Workspace.desktop
+                                    ? Workspace.inset : theme.padding.clamp(Workspace.inset,Workspace.group)),
                             child: geometry.stretchColumn
                                 ? Column(
                                     mainAxisSize: MainAxisSize.min,

@@ -264,7 +264,11 @@ void main() {
       matching: find.descendant(
         of: find.byType(ToastContainer),
         matching: find.byWidgetPredicate(
-          (widget) => widget is CustomPaint && widget.foregroundPainter != null,
+          // A shaped Material paints its own outline inside the countdown.
+          (widget) =>
+              widget is CustomPaint &&
+              widget.child is Material &&
+              widget.foregroundPainter != null,
         ),
       ),
     );

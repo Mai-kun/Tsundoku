@@ -15,6 +15,7 @@ import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart' as app_i18n;
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
+import 'package:tsundoku_flutter/shared/types/dtos.dart';
 import 'package:tsundoku_flutter/shared/ui/context_menu_controller.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
@@ -342,6 +343,60 @@ Future<void> _pumpSubject(
 }
 
 void main() {
+  testWidgets('large-text narrow import retains a reachable commit action', (tester) async {
+    tester.view.physicalSize = const Size(320, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var commits = 0;
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        theme: buildTsundokuTheme(),
+        home: Scaffold(
+          body: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 720),
+              textScaler: TextScaler.linear(2),
+            ),
+            child: ImportPreviewModal(
+              isOpen: true,
+              preview: const ImportPreviewResponseDto(
+                provider: 'anixart',
+                totalCount: 1,
+                newCount: 1,
+                existingCount: 0,
+                items: [
+                  ParsedMediaItemDto(
+                    title: 'The long way home',
+                    type: 'anime',
+                    status: 2,
+                    previewId: 'item',
+                  ),
+                ],
+              ),
+              onClose: () {},
+              onConfirmCommit: (items, {totalPreviewCount, skippedItems}) async {
+                expect(items.single.previewId, 'item');
+                commits++;
+              },
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final action = find.descendant(
+      of: find.byType(ImportPreviewModal),
+      matching: find.byType(FilledButton),
+    );
+    expect(action, findsOneWidget);
+    await tester.ensureVisible(action);
+    await tester.pumpAndSettle();
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    expect(commits, 1);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a rejected file can be replaced before reviewing valid items', (
     tester,
   ) async {

@@ -44,10 +44,9 @@ public static partial class SqliteSchemaInitializer
 
             CREATE TRIGGER IF NOT EXISTS TR_Events_StampCycle
             AFTER INSERT ON Events
-            WHEN NEW.CycleId IS NULL AND EXISTS (
-                SELECT 1 FROM MediaItems WHERE Id = NEW.MediaId AND CycleId IS NOT NULL)
+            WHEN NEW.CycleId IS NULL AND NEW.MediaId IS NOT NULL
             BEGIN
-                UPDATE Events SET CycleId = (SELECT CycleId FROM MediaItems WHERE Id = NEW.MediaId)
+                UPDATE Events SET CycleId = (SELECT COALESCE(CycleId, Id) FROM MediaItems WHERE Id = NEW.MediaId)
                 WHERE Id = NEW.Id;
             END;
             """;
@@ -62,7 +61,7 @@ public static partial class SqliteSchemaInitializer
                 CREATE TRIGGER IF NOT EXISTS TR_Events_CheckCycle_{action}
                 BEFORE {operation} ON Events
                 WHEN NEW.CycleId IS NOT NULL
-                  AND NOT EXISTS (SELECT 1 FROM MediaItems WHERE Id = NEW.MediaId AND CycleId = NEW.CycleId)
+                  AND NOT EXISTS (SELECT 1 FROM MediaItems WHERE Id = NEW.MediaId AND COALESCE(CycleId, Id) = NEW.CycleId)
                   AND NOT EXISTS (SELECT 1 FROM ConsumptionCycles WHERE MediaId = NEW.MediaId AND Id = NEW.CycleId)
                 BEGIN
                     SELECT RAISE(ABORT, 'Cycle does not belong to this work');
@@ -78,6 +77,7 @@ public static partial class SqliteSchemaInitializer
             "Status", "StartedAt", "FinishedAt", "WatchedOn", "DropReason", "DropNotes", "MediaType",
             "Book_Format", "CurrentPage", "TotalPages", "CurrentChapter", "TotalChapters", "CurrentVolume",
             "Manga_TotalVolumes", "DurationMinutes", "TvShow_EpisodeDurationMinutes", "HoursPlayed",
+            "LastActivityAt", "Manga_Format", "SteamLastPlayedAt", "ImportSource", "ExternalSource", "LinkedSourcesJson",
         ];
         await TrackUpdatesAsync("MediaItems", "Id", fields.Where(media.Contains));
         await TrackChildrenAsync("TvSeasons", "TvShowId",

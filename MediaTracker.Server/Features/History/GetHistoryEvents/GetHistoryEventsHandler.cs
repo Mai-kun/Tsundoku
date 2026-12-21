@@ -12,7 +12,8 @@ public sealed record HistoryEventDto(
     string? OldValue,
     string? NewValue,
     DateTime CreatedAt,
-    string? Title);
+    string? Title,
+    Guid? CycleId = null);
 
 public sealed record GetHistoryEventsQuery(
     Guid? MediaId = null,
@@ -42,7 +43,7 @@ public sealed class GetHistoryEventsHandler(AppDbContext db) : IGetHistoryEvents
 
         using var cmd = conn.CreateCommand();
         var sb = new global::System.Text.StringBuilder("""
-            SELECT e.Id, e.MediaId, e.Type, e.OldValue, e.NewValue, e.CreatedAt, m.Title
+            SELECT e.Id, e.MediaId, e.Type, e.OldValue, e.NewValue, e.CreatedAt, m.Title, e.CycleId
             FROM Events e
             LEFT JOIN MediaItems m ON e.MediaId = m.Id
             WHERE 1=1
@@ -82,6 +83,7 @@ public sealed class GetHistoryEventsHandler(AppDbContext db) : IGetHistoryEvents
         var newOrd = reader.GetOrdinal("NewValue");
         var createdOrd = reader.GetOrdinal("CreatedAt");
         var titleOrd = reader.GetOrdinal("Title");
+        var cycleOrd = reader.GetOrdinal("CycleId");
 
         var events = new List<HistoryEventDto>();
         while (await reader.ReadAsync(ct))
@@ -93,7 +95,8 @@ public sealed class GetHistoryEventsHandler(AppDbContext db) : IGetHistoryEvents
                 reader.IsDBNull(oldOrd) ? null : reader.GetString(oldOrd),
                 reader.IsDBNull(newOrd) ? null : reader.GetString(newOrd),
                 reader.GetDateTime(createdOrd),
-                reader.IsDBNull(titleOrd) ? null : reader.GetString(titleOrd)));
+                reader.IsDBNull(titleOrd) ? null : reader.GetString(titleOrd),
+                reader.IsDBNull(cycleOrd) ? null : reader.GetGuid(cycleOrd)));
         }
 
         return Result<IReadOnlyList<HistoryEventDto>>.Success(events);

@@ -173,12 +173,14 @@ public sealed class ConsumptionCycleSchemaTests : IDisposable
         await ScalarAsync(db, archive + "('p','work',1,2,'{}');");
         await Assert.ThrowsAsync<SqliteException>(() => ScalarAsync(db, archive + "('q','work',1,4,'{}');"));
         await ScalarAsync(db, """
+            INSERT INTO Events (Id,MediaId,Type,CreatedAt) VALUES ('first','work',3,'2020-05-01');
             UPDATE MediaItems SET CycleId='current', CycleToken='t', CycleOrdinal=2;
             INSERT INTO Events (Id,MediaId,Type,CreatedAt) VALUES ('new','work',3,'2021-01-01');
             INSERT INTO MediaItems (Id, Title, MediaType, Status, SyncStatus, CreatedAt, UpdatedAt,
                 AutoRefreshIntervalDays, IsCustomEdited)
             VALUES ('other','Book','Book',0,0,'2020-01-01','2020-01-01',7,0);
             """);
+        Assert.Equal("work", await ScalarAsync(db, "SELECT CycleId FROM Events WHERE Id='first';"));
         Assert.Equal("current", await ScalarAsync(db, "SELECT CycleId FROM Events WHERE Id='new';"));
         await Assert.ThrowsAsync<SqliteException>(() =>
             ScalarAsync(db, "UPDATE Events SET MediaId='other' WHERE Id='new';"));

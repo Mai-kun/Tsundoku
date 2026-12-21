@@ -271,7 +271,13 @@ class _FilterBarState extends ConsumerState<FilterBar> {
                 spacing: th.gap,
                 children: [
                   Flexible(child: search),
-                  sort,
+                  // Reserve search space only when both controls share a row.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: stack ? right : pairWidth / 2,
+                    ),
+                    child: sort,
+                  ),
                 ],
               ),
             ),

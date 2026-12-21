@@ -95,7 +95,7 @@ class AppShellState extends ConsumerState<AppShell> {
                   Workspace.touch + 2 * Workspace.tight + Workspace.hairline,
             ),
             padding: const EdgeInsets.symmetric(
-              horizontal: Workspace.related,
+              horizontal: Workspace.inset,
               vertical: Workspace.tight,
             ),
             decoration: BoxDecoration(

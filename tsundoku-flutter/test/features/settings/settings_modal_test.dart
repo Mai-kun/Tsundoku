@@ -110,7 +110,10 @@ void main() {
 
     // In embedded mode, close button is not present
     expect(find.text('Настройки'), findsNothing);
-    expect(find.byKey(const ValueKey('settings-header-search')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('settings-header-search')),
+      findsOneWidget,
+    );
     expect(find.byIcon(LucideIcons.x), findsNothing);
     expect(find.byType(SettingsView), findsOneWidget);
   });

@@ -1512,7 +1512,9 @@ class _AppRouterState extends ConsumerState<_AppRouter>
         _isTransientView(_activeView) ||
         canGoBack ||
         (_activeView == AppViews.settings &&
-            ref.watch(visualPreviewProvider.select((value) => value != null))) ||
+            ref.watch(
+              visualPreviewProvider.select((value) => value != null),
+            )) ||
         ref.watch(contextMenuStoreProvider.select((s) => s.isOpen)) ||
         ref.watch(lightboxProvider.select((s) => s.isOpen)) ||
         ref.watch(activeListPickerMediaIdProvider) != null;

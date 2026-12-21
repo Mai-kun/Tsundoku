@@ -160,6 +160,9 @@ class _Translations$appearance$ru extends Translations$appearance$en {
 	@override String get decreaseValue => 'Уменьшить значение';
 	@override String get device => 'На этом устройстве';
 	@override String get preview => 'Предпросмотр · есть несохранённые изменения';
+	@override String get discardTitle => 'Отменить изменения оформления?';
+	@override String get discard => 'Отменить изменения';
+	@override String get keepEditing => 'Продолжить редактирование';
 	@override String get resetVisual => 'Сбросить оформление';
 	@override String get apply => 'Применить';
 	@override String get saved => 'Оформление сохранено';
@@ -5499,6 +5502,9 @@ extension on TranslationsRu {
 			'appearance.decreaseValue' => 'Уменьшить значение',
 			'appearance.device' => 'На этом устройстве',
 			'appearance.preview' => 'Предпросмотр · есть несохранённые изменения',
+			'appearance.discardTitle' => 'Отменить изменения оформления?',
+			'appearance.discard' => 'Отменить изменения',
+			'appearance.keepEditing' => 'Продолжить редактирование',
 			'appearance.resetVisual' => 'Сбросить оформление',
 			'appearance.apply' => 'Применить',
 			'appearance.saved' => 'Оформление сохранено',
@@ -5979,11 +5985,11 @@ extension on TranslationsRu {
 			'detail.fillMissingSourcesFailed' => 'Не удалось загрузить список источников.',
 			'detail.fillMissingTitle' => 'Дополнить данные',
 			'detail.formatAnime' => 'Аниме',
+			_ => null,
+		} ?? switch (path) {
 			'detail.formatBook' => 'Книга',
 			'detail.formatGame' => 'Игра',
 			'detail.formatLabel' => 'Формат',
-			_ => null,
-		} ?? switch (path) {
 			'detail.formatManga' => 'Манга',
 			'detail.formatMovie' => 'Фильм',
 			'detail.formatSeries' => 'Сериал',
@@ -6493,11 +6499,11 @@ extension on TranslationsRu {
 			'genres.genres.short' => 'Короткометражка',
 			'genres.genres.shoujo' => 'Сёдзё',
 			'genres.genres.shounen' => 'Сёнэн',
+			_ => null,
+		} ?? switch (path) {
 			'genres.genres.simulation' => 'Симулятор',
 			'genres.genres.slice_of_life' => 'Повседневность',
 			'genres.genres.space' => 'Космос',
-			_ => null,
-		} ?? switch (path) {
 			'genres.genres.space_opera' => 'Космоопера',
 			'genres.genres.sports' => 'Спорт',
 			'genres.genres.steampunk' => 'Стимпанк',
@@ -7007,11 +7013,11 @@ extension on TranslationsRu {
 			'mediaDetailUi.creator.averageScore' => ({required String score}) => 'Средняя оценка: ${score}',
 			'mediaDetailUi.creator.searchOtherWorks' => 'Искать другие работы в базе',
 			'mediaDetailUi.creator.inLibrary' => 'В вашей коллекции:',
+			_ => null,
+		} ?? switch (path) {
 			'mediaDetailUi.creator.completed' => 'Завершено:',
 			'mediaDetailUi.voice' => 'сэйю',
 			'navigation.anime' => 'Аниме',
-			_ => null,
-		} ?? switch (path) {
 			'navigation.appName' => 'Tsundoku',
 			'navigation.book' => 'Книги',
 			'navigation.brand' => 'Медиа-трекер',
@@ -7521,11 +7527,11 @@ extension on TranslationsRu {
 			'settingsModal.sources.optionalKey' => 'Ключ необязателен',
 			'settingsModal.sources.optionalKeyHint' => 'Ключ необязателен (поиск, обложки и достижения работают без него). Нужен только для импорта вашей библиотеки по SteamID',
 			'settingsModal.sources.providersCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} источника', many: '${count} источников', one: '${count} источник', other: '${count} источника', zero: '${count} источников', ), 
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.sources.proxy.description' => 'Выборочное проксирование внешних источников: HTTP/HTTPS/SOCKS5. Локальные адреса никогда не проксируются.',
 			'settingsModal.sources.proxy.enabledLabel' => 'Прокси включен',
 			'settingsModal.sources.proxy.latency' => ({required num value}) => '${value} мс',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.sources.proxy.needsUrlFirst' => 'Сначала задайте и сохраните адрес прокси',
 			'settingsModal.sources.proxy.passwordLabel' => 'Пароль (необязательно)',
 			'settingsModal.sources.proxy.passwordPlaceholder' => 'Введите пароль прокси...',
@@ -8035,11 +8041,11 @@ extension on TranslationsRu {
 			'timeBudget.chaptersSession' => ({required int count}) => 'Успеете: ~${count} гл.',
 			'timeBudget.oneChapter' => ({required int minutes}) => '~1 гл. (~${minutes} мин.)',
 			'timeBudget.gameSession' => ({required int minutes}) => 'Игровая сессия: ${minutes} мин.',
+			_ => null,
+		} ?? switch (path) {
 			'toast.actionFailed' => 'Действие не выполнено',
 			'toast.close' => 'Закрыть',
 			'toast.collapse' => 'Свернуть',
-			_ => null,
-		} ?? switch (path) {
 			'toast.descActionDone' => 'Действие выполнено успешно.',
 			'toast.descAuth' => 'Токен авторизации сохранён, запросы к источнику будут выполняться от вашего аккаунта.',
 			'toast.descAuthOff' => 'Привязка аккаунта отвязана, источник доступен без авторизации.',

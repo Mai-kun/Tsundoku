@@ -219,6 +219,15 @@ class Translations$appearance$en {
 	/// en: 'Preview · unsaved changes'
 	String get preview => 'Preview · unsaved changes';
 
+	/// en: 'Discard appearance changes?'
+	String get discardTitle => 'Discard appearance changes?';
+
+	/// en: 'Discard changes'
+	String get discard => 'Discard changes';
+
+	/// en: 'Keep editing'
+	String get keepEditing => 'Keep editing';
+
 	/// en: 'Reset appearance'
 	String get resetVisual => 'Reset appearance';
 
@@ -10480,6 +10489,9 @@ extension on Translations {
 			'appearance.decreaseValue' => 'Decrease value',
 			'appearance.device' => 'On this device',
 			'appearance.preview' => 'Preview · unsaved changes',
+			'appearance.discardTitle' => 'Discard appearance changes?',
+			'appearance.discard' => 'Discard changes',
+			'appearance.keepEditing' => 'Keep editing',
 			'appearance.resetVisual' => 'Reset appearance',
 			'appearance.apply' => 'Apply',
 			'appearance.saved' => 'Appearance saved',
@@ -10960,11 +10972,11 @@ extension on Translations {
 			'detail.fillMissingSourcesFailed' => 'Could not load the source list.',
 			'detail.fillMissingTitle' => 'Fill missing data',
 			'detail.formatAnime' => 'Anime',
+			_ => null,
+		} ?? switch (path) {
 			'detail.formatBook' => 'Book',
 			'detail.formatGame' => 'Game',
 			'detail.formatLabel' => 'Format',
-			_ => null,
-		} ?? switch (path) {
 			'detail.formatManga' => 'Manga',
 			'detail.formatMovie' => 'Movie',
 			'detail.formatSeries' => 'Series',
@@ -11474,11 +11486,11 @@ extension on Translations {
 			'genres.genres.short' => 'Short',
 			'genres.genres.shoujo' => 'Shoujo',
 			'genres.genres.shounen' => 'Shounen',
+			_ => null,
+		} ?? switch (path) {
 			'genres.genres.simulation' => 'Simulation',
 			'genres.genres.slice_of_life' => 'Slice of Life',
 			'genres.genres.space' => 'Space',
-			_ => null,
-		} ?? switch (path) {
 			'genres.genres.space_opera' => 'Space Opera',
 			'genres.genres.sports' => 'Sports',
 			'genres.genres.steampunk' => 'Steampunk',
@@ -11988,11 +12000,11 @@ extension on Translations {
 			'mediaDetailUi.creator.averageScore' => ({required String score}) => 'Average score: ${score}',
 			'mediaDetailUi.creator.searchOtherWorks' => 'Search other works',
 			'mediaDetailUi.creator.inLibrary' => 'In your library:',
+			_ => null,
+		} ?? switch (path) {
 			'mediaDetailUi.creator.completed' => 'Completed:',
 			'mediaDetailUi.voice' => 'voice',
 			'navigation.anime' => 'Anime',
-			_ => null,
-		} ?? switch (path) {
 			'navigation.appName' => 'Tsundoku',
 			'navigation.book' => 'Books',
 			'navigation.brand' => 'Media tracker',
@@ -12502,11 +12514,11 @@ extension on Translations {
 			'settingsModal.sources.disable' => 'Disable',
 			'settingsModal.sources.disabledBadge' => 'Disabled',
 			'settingsModal.sources.enable' => 'Enable',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.sources.enabledBadge' => 'Enabled',
 			'settingsModal.sources.filterAll' => 'All types',
 			'settingsModal.sources.filterLabel' => 'Filter by type',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.sources.filterLabelColon' => 'Filter by type:',
 			'settingsModal.sources.inputPlaceholder' => 'Enter API key...',
 			'settingsModal.sources.keyConfigured' => 'API key configured (encrypted in SQLite)',
@@ -13016,11 +13028,11 @@ extension on Translations {
 			'stats.noGenresInCategory' => 'No genre data for this category',
 			'statsFlow.unmeasurableDrops' => ({required num count}) => 'Titles without a progress estimate — ${count}',
 			'status.all' => 'All',
+			_ => null,
+		} ?? switch (path) {
 			'status.completed' => 'Completed',
 			'status.dropped' => 'Dropped',
 			'status.inProgress' => 'In progress',
-			_ => null,
-		} ?? switch (path) {
 			'status.label' => 'Status',
 			'status.paused' => 'On hold',
 			'status.planned' => 'Planned',

@@ -1,5 +1,12 @@
 # Settings ownership
 
+## Visual preferences
+
+The [workspace theme](UI_DESIGN_SYSTEM.md) is device-local. The version 1 tsundoku_visual_preferences record stores brightness, family, Catppuccin flavor, accent source, last custom RGB, surface, density, motion and detail artwork opt-in. The old server theme and accent placeholders retain their original ownership. They do not prove a deliberate purple choice. Absent values resolve to compact, neutral dark Graphite with system motion and artwork off.
+
+Preview is volatile. Apply enters the serialized device queue and publishes only acknowledged writes. Failed writes leave the confirmed record authoritative even if SharedPreferences reload fails. Unknown fields are retained on ordinary edits. Malformed siblings fall back individually. Replacing an unreadable or future record requires explicit confirmation. No startup repair, server patch, generated mirror, profile field or backup restore writes visual intent. Reset targets only this record. Deep Black resolves to neutral in light mode. Unsupported system accent falls back without rewriting the source. Never store generated roles, OS colors or cover identities here.
+
+
 A server profile selects a server. Two profiles pointing to the same data directory share its settings. Each activation creates a new client session, including when a user returns to the same URL. Device defaults survive that switch.
 
 | Setting and scope | Authority and location | Reader | Writer and validation | Ordering, reload and recovery |

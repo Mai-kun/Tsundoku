@@ -2,6 +2,10 @@
 
 The lead orchestrator owns the integrated result. Before starting work, committing or integrating, follow the [atomic commit workflow](SKILL.md#atomic-commits) and [workspace lifecycle](SKILL.md#workspace-lifecycle).
 
+## User interface changes
+
+Before implementing user-facing UI, read [the canonical design system](docs/UI_DESIGN_SYSTEM.md). Inspect existing components, reuse equivalent controls and semantic tokens, and fix shared behavior at its source. Avoid arbitrary gaps, screen-local button styling, fixed branding, decorative containers and duplicate interactions. A new component or variant needs a distinct purpose. Check accessibility, density, responsive behavior and consistency against adjacent screens before integration.
+
 ## Plan the batch
 
 Inspect Git state and current code first. Preserve existing changes. Discard obsolete findings. Before implementation, record a dependency graph with each task's prerequisites, shared interfaces, exclusive file owner, acceptance criteria and verification needs. Assign one owner to conflicting edits or sequence them.

@@ -40,6 +40,7 @@ class TranslationsRu extends Translations with BaseTranslations<AppLocale, Trans
 
 	// Translations
 	@override late final _Translations$activity$ru activity = _Translations$activity$ru._(_root);
+	@override late final _Translations$arrowsFlow$ru arrowsFlow = _Translations$arrowsFlow$ru._(_root);
 	@override late final _Translations$backgroundJobs$ru backgroundJobs = _Translations$backgroundJobs$ru._(_root);
 	@override late final _Translations$calendarFlow$ru calendarFlow = _Translations$calendarFlow$ru._(_root);
 	@override late final _Translations$card$ru card = _Translations$card$ru._(_root);
@@ -71,6 +72,7 @@ class TranslationsRu extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$header$ru header = _Translations$header$ru._(_root);
 	@override late final _Translations$holdToDelete$ru holdToDelete = _Translations$holdToDelete$ru._(_root);
 	@override late final _Translations$home$ru home = _Translations$home$ru._(_root);
+	@override late final _Translations$iconFlow$ru iconFlow = _Translations$iconFlow$ru._(_root);
 	@override late final _Translations$importModal$ru importModal = _Translations$importModal$ru._(_root);
 	@override late final _Translations$importsFlow$ru importsFlow = _Translations$importsFlow$ru._(_root);
 	@override late final _Translations$jobsFlow$ru jobsFlow = _Translations$jobsFlow$ru._(_root);
@@ -79,6 +81,7 @@ class TranslationsRu extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$navigation$ru navigation = _Translations$navigation$ru._(_root);
 	@override late final _Translations$profileFlow$ru profileFlow = _Translations$profileFlow$ru._(_root);
 	@override late final _Translations$progress$ru progress = _Translations$progress$ru._(_root);
+	@override late final _Translations$recoFlow$ru recoFlow = _Translations$recoFlow$ru._(_root);
 	@override late final _Translations$searchAliases$ru searchAliases = _Translations$searchAliases$ru._(_root);
 	@override late final _Translations$searchFlow$ru searchFlow = _Translations$searchFlow$ru._(_root);
 	@override late final _Translations$searchModal$ru searchModal = _Translations$searchModal$ru._(_root);
@@ -137,6 +140,17 @@ class _Translations$activity$ru extends Translations$activity$en {
 	@override String get syncing => 'Синхронизация';
 	@override String get timedOut => 'Таймаут выполнения';
 	@override String get timeoutError => 'Превышено время ожидания задачи';
+}
+
+// Path: arrowsFlow
+class _Translations$arrowsFlow$ru extends Translations$arrowsFlow$en {
+	_Translations$arrowsFlow$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get back => 'Назад — Alt+←';
+	@override String get forward => 'Вперёд — Alt+→';
 }
 
 // Path: backgroundJobs
@@ -1682,6 +1696,17 @@ class _Translations$home$ru extends Translations$home$en {
 	@override String get searchPlaceholder => 'Поиск на главной...';
 }
 
+// Path: iconFlow
+class _Translations$iconFlow$ru extends Translations$iconFlow$en {
+	_Translations$iconFlow$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get desktopIconTitle => 'Иконка окна на компьютере';
+	@override String get desktopIconDescription => 'Выберите иконку окна Tsundoku для Windows и Linux. Значок приложения на Android останется прежним.';
+}
+
 // Path: importModal
 class _Translations$importModal$ru extends Translations$importModal$en {
 	_Translations$importModal$ru._(TranslationsRu root) : this._root = root, super.internal(root);
@@ -2140,6 +2165,23 @@ class _Translations$progress$ru extends Translations$progress$en {
 	@override String get unitsHours => 'Часы';
 	@override String get unitsPages => 'Страницы';
 	@override String get watchedVerb => 'Просмотрено';
+}
+
+// Path: recoFlow
+class _Translations$recoFlow$ru extends Translations$recoFlow$en {
+	_Translations$recoFlow$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get notLoaded => 'Рекомендации ещё не запрашивались.';
+	@override String load({required Object source}) => 'Загрузить из ${source}';
+	@override String refresh({required Object source}) => 'Обновить из ${source}';
+	@override String get failed => 'Не удалось загрузить рекомендации. Попробуйте ещё раз.';
+	@override String get offline => 'Для загрузки рекомендаций выйдите из автономного режима.';
+	@override String get unavailable => 'Среди включённых источников нет рекомендаций для этого произведения.';
+	@override String get sourcesFailed => 'Не удалось проверить доступные источники.';
+	@override String get cannotOpen => 'Не удалось открыть рекомендацию.';
 }
 
 // Path: searchAliases
@@ -5255,6 +5297,8 @@ extension on TranslationsRu {
 			'activity.syncing' => 'Синхронизация',
 			'activity.timedOut' => 'Таймаут выполнения',
 			'activity.timeoutError' => 'Превышено время ожидания задачи',
+			'arrowsFlow.back' => 'Назад — Alt+←',
+			'arrowsFlow.forward' => 'Вперёд — Alt+→',
 			'backgroundJobs.banner' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: 'Найдено ${count} тайтла, где алгоритм сомневается в точном совпадении', many: 'Найдено ${count} тайтлов, где алгоритм сомневается в точном совпадении', one: 'Найден ${count} тайтл, где алгоритм сомневается в точном совпадении', other: 'Найдено ${count} тайтла, где алгоритм сомневается в точном совпадении', zero: 'Найдено тайтлов, где алгоритм сомневается в точном совпадении: ${count}', ), 
 			'backgroundJobs.candidateCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, one: '${count} вар.', other: '${count} вар.', ), 
 			'backgroundJobs.choose' => 'Выбрать',
@@ -5742,10 +5786,10 @@ extension on TranslationsRu {
 			'detail.playLocationPlaceholder' => 'Выбрать или ввести',
 			'detail.playLocationPiratedCopy' => 'Пиратская копия',
 			'detail.previewModal.addToLibrary' => 'Добавить в библиотеку',
-			'detail.previewModal.addingToLibrary' => 'Добавление…',
-			'detail.previewModal.author' => 'Автор',
 			_ => null,
 		} ?? switch (path) {
+			'detail.previewModal.addingToLibrary' => 'Добавление…',
+			'detail.previewModal.author' => 'Автор',
 			'detail.previewModal.chaptersCount' => ({required num count}) => 'Глав: ${count}',
 			'detail.previewModal.close' => 'Закрыть',
 			'detail.previewModal.count' => 'Количество',
@@ -6217,6 +6261,8 @@ extension on TranslationsRu {
 			'home.randomPickToast' => ({required String title}) => 'Выбор пал на: ${title} 🎲',
 			'home.resetFilters' => 'Сбросить фильтры',
 			'home.searchPlaceholder' => 'Поиск на главной...',
+			'iconFlow.desktopIconTitle' => 'Иконка окна на компьютере',
+			'iconFlow.desktopIconDescription' => 'Выберите иконку окна Tsundoku для Windows и Linux. Значок приложения на Android останется прежним.',
 			'importModal.addToList' => 'Добавить импортированные тайтлы в список',
 			'importModal.anilistFileTab' => 'Загрузить JSON-файл',
 			'importModal.anilistProfileTab' => 'По никнейму профиля',
@@ -6254,12 +6300,12 @@ extension on TranslationsRu {
 			'importModal.customFoldersCreateListFor' => ({required String folder}) => 'Создать список «${folder}» в Tsundoku и добавить туда эти тайтлы',
 			'importModal.customFoldersCreateLists' => 'Создать такие же списки в Tsundoku и добавить туда эти тайтлы',
 			'importModal.customFoldersExplanation' => 'В импорте найдены тайтлы из пользовательских папок SocialLib. Выберите статус и настройки создания списков для каждой папки:',
+			_ => null,
+		} ?? switch (path) {
 			'importModal.customFoldersStatusLabel' => 'Статус в медиатеке',
 			'importModal.customFoldersTitle' => 'Настройка пользовательских списков',
 			'importModal.customTitle' => 'Свой файл',
 			'importModal.defaultList' => ({required String provider}) => 'Импорт ${provider}',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.description' => 'Перенесите прогресс, оценки и списки из популярных сервисов или своих файлов.',
 			'importModal.downloadBookmarksDump' => '💾 Скачать копию закладок (.json)',
 			'importModal.dropFile' => 'Перетащите файл сюда или нажмите для выбора',
@@ -6691,6 +6737,14 @@ extension on TranslationsRu {
 			'progress.unitsHours' => 'Часы',
 			'progress.unitsPages' => 'Страницы',
 			'progress.watchedVerb' => 'Просмотрено',
+			'recoFlow.notLoaded' => 'Рекомендации ещё не запрашивались.',
+			'recoFlow.load' => ({required Object source}) => 'Загрузить из ${source}',
+			'recoFlow.refresh' => ({required Object source}) => 'Обновить из ${source}',
+			'recoFlow.failed' => 'Не удалось загрузить рекомендации. Попробуйте ещё раз.',
+			'recoFlow.offline' => 'Для загрузки рекомендаций выйдите из автономного режима.',
+			'recoFlow.unavailable' => 'Среди включённых источников нет рекомендаций для этого произведения.',
+			'recoFlow.sourcesFailed' => 'Не удалось проверить доступные источники.',
+			'recoFlow.cannotOpen' => 'Не удалось открыть рекомендацию.',
 			'searchAliases.title' => 'Быстрые алиасы поиска',
 			'searchAliases.description' => ({required String backslash}) => 'Добавьте команду с / или ${backslash} в любом месте запроса. Алиасы категории и источника можно соединить дефисом. Удвойте косую черту в начале слова, чтобы искать её как текст.',
 			'searchAliases.examples' => ({required String backslash}) => '${backslash}gm-steam Hollow    /an Frieren    ${backslash}steam Hollow    Hollow /game',
@@ -6760,6 +6814,8 @@ extension on TranslationsRu {
 			'searchModal.emptyQueryTitle' => 'Введите название для поиска…',
 			'searchModal.emptyTitle' => 'Ничего не найдено',
 			'searchModal.errorHint' => 'Проверьте соединение и попробуйте другой запрос.',
+			_ => null,
+		} ?? switch (path) {
 			'searchModal.eyebrow' => 'Внешние базы',
 			'searchModal.foundViaDirectLink' => '✓ Найдено по прямой ссылке',
 			'searchModal.goToTitle' => 'Перейти к тайтлу',
@@ -6772,8 +6828,6 @@ extension on TranslationsRu {
 			'searchModal.refreshResultsTooltip' => 'Принудительно обновить (без кэша)',
 			'searchModal.resetCreatorFilter' => 'Вернуться к обычному поиску',
 			'searchModal.searching' => 'Идёт поиск…',
-			_ => null,
-		} ?? switch (path) {
 			'searchModal.showMoreCount' => ({required num count}) => 'Показать больше (${count})',
 			'searchModal.sourceLabel' => 'Источник',
 			'searchModal.title' => 'Поиск тайтлов',
@@ -7274,6 +7328,8 @@ extension on TranslationsRu {
 			'settingsModal.sections.backupSearchTerms' => 'резервная копия восстановление сброс библиотеки настройки JSON CSV',
 			'settingsModal.sections.apiTokensSearchTerms' => 'серверы подключение токен авторизация',
 			'settingsModal.sections.desktopSearchTerms' => 'окно трей выход подтверждения',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.sections.updateSearchTerms' => 'версия установка обновления',
 			'settingsModal.sections.readingSearchTerms' => 'скорость книги манга чтение',
 			'shellFlow.storageCheckFailed' => 'Не удалось проверить, где сервер хранит библиотеку.',
@@ -7286,8 +7342,6 @@ extension on TranslationsRu {
 			'sort.newest' => 'Сначала новые',
 			'sort.oldest' => 'Сначала старые',
 			'sort.rating' => 'По рейтингу',
-			_ => null,
-		} ?? switch (path) {
 			'sort.title' => 'По алфавиту',
 			'sort.updated' => 'По активности',
 			'sort.priorityTitle' => 'Приоритет сортировки',
@@ -7788,6 +7842,8 @@ extension on TranslationsRu {
 			'views.seasonsOf' => ({required String title}) => 'Сезоны: ${title}',
 			'views.smartBadge' => 'Умный',
 			'views.smartCategories' => 'Типы медиа',
+			_ => null,
+		} ?? switch (path) {
 			'views.smartCategoryAnime' => 'Аниме',
 			'views.smartCategoryBook' => 'Книги',
 			'views.smartCategoryGame' => 'Игры',
@@ -7800,8 +7856,6 @@ extension on TranslationsRu {
 			'views.smartLimit' => 'Лимит',
 			'views.smartLimitPlaceholder' => 'напр. 50',
 			'views.smartMaxChapters' => 'Макс. глав',
-			_ => null,
-		} ?? switch (path) {
 			'views.smartMaxChaptersPlaceholder' => 'Макс. глав',
 			'views.smartMaxDuration' => 'Макс. минут (фильм/серия)',
 			'views.smartMaxDurationPlaceholder' => 'Макс. минут',

@@ -42,6 +42,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 
 	// Translations
 	late final Translations$activity$en activity = Translations$activity$en.internal(_root);
+	late final Translations$arrowsFlow$en arrowsFlow = Translations$arrowsFlow$en.internal(_root);
 	late final Translations$backgroundJobs$en backgroundJobs = Translations$backgroundJobs$en.internal(_root);
 	late final Translations$calendarFlow$en calendarFlow = Translations$calendarFlow$en.internal(_root);
 	late final Translations$card$en card = Translations$card$en.internal(_root);
@@ -73,6 +74,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$header$en header = Translations$header$en.internal(_root);
 	late final Translations$holdToDelete$en holdToDelete = Translations$holdToDelete$en.internal(_root);
 	late final Translations$home$en home = Translations$home$en.internal(_root);
+	late final Translations$iconFlow$en iconFlow = Translations$iconFlow$en.internal(_root);
 	late final Translations$importModal$en importModal = Translations$importModal$en.internal(_root);
 	late final Translations$importsFlow$en importsFlow = Translations$importsFlow$en.internal(_root);
 	late final Translations$jobsFlow$en jobsFlow = Translations$jobsFlow$en.internal(_root);
@@ -81,6 +83,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$navigation$en navigation = Translations$navigation$en.internal(_root);
 	late final Translations$profileFlow$en profileFlow = Translations$profileFlow$en.internal(_root);
 	late final Translations$progress$en progress = Translations$progress$en.internal(_root);
+	late final Translations$recoFlow$en recoFlow = Translations$recoFlow$en.internal(_root);
 	late final Translations$searchAliases$en searchAliases = Translations$searchAliases$en.internal(_root);
 	late final Translations$searchFlow$en searchFlow = Translations$searchFlow$en.internal(_root);
 	late final Translations$searchModal$en searchModal = Translations$searchModal$en.internal(_root);
@@ -183,6 +186,21 @@ class Translations$activity$en {
 
 	/// en: 'The task exceeded its time limit'
 	String get timeoutError => 'The task exceeded its time limit';
+}
+
+// Path: arrowsFlow
+class Translations$arrowsFlow$en {
+	Translations$arrowsFlow$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Back — Alt+←'
+	String get back => 'Back — Alt+←';
+
+	/// en: 'Forward — Alt+→'
+	String get forward => 'Forward — Alt+→';
 }
 
 // Path: backgroundJobs
@@ -2953,6 +2971,21 @@ class Translations$home$en {
 	String get searchPlaceholder => 'Search home...';
 }
 
+// Path: iconFlow
+class Translations$iconFlow$en {
+	Translations$iconFlow$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Desktop window icon'
+	String get desktopIconTitle => 'Desktop window icon';
+
+	/// en: 'Choose the Tsundoku window icon for Windows and Linux. The Android app icon stays the same.'
+	String get desktopIconDescription => 'Choose the Tsundoku window icon for Windows and Linux. The Android app icon stays the same.';
+}
+
 // Path: importModal
 class Translations$importModal$en {
 	Translations$importModal$en.internal(this._root);
@@ -3953,6 +3986,39 @@ class Translations$progress$en {
 
 	/// en: 'Watched'
 	String get watchedVerb => 'Watched';
+}
+
+// Path: recoFlow
+class Translations$recoFlow$en {
+	Translations$recoFlow$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Recommendations have not been requested yet.'
+	String get notLoaded => 'Recommendations have not been requested yet.';
+
+	/// en: 'Load from {source}'
+	String load({required Object source}) => 'Load from ${source}';
+
+	/// en: 'Refresh from {source}'
+	String refresh({required Object source}) => 'Refresh from ${source}';
+
+	/// en: 'Could not load recommendations. Try again.'
+	String get failed => 'Could not load recommendations. Try again.';
+
+	/// en: 'Go online to load recommendations.'
+	String get offline => 'Go online to load recommendations.';
+
+	/// en: 'No enabled source can recommend titles for this work.'
+	String get unavailable => 'No enabled source can recommend titles for this work.';
+
+	/// en: 'Could not check the available sources.'
+	String get sourcesFailed => 'Could not check the available sources.';
+
+	/// en: 'This recommendation could not be opened.'
+	String get cannotOpen => 'This recommendation could not be opened.';
 }
 
 // Path: searchAliases
@@ -9916,6 +9982,8 @@ extension on Translations {
 			'activity.syncing' => 'Syncing',
 			'activity.timedOut' => 'Task timed out',
 			'activity.timeoutError' => 'The task exceeded its time limit',
+			'arrowsFlow.back' => 'Back — Alt+←',
+			'arrowsFlow.forward' => 'Forward — Alt+→',
 			'backgroundJobs.banner' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} title found where the match algorithm is not fully confident', other: 'Titles found where the match algorithm is not fully confident: ${count}', zero: 'No titles require match verification', ), 
 			'backgroundJobs.candidateCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} option', other: '${count} options', ), 
 			'backgroundJobs.choose' => 'Choose',
@@ -10403,10 +10471,10 @@ extension on Translations {
 			'detail.playLocationPlaceholder' => 'Choose or type',
 			'detail.playLocationPiratedCopy' => 'Pirated copy',
 			'detail.previewModal.addToLibrary' => 'Add to library',
-			'detail.previewModal.addingToLibrary' => 'Adding…',
-			'detail.previewModal.author' => 'Author',
 			_ => null,
 		} ?? switch (path) {
+			'detail.previewModal.addingToLibrary' => 'Adding…',
+			'detail.previewModal.author' => 'Author',
 			'detail.previewModal.chaptersCount' => ({required num count}) => 'Chapters: ${count}',
 			'detail.previewModal.close' => 'Close',
 			'detail.previewModal.count' => 'Count',
@@ -10878,6 +10946,8 @@ extension on Translations {
 			'home.randomPickToast' => ({required String title}) => 'Selected: ${title} 🎲',
 			'home.resetFilters' => 'Reset filters',
 			'home.searchPlaceholder' => 'Search home...',
+			'iconFlow.desktopIconTitle' => 'Desktop window icon',
+			'iconFlow.desktopIconDescription' => 'Choose the Tsundoku window icon for Windows and Linux. The Android app icon stays the same.',
 			'importModal.addToList' => 'Add imported titles to a list',
 			'importModal.anilistFileTab' => 'Upload JSON file',
 			'importModal.anilistProfileTab' => 'By profile username',
@@ -10915,12 +10985,12 @@ extension on Translations {
 			'importModal.customFoldersCreateListFor' => ({required String folder}) => 'Create «${folder}» list in Tsundoku and add these titles there',
 			'importModal.customFoldersCreateLists' => 'Create matching lists in Tsundoku and add these titles there',
 			'importModal.customFoldersExplanation' => 'Found titles from custom SocialLib folders. Choose status and list options for each folder:',
+			_ => null,
+		} ?? switch (path) {
 			'importModal.customFoldersStatusLabel' => 'Library status',
 			'importModal.customFoldersTitle' => 'Custom Lists Setup',
 			'importModal.customTitle' => 'Custom file',
 			'importModal.defaultList' => ({required String provider}) => '${provider} import',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.description' => 'Transfer progress, ratings and lists from popular services or custom files.',
 			'importModal.downloadBookmarksDump' => '💾 Download bookmarks copy (.json)',
 			'importModal.dropFile' => 'Drop a file here or click to browse',
@@ -11352,6 +11422,14 @@ extension on Translations {
 			'progress.unitsHours' => 'Hours',
 			'progress.unitsPages' => 'Pages',
 			'progress.watchedVerb' => 'Watched',
+			'recoFlow.notLoaded' => 'Recommendations have not been requested yet.',
+			'recoFlow.load' => ({required Object source}) => 'Load from ${source}',
+			'recoFlow.refresh' => ({required Object source}) => 'Refresh from ${source}',
+			'recoFlow.failed' => 'Could not load recommendations. Try again.',
+			'recoFlow.offline' => 'Go online to load recommendations.',
+			'recoFlow.unavailable' => 'No enabled source can recommend titles for this work.',
+			'recoFlow.sourcesFailed' => 'Could not check the available sources.',
+			'recoFlow.cannotOpen' => 'This recommendation could not be opened.',
 			'searchAliases.title' => 'Quick search aliases',
 			'searchAliases.description' => ({required String backslash}) => 'Put a command starting with / or ${backslash} anywhere in your query. Join category and source aliases with a hyphen. Double the slash at the start of a word to search for it literally.',
 			'searchAliases.examples' => ({required String backslash}) => '${backslash}gm-steam Hollow    /an Frieren    ${backslash}steam Hollow    Hollow /game',
@@ -11421,6 +11499,8 @@ extension on Translations {
 			'searchModal.searchExternalFor' => ({required String query}) => 'Search external sources for “${query}”',
 			'searchModal.settingsAndSections' => 'Settings and sections',
 			'searchModal.settingsScope' => 'Settings only',
+			_ => null,
+		} ?? switch (path) {
 			'searchModal.externalResults' => 'External sources',
 			'searchModal.inspectorOpen' => 'Enter — Open',
 			'searchModal.inspectorDetails' => 'Enter — View details',
@@ -11433,8 +11513,6 @@ extension on Translations {
 			'searchModal.quickSearchReading' => 'Reading',
 			'searchModal.quickSearchWatching' => 'Watching',
 			'searchModal.quickSearchPlaying' => 'Playing',
-			_ => null,
-		} ?? switch (path) {
 			'searchModal.quickSearchParts' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} part', other: '${count} parts', ), 
 			'searchModal.offlineDatabaseName' => ({required String name}) => '💾 ${name} (Offline)',
 			'searchModal.countUnits.anime' => 'ep.',
@@ -11935,6 +12013,8 @@ extension on Translations {
 			'settingsModal.update.unavailableReasons.noAssetLinuxAppImage' => 'No Linux AppImage found in the GitHub release — download manually',
 			'settingsModal.update.unavailableReasons.noAssetWindows' => 'No Windows archive found in the GitHub release — download manually',
 			'settingsModal.update.unavailableReasons.readOnly' => 'Application directory is not writable — download the update manually',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.update.unavailableReasons.signatureUnavailable' => 'Automatic installation requires a trusted release key and a signed archive',
 			'settingsModal.update.unavailableReasons.unsupportedOs' => 'Auto-update is not supported on this OS — download manually',
 			'settingsModal.update.upToDate' => 'You are running the latest version.',
@@ -11947,8 +12027,6 @@ extension on Translations {
 			'settingsModal.sections.sources.title' => 'Sources and search',
 			'settingsModal.sections.sources.description' => 'Where the app gets its data and the order it searches in.',
 			'settingsModal.sections.data.title' => 'Library and data',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.sections.data.description' => 'Where your library lives and how to move, back up, or clear it.',
 			'settingsModal.sections.access.title' => 'Servers and access',
 			'settingsModal.sections.access.description' => 'Which server the app connects to and who can access it remotely.',
@@ -12449,6 +12527,8 @@ extension on Translations {
 			'views.listMetaUpdated' => ({required String titles, required String date}) => '${titles} · Updated ${date}',
 			'views.listModal.cancel' => 'Cancel',
 			'views.listModal.save' => 'Save',
+			_ => null,
+		} ?? switch (path) {
 			'views.listModal.saving' => 'Saving…',
 			'views.listModalHint' => 'Choose a name and style for your collection.',
 			'views.listName' => 'Name',
@@ -12461,8 +12541,6 @@ extension on Translations {
 			'views.listTitles' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} title', other: '${count} titles', zero: '0 titles', ), 
 			'views.listTypeManual' => 'Manual list',
 			'views.listTypeSmart' => 'Smart list',
-			_ => null,
-		} ?? switch (path) {
 			'views.listUpdated' => 'Updated',
 			'views.listsCreate' => '+ Create list',
 			'views.listsCreateHint' => 'Custom lists are not implemented yet — this section is being prepared.',

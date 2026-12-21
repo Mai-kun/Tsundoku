@@ -33,25 +33,20 @@ class GenreRadarChart extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(
-                LucideIcons.sparkles,
-                size: 16,
-                color: theme.roles.link,
-              ),
+              Icon(LucideIcons.sparkles, size: 16, color: theme.roles.link),
               const SizedBox(width: 8),
-              Text(
-                t.stats.taste.radarTitle,
-                style: Theme.of(context).textTheme.titleMedium,
+              Flexible(
+                child: Text(
+                  t.stats.taste.radarTitle,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
             ],
           ),
           const SizedBox(height: 12),
           Text(
             t.stats.taste.radarHint,
-            style: TextStyle(
-              fontSize: 12,
-              color: theme.roles.muted,
-            ),
+            style: TextStyle(fontSize: 12, color: theme.roles.muted),
           ),
           const SizedBox(height: 8),
 
@@ -62,16 +57,13 @@ class GenreRadarChart extends ConsumerWidget {
               child: Text(
                 t.stats.taste.emptyData,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: theme.textSecondary,
-                ),
+                style: TextStyle(fontSize: 12, color: theme.textSecondary),
               ),
             )
           else
             Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 448), // max-w-md
+                constraints: const BoxConstraints(maxWidth: 400), // max-w-md
                 child: AspectRatio(
                   aspectRatio: 430 / 340, // viewBox="-45 0 430 340"
                   child: CustomPaint(
@@ -81,21 +73,29 @@ class GenreRadarChart extends ConsumerWidget {
                           : filteredAxes,
                       t: t,
                       locale: locale,
-                      accentColor: theme.roles.c0, gridColor:theme.roles.input,axisInk:theme.textPrimary,
+                      accentColor: theme.roles.c0,
+                      gridColor: theme.roles.input,
+                      axisInk: theme.textPrimary,
                     ),
                   ),
                 ),
               ),
             ),
-          for(final axis in filteredAxes.take(6))
-            MergeSemantics(child:Padding(
-              padding:const EdgeInsets.symmetric(vertical:Workspace.tight),
-              child:Wrap(spacing:Workspace.related,children:[
-                Text(genreLabel(axis.genre,t,locale)),
-                Text('${formatStatsScore(axis.volumeScore)} / 100'),
-                if(axis.averageScore>0) Text('★ ${formatStatsScore(axis.averageScore)}'),
-              ]),
-            )),
+          for (final axis in filteredAxes.take(6))
+            MergeSemantics(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: Workspace.tight),
+                child: Wrap(
+                  spacing: Workspace.related,
+                  children: [
+                    Text(genreLabel(axis.genre, t, locale)),
+                    Text('${formatStatsScore(axis.volumeScore)} / 100'),
+                    if (axis.averageScore > 0)
+                      Text('★ ${formatStatsScore(axis.averageScore)}'),
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -119,7 +119,9 @@ class _RadarChartPainter extends CustomPainter {
     required this.axes,
     required this.t,
     required this.locale,
-    required this.accentColor,required this.gridColor,required this.axisInk,
+    required this.accentColor,
+    required this.gridColor,
+    required this.axisInk,
   });
 
   static Offset _axisPoint(int index, double radius) {
@@ -211,7 +213,7 @@ class _RadarChartPainter extends CustomPainter {
         final scorePainter = TextPainter(
           text: TextSpan(
             text: '★ ${formatStatsScore(axis.averageScore)}',
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Inter',
               fontSize: 11,
               fontWeight: FontWeight.w600,
@@ -237,7 +239,7 @@ class _RadarChartPainter extends CustomPainter {
       final labelPainter = TextPainter(
         text: TextSpan(
           text: localizedGenre,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Inter',
             fontSize: 12,
             fontWeight: FontWeight.w400,
@@ -276,6 +278,8 @@ class _RadarChartPainter extends CustomPainter {
       }
     }
     return oldDelegate.locale != locale ||
-        oldDelegate.accentColor != accentColor || oldDelegate.gridColor != gridColor || oldDelegate.axisInk != axisInk;
+        oldDelegate.accentColor != accentColor ||
+        oldDelegate.gridColor != gridColor ||
+        oldDelegate.axisInk != axisInk;
   }
 }

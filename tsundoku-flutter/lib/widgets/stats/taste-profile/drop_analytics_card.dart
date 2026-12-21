@@ -59,11 +59,7 @@ class DropAnalyticsCard extends ConsumerWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    LucideIcons.ban,
-                    size: 16,
-                    color: theme.roles.error,
-                  ),
+                  Icon(LucideIcons.ban, size: 16, color: theme.roles.error),
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(
@@ -80,9 +76,7 @@ class DropAnalyticsCard extends ConsumerWidget {
                 ),
                 decoration: BoxDecoration(
                   color: theme.roles.subdued,
-                  border: Border.all(
-                    color: theme.roles.line,
-                  ),
+                  border: Border.all(color: theme.roles.line),
                   borderRadius: BorderRadius.circular(9999),
                 ),
                 child: Text(
@@ -108,10 +102,7 @@ class DropAnalyticsCard extends ConsumerWidget {
               child: Text(
                 t.stats.taste.dropAnalytics.empty,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: theme.textSecondary,
-                ),
+                style: TextStyle(fontSize: 12, color: theme.textSecondary),
               ),
             ),
           ] else ...[
@@ -179,9 +170,7 @@ class DropAnalyticsCard extends ConsumerWidget {
                               count: analytics.earlyDropCount,
                               percent: earlyShare,
                             ),
-                            child: Container(
-                              color: theme.roles.success,
-                            ),
+                            child: Container(color: theme.roles.success),
                           ),
                         ),
                       if (analytics.midDropCount > 0)
@@ -192,9 +181,7 @@ class DropAnalyticsCard extends ConsumerWidget {
                               count: analytics.midDropCount,
                               percent: midShare,
                             ),
-                            child: Container(
-                              color: theme.roles.warning,
-                            ),
+                            child: Container(color: theme.roles.warning),
                           ),
                         ),
                       if (analytics.lateDropCount > 0)
@@ -205,9 +192,7 @@ class DropAnalyticsCard extends ConsumerWidget {
                               count: analytics.lateDropCount,
                               percent: lateShare,
                             ),
-                            child: Container(
-                              color: theme.roles.error,
-                            ),
+                            child: Container(color: theme.roles.error),
                           ),
                         ),
                     ],
@@ -244,11 +229,7 @@ class DropAnalyticsCard extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.only(top: 20), // pt-5
                 decoration: BoxDecoration(
-                  border: Border(
-                    top: BorderSide(
-                      color: theme.roles.line,
-                    ),
-                  ),
+                  border: Border(top: BorderSide(color: theme.roles.line)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -320,13 +301,7 @@ class _LegendItem extends StatelessWidget {
         ),
         const SizedBox(width: Workspace.tight),
         Flexible(
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              color: ink.muted,
-            ),
-          ),
+          child: Text(label, style: TextStyle(fontSize: 12, color: ink.muted)),
         ),
         const SizedBox(width: Workspace.tight),
         Text(

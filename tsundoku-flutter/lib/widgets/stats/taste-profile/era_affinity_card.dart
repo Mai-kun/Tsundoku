@@ -37,11 +37,7 @@ class EraAffinityCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(
-                LucideIcons.crown,
-                size: 16,
-                color: theme.roles.warning,
-              ),
+              Icon(LucideIcons.crown, size: 16, color: theme.roles.warning),
               const SizedBox(width: 8),
               Text(
                 t.stats.taste.eraTitle,
@@ -52,10 +48,7 @@ class EraAffinityCard extends ConsumerWidget {
           const SizedBox(height: 4),
           Text(
             t.stats.taste.eraHint,
-            style: TextStyle(
-              fontSize: 12,
-              color: theme.roles.muted,
-            ),
+            style: TextStyle(fontSize: 12, color: theme.roles.muted),
           ),
           const SizedBox(height: 16),
 
@@ -66,10 +59,7 @@ class EraAffinityCard extends ConsumerWidget {
               child: Text(
                 t.stats.taste.emptyData,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: theme.textSecondary,
-                ),
+                style: TextStyle(fontSize: 12, color: theme.textSecondary),
               ),
             )
           else
@@ -82,9 +72,7 @@ class EraAffinityCard extends ConsumerWidget {
                     stat: eras[i],
                     maxPercentage: maxPercentage,
                     label: _eraLabel(t, eras[i].era),
-                    barColor: i % 2 == 0
-                        ? theme.accent
-                        : theme.roles.link,
+                    barColor: i % 2 == 0 ? theme.accent : theme.roles.link,
                   ),
                 ],
               ],

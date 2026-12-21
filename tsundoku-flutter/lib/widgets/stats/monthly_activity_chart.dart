@@ -49,23 +49,39 @@ class MonthlyActivityChart extends ConsumerWidget {
 
     return TsundokuPanel(
       child: Column(
-        crossAxisAlignment:CrossAxisAlignment.stretch,
-        mainAxisSize:MainAxisSize.min,
-        children:[
-          Wrap(spacing:Workspace.field, runSpacing:Workspace.tight,
-            crossAxisAlignment:WrapCrossAlignment.center,
-            children:[
-              Icon(LucideIcons.calendarDays,size:Workspace.iconSmall,color:ink.muted),
-              Text(t.stats.monthlyActivity,style:Theme.of(context).textTheme.titleMedium),
-              Text(t.stats.completedInYear(count: totalCompletions),style:Theme.of(context).textTheme.labelMedium?.copyWith(color:ink.muted)),
-            ]),
-          const SizedBox(height:Workspace.inset),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Wrap(
+            spacing: Workspace.field,
+            runSpacing: Workspace.tight,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Icon(
+                LucideIcons.calendarDays,
+                size: Workspace.iconSmall,
+                color: ink.muted,
+              ),
+              Text(
+                t.stats.monthlyActivity,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              Text(
+                t.stats.completedInYear(count: totalCompletions),
+                style: Theme.of(context).textTheme.labelMedium
+                    ?.copyWith(color: ink.muted),
+              ),
+            ],
+          ),
+          const SizedBox(height: Workspace.inset),
           LayoutBuilder(
             builder: (context, constraints) {
               final available = constraints.maxWidth.isFinite
                   ? constraints.maxWidth
                   : 340.0;
-              final measuredWidth = completions.length * MediaQuery.textScalerOf(context).scale(52);
+              final measuredWidth =
+                  completions.length *
+                  MediaQuery.textScalerOf(context).scale(52);
               final chartWidth = measuredWidth < 340 ? 340.0 : measuredWidth;
               Widget chart = Column(
                 mainAxisSize: MainAxisSize.min,
@@ -96,9 +112,7 @@ class MonthlyActivityChart extends ConsumerWidget {
                   ),
                   Container(
                     decoration: BoxDecoration(
-                      border: Border(
-                        top: BorderSide(color: ink.line),
-                      ),
+                      border: Border(top: BorderSide(color: ink.line)),
                     ),
                     padding: const EdgeInsets.only(top: 8), // pt-2
                     child: Row(
@@ -153,46 +167,53 @@ class _MonthColumn extends ConsumerWidget {
     final heightPercent = (item.count / maxCount) * 100;
 
     if (item.count > 0) {
-      final message = _tooltip(item,t,locale);
+      final message = _tooltip(item, t, locale);
       return Focus(
-        child:Builder(builder:(context) => DecoratedBox(
-          decoration:BoxDecoration(
-            border:Focus.of(context).hasFocus ? Border.all(color:ink.ring,width:Workspace.focusWidth) : null,
-          ),
-          child:Tooltip(message:message,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            Text(
-              '${item.count}',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: ink.text,
-                fontFeatures: const [
-                  FontFeature.tabularFigures(), // tabular-nums
+        child: Builder(
+          builder: (context) => DecoratedBox(
+            decoration: BoxDecoration(
+              border: Focus.of(context).hasFocus
+                  ? Border.all(color: ink.ring, width: Workspace.focusWidth)
+                  : null,
+            ),
+            child: Tooltip(
+              message: message,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Text(
+                    '${item.count}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: ink.text,
+                      fontFeatures: const [
+                        FontFeature.tabularFigures(), // tabular-nums
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: FractionallySizedBox(
+                        heightFactor: heightPercent / 100,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.vertical(
+                              top: Radius.circular(6),
+                            ),
+                            color: ink.c0,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
-            Expanded(
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: FractionallySizedBox(
-                  heightFactor: heightPercent / 100,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(6),
-                      ),
-                      color: ink.c0,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
-      ))));
+      );
     }
     return Align(
       alignment: Alignment.bottomCenter,

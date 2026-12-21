@@ -551,7 +551,13 @@ void main() {
     final monthRect = tester.getRect(month);
     final mondayRect = tester.getRect(monday);
     final firstReleaseY = tester.getTopLeft(firstRelease).dy;
-    expect(find.byType(Scrollable), findsOneWidget);
+    // Filter strips can scroll horizontally when constrained.
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      ),
+      findsOneWidget,
+    );
     expect(tester.widget<Scrollbar>(events).thickness, 4);
     expect(lastDay.hitTestable(), findsOneWidget);
     expect(find.text('73 события'), findsOneWidget);
@@ -578,7 +584,13 @@ void main() {
     tester.view.physicalSize = const Size(700, 600);
     await tester.pumpAndSettle();
     expect(lastDay.hitTestable(), findsOneWidget);
-    expect(find.byType(Scrollable), findsOneWidget);
+    // Filter strips can scroll horizontally when constrained.
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      ),
+      findsOneWidget,
+    );
     expect(
       tester.getRect(events).top,
       greaterThan(tester.getRect(month).bottom),

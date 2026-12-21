@@ -198,7 +198,9 @@ class _StatsViewState extends ConsumerState<StatsView>
     final t = ref.watch(tProvider);
     final locale = ref.watch(i18nProvider);
     final theme = TsundokuTheme.of(context);
-    final currentScope = ref.watch(uiSettingsProvider.select((s) => s.statsScope));
+    final currentScope = ref.watch(
+      uiSettingsProvider.select((s) => s.statsScope),
+    );
 
     return Align(
       alignment: Alignment.topCenter,
@@ -340,25 +342,40 @@ class _StatsViewState extends ConsumerState<StatsView>
         const SizedBox(height: 24),
         LayoutBuilder(
           builder: (context, constraints) {
-            final isLg = constraints.maxWidth >= Workspace.desktop && MediaQuery.textScalerOf(context).scale(14) <= 18;
-            final time = TsundokuPanel(child:Center(
-              child:TimeDistributionDonut(stats:_stats!,
-                isSmLayout: isLg ? true : null),
-            ));
-            final rating = TsundokuPanel(child: RatingPsychology(stats:_stats!));
-            if(!isLg) {
-              return Column(crossAxisAlignment:CrossAxisAlignment.stretch, children:[
-                time, const SizedBox(height:Workspace.group), rating,
-              ]);
+            final isLg =
+                constraints.maxWidth >= Workspace.desktop &&
+                MediaQuery.textScalerOf(context).scale(14) <= 18;
+            final time = TsundokuPanel(
+              child: Center(
+                child: TimeDistributionDonut(
+                  stats: _stats!,
+                  isSmLayout: isLg ? true : null,
+                ),
+              ),
+            );
+            final rating = TsundokuPanel(
+              child: RatingPsychology(stats: _stats!),
+            );
+            if (!isLg) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  time,
+                  const SizedBox(height: Workspace.group),
+                  rating,
+                ],
+              );
             }
-            return IntrinsicHeight(child:Row(
-              crossAxisAlignment:CrossAxisAlignment.stretch,
-              children:[
-                Expanded(flex:7,child:time),
-                const SizedBox(width:Workspace.group),
-                Expanded(flex:5,child:rating),
-              ],
-            ));
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(flex: 7, child: time),
+                  const SizedBox(width: Workspace.group),
+                  Expanded(flex: 5, child: rating),
+                ],
+              ),
+            );
           },
         ),
         const SizedBox(height: Workspace.group),
@@ -387,7 +404,6 @@ class _StatsViewState extends ConsumerState<StatsView>
         ),
         const SizedBox(height: 24),
         TrackerBadges(stats: _stats!),
-
       ],
     );
   }
@@ -471,12 +487,23 @@ class _ErrorBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding:const EdgeInsets.symmetric(vertical:Workspace.group),
-      child:Column(children:[
-        Text(errorText, textAlign:TextAlign.center, style:Theme.of(context).textTheme.bodyMedium?.copyWith(color:TsundokuTheme.of(context).dangerText)),
-        const SizedBox(height:Workspace.field),
-        FilledButton.icon(onPressed:onRetry, icon:const Icon(LucideIcons.refreshCw),label:Text(retryLabel)),
-      ]),
+      padding: const EdgeInsets.symmetric(vertical: Workspace.group),
+      child: Column(
+        children: [
+          Text(
+            errorText,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: TsundokuTheme.of(context).dangerText),
+          ),
+          const SizedBox(height: Workspace.field),
+          FilledButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(LucideIcons.refreshCw),
+            label: Text(retryLabel),
+          ),
+        ],
+      ),
     );
   }
 }

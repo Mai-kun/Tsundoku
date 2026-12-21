@@ -31,151 +31,145 @@ class GoalCard extends ConsumerWidget {
     final theme = TsundokuTheme.of(context);
 
     final percent = goal.targetCount > 0
-        ? math.min(
-            100,
-            ((goal.currentCount / goal.targetCount) * 100)
-                .round(),
-          )
+        ? math.min(100, ((goal.currentCount / goal.targetCount) * 100).round())
         : 0;
 
     final mode = GoalConditions(goal.smartQueryJson).mode;
     return TsundokuPanel(
-      child:Column(
-        crossAxisAlignment:CrossAxisAlignment.stretch,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
-        children:[
-          Row(children:[
-            _buildGoalIcon(goal.icon,theme),
-            const SizedBox(width:Workspace.related),
-            Expanded(child:Text(goal.title,style:Theme.of(context).textTheme.titleSmall)),
-            if (onEdit != null)
-              IconButton(
-                key:const Key('goal-edit-btn'),
-                tooltip:t.goalsFlow.edit,
-                onPressed:()=>onEdit!(goal),
-                icon:const Icon(LucideIcons.pencil,size:Workspace.iconSmall),
+        children: [
+          Row(
+            children: [
+              _buildGoalIcon(goal.icon, theme),
+              const SizedBox(width: Workspace.related),
+              Expanded(
+                child: Text(
+                  goal.title,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
               ),
-            IconButton(
-              key:const Key('goal-delete-btn'),
-              tooltip:t.goals.deleteGoal,
-              onPressed:()=>onDelete(goal),
-              icon:const Icon(LucideIcons.trash2,size:Workspace.iconSmall),
-            ),
-          ]),
+              if (onEdit != null)
+                IconButton(
+                  key: const Key('goal-edit-btn'),
+                  tooltip: t.goalsFlow.edit,
+                  onPressed: () => onEdit!(goal),
+                  icon: const Icon(
+                    LucideIcons.pencil,
+                    size: Workspace.iconSmall,
+                  ),
+                ),
+              IconButton(
+                key: const Key('goal-delete-btn'),
+                tooltip: t.goals.deleteGoal,
+                onPressed: () => onDelete(goal),
+                icon: const Icon(LucideIcons.trash2, size: Workspace.iconSmall),
+              ),
+            ],
+          ),
           if (goal.description?.isNotEmpty == true)
-            Text(goal.description!,style:Theme.of(context).textTheme.bodySmall?.copyWith(color:theme.textSecondary)),
-                  if (mode != GoalCountMode.current) ...[
-                    const SizedBox(height: Workspace.tight),
+            Text(
+              goal.description!,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: theme.textSecondary),
+            ),
+          if (mode != GoalCountMode.current) ...[
+            const SizedBox(height: Workspace.tight),
+            Text(
+              mode.label(t),
+              style: TextStyle(fontSize: 12, color: theme.textSecondary),
+            ),
+          ],
+          const SizedBox(height: 12),
+
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: Workspace.related,
+                  children: [
                     Text(
-                      mode.label(t),
+                      '${goal.currentCount} / ${goal.targetCount}',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: theme.textPrimary,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    Text(
+                      '$percent%',
                       style: TextStyle(
                         fontSize: 12,
+                        fontWeight: FontWeight.w500,
                         color: theme.textSecondary,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
-                  const SizedBox(height: 12),
-
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(width:double.infinity,child:Wrap(
-                        alignment: WrapAlignment.spaceBetween,spacing:Workspace.related,
-                        children: [
-                          Text(
-                            '${goal.currentCount} / ${goal.targetCount}',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: theme.textPrimary,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                          Text(
-                            '$percent%',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: theme.textSecondary,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                        ],
-                      )),
-                      const SizedBox(height: Workspace.tight),
-                      LinearProgressIndicator(
-                        value:(percent / 100.0).clamp(0.0,1.0),
-                        color:theme.roles.progress,
-                        backgroundColor:theme.roles.track,
-                        minHeight:Workspace.related,
-                        borderRadius:BorderRadius.circular(Workspace.tight),
-                      ),
-                      if (goal.isCompleted) ...[
-                        const SizedBox(height: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: theme.roles.subdued,
-                            border: Border.all(
-                              color: theme.roles.line,
-                            ),
-                            borderRadius: BorderRadius.circular(
-                              6,
-                            ),
-                          ),
-                          child: Text(
-                            t.goals.completedBadge,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: theme.roles.success,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
+                ),
+              ),
+              const SizedBox(height: Workspace.tight),
+              LinearProgressIndicator(
+                value: (percent / 100.0).clamp(0.0, 1.0),
+                color: theme.roles.progress,
+                backgroundColor: theme.roles.track,
+                minHeight: Workspace.related,
+                borderRadius: BorderRadius.circular(Workspace.tight),
+              ),
+              if (goal.isCompleted) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
                   ),
-                  const SizedBox(height: 12),
-
-                  if (goal.completedItems.isNotEmpty)
-                    Tooltip(
-                      message: t.goals.overallProgress,
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            for (
-                              int i = 0;
-                              i < goal.completedItems.length;
-                              i++
-                            ) ...[
-                              if (i > 0) const SizedBox(width: Workspace.tight),
-                              _MediaThumb(
-                                item: goal.completedItems[i],
-                                onTap: () => onOpenMedia(
-                                  goal.completedItems[i].id,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    )
-                  else
-                    Text(
-                      t.goals.noMatches,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.textSecondary,
-                      ),
+                  decoration: BoxDecoration(
+                    color: theme.roles.subdued,
+                    border: Border.all(color: theme.roles.line),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    t.goals.completedBadge,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: theme.roles.success,
                     ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          if (goal.completedItems.isNotEmpty)
+            Tooltip(
+              message: t.goals.overallProgress,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (int i = 0; i < goal.completedItems.length; i++) ...[
+                      if (i > 0) const SizedBox(width: Workspace.tight),
+                      _MediaThumb(
+                        item: goal.completedItems[i],
+                        onTap: () => onOpenMedia(goal.completedItems[i].id),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            )
+          else
+            Text(
+              t.goals.noMatches,
+              style: TextStyle(fontSize: 12, color: theme.textSecondary),
+            ),
         ],
       ),
     );
@@ -184,16 +178,9 @@ class GoalCard extends ConsumerWidget {
   Widget _buildGoalIcon(String iconStr, TsundokuTheme theme) {
     final mapped = _mapLucideIcon(iconStr);
     if (mapped != null) {
-      return Icon(
-        mapped,
-        size: Workspace.iconLarge,
-        color: theme.roles.link,
-      );
+      return Icon(mapped, size: Workspace.iconLarge, color: theme.roles.link);
     }
-    return Text(
-      iconStr,
-      style: const TextStyle(fontSize: 20),
-    );
+    return Text(iconStr, style: const TextStyle(fontSize: 20));
   }
 
   static IconData? _mapLucideIcon(String key) {
@@ -248,9 +235,7 @@ class _MediaThumb extends StatelessWidget {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              border: Border.all(
-                color: TsundokuTheme.of(context).roles.line,
-              ),
+              border: Border.all(color: TsundokuTheme.of(context).roles.line),
               borderRadius: BorderRadius.circular(6),
             ),
             child: ClipRRect(

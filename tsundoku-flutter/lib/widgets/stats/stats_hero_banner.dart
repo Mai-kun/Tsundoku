@@ -43,20 +43,35 @@ class StatsHeroBanner extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children:[
-            Icon(icon,size: Workspace.iconSmall,color:th.textMuted),
-            const SizedBox(width:Workspace.related),
-            Expanded(child:Text(label,style:type.labelMedium?.copyWith(color:th.textMuted))),
-          ]),
-          const SizedBox(height:Workspace.tight),
-          Text(value,style:type.titleLarge?.copyWith(fontFeatures:const [FontFeature.tabularFigures()])),
+          Row(
+            children: [
+              Icon(icon, size: Workspace.iconSmall, color: th.textMuted),
+              const SizedBox(width: Workspace.related),
+              Expanded(
+                child: Text(
+                  label,
+                  style: type.labelMedium?.copyWith(color: th.textMuted),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Workspace.tight),
+          Text(
+            value,
+            style: type.titleLarge?.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
         ],
       ),
     );
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = constraints.maxWidth >= MediaQuery.textScalerOf(context).scale(640) ? 3 : 1;
+        final columns =
+            constraints.maxWidth >= MediaQuery.textScalerOf(context).scale(640)
+            ? 3
+            : 1;
         final gap = th.padding;
         final cardWidth =
             (constraints.maxWidth - gap * (columns - 1)) / columns;
@@ -73,7 +88,7 @@ class StatsHeroBanner extends ConsumerWidget {
               constraints: const BoxConstraints(maxWidth: 672), // max-w-2xl
               child: Text(
                 t.stats.heroSubtitle(days: days),
-                style:type.bodyMedium?.copyWith(color: th.textMuted),
+                style: type.bodyMedium?.copyWith(color: th.textMuted),
               ),
             ),
             const SizedBox(height: 16),

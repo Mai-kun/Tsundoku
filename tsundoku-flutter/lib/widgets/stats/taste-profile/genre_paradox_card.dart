@@ -35,11 +35,7 @@ class GenreParadoxCard extends ConsumerWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    LucideIcons.scale,
-                    size: 16,
-                    color: theme.roles.info,
-                  ),
+                  Icon(LucideIcons.scale, size: 16, color: theme.roles.info),
                   const SizedBox(width: 8),
                   Text(
                     t.stats.taste.paradoxTitle,
@@ -48,7 +44,8 @@ class GenreParadoxCard extends ConsumerWidget {
                 ],
               ),
               Wrap(
-                spacing:Workspace.field, runSpacing:Workspace.tight,
+                spacing: Workspace.field,
+                runSpacing: Workspace.tight,
                 children: [
                   Row(
                     mainAxisSize: MainAxisSize.min,
@@ -105,10 +102,7 @@ class GenreParadoxCard extends ConsumerWidget {
               child: Text(
                 t.stats.taste.emptyData,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: theme.textSecondary,
-                ),
+                style: TextStyle(fontSize: 12, color: theme.textSecondary),
               ),
             )
           else

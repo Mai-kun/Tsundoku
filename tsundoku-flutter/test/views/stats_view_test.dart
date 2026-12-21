@@ -1,3 +1,5 @@
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
+
 import 'dart:async';
 
 import 'package:dio/dio.dart';
@@ -269,7 +271,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // TastePersonaCard
-    expect(find.text('АРХЕТИП ВКУСА'), findsOneWidget);
+    expect(find.text('Архетип вкуса'), findsOneWidget);
     expect(find.text('Строгий критик'), findsOneWidget);
 
     // SunkCostCard
@@ -338,10 +340,12 @@ void main() {
       final completedRect = tester.getRect(completedBtn);
       final allRect = tester.getRect(allBtn);
 
-      expect(summaryRect.height, 36.0);
-      expect(tasteRect.height, 36.0);
-      expect(completedRect.height, 36.0);
-      expect(allRect.height, 36.0);
+      final scope = tester.element(summaryBtn);
+      final target = TsundokuTheme.of(scope).target(scope);
+      expect(summaryRect.height, target);
+      expect(tasteRect.height, target);
+      expect(completedRect.height, target);
+      expect(allRect.height, target);
       expect(summaryRect.width, closeTo(tasteRect.width, 0.5));
       expect(completedRect.width, closeTo(allRect.width, 0.5));
     },

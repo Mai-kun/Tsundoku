@@ -308,11 +308,11 @@ class _GoalsViewState extends ConsumerState<GoalsView>
           children: [
             for (final year in _years)
               ChoiceChip(
-                label:Text(year.toString()),
-                selected:_year==year,
-                tooltip:_year==year ? t.goalsFlow.chooseYear : null,
-                onSelected:(_){
-                  if(_year==year){
+                label: Text(year.toString()),
+                selected: _year == year,
+                tooltip: _year == year ? t.goalsFlow.chooseYear : null,
+                onSelected: (_) {
+                  if (_year == year) {
                     _pickYear();
                   } else {
                     _selectYear(year);
@@ -323,7 +323,7 @@ class _GoalsViewState extends ConsumerState<GoalsView>
             ElevatedButton.icon(
               onPressed: () => setState(() => _isEditorOpen = true),
               icon: const Icon(LucideIcons.trophy, size: 16),
-              label:Text(t.goals.createGoal),
+              label: Text(t.goals.createGoal),
             ),
           ],
         ),
@@ -337,16 +337,25 @@ class _GoalsViewState extends ConsumerState<GoalsView>
       decoration: BoxDecoration(
         color: TsundokuTheme.of(context).roles.error.withAlpha(26),
         borderRadius: BorderRadius.circular(Workspace.radius),
-        border: Border.all(color: TsundokuTheme.of(context).roles.error.withAlpha(64)),
+        border: Border.all(
+          color: TsundokuTheme.of(context).roles.error.withAlpha(64),
+        ),
       ),
       child: Row(
         children: [
-          Icon(LucideIcons.triangleAlert,size:Workspace.icon,color:TsundokuTheme.of(context).roles.error),
+          Icon(
+            LucideIcons.triangleAlert,
+            size: Workspace.icon,
+            color: TsundokuTheme.of(context).roles.error,
+          ),
           const SizedBox(width: Workspace.related),
           Expanded(
             child: Text(
               t.goals.loadFailed,
-              style: TextStyle(fontSize: 12, color: TsundokuTheme.of(context).roles.error),
+              style: TextStyle(
+                fontSize: 12,
+                color: TsundokuTheme.of(context).roles.error,
+              ),
             ),
           ),
         ],
@@ -358,7 +367,8 @@ class _GoalsViewState extends ConsumerState<GoalsView>
     return Padding(
       padding: const EdgeInsets.all(Workspace.section),
       child: Text(
-        t.goals.empty,textAlign:TextAlign.center,
+        t.goals.empty,
+        textAlign: TextAlign.center,
         style: TextStyle(fontSize: 14, color: tokens.textMuted),
       ),
     );
@@ -368,8 +378,14 @@ class _GoalsViewState extends ConsumerState<GoalsView>
     return LayoutBuilder(
       builder: (context, constraints) {
         // Each goal must still have room for its target, dates and actions.
-        final width = constraints.maxWidth / math.max(1,MediaQuery.textScalerOf(context).scale(14)/14);
-        final crossAxisCount = width>=1280 ? 3 : width>=768 ? 2 : 1;
+        final width =
+            constraints.maxWidth /
+            math.max(1, MediaQuery.textScalerOf(context).scale(14) / 14);
+        final crossAxisCount = width >= 1280
+            ? 3
+            : width >= 768
+            ? 2
+            : 1;
 
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -424,12 +440,12 @@ class _GoalSummaryRing extends StatelessWidget {
         alignment: Alignment.center,
         children: [
           SizedBox.square(
-            dimension:68,
-            child:CircularProgressIndicator(
-              value:percent/100,
-              strokeWidth:7,
+            dimension: 68,
+            child: CircularProgressIndicator(
+              value: percent / 100,
+              strokeWidth: 7,
               color: TsundokuTheme.of(context).roles.progress,
-              backgroundColor:TsundokuTheme.of(context).roles.track,
+              backgroundColor: TsundokuTheme.of(context).roles.track,
             ),
           ),
           Text(

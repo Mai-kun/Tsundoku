@@ -22,11 +22,17 @@ class _Cell {
 
 Color _intensity(num count, TsundokuTheme theme) {
   final r = theme.roles;
-  if(count == 0) return r.track;
+  if (count == 0) return r.track;
   // Increase luminance separation as activity grows, always starting with
   // a tested chart mark. The legend uses these same steps.
-  final level = count <= 2 ? 0 : count <= 5 ? 1 : count <= 9 ? 2 : 3;
-  return Color.lerp(r.c2,r.text,level / 3)!;
+  final level = count <= 2
+      ? 0
+      : count <= 5
+      ? 1
+      : count <= 9
+      ? 2
+      : 3;
+  return Color.lerp(r.c2, r.text, level / 3)!;
 }
 
 class ActivityHeatmap extends ConsumerWidget {
@@ -86,16 +92,27 @@ class ActivityHeatmap extends ConsumerWidget {
     final totalLabel = t.stats.heatmapTotal(count: totalActivity);
 
     return TsundokuPanel(
-      child:Column(
-        crossAxisAlignment:CrossAxisAlignment.stretch,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
-        children:[
-          Wrap(alignment:WrapAlignment.spaceBetween,spacing:Workspace.field,
-              runSpacing:Workspace.tight, children:[
-            Text(t.stats.heatmapTitle,style:Theme.of(context).textTheme.titleMedium),
-            Text(totalLabel,style:Theme.of(context).textTheme.labelMedium?.copyWith(color:th.textMuted)),
-          ]),
-          const SizedBox(height:Workspace.inset),
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: Workspace.field,
+            runSpacing: Workspace.tight,
+            children: [
+              Text(
+                t.stats.heatmapTitle,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              Text(
+                totalLabel,
+                style: Theme.of(context).textTheme.labelMedium
+                    ?.copyWith(color: th.textMuted),
+              ),
+            ],
+          ),
+          const SizedBox(height: Workspace.inset),
           LayoutBuilder(
             builder: (context, constraints) {
               final available = constraints.maxWidth.isFinite
@@ -140,10 +157,7 @@ class ActivityHeatmap extends ConsumerWidget {
                                       height: cellSize - 4,
                                       decoration: BoxDecoration(
                                         borderRadius: BorderRadius.circular(2),
-                                        color: _intensity(
-                                          cell.count,
-                                          th,
-                                        ),
+                                        color: _intensity(cell.count, th),
                                       ),
                                     ),
                                   );
@@ -170,35 +184,32 @@ class ActivityHeatmap extends ConsumerWidget {
             },
           ),
           const SizedBox(height: 8),
-          Wrap(alignment:WrapAlignment.end,crossAxisAlignment:WrapCrossAlignment.center,children:[
-                  Text(
-                    t.stats.less,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: th.roles.muted,
-                    ),
-                  ),
-                  const SizedBox(width: Workspace.tight),
-                  for(final level in [0,1,3,6,10]) ...[
-                    Container(
-                      width: 12, // size-3
-                      height: 12,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(2),
-                        color: _intensity(level, th),
-                      ),
-                    ),
-                    const SizedBox(width: Workspace.tight),
-                  ],
-                  Text(
-                    t.stats.more,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: th.roles.muted,
-                    ),
-                  ),
-                ],
+          Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                t.stats.less,
+                style: TextStyle(fontSize: 12, color: th.roles.muted),
               ),
+              const SizedBox(width: Workspace.tight),
+              for (final level in [0, 1, 3, 6, 10]) ...[
+                Container(
+                  width: 12, // size-3
+                  height: 12,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(2),
+                    color: _intensity(level, th),
+                  ),
+                ),
+                const SizedBox(width: Workspace.tight),
+              ],
+              Text(
+                t.stats.more,
+                style: TextStyle(fontSize: 12, color: th.roles.muted),
+              ),
+            ],
+          ),
         ],
       ),
     );

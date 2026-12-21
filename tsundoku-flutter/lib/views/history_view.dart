@@ -367,7 +367,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
       if (target != null) {
         Scrollable.ensureVisible(
           target,
-          duration:TsundokuTheme.of(target).motion(Workspace.settle),
+          duration: TsundokuTheme.of(target).motion(Workspace.settle),
           curve: Curves.easeInOut,
           alignment: 0.0,
         );
@@ -481,7 +481,9 @@ class _HistoryViewState extends ConsumerState<HistoryView>
               physics: bounded ? null : const NeverScrollableScrollPhysics(),
               slivers: [
                 SliverToBoxAdapter(child: _buildTopBar(context, t)),
-                const SliverToBoxAdapter(child: SizedBox(height: Workspace.group)),
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: Workspace.group),
+                ),
                 if (chronicle != null)
                   ..._buildChronicleSlivers(t, locale, tokens, chronicle)
                 else
@@ -497,10 +499,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
   }
 
   // ── Top bar ───────────────────────────────────────────────────────────────
-  Widget _buildTopBar(
-    BuildContext context,
-    Translations t,
-  ) {
+  Widget _buildTopBar(BuildContext context, Translations t) {
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -508,7 +507,8 @@ class _HistoryViewState extends ConsumerState<HistoryView>
       runSpacing: 12,
       children: [
         TsundokuSegmentedControl<String>(
-          value: _activeTab,adaptive:true,
+          value: _activeTab,
+          adaptive: true,
           options: [
             SegmentedOption(
               value: 'chronicle',
@@ -523,16 +523,12 @@ class _HistoryViewState extends ConsumerState<HistoryView>
           ],
           onChanged: _switchTab,
         ),
-        if (_activeTab == 'activity')
-          _buildActivityControls(context, t),
+        if (_activeTab == 'activity') _buildActivityControls(context, t),
       ],
     );
   }
 
-  Widget _buildActivityControls(
-    BuildContext context,
-    Translations t,
-  ) {
+  Widget _buildActivityControls(BuildContext context, Translations t) {
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 8,
@@ -560,22 +556,24 @@ class _HistoryViewState extends ConsumerState<HistoryView>
               _loadEvents(++_eventsSequence, forceRefresh: true);
             }
           },
-          icon:const Icon(LucideIcons.calendar,size:Workspace.iconSmall),
-          label:Text(_selectedDate.isNotEmpty ? _selectedDate : t.views.filterByDate),
+          icon: const Icon(LucideIcons.calendar, size: Workspace.iconSmall),
+          label: Text(
+            _selectedDate.isNotEmpty ? _selectedDate : t.views.filterByDate,
+          ),
         ),
         if (_selectedDate.isNotEmpty)
           TextButton(
-            onPressed:(){
-              setState(()=>_selectedDate='');
-              _loadEvents(++_eventsSequence,forceRefresh:true);
+            onPressed: () {
+              setState(() => _selectedDate = '');
+              _loadEvents(++_eventsSequence, forceRefresh: true);
             },
-            child:Text(t.views.resetDate),
+            child: Text(t.views.resetDate),
           ),
         if (_events.isNotEmpty)
           TsundokuButton(
-            variant:ButtonVariant.danger,
-            onPressed:_clearing ? null : _handleClearAll,
-            child:Text(t.views.clearHistory),
+            variant: ButtonVariant.danger,
+            onPressed: _clearing ? null : _handleClearAll,
+            child: Text(t.views.clearHistory),
           ),
       ],
     );
@@ -627,10 +625,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                   Text(
                     errorMessage(_loadItemsError!, locale),
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: tokens.roles.error,
-                    ),
+                    style: TextStyle(fontSize: 14, color: tokens.roles.error),
                   ),
                   const SizedBox(height: 12),
                   ElevatedButton.icon(
@@ -670,7 +665,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                 // Scale toggle
                 TsundokuSegmentedControl<TimelineScale>(
                   value: _scale,
-                  adaptive:true,
+                  adaptive: true,
                   options: [
                     SegmentedOption(
                       value: 'months',
@@ -684,19 +679,21 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                 Wrap(
                   spacing: Workspace.related,
                   runSpacing: Workspace.related,
-                  children:[
-                    for(final chip in categoryChips)
+                  children: [
+                    for (final chip in categoryChips)
                       ChoiceChip(
-                        label:Text(chip.label),
-                        selected:_categoryFilter==chip.key,
-                        onSelected:(_)=>setState(()=>_categoryFilter=chip.key),
+                        label: Text(chip.label),
+                        selected: _categoryFilter == chip.key,
+                        onSelected: (_) =>
+                            setState(() => _categoryFilter = chip.key),
                       ),
                   ],
                 ),
                 FilterChip(
-                  label:Text(t.views.includeInProgress),
-                  selected:_includeInProgress,
-                  onSelected:(include)=>setState(()=>_includeInProgress=include),
+                  label: Text(t.views.includeInProgress),
+                  selected: _includeInProgress,
+                  onSelected: (include) =>
+                      setState(() => _includeInProgress = include),
                 ),
               ],
             ),
@@ -731,11 +728,11 @@ class _HistoryViewState extends ConsumerState<HistoryView>
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children:[
+                children: [
                   for (final section in chronicle.years)
                     OutlinedButton(
-                      onPressed:()=>_scrollToYear(section.year),
-                      child:Text(section.year.toString()),
+                      onPressed: () => _scrollToYear(section.year),
+                      child: Text(section.year.toString()),
                     ),
                 ],
               ),
@@ -906,8 +903,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: tokens.roles.warning
-                            .withAlpha(26),
+                        color: tokens.roles.warning.withAlpha(26),
                         borderRadius: BorderRadius.circular(Workspace.radius),
                         border: Border.all(
                           color: tokens.roles.warning.withAlpha(51),
@@ -975,7 +971,13 @@ class _HistoryViewState extends ConsumerState<HistoryView>
           SliverToBoxAdapter(
             child: Align(
               alignment: Alignment.centerLeft,
-              child: TextButton.icon(icon: const Icon(LucideIcons.chevronDown,size:Workspace.iconSmall),label: Text(t.views.yearSummaryCount(count: yg.totalCount)),onPressed: () => setState(() => _expandedYears.add(yg.year)),
+              child: TextButton.icon(
+                icon: const Icon(
+                  LucideIcons.chevronDown,
+                  size: Workspace.iconSmall,
+                ),
+                label: Text(t.views.yearSummaryCount(count: yg.totalCount)),
+                onPressed: () => setState(() => _expandedYears.add(yg.year)),
               ),
             ),
           )
@@ -1030,10 +1032,10 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                                 ),
                                 decoration: BoxDecoration(
                                   color: tokens.bgSurface,
-                                  borderRadius: BorderRadius.circular(Workspace.radius),
-                                  border: Border.all(
-                                    color: tokens.roles.line,
+                                  borderRadius: BorderRadius.circular(
+                                    Workspace.radius,
                                   ),
+                                  border: Border.all(color: tokens.roles.line),
                                 ),
                                 child: Text(
                                   mg.entries.length.toString(),
@@ -1094,7 +1096,10 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                     SliverToBoxAdapter(
                       child: Align(
                         alignment: Alignment.centerLeft,
-                        child: TextButton(onPressed: () =>setState(() => _expandedMonthYears.add(yg.year)),child:Text('+${yg.months.length - showMonthLimit}'),
+                        child: TextButton(
+                          onPressed: () =>
+                              setState(() => _expandedMonthYears.add(yg.year)),
+                          child: Text('+${yg.months.length - showMonthLimit}'),
                         ),
                       ),
                     ),
@@ -1155,11 +1160,16 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                 children: [
                   AnimatedRotation(
                     turns: _undatedExpanded ? 0.25 : 0.0,
-                    duration:tokens.motion(Workspace.settle),
+                    duration: tokens.motion(Workspace.settle),
                     child: const Text('▶', style: TextStyle(fontSize: 12)),
                   ),
                   const SizedBox(width: 8),
-                  Expanded(child:Text(t.views.undatedCompletedTitle(count:undated.length),style:Theme.of(context).textTheme.titleSmall)),
+                  Expanded(
+                    child: Text(
+                      t.views.undatedCompletedTitle(count: undated.length),
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -1318,15 +1328,12 @@ class _HistoryViewState extends ConsumerState<HistoryView>
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: visibleCount,
-            separatorBuilder: (context, index) => Divider(
-              height: 1,
-              thickness: 1,
-              color: tokens.roles.line,
-            ),
+            separatorBuilder: (context, index) =>
+                Divider(height: 1, thickness: 1, color: tokens.roles.line),
             itemBuilder: (context, index) {
               final event = _events[index];
               return _ActivityLogRow(
-                deleteLabel:t.common.delete,
+                deleteLabel: t.common.delete,
                 event: event,
                 eventLabel: formatHistoryEventLabel(event, t),
                 dateLabel: _formatDate(event.createdAt, locale),
@@ -1344,7 +1351,9 @@ class _HistoryViewState extends ConsumerState<HistoryView>
             padding: const EdgeInsets.only(top: 12),
             child: Align(
               alignment: Alignment.center,
-              child: TextButton(onPressed: () => setState(() => _showAllEvents = true),child:Text('+${_events.length - 50}'),
+              child: TextButton(
+                onPressed: () => setState(() => _showAllEvents = true),
+                child: Text('+${_events.length - 50}'),
               ),
             ),
           ),
@@ -1434,24 +1443,35 @@ class _ActivityLogRow extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child:Wrap(
-                crossAxisAlignment:WrapCrossAlignment.center,
-                spacing:Workspace.related,
-                runSpacing:Workspace.tight,
-                children:[
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: Workspace.related,
+                runSpacing: Workspace.tight,
+                children: [
                   titleWidget,
-                  Text(eventLabel,style:Theme.of(context).textTheme.bodySmall?.copyWith(color:tokens.textMuted)),
-                  Text(dateLabel,style:Theme.of(context).textTheme.labelSmall?.copyWith(color:tokens.textMuted)),
+                  Text(
+                    eventLabel,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: tokens.textMuted),
+                  ),
+                  Text(
+                    dateLabel,
+                    style: Theme.of(context).textTheme.labelSmall
+                        ?.copyWith(color: tokens.textMuted),
+                  ),
                 ],
               ),
             ),
-            const SizedBox(width:Workspace.related),
+            const SizedBox(width: Workspace.related),
             IconButton(
-              tooltip:deleteLabel,
-              onPressed:disableDelete?null:onDelete,
-              icon:isDeleting
-                ? const SizedBox.square(dimension: Workspace.iconSmall,child:CircularProgressIndicator(strokeWidth:2))
-                :const Icon(LucideIcons.trash2,size:Workspace.iconSmall),
+              tooltip: deleteLabel,
+              onPressed: disableDelete ? null : onDelete,
+              icon: isDeleting
+                  ? const SizedBox.square(
+                      dimension: Workspace.iconSmall,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(LucideIcons.trash2, size: Workspace.iconSmall),
             ),
           ],
         ),

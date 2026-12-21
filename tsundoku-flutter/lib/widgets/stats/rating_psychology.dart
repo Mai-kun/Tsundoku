@@ -100,11 +100,7 @@ class RatingPsychology extends ConsumerWidget {
           Container(
             width: double.infinity,
             decoration: BoxDecoration(
-              border: Border(
-                top: BorderSide(
-                  color: theme.roles.subdued,
-                ),
-              ),
+              border: Border(top: BorderSide(color: theme.roles.subdued)),
             ),
             padding: const EdgeInsets.only(top: 8), // pt-2
             child: Column(
@@ -132,9 +128,7 @@ class RatingPsychology extends ConsumerWidget {
                         ),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: theme.roles.subdued,
-                          ),
+                          border: Border.all(color: theme.roles.subdued),
                           color: theme.roles.subdued,
                         ),
                         child: Row(

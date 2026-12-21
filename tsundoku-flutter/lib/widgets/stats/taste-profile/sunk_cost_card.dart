@@ -71,9 +71,7 @@ class SunkCostCard extends ConsumerWidget {
                 ),
                 decoration: BoxDecoration(
                   color: theme.roles.subdued,
-                  border: Border.all(
-                    color: theme.roles.line,
-                  ),
+                  border: Border.all(color: theme.roles.line),
                   borderRadius: BorderRadius.circular(9999),
                 ),
                 child: Text(
@@ -101,10 +99,7 @@ class SunkCostCard extends ConsumerWidget {
           const SizedBox(height: 12),
 
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 8,
-              vertical: 2,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             decoration: BoxDecoration(
               color: theme.roles.line,
               borderRadius: BorderRadius.circular(4), // rounded

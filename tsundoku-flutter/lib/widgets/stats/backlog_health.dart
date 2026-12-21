@@ -73,11 +73,7 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
         children: [
           Row(
             children: [
-              Icon(
-                LucideIcons.scale,
-                size: 16,
-                color: theme.roles.success,
-              ),
+              Icon(LucideIcons.scale, size: 16, color: theme.roles.success),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -96,9 +92,7 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
               width: double.infinity,
               color: theme.roles.line,
               child: totalTitles == 0
-                  ? ColoredBox(
-                      color: theme.roles.line,
-                    )
+                  ? ColoredBox(color: theme.roles.line)
                   : LayoutBuilder(
                       builder: (context, constraints) {
                         final w = constraints.maxWidth;
@@ -189,12 +183,12 @@ class _BacklogHealthState extends ConsumerState<BacklogHealth> {
             },
           ),
 
-          const SizedBox(height:Workspace.inset),
-          Text(verdictText,style:Theme.of(context).textTheme.bodyMedium),
-          const SizedBox(height:Workspace.related),
+          const SizedBox(height: Workspace.inset),
+          Text(verdictText, style: Theme.of(context).textTheme.bodyMedium),
+          const SizedBox(height: Workspace.related),
           TextButton(
-            onPressed:widget.onOpenStaleBacklog,
-            child:Text(t.staleTriage.triageActionLink),
+            onPressed: widget.onOpenStaleBacklog,
+            child: Text(t.staleTriage.triageActionLink),
           ),
         ],
       ),
@@ -225,13 +219,7 @@ class _LegendItem extends StatelessWidget {
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 8),
-        Text(
-          '$label: ',
-          style: TextStyle(
-            fontSize: 12,
-            color: ink.text,
-          ),
-        ),
+        Text('$label: ', style: TextStyle(fontSize: 12, color: ink.text)),
         Text(
           '$count',
           style: TextStyle(

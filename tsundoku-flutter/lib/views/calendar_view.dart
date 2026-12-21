@@ -756,24 +756,33 @@ class _CalendarViewState extends ConsumerState<CalendarView>
     if (_mode == 'grid') {
       return Padding(
         padding: widget.padding,
-        child:LayoutBuilder(builder:(context, constraints){
-          // Keep the grid and event pane reachable when filters wrap vertically.
-          final narrow = constraints.maxWidth < MediaQuery.textScalerOf(context).scale(14) * 40;
-          return Column(
-            crossAxisAlignment:CrossAxisAlignment.stretch,
-            spacing:Workspace.inset,
-            children:[
-              if(narrow)
-                ConstrainedBox(
-                  constraints:BoxConstraints(maxHeight:constraints.maxHeight*.4),
-                  child:SingleChildScrollView(primary:false,child:controls),
-                )
-              else
-                controls,
-              Expanded(child:content),
-            ],
-          );
-        }),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Keep the grid and event pane reachable when filters wrap vertically.
+            final narrow =
+                constraints.maxWidth <
+                MediaQuery.textScalerOf(context).scale(14) * 40;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: Workspace.inset,
+              children: [
+                if (narrow)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: constraints.maxHeight * .4,
+                    ),
+                    child: SingleChildScrollView(
+                      primary: false,
+                      child: controls,
+                    ),
+                  )
+                else
+                  controls,
+                Expanded(child: content),
+              ],
+            );
+          },
+        ),
       );
     }
 
@@ -904,13 +913,17 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
                         color: tokens.bgCard,
-                        borderRadius: BorderRadius.circular(Workspace.panelRadius),
+                        borderRadius: BorderRadius.circular(
+                          Workspace.panelRadius,
+                        ),
                         border: Border.all(color: tokens.roles.line),
                       ),
                       child: Row(
                         children: [
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(Workspace.radius),
+                            borderRadius: BorderRadius.circular(
+                              Workspace.radius,
+                            ),
                             child: SizedBox(
                               width: 40,
                               height: 60,
@@ -958,14 +971,16 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                                         vertical: 2,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: tokens.roles.warning
-                                            .withAlpha(38),
+                                        color: tokens.roles.warning.withAlpha(
+                                          38,
+                                        ),
                                         borderRadius: BorderRadius.circular(
                                           999,
                                         ),
                                         border: Border.all(
-                                          color: tokens.roles.warning
-                                              .withAlpha(76),
+                                          color: tokens.roles.warning.withAlpha(
+                                            76,
+                                          ),
                                         ),
                                       ),
                                       child: Text(
@@ -1046,10 +1061,32 @@ class _CalendarViewState extends ConsumerState<CalendarView>
             children: [
               Row(
                 mainAxisSize: MainAxisSize.min,
-                children:[
-                  IconButton(onPressed:()=>_shiftMonth(-1),icon:const Icon(LucideIcons.chevronLeft,size:Workspace.icon),tooltip:t.views.calendarPrevMonth),
-                  Flexible(child:TextButton(onPressed:_goToday,child:Text(_monthLabel(locale),textAlign:TextAlign.center))),
-                  IconButton(onPressed:()=>_shiftMonth(1),icon:const Icon(LucideIcons.chevronRight,size:Workspace.icon),tooltip:t.views.calendarNextMonth),
+                children: [
+                  IconButton(
+                    onPressed: () => _shiftMonth(-1),
+                    icon: const Icon(
+                      LucideIcons.chevronLeft,
+                      size: Workspace.icon,
+                    ),
+                    tooltip: t.views.calendarPrevMonth,
+                  ),
+                  Flexible(
+                    child: TextButton(
+                      onPressed: _goToday,
+                      child: Text(
+                        _monthLabel(locale),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => _shiftMonth(1),
+                    icon: const Icon(
+                      LucideIcons.chevronRight,
+                      size: Workspace.icon,
+                    ),
+                    tooltip: t.views.calendarNextMonth,
+                  ),
                 ],
               ),
               // Category select
@@ -1074,9 +1111,12 @@ class _CalendarViewState extends ConsumerState<CalendarView>
 
               if (_hasActiveFilters)
                 TextButton.icon(
-                  onPressed:_resetFilters,
-                  icon:const Icon(LucideIcons.rotateCcw,size:Workspace.iconSmall),
-                  label:Text(t.views.calendarReset),
+                  onPressed: _resetFilters,
+                  icon: const Icon(
+                    LucideIcons.rotateCcw,
+                    size: Workspace.iconSmall,
+                  ),
+                  label: Text(t.views.calendarReset),
                 ),
             ],
           ),
@@ -1090,26 +1130,45 @@ class _CalendarViewState extends ConsumerState<CalendarView>
               // Export ICS
               ElevatedButton.icon(
                 onPressed: _isExportingIcs ? null : _handleExportIcs,
-                icon: const Icon(LucideIcons.download,size: Workspace.iconSmall),
+                icon: const Icon(
+                  LucideIcons.download,
+                  size: Workspace.iconSmall,
+                ),
                 label: Text(t.views.calendarExportIcs),
               ),
-              if (_mode=='grid')
+              if (_mode == 'grid')
                 TsundokuSegmentedControl<String>(
-                  adaptive:true,
-                  value:_cellMode,
-                  onChanged:_setCellMode,
-                  options:[
-                    SegmentedOption(value:'posters',icon:LucideIcons.image,label:t.views.calendarCellModePosters),
-                    SegmentedOption(value:'icons',icon:LucideIcons.layers,label:t.views.calendarCellModeIcons),
+                  adaptive: true,
+                  value: _cellMode,
+                  onChanged: _setCellMode,
+                  options: [
+                    SegmentedOption(
+                      value: 'posters',
+                      icon: LucideIcons.image,
+                      label: t.views.calendarCellModePosters,
+                    ),
+                    SegmentedOption(
+                      value: 'icons',
+                      icon: LucideIcons.layers,
+                      label: t.views.calendarCellModeIcons,
+                    ),
                   ],
                 ),
               TsundokuSegmentedControl<String>(
-                adaptive:true,
-                value:_mode,
-                onChanged:_setMode,
-                options:[
-                  SegmentedOption(value:'grid',icon:LucideIcons.layoutGrid,label:t.views.calendarViewMonth),
-                  SegmentedOption(value:'feed',icon:LucideIcons.list,label:t.views.calendarViewFeed),
+                adaptive: true,
+                value: _mode,
+                onChanged: _setMode,
+                options: [
+                  SegmentedOption(
+                    value: 'grid',
+                    icon: LucideIcons.layoutGrid,
+                    label: t.views.calendarViewMonth,
+                  ),
+                  SegmentedOption(
+                    value: 'feed',
+                    icon: LucideIcons.list,
+                    label: t.views.calendarViewFeed,
+                  ),
                 ],
               ),
             ],
@@ -1159,7 +1218,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
-                          color:tokens.roles.onAccent,
+                          color: tokens.roles.onAccent,
                         ),
                       ),
                     )
@@ -1294,10 +1353,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
               ),
               child: Text(
                 cell.dayOfMonth.toString(),
-                style: TextStyle(
-                  fontSize: 11,
-                  color: tokens.textMuted,
-                ),
+                style: TextStyle(fontSize: 11, color: tokens.textMuted),
               ),
             );
           }
@@ -1379,7 +1435,9 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                                 ),
                                 decoration: BoxDecoration(
                                   color: tokens.roles.selected,
-                                  borderRadius: BorderRadius.circular(Workspace.radius),
+                                  borderRadius: BorderRadius.circular(
+                                    Workspace.radius,
+                                  ),
                                 ),
                                 child: Text(
                                   '+$remaining',
@@ -1514,7 +1572,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
-                            color:tokens.roles.onAccent,
+                            color: tokens.roles.onAccent,
                           ),
                         ),
                       )
@@ -1527,9 +1585,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                         decoration: BoxDecoration(
                           color: tokens.roles.selected,
                           borderRadius: BorderRadius.circular(Workspace.radius),
-                          border: Border.all(
-                            color: tokens.roles.line,
-                          ),
+                          border: Border.all(color: tokens.roles.line),
                         ),
                         child: Text(
                           t.views.calendarTomorrow,
@@ -1694,10 +1750,12 @@ class _CalendarViewState extends ConsumerState<CalendarView>
   ) {
     return Row(
       children: [
-        Icon(icon,size:Workspace.iconSmall,color:color),
-        const SizedBox(width:Workspace.related),
-        Expanded(child:Text(title,style:Theme.of(context).textTheme.labelLarge)),
-        const SizedBox(width:Workspace.related),
+        Icon(icon, size: Workspace.iconSmall, color: color),
+        const SizedBox(width: Workspace.related),
+        Expanded(
+          child: Text(title, style: Theme.of(context).textTheme.labelLarge),
+        ),
+        const SizedBox(width: Workspace.related),
         Text(
           count.toString(),
           style: TextStyle(
@@ -1779,10 +1837,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                     item.details!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: tokens.textMuted,
-                    ),
+                    style: TextStyle(fontSize: 11, color: tokens.textMuted),
                   ),
                 ],
               ],

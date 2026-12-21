@@ -115,9 +115,7 @@ class TrackerBadges extends ConsumerWidget {
                   ),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(Workspace.radius),
-                    border: Border.all(
-                      color: theme.roles.line,
-                    ),
+                    border: Border.all(color: theme.roles.line),
                     color: theme.roles.subdued,
                   ),
                   child: Text(
@@ -168,9 +166,7 @@ class TrackerBadges extends ConsumerWidget {
               return Container(
                 decoration: BoxDecoration(
                   color: theme.roles.card,
-                  border: Border.all(
-                    color: theme.roles.line,
-                  ),
+                  border: Border.all(color: theme.roles.line),
                   borderRadius: BorderRadius.circular(Workspace.panelRadius),
                 ),
                 padding: const EdgeInsets.all(16),
@@ -193,9 +189,7 @@ class TrackerBadges extends ConsumerWidget {
                                   ? theme.roles.line
                                   : theme.roles.line,
                             ),
-                            borderRadius: BorderRadius.circular(
-                              8,
-                            ),
+                            borderRadius: BorderRadius.circular(8),
                           ),
                           alignment: Alignment.center,
                           child: Icon(
@@ -245,9 +239,7 @@ class TrackerBadges extends ConsumerWidget {
                         ),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: theme.roles.line,
-                          ),
+                          border: Border.all(color: theme.roles.line),
                           color: theme.roles.subdued,
                         ),
                         child: Text(

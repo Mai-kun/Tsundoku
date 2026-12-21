@@ -34,11 +34,7 @@ class CriticalDivergenceCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(
-                LucideIcons.sparkles,
-                size: 16,
-                color: theme.roles.warning,
-              ),
+              Icon(LucideIcons.sparkles, size: 16, color: theme.roles.warning),
               const SizedBox(width: 8),
               Text(
                 t.stats.taste.divergenceTitle,
@@ -54,10 +50,7 @@ class CriticalDivergenceCard extends ConsumerWidget {
               child: Text(
                 t.stats.taste.divergenceEmpty,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: theme.textSecondary,
-                ),
+                style: TextStyle(fontSize: 12, color: theme.textSecondary),
               ),
             )
           else ...[
@@ -118,10 +111,7 @@ class CriticalDivergenceCard extends ConsumerWidget {
             const SizedBox(height: 12),
             Text(
               t.stats.taste.scoreComparisonHeader,
-              style: TextStyle(
-                fontSize: 11,
-                color: theme.roles.muted,
-              ),
+              style: TextStyle(fontSize: 11, color: theme.roles.muted),
             ),
           ],
         ],
@@ -179,9 +169,7 @@ class _DivergenceItemCard extends StatelessWidget {
     final bgColor = ink.card;
     final deltaBg = ink.subdued;
     final deltaBorder = ink.line;
-    final deltaText = item.delta >= 0
-        ? ink.success
-        : ink.error;
+    final deltaText = item.delta >= 0 ? ink.success : ink.error;
 
     return Container(
       decoration: BoxDecoration(
@@ -359,10 +347,7 @@ class _DivergenceItemCard extends StatelessWidget {
                   children: [
                     Text(
                       t.stats.taste.divergenceBadge,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: ink.muted,
-                      ),
+                      style: TextStyle(fontSize: 12, color: ink.muted),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -372,9 +357,7 @@ class _DivergenceItemCard extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: deltaBg,
                         border: Border.all(color: deltaBorder),
-                        borderRadius: BorderRadius.circular(
-                          9999,
-                        ),
+                        borderRadius: BorderRadius.circular(9999),
                       ),
                       child: Text(
                         _formatDelta(item.delta),

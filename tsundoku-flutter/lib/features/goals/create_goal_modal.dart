@@ -366,22 +366,24 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
               Wrap(
                 spacing: Workspace.related,
                 runSpacing: Workspace.related,
-                children:[
-                  for (final (tab,label) in [
+                children: [
+                  for (final (tab, label) in [
                     ('templates', t.goals.modal.templatesTab),
                     ('custom', t.goals.modal.customTab),
                   ])
                     ChoiceChip(
-                      selected:_tab==tab,
-                      onSelected:_busy?null:(_)=>setState((){
-                        _tab=tab;
-                        _error='';
-                      }),
+                      selected: _tab == tab,
+                      onSelected: _busy
+                          ? null
+                          : (_) => setState(() {
+                              _tab = tab;
+                              _error = '';
+                            }),
                       label: Text(label),
                     ),
                 ],
               ),
-              const SizedBox(height:Workspace.inset),
+              const SizedBox(height: Workspace.inset),
             ],
 
             // Tab Content
@@ -418,15 +420,17 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
                                       ),
                                     );
                                   },
-                            borderRadius: BorderRadius.circular(Workspace.radius),
+                            borderRadius: BorderRadius.circular(
+                              Workspace.radius,
+                            ),
                             child: Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
                                 color: tokens.bgCard,
-                                borderRadius: BorderRadius.circular(Workspace.radius),
-                                border: Border.all(
-                                  color: tokens.roles.line,
+                                borderRadius: BorderRadius.circular(
+                                  Workspace.radius,
                                 ),
+                                border: Border.all(color: tokens.roles.line),
                               ),
                               child: Row(
                                 children: [
@@ -568,8 +572,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
                       child: Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: tokens.roles.error
-                              .withAlpha(26),
+                          color: tokens.roles.error.withAlpha(26),
                           borderRadius: BorderRadius.circular(Workspace.radius),
                           border: Border.all(
                             color: tokens.roles.error.withAlpha(64),
@@ -617,7 +620,9 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
                               _busy || _titleController.text.trim().isEmpty
                               ? null
                               : _submitCustom,
-                          child: Text(editing ? t.common.save : t.goals.modal.create),
+                          child: Text(
+                            editing ? t.common.save : t.goals.modal.create,
+                          ),
                         ),
                       ),
                     )

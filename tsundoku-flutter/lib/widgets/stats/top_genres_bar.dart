@@ -92,25 +92,34 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Wrap(
-            spacing:Workspace.related,
-            crossAxisAlignment:WrapCrossAlignment.center,
-            children:[
-              Icon(LucideIcons.sparkles,size:Workspace.iconSmall,color:theme.textMuted),
-              Text(t.stats.topGenres,style:Theme.of(context).textTheme.titleMedium),
+            spacing: Workspace.related,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Icon(
+                LucideIcons.sparkles,
+                size: Workspace.iconSmall,
+                color: theme.textMuted,
+              ),
+              Text(
+                t.stats.topGenres,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
             ],
           ),
-          SizedBox(height:theme.gap),
+          SizedBox(height: theme.gap),
           Wrap(
-            spacing:Workspace.related,
-            runSpacing:Workspace.tight,
-            children:[
+            spacing: Workspace.related,
+            runSpacing: Workspace.tight,
+            children: [
               for (final cat in _categories)
-                ChoiceChip(label:Text(t['stats.genreCategories.$cat'] as String),
-                selected:cat == _selectedType,
-                onSelected: (_) => setState(() => _selectedType = cat)),
+                ChoiceChip(
+                  label: Text(t['stats.genreCategories.$cat'] as String),
+                  selected: cat == _selectedType,
+                  onSelected: (_) => setState(() => _selectedType = cat),
+                ),
             ],
           ),
-          SizedBox(height:theme.padding),
+          SizedBox(height: theme.padding),
 
           RepaintBoundary(
             child: TweenAnimationBuilder<double>(
@@ -201,7 +210,12 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
                     LayoutBuilder(
                       builder: (context, constraints) {
                         final width = constraints.maxWidth;
-                        final cols = (width / MediaQuery.textScalerOf(context).scale(208)).floor().clamp(1,4).toInt();
+                        final cols =
+                            (width /
+                                    MediaQuery.textScalerOf(context).scale(208))
+                                .floor()
+                                .clamp(1, 4)
+                                .toInt();
 
                         Widget buildGenreCard(GenreItem item, int index) {
                           final color = palette[index % palette.length];
@@ -256,8 +270,7 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
                                   '${item.percentage.round()}%',
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color:
-                                        theme.textSecondary,
+                                    color: theme.textSecondary,
                                   ),
                                 ),
                               ),
@@ -303,5 +316,4 @@ class _TopGenresBarState extends ConsumerState<TopGenresBar> {
       ),
     );
   }
-
 }

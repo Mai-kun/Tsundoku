@@ -2367,13 +2367,15 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     final previous = _statusValue;
     final previousCommitted = _committedProgress;
     final previousPendingSnapshot = _pendingSnapshot;
-    final leavesCompleted =
-        previous == MediaStatus.completed && value != MediaStatus.completed;
-    if (leavesCompleted && target.type != MediaType.movie) {
+    final resetsProgress =
+        previous == MediaStatus.completed &&
+        value != MediaStatus.completed &&
+        !(target.cycleToken != null && target.usesCumulativeHours);
+    if (resetsProgress && target.type != MediaType.movie) {
       final confirmed = await confirmProgressReset(_container, target, value);
       if (!confirmed || !showsTarget() || !identical(_media, target)) return;
     }
-    final progressBeforeReset = leavesCompleted
+    final progressBeforeReset = resetsProgress
         ? readCardProgress(target)
         : null;
 
@@ -2382,7 +2384,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       nextMedia = nextMedia.clearDropReasons();
     }
     final cache = _container.read(mediaDetailCacheProvider);
-    if (leavesCompleted) {
+    if (resetsProgress) {
       nextMedia = writeCardProgress(nextMedia, 0) as MediaDetail;
       if (nextMedia.seasons != null && nextMedia.seasons!.isNotEmpty) {
         nextMedia = nextMedia.copyWithFields(
@@ -2405,7 +2407,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       _media = nextMedia;
       _statusBusy = true;
       _statusError = null;
-      if (leavesCompleted) {
+      if (resetsProgress) {
         _progressValue = 0;
         _committedProgress = 0;
         _pendingSnapshot = null;
@@ -2487,7 +2489,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
           if (needsRollback) {
             _statusValue = previous;
             _media = target;
-            if (leavesCompleted) {
+            if (resetsProgress) {
               _progressValue = progressBeforeReset ?? 0;
               _committedProgress = previousCommitted;
               _pendingSnapshot = previousPendingSnapshot;

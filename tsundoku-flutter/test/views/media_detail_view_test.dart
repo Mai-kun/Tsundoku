@@ -1671,6 +1671,35 @@ void main() {
     await flushTimers(tester);
   });
 
+  testWidgets('leaving a completed Steam repeat preserves lifetime hours', (
+    tester,
+  ) async {
+    final game = mediaPayload({
+      'type': 'game',
+      'externalSource': 'Steam',
+      'externalId': '123',
+      'status': 2,
+      'hoursPlayed': 70,
+      'cycleToken': 'attempt-two',
+      'cycleOrdinal': 2,
+    });
+    final container = await pumpView(
+      tester,
+      handler: (request) =>
+          request.uri.path == '/api/media/m1' ? jsonBody(game) : jsonBody([]),
+    );
+    final sidebar = tester.widget<DetailSidebar>(find.byType(DetailSidebar));
+    final writing = sidebar.onChangeStatus(MediaStatus.onHold);
+    await tester.pump();
+    expect(container.read(confirmDialogProvider).current, isNull);
+    await writing;
+    await tester.pump();
+    expect(overview(tester).media.status, MediaStatus.onHold);
+    expect(overview(tester).media.hoursPlayed, 70);
+    expect(container.read(mediaDetailCacheProvider).peek('m1')?.hoursPlayed, 70);
+    await flushTimers(tester);
+  });
+
   testWidgets('repeat status and drop reason keep the original cycle token', (
     tester,
   ) async {

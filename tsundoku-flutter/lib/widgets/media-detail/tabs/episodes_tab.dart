@@ -15,15 +15,12 @@ import '../../../shared/i18n/generated/legacy_widgets.g.dart' as legacy;
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/index.dart';
+import '../../../shared/ui/button.dart';
 import '../../../shared/ui/tsundoku_scroll.dart';
 import '../detail_types.dart';
 import '../../../shared/utils/ui_settings.dart';
 
 const int _kSegmentLimit = 60;
-const double _kRingRadius = 36;
-const Color _kPurple = Color(0xFF8B7CF6); // #8b7cf6
-const Color _kPurpleDeep = Color(0xFF7C6CF6); // #7c6cf6
-const Color _kSegmentIdle = Color(0xFF222536); // #222536
 const List<int> _kPaceOptions = [1, 2, 3, 5];
 
 class EpisodesTab extends ConsumerStatefulWidget {
@@ -297,147 +294,38 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
 
     final sections = <Widget>[
       Container(
-        padding: const EdgeInsets.all(20), // p-5
+        padding: EdgeInsets.all(th.padding),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12), // rounded-xl
-          border: Border.all(color: Colors.white.withAlpha(15)),
-          color: th.bgSurface, // panel-line
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x0D000000),
-              offset: Offset(0, 1),
-              blurRadius: 2,
-            ),
-          ],
+          borderRadius: BorderRadius.circular(Workspace.panelRadius),
+          border: Border.all(color: th.borderSubtle),
+          color: th.bgCard,
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                SizedBox(
-                  width: 80, // size-20
-                  height: 80,
-                  child: Stack(
-                    children: [
-                      CustomPaint(
-                        size: const Size.square(80),
-                        painter: _EpisodesRingPainter(percent: _pct),
-                      ),
-                      Center(
-                        child: Text(
-                          '${_pct.round()}%',
-                          style: const TextStyle(
-                            fontSize: 14, // text-sm
-                            fontWeight: FontWeight.w700, // font-bold
-                            color: Colors.white,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 16), // gap-4
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        heading.toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 12, // text-xs
-                          fontWeight: FontWeight.w700, // font-bold
-                          letterSpacing: 0.6, // tracking-wider
-                          color: Color(0xFFCBD5E1), // text-slate-300
-                        ),
-                      ),
-                      Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: '${widget.seriesEpisodes.current}',
-                              style: const TextStyle(
-                                fontSize: 30, // text-[30px]
-                                height: 1.0, // leading-none
-                                fontWeight: FontWeight.w800, // font-extrabold
-                                color: Colors.white,
-                              ),
-                            ),
-                            TextSpan(
-                              text: t.episodes.totalEpProgress(
-                                total: widget.seriesEpisodes.total,
-                              ),
-                              style: TextStyle(
-                                fontSize: 18, // text-lg
-                                fontWeight: FontWeight.w600, // font-semibold
-                                color: th.textMuted, // text-muted
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                // Next-up / completed / mark all.
-                Wrap(
-                  spacing: 6, // gap-1.5
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    if (widget.nextUp != null)
-                      _NextUpButton(
-                        label: t.detail.bannerNextEpisodeTag(
-                          season: widget.nextUp!.seasonNumber,
-                          episode: widget.nextUp!.episodeNumber,
-                        ),
-                        tooltip: t.detail.bannerNextEpisode,
-                        disabled: busy,
-                        onTap: () => widget.onWatchNextUp(widget.nextUp!),
-                      )
-                    else if (_seriesFinished)
-                      Container(
-                        height: 36, // h-9
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                        ), // px-3
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: const Color(0x4D34D399),
-                          ), // emerald-400/30
-                          color: const Color(0x1A34D399), // emerald-400/10
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              LucideIcons.circleCheck,
-                              size: 14,
-                              color: Color(0xFF6EE7B7),
-                            ),
-                            const SizedBox(width: 6), // gap-1.5
-                            Text(
-                              t.detail.bannerCompleted,
-                              style: const TextStyle(
-                                fontSize: 12, // text-xs
-                                fontWeight: FontWeight.w700, // font-bold
-                                color: Color(0xFF6EE7B7), // emerald-300
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    _MarkAllButton(
-                      label: t.episodes.markAll,
-                      disabled: _seriesFinished || busy,
-                      onTap: widget.onMarkAll,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 16), // space-y-4
+            Wrap(spacing: Workspace.related, alignment:WrapAlignment.spaceBetween, children:[
+              Semantics(header:true,child:Text(heading,style:Theme.of(context).textTheme.titleMedium)),
+              Text('${_pct.round()}%',style:Theme.of(context).textTheme.labelLarge),
+            ]),
+            const SizedBox(height:Workspace.related),
+            Wrap(spacing: Workspace.related,runSpacing:Workspace.related,alignment:WrapAlignment.spaceBetween,crossAxisAlignment:WrapCrossAlignment.center,children:[
+              Text.rich(TextSpan(children:[
+                TextSpan(text:'${widget.seriesEpisodes.current}', style:Theme.of(context).textTheme.headlineSmall),
+                TextSpan(text:t.episodes.totalEpProgress(total:widget.seriesEpisodes.total),
+                  style:Theme.of(context).textTheme.bodyMedium?.copyWith(color:th.textMuted)),
+              ])),
+              if(widget.nextUp != null)
+                Tooltip(message:t.detail.bannerNextEpisode, child: TsundokuButton(
+                  variant:ButtonVariant.primary,detailAction:true,
+                  onPressed:busy ? null : ()=>widget.onWatchNextUp(widget.nextUp!),
+                  child: Text(t.detail.bannerNextEpisodeTag(
+                    season:widget.nextUp!.seasonNumber,episode:widget.nextUp!.episodeNumber)),
+                ))
+              else if(_seriesFinished)
+                Text(t.progress.completedBadge,style:Theme.of(context).textTheme.labelMedium?.copyWith(color:th.success)),
+              OutlinedButton(onPressed:_seriesFinished || busy ? null : widget.onMarkAll,child:Text(t.episodes.markAll)),
+            ]),
+            const SizedBox(height: Workspace.related),
             if (segments.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 16), // my-4
@@ -464,7 +352,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                                       child: Container(
                                         height: 10, // h-2.5
                                         margin: const EdgeInsets.only(
-                                          right: 3,
+                                          right: Workspace.micro,
                                         ), // gap-[3px]
                                         decoration: BoxDecoration(
                                           borderRadius: BorderRadius.circular(
@@ -473,14 +361,14 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                                           color:
                                               seg.cumulative <=
                                                   widget.seriesEpisodes.current
-                                              ? _kPurpleDeep
+                                              ? TsundokuTheme.of(context).roles.localProgress
                                               : seg.cumulative ==
                                                     widget
                                                             .seriesEpisodes
                                                             .current +
                                                         1
-                                              ? _kPurple.withAlpha(128) // /50
-                                              : Colors.white.withAlpha(26),
+                                              ? th.roles.localProgress
+                                              : th.roles.track,
                                           border:
                                               seg.cumulative ==
                                                   widget
@@ -488,7 +376,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                                                           .current +
                                                       1
                                               ? Border.all(
-                                                  color: _kPurple,
+                                                  color: th.roles.localProgress,
                                                   width: 1.5,
                                                 )
                                               : null,
@@ -513,7 +401,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                         flex: season.totalEpisodes,
                         child: _SeasonBar(
                           season: season,
-                          finished: _isFinished(season),
+
                           t: t,
                           onTap: (value) {
                             if (value == season.currentEpisode) return;
@@ -532,15 +420,15 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                   TextSpan(
                     text: '${t.progress.watchedVerb} ',
                     style: TextStyle(
-                      fontSize: 12, // text-xs
-                      color: th.textMuted, // text-muted
+                      fontSize: 12,
+                      color: th.textMuted,
                     ),
                     children: [
                       TextSpan(
                         text: _formatDuration(_watchedMinutes, t),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w600, // font-semibold
-                          color: Color(0xFFE2E8F0), // text-slate-200
+                          color: th.textPrimary,
                         ),
                       ),
                     ],
@@ -553,9 +441,9 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                     children: [
                       TextSpan(
                         text: _formatDuration(_remainingMinutes, t),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFFE2E8F0),
+                          color: th.textPrimary,
                         ),
                       ),
                     ],
@@ -568,7 +456,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                     children: [
                       TextSpan(
                         text: widget.formatDate(widget.startedAt) ?? '—',
-                        style: const TextStyle(color: Color(0xFFE2E8F0)),
+                        style: TextStyle(color: th.textPrimary),
                       ),
                     ],
                   ),
@@ -581,7 +469,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                       children: [
                         TextSpan(
                           text: widget.formatDate(widget.finishedAt) ?? '—',
-                          style: const TextStyle(color: Color(0xFFE2E8F0)),
+                          style: TextStyle(color: th.textPrimary),
                         ),
                       ],
                     ),
@@ -601,35 +489,34 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
               Container(
                 margin: const EdgeInsets.only(top: 12), // mt-3
                 padding: const EdgeInsets.only(top: 12), // pt-3
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   border: Border(
-                    top: BorderSide(color: Color(0x0DFFFFFF)),
+                    top: BorderSide(color: th.borderSubtle),
                   ), // white/5
                 ),
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         LucideIcons.clock,
                         size: 13,
-                        color: _kPurple,
-                      ), // #8b7cf6
-                      const SizedBox(width: 6),
+                        color: th.roles.link,
+                      ),
+                      const SizedBox(width: 8),
                       Text(
                         '${t.progress.paceLabel}:',
                         style: TextStyle(
-                          fontSize: 12, // text-xs
-                          color: th.textMuted, // text-muted
+                          fontSize: 12,
+                          color: th.textMuted,
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 8),
                       for (final p in _kPaceOptions) ...[
-                        _PaceChip(
-                          value: p,
-                          selected: _pace == p,
-                          onTap: () {
-                            setState(() => _pace = p);
+                                                  ChoiceChip(
+                            label: Text(p.toString()), selected:_pace==p,
+                            onSelected:(_) {
+setState(() => _pace = p);
                             unawaited(
                               ref
                                   .read(uiSettingsProvider.notifier)
@@ -637,19 +524,19 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                             );
                           },
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 8),
                       ],
                       Text(
                         t.episodes.perDay,
                         style: TextStyle(fontSize: 12, color: th.textMuted),
                       ),
                       if (finishEstimate != null) ...[
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 8),
                         Text(
                           '→ $finishEstimate',
-                          style: const TextStyle(
-                            fontSize: 12, // text-xs
-                            color: Color(0xFFCBD5E1), // text-slate-300
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: th.textPrimary,
                           ),
                         ),
                       ],
@@ -678,18 +565,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
             ],
           ),
         ),
-      Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 10,
-        ), // px-3.5 py-2.5
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12), // rounded-xl
-          border: Border.all(color: Colors.white.withAlpha(15)),
-          color: th.bgSurface, // panel-line
-        ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
+      Builder(builder:(context) {
             final filterChips = <Widget>[
               for (final f in [
                 (_EpisodeFilter.all, t.episodes.filterAll, activeAll),
@@ -704,102 +580,32 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                   activeWatched,
                 ),
               ])
-                _FilterChip(
-                  label: '${f.$2} (${f.$3})',
-                  selected: _filter == f.$1,
-                  onTap: () => setState(() => _filter = f.$1),
-                ),
+                ChoiceChip(label:Text('${f.$2} (${f.$3})'),selected:_filter==f.$1,onSelected:(_)=>setState(()=>_filter=f.$1)),
             ];
-
-            final actionButtons = <Widget>[
-              _SortButton(
-                label: widget.sortOrder == 'asc'
-                    ? t.episodes.sortOldFirst
-                    : t.episodes.sortNewFirst,
-                tooltip: t.episodes.sortTitle,
-                onToggle: widget.onToggleSort,
-                th: th,
-              ),
-              if (_activeSeason != null && widget.seasons.length > 1)
-                _SeasonToggleTextButton(
-                  finished: _isFinished(_activeSeason!),
-                  disabled: busy || _activeSeason!.totalEpisodes <= 0,
-                  markLabel: t.episodes.markSeason,
-                  unmarkLabel: t.episodes.unmarkSeason,
-                  onTap: () =>
-                      widget.onToggleSeasonCompleteOf(_activeSeason!.id),
-                ),
-              if (_resetArmed)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _ConfirmResetButton(
-                      disabled: widget.seriesEpisodes.current == 0 || busy,
-                      label: t.episodes.confirmReset,
-                      onTap: () => _requestReset(t),
-                    ),
-                    const SizedBox(width: 6), // gap-1.5
-                    GestureDetector(
-                      onTap: () => setState(() => _resetArmed = false),
-                      child: Text(
-                        t.episodes.cancelReset,
-                        style: TextStyle(
-                          fontSize: 12, // text-xs
-                          color: th.textMuted, // text-muted
-                        ),
-                      ),
-                    ),
-                  ],
-                )
-              else
-                _ResetAllButton(
-                  disabled: widget.seriesEpisodes.current == 0 || busy,
-                  label: t.episodes.resetAll,
-                  onTap: () => _requestReset(t),
-                ),
-            ];
-
-            if (constraints.maxWidth >= 640) {
-              return Row(
-                children: [
-                  Wrap(
-                    spacing: 8, // gap-2
-                    runSpacing: 8,
-                    children: filterChips,
-                  ),
-                  const Spacer(),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (var i = 0; i < actionButtons.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 8), // gap-2
-                        actionButtons[i],
-                      ],
-                    ],
-                  ),
-                ],
-              );
-            }
-
-            return Wrap(
-              spacing: 8, // gap-2
-              runSpacing: 8,
+            final canReset = widget.seriesEpisodes.current > 0 && !busy;
+            final season = _activeSeason;
+            return Wrap(spacing:Workspace.related,runSpacing: Workspace.related,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 ...filterChips,
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (var i = 0; i < actionButtons.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 8), // gap-2
-                      actionButtons[i],
-                    ],
-                  ],
-                ),
+                Tooltip(message:t.episodes.sortTitle,child:TextButton.icon(
+                  onPressed:widget.onToggleSort,
+                  icon: const Icon(LucideIcons.arrowUpDown,size:Workspace.iconSmall),
+                  label: Text(widget.sortOrder=='asc'?t.episodes.sortOldFirst:t.episodes.sortNewFirst),
+                )),
+                if(season!=null && widget.seasons.length>1)
+                  TextButton(
+                    onPressed:busy || season.totalEpisodes<=0 ? null:()=>widget.onToggleSeasonCompleteOf(season.id),
+                    child: Text(_isFinished(season) ? t.episodes.unmarkSeason : t.episodes.markSeason)),
+                if (_resetArmed)...[
+                  TsundokuButton(variant:ButtonVariant.danger,onPressed:canReset ? ()=>_requestReset(t):null,
+                    child: Text(t.episodes.confirmReset)),
+                  TextButton(onPressed:()=>setState(()=>_resetArmed=false),child:Text(t.episodes.cancelReset)),
+                ]else
+                  TextButton(onPressed:canReset ? ()=>_requestReset(t):null,child:Text(t.episodes.resetAll)),
               ],
             );
           },
-        ),
       ),
       Column(
         children: [
@@ -812,15 +618,15 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
               ), // px-4 py-6
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12), // rounded-xl
-                border: Border.all(color: Colors.white.withAlpha(15)),
-                color: th.bgSurface, // panel-line
+                border: Border.all(color: th.borderSubtle),
+                color: th.bgSurface,
               ),
               child: Text(
                 activeAll == 0 ? t.episodes.noEpisodes : t.common.noData,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 14, // text-sm
-                  color: th.textMuted, // text-muted
+                  fontSize: 14,
+                  color: th.textMuted,
                 ),
               ),
             )
@@ -841,7 +647,6 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                         busy: busy,
                         formatDate: widget.formatDate,
                         cleanTitle: cleanEpisodeTitle,
-                        seasonId: _activeSeason?.id ?? '',
                         episodeLabel: t.mediaDetailUi.episodeNumber(
                           episode: episode.number,
                         ),
@@ -877,9 +682,9 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
               liveRegion: true,
               child: Text(
                 errorMessage(widget.progressError!, locale),
-                style: const TextStyle(
-                  fontSize: 12, // text-xs
-                  color: Color(0xFFFDA4AF), // text-rose-300
+                style: TextStyle(
+                  fontSize: 12,
+                  color: th.danger,
                 ),
               ),
             ),
@@ -895,142 +700,15 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
 
 enum _EpisodeFilter { all, unwatched, watched }
 
-class _EpisodesRingPainter extends CustomPainter {
-  final double percent;
-  _EpisodesRingPainter({required this.percent});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final track = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 7
-      ..color = Colors.white.withAlpha(18); // stroke-white/[0.07]
-    canvas.drawCircle(center, _kRingRadius, track);
-
-    final progress = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 7
-      ..strokeCap = StrokeCap.round
-      ..color = _kPurple;
-    final rect = Rect.fromCircle(center: center, radius: _kRingRadius);
-    canvas.drawArc(
-      rect,
-      -math.pi / 2,
-      2 * math.pi * percent / 100,
-      false,
-      progress,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_EpisodesRingPainter old) => old.percent != percent;
-}
-
-class _NextUpButton extends StatelessWidget {
-  final String label;
-  final String tooltip;
-  final bool disabled;
-  final VoidCallback onTap;
-
-  const _NextUpButton({
-    required this.label,
-    required this.tooltip,
-    required this.disabled,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: GestureDetector(
-        onTap: disabled ? null : onTap,
-        child: Container(
-          height: 36, // h-9
-          padding: const EdgeInsets.symmetric(horizontal: 14), // px-3.5
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8), // rounded-lg
-            color: disabled ? _kPurple.withAlpha(153) : _kPurple,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(LucideIcons.play, size: 13, color: Colors.white),
-              const SizedBox(width: 6), // gap-1.5
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 12, // text-xs
-                  fontWeight: FontWeight.w700, // font-bold
-                  color: Colors.white,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Mark all: border-white/10 px-2.5 text-xs.
-class _MarkAllButton extends StatelessWidget {
-  final String label;
-  final bool disabled;
-  final VoidCallback onTap;
-
-  const _MarkAllButton({
-    required this.label,
-    required this.disabled,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: label,
-      child: Semantics(
-        button: true,
-        label: label,
-        child: GestureDetector(
-          onTap: disabled ? null : onTap,
-          child: Container(
-            height: 36, // h-9
-            padding: const EdgeInsets.symmetric(horizontal: 10), // px-2.5
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.white.withAlpha(26)), // /10
-            ),
-            child: Center(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12, // text-xs
-                  fontWeight: FontWeight.w600, // font-semibold
-                  color: disabled
-                      ? const Color(0xFFCBD5E1).withAlpha(153)
-                      : const Color(0xFFCBD5E1), // text-slate-300
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A click sets progress to its proportional position within the season.
 class _SeasonBar extends StatelessWidget {
   final TvSeason season;
-  final bool finished;
+
   final Translations t;
   final void Function(int value) onTap;
 
   const _SeasonBar({
     required this.season,
-    required this.finished,
+
     required this.t,
     required this.onTap,
   });
@@ -1059,11 +737,11 @@ class _SeasonBar extends StatelessWidget {
                 borderRadius: BorderRadius.circular(4), // rounded-[4px]
                 child: Container(
                   height: 10, // h-2.5
-                  color: _kSegmentIdle,
+                  color: TsundokuTheme.of(context).roles.track,
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: AnimatedFractionallySizedBox(
-                      duration: const Duration(milliseconds: 200),
+                      duration: TsundokuTheme.of(context).motion(Workspace.settle),
                       curve: Curves.easeOutCubic,
                       alignment: Alignment.centerLeft,
                       widthFactor:
@@ -1072,10 +750,8 @@ class _SeasonBar extends StatelessWidget {
                               .toDouble(),
                       heightFactor: 1,
                       child: Container(
-                        color: finished
-                            ? const Color(0xB334D399) // emerald-400/70
-                            : _kPurpleDeep,
-                      ),
+                        color:TsundokuTheme.of(context).roles.localProgress,
+),
                     ),
                   ),
                 ),
@@ -1083,58 +759,6 @@ class _SeasonBar extends StatelessWidget {
             ),
           );
         },
-      ),
-    );
-  }
-}
-
-class _PaceChip extends StatelessWidget {
-  final int value;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _PaceChip({
-    required this.value,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected, // aria-pressed
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          height: 20, // h-5
-          constraints: const BoxConstraints(minWidth: 24), // min-w-6
-          padding: const EdgeInsets.symmetric(horizontal: 4), // px-1
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(4), // rounded
-            border: Border.all(
-              color: selected
-                  ? _kPurple.withAlpha(153) // border-[#8b7cf6]/60
-                  : Colors.white.withAlpha(26), // border-white/10
-            ),
-            color: selected
-                ? _kPurple.withAlpha(38) // bg-[#8b7cf6]/15
-                : Colors.transparent,
-          ),
-          child: Center(
-            child: Text(
-              '$value',
-              style: TextStyle(
-                fontSize: 10, // text-[10px]
-                fontWeight: FontWeight.w700, // font-bold
-                color: selected
-                    ? _kPurple
-                    : const Color(0xFF94A3B8), // slate-400
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -1171,12 +795,12 @@ class _SeasonRibbonCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(8), // rounded-lg
           border: Border.all(
             color: active
-                ? _kPurple.withAlpha(128) // border-[#8b7cf6]/50
-                : Colors.white.withAlpha(15), // /[0.06]
+                ? th.roles.localProgress
+                : th.borderSubtle,
           ),
           color: active
-              ? _kPurple.withAlpha(26) // bg-[#8b7cf6]/10
-              : th.bgSurface, // panel-line
+              ? th.bgActive
+              : th.bgSurface,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1185,10 +809,10 @@ class _SeasonRibbonCard extends StatelessWidget {
               t.progress.seasonN(n: season.seasonNumber),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12, // text-xs
+              style: TextStyle(
+                fontSize: 12,
                 fontWeight: FontWeight.w700, // font-bold
-                color: Colors.white,
+                color: th.textPrimary,
               ),
             ),
             Text(
@@ -1197,17 +821,17 @@ class _SeasonRibbonCard extends StatelessWidget {
                 total: season.totalEpisodes,
               ),
               style: TextStyle(
-                fontSize: 11, // text-[11px]
-                color: th.textMuted, // text-muted
+                fontSize: 11,
+                color: th.textMuted,
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
-            const SizedBox(height: 6), // mt-1.5
+            const SizedBox(height: 8), // mt-1.5
             ClipRRect(
               borderRadius: BorderRadius.circular(999),
               child: Container(
                 height: 4, // h-1
-                color: Colors.white.withAlpha(21), // /[0.08]
+                color: th.roles.track,
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: FractionallySizedBox(
@@ -1220,8 +844,8 @@ class _SeasonRibbonCard extends StatelessWidget {
                     heightFactor: 1,
                     child: Container(
                       color: finished
-                          ? const Color(0xFF34D399) // emerald-400
-                          : _kPurple,
+                          ? th.success
+                          : th.roles.localProgress,
                     ),
                   ),
                 ),
@@ -1234,201 +858,7 @@ class _SeasonRibbonCard extends StatelessWidget {
   }
 }
 
-class _FilterChip extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _FilterChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected, // aria-pressed
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 4,
-          ), // px-2.5 py-1
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999), // rounded-full
-            color: selected ? _kPurple.withAlpha(38) : Colors.transparent,
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12, // text-xs
-              fontWeight: FontWeight.w600, // font-semibold
-              color: selected ? _kPurple : const Color(0xFF94A3B8), // slate-400
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SortButton extends StatelessWidget {
-  final String label;
-  final String tooltip;
-  final VoidCallback onToggle;
-  final TsundokuTheme th;
-
-  const _SortButton({
-    required this.label,
-    required this.tooltip,
-    required this.onToggle,
-    required this.th,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: GestureDetector(
-        onTap: onToggle,
-        child: Container(
-          height: 28, // h-7
-          padding: const EdgeInsets.symmetric(horizontal: 8), // px-2
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(6), // rounded-md
-            border: Border.all(color: Colors.white.withAlpha(21)), // /[0.08]
-            color: th.bgSurface.withAlpha(128), // bg-surface/50
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(LucideIcons.arrowUpDown, size: 12, color: _kPurple),
-              const SizedBox(width: 4), // gap-1
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 12, // text-xs
-                  fontWeight: FontWeight.w500, // font-medium
-                  color: Colors.white,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SeasonToggleTextButton extends StatelessWidget {
-  final bool finished;
-  final bool disabled;
-  final String markLabel;
-  final String unmarkLabel;
-  final VoidCallback onTap;
-
-  const _SeasonToggleTextButton({
-    required this.finished,
-    required this.disabled,
-    required this.markLabel,
-    required this.unmarkLabel,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: disabled ? null : onTap,
-      child: Text(
-        finished ? unmarkLabel : markLabel,
-        style: TextStyle(
-          fontSize: 12, // text-xs
-          fontWeight: FontWeight.w600, // font-semibold
-          color: finished
-              ? const Color(0xFF94A3B8) // text-slate-400
-              : const Color(0xFF6EE7B7), // text-emerald-300
-        ),
-      ),
-    );
-  }
-}
-
-class _ConfirmResetButton extends StatelessWidget {
-  final bool disabled;
-  final String label;
-  final VoidCallback onTap;
-
-  const _ConfirmResetButton({
-    required this.disabled,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: disabled ? null : onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 8,
-          vertical: 4,
-        ), // px-2 py-1
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(6), // rounded-md
-          border: Border.all(
-            color: const Color(0x66F43F5E),
-          ), // border-rose-500/40
-          color: const Color(0x26F43F5E), // bg-rose-500/15
-        ),
-        child: Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12, // text-xs
-            fontWeight: FontWeight.w700, // font-bold
-            color: Color(0xFFFDA4AF), // text-rose-300
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Reset all: muted → hover rose.
-class _ResetAllButton extends StatelessWidget {
-  final bool disabled;
-  final String label;
-  final VoidCallback onTap;
-
-  const _ResetAllButton({
-    required this.disabled,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: label,
-      child: GestureDetector(
-        onTap: disabled ? null : onTap,
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12, // text-xs
-            color: disabled
-                ? const Color(0xFF94A3B8).withAlpha(153)
-                : const Color(0xFF94A3B8), // text-muted
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _EpisodeRowWidget extends StatefulWidget {
+class _EpisodeRowWidget extends StatelessWidget {
   final EpisodeRow episode;
   final bool watched;
   final bool next;
@@ -1436,7 +866,6 @@ class _EpisodeRowWidget extends StatefulWidget {
   final bool busy;
   final String? Function(String?) formatDate;
   final String Function(String) cleanTitle;
-  final String seasonId;
   final String episodeLabel;
   final String markUpToLabel;
   final String nextBadgeLabel;
@@ -1454,7 +883,6 @@ class _EpisodeRowWidget extends StatefulWidget {
     required this.busy,
     required this.formatDate,
     required this.cleanTitle,
-    required this.seasonId,
     required this.episodeLabel,
     required this.markUpToLabel,
     required this.nextBadgeLabel,
@@ -1465,226 +893,35 @@ class _EpisodeRowWidget extends StatefulWidget {
     required this.onToggle,
   });
 
-  @override
-  State<_EpisodeRowWidget> createState() => _EpisodeRowWidgetState();
-}
-
-class _EpisodeRowWidgetState extends State<_EpisodeRowWidget> {
-  bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
-    final tooltipLabel = widget.watched
-        ? widget.unwatchLabel
-        : widget.markWatchedLabel;
-    final th = widget.th;
-    final episode = widget.episode;
-    final watched = widget.watched;
-    final next = widget.next;
-    final busy = widget.busy;
-
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
-        curve: Curves.easeOutCubic,
-        margin: const EdgeInsets.only(bottom: 6), // space-y-1.5
-        padding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 8,
-        ), // px-3 py-2
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8), // rounded-lg
-          border: Border.all(
-            color: next
-                ? _kPurple.withAlpha(77) // border-[#8b7cf6]/30
-                : Colors.white.withAlpha(13), // border-white/5
-          ),
-          color: next
-              ? _kPurple.withAlpha(15) // bg-[#8b7cf6]/[0.06]
-              : th.bgSurface, // panel-line
+    final text=Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical:4),
+      child:Row(children:[
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Wrap(spacing:8,runSpacing:4,children:[
+            Text(episodeLabel, style:text.labelMedium?.copyWith(color:th.textMuted)),
+            if(next) Text(nextBadgeLabel,style:text.labelMedium?.copyWith(color:th.roles.link)),
+          ]),
+          Text(cleanTitle(episode.title),style:text.bodyMedium?.copyWith(color:watched?th.textMuted:th.textPrimary)),
+          if (datesVary && episode.airDate != null)
+            Text(formatDate(episode.airDate) ?? '', style:text.bodySmall?.copyWith(color:th.textMuted)),
+        ])),
+        const SizedBox(width:8),
+        if(!watched)...[
+          IconButton(tooltip:markUpToLabel,onPressed:busy?null:onMarkUpTo,icon:const Icon(Icons.done_all)),
+          const SizedBox(width:8),
+        ],
+        IconButton(
+          tooltip:watched ? unwatchLabel : markWatchedLabel,
+          isSelected:watched,
+          selectedIcon:const Icon(LucideIcons.circleCheck),
+          icon:const Icon(Icons.radio_button_unchecked),
+          onPressed:busy?null:onToggle,
         ),
-        child: Row(
-          children: [
-            Container(
-              width: 36, // size-9
-              height: 36,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8), // rounded-lg
-                color: next
-                    ? _kPurple // bg-[#8b7cf6]
-                    : watched
-                    ? Colors.white.withAlpha(13) // bg-white/[0.05]
-                    : th.bgSurface, // color-field
-              ),
-              child: Center(
-                child: Text(
-                  widget.episodeLabel,
-                  style: TextStyle(
-                    fontSize: 12, // text-xs
-                    fontWeight: FontWeight.w700, // font-bold
-                    color: next
-                        ? Colors.white
-                        : watched
-                        ? th
-                              .textMuted // text-muted
-                        : const Color(0xFFCBD5E1), // text-slate-300
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12), // gap-3
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          widget.cleanTitle(episode.title),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14, // text-sm
-                            fontWeight: FontWeight.w600, // font-semibold
-                            color: watched ? th.textMuted : Colors.white,
-                            decoration: TextDecoration.none,
-                          ),
-                        ),
-                      ),
-                      if (next)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ), // px-1.5 py-0.5
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(
-                              color: _kPurple.withAlpha(102),
-                            ), // /40
-                            color: _kPurple.withAlpha(38), // /15
-                          ),
-                          child: Text(
-                            widget.nextBadgeLabel,
-                            style: const TextStyle(
-                              fontSize: 10, // text-[10px]
-                              fontWeight: FontWeight.w700, // font-bold
-                              color: _kPurple,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  if (widget.datesVary && episode.airDate != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2), // mt-0.5
-                      child: Text(
-                        widget.formatDate(episode.airDate) ?? '',
-                        style: TextStyle(
-                          fontSize: 11, // text-[11px]
-                          color: th.textMuted, // text-muted
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            if (!watched)
-              Opacity(
-                opacity: _hovered ? 1.0 : 0.0,
-                child: IgnorePointer(
-                  ignoring: !_hovered,
-                  child: _MarkUpToButton(
-                    label: widget.markUpToLabel,
-                    disabled: busy,
-                    onTap: widget.onMarkUpTo,
-                  ),
-                ),
-              ),
-            const SizedBox(width: 12), // gap-3
-            Semantics(
-              button: true,
-              label: tooltipLabel,
-              child: Tooltip(
-                message: tooltipLabel,
-                child: GestureDetector(
-                  onTap: busy ? null : widget.onToggle,
-                  child: Container(
-                    width: 32, // size-8
-                    height: 32,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        width: 1,
-                        color: watched
-                            ? const Color(0x6634D399) // border-emerald-400/40
-                            : Colors.white.withAlpha(31), // /[0.12]
-                      ),
-                      color: watched
-                          ? const Color(0x3334D399) // bg-emerald-400/20
-                          : th.bgSurface, // color-field
-                    ),
-                    child: watched
-                        ? const Icon(
-                            LucideIcons.check,
-                            size: 15,
-                            color: Color(0xFF34D399),
-                          ) // emerald-400
-                        : null,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Mark-up-to: border-white/10, hover.
-class _MarkUpToButton extends StatelessWidget {
-  final String label;
-  final bool disabled;
-  final VoidCallback onTap;
-
-  const _MarkUpToButton({
-    required this.label,
-    required this.disabled,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: label,
-      child: GestureDetector(
-        onTap: disabled ? null : onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 8,
-            vertical: 4,
-          ), // px-2 py-1
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(6), // rounded-md
-            border: Border.all(color: Colors.white.withAlpha(26)), // /10
-          ),
-          child: Text(
-            '✓ $label',
-            style: TextStyle(
-              fontSize: 11, // text-[11px]
-              fontWeight: FontWeight.w500, // font-medium
-              color: disabled
-                  ? const Color(0xFFCBD5E1).withAlpha(153)
-                  : const Color(0xFFCBD5E1), // text-slate-300
-            ),
-          ),
-        ),
-      ),
+      ]),
     );
   }
 }

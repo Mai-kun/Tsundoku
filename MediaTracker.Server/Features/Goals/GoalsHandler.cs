@@ -1,4 +1,4 @@
-using MediaTracker.Server.Common.Json;
+using System.Text.Json;
 using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
@@ -40,6 +40,8 @@ public interface IGoalsHandler
 
     Task<Result<GoalDto>> CreateAsync(CreateGoalRequest request, CancellationToken ct);
 
+    Task<Result<GoalDto>> PreviewAsync(CreateGoalRequest request, CancellationToken ct);
+
     Task<Result<GoalDto>> UpdateAsync(Guid id, CreateGoalRequest request, CancellationToken ct);
 
     Task<Result> DeleteAsync(Guid id, CancellationToken ct);
@@ -69,18 +71,11 @@ public sealed class GoalsHandler(AppDbContext db) : IGoalsHandler
             return Result<IReadOnlyList<GoalDto>>.Success([]);
         }
 
-        var completed = await LoadCompletedAsync(ct);
-        var blurredSources = await CoverBlurSettings.ReadAsync(db, ct);
-
-        var dtos = new List<GoalDto>(goals.Count);
-        foreach (var goal in goals)
-        {
-            var matched = MatchGoal(goal, completed);
-            dtos.Add(ToDto(goal, matched, blurredSources));
-        }
-
-        return Result<IReadOnlyList<GoalDto>>.Success(dtos);
+        return Result<IReadOnlyList<GoalDto>>.Success(await EvaluateAsync(goals, ct));
     }
+
+    public Task<Result<GoalDto>> PreviewAsync(CreateGoalRequest request, CancellationToken ct) =>
+        SaveAsync(null, request, ct, preview: true);
 
     public Task<Result<GoalDto>> CreateAsync(CreateGoalRequest request, CancellationToken ct) =>
         SaveAsync(null, request, ct);
@@ -88,7 +83,7 @@ public sealed class GoalsHandler(AppDbContext db) : IGoalsHandler
     public Task<Result<GoalDto>> UpdateAsync(Guid id, CreateGoalRequest request, CancellationToken ct) =>
         SaveAsync(id, request, ct);
 
-    private async Task<Result<GoalDto>> SaveAsync(Guid? id, CreateGoalRequest request, CancellationToken ct)
+    private async Task<Result<GoalDto>> SaveAsync(Guid? id, CreateGoalRequest request, CancellationToken ct, bool preview = false)
     {
         if (string.IsNullOrWhiteSpace(request.Title))
         {
@@ -103,10 +98,16 @@ public sealed class GoalsHandler(AppDbContext db) : IGoalsHandler
             return Result<GoalDto>.Failure(Error.Validation($"Year '{request.Year}' is out of range."));
         }
 
-        if (SmartListEvaluator.ParseQuery(request.SmartQueryJson) is
-            { ReleaseYearFrom: int fromYear, ReleaseYearTo: int toYear } && fromYear > toYear)
+        var query = SmartListEvaluator.ParseQuery(request.SmartQueryJson);
+        if (query is { ReleaseYearFrom: int fromYear, ReleaseYearTo: int toYear } && fromYear > toYear)
         {
             return Result<GoalDto>.Failure(Error.Validation("ReleaseYearFrom cannot exceed ReleaseYearTo."));
+        }
+        var mode = CountMode(request.SmartQueryJson);
+        if (mode is not null && (mode is not ("uniqueWorks" or "allCompletions")
+            || query is null || !SmartListEvaluator.IsValidPreview(query)))
+        {
+            return Result<GoalDto>.Failure(Error.Validation("Invalid annual completion metric or conditions."));
         }
 
         var goal = new Goal
@@ -120,7 +121,11 @@ public sealed class GoalsHandler(AppDbContext db) : IGoalsHandler
             SmartQueryJson = string.IsNullOrWhiteSpace(request.SmartQueryJson) ? null : request.SmartQueryJson,
         };
 
-        if (id is Guid existingId)
+        if (preview)
+        {
+            goal.Id = Guid.Empty;
+        }
+        else if (id is Guid existingId)
         {
             goal.Id = existingId;
             if (await db.UpdateGoalAsync(goal, ct) == 0)
@@ -134,8 +139,7 @@ public sealed class GoalsHandler(AppDbContext db) : IGoalsHandler
         }
 
         // Recompute progress using the saved definition, including a changed completion year.
-        var completed = await LoadCompletedAsync(ct);
-        return Result<GoalDto>.Success(ToDto(goal, MatchGoal(goal, completed), await CoverBlurSettings.ReadAsync(db, ct)));
+        return Result<GoalDto>.Success((await EvaluateAsync([goal], ct))[0]);
     }
 
     public async Task<Result> DeleteAsync(Guid id, CancellationToken ct)
@@ -144,6 +148,157 @@ public sealed class GoalsHandler(AppDbContext db) : IGoalsHandler
         return deleted > 0
             ? Result.Success()
             : Result.Failure(Error.NotFound($"Goal '{id}' was not found."));
+    }
+
+    // Goal-only metadata in the existing query envelope. Preserve opaque legacy conditions verbatim.
+    private static string? CountMode(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
+            string? mode = null;
+            foreach (var property in doc.RootElement.EnumerateObject())
+            {
+                if (!property.Name.Equals("goalCountMode", StringComparison.OrdinalIgnoreCase)) continue;
+                if (mode != null || property.Value.ValueKind != JsonValueKind.String) return string.Empty;
+                mode = property.Value.GetString();
+            }
+            return mode;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private async Task<List<GoalDto>> EvaluateAsync(IReadOnlyList<Goal> goals, CancellationToken ct)
+    {
+        var blurredSources = await CoverBlurSettings.ReadAsync(db, ct);
+        var dated = new Dictionary<Guid, DatedGoal>();
+        foreach (var goal in goals)
+        {
+            var mode = CountMode(goal.SmartQueryJson);
+            if (mode is ("uniqueWorks" or "allCompletions") && SmartListEvaluator.ParseQuery(goal.SmartQueryJson) is { } query)
+            {
+                dated[goal.Id] = new DatedGoal(goal, mode == "allCompletions", query);
+            }
+        }
+        if (dated.Count > 0) await CountDatedAsync(goals[0].Year, dated.Values, ct);
+
+        List<MediaItem> completed = dated.Count == goals.Count ? [] : await LoadCompletedAsync(ct);
+        var results = new List<GoalDto>(goals.Count);
+        foreach (var goal in goals)
+        {
+            if (dated.TryGetValue(goal.Id, out var metric))
+            {
+                results.Add(ToDto(goal, metric.Preview, blurredSources, metric.Count));
+            }
+            else
+            {
+                var matched = MatchGoal(goal, completed);
+                results.Add(ToDto(goal, matched
+                    .OrderByDescending(item => item.FinishedAt ?? item.UpdatedAt)
+                    .Take(PreviewCount), blurredSources, matched.Count));
+            }
+        }
+        return results;
+    }
+
+    // One annual aggregation for all opt-in goals. Filter the recorded civil date itself
+    // rather than falling back to UpdatedAt or shifting dates across New Year.
+    private async Task CountDatedAsync(int year, IReadOnlyCollection<DatedGoal> goals, CancellationToken ct)
+    {
+        var connection = await db.OpenConnectionAsync(ct);
+        using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            WITH completions AS (
+                SELECT Id AS MediaId, FinishedAt FROM MediaItems
+                WHERE Status = @done AND FinishedAt >= @first AND FinishedAt < @next
+                UNION ALL
+                SELECT MediaId, FinishedAt FROM ConsumptionCycles
+                WHERE Status = @done AND FinishedAt >= @first AND FinishedAt < @next
+            )
+            SELECT m.Id, COUNT(*), MAX(c.FinishedAt)
+            FROM completions c JOIN MediaItems m ON m.Id = c.MediaId
+            WHERE {AppDbContext.VisibleMediaPredicate}
+            GROUP BY m.Id
+            """;
+        command.Parameters.AddWithValue("@needsReview", (int)SyncStatus.NeedsReview);
+        command.Parameters.AddWithValue("@done", (int)MediaStatus.Completed);
+        command.Parameters.AddWithValue("@first", FormattableString.Invariant($"{year}-01-01"));
+        command.Parameters.AddWithValue("@next", FormattableString.Invariant($"{year + 1}-01-01"));
+
+        const int pageSize = 256;
+        using var rows = await command.ExecuteReaderAsync(ct);
+        var credits = new Dictionary<Guid, (int Count, DateTime Latest)>(pageSize);
+        while (await rows.ReadAsync(ct))
+        {
+            credits.Add(rows.GetGuid(0), (rows.GetInt32(1), rows.GetDateTime(2)));
+            if (credits.Count == pageSize) await FlushAsync();
+        }
+        if (credits.Count > 0) await FlushAsync();
+
+        async Task FlushAsync()
+        {
+            var works = await db.LoadMediaItemsByIdsAsync(credits.Keys, ct);
+            foreach (var goal in goals) goal.Include(works.Values, credits);
+            credits.Clear();
+        }
+    }
+
+    // Predicates and limits apply once per work. Only the credit differs between modes.
+    // Keep at most the explicit smart limit, otherwise just the six most recent covers.
+    private sealed class DatedGoal(Goal goal, bool allCompletions, SmartListQueryDto query)
+    {
+        private readonly List<MediaItem> _candidates = [];
+        private readonly Dictionary<Guid, (int Count, DateTime Latest)> _retained = [];
+        private int _count;
+
+        public int Count => query.Limit > 0 ? _retained.Values.Sum(v => v.Count) : _count;
+        public IEnumerable<MediaItem> Preview => _candidates
+            .OrderByDescending(item => _retained[item.Id].Latest)
+            .ThenBy(item => item.Id)
+            .Take(PreviewCount);
+
+        public void Include(IEnumerable<MediaItem> works, Dictionary<Guid, (int Count, DateTime Latest)> credits)
+        {
+            // A qualifying attempt is completed even if the current work is being reread.
+            if (query.Statuses is { Count: > 0 } statuses && !statuses.Contains(MediaStatus.Completed)) return;
+            if (goal.Category is { Length: > 0 } category && category != "all")
+                works = works.Where(item => MatchesCategory(item, category));
+
+            var matches = SmartListEvaluator.Evaluate(works, query with { Statuses = null });
+            foreach (var work in matches)
+            {
+                var (count, latest) = credits[work.Id];
+                var points = allCompletions ? count : 1;
+                _count += points;
+                _retained.Add(work.Id, (points, latest));
+                _candidates.Add(work);
+            }
+            int keep;
+            if (query.Limit is > 0 and var limit)
+            {
+                keep = limit;
+                SmartListEvaluator.Sort(_candidates, query);
+            }
+            else
+            {
+                keep = PreviewCount;
+                _candidates.Sort((a, b) =>
+                {
+                    var comparison = _retained[b.Id].Latest.CompareTo(_retained[a.Id].Latest);
+                    return comparison == 0 ? a.Id.CompareTo(b.Id) : comparison;
+                });
+            }
+            while (_candidates.Count > keep)
+            {
+                _retained.Remove(_candidates[^1].Id);
+                _candidates.RemoveAt(_candidates.Count - 1);
+            }
+        }
     }
 
     /// <summary>Paged read of every completed item — the count must be exact, never a 500-row page.</summary>
@@ -208,11 +363,9 @@ public sealed class GoalsHandler(AppDbContext db) : IGoalsHandler
         _ => true,
     };
 
-    private static GoalDto ToDto(Goal goal, List<MediaItem> matched, IReadOnlyList<string> blurredSources)
+    private static GoalDto ToDto(Goal goal, IEnumerable<MediaItem> covers, IReadOnlyList<string> blurredSources, int count)
     {
-        var previews = matched
-            .OrderByDescending(item => item.FinishedAt ?? (item.Status == MediaStatus.Completed ? item.UpdatedAt : DateTime.MinValue))
-            .Take(PreviewCount)
+        var previews = covers
             .Select(item => MediaResponseMapper.ToListDto(item, blurredSources))
             .ToList();
 
@@ -223,8 +376,8 @@ public sealed class GoalsHandler(AppDbContext db) : IGoalsHandler
             string.IsNullOrWhiteSpace(goal.Icon) ? "🎯" : goal.Icon,
             goal.Year,
             goal.TargetCount,
-            matched.Count,
-            matched.Count >= goal.TargetCount,
+            count,
+            count >= goal.TargetCount,
             goal.Category,
             goal.SmartQueryJson,
             previews);

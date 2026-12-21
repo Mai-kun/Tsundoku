@@ -152,9 +152,7 @@ void main() {
     final closeIcon = find.byIcon(LucideIcons.x);
     final closeButton = find.ancestor(
       of: closeIcon,
-      matching: find.byWidgetPredicate(
-        (w) => w is IconButton,
-      ),
+      matching: find.byWidgetPredicate((w) => w is IconButton),
     );
     final header = find.ancestor(
       of: closeIcon,

@@ -303,28 +303,76 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Wrap(spacing: Workspace.related, alignment:WrapAlignment.spaceBetween, children:[
-              Semantics(header:true,child:Text(heading,style:Theme.of(context).textTheme.titleMedium)),
-              Text('${_pct.round()}%',style:Theme.of(context).textTheme.labelLarge),
-            ]),
-            const SizedBox(height:Workspace.related),
-            Wrap(spacing: Workspace.related,runSpacing:Workspace.related,alignment:WrapAlignment.spaceBetween,crossAxisAlignment:WrapCrossAlignment.center,children:[
-              Text.rich(TextSpan(children:[
-                TextSpan(text:'${widget.seriesEpisodes.current}', style:Theme.of(context).textTheme.headlineSmall),
-                TextSpan(text:t.episodes.totalEpProgress(total:widget.seriesEpisodes.total),
-                  style:Theme.of(context).textTheme.bodyMedium?.copyWith(color:th.textMuted)),
-              ])),
-              if(widget.nextUp != null)
-                Tooltip(message:t.detail.bannerNextEpisode, child: TsundokuButton(
-                  variant:ButtonVariant.primary,detailAction:true,
-                  onPressed:busy ? null : ()=>widget.onWatchNextUp(widget.nextUp!),
-                  child: Text(t.detail.bannerNextEpisodeTag(
-                    season:widget.nextUp!.seasonNumber,episode:widget.nextUp!.episodeNumber)),
-                ))
-              else if(_seriesFinished)
-                Text(t.progress.completedBadge,style:Theme.of(context).textTheme.labelMedium?.copyWith(color:th.success)),
-              OutlinedButton(onPressed:_seriesFinished || busy ? null : widget.onMarkAll,child:Text(t.episodes.markAll)),
-            ]),
+            Wrap(
+              spacing: Workspace.related,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    heading,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                Text(
+                  '${_pct.round()}%',
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+              ],
+            ),
+            const SizedBox(height: Workspace.related),
+            Wrap(
+              spacing: Workspace.related,
+              runSpacing: Workspace.related,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '${widget.seriesEpisodes.current}',
+                        style: Theme.of(context).textTheme.headlineSmall,
+                      ),
+                      TextSpan(
+                        text: t.episodes.totalEpProgress(
+                          total: widget.seriesEpisodes.total,
+                        ),
+                        style: Theme.of(context).textTheme.bodyMedium
+                            ?.copyWith(color: th.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                if (widget.nextUp != null)
+                  Tooltip(
+                    message: t.detail.bannerNextEpisode,
+                    child: TsundokuButton(
+                      variant: ButtonVariant.primary,
+                      detailAction: true,
+                      onPressed: busy
+                          ? null
+                          : () => widget.onWatchNextUp(widget.nextUp!),
+                      child: Text(
+                        t.detail.bannerNextEpisodeTag(
+                          season: widget.nextUp!.seasonNumber,
+                          episode: widget.nextUp!.episodeNumber,
+                        ),
+                      ),
+                    ),
+                  )
+                else if (_seriesFinished)
+                  Text(
+                    t.progress.completedBadge,
+                    style: Theme.of(context).textTheme.labelMedium
+                        ?.copyWith(color: th.success),
+                  ),
+                OutlinedButton(
+                  onPressed: _seriesFinished || busy ? null : widget.onMarkAll,
+                  child: Text(t.episodes.markAll),
+                ),
+              ],
+            ),
             const SizedBox(height: Workspace.related),
             if (segments.isNotEmpty)
               Padding(
@@ -361,7 +409,9 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                                           color:
                                               seg.cumulative <=
                                                   widget.seriesEpisodes.current
-                                              ? TsundokuTheme.of(context).roles.localProgress
+                                              ? TsundokuTheme.of(context)
+                                                    .roles
+                                                    .localProgress
                                               : seg.cumulative ==
                                                     widget
                                                             .seriesEpisodes
@@ -419,10 +469,7 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                 Text.rich(
                   TextSpan(
                     text: '${t.progress.watchedVerb} ',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: th.textMuted,
-                    ),
+                    style: TextStyle(fontSize: 12, color: th.textMuted),
                     children: [
                       TextSpan(
                         text: _formatDuration(_watchedMinutes, t),
@@ -498,25 +545,19 @@ class _EpisodesTabState extends ConsumerState<EpisodesTab> {
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
-                      Icon(
-                        LucideIcons.clock,
-                        size: 13,
-                        color: th.roles.link,
-                      ),
+                      Icon(LucideIcons.clock, size: 13, color: th.roles.link),
                       const SizedBox(width: 8),
                       Text(
                         '${t.progress.paceLabel}:',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: th.textMuted,
-                        ),
+                        style: TextStyle(fontSize: 12, color: th.textMuted),
                       ),
                       const SizedBox(width: 8),
                       for (final p in _kPaceOptions) ...[
-                                                  ChoiceChip(
-                            label: Text(p.toString()), selected:_pace==p,
-                            onSelected:(_) {
-setState(() => _pace = p);
+                        ChoiceChip(
+                          label: Text(p.toString()),
+                          selected: _pace == p,
+                          onSelected: (_) {
+                            setState(() => _pace = p);
                             unawaited(
                               ref
                                   .read(uiSettingsProvider.notifier)
@@ -534,10 +575,7 @@ setState(() => _pace = p);
                         const SizedBox(width: 8),
                         Text(
                           '→ $finishEstimate',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: th.textPrimary,
-                          ),
+                          style: TextStyle(fontSize: 12, color: th.textPrimary),
                         ),
                       ],
                     ],
@@ -565,47 +603,76 @@ setState(() => _pace = p);
             ],
           ),
         ),
-      Builder(builder:(context) {
-            final filterChips = <Widget>[
-              for (final f in [
-                (_EpisodeFilter.all, t.episodes.filterAll, activeAll),
-                (
-                  _EpisodeFilter.unwatched,
-                  t.episodes.filterUnwatched,
-                  activeAll - activeWatched,
+      Builder(
+        builder: (context) {
+          final filterChips = <Widget>[
+            for (final f in [
+              (_EpisodeFilter.all, t.episodes.filterAll, activeAll),
+              (
+                _EpisodeFilter.unwatched,
+                t.episodes.filterUnwatched,
+                activeAll - activeWatched,
+              ),
+              (_EpisodeFilter.watched, t.episodes.filterWatched, activeWatched),
+            ])
+              ChoiceChip(
+                label: Text('${f.$2} (${f.$3})'),
+                selected: _filter == f.$1,
+                onSelected: (_) => setState(() => _filter = f.$1),
+              ),
+          ];
+          final canReset = widget.seriesEpisodes.current > 0 && !busy;
+          final season = _activeSeason;
+          return Wrap(
+            spacing: Workspace.related,
+            runSpacing: Workspace.related,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ...filterChips,
+              Tooltip(
+                message: t.episodes.sortTitle,
+                child: TextButton.icon(
+                  onPressed: widget.onToggleSort,
+                  icon: const Icon(
+                    LucideIcons.arrowUpDown,
+                    size: Workspace.iconSmall,
+                  ),
+                  label: Text(
+                    widget.sortOrder == 'asc'
+                        ? t.episodes.sortOldFirst
+                        : t.episodes.sortNewFirst,
+                  ),
                 ),
-                (
-                  _EpisodeFilter.watched,
-                  t.episodes.filterWatched,
-                  activeWatched,
+              ),
+              if (season != null && widget.seasons.length > 1)
+                TextButton(
+                  onPressed: busy || season.totalEpisodes <= 0
+                      ? null
+                      : () => widget.onToggleSeasonCompleteOf(season.id),
+                  child: Text(
+                    _isFinished(season)
+                        ? t.episodes.unmarkSeason
+                        : t.episodes.markSeason,
+                  ),
                 ),
-              ])
-                ChoiceChip(label:Text('${f.$2} (${f.$3})'),selected:_filter==f.$1,onSelected:(_)=>setState(()=>_filter=f.$1)),
-            ];
-            final canReset = widget.seriesEpisodes.current > 0 && !busy;
-            final season = _activeSeason;
-            return Wrap(spacing:Workspace.related,runSpacing: Workspace.related,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                ...filterChips,
-                Tooltip(message:t.episodes.sortTitle,child:TextButton.icon(
-                  onPressed:widget.onToggleSort,
-                  icon: const Icon(LucideIcons.arrowUpDown,size:Workspace.iconSmall),
-                  label: Text(widget.sortOrder=='asc'?t.episodes.sortOldFirst:t.episodes.sortNewFirst),
-                )),
-                if(season!=null && widget.seasons.length>1)
-                  TextButton(
-                    onPressed:busy || season.totalEpisodes<=0 ? null:()=>widget.onToggleSeasonCompleteOf(season.id),
-                    child: Text(_isFinished(season) ? t.episodes.unmarkSeason : t.episodes.markSeason)),
-                if (_resetArmed)...[
-                  TsundokuButton(variant:ButtonVariant.danger,onPressed:canReset ? ()=>_requestReset(t):null,
-                    child: Text(t.episodes.confirmReset)),
-                  TextButton(onPressed:()=>setState(()=>_resetArmed=false),child:Text(t.episodes.cancelReset)),
-                ]else
-                  TextButton(onPressed:canReset ? ()=>_requestReset(t):null,child:Text(t.episodes.resetAll)),
-              ],
-            );
-          },
+              if (_resetArmed) ...[
+                TsundokuButton(
+                  variant: ButtonVariant.danger,
+                  onPressed: canReset ? () => _requestReset(t) : null,
+                  child: Text(t.episodes.confirmReset),
+                ),
+                TextButton(
+                  onPressed: () => setState(() => _resetArmed = false),
+                  child: Text(t.episodes.cancelReset),
+                ),
+              ] else
+                TextButton(
+                  onPressed: canReset ? () => _requestReset(t) : null,
+                  child: Text(t.episodes.resetAll),
+                ),
+            ],
+          );
+        },
       ),
       Column(
         children: [
@@ -624,10 +691,7 @@ setState(() => _pace = p);
               child: Text(
                 activeAll == 0 ? t.episodes.noEpisodes : t.common.noData,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: th.textMuted,
-                ),
+                style: TextStyle(fontSize: 14, color: th.textMuted),
               ),
             )
           else
@@ -682,10 +746,7 @@ setState(() => _pace = p);
               liveRegion: true,
               child: Text(
                 errorMessage(widget.progressError!, locale),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: th.danger,
-                ),
+                style: TextStyle(fontSize: 12, color: th.danger),
               ),
             ),
           ),
@@ -741,7 +802,8 @@ class _SeasonBar extends StatelessWidget {
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: AnimatedFractionallySizedBox(
-                      duration: TsundokuTheme.of(context).motion(Workspace.settle),
+                      duration: TsundokuTheme.of(context)
+                          .motion(Workspace.settle),
                       curve: Curves.easeOutCubic,
                       alignment: Alignment.centerLeft,
                       widthFactor:
@@ -750,8 +812,8 @@ class _SeasonBar extends StatelessWidget {
                               .toDouble(),
                       heightFactor: 1,
                       child: Container(
-                        color:TsundokuTheme.of(context).roles.localProgress,
-),
+                        color: TsundokuTheme.of(context).roles.localProgress,
+                      ),
                     ),
                   ),
                 ),
@@ -794,13 +856,9 @@ class _SeasonRibbonCard extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(8), // rounded-lg
           border: Border.all(
-            color: active
-                ? th.roles.localProgress
-                : th.borderSubtle,
+            color: active ? th.roles.localProgress : th.borderSubtle,
           ),
-          color: active
-              ? th.bgActive
-              : th.bgSurface,
+          color: active ? th.bgActive : th.bgSurface,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -843,9 +901,7 @@ class _SeasonRibbonCard extends StatelessWidget {
                         : 0,
                     heightFactor: 1,
                     child: Container(
-                      color: finished
-                          ? th.success
-                          : th.roles.localProgress,
+                      color: finished ? th.success : th.roles.localProgress,
                     ),
                   ),
                 ),
@@ -893,35 +949,64 @@ class _EpisodeRowWidget extends StatelessWidget {
     required this.onToggle,
   });
 
-
   @override
   Widget build(BuildContext context) {
-    final text=Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical:4),
-      child:Row(children:[
-        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Wrap(spacing:8,runSpacing:4,children:[
-            Text(episodeLabel, style:text.labelMedium?.copyWith(color:th.textMuted)),
-            if(next) Text(nextBadgeLabel,style:text.labelMedium?.copyWith(color:th.roles.link)),
-          ]),
-          Text(cleanTitle(episode.title),style:text.bodyMedium?.copyWith(color:watched?th.textMuted:th.textPrimary)),
-          if (datesVary && episode.airDate != null)
-            Text(formatDate(episode.airDate) ?? '', style:text.bodySmall?.copyWith(color:th.textMuted)),
-        ])),
-        const SizedBox(width:8),
-        if(!watched)...[
-          IconButton(tooltip:markUpToLabel,onPressed:busy?null:onMarkUpTo,icon:const Icon(Icons.done_all)),
-          const SizedBox(width:8),
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    Text(
+                      episodeLabel,
+                      style: text.labelMedium?.copyWith(color: th.textMuted),
+                    ),
+                    if (next)
+                      Text(
+                        nextBadgeLabel,
+                        style: text.labelMedium?.copyWith(color: th.roles.link),
+                      ),
+                  ],
+                ),
+                Text(
+                  cleanTitle(episode.title),
+                  style: text.bodyMedium?.copyWith(
+                    color: watched ? th.textMuted : th.textPrimary,
+                  ),
+                ),
+                if (datesVary && episode.airDate != null)
+                  Text(
+                    formatDate(episode.airDate) ?? '',
+                    style: text.bodySmall?.copyWith(color: th.textMuted),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (!watched) ...[
+            IconButton(
+              tooltip: markUpToLabel,
+              onPressed: busy ? null : onMarkUpTo,
+              icon: const Icon(Icons.done_all),
+            ),
+            const SizedBox(width: 8),
+          ],
+          IconButton(
+            tooltip: watched ? unwatchLabel : markWatchedLabel,
+            isSelected: watched,
+            selectedIcon: const Icon(LucideIcons.circleCheck),
+            icon: const Icon(Icons.radio_button_unchecked),
+            onPressed: busy ? null : onToggle,
+          ),
         ],
-        IconButton(
-          tooltip:watched ? unwatchLabel : markWatchedLabel,
-          isSelected:watched,
-          selectedIcon:const Icon(LucideIcons.circleCheck),
-          icon:const Icon(Icons.radio_button_unchecked),
-          onPressed:busy?null:onToggle,
-        ),
-      ]),
+      ),
     );
   }
 }

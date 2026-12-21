@@ -233,50 +233,93 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: Workspace.related,
             children: [
-              Semantics(header:true, child: Text(widget.label,style:type.titleMedium)),
+              Semantics(
+                header: true,
+                child: Text(widget.label, style: type.titleMedium),
+              ),
               if (isCompleted)
-                Wrap(spacing: Workspace.tight, crossAxisAlignment: WrapCrossAlignment.center,children: [
-                  Icon(LucideIcons.check,size: Workspace.iconSmall,color:th.success),
-                  Text(t.progress.completedBadge,style:type.labelMedium?.copyWith(color: th.success)),
-                ]),
-              if(widget.total > 0) Text('${_pct.round()}%',style:type.labelLarge),
+                Wrap(
+                  spacing: Workspace.tight,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Icon(
+                      LucideIcons.check,
+                      size: Workspace.iconSmall,
+                      color: th.success,
+                    ),
+                    Text(
+                      t.progress.completedBadge,
+                      style: type.labelMedium?.copyWith(color: th.success),
+                    ),
+                  ],
+                ),
+              if (widget.total > 0)
+                Text('${_pct.round()}%', style: type.labelLarge),
             ],
           ),
-          const SizedBox(height:Workspace.related),
+          const SizedBox(height: Workspace.related),
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: Workspace.related,runSpacing: Workspace.related,
-            children:[
+            spacing: Workspace.related,
+            runSpacing: Workspace.related,
+            children: [
               Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: Workspace.related,
-                children:[
+                children: [
                   if (_isEditing)
-                    _EditValueField(value: widget.value,total: widget.total,onCommit:_commitEditing,
-                      onCancel:()=>setState(()=>_isEditing=false))
+                    _EditValueField(
+                      value: widget.value,
+                      total: widget.total,
+                      onCommit: _commitEditing,
+                      onCancel: () => setState(() => _isEditing = false),
+                    )
                   else
-                    _ProgressCounter(value:widget.value,
-                      text:widget.counterText ?? formatNumber(widget.value,locale),
-                      title:t.progress.manualInputTitle,onTap:_startEditing),
-                  if(widget.total > 0)
-                    Tooltip(message:widget.totalTooltip ?? '',
-                      child:Text('/ ${formatNumber(widget.total,locale)} ${widget.unitShort}',
-                        style:type.bodyMedium?.copyWith(color:th.textMuted))),
+                    _ProgressCounter(
+                      value: widget.value,
+                      text:
+                          widget.counterText ??
+                          formatNumber(widget.value, locale),
+                      title: t.progress.manualInputTitle,
+                      onTap: _startEditing,
+                    ),
+                  if (widget.total > 0)
+                    Tooltip(
+                      message: widget.totalTooltip ?? '',
+                      child: Text(
+                        '/ ${formatNumber(widget.total, locale)} ${widget.unitShort}',
+                        style: type.bodyMedium?.copyWith(color: th.textMuted),
+                      ),
+                    ),
                 ],
               ),
-              Wrap(spacing:Workspace.related,runSpacing:Workspace.related,
-                crossAxisAlignment:WrapCrossAlignment.center,
-                children:[
-                  if(!_isEmpty) OutlinedButton(
-                    onPressed:widget.value <= 0 ? null : ()=>widget.onStep(-1),
-                    child:Text('-1',semanticsLabel:t.card.decrement)),
-                  if(!isCompleted) TsundokuButton(
-                    variant:ButtonVariant.primary,detailAction:true,
-                    onPressed:()=>widget.onStep(1),
-                    child:Text(_isEmpty ? t.progress.startButton : '+1')),
-                  if(!_isEmpty && !isCompleted && (widget.total==0 || widget.total-widget.value>=5))
-                    OutlinedButton(onPressed:()=>widget.onStep(5),child:const Text('+5')),
+              Wrap(
+                spacing: Workspace.related,
+                runSpacing: Workspace.related,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (!_isEmpty)
+                    OutlinedButton(
+                      onPressed: widget.value <= 0
+                          ? null
+                          : () => widget.onStep(-1),
+                      child: Text('-1', semanticsLabel: t.card.decrement),
+                    ),
+                  if (!isCompleted)
+                    TsundokuButton(
+                      variant: ButtonVariant.primary,
+                      detailAction: true,
+                      onPressed: () => widget.onStep(1),
+                      child: Text(_isEmpty ? t.progress.startButton : '+1'),
+                    ),
+                  if (!_isEmpty &&
+                      !isCompleted &&
+                      (widget.total == 0 || widget.total - widget.value >= 5))
+                    OutlinedButton(
+                      onPressed: () => widget.onStep(5),
+                      child: const Text('+5'),
+                    ),
                 ],
               ),
             ],
@@ -289,7 +332,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                 liveRegion: true, // role="alert"
                 child: Text(
                   errorText,
-                  style:type.bodySmall?.copyWith(color:th.danger),
+                  style: type.bodySmall?.copyWith(color: th.danger),
                 ),
               ),
             ),
@@ -299,10 +342,20 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
             // role="slider": aria-valuenow/min/max.
             Semantics(
               slider: true,
-              onIncrease:widget.value < widget.total ? ()=>_applyValue(widget.value+1) : null,
-              onDecrease: widget.value > 0 ? ()=>_applyValue(widget.value-1) : null,
+              onIncrease: widget.value < widget.total
+                  ? () => _applyValue(widget.value + 1)
+                  : null,
+              onDecrease: widget.value > 0
+                  ? () => _applyValue(widget.value - 1)
+                  : null,
               label: widget.label,
               value: '${widget.value}/${widget.total}',
+              increasedValue: widget.value < widget.total
+                  ? '${widget.value + 1}/${widget.total}'
+                  : null,
+              decreasedValue: widget.value > 0
+                  ? '${widget.value - 1}/${widget.total}'
+                  : null,
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final barWidth = constraints.maxWidth;
@@ -331,108 +384,109 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                     onPointerUp: (_) => _isDragging = false,
                     onPointerCancel: (_) => _isDragging = false,
                     child: ConstrainedBox(
-                      constraints:BoxConstraints(minHeight:th.target(context)),
+                      constraints: BoxConstraints(
+                        minHeight: th.target(context),
+                      ),
                       child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment:MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (_segmented)
-                          Row(
-                            children: [
-                              for (var i = 0; i < widget.total; i++)
-                                Expanded(
-                                  child: Container(
-                                    height: 10,
-                                    margin: EdgeInsets.only(
-                                      right: i == widget.total - 1 ? 0 : 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(3),
-                                      color: i < widget.value
-                                          ? th.roles.localProgress
-                                          : th.roles.track,
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (_segmented)
+                            Row(
+                              children: [
+                                for (var i = 0; i < widget.total; i++)
+                                  Expanded(
+                                    child: Container(
+                                      height: 10,
+                                      margin: EdgeInsets.only(
+                                        right: i == widget.total - 1 ? 0 : 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(3),
+                                        color: i < widget.value
+                                            ? th.roles.localProgress
+                                            : th.roles.track,
+                                      ),
                                     ),
                                   ),
-                                ),
-                            ],
-                          )
-                        else
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(999),
-                            child: Container(
-                              height: 10,
-                              color: th.roles.track,
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: AnimatedContainer(
-                                  duration:th.motion(Workspace.quick),
-                                  curve: Curves.easeOut,
-                                  width: barWidth * _pct / 100,
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(999),
-                                    color: th.roles.localProgress,
+                              ],
+                            )
+                          else
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(999),
+                              child: Container(
+                                height: 10,
+                                color: th.roles.track,
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: AnimatedContainer(
+                                    duration: th.motion(Workspace.quick),
+                                    curve: Curves.easeOut,
+                                    width: barWidth * _pct / 100,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(999),
+                                      color: th.roles.localProgress,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                        if (!_segmented) ...[
-                          const SizedBox(height: 6),
-                          SizedBox(
-                            height: 6,
-                            child: Stack(
-                              children: [
-                                for (final m in _milestones)
+                          if (!_segmented) ...[
+                            const SizedBox(height: 6),
+                            SizedBox(
+                              height: 6,
+                              child: Stack(
+                                children: [
+                                  for (final m in _milestones)
+                                    Positioned(
+                                      left:
+                                          barWidth * m / 100 -
+                                          3, // -translate-x-1/2
+                                      top: 0,
+                                      child: Container(
+                                        width: 6,
+                                        height: 6,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: _pct >= m
+                                              ? th.roles.localProgress
+                                              : th.roles.track,
+                                        ),
+                                      ),
+                                    ),
                                   Positioned(
-                                    left:
-                                        barWidth * m / 100 -
-                                        3, // -translate-x-1/2
+                                    right: 0,
                                     top: 0,
                                     child: Container(
                                       width: 6,
                                       height: 6,
                                       decoration: BoxDecoration(
                                         shape: BoxShape.circle,
-                                        color: _pct >= m
+                                        color: _pct >= 100
                                             ? th.roles.localProgress
                                             : th.roles.track,
                                       ),
                                     ),
                                   ),
-                                Positioned(
-                                  right: 0,
-                                  top: 0,
-                                  child: Container(
-                                    width: 6,
-                                    height: 6,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: _pct >= 100
-                                          ? th.roles.localProgress
-                                          : th.roles.track,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
+                          ],
                         ],
-                      ],
-                    ),
+                      ),
                     ),
                   );
                 },
               ),
             ),
-            Wrap(alignment:WrapAlignment.spaceBetween,spacing:Workspace.related,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: Workspace.related,
               children: [
                 Text(
                   _doneCaption(t, locale),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: th.textMuted,
-                  ),
+                  style: TextStyle(fontSize: 12, color: th.textMuted),
                 ),
                 if (!isCompleted)
                   Text(
@@ -455,7 +509,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
               padding: const EdgeInsets.only(top: 16),
               child: Text(
                 widget.startHint,
-                style: type.bodySmall?.copyWith(color:th.textMuted),
+                style: type.bodySmall?.copyWith(color: th.textMuted),
               ),
             )
           else if (isCompleted) ...[
@@ -464,24 +518,59 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                 widget.total > 0)
               Padding(
                 padding: const EdgeInsets.only(top: 16),
-                child: Wrap(spacing:Workspace.group, runSpacing: Workspace.related, alignment:WrapAlignment.spaceBetween,
-                  children:[
-                    Column(crossAxisAlignment:CrossAxisAlignment.start, children:[
-                      Text(t.progress.totalTimeLabel, style:type.bodySmall?.copyWith(color:th.textMuted)),
-                      Text(_formatDuration(_totalMinutes, t),style:type.titleMedium),
-                    ]),
-                    if(finishedDateLabel!=null) Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                      Text(t.progress.finishedOn,style:type.bodySmall?.copyWith(color:th.textMuted)),
-                      Text(finishedDateLabel,style:type.titleMedium),
-                    ]),
-                  ]),
+                child: Wrap(
+                  spacing: Workspace.group,
+                  runSpacing: Workspace.related,
+                  alignment: WrapAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t.progress.totalTimeLabel,
+                          style: type.bodySmall?.copyWith(color: th.textMuted),
+                        ),
+                        Text(
+                          _formatDuration(_totalMinutes, t),
+                          style: type.titleMedium,
+                        ),
+                      ],
+                    ),
+                    if (finishedDateLabel != null)
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            t.progress.finishedOn,
+                            style: type.bodySmall?.copyWith(
+                              color: th.textMuted,
+                            ),
+                          ),
+                          Text(finishedDateLabel, style: type.titleMedium),
+                        ],
+                      ),
+                  ],
+                ),
               ),
-          ] else if(widget.minsPerUnit!=null && widget.minsPerUnit!>0 && widget.total>0)...[
+          ] else if (widget.minsPerUnit != null &&
+              widget.minsPerUnit! > 0 &&
+              widget.total > 0) ...[
             const SizedBox(height: Workspace.inset),
-            Text(widget.remainLabel.isNotEmpty ? widget.remainLabel:t.progress.remainingTimeLabel,
-                 style:type.bodySmall?.copyWith(color:th.textMuted)),
-            Text(_formatDuration(_remainingMinutes,t),style:type.titleMedium),
-            if(unitDurationCaption!=null) Text(unitDurationCaption,style:type.bodySmall?.copyWith(color:th.textMuted)),
+            Text(
+              widget.remainLabel.isNotEmpty
+                  ? widget.remainLabel
+                  : t.progress.remainingTimeLabel,
+              style: type.bodySmall?.copyWith(color: th.textMuted),
+            ),
+            Text(
+              _formatDuration(_remainingMinutes, t),
+              style: type.titleMedium,
+            ),
+            if (unitDurationCaption != null)
+              Text(
+                unitDurationCaption,
+                style: type.bodySmall?.copyWith(color: th.textMuted),
+              ),
             if (widget.paceOptions.isNotEmpty && _remainingUnits > 0)
               Padding(
                 padding: const EdgeInsets.only(top: 16),
@@ -490,11 +579,11 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                   spacing: 8,
                   runSpacing: Workspace.related,
                   children: [
-                    Text(t.progress.paceLabel,style:type.labelMedium),
+                    Text(t.progress.paceLabel, style: type.labelMedium),
                     for (final p in widget.paceOptions)
                       ChoiceChip(
                         label: Text(p.toString()),
-                        selected:_pace==p,
+                        selected: _pace == p,
                         onSelected: (_) {
                           setState(() => _pace = p);
                           final kind = widget.paceKind;
@@ -514,7 +603,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                     if (finishEstimate != null)
                       Text(
                         '→ $finishEstimate',
-                        style: type.bodySmall?.copyWith(color:th.textMuted),
+                        style: type.bodySmall?.copyWith(color: th.textMuted),
                       ),
                   ],
                 ),
@@ -570,8 +659,9 @@ class _ProgressCounterState extends State<_ProgressCounter> {
           child: Text(
             widget.text,
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              color:TsundokuTheme.of(context).textPrimary,
-              fontFeatures:const [FontFeature.tabularFigures()]),
+              color: TsundokuTheme.of(context).textPrimary,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
         ),
       ),
@@ -641,9 +731,11 @@ class _EditValueFieldState extends State<_EditValueField> {
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-        color: th.textPrimary, fontFeatures:const [FontFeature.tabularFigures()]),
-      textAlign:TextAlign.center,
-      contentPadding: const EdgeInsets.symmetric(horizontal:Workspace.related),
+        color: th.textPrimary,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+      textAlign: TextAlign.center,
+      contentPadding: const EdgeInsets.symmetric(horizontal: Workspace.related),
       onSubmitted: widget.onCommit,
     );
   }

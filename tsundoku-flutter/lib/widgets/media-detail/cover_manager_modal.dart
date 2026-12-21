@@ -262,12 +262,14 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _buildHeader(t, th, covers),
-            Flexible(child:TsundokuSmoothScrollView(child:Column(
-              crossAxisAlignment:CrossAxisAlignment.stretch, children:[
-                _buildAddSection(t,th),
-                _buildGallery(t,covers),
-              ],
-            ))),
+            Flexible(
+              child: TsundokuSmoothScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [_buildAddSection(t, th), _buildGallery(t, covers)],
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -276,78 +278,173 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
 
   // ---- Header ----
 
-  Widget _buildHeader(Translations t, TsundokuTheme th,List<MediaCoverItem> covers) {
+  Widget _buildHeader(
+    Translations t,
+    TsundokuTheme th,
+    List<MediaCoverItem> covers,
+  ) {
     return Container(
-      padding:const EdgeInsetsDirectional.fromSTEB(16,8,8,8),
-      decoration: BoxDecoration(border:Border(bottom:BorderSide(color:th.borderSubtle))),
-      child:Row(children:[
-        Expanded(child:Semantics(header:true,child:Text(t.coversModal.title,style:Theme.of(context).textTheme.titleMedium))),
-        if(covers.isNotEmpty) Text(covers.length.toString(),style:Theme.of(context).textTheme.labelLarge),
-        const SizedBox(width:Workspace.related),
-        IconButton(onPressed:widget.onClose,tooltip:t.coversModal.close,icon:const Icon(LucideIcons.x)),
-      ]),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 8),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: th.borderSubtle)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                t.coversModal.title,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+          ),
+          if (covers.isNotEmpty)
+            Text(
+              covers.length.toString(),
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+          const SizedBox(width: Workspace.related),
+          IconButton(
+            onPressed: widget.onClose,
+            tooltip: t.coversModal.close,
+            icon: const Icon(LucideIcons.x),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildAddSection(Translations t, TsundokuTheme th) {
-    final labels=t.coversModal;
-    final byUrl=_addMode==_AddMode.url;
-    final saving=_busy&&_actionId==null&&!_fetchingVolumes;
+    final labels = t.coversModal;
+    final byUrl = _addMode == _AddMode.url;
+    final saving = _busy && _actionId == null && !_fetchingVolumes;
     return Padding(
-      padding:const EdgeInsets.all(Workspace.inset),
-      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Wrap(spacing:Workspace.related,runSpacing:Workspace.related,children:[
-          for(final mode in _AddMode.values)
-            ChoiceChip(label:Text(mode==_AddMode.url?labels.addByUrl:labels.uploadFile),
-              selected:_addMode==mode,
-              onSelected:_busy?null:(_)=>setState(()=>_addMode=mode)),
-          if (widget.media.type==MediaType.manga)
-            OutlinedButton(onPressed:_busy||_fetchingVolumes?null:()=>unawaited(_fetchVolumes()),
-              child:Text(_fetchingVolumes?labels.fetchingVolumes:labels.fetchVolumes)),
-        ]),
-        CheckboxListTile(
-          contentPadding:EdgeInsets.zero,
-          controlAffinity:ListTileControlAffinity.leading,
-          value:_setAsActive,title:Text(labels.setAsActive),
-          onChanged:_busy?null:(value)=>setState(()=>_setAsActive=value??false),
-        ),
-        Flex(
-          direction:MediaQuery.textScalerOf(context).scale(16)>20||MediaQuery.sizeOf(context).width<600?Axis.vertical:Axis.horizontal,
-          mainAxisSize:MainAxisSize.min,
-          children:[
-            Flexible(fit:FlexFit.loose,child:byUrl?
-              TsundokuTextField(controller:_urlController,enabled:!_busy,
-                onSubmitted:(_)=>unawaited(_addByUrl()),placeholder:labels.urlPlaceholder):
-              PlatformDropZone(
-                enabled:!_busy,
-                onFilesDropped:(files){
-                  if(files.isEmpty||!mounted)return;
-                  setState(()=>_selectedFile=(name:files.first.name,bytes:files.first.bytes));
-                  unawaited(_addByFile());
-                },
-                child:OutlinedButton(onPressed:_busy?null:()async{
-                  final picked=await platformService.pickFile();
-                  if(picked!=null&&mounted)setState(()=>_selectedFile=picked);
-                },child:Text(_selectedFile?.name??labels.chooseFile)),
-              )),
-            const SizedBox(width:Workspace.related,height:Workspace.related),
-            TsundokuButton(variant:ButtonVariant.primary,disabled:_busy||(byUrl?_urlController.text.trim().isEmpty:_selectedFile==null),
-              onPressed:()=>unawaited(byUrl?_addByUrl():_addByFile()),
-              child:Text(saving?(byUrl?labels.downloading:labels.uploading):labels.addAction)),
-          ],
-        ),
-        if (_error!=null) Padding(
-          padding:const EdgeInsets.only(top:Workspace.related),
-          child:Semantics(liveRegion:true,child:Text(errorMessage(_error!,ref.read(i18nProvider)),style:TextStyle(color:th.danger))),
-        ),
-      ]),
+      padding: const EdgeInsets.all(Workspace.inset),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: Workspace.related,
+            runSpacing: Workspace.related,
+            children: [
+              for (final mode in _AddMode.values)
+                ChoiceChip(
+                  label: Text(
+                    mode == _AddMode.url ? labels.addByUrl : labels.uploadFile,
+                  ),
+                  selected: _addMode == mode,
+                  onSelected: _busy
+                      ? null
+                      : (_) => setState(() => _addMode = mode),
+                ),
+              if (widget.media.type == MediaType.manga)
+                OutlinedButton(
+                  onPressed: _busy || _fetchingVolumes
+                      ? null
+                      : () => unawaited(_fetchVolumes()),
+                  child: Text(
+                    _fetchingVolumes
+                        ? labels.fetchingVolumes
+                        : labels.fetchVolumes,
+                  ),
+                ),
+            ],
+          ),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: _setAsActive,
+            title: Text(labels.setAsActive),
+            onChanged: _busy
+                ? null
+                : (value) => setState(() => _setAsActive = value ?? false),
+          ),
+          Flex(
+            direction:
+                MediaQuery.textScalerOf(context).scale(16) > 20 ||
+                    MediaQuery.sizeOf(context).width < 600
+                ? Axis.vertical
+                : Axis.horizontal,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                fit: FlexFit.loose,
+                child: byUrl
+                    ? TsundokuTextField(
+                        controller: _urlController,
+                        enabled: !_busy,
+                        onSubmitted: (_) => unawaited(_addByUrl()),
+                        placeholder: labels.urlPlaceholder,
+                      )
+                    : PlatformDropZone(
+                        enabled: !_busy,
+                        onFilesDropped: (files) {
+                          if (files.isEmpty || !mounted) return;
+                          setState(
+                            () => _selectedFile = (
+                              name: files.first.name,
+                              bytes: files.first.bytes,
+                            ),
+                          );
+                          unawaited(_addByFile());
+                        },
+                        child: OutlinedButton(
+                          onPressed: _busy
+                              ? null
+                              : () async {
+                                  final picked = await platformService
+                                      .pickFile();
+                                  if (picked != null && mounted)
+                                    setState(() => _selectedFile = picked);
+                                },
+                          child: Text(_selectedFile?.name ?? labels.chooseFile),
+                        ),
+                      ),
+              ),
+              const SizedBox(
+                width: Workspace.related,
+                height: Workspace.related,
+              ),
+              TsundokuButton(
+                variant: ButtonVariant.primary,
+                disabled:
+                    _busy ||
+                    (byUrl
+                        ? _urlController.text.trim().isEmpty
+                        : _selectedFile == null),
+                onPressed: () => unawaited(byUrl ? _addByUrl() : _addByFile()),
+                child: Text(
+                  saving
+                      ? (byUrl ? labels.downloading : labels.uploading)
+                      : labels.addAction,
+                ),
+              ),
+            ],
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: Workspace.related),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  errorMessage(_error!, ref.read(i18nProvider)),
+                  style: TextStyle(color: th.danger),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
   Widget _buildGallery(Translations t, List<MediaCoverItem> covers) {
     final coverUrl = widget.media.coverUrl;
-    if(covers.isEmpty&&(coverUrl==null||coverUrl.isEmpty)){
-      return Padding(padding:const EdgeInsets.all(Workspace.inset),child:Text(t.coversModal.noCovers,textAlign:TextAlign.center));
+    if (covers.isEmpty && (coverUrl == null || coverUrl.isEmpty)) {
+      return Padding(
+        padding: const EdgeInsets.all(Workspace.inset),
+        child: Text(t.coversModal.noCovers, textAlign: TextAlign.center),
+      );
     }
 
     final tiles = <Widget>[
@@ -400,15 +497,30 @@ class _CoverManagerModalState extends ConsumerState<CoverManagerModal> {
         }),
     ];
 
-    return Padding(padding:const EdgeInsets.all(Workspace.inset),child:LayoutBuilder(builder:(context,constraints){
-      // Keep at least two buttons and the active label reachable at large scales.
-      final minTileWidth=MediaQuery.textScalerOf(context).scale(156);
-      final columns=((constraints.maxWidth+Workspace.inset)/(minTileWidth+Workspace.inset)).floor().clamp(1,4);
-      final tileWidth=(constraints.maxWidth-Workspace.inset*(columns-1))/columns;
-      return Wrap(spacing:Workspace.inset,runSpacing:Workspace.inset,children:[
-        for(final tile in tiles)SizedBox(width:tileWidth,child:tile),
-      ]);
-    }));
+    return Padding(
+      padding: const EdgeInsets.all(Workspace.inset),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Keep at least two buttons and the active label reachable at large scales.
+          final minTileWidth = MediaQuery.textScalerOf(context).scale(156);
+          final columns =
+              ((constraints.maxWidth + Workspace.inset) /
+                      (minTileWidth + Workspace.inset))
+                  .floor()
+                  .clamp(1, 4);
+          final tileWidth =
+              (constraints.maxWidth - Workspace.inset * (columns - 1)) /
+              columns;
+          return Wrap(
+            spacing: Workspace.inset,
+            runSpacing: Workspace.inset,
+            children: [
+              for (final tile in tiles) SizedBox(width: tileWidth, child: tile),
+            ],
+          );
+        },
+      ),
+    );
   }
 }
 
@@ -454,47 +566,128 @@ class _CoverTile extends StatelessWidget {
     required this.onDelete,
   });
 
-
   @override
   Widget build(BuildContext context) {
-    final th=TsundokuTheme.of(context);
-    return AspectRatio(aspectRatio:2/3,child:Material(
-      clipBehavior:Clip.antiAlias,
-      shape:RoundedRectangleBorder(
-        side:BorderSide(color:active?th.success:th.borderSubtle,width:active?2:1),
-        borderRadius:BorderRadius.circular(Workspace.radius)),
-      child:Stack(fit:StackFit.expand,children:[
-        TsundokuImage(blurred:blurred,imageUrl:imageUrl,fit:BoxFit.cover,semanticLabel:alt),
-        if(!active) Positioned.fill(child:Semantics(button:true,label:selectLabel,child:GestureDetector(
-          behavior:HitTestBehavior.opaque,onTap:busy?null:onSelect,child:const SizedBox.expand()))),
-        Align(alignment:Alignment.topCenter,child:Material(color:th.bgSurface,child:Row(children:[
-          if(active)...[
-            const SizedBox(width:Workspace.related),
-            Icon(LucideIcons.check,size:Workspace.iconSmall,color:th.success),
-            const SizedBox(width:Workspace.tight),
-            Expanded(child:Text(activeBadgeLabel,style:Theme.of(context).textTheme.labelMedium)),
-          ]else...[
-            IconButton(tooltip:selectLabel,onPressed:busy?null:onSelect,icon:const Icon(LucideIcons.check)),
-            const Spacer(),
+    final th = TsundokuTheme.of(context);
+    return AspectRatio(
+      aspectRatio: 2 / 3,
+      child: Material(
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(
+            color: active ? th.success : th.borderSubtle,
+            width: active ? 2 : 1,
+          ),
+          borderRadius: BorderRadius.circular(Workspace.radius),
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            TsundokuImage(
+              blurred: blurred,
+              imageUrl: imageUrl,
+              fit: BoxFit.cover,
+              semanticLabel: alt,
+            ),
+            if (!active)
+              Positioned.fill(
+                child: Semantics(
+                  button: true,
+                  label: selectLabel,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: busy ? null : onSelect,
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+              ),
+            Align(
+              alignment: Alignment.topCenter,
+              child: Material(
+                color: th.bgSurface,
+                child: Row(
+                  children: [
+                    if (active) ...[
+                      const SizedBox(width: Workspace.related),
+                      Icon(
+                        LucideIcons.check,
+                        size: Workspace.iconSmall,
+                        color: th.success,
+                      ),
+                      const SizedBox(width: Workspace.tight),
+                      Expanded(
+                        child: Text(
+                          activeBadgeLabel,
+                          style: Theme.of(context).textTheme.labelMedium,
+                        ),
+                      ),
+                    ] else ...[
+                      IconButton(
+                        tooltip: selectLabel,
+                        onPressed: busy ? null : onSelect,
+                        icon: const Icon(LucideIcons.check),
+                      ),
+                      const Spacer(),
+                    ],
+                    if (onRequestDelete != null)
+                      IconButton(
+                        tooltip: deleteLabel,
+                        onPressed: busy ? null : onRequestDelete,
+                        icon: const Icon(LucideIcons.trash2),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            if (source != null)
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(Workspace.tight),
+                  color: th.bgSurface,
+                  child: Text(
+                    source!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
+                ),
+              ),
+            if (deleting)
+              ColoredBox(
+                color: th.bgOverlay,
+                child: Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(Workspace.related),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          deleteConfirmLabel,
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                        const SizedBox(height: Workspace.related),
+                        TsundokuButton(
+                          variant: ButtonVariant.danger,
+                          disabled: busy,
+                          loading: busy && actionId != null,
+                          onPressed: onDelete,
+                          child: Text(deleteButtonLabel),
+                        ),
+                        TextButton(
+                          onPressed: busy ? null : onCancelDelete,
+                          child: Text(cancelButtonLabel),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
           ],
-          if(onRequestDelete!=null)
-            IconButton(tooltip:deleteLabel,onPressed:busy?null:onRequestDelete,icon:const Icon(LucideIcons.trash2)),
-        ]))),
-        if(source!=null) Align(alignment:Alignment.bottomCenter,child:Container(
-          width:double.infinity,padding:const EdgeInsets.all(Workspace.tight),color:th.bgSurface,
-          child:Text(source!,maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,
-            style:Theme.of(context).textTheme.labelMedium))),
-        if(deleting) ColoredBox(color:th.bgOverlay,child:Center(child:SingleChildScrollView(
-          padding:const EdgeInsets.all(Workspace.related),
-          child:Column(mainAxisSize:MainAxisSize.min,children:[
-            Text(deleteConfirmLabel,style:Theme.of(context).textTheme.labelLarge),
-            const SizedBox(height:Workspace.related),
-            TsundokuButton(variant:ButtonVariant.danger,disabled:busy,loading:busy&&actionId!=null,
-              onPressed:onDelete,child:Text(deleteButtonLabel)),
-            TextButton(onPressed:busy?null:onCancelDelete,child:Text(cancelButtonLabel)),
-          ]),
-        ))),
-      ]),
-    ));
+        ),
+      ),
+    );
   }
 }

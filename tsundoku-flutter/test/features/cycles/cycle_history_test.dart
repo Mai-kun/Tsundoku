@@ -168,10 +168,16 @@ void main() {
     await _press(tester, find.text(c.undo));
     expect(find.text(c.removeHint), findsOneWidget);
     expect(adapter.seen, hasLength(2));
-    final remove = find.widgetWithText(TsundokuButton,c.remove);
-    expect(tester.widget<TsundokuButton>(remove).variant,ButtonVariant.danger);
-    await _press(tester,remove);
-    expect(tester.widget<IconButton>(find.widgetWithIcon(IconButton,Icons.close)).focusNode?.hasFocus,isTrue);
+    final remove = find.widgetWithText(TsundokuButton, c.remove);
+    expect(tester.widget<TsundokuButton>(remove).variant, ButtonVariant.danger);
+    await _press(tester, remove);
+    expect(
+      tester
+          .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.close))
+          .focusNode
+          ?.hasFocus,
+      isTrue,
+    );
     expect(adapter.seen.last.path, '/api/media/item/cycles/second/remove');
     expect(adapter.seen.last.data, {'currentId': 'second', 'revision': 1});
     expect(changes, 2);

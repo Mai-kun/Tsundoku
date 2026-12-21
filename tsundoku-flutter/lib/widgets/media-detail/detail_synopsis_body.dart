@@ -22,24 +22,24 @@ class DetailSynopsisPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Align(
-      alignment: Alignment.topCenter,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          header,
-          const SizedBox(height: Workspace.inset),
-          Flexible(child: body),
-          if (footer case final footer?)
-            Padding(
-              padding: const EdgeInsets.only(top: Workspace.related),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: footer,
-              ),
+    alignment: Alignment.topCenter,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        header,
+        const SizedBox(height: Workspace.inset),
+        Flexible(child: body),
+        if (footer case final footer?)
+          Padding(
+            padding: const EdgeInsets.only(top: Workspace.related),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: footer,
             ),
-        ],
-      ),
+          ),
+      ],
+    ),
   );
 }
 

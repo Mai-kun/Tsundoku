@@ -3987,10 +3987,15 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
 
   ThemeData _coverTheme(TsundokuTheme th, MediaDetail? item) {
     final base = Theme.of(context);
-    final eligible = th.preferences.artwork && item != null &&
-        item.id == widget.mediaId && !_hasInitialItemFallback &&
-        !item.isCoverBlurred && !isPlaceholderImageUrl(item.coverUrl) &&
-        isCurrentServerData && !_isSyncing;
+    final eligible =
+        th.preferences.artwork &&
+        item != null &&
+        item.id == widget.mediaId &&
+        !_hasInitialItemFallback &&
+        !item.isCoverBlurred &&
+        !isPlaceholderImageUrl(item.coverUrl) &&
+        isCurrentServerData &&
+        !_isSyncing;
     final key = eligible ? (item.id, item.coverUrl) : null;
     if (key != _cover) {
       _artwork?.dispose();
@@ -3999,16 +4004,23 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       _localTheme = null;
     }
     if (key == null) return base;
-    final visible = TickerMode.of(context) && ModalRoute.isCurrentOf(context) != false &&
-        _previewRelatedItem == null && !_relinkOpen;
+    final visible =
+        TickerMode.valuesOf(context).enabled &&
+        ModalRoute.isCurrentOf(context) != false &&
+        _previewRelatedItem == null &&
+        !_relinkOpen;
     if (_visible && !visible) _artwork?.suspend();
     _visible = visible;
     // The parent is keyed by server data revision, including epoch changes
     // and restores. Check it again before accepting asynchronous readback.
     final observer = _artwork ??= DetailArtwork(
-      current: () => isCurrentServerData && _visible &&
-          _media?.id == widget.mediaId && _media?.isCoverBlurred == false &&
-          _media?.coverUrl == _cover?.$2 && !_isSyncing,
+      current: () =>
+          isCurrentServerData &&
+          _visible &&
+          _media?.id == widget.mediaId &&
+          _media?.isCoverBlurred == false &&
+          _media?.coverUrl == _cover?.$2 &&
+          !_isSyncing,
       rebuild: () => setState(() {}),
     );
     final seed = observer.color;
@@ -4017,12 +4029,16 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       return base;
     }
     final cached = _localTheme;
-    if (cached != null && identical(base, cached.$1) && cached.$2 == seed) return cached.$3;
-    final local = base.copyWith(extensions: [
-      for (final extension in base.extensions.values)
-        if (extension is! TsundokuTheme) extension,
-      th.withArtwork(seed),
-    ]);
+    if (cached != null && identical(base, cached.$1) && cached.$2 == seed) {
+      return cached.$3;
+    }
+    final local = base.copyWith(
+      extensions: [
+        for (final extension in base.extensions.values)
+          if (extension is! TsundokuTheme) extension,
+        th.withArtwork(seed),
+      ],
+    );
     _localTheme = (base, seed, local);
     return local;
   }
@@ -4054,7 +4070,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       ),
       _ => (
         _buildSidebar(media, t),
-        Theme(data: detailTheme, child: _RightColumn(state: this, t: t, media: media)),
+        Theme(
+          data: detailTheme,
+          child: _RightColumn(state: this, t: t, media: media),
+        ),
       ),
     };
 
@@ -4076,11 +4095,14 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Align(
-                  alignment:AlignmentDirectional.centerStart,
+                  alignment: AlignmentDirectional.centerStart,
                   child: TextButton.icon(
-                    onPressed:widget.onBack,
-                    icon:const Icon(LucideIcons.arrowLeft,size:Workspace.iconSmall),
-                    label:Text(t.detail.backToLibrary),
+                    onPressed: widget.onBack,
+                    icon: const Icon(
+                      LucideIcons.arrowLeft,
+                      size: Workspace.iconSmall,
+                    ),
+                    label: Text(t.detail.backToLibrary),
                   ),
                 ),
                 if (media?.franchiseId case final franchiseId?)
@@ -4287,19 +4309,35 @@ class _ErrorBoxView extends StatelessWidget {
   final bool canRetry;
   final VoidCallback onRetry;
 
-  const _ErrorBoxView({required this.t, required this.th, required this.message, required this.canRetry, required this.onRetry});
+  const _ErrorBoxView({
+    required this.t,
+    required this.th,
+    required this.message,
+    required this.canRetry,
+    required this.onRetry,
+  });
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.all(Workspace.group),
-    child:Column(
+    child: Column(
       spacing: Workspace.field,
-      children:[
-        Semantics(liveRegion:true,child:Text(message, textAlign:TextAlign.center,
-          style:Theme.of(context).textTheme.bodyMedium?.copyWith(color: th.danger))),
-        if(canRetry) FilledButton.icon(onPressed:onRetry,
-          icon:const Icon(LucideIcons.refreshCw,size:Workspace.iconSmall),
-          label:Text(t.common.retry)),
+      children: [
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            message,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: th.danger),
+          ),
+        ),
+        if (canRetry)
+          FilledButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(LucideIcons.refreshCw, size: Workspace.iconSmall),
+            label: Text(t.common.retry),
+          ),
       ],
     ),
   );

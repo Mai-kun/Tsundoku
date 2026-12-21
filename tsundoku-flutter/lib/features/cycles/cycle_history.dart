@@ -96,7 +96,7 @@ class _CycleHistoryDialogState extends ConsumerState<CycleHistoryDialog>
   final _returnFocus = FocusNode();
 
   @override
-  void dispose(){
+  void dispose() {
     _returnFocus.dispose();
     super.dispose();
   }
@@ -104,7 +104,7 @@ class _CycleHistoryDialogState extends ConsumerState<CycleHistoryDialog>
   // This action survives transitions, including removal of the originating row.
   void _focusHeader() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if(mounted && !_busy && _returnFocus.context != null) {
+      if (mounted && !_busy && _returnFocus.context != null) {
         _returnFocus.requestFocus();
       }
     });
@@ -305,7 +305,10 @@ class _CycleHistoryDialogState extends ConsumerState<CycleHistoryDialog>
     final canRemove =
         _offset == 0 && current.ordinal > 1 && page.past.isNotEmpty;
     return [
-      Text(c.count(count: page.completed), style: Theme.of(context).textTheme.titleMedium),
+      Text(
+        c.count(count: page.completed),
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
       _summary(t, current, current: true),
       if (canStart)
         FilledButton(
@@ -372,7 +375,7 @@ class _CycleHistoryDialogState extends ConsumerState<CycleHistoryDialog>
     ];
     final th = TsundokuTheme.of(context);
     final type = Theme.of(context).textTheme;
-    final (icon, ink) = switch(cycle.status) {
+    final (icon, ink) = switch (cycle.status) {
       MediaStatus.completed => (Icons.check_circle_outline, th.success),
       MediaStatus.dropped => (Icons.stop_circle_outlined, th.warning),
       MediaStatus.inProgress => (Icons.play_circle_outline, th.roles.info),
@@ -382,28 +385,38 @@ class _CycleHistoryDialogState extends ConsumerState<CycleHistoryDialog>
 
     return Container(
       padding: EdgeInsets.symmetric(vertical: th.gap),
-      decoration: BoxDecoration(border:Border(top:BorderSide(color:th.borderSubtle))),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: th.borderSubtle)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Semantics(
             header: true,
-            child: Row(children:[
-              Icon(icon,size: Workspace.icon,color:ink),
-              const SizedBox(width:Workspace.related),
-              Expanded(child:Text(
-                '$title · ${statusLabel(cycle.status, t)}',
-                style: current ? type.titleMedium : type.titleSmall,
-              )),
-            ]),
+            child: Row(
+              children: [
+                Icon(icon, size: Workspace.icon, color: ink),
+                const SizedBox(width: Workspace.related),
+                Expanded(
+                  child: Text(
+                    '$title · ${statusLabel(cycle.status, t)}',
+                    style: current ? type.titleMedium : type.titleSmall,
+                  ),
+                ),
+              ],
+            ),
           ),
           if (current &&
               cycle.status != MediaStatus.completed &&
               _page!.completed > 0)
             Text(c.previous),
           const SizedBox(height: 8),
-          Text(dates.join('\n'),style:type.bodySmall?.copyWith(color:th.textMuted)),
-          if (counters.isNotEmpty) Text(counters.join('\n'),style:type.bodyMedium),
+          Text(
+            dates.join('\n'),
+            style: type.bodySmall?.copyWith(color: th.textMuted),
+          ),
+          if (counters.isNotEmpty)
+            Text(counters.join('\n'), style: type.bodyMedium),
           if (counters.isEmpty && !_movie) Text(c.noData),
           if (p['watchedOn'] case final String platform) Text(platform),
           if (p['dropNotes'] case final String notes) Text(notes),
@@ -526,7 +539,12 @@ class _CycleHistoryDialogState extends ConsumerState<CycleHistoryDialog>
             mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(Workspace.inset,Workspace.related,Workspace.related,Workspace.tight),
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  Workspace.inset,
+                  Workspace.related,
+                  Workspace.related,
+                  Workspace.tight,
+                ),
                 child: Row(
                   children: [
                     Expanded(
@@ -541,7 +559,7 @@ class _CycleHistoryDialogState extends ConsumerState<CycleHistoryDialog>
                       ),
                     ),
                     IconButton(
-                      focusNode:_returnFocus,
+                      focusNode: _returnFocus,
                       tooltip: list ? t.common.close : t.common.back,
                       onPressed: _busy
                           ? null
@@ -592,13 +610,21 @@ class _CycleHistoryDialogState extends ConsumerState<CycleHistoryDialog>
                                   ),
                                 ),
                             ],
-                            if(!list && !_reloadRequired)
-                              if(_mode == _Mode.remove)
-                                TsundokuButton(variant:ButtonVariant.danger,onPressed:_busy ? null : _submit,child:Text(caption))
+                            if (!list && !_reloadRequired)
+                              if (_mode == _Mode.remove)
+                                TsundokuButton(
+                                  variant: ButtonVariant.danger,
+                                  onPressed: _busy ? null : _submit,
+                                  child: Text(caption),
+                                )
                               else
                                 FilledButton(
                                   onPressed: _busy ? null : _submit,
-                                  child: Text(_mode==_Mode.edit ? t.common.save : caption),
+                                  child: Text(
+                                    _mode == _Mode.edit
+                                        ? t.common.save
+                                        : caption,
+                                  ),
                                 ),
                             if (!list)
                               TextButton(

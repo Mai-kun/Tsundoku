@@ -117,96 +117,100 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
 
     return Container(
       padding: EdgeInsets.all(th.padding),
-      decoration: BoxDecoration(color:th.roles.header,
-        borderRadius:BorderRadius.circular(Workspace.panelRadius)),
-      child:Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          header:true,
-          child:Text(
-            widget.title,
-            style:Theme.of(context).textTheme.headlineMedium?.copyWith(color:th.textPrimary),
+      decoration: BoxDecoration(
+        color: th.roles.header,
+        borderRadius: BorderRadius.circular(Workspace.panelRadius),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              widget.title,
+              style: Theme.of(context).textTheme.headlineMedium
+                  ?.copyWith(color: th.textPrimary),
+            ),
           ),
-        ),
-        if (titles.isNotEmpty || (widget.originalTitle?.isNotEmpty ?? false))
-          Padding(
-            padding: const EdgeInsets.only(top: Workspace.tight),
-            child: _subtitle(t, th),
-          ),
-        if (visibleRatings.isNotEmpty) ...[
-          const SizedBox(height: Workspace.related),
-          Wrap(
-            spacing: Workspace.related,
-            runSpacing: Workspace.related,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              for (final rating in visibleRatings)
-                _RatingBadgeWidget(
-                  rating: rating,
-                  sourceLabel: _sourceLabel(rating.source.toLowerCase(), t),
-                  colors: _sourceColors(rating.source.toLowerCase()),
-                ),
-            ],
-          ),
-        ],
-        const SizedBox(height: 16),
-        Flexible(
-          child: DetailSynopsisBody(
-            t: t,
-            expandLabel: t.detail.readMore,
-            selection: showTitles,
-            previewHeight:
-                MediaQuery.textScalerOf(context).scale(14) * 1.625 * 4,
-            content: _synopsis(t, th),
-            builder: (synopsis, toggle) => DetailSynopsisPanel(
-              header: _cardHeader(t, th, showTitles),
-              footer: toggle == null
-                  ? null
-                  : Visibility(
-                      visible: !showTitles,
-                      maintainSize: true,
-                      maintainAnimation: true,
-                      maintainState: true,
-                      child: toggle,
-                    ),
-              body: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: minContentHeight),
-                child: AnimatedSize(
-                  duration: DetailSynopsisBody.duration,
-                  curve: DetailSynopsisBody.curve,
-                  alignment: Alignment.topCenter,
-                  child: AnimatedSwitcher(
+          if (titles.isNotEmpty || (widget.originalTitle?.isNotEmpty ?? false))
+            Padding(
+              padding: const EdgeInsets.only(top: Workspace.tight),
+              child: _subtitle(t, th),
+            ),
+          if (visibleRatings.isNotEmpty) ...[
+            const SizedBox(height: Workspace.related),
+            Wrap(
+              spacing: Workspace.related,
+              runSpacing: Workspace.related,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                for (final rating in visibleRatings)
+                  _RatingBadgeWidget(
+                    rating: rating,
+                    sourceLabel: _sourceLabel(rating.source.toLowerCase(), t),
+                    colors: _sourceColors(rating.source.toLowerCase()),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 16),
+          Flexible(
+            child: DetailSynopsisBody(
+              t: t,
+              expandLabel: t.detail.readMore,
+              selection: showTitles,
+              previewHeight:
+                  MediaQuery.textScalerOf(context).scale(14) * 1.625 * 4,
+              content: _synopsis(t, th),
+              builder: (synopsis, toggle) => DetailSynopsisPanel(
+                header: _cardHeader(t, th, showTitles),
+                footer: toggle == null
+                    ? null
+                    : Visibility(
+                        visible: !showTitles,
+                        maintainSize: true,
+                        maintainAnimation: true,
+                        maintainState: true,
+                        child: toggle,
+                      ),
+                body: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: minContentHeight),
+                  child: AnimatedSize(
                     duration: DetailSynopsisBody.duration,
-                    switchInCurve: DetailSynopsisBody.curve,
-                    switchOutCurve: DetailSynopsisBody.curve,
-                    layoutBuilder: DetailSynopsisBody.transitionLayout,
-                    child: showTitles
-                        ? Stack(
-                            key: const ValueKey('alternate-titles'),
-                            alignment: AlignmentDirectional.topStart,
-                            children: [
-                              // Keep the preview height for a short titles list.
-                              Visibility(
-                                visible: false,
-                                maintainSize: true,
-                                maintainAnimation: true,
-                                maintainState: true,
-                                child: synopsis,
-                              ),
-                              _titles(titles, th),
-                            ],
-                          )
-                        : synopsis,
+                    curve: DetailSynopsisBody.curve,
+                    alignment: Alignment.topCenter,
+                    child: AnimatedSwitcher(
+                      duration: DetailSynopsisBody.duration,
+                      switchInCurve: DetailSynopsisBody.curve,
+                      switchOutCurve: DetailSynopsisBody.curve,
+                      layoutBuilder: DetailSynopsisBody.transitionLayout,
+                      child: showTitles
+                          ? Stack(
+                              key: const ValueKey('alternate-titles'),
+                              alignment: AlignmentDirectional.topStart,
+                              children: [
+                                // Keep the preview height for a short titles list.
+                                Visibility(
+                                  visible: false,
+                                  maintainSize: true,
+                                  maintainAnimation: true,
+                                  maintainState: true,
+                                  child: synopsis,
+                                ),
+                                _titles(titles, th),
+                              ],
+                            )
+                          : synopsis,
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      ],
-    ));
+        ],
+      ),
+    );
   }
 
   Widget _subtitle(Translations t, TsundokuTheme th) {

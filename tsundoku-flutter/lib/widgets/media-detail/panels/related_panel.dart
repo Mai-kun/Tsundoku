@@ -546,9 +546,20 @@ class _TimelineRow extends StatelessWidget {
     required this.onOpen,
   });
 
-  Color relatedStatusColor(MediaStatus status) {
-    final colors = relatedStatusColors(status);
-    return colors.background;
+  Widget _statusMarker(MediaStatus status) {
+    final (icon, ink) = mediaStatusMark(status, th);
+    return DecoratedBox(
+      decoration: BoxDecoration(color: th.roles.card, shape: BoxShape.circle),
+      child: Padding(
+        padding: const EdgeInsets.all(Workspace.tight),
+        child: Icon(
+          icon,
+          color: ink,
+          size: Workspace.iconSmall,
+          semanticLabel: statusLabel(status, t),
+        ),
+      ),
+    );
   }
 
   @override
@@ -641,24 +652,8 @@ class _TimelineRow extends StatelessWidget {
                                   Positioned(
                                     top: 4, // top-1
                                     left: 4,
-                                    child: Container(
-                                      width: 16, // h-4 w-4
-                                      height: 16,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: relatedStatusColor(
-                                          item.localItem!.status,
-                                        ),
-                                      ),
-                                      child:
-                                          item.localItem!.status ==
-                                              MediaStatus.completed
-                                          ? Icon(
-                                              LucideIcons.check,
-                                              size: 8,
-                                              color: th.textPrimary,
-                                            )
-                                          : null,
+                                    child: _statusMarker(
+                                      item.localItem!.status,
                                     ),
                                   ),
                               ],

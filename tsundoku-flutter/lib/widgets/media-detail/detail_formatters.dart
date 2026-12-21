@@ -8,7 +8,6 @@ import 'package:collection/collection.dart';
 import 'package:diacritic/diacritic.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart' show Color;
 
 import '../../entities/media/model/genre_label.dart';
 export '../../entities/media/model/media_labels.dart' show statusLabel;
@@ -485,61 +484,6 @@ List<EpisodeRow> buildEpisodes(TvSeason value, Translations t) {
       watched: number <= watched,
     );
   });
-}
-
-/// Colors for related entries and timeline markers.
-class RelatedStatusColors {
-  final Color background;
-  final Color text;
-  final Color border;
-  final Color ring;
-
-  const RelatedStatusColors({
-    required this.background,
-    required this.text,
-    required this.border,
-    required this.ring,
-  });
-}
-
-RelatedStatusColors relatedStatusColors(MediaStatus status) {
-  switch (status) {
-    case MediaStatus.completed:
-      return const RelatedStatusColors(
-        background: Color(0xFF228B57), // --color-brand-green
-        text: Color(0xFFFFFFFF),
-        border: Color(0xCC86EFAC), // success-soft 80%
-        ring: Color(0x4D86EFAC), // success-soft 30%
-      );
-    case MediaStatus.inProgress:
-      return const RelatedStatusColors(
-        background: Color(0xFF2563EB), // --color-brand-blue
-        text: Color(0xFFFFFFFF),
-        border: Color(0xCC93C5FD), // ink-faint 80%
-        ring: Color(0x4D93C5FD), // ink-faint 30%
-      );
-    case MediaStatus.onHold:
-      return const RelatedStatusColors(
-        background: Color(0xFFD97706), // --color-warning-line
-        text: Color(0xFFFFFFFF),
-        border: Color(0xCCFCD34D), // amber-300/80
-        ring: Color(0x4DFCD34D), // amber-300/30
-      );
-    case MediaStatus.dropped:
-      return const RelatedStatusColors(
-        background: Color(0xFFB92B42), // --color-danger-line
-        text: Color(0xFFFFFFFF),
-        border: Color(0xCCFDA4AF), // rose-300/80
-        ring: Color(0x4DFDA4AF), // rose-300/30
-      );
-    case MediaStatus.planned:
-      return const RelatedStatusColors(
-        background: Color(0xFF2A3040), // --color-track
-        text: Color(0xFFF1F5F9), // slate-100
-        border: Color(0xB394A3B8), // slate-400/70
-        ring: Color(0x3394A3B8), // slate-400/20
-      );
-  }
 }
 
 /// Relation label for a related entry, falling back to its media format.

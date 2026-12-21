@@ -19,6 +19,17 @@ const List<MediaStatus> _statusOptions = <MediaStatus>[
   MediaStatus.dropped,
 ];
 
+(IconData, Color) mediaStatusMark(MediaStatus status, TsundokuTheme theme) {
+  final roles = theme.roles;
+  return switch (status) {
+    MediaStatus.planned => (LucideIcons.bookmark, roles.text),
+    MediaStatus.inProgress => (LucideIcons.play, roles.info),
+    MediaStatus.completed => (LucideIcons.check, roles.success),
+    MediaStatus.onHold => (LucideIcons.pause, roles.warning),
+    MediaStatus.dropped => (LucideIcons.x, roles.error),
+  };
+}
+
 class MediaStatusBadge extends ConsumerStatefulWidget {
   final String id;
   final MediaStatus status;
@@ -143,13 +154,7 @@ class _StatusTriggerState extends State<_StatusTrigger> {
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
     final roles = th.roles;
-    final (icon, ink) = switch (widget.status) {
-      MediaStatus.planned => (LucideIcons.bookmark, roles.text),
-      MediaStatus.inProgress => (LucideIcons.play, roles.info),
-      MediaStatus.completed => (LucideIcons.check, roles.success),
-      MediaStatus.onHold => (LucideIcons.pause, roles.warning),
-      MediaStatus.dropped => (LucideIcons.x, roles.error),
-    };
+    final (icon, ink) = mediaStatusMark(widget.status, th);
 
     return MouseRegion(
       onEnter: (_) => _setHovered(true),

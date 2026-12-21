@@ -9,6 +9,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart' hide Video;
 
 import '../i18n/index.dart';
+import '../theme/tsundoku_tokens.dart';
 
 class EmbeddedTrailerPlayer extends ConsumerStatefulWidget {
   final String videoId;
@@ -192,102 +193,63 @@ class _EmbeddedTrailerPlayerState extends ConsumerState<EmbeddedTrailerPlayer> {
               fill: Colors.black,
             )
           else
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _ageGated
-                          ? LucideIcons.shieldAlert
-                          : LucideIcons.videoOff,
-                      size: 24,
-                      color: Colors.white70,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _ageGated
-                          ? t.detail.trailerAgeRestriction
-                          : t.detail.trailerPlaybackFailed,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Colors.white70,
+            Material(
+              color: TsundokuTheme.of(context).bgSurface,
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(Workspace.inset),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _ageGated
+                            ? LucideIcons.shieldAlert
+                            : LucideIcons.videoOff,
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      alignment: WrapAlignment.center,
-                      children: [
-                        ElevatedButton.icon(
-                          onPressed: widget.onOpenExternal,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFDC2626),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
+                      const SizedBox(height: Workspace.related),
+                      Text(
+                        _ageGated
+                            ? t.detail.trailerAgeRestriction
+                            : t.detail.trailerPlaybackFailed,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: Workspace.field),
+                      Wrap(
+                        spacing: Workspace.related,
+                        runSpacing: Workspace.related,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          FilledButton.icon(
+                            onPressed: widget.onOpenExternal,
+                            icon: const Icon(LucideIcons.arrowUpRight),
+                            label: Text(t.detail.trailerOpenBrowser),
                           ),
-                          icon: const Icon(LucideIcons.arrowUpRight, size: 14),
-                          label: Text(
-                            t.detail.trailerOpenBrowser,
-                            style: const TextStyle(fontSize: 12),
+                          OutlinedButton.icon(
+                            onPressed: () => unawaited(_loadAndPlay()),
+                            icon: const Icon(LucideIcons.refreshCw),
+                            label: Text(t.common.retry),
                           ),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: () => unawaited(_loadAndPlay()),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            side: BorderSide(color: Colors.white.withAlpha(51)),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                          ),
-                          icon: const Icon(LucideIcons.refreshCw, size: 14),
-                          label: Text(
-                            t.common.retry,
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          Positioned(
-            top: 10,
-            right: 10,
-            child: Tooltip(
-              message: t.detail.trailerOpenBrowser,
-              child: Material(
-                color: Colors.black.withAlpha(153),
-                borderRadius: BorderRadius.circular(8),
-                child: InkWell(
-                  onTap: widget.onOpenExternal,
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.white.withAlpha(38)),
-                    ),
-                    child: const Icon(
-                      LucideIcons.arrowUpRight,
-                      size: 15,
-                      color: Colors.white,
-                    ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
-          ),
+          if (_loading || controller != null)
+            Positioned(
+              top: Workspace.related,
+              right: Workspace.related,
+              child: Material(
+                color: TsundokuTheme.of(context).bgSurface,
+                borderRadius: BorderRadius.circular(Workspace.radius),
+                child: IconButton(
+                  tooltip: t.detail.trailerOpenBrowser,
+                  onPressed: widget.onOpenExternal,
+                  icon: const Icon(LucideIcons.arrowUpRight),
+                ),
+              ),
+            ),
         ],
       ),
     );

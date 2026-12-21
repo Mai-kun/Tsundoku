@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show Color;
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
+import 'package:tsundoku_flutter/entities/media/ui/media_status_badge.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
@@ -683,28 +684,26 @@ void main() {
     });
   });
 
-  test('relatedStatusColors: все 5 статусов', () {
-    expect(
-      relatedStatusColors(MediaStatus.completed).background,
-      const Color(0xFF228B57),
-    );
-    expect(
-      relatedStatusColors(MediaStatus.inProgress).background,
-      const Color(0xFF2563EB),
-    );
-    expect(
-      relatedStatusColors(MediaStatus.onHold).background,
-      const Color(0xFFD97706),
-    );
-    expect(
-      relatedStatusColors(MediaStatus.dropped).background,
-      const Color(0xFFB92B42),
-    );
-    expect(
-      relatedStatusColors(MediaStatus.planned).background,
-      const Color(0xFF2A3040),
-    );
-  });
+  test(
+    'Timeline and card markers distinguish all five status roles and icons',
+    () {
+      final theme = TsundokuTheme.obsidian;
+      final marks = MediaStatus.values
+          .map((s) => mediaStatusMark(s, theme))
+          .toList();
+      expect(marks.map((m) => m.$1).toSet(), hasLength(5));
+      expect(
+        marks.map((m) => m.$2),
+        unorderedEquals([
+          theme.roles.text,
+          theme.roles.info,
+          theme.success,
+          theme.warning,
+          theme.danger,
+        ]),
+      );
+    },
+  );
 
   group('formatMediaDisplayType / formatRelationType / currentFormatLabel', () {
     test('formatMediaDisplayType: game/book/форматы/фолбэки', () {

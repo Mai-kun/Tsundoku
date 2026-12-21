@@ -93,6 +93,40 @@ Future<void> _press(WidgetTester tester, Finder finder) async {
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  testWidgets('a large mutation reply does not duplicate the next page', (
+    tester,
+  ) async {
+    final past = [
+      for (var i = 20; i > 0; i--)
+        {..._first, 'id': 'cycle-$i', 'ordinal': i},
+    ];
+    final adapter = StubAdapter((options) {
+      if (options.method == 'GET' && options.queryParameters['offset'] == 0) {
+        return jsonBody({..._firstPage, 'current': past.first});
+      }
+      return jsonBody({
+        ..._repeating,
+        'current': {..._second, 'ordinal': 21},
+        'history': options.method == 'POST' ? past : past.sublist(10),
+        'total': 20,
+        'completedCount': 20,
+      });
+    });
+    final container = await _open(tester, adapter);
+    final c = container.read(tProvider).cycles;
+    await _press(tester, find.widgetWithText(FilledButton, c.read));
+    await _press(tester, find.widgetWithText(FilledButton, c.read));
+    expect(find.text(c.correct(number: 11)), findsOneWidget);
+    expect(find.text(c.correct(number: 10)), findsNothing);
+    await _press(tester, find.text(c.older));
+    expect(adapter.seen.last.queryParameters, {'limit': 10, 'offset': 10});
+    expect(find.text(c.correct(number: 11)), findsNothing);
+    expect(find.text(c.correct(number: 10)), findsOneWidget);
+    expect(find.text(c.correct(number: 1)), findsOneWidget);
+    expect(find.text(c.older), findsNothing);
+    await tester.pump(const Duration(seconds: 16));
+  });
+
   testWidgets('reread on a small screen confirms start and exact removal', (
     tester,
   ) async {

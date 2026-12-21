@@ -309,7 +309,9 @@ class _CycleHistoryDialogState extends ConsumerState<CycleHistoryDialog>
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ),
-      for (final cycle in page.past) _summary(t, cycle, editable: true),
+      // Mutation responses can include more rows than the dialog requests.
+      for (final cycle in page.past.take(_limit))
+        _summary(t, cycle, editable: true),
       if (page.total > _limit || _offset > 0)
         Wrap(
           children: [

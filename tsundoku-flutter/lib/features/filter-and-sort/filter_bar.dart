@@ -47,7 +47,7 @@ class FilterBar extends ConsumerStatefulWidget {
   final List<SortRule> sortPriorities;
   final GroupBy groupBy;
   final String search;
-  final Widget? footer;
+  final List<Widget> tools;
   final Map<StatusFilter, int> counts;
 
   /// Unfiltered library count. When available, it replaces the floating count.
@@ -69,7 +69,7 @@ class FilterBar extends ConsumerStatefulWidget {
     this.sortPriorities = defaultSortPriorities,
     this.groupBy = groupByStatus,
     required this.search,
-    this.footer,
+    this.tools = const [],
     this.counts = const {},
     this.totalCount,
     this.shownCount,
@@ -199,7 +199,7 @@ class _FilterBarState extends ConsumerState<FilterBar> {
           placement: PopoverPlacement.bottomStart,
           openOnHover: true,
           closeDelay: 220,
-          trigger: (context, ctx) => _FilterTrigger(
+          trigger: (context, ctx) => FilterTrigger(
             icon: groupIcon(widget.groupBy),
             tooltip: t.grouping.label,
             open: ctx.isOpen,
@@ -210,26 +210,22 @@ class _FilterBarState extends ConsumerState<FilterBar> {
           options: statusOptions,
           selected: widget.status,
           onSelect: widget.onStatusChange,
-          label: t.status.label,
+          label: '${t.status.label}, ${_labelForStatus(widget.status, t)}',
           placement: PopoverPlacement.bottomStart,
           openOnHover: true,
           closeDelay: 220,
-          trigger: (context, ctx) => _FilterTrigger(
+          trigger: (context, ctx) => FilterTrigger(
             label: _labelForStatus(widget.status, t),
             count: count,
             tooltip: t.status.label,
             open: ctx.isOpen,
           ),
         ),
-        ?widget.footer,
+        ...widget.tools,
+        if (widget.totalCount case final total?)
+          TsundokuTotalBadge(total: total, shown: widget.shownCount),
       ],
     );
-    final total = widget.totalCount == null
-        ? const SizedBox.shrink()
-        : TsundokuTotalBadge(
-            total: widget.totalCount!,
-            shown: widget.shownCount,
-          );
     final search = SearchCommandField(
       controller: _searchController,
       placeholder: t.library.searchPlaceholder,
@@ -243,77 +239,58 @@ class _FilterBarState extends ConsumerState<FilterBar> {
       priorities: widget.sortPriorities,
       onChanged: widget.onSortPrioritiesChange,
     );
-    final searchAndSort = LayoutBuilder(
-      builder: (context, bounds) {
-        // Leave room for the search icons and input beside the sort trigger.
-        if (bounds.maxWidth < 440 ||
-            MediaQuery.textScalerOf(context).scale(14) > 18) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              search,
-              const SizedBox(height: 8),
-              Align(alignment: Alignment.centerRight, child: sort),
-            ],
-          );
-        }
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            Flexible(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 220),
-                child: search,
-              ),
-            ),
-            const SizedBox(width: 8),
-            sort,
-          ],
-        );
-      },
-    );
     // Home supplies the outer keyline. Avoid a field-like panel around fields.
-    return Padding(
-      padding: EdgeInsets.symmetric(vertical: th.gap),
-      child: LayoutBuilder(
+    return LayoutBuilder(
         builder: (context, constraints) {
-          if (constraints.maxWidth >= 660) {
-            return Row(
-              children: [
-                Expanded(child: filters),
-                total,
-                Expanded(child: searchAndSort),
-              ],
-            );
-          }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          // Reserve space for the command field and longest sort action.
+          // Keep the search element mounted across window width changes.
+          const pairWidth = 512.0;
+          final scaled = MediaQuery.textScalerOf(context).scale(14) > 18;
+          final inline = constraints.maxWidth >= Workspace.desktop && !scaled;
+          final right = inline ? pairWidth : constraints.maxWidth;
+          final stack = right < pairWidth || scaled;
+          return Wrap(
+            spacing: th.gap,
+            runSpacing: th.gap,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                runSpacing: th.gap,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [filters, total],
+              SizedBox(
+                width: inline
+                    ? constraints.maxWidth - right - th.gap
+                    : constraints.maxWidth,
+                child: filters,
               ),
-              const SizedBox(height: 8),
-              searchAndSort,
+              SizedBox(
+                width: right,
+                child: Flex(
+                  direction: stack ? Axis.vertical : Axis.horizontal,
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: stack ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
+                  spacing: th.gap,
+                  children: [
+                    Flexible(child: search),
+                    sort,
+                  ],
+                ),
+              ),
             ],
           );
         },
-      ),
     );
   }
 }
 
-/// PopoverMenu owns focus and activation. Both triggers use one visual contract.
-class _FilterTrigger extends StatelessWidget {
+/// Group, status and time filters share a surface. The enclosing
+/// TsundokuPopoverMenu owns semantics, focus and activation.
+class FilterTrigger extends StatelessWidget {
   final String tooltip;
   final IconData? icon;
   final String? label;
   final int? count;
   final bool open;
 
-  const _FilterTrigger({
+  const FilterTrigger({
+    super.key,
     this.icon,
     this.label,
     this.count,
@@ -333,7 +310,7 @@ class _FilterTrigger extends StatelessWidget {
           border: Border.all(color: open ? th.roles.ring : th.borderStrong),
           borderRadius: BorderRadius.circular(Workspace.radius),
         ),
-        child: icon != null
+        child: label == null
             ? Icon(icon, size: Workspace.iconSmall, color: th.textPrimary)
             : Padding(
                 padding: const EdgeInsets.symmetric(
@@ -343,6 +320,8 @@ class _FilterTrigger extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   spacing: Workspace.related,
                   children: [
+                    if (icon != null)
+                      Icon(icon, size: Workspace.iconSmall, color: th.textPrimary),
                     Flexible(
                       child: Text(
                         label!,

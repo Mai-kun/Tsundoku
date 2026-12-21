@@ -67,7 +67,27 @@ void main() {
     }
   });
 
-  testWidgets('рендер: все триггеры + центрированный TotalBadge', (
+  testWidgets('a resize across both toolbar keylines keeps the active draft', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await pumpBar(tester);
+    final field = find.byType(TextField);
+    await tester.enterText(field, 'ocean');
+    final input = tester.element(field);
+    for (final width in [320.0, 768.0, 1023.0, 1024.0, 1440.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 800));
+      await tester.pump();
+      expect(tester.element(field), same(input));
+      expect(tester.widget<TextField>(field).controller!.text, 'ocean');
+      expect(tester.testTextInput.isVisible, isTrue);
+      expect(tester.takeException(), isNull);
+    }
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(searches, ['ocean']);
+  });
+
+  testWidgets('рендер: фильтры, поиск и сортировка', (
     tester,
   ) async {
     await pumpBar(

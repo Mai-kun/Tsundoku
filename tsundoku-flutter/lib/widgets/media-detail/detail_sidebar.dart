@@ -463,7 +463,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 ),
               if (widget.media.status == MediaStatus.dropped) ...[
                 const SizedBox(height: 16),
-                _DropReasonPill(media: widget.media),
+                _DropReasonButton(media: widget.media),
               ],
               if (widget.stackedProgress case final progress?) ...[
                 const SizedBox(height: Workspace.field),
@@ -1329,10 +1329,10 @@ class _HoverBuilderState extends State<_HoverBuilder> {
   }
 }
 
-class _DropReasonPill extends ConsumerWidget {
+class _DropReasonButton extends ConsumerWidget {
   final MediaDetail media;
 
-  const _DropReasonPill({required this.media});
+  const _DropReasonButton({required this.media});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1341,9 +1341,12 @@ class _DropReasonPill extends ConsumerWidget {
     final reason = media.dropReason ?? 'unspecified';
     final label = getDropReasonLabel(reason, t);
 
-    return _HoverBuilder(
-      builder: (context, hovered) => GestureDetector(
-        onTap: () {
+    final notes = media.dropNotes;
+    final description = '${t.dropReason.badgePrefix}$label';
+    return Tooltip(
+      message: t.detailModal.edit,
+      child: OutlinedButton(
+        onPressed: () {
           ref
               .read(dropPromptStateProvider.notifier)
               .open(
@@ -1358,62 +1361,25 @@ class _DropReasonPill extends ConsumerWidget {
                 ),
               );
         },
-        child: AnimatedContainer(
-          duration: th.motion(Workspace.quick),
-          curve: Workspace.curve,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(Workspace.radius),
-            border: Border.all(color: hovered ? th.danger : th.borderSubtle),
-            color: hovered ? th.roles.selected : th.bgCard,
-          ),
-          child: Row(
-            children: [
-              Icon(
-                LucideIcons.ban,
-                size: Workspace.iconSmall,
-                color: th.dangerText,
+        child: Row(
+          spacing: Workspace.related,
+          children: [
+            Icon(
+              LucideIcons.ban,
+              size: Workspace.iconSmall,
+              color: th.dangerText,
+            ),
+            Expanded(
+              child: Text(
+                notes == null || notes.isEmpty
+                    ? description
+                    : '$description ($notes)',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: t.dropReason.badgePrefix,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: th.dangerText,
-                        ),
-                      ),
-                      TextSpan(
-                        text: label,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: th.dangerText,
-                        ),
-                      ),
-                      if (media.dropNotes != null &&
-                          media.dropNotes!.isNotEmpty)
-                        TextSpan(
-                          text: ' (${media.dropNotes})',
-                          style: TextStyle(fontSize: 11, color: th.dangerText),
-                        ),
-                    ],
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              Icon(
-                LucideIcons.pencil,
-                size: 12,
-                color: hovered ? th.dangerText : Colors.transparent,
-              ),
-            ],
-          ),
+            ),
+            const Icon(LucideIcons.pencil, size: Workspace.iconSmall),
+          ],
         ),
       ),
     );

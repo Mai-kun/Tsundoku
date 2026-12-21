@@ -349,18 +349,30 @@ void main() {
   testWidgets('dropped: плашка причины → open dropPromptState', (tester) async {
     final (container, _) = await pumpSidebar(
       tester,
-      media: media({'status': 4, 'dropReason': 'boring', 'dropNotes': 'meh'}),
+      media: media({
+        'status': 4,
+        'dropReason': 'boring',
+        'dropNotes': 'meh',
+        'cycleToken': 'attempt-two',
+      }),
     );
 
     expect(find.textContaining('Причина:'), findsOneWidget);
     expect(find.textContaining('meh'), findsOneWidget);
 
-    await tester.tap(find.textContaining('Причина:'));
+    final reason = find.textContaining('Причина:');
+    expect(
+      find.ancestor(of: reason, matching: find.bySubtype<OutlinedButton>()),
+      findsOneWidget,
+    );
+    await tester.tap(reason);
     await tester.pump();
     final target = container.read(dropPromptStateProvider);
     expect(target, isNotNull);
     expect(target!.id, 'm1');
     expect(target.dropReason, 'boring');
+    expect(target.dropNotes, 'meh');
+    expect(target.cycleToken, 'attempt-two');
   });
 
   testWidgets('детальная оценка сохранена: панель с осями-барами', (

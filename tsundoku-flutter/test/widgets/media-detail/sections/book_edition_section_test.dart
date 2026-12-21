@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart' as i18n;
+import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/index.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/book_edition_section.dart';
 
@@ -25,8 +26,9 @@ void main() {
     WidgetTester tester, {
     required MediaDetail media,
     i18n.Locale locale = i18n.Locale.ru,
+    double width = 1440,
   }) async {
-    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.physicalSize = Size(width, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -35,6 +37,7 @@ void main() {
           i18n.tProvider.overrideWithValue(i18n.translationsFor(locale)),
         ],
         child: MaterialApp(
+          theme: buildTsundokuTheme(),
           home: Material(
             child: SingleChildScrollView(
               child: BookEditionSection(media: media),
@@ -71,12 +74,20 @@ void main() {
   });
 
   testWidgets('ISBN: строка col-span-2 с кнопкой «Копировать»', (tester) async {
-    await pumpEdition(tester, media: media({'isbn': '978-5-17-012345-6'}));
+    await pumpEdition(
+      tester,
+      media: media({'isbn': '978-5-17-012345-6'}),
+      width: 288,
+    );
+    final button = find.bySubtype<TextButton>();
+    expect(button.hitTestable(), findsOneWidget);
+    expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+    expect(tester.takeException(), isNull);
 
     expect(find.text('ISBN'), findsOneWidget);
     expect(find.text('978-5-17-012345-6'), findsOneWidget);
     expect(find.text('Копировать'), findsOneWidget);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('renders book metadata and copy action in English', (
     tester,

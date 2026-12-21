@@ -10,6 +10,7 @@ import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/franchise_counting.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/ui/toast.dart';
 import 'package:tsundoku_flutter/shared/types/index.dart';
 import 'package:tsundoku_flutter/widgets/layout/background_jobs_modal.dart';
@@ -672,7 +673,7 @@ void main() {
           expect(scoreFinder, findsOneWidget);
           expect(
             tester.widget<Text>(scoreFinder).style?.color,
-            const Color(0xFF9CA3AF),
+            TsundokuTheme.of(tester.element(scoreFinder)).textMuted,
           ); // textMuted
         }
       },

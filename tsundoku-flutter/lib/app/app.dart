@@ -468,8 +468,34 @@ class _AppRouterState extends ConsumerState<_AppRouter>
     _applyNavigationState(initial);
   }
 
+  bool _confirmSettingsExit(VoidCallback leave, {int historyStep = 0}) {
+    if (_activeView != AppViews.settings) return false;
+    if (historyStep != 0) {
+      final history = ref.read(navigationHistoryProvider);
+      // Reading settings are a scroll target in the same appearance pane.
+      final index = history.currentIndex + historyStep;
+      if (index >= 0 && index < history.history.length) {
+        final target = history.history[index];
+        if (target.view == AppViews.settings &&
+            SettingsTab.fromWire(target.settingsTab ?? _settingsTabRequest)
+                    .page ==
+                SettingsTab.appearance) {
+          return false;
+        }
+      }
+    }
+    return _settingsViewKey.currentState?.deferAppearanceExit(() {
+          if (isCurrentServerData && _activeView == AppViews.settings) leave();
+        }) ==
+        true;
+  }
+
   void navigate(AppView view, {String? listId}) {
     if (!_isValidView(view)) return;
+    if (view != AppViews.settings &&
+        _confirmSettingsExit(() => navigate(view, listId: listId))) {
+      return;
+    }
     _userNavigated = true;
     final nextListId = view == AppViews.lists ? listId : null;
     if (view == AppViews.lists) {
@@ -486,6 +512,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
 
   /// Every caller (card click, related tile, search result) lands here.
   void openDetail(MediaItem item) {
+    if (_confirmSettingsExit(() => openDetail(item))) return;
     if (item.isGroup) {
       openFranchise(item.franchiseId ?? item.id);
       return;
@@ -505,6 +532,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
   }
 
   void openDetailById(String id) {
+    if (_confirmSettingsExit(() => openDetailById(id))) return;
     _userNavigated = true;
     if (!_isTransientView(_activeView)) {
       _previousView = _activeView;
@@ -519,6 +547,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
   }
 
   void openFranchise(String id) {
+    if (_confirmSettingsExit(() => openFranchise(id))) return;
     _userNavigated = true;
     if (!_isTransientView(_activeView)) _previousView = _activeView;
     final nextState = AppNavigationState(view: AppViews.franchise, mediaId: id);
@@ -655,6 +684,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
       if (_pageModals.currentState?.handleBack() == true) return true;
     }
 
+    if (_confirmSettingsExit(goBack, historyStep: -1)) return true;
     final history = ref.read(navigationHistoryProvider.notifier);
     for (var prev = history.goBack(); prev != null; prev = history.goBack()) {
       if (_isValidView(prev.view)) {
@@ -668,6 +698,10 @@ class _AppRouterState extends ConsumerState<_AppRouter>
   /// Move forward through route history.
   bool goForward() {
     if (!isCurrentServerData || _hasBlockingModalOpen()) return false;
+    if (ref.read(navigationHistoryProvider).canGoForward &&
+        _confirmSettingsExit(goForward, historyStep: 1)) {
+      return true;
+    }
     final history = ref.read(navigationHistoryProvider.notifier);
     for (
       var next = history.goForward();
@@ -766,6 +800,10 @@ class _AppRouterState extends ConsumerState<_AppRouter>
   }
 
   void openSettings([String tab = 'appearance']) {
+    if (SettingsTab.fromWire(tab).page != SettingsTab.appearance &&
+        _confirmSettingsExit(() => openSettings(tab))) {
+      return;
+    }
     setState(() => _settingsTabRequest = tab);
     navigate('settings');
   }
@@ -905,12 +943,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
           id: 'search-library-selection',
           label: t.contextMenu.searchInLibrary,
           icon: 'search',
-          action: () {
-            navigate(AppViews.home);
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (isCurrentServerData) homeSearchSignal.value = selected;
-            });
-          },
+          action: () => _searchLibrary(selected),
         ),
         MenuItem(
           id: 'search-external-selection',
@@ -1004,6 +1037,14 @@ class _AppRouterState extends ConsumerState<_AppRouter>
 
   // ------------------------------------------------------------------
   // ------------------------------------------------------------------
+
+  void _searchLibrary(String selected) {
+    if (_confirmSettingsExit(() => _searchLibrary(selected))) return;
+    navigate(AppViews.home);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (isCurrentServerData) homeSearchSignal.value = selected;
+    });
+  }
 
   String _titleForView(AppView view) {
     final t = ref.read(tProvider);
@@ -1470,6 +1511,8 @@ class _AppRouterState extends ConsumerState<_AppRouter>
         jobsModalOpen ||
         _isTransientView(_activeView) ||
         canGoBack ||
+        (_activeView == AppViews.settings &&
+            ref.watch(visualPreviewProvider.select((value) => value != null))) ||
         ref.watch(contextMenuStoreProvider.select((s) => s.isOpen)) ||
         ref.watch(lightboxProvider.select((s) => s.isOpen)) ||
         ref.watch(activeListPickerMediaIdProvider) != null;

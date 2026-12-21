@@ -716,6 +716,48 @@ void main() {
     expect(find.byType(SettingsView), findsOneWidget);
   });
 
+  testWidgets('Back preserves appearance until discard and retains history', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      TsundokuApp(
+        providerOverrides: [
+          apiClientProvider.overrideWithValue(buildStubApi()),
+          jobsClientProvider.overrideWith(_NoopJobs.new),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Настройки'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Светлая'));
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Отменить изменения оформления?'), findsOneWidget);
+    // The topmost dialog consumes Back and keeps the original history cursor.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Отменить изменения оформления?'), findsNothing);
+    expect(find.byType(SettingsView), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Отменить изменения'));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeView), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.browserForward);
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsView), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeView), findsOneWidget);
+  });
+
   testWidgets('Header search opens SearchModal and can be closed', (
     tester,
   ) async {

@@ -15,6 +15,7 @@ import 'package:tsundoku_flutter/features/settings/tabs/sources_tab.dart';
 import 'package:tsundoku_flutter/features/settings/tabs/storage_tab.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
+import 'package:tsundoku_flutter/shared/theme/appearance.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/views/settings_view.dart';
@@ -190,6 +191,39 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AppearanceTab), findsOneWidget);
+  });
+
+  testWidgets('leaving a pending appearance draft requires confirmation', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _buildTestSubject(initialTab: SettingsTab.appearance),
+    );
+    await tester.pumpAndSettle();
+    final settings = tester.state<SettingsViewState>(find.byType(SettingsView));
+    final scope = ProviderScope.containerOf(settings.context, listen: false);
+    await tester.tap(find.textContaining('Светлая'));
+    await tester.pumpAndSettle();
+    final pending = scope.read(visualPreviewProvider);
+    expect(pending?.brightness, ThemeMode.light);
+
+    settings.setTab(SettingsTab.sources);
+    await tester.pumpAndSettle();
+    expect(find.text('Отменить изменения оформления?'), findsOneWidget);
+    await tester.tap(find.text('Продолжить редактирование'));
+    await tester.pumpAndSettle();
+    expect(settings.activeTab, SettingsTab.appearance);
+    expect(scope.read(visualPreviewProvider), same(pending));
+
+    settings.setTab(SettingsTab.sources);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Отменить изменения'));
+    await tester.pumpAndSettle();
+    expect(settings.activeTab, SettingsTab.sources);
+    expect(scope.read(visualPreviewProvider), isNull);
   });
 
   testWidgets('switching tabs updates active tab and content', (tester) async {

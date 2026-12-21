@@ -163,6 +163,7 @@ void main() {
       PaletteFamily.graphite,
     );
     expect(scope.read(visualPreviewProvider)?.palette, PaletteFamily.sand);
+    expect(scope.read(visualPreviewProvider.notifier).discard, isNotNull);
     expect(
       find.text(scope.read(app.tProvider).appearance.failed),
       findsWidgets,
@@ -189,6 +190,7 @@ void main() {
       await _tap(tester, 'sand');
       await _tap(tester, 'apply');
       expect(recorder.attempts, 1);
+      expect(scope.read(visualPreviewProvider.notifier).discard, isNull);
       visible.value = false;
       await tester.pumpAndSettle();
       expect(scope.read(visualPreviewProvider), isNull);

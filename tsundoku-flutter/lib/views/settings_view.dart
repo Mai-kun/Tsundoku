@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -16,7 +18,9 @@ import '../features/settings/tabs/storage_tab.dart';
 import '../features/settings/tabs/update_tab.dart';
 import '../shared/i18n/generated/legacy_views.g.dart' as legacy;
 import '../shared/i18n/index.dart';
+import '../shared/theme/appearance.dart';
 import '../shared/theme/tsundoku_tokens.dart';
+import '../shared/ui/button.dart';
 import '../shared/ui/tsundoku_scroll.dart';
 
 enum SettingsTab {
@@ -274,6 +278,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
   String _typedQuery = '';
   String? _initialImportProvider;
   SettingsTab _sourcesPane = SettingsTab.sources;
+  bool _confirmingExit = false;
 
   SettingsTab get activeTab => _activeTab;
 
@@ -371,9 +376,58 @@ class SettingsViewState extends ConsumerState<SettingsView>
     }
   }
 
+  /// Route and pane navigation must wait before changing the history cursor.
+  bool deferAppearanceExit(VoidCallback leave) {
+    if (_activeTab.page != SettingsTab.appearance) return false;
+    if (_confirmingExit) return true;
+    final discard = ref.read(visualPreviewProvider.notifier).discard;
+    if (discard == null) return false;
+    unawaited(_confirmDiscard(discard, leave));
+    return true;
+  }
+
+  Future<void> _confirmDiscard(VoidCallback discard, VoidCallback leave) async {
+    final a = ref.read(tProvider).appearance;
+    _confirmingExit = true;
+    bool? confirmed;
+    try {
+      confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: Text(a.discardTitle),
+          actions: [
+            TextButton(
+              autofocus: true,
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(a.keepEditing),
+            ),
+            TsundokuButton(
+              variant: ButtonVariant.danger,
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(a.discard),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      _confirmingExit = false;
+    }
+    if (!mounted || confirmed != true) return;
+    if (!identical(ref.read(visualPreviewProvider.notifier).discard, discard)) {
+      return;
+    }
+    discard();
+    leave();
+  }
+
   void setTab(SettingsTab tab, {bool fromSearch = false}) {
     if (_activeTab == tab) {
       if (fromSearch) _activate(tab, fromSearch: true);
+      return;
+    }
+    if (tab.page != SettingsTab.appearance &&
+        deferAppearanceExit(() => setTab(tab, fromSearch: fromSearch))) {
       return;
     }
     final previous = _activeTab;
@@ -414,7 +468,10 @@ class SettingsViewState extends ConsumerState<SettingsView>
         ? null
         : IconButton(
             tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-            onPressed: widget.onClose,
+            onPressed: () {
+              final close = widget.onClose!;
+              if (!deferAppearanceExit(close)) close();
+            },
             icon: const Icon(LucideIcons.x, size: 18),
           );
 
@@ -438,6 +495,18 @@ class SettingsViewState extends ConsumerState<SettingsView>
                     constraints.maxWidth <
                     MediaQuery.textScalerOf(context).scale(14) * 31;
                 final search = _buildHeaderSearch(t, theme);
+                // Embedded pages already have the shell's route heading.
+                if (close == null) {
+                  return Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: stackSearch ? double.infinity : 340,
+                      ),
+                      child: search,
+                    ),
+                  );
+                }
                 if (stackSearch) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -446,7 +515,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
                       Row(
                         children: [
                           Expanded(child: title),
-                          ?close,
+                          close,
                         ],
                       ),
                       search,
@@ -466,7 +535,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
                         ),
                       ),
                     ),
-                    ?close,
+                    close,
                   ],
                 );
               },

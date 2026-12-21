@@ -145,27 +145,23 @@ void main() {
     deleteError = null;
   });
 
-  testWidgets(
-    'paints the poster behind the footer and clips both as one layer',
-    (tester) async {
-      await pumpCard(tester);
+  testWidgets('keeps the caption below a separately clipped poster', (
+    tester,
+  ) async {
+    await pumpCard(tester);
 
-      final poster = tester.getRect(find.byType(MediaPoster));
-      final footerContent = tester.getRect(find.byKey(const Key('passive')));
-      final card = tester.getRect(find.byType(BaseCard));
+    final poster = tester.getRect(find.byType(MediaPoster));
+    final footerContent = tester.getRect(find.byKey(const Key('passive')));
+    final card = tester.getRect(find.byType(BaseCard));
 
-      expect(poster.bottom, greaterThan(footerContent.top));
-      expect(card.bottom - poster.bottom, lessThanOrEqualTo(1));
-      final clip = find.ancestor(
-        of: find.byType(MediaPoster),
-        matching: find.byType(ClipRRect),
-      );
-      expect(
-        tester.widget<ClipRRect>(clip.first).clipBehavior,
-        Clip.antiAliasWithSaveLayer,
-      );
-    },
-  );
+    expect(footerContent.top - poster.bottom, 8);
+    expect(card.bottom, greaterThanOrEqualTo(footerContent.bottom));
+    final clip = find.ancestor(
+      of: find.byType(MediaPoster),
+      matching: find.byType(ClipRRect),
+    );
+    expect(tester.widget<ClipRRect>(clip.first).clipBehavior, Clip.antiAlias);
+  });
 
   testWidgets('рендерит пассивный слой, timeHint-чип, бейджи статуса/оценки', (
     tester,
@@ -404,8 +400,8 @@ void main() {
     expect(control, findsOneWidget);
     final button = tester.getRect(find.byTooltip('Показать обложку'));
     final cover = tester.getRect(poster);
-    expect(button.top - cover.top, 8);
-    expect(cover.right - button.right, 8);
+    expect(button.top - cover.top, 4);
+    expect(cover.right - button.right, 4);
 
     await mouse.moveTo(const Offset(10, 10));
     await tester.pumpAndSettle();

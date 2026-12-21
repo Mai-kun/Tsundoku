@@ -46,62 +46,106 @@ void main() {
     await tester.pump();
   }
 
-  for (final sectioned in [true,false]){
-    testWidgets('caption follows the cover and scales in a lazy grid (sections $sectioned)',(tester) async{
-      final rows = items(2000);
-      rows[0] = rows[0].copyWithFields(currentPage:3,totalPages:12);
-      for(final width in [320.0,390.0,768.0,1023.0,1024.0,1440.0]){
-        for(final scale in [1.0,2.0]){
-          tester.view.physicalSize=Size(width,960);
-          tester.view.devicePixelRatio=1;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
-          final preferences = VisualPreferences(density:scale==1?InterfaceDensity.compact:InterfaceDensity.comfortable);
-          final tokens = TsundokuTheme.resolve(preferences,scale==1 ? Brightness.dark : Brightness.light);
-          await tester.pumpWidget(ProviderScope(child: MaterialApp(
-            theme:buildTsundokuTheme(tokens:tokens), themeAnimationDuration:Duration.zero,
-            home:Builder(builder:(context)=>MediaQuery(
-              data:MediaQuery.of(context).copyWith(textScaler:TextScaler.linear(scale)),
-              child:Scaffold(
-                body:CustomScrollView(slivers:[
-                  SliverPadding(
-                    padding:const EdgeInsets.symmetric(horizontal:Workspace.inset),
-                    sliver:MediaGrid(
-                      items:sectioned? const [] : rows,
-                      sections: sectioned ? [(key:null,heading:null,items:rows)] : null,
+  for (final sectioned in [true, false]) {
+    testWidgets(
+      'caption follows the cover and scales in a lazy grid (sections $sectioned)',
+      (tester) async {
+        final rows = items(2000);
+        rows[0] = rows[0].copyWithFields(currentPage: 3, totalPages: 12);
+        for (final width in [320.0, 390.0, 768.0, 1023.0, 1024.0, 1440.0]) {
+          for (final scale in [1.0, 2.0]) {
+            tester.view.physicalSize = Size(width, 960);
+            tester.view.devicePixelRatio = 1;
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
+            final preferences = VisualPreferences(
+              density: scale == 1
+                  ? InterfaceDensity.compact
+                  : InterfaceDensity.comfortable,
+            );
+            final tokens = TsundokuTheme.resolve(
+              preferences,
+              scale == 1 ? Brightness.dark : Brightness.light,
+            );
+            await tester.pumpWidget(
+              ProviderScope(
+                child: MaterialApp(
+                  theme: buildTsundokuTheme(tokens: tokens),
+                  themeAnimationDuration: Duration.zero,
+                  home: Builder(
+                    builder: (context) => MediaQuery(
+                      data: MediaQuery.of(context)
+                          .copyWith(textScaler: TextScaler.linear(scale)),
+                      child: Scaffold(
+                        body: CustomScrollView(
+                          slivers: [
+                            SliverPadding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: Workspace.inset,
+                              ),
+                              sliver: MediaGrid(
+                                items: sectioned ? const [] : rows,
+                                sections: sectioned
+                                    ? [(key: null, heading: null, items: rows)]
+                                    : null,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                ]),
+                ),
               ),
-            )),
-          )));
-          await tester.pump();
-          expect(tester.takeException(),isNull);
-          final posters = find.byType(MediaPoster);
-          expect(posters.evaluate().length,lessThan(50));
-          final image = tester.getRect(posters.first);
-          final next = tester.getRect(posters.at(1));
-          if(width==320 || width==390){
-            expect(image.top == next.top,scale==1);
+            );
+            await tester.pump();
+            expect(tester.takeException(), isNull);
+            final posters = find.byType(MediaPoster);
+            expect(posters.evaluate().length, lessThan(50));
+            final image = tester.getRect(posters.first);
+            final next = tester.getRect(posters.at(1));
+            if (width == 320 || width == 390) {
+              expect(image.top == next.top, scale == 1);
+            }
+            expect(image.height, closeTo(image.width * 1.5, 4));
+            expect(
+              tester.getTopLeft(find.text('Тайтл m0')).dy,
+              greaterThan(image.bottom),
+            );
+            expect(find.text('25%'), findsOneWidget);
+            expect(
+              tester
+                  .widget<LinearProgressIndicator>(
+                    find.byType(LinearProgressIndicator),
+                  )
+                  .value,
+              .25,
+            );
+            expect(find.byType(CardProgressControls), findsNothing);
           }
-          expect(image.height,closeTo(image.width * 1.5,4));
-          expect(tester.getTopLeft(find.text('Тайтл m0')).dy,greaterThan(image.bottom));
-          expect(find.text('25%'),findsOneWidget);
-          expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value,.25);
-          expect(find.byType(CardProgressControls),findsNothing);
         }
-      }
-    });
+      },
+    );
   }
 
-  testWidgets('selection replaces per-card actions with a single identity-bound checkbox',(tester)async{
-    final toggled=<String>[];
-    await pumpSlivers(tester,MediaGrid(items:items(2),selectedIds:const {'m0'},onToggleSelection:toggled.add));
-    expect(find.byType(MediaStatusBadge),findsNothing);
-    expect(find.byIcon(LucideIcons.squareCheck),findsOneWidget);
-    await tester.tap(find.byIcon(LucideIcons.squareCheck));
-    expect(toggled,['m0']);
-  });
+  testWidgets(
+    'selection replaces per-card actions with a single identity-bound checkbox',
+    (tester) async {
+      final toggled = <String>[];
+      await pumpSlivers(
+        tester,
+        MediaGrid(
+          items: items(2),
+          selectedIds: const {'m0'},
+          onToggleSelection: toggled.add,
+        ),
+      );
+      expect(find.byType(MediaStatusBadge), findsNothing);
+      expect(find.byIcon(LucideIcons.squareCheck), findsOneWidget);
+      await tester.tap(find.byIcon(LucideIcons.squareCheck));
+      expect(toggled, ['m0']);
+    },
+  );
 
   testWidgets('scroll keeps only overlapping section cards between layouts', (
     tester,

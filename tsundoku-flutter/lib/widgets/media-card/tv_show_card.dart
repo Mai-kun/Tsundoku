@@ -122,7 +122,7 @@ class _TvShowCardState extends ConsumerState<TvShowCard> {
     return BaseCard(
       props: widget.props,
       progress: widget.props.showProgress
-          ? (label:episodeText, current:watched, total:totalEpisodes)
+          ? (label: episodeText, current: watched, total: totalEpisodes)
           : null,
       hoverBuilder: () => showStepper
           ? CardProgressControls(

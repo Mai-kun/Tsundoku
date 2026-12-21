@@ -24,17 +24,20 @@ class MediaScoreBadge extends ConsumerWidget {
 
     final theme = TsundokuTheme.of(context);
     return Container(
-      margin: const EdgeInsets.only(left:Workspace.tight),
-      padding: const EdgeInsets.symmetric(horizontal:Workspace.related,vertical:Workspace.tight),
+      margin: const EdgeInsets.only(left: Workspace.tight),
+      padding: const EdgeInsets.symmetric(
+        horizontal: Workspace.related,
+        vertical: Workspace.tight,
+      ),
       decoration: BoxDecoration(
-        color:theme.bgCard,
-        borderRadius:BorderRadius.circular(Workspace.radius),
+        color: theme.bgCard,
+        borderRadius: BorderRadius.circular(Workspace.radius),
       ),
       child: Text(
         formatted,
         style: Theme.of(context).textTheme.labelLarge?.copyWith(
-          color:theme.textPrimary,
-          fontFeatures:const [FontFeature.tabularFigures()],
+          color: theme.textPrimary,
+          fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
     );

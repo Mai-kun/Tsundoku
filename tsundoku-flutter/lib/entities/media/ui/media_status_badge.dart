@@ -44,13 +44,13 @@ class _MediaStatusBadgeState extends ConsumerState<MediaStatusBadge> {
   Widget build(BuildContext context) {
     if (!_menuActivated) {
       return Semantics(
-        label:statusLabel(widget.status, ref.watch(tProvider)),
-        button:true,
-        child:Material(
-          type:MaterialType.transparency,
-          child:InkWell(
+        label: statusLabel(widget.status, ref.watch(tProvider)),
+        button: true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
             onTap: () => setState(() => _menuActivated = true),
-            borderRadius:BorderRadius.circular(Workspace.radius),
+            borderRadius: BorderRadius.circular(Workspace.radius),
             child: _StatusTrigger(status: widget.status, isOpen: false),
           ),
         ),
@@ -159,19 +159,20 @@ class _StatusTriggerState extends State<_StatusTrigger> {
       onExit: (_) => _setHovered(false),
       child: SizedBox.square(
         dimension: th.target(context),
-        child:Center(
-          child:Container(
-            width:Workspace.section,
-            height:Workspace.section,
-            alignment:Alignment.center,
-            decoration:BoxDecoration(
+        child: Center(
+          child: Container(
+            width: Workspace.section,
+            height: Workspace.section,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
               color: _hovered || widget.isOpen ? roles.selected : roles.card,
               borderRadius: BorderRadius.circular(Workspace.radius),
-              border: widget.isOpen || (Focus.maybeOf(context)?.hasFocus ?? false)
-                ? Border.all(color: roles.ring, width:Workspace.focusWidth)
-                : Border.all(color: roles.input),
+              border:
+                  widget.isOpen || (Focus.maybeOf(context)?.hasFocus ?? false)
+                  ? Border.all(color: roles.ring, width: Workspace.focusWidth)
+                  : Border.all(color: roles.input),
             ),
-            child:Icon(icon,size:Workspace.icon,color:ink),
+            child: Icon(icon, size: Workspace.icon, color: ink),
           ),
         ),
       ),

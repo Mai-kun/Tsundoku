@@ -57,7 +57,7 @@ class _MovieCardState extends ConsumerState<MovieCard> {
     return BaseCard(
       props: widget.props,
       progress: widget.props.showProgress
-          ? (label:progressText, current:value, total:1)
+          ? (label: progressText, current: value, total: 1)
           : null,
       hoverBuilder: widget.props.showProgress
           ? () => CardProgressControls(

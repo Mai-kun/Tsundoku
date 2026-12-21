@@ -12,7 +12,10 @@ double cardCaptionHeight(BuildContext context, {required bool progress}) {
   final type = Theme.of(context).textTheme;
   final title = scaler.scale(type.titleSmall!.fontSize!) * 1.25;
   final body = (scaler.scale(type.bodySmall!.fontSize!) * 1.4).ceilToDouble();
-  return TsundokuTheme.of(context).gap + title * 2 + Workspace.micro + body +
+  return TsundokuTheme.of(context).gap +
+      title * 2 +
+      Workspace.micro +
+      body +
       (progress ? Workspace.related + Workspace.tight * 2 + body : 0);
 }
 
@@ -28,44 +31,54 @@ class CardProgressReadout extends StatelessWidget {
     final roles = TsundokuTheme.of(context).roles;
     final total = progress.total;
     final known = total != null && total > 0;
-    final fraction = known ? (progress.current / total).clamp(0.0,1.0).toDouble() : null;
+    final fraction = known
+        ? (progress.current / total).clamp(0.0, 1.0).toDouble()
+        : null;
     final style = Theme.of(context).textTheme.bodySmall!.copyWith(
-      color:roles.muted,
-      height:1.4,
-      fontFeatures:const [FontFeature.tabularFigures()],
+      color: roles.muted,
+      height: 1.4,
+      fontFeatures: const [FontFeature.tabularFigures()],
     );
     return Padding(
-      padding:const EdgeInsets.only(top: Workspace.related),
-      child:Column(
-        crossAxisAlignment:CrossAxisAlignment.stretch,
-        children:[
+      padding: const EdgeInsets.only(top: Workspace.related),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           SizedBox(
-            height:Workspace.tight,
-            child: fraction == null ? null : ExcludeSemantics(
-              child:LinearProgressIndicator(
-                value:fraction,
-                backgroundColor:roles.track,
-                color:roles.progress,
-                borderRadius:BorderRadius.circular(Workspace.micro),
-              ),
-            ),
+            height: Workspace.tight,
+            child: fraction == null
+                ? null
+                : ExcludeSemantics(
+                    child: LinearProgressIndicator(
+                      value: fraction,
+                      backgroundColor: roles.track,
+                      color: roles.progress,
+                      borderRadius: BorderRadius.circular(Workspace.micro),
+                    ),
+                  ),
           ),
-          const SizedBox(height:Workspace.tight),
-          Row(children:[
-            Expanded(
-              child:RichText(
-                text:TextSpan(text:progress.label,style:style),
-                textScaler:MediaQuery.textScalerOf(context),
-                overflow:TextOverflow.ellipsis,
-                maxLines:1,
+          const SizedBox(height: Workspace.tight),
+          Row(
+            children: [
+              Expanded(
+                child: RichText(
+                  text: TextSpan(text: progress.label, style: style),
+                  textScaler: MediaQuery.textScalerOf(context),
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                ),
               ),
-            ),
-            if(known)
-              Padding(
-                padding:const EdgeInsets.only(left:Workspace.tight),
-                child:Text('${(progress.current * 100 ~/ total).clamp(0,100)}%',maxLines:1,style:style.copyWith(fontWeight:FontWeight.w600)),
-              ),
-          ]),
+              if (known)
+                Padding(
+                  padding: const EdgeInsets.only(left: Workspace.tight),
+                  child: Text(
+                    '${(progress.current * 100 ~/ total).clamp(0, 100)}%',
+                    maxLines: 1,
+                    style: style.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
     );
@@ -108,7 +121,8 @@ class CardTitleBlock extends StatelessWidget {
       ),
     );
     final tooltipMessage = titleTooltip(title);
-    final titleHeight = MediaQuery.textScalerOf(context).scale(titleStyle.fontSize!) * 1.25 * 2;
+    final titleHeight =
+        MediaQuery.textScalerOf(context).scale(titleStyle.fontSize!) * 1.25 * 2;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -134,7 +148,7 @@ class CardTitleBlock extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: type.bodySmall!.copyWith(
-                    height:1.4,
+                    height: 1.4,
                     color: th.textMuted,
                   ),
                 ),

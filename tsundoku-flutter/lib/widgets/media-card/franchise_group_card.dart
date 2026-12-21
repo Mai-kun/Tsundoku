@@ -56,48 +56,65 @@ class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
     final current = item.sumCurrent ?? readCardProgress(item);
     final total = item.sumTotal ?? cardProgressTotal(item) ?? 0;
     final cover = item.coverUrl ?? item.coverUrls.firstOrNull;
-    final blurControl = props.selecting ? null : coverBlurControl(t, hovered: _hovered || _focused);
-    final count = t.franchiseNavigation.memberCount(count:item.memberCount);
-    final label = Theme.of(context).textTheme.labelSmall?.copyWith(color:theme.textPrimary,fontFeatures:const [FontFeature.tabularFigures()]);
+    final blurControl = props.selecting
+        ? null
+        : coverBlurControl(t, hovered: _hovered || _focused);
+    final count = t.franchiseNavigation.memberCount(count: item.memberCount);
+    final label = Theme.of(context).textTheme.labelSmall?.copyWith(
+      color: theme.textPrimary,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
 
     final card = AspectRatio(
       aspectRatio: 2 / 3,
       child: Material(
         type: MaterialType.transparency,
-        child:InkWell(
-          focusNode:_cardFocus,
-          onFocusChange:(focused)=> setState(()=>_focused=focused),
+        child: InkWell(
+          focusNode: _cardFocus,
+          onFocusChange: (focused) => setState(() => _focused = focused),
           onHover: (hovered) => setState(() => _hovered = hovered),
           onTap: open == null || presentationSaving ? null : () => open(item),
           onSecondaryTapUp: (details) => showCardMenu(details.globalPosition),
           onLongPress: showCardMenu,
-          borderRadius:radius,
-          child:PosterCardSurface(
-            borderRadius:radius,
-            hovered:_hovered,
-            focused:_focused,
-            poster:Stack(
-              fit:StackFit.expand,
-              children:[
+          borderRadius: radius,
+          child: PosterCardSurface(
+            borderRadius: radius,
+            hovered: _hovered,
+            focused: _focused,
+            poster: Stack(
+              fit: StackFit.expand,
+              children: [
                 // Offset layers convey multiple volumes without fetching
                 // additional covers. Only the front image is decoded.
-                for (var layer = item.memberCount > 2 ? 1 : 0; layer >= 0; layer--)
+                for (
+                  var layer = item.memberCount > 2 ? 1 : 0;
+                  layer >= 0;
+                  layer--
+                )
                   Positioned(
                     key: ValueKey('franchise-poster-layer-$layer'),
-                    top:Workspace.tight + layer * Workspace.tight,
-                    bottom:Workspace.tight + layer * Workspace.tight,
-                    left:Workspace.tight,
-                    right:item.memberCount > 2 && layer == 0 ? Workspace.tight : 0,
-                    child:DecoratedBox(decoration:BoxDecoration(
-                      color:layer == 0 ? theme.bgCard : theme.bgElevated,
-                      border:Border.all(color:theme.borderStrong),
-                      borderRadius:radius,
-                    )),
+                    top: Workspace.tight + layer * Workspace.tight,
+                    bottom: Workspace.tight + layer * Workspace.tight,
+                    left: Workspace.tight,
+                    right: item.memberCount > 2 && layer == 0
+                        ? Workspace.tight
+                        : 0,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: layer == 0 ? theme.bgCard : theme.bgElevated,
+                        border: Border.all(color: theme.borderStrong),
+                        borderRadius: radius,
+                      ),
+                    ),
                   ),
                 Padding(
-                  padding:EdgeInsets.only(right:item.memberCount > 2 ? Workspace.related : Workspace.tight),
-                  child:ClipRRect(
-                    borderRadius:radius,
+                  padding: EdgeInsets.only(
+                    right: item.memberCount > 2
+                        ? Workspace.related
+                        : Workspace.tight,
+                  ),
+                  child: ClipRRect(
+                    borderRadius: radius,
                     child: cover != null && cover.isNotEmpty
                         ? TsundokuImage(
                             src: cover,
@@ -110,23 +127,34 @@ class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
                   ),
                 ),
                 Positioned(
-                  top:Workspace.tight,
-                  right:Workspace.field,
-                  child:Row(
-                    mainAxisSize:MainAxisSize.min,
-                    spacing:Workspace.tight,
-                    children:[
+                  top: Workspace.tight,
+                  right: Workspace.field,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: Workspace.tight,
+                    children: [
                       ?blurControl,
                       Tooltip(
-                        message:count,
-                        child:Container(
-                          padding:const EdgeInsets.symmetric(horizontal:Workspace.related,vertical:Workspace.tight),
-                          decoration:BoxDecoration(color:theme.bgCard,borderRadius:radius),
-                          child:Row(
-                            mainAxisSize:MainAxisSize.min, spacing:Workspace.tight,
-                            children:[
-                              Icon(LucideIcons.layers,size:Workspace.iconSmall,color:theme.textPrimary),
-                              Text(item.memberCount.toString(),style:label),
+                        message: count,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: Workspace.related,
+                            vertical: Workspace.tight,
+                          ),
+                          decoration: BoxDecoration(
+                            color: theme.bgCard,
+                            borderRadius: radius,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: Workspace.tight,
+                            children: [
+                              Icon(
+                                LucideIcons.layers,
+                                size: Workspace.iconSmall,
+                                color: theme.textPrimary,
+                              ),
+                              Text(item.memberCount.toString(), style: label),
                             ],
                           ),
                         ),
@@ -136,25 +164,41 @@ class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
                 ),
               ],
             ),
-            footer:Column(
-              mainAxisSize:MainAxisSize.min,
-              crossAxisAlignment:CrossAxisAlignment.stretch,
-              children:[
+            footer: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                 CardTitleBlock(
-                  title:item.title,
-                  subtitle:props.showProgress && total > 0 ? '$current / $total' : count,
-                  deferTooltip:props.deferHover,
-                  trailing:rating == null ? null : Row(
-                    mainAxisSize:MainAxisSize.min,
-                    spacing:Workspace.tight,
-                    children:[
-                      Icon(LucideIcons.star,size:Workspace.iconSmall,color:theme.roles.warning),
-                      Text(rating.toStringAsFixed(1),maxLines:1,style:label),
-                    ],
-                  ),
+                  title: item.title,
+                  subtitle: props.showProgress && total > 0
+                      ? '$current / $total'
+                      : count,
+                  deferTooltip: props.deferHover,
+                  trailing: rating == null
+                      ? null
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: Workspace.tight,
+                          children: [
+                            Icon(
+                              LucideIcons.star,
+                              size: Workspace.iconSmall,
+                              color: theme.roles.warning,
+                            ),
+                            Text(
+                              rating.toStringAsFixed(1),
+                              maxLines: 1,
+                              style: label,
+                            ),
+                          ],
+                        ),
                 ),
-                if(props.showProgress)
-                  CardProgressReadout((label:total > 0 ? count : '',current:current,total:total)),
+                if (props.showProgress)
+                  CardProgressReadout((
+                    label: total > 0 ? count : '',
+                    current: current,
+                    total: total,
+                  )),
               ],
             ),
           ),

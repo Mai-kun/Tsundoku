@@ -30,17 +30,18 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('the deferred trigger supports keyboard entry and exposes its current status', (tester) async {
-    await pump(tester);
-    final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
-    expect(find.bySemanticsLabel('В планах'), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(find.text('Завершено'), findsOneWidget);
-  });
+  testWidgets(
+    'the deferred trigger supports keyboard entry and exposes its current status',
+    (tester) async {
+      await pump(tester);
+      expect(find.bySemanticsLabel('В планах'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('Завершено'), findsOneWidget);
+    },
+  );
 
   testWidgets('planned → Bookmark 20px на триггере', (tester) async {
     await pump(tester);

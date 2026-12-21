@@ -71,19 +71,25 @@ class _BookCardState extends ConsumerState<BookCard> {
     final isNovel = item.format == 'light_novel' || item.format == 'web_novel';
 
     final value = _progress!.value;
-    final progressText = isNovel ? t.card.chapters(current:value,total:item.totalChapters ?? 0) : t.card.pages(current:value,total:item.totalPages ?? 0);
+    final progressText = isNovel
+        ? t.card.chapters(current: value, total: item.totalChapters ?? 0)
+        : t.card.pages(current: value, total: item.totalPages ?? 0);
     return BaseCard(
       props: widget.props,
       progress: widget.props.showProgress
-          ? (label:progressText, current:value, total:isNovel ? item.totalChapters : item.totalPages)
+          ? (
+              label: progressText,
+              current: value,
+              total: isNovel ? item.totalChapters : item.totalPages,
+            )
           : null,
       hoverBuilder: widget.props.showProgress
           ? () => CardProgressControls(
-                text: progressText,
-                onStep: _progress!.step,
-                decrementDisabled: value <= 0,
-                error: _progress!.error,
-              )
+              text: progressText,
+              onStep: _progress!.step,
+              decrementDisabled: value <= 0,
+              error: _progress!.error,
+            )
           : null,
       children: CardTitleBlock(
         title: item.title,

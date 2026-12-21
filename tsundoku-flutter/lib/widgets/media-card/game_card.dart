@@ -73,11 +73,11 @@ class _GameCardState extends ConsumerState<GameCard> {
         : item.platform?.trim();
 
     final value = _progress!.value;
-    final progressText = t.card.hours(hours:value);
+    final progressText = t.card.hours(hours: value);
     return BaseCard(
       props: widget.props,
       progress: widget.props.showProgress
-          ? (label:progressText, current:value, total:null)
+          ? (label: progressText, current: value, total: null)
           : null,
       hoverBuilder: widget.props.showProgress
           ? () => CardProgressControls(

@@ -35,7 +35,9 @@ class PosterCardSurface extends StatelessWidget {
                     borderRadius: borderRadius,
                     border: Border.all(
                       color: focused ? theme.roles.ring : theme.roles.input,
-                      width: focused ? Workspace.focusWidth : Workspace.hairline,
+                      width: focused
+                          ? Workspace.focusWidth
+                          : Workspace.hairline,
                     ),
                   )
                 : null,

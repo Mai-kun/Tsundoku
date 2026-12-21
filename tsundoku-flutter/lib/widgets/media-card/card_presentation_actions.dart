@@ -139,15 +139,15 @@ mixin CardPresentationActions<T extends ConsumerStatefulWidget>
             duration: theme.motion(Workspace.quick),
             curve: Workspace.curve,
             child: Material(
-              color:theme.bgCard,
-              borderRadius:BorderRadius.circular(Workspace.radius),
+              color: theme.bgCard,
+              borderRadius: BorderRadius.circular(Workspace.radius),
               child: IconButton(
                 tooltip: t.contextMenu.showCover,
                 icon: const Icon(LucideIcons.eyeOff, size: Workspace.icon),
-              onPressed: _savingPresentation
-                  ? null
-                  : () => unawaited(_setCoverBlur(item, targetId, false)),
-            ),
+                onPressed: _savingPresentation
+                    ? null
+                    : () => unawaited(_setCoverBlur(item, targetId, false)),
+              ),
             ),
           ),
         ),

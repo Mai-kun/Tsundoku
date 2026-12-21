@@ -102,7 +102,12 @@ class MediaGrid extends ConsumerWidget {
     );
   }
 
-  Widget _card(BuildContext context, MediaItem item, Translations t, WidgetRef ref) {
+  Widget _card(
+    BuildContext context,
+    MediaItem item,
+    Translations t,
+    WidgetRef ref,
+  ) {
     final timeHint = _timeHint(ref, item, t);
     final key = ValueKey<String>(item.id);
 
@@ -146,14 +151,19 @@ class MediaGrid extends ConsumerWidget {
       children: [
         card,
         Positioned(
-          bottom: cardCaptionHeight(context, progress: showProgress) + Workspace.related,
+          bottom:
+              cardCaptionHeight(context, progress: showProgress) +
+              Workspace.related,
           right: Workspace.related,
           child: Material(
             color: TsundokuTheme.of(context).bgCard,
             borderRadius: BorderRadius.circular(Workspace.radius),
             child: IconButton(
               tooltip: t.views.listRemoveItem,
-              icon: Icon(LucideIcons.x, color: TsundokuTheme.of(context).danger),
+              icon: Icon(
+                LucideIcons.x,
+                color: TsundokuTheme.of(context).danger,
+              ),
               onPressed: () => unawaited(remove(item)),
             ),
           ),
@@ -177,22 +187,27 @@ class MediaGrid extends ConsumerWidget {
     // can require fewer columns even on a wide host display.
     final requested = columnsForWidth(MediaQuery.sizeOf(context).width);
     int columns(double width) {
-      final minimum = (Workspace.touch * 3 - Workspace.related) * math.max(1.0,scale);
-      return math.max(1,math.min(requested,((width + gap) / (minimum + gap)).floor()));
+      final minimum =
+          (Workspace.touch * 3 - Workspace.related) * math.max(1.0, scale);
+      return math.max(
+        1,
+        math.min(requested, ((width + gap) / (minimum + gap)).floor()),
+      );
     }
+
     if (sections case final sections?) {
       // Keep the builder stable across scroll offsets, but replace it whenever
       // the parent supplies new callbacks, settings or localized labels.
-      Widget buildCard(MediaItem item) => _card(context,item, t, ref);
+      Widget buildCard(MediaItem item) => _card(context, item, t, ref);
 
       slivers.add(
         SliverLayoutBuilder(
           builder: (context, constraints) => AnimatedMediaGrid(
             sections: sections,
             columns: columns(constraints.crossAxisExtent),
-            gap:gap,
-            captionHeight:caption,
-            headingHeight:heading,
+            gap: gap,
+            captionHeight: caption,
+            headingHeight: heading,
             width: constraints.crossAxisExtent,
             windowStart: constraints.scrollOffset + constraints.cacheOrigin,
             windowEnd:
@@ -242,13 +257,17 @@ class MediaGrid extends ConsumerWidget {
                   // role="alert"
                   errorMessage(error!, locale),
                   textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: th.roles.error),
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: th.roles.error),
                 ),
                 SizedBox(height: th.gap),
                 Center(
                   child: FilledButton.icon(
                     onPressed: onRetry,
-                    icon: const Icon(LucideIcons.rotateCw, size: Workspace.iconSmall),
+                    icon: const Icon(
+                      LucideIcons.rotateCw,
+                      size: Workspace.iconSmall,
+                    ),
                     label: Text(t.common.retry),
                   ),
                 ),
@@ -277,7 +296,11 @@ class MediaGrid extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(LucideIcons.inbox, size:Workspace.iconLarge,color:th.textMuted),
+                Icon(
+                  LucideIcons.inbox,
+                  size: Workspace.iconLarge,
+                  color: th.textMuted,
+                ),
                 SizedBox(height: th.gap),
                 Text(
                   t.library.emptyTitle,
@@ -289,7 +312,8 @@ class MediaGrid extends ConsumerWidget {
                   child: Text(
                     t.library.emptyHint,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(color:th.textMuted),
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: th.textMuted),
                   ),
                 ),
               ],
@@ -303,41 +327,45 @@ class MediaGrid extends ConsumerWidget {
     Map<String, int>? indexById;
 
     final cards = SliverChildBuilderDelegate(
-          (context, index) => _card(context,items[index], t, ref),
-          childCount: items.length,
-          addAutomaticKeepAlives: false,
-          addRepaintBoundaries: true,
-          // Build ID->index map lazily on reconciliation so large 5000+ grids skip O(N) allocs per build.
-          findChildIndexCallback: (key) {
-            if (key is! ValueKey<String>) return null;
-            indexById ??= <String, int>{
-              for (var i = 0; i < items.length; i++) items[i].id: i,
-            };
-            return indexById![key.value];
-          },
-        );
+      (context, index) => _card(context, items[index], t, ref),
+      childCount: items.length,
+      addAutomaticKeepAlives: false,
+      addRepaintBoundaries: true,
+      // Build ID->index map lazily on reconciliation so large 5000+ grids skip O(N) allocs per build.
+      findChildIndexCallback: (key) {
+        if (key is! ValueKey<String>) return null;
+        indexById ??= <String, int>{
+          for (var i = 0; i < items.length; i++) items[i].id: i,
+        };
+        return indexById![key.value];
+      },
+    );
 
     // A scroll offset change alone must not replace the child delegate.
     double? lastWidth;
     SliverGrid? grid;
-    slivers.add(SliverLayoutBuilder(builder: (_,constraints){
-      final width = constraints.crossAxisExtent;
-      if (width != lastWidth) {
-        lastWidth = width;
-        final count = columns(width);
-        final cardWidth = (width - (count - 1) * gap) / count;
-        grid = SliverGrid(
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: count,
-            crossAxisSpacing: gap,
-            mainAxisSpacing: gap,
-            mainAxisExtent: cardWidth * 1.5 + caption,
-          ),
-          delegate: cards,
-        );
-      }
-      return grid!;
-    }));
+    slivers.add(
+      SliverLayoutBuilder(
+        builder: (_, constraints) {
+          final width = constraints.crossAxisExtent;
+          if (width != lastWidth) {
+            lastWidth = width;
+            final count = columns(width);
+            final cardWidth = (width - (count - 1) * gap) / count;
+            grid = SliverGrid(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: count,
+                crossAxisSpacing: gap,
+                mainAxisSpacing: gap,
+                mainAxisExtent: cardWidth * 1.5 + caption,
+              ),
+              delegate: cards,
+            );
+          }
+          return grid!;
+        },
+      ),
+    );
 
     return SliverMainAxisGroup(slivers: slivers);
   }
@@ -391,7 +419,7 @@ class _SelectableCardState extends State<_SelectableCard> {
             child: InkWell(
               excludeFromSemantics: true,
               borderRadius: radius,
-              onFocusChange:(value)=>setState(()=>_focused=value),
+              onFocusChange: (value) => setState(() => _focused = value),
               focusColor: Colors.transparent,
               onTap: onToggle,
               child: Container(
@@ -400,7 +428,12 @@ class _SelectableCardState extends State<_SelectableCard> {
                 decoration: BoxDecoration(
                   borderRadius: radius,
                   border: _focused || selected
-                      ? Border.all(color: _focused ? th.roles.ring : th.roles.edge, width: _focused ? Workspace.tight : Workspace.focusWidth)
+                      ? Border.all(
+                          color: _focused ? th.roles.ring : th.roles.edge,
+                          width: _focused
+                              ? Workspace.tight
+                              : Workspace.focusWidth,
+                        )
                       : null,
                 ),
                 child: DecoratedBox(

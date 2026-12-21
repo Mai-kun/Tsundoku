@@ -467,41 +467,43 @@ class _BaseCardState extends ConsumerState<BaseCard>
         : Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children:[widget.children,CardProgressReadout(widget.progress!)],
+            children: [widget.children, CardProgressReadout(widget.progress!)],
           );
-    final footer = !useAnimatedHover || resolvedHover == null ? caption : Stack(
-      children: [
-        ExcludeSemantics(
-          excluding:showControls,
-          child:AnimatedOpacity(
-            opacity: showControls ? 0 : 1,
-            duration: th.motion(Workspace.quick),
-            curve: Workspace.curve,
-            child: caption,
-          ),
-        ),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: IgnorePointer(
-            ignoring: !showControls,
-            child: ExcludeSemantics(
-              excluding: !showControls,
-              child: ExcludeFocus(
-                excluding: widget.hover == null && !showControls,
+    final footer = !useAnimatedHover || resolvedHover == null
+        ? caption
+        : Stack(
+            children: [
+              ExcludeSemantics(
+                excluding: showControls,
                 child: AnimatedOpacity(
-                  opacity: showControls ? 1 : 0,
+                  opacity: showControls ? 0 : 1,
                   duration: th.motion(Workspace.quick),
                   curve: Workspace.curve,
-                  child: resolvedHover,
+                  child: caption,
                 ),
               ),
-            ),
-          ),
-        ),
-      ],
-    );
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: IgnorePointer(
+                  ignoring: !showControls,
+                  child: ExcludeSemantics(
+                    excluding: !showControls,
+                    child: ExcludeFocus(
+                      excluding: widget.hover == null && !showControls,
+                      child: AnimatedOpacity(
+                        opacity: showControls ? 1 : 0,
+                        duration: th.motion(Workspace.quick),
+                        curve: Workspace.curve,
+                        child: resolvedHover,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
 
     return MouseRegion(
       onEnter: (_) => _setPointerHover(true),
@@ -523,64 +525,73 @@ class _BaseCardState extends ConsumerState<BaseCard>
           child: AspectRatio(
             aspectRatio: 2 / 3, // aspect-[2/3]
             child: PosterCardSurface(
-                borderRadius: borderRadius,
-                focused:_focused,
-                hovered:_hovered,
-                poster: MediaPoster(
-                  src: item.coverUrl != null
-                      ? proxiedExternalCoverUrl(item.coverUrl!)
-                      : null,
-                  alt: item.title,
-                  blurred: coverBlurred,
-                  cacheWidth: 360,
-                  syncing: item.syncStatus == SyncStatus.syncing,
-                  needsReview: !props.selecting && item.syncStatus == SyncStatus.needsReview,
-                  actions: props.selecting ? null : coverBlurControl(
-                    ref.watch(tProvider),
-                    hovered: _hovered,
-                  ),
-                  badges: props.selecting ? null : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      MediaStatusBadge(
-                        id: 'status-${item.id}',
-                        status: item.status,
-                        onSelect: (next) =>
-                            BaseCard.changeStatus(context, props, next),
+              borderRadius: borderRadius,
+              focused: _focused,
+              hovered: _hovered,
+              poster: MediaPoster(
+                src: item.coverUrl != null
+                    ? proxiedExternalCoverUrl(item.coverUrl!)
+                    : null,
+                alt: item.title,
+                blurred: coverBlurred,
+                cacheWidth: 360,
+                syncing: item.syncStatus == SyncStatus.syncing,
+                needsReview:
+                    !props.selecting &&
+                    item.syncStatus == SyncStatus.needsReview,
+                actions: props.selecting
+                    ? null
+                    : coverBlurControl(ref.watch(tProvider), hovered: _hovered),
+                badges: props.selecting
+                    ? null
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          MediaStatusBadge(
+                            id: 'status-${item.id}',
+                            status: item.status,
+                            onSelect: (next) =>
+                                BaseCard.changeStatus(context, props, next),
+                          ),
+                          MediaScoreBadge(score: cardRating),
+                        ],
                       ),
-                      MediaScoreBadge(score: cardRating),
-                    ],
-                  ),
-                ),
-                footer: footer,
-                foreground: _deleteError != null
-                    ? Positioned(
-                        left: Workspace.related,
-                        right: Workspace.related,
-                        bottom: Workspace.related,
-                        child: Semantics(
-                          liveRegion:true,
-                          child: Material(
-                            color: th.bgOverlay,
-                            borderRadius: borderRadius,
-                            child:Padding(
-                              padding: const EdgeInsets.all(Workspace.related),
-                              child: Text(
-                                errorMessage(_deleteError!,ref.watch(i18nProvider)),
-                                maxLines: 4,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: th.roles.error),
+              ),
+              footer: footer,
+              foreground: _deleteError != null
+                  ? Positioned(
+                      left: Workspace.related,
+                      right: Workspace.related,
+                      bottom: Workspace.related,
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Material(
+                          color: th.bgOverlay,
+                          borderRadius: borderRadius,
+                          child: Padding(
+                            padding: const EdgeInsets.all(Workspace.related),
+                            child: Text(
+                              errorMessage(
+                                _deleteError!,
+                                ref.watch(i18nProvider),
                               ),
+                              maxLines: 4,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: th.roles.error),
                             ),
                           ),
                         ),
-                      )
-                    : props.timeHint == null ? null : Positioned(
-                        bottom:Workspace.related,
-                        left:Workspace.related,
-                        right:Workspace.related,
-                        child: _TimeHintChip(hint:props.timeHint!),
                       ),
+                    )
+                  : props.timeHint == null
+                  ? null
+                  : Positioned(
+                      bottom: Workspace.related,
+                      left: Workspace.related,
+                      right: Workspace.related,
+                      child: _TimeHintChip(hint: props.timeHint!),
+                    ),
             ),
           ),
         ),
@@ -610,7 +621,10 @@ class _TimeHintChip extends ConsumerWidget {
     return Tooltip(
       message: hint.label,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal:Workspace.related, vertical:Workspace.tight),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Workspace.related,
+          vertical: Workspace.tight,
+        ),
         decoration: BoxDecoration(
           color: th.bgCard,
           borderRadius: BorderRadius.circular(Workspace.radius),
@@ -619,9 +633,8 @@ class _TimeHintChip extends ConsumerWidget {
           hint.label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: canFinish ? th.roles.success : th.textPrimary,
-          ),
+          style: Theme.of(context).textTheme.labelSmall
+              ?.copyWith(color: canFinish ? th.roles.success : th.textPrimary),
         ),
       ),
     );

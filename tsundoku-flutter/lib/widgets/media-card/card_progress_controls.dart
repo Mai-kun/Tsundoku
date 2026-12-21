@@ -45,40 +45,55 @@ class CardProgressControls extends ConsumerWidget {
     );
     final value = Text(
       text,
-      textAlign:TextAlign.center,
-      maxLines:2,
-      overflow:TextOverflow.ellipsis,
-      style:Theme.of(context).textTheme.labelSmall?.copyWith(
-        color:th.textPrimary,
-        fontFeatures:const [FontFeature.tabularFigures()],
+      textAlign: TextAlign.center,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+        color: th.textPrimary,
+        fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
     return Material(
-      type:MaterialType.transparency,
-      child:Column(
+      type: MaterialType.transparency,
+      child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LayoutBuilder(builder:(context,constraints) {
-            // Reserve enough room for both full hit areas, even when a
-            // translated progress label must sit above rather than between.
-            final textWidth = MediaQuery.textScalerOf(context).scale(12) * 9;
-            if (constraints.maxWidth < stepSize * 2 + textWidth) {
-              return Column(mainAxisSize:MainAxisSize.min,children:[
-                value,
-                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children:[stepDown,stepUp]),
-              ]);
-            }
-            return Row(children:[stepDown,Expanded(child:value),stepUp]);
-          }),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // Reserve enough room for both full hit areas, even when a
+              // translated progress label must sit above rather than between.
+              final textWidth = MediaQuery.textScalerOf(context).scale(12) * 9;
+              if (constraints.maxWidth < stepSize * 2 + textWidth) {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    value,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [stepDown, stepUp],
+                    ),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  stepDown,
+                  Expanded(child: value),
+                  stepUp,
+                ],
+              );
+            },
+          ),
           if (error != null)
             Semantics(
-              liveRegion:true,
+              liveRegion: true,
               child: Text(
-                errorMessage(error!,locale),
+                errorMessage(error!, locale),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: th.roles.error),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: th.roles.error),
               ),
             ),
         ],

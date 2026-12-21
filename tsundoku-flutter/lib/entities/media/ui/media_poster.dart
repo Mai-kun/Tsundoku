@@ -106,7 +106,9 @@ class _MediaPosterState extends ConsumerState<MediaPoster> {
     final th = TsundokuTheme.of(context);
     final showImage = src != null && src.startsWith('/') && !_imgError;
 
-    final reviewLabel = widget.needsReview ? ref.watch(tProvider).backgroundJobs.refineBadge : '';
+    final reviewLabel = widget.needsReview
+        ? ref.watch(tProvider).backgroundJobs.refineBadge
+        : '';
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -135,24 +137,28 @@ class _MediaPosterState extends ConsumerState<MediaPoster> {
         if (widget.syncing)
           Positioned.fill(
             child: ColoredBox(
-              color: th.bgCanvas.withValues(alpha:.94),
+              color: th.bgCanvas.withValues(alpha: .94),
               child: Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if(!th.reducedMotion && !MediaQuery.disableAnimationsOf(context))
+                    if (!th.reducedMotion &&
+                        !MediaQuery.disableAnimationsOf(context))
                       const SizedBox.square(
-                        dimension:Workspace.icon,
-                        child: CircularProgressIndicator(strokeWidth:Workspace.focusWidth),
+                        dimension: Workspace.icon,
+                        child: CircularProgressIndicator(
+                          strokeWidth: Workspace.focusWidth,
+                        ),
                       ),
-                    const SizedBox(height:Workspace.related),
+                    const SizedBox(height: Workspace.related),
                     Flexible(
                       child: Text(
                         ref.watch(tProvider).activity.syncing,
-                        textAlign:TextAlign.center,
-                        overflow:TextOverflow.ellipsis,
-                        maxLines:2,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(color:th.textPrimary),
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 2,
+                        style: Theme.of(context).textTheme.labelSmall
+                            ?.copyWith(color: th.textPrimary),
                       ),
                     ),
                   ],
@@ -162,34 +168,58 @@ class _MediaPosterState extends ConsumerState<MediaPoster> {
           ),
 
         if (widget.badges case final badges?)
-          Positioned(top:Workspace.tight, left:Workspace.tight, child:badges),
+          Positioned(
+            top: Workspace.tight,
+            left: Workspace.tight,
+            child: badges,
+          ),
         if (widget.actions case final actions?)
-          Positioned(top:Workspace.tight, right:Workspace.tight, child:actions),
+          Positioned(
+            top: Workspace.tight,
+            right: Workspace.tight,
+            child: actions,
+          ),
         if (widget.needsReview)
-          LayoutBuilder(builder:(context,constraints) {
-            final narrow = constraints.maxWidth < 240 ||
-                MediaQuery.textScalerOf(context).scale(14) > Workspace.icon;
-            final lower = widget.actions != null || (narrow && widget.badges != null);
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final narrow =
+                  constraints.maxWidth < 240 ||
+                  MediaQuery.textScalerOf(context).scale(14) > Workspace.icon;
+              final lower =
+                  widget.actions != null || (narrow && widget.badges != null);
 
-            return Align(
-              alignment:Alignment.topRight,
-              child:Padding(
-                padding: EdgeInsets.only(
-                  top:lower ? th.target(context) + Workspace.related : Workspace.tight,
-                  right:Workspace.tight,
-                ),
-                child:Material(
-                  color:th.bgCard,
-                  borderRadius:BorderRadius.circular(Workspace.radius),
-                  child:TextButton.icon(
-                    onPressed: () => ref.read(jobsClientProvider.notifier).openModal(JobsModalTab.review),
-                    icon:Icon(LucideIcons.triangleAlert,size:Workspace.iconSmall,color:th.roles.warning),
-                    label:Text(reviewLabel,maxLines:1,overflow:TextOverflow.ellipsis),
+              return Align(
+                alignment: Alignment.topRight,
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    top: lower
+                        ? th.target(context) + Workspace.related
+                        : Workspace.tight,
+                    right: Workspace.tight,
+                  ),
+                  child: Material(
+                    color: th.bgCard,
+                    borderRadius: BorderRadius.circular(Workspace.radius),
+                    child: TextButton.icon(
+                      onPressed: () => ref
+                          .read(jobsClientProvider.notifier)
+                          .openModal(JobsModalTab.review),
+                      icon: Icon(
+                        LucideIcons.triangleAlert,
+                        size: Workspace.iconSmall,
+                        color: th.roles.warning,
+                      ),
+                      label: Text(
+                        reviewLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            );
-          }),
+              );
+            },
+          ),
       ],
     );
   }

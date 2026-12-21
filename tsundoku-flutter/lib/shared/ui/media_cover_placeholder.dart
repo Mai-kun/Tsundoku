@@ -1,11 +1,11 @@
-/// Cover fallback with a gradient and localized missing-cover label.
+/// Cover fallback with localized missing-cover label.
 library;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/index.dart';
-import 'tsundoku_image.dart';
+import '../theme/tsundoku_tokens.dart';
 
 class MediaCoverPlaceholder extends ConsumerWidget {
   /// Overrides the default missing-cover label.
@@ -17,65 +17,34 @@ class MediaCoverPlaceholder extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
     final text = label ?? t.activity.coverMissing;
-    return SizedBox.expand(
+    final th = TsundokuTheme.of(context);
+    return ColoredBox(
+      color: th.bgHover,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // bg-gradient-to-br from-[#12151c] to-[#1a1e28]:
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF12151C), Color(0xFF1A1E28)],
-              ),
-            ),
-            child: SizedBox.expand(),
+          Image.asset(
+            'assets/images/placeholder-404.jpg',
+            fit: BoxFit.cover,
+            excludeFromSemantics: true,
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
           ),
-          // Mascot 404 image: opacity-90, object-cover
-          Opacity(
-            opacity: 0.9,
-            child: Image.asset(
-              'assets/images/placeholder-404.jpg',
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const TsundokuImage(
-                imageUrl: '/placeholder-404.jpg',
-                fit: BoxFit.cover,
-                errorWidget: SizedBox.shrink(),
-              ),
-            ),
-          ),
-          // Anchor the label to the bottom over a gradient.
           Align(
             alignment: Alignment.bottomCenter,
-            child: DecoratedBox(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.bottomCenter,
-                  end: Alignment.topCenter,
-                  colors: [
-                    Color(0xD9000000), // black/85
-                    Color(0x66000000), // black/40
-                    Color(0x00000000),
-                  ],
-                ),
+            child: Container(
+              width: double.infinity,
+              color: th.bgCard,
+              padding: const EdgeInsets.symmetric(
+                horizontal: Workspace.related,
+                vertical: Workspace.tight,
               ),
-              child: SizedBox(
-                width: double.infinity,
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Text(
-                    text,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFFCBD5E1), // text-slate-300
-                    ),
-                  ),
-                ),
+              child: Text(
+                text,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: th.textSecondary),
               ),
             ),
           ),

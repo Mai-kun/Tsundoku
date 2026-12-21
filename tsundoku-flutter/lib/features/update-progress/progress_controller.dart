@@ -60,7 +60,9 @@ class CardProgressState {
   /// field.
   bool _hasOptimisticProgress = false;
   bool _disposed = false;
-  MediaItem? _trackedItem;
+  late MediaItem _trackedItem;
+  String? _sendingCycleToken;
+  Future<void>? _promoting;
   late final ProgressDebouncer _debounce;
   late final OptimisticProgressController _optimistic;
   late final int _serverRevision;
@@ -83,23 +85,20 @@ class CardProgressState {
       _committedProgress = 0 {
     _optimistic = options.ref.read(optimisticProgressProvider.notifier);
     _serverRevision = options.ref.read(serverDataRevisionProvider);
-    _currentProgress = readCardProgress(options.getItem());
+    _trackedItem = options.getItem();
+    _currentProgress = readCardProgress(_trackedItem);
     _committedProgress = _currentProgress;
     _debounce = ProgressDebouncer(
       ProgressDebounceOptions(
         delay: options.delayOverride,
-        send: (id, value) async {
-          final sender = options.getOnProgress();
-          if (sender != null) {
-            await sender(id, value);
-          }
-        },
+        // Every scheduled step supplies its own sender with captured ownership.
+        send: (id, value) async {},
         onCommitted: (id, value) {
-          if (!_isCurrent) return;
+          if (!_owns(id, _sendingCycleToken)) return;
           _committedProgress = value;
           options.ref
               .read(optimisticProgressProvider.notifier)
-              .resolve(id, value);
+              .resolve(id, value, cycleToken: _sendingCycleToken);
           if (_currentProgress == value) {
             _hasOptimisticProgress = false;
             _onProgressSaved?.call();
@@ -107,12 +106,12 @@ class CardProgressState {
           if (!_disposed) _notifyChanged();
         },
         onError: (id, failure) {
-          if (!_isCurrent || _debounce.hasPending) return;
+          if (!_owns(id, _sendingCycleToken) || _debounce.hasPending) return;
           _currentProgress = _committedProgress;
           _committedProgress = _currentProgress;
           _hasOptimisticProgress = false;
-          options.ref.read(optimisticProgressProvider.notifier).clear(id);
-          updateCachedDetailProgressRef(options.ref, id, _currentProgress);
+          clearOptimisticProgress(options.ref, id, cycleToken: _sendingCycleToken);
+          updateCachedDetailProgressRef(options.ref, id, _currentProgress, cycleToken: _sendingCycleToken);
           _error = failure;
           if (!_disposed) _notifyChanged();
         },
@@ -124,17 +123,28 @@ class CardProgressState {
       _optimistic.isActive &&
       _serverRevision == options.ref.read(serverDataRevisionProvider);
 
+  bool _owns(String id, String? token) =>
+      _isCurrent && _trackedItem.id == id && _trackedItem.cycleToken == token;
+
   /// An in-flight optimistic step is newer than the
   /// replaced item's progress field (e.g. the status flip swaps the object
   /// mid-step): keep it instead of snapping back to the stale snapshot.
   void onItemReplaced(MediaItem item) {
+    if (!_isCurrent) return;
     if (item != _trackedItem) {
+      if (!_owns(item.id, item.cycleToken)) {
+        unawaited(_debounce.cancel());
+        _hasOptimisticProgress = false;
+        _error = null;
+        _promoting = null;
+        _onProgressSaved = null;
+      }
       _trackedItem = item;
       if (!_hasOptimisticProgress) {
-        _currentProgress = options.ref
-            .read(optimisticProgressProvider.notifier)
-            .reconcile(item.id, readCardProgress(item));
         _committedProgress = readCardProgress(item);
+        // didUpdateWidget must not mutate providers while building.
+        _currentProgress = options.ref.read(optimisticProgressProvider).valueFor(item) ??
+            _committedProgress;
       }
       _notifyChanged();
     }
@@ -149,68 +159,59 @@ class CardProgressState {
   int get value => _currentProgress;
   Object? get error => _error;
 
-  /// Undo: the pending progress=1 write is cancelled, then progress 0 and the
-  /// previous status are persisted — exactly what the server stores after an
-  /// F5.
-  void _revertPromotion(MediaItem target, MediaStatus previousStatus) {
-    if (!_isCurrent) return;
-    final writing = _debounce.cancel();
-    options.ref.read(optimisticProgressProvider.notifier).clear(target.id);
-    _currentProgress = 0;
-    _committedProgress = 0;
-    _hasOptimisticProgress = false;
-    _trackedItem = writeCardProgress(target, 0);
-    updateCachedDetailProgressRef(options.ref, target.id, 0);
-    final api = options.ref.read(apiClientProvider);
-    writing
-        .then((_) => api.setProgress(target.id, 0))
-        .then((_) {
-          return api.updateStatus(target.id, previousStatus);
-        })
-        .catchError((Object failure) {});
-    if (!_disposed) {
-      options.getOnStatusChange?.call()?.call(_trackedItem!, previousStatus);
-    }
-    _notifyChanged();
-  }
-
-  /// Keep-status: the progress stays at its new value (persisted explicitly,
-  /// since the debounced write is cancelled) and the previous status is
-  /// restored.
-  void _keepProgressOnly(
+  // The toast can outlive the card. Only settle the cycle that promoted it,
+  // even when a pending write or the initial status promotion is still in flight.
+  Future<void> _settlePromotion(
     MediaItem target,
-    MediaStatus previousStatus,
-    int value,
-  ) {
-    if (!_isCurrent) return;
+    MediaStatus previousStatus, {
+    required bool undo,
+  }) async {
+    final token = target.cycleToken;
+    if (!_owns(target.id, token)) return;
+    final cached = options.ref.read(mediaDetailCacheProvider).peek(target.id);
+    if (cached != null && cached.cycleToken != token) return;
+
+    final value = undo ? 0 : _currentProgress;
     final writing = _debounce.cancel();
-    value = _currentProgress;
+    _currentProgress = value;
     _committedProgress = value;
     _hasOptimisticProgress = false;
     _trackedItem = writeCardProgress(
       target,
       value,
     ).copyWithFields(status: previousStatus);
-    final api = options.ref.read(apiClientProvider);
-    writing
-        .then((_) => api.setProgress(target.id, value))
-        .then((_) async {
-          if (!_isCurrent) return;
-          options.ref
-              .read(optimisticProgressProvider.notifier)
-              .resolve(target.id, value);
-          await api.updateStatus(target.id, previousStatus);
-        })
-        .catchError((Object failure) {});
-    if (!_disposed) {
-      options.getOnStatusChange?.call()?.call(_trackedItem!, previousStatus);
+    if (undo) {
+      clearOptimisticProgress(options.ref, target.id, cycleToken: token);
+      updateCachedDetailProgressRef(options.ref, target.id, value, cycleToken: token);
     }
-    _notifyChanged();
+    final api = options.ref.read(apiClientProvider);
+    final committed = _onProgressSaved;
+    if (!_disposed) {
+      options.getOnStatusChange?.call()?.call(_trackedItem, previousStatus);
+      _notifyChanged();
+    }
+    try {
+      await writing;
+      if (!_owns(target.id, token)) return;
+      await _promoting;
+      if (!_owns(target.id, token)) return;
+      await api.setProgress(target.id, value, cycleToken: token);
+      if (!_owns(target.id, token)) return;
+      resolveOptimisticProgress(options.ref, target.id, value, cycleToken: token);
+      await api.updateStatus(target.id, previousStatus, cycleToken: token);
+    } catch (failure) {
+      if (!_owns(target.id, token)) return;
+      clearOptimisticProgress(options.ref, target.id, cycleToken: token);
+      options.ref.read(mediaDetailCacheProvider).invalidate(target.id);
+      _error = failure;
+      if (!_disposed) _notifyChanged();
+      committed?.call();
+    }
   }
 
   void step(int delta) {
     if (!_isCurrent) return;
-    final item = _trackedItem ?? options.getItem();
+    final item = _trackedItem;
     final sender = options.getOnProgress();
     if (sender == null || !supportsProgressStepper(item)) return;
     final api = options.ref.read(apiClientProvider);
@@ -236,7 +237,11 @@ class CardProgressState {
       final flipped = transitionToInProgress(
         steppedItem,
         options.getOnStatusChange?.call(),
-        updateStatus: api.updateStatus,
+        updateStatus: (id, status) {
+          final promotion = api.updateStatus(id, status, cycleToken: item.cycleToken);
+          _promoting = promotion.catchError((Object _) {});
+          return promotion;
+        },
       );
       notifyAutoInProgress(
         flipped,
@@ -244,8 +249,8 @@ class CardProgressState {
         show: options.showPromotionToast,
         t: options.ref.read(tProvider),
         handlers: StatusPromotionHandlers(
-          undo: () => _revertPromotion(flipped, previousStatus),
-          keepStatus: () => _keepProgressOnly(flipped, previousStatus, next),
+          undo: () => _settlePromotion(flipped, previousStatus, undo: true),
+          keepStatus: () => _settlePromotion(flipped, previousStatus, undo: false),
         ),
       );
       _trackedItem = flipped;
@@ -256,17 +261,24 @@ class CardProgressState {
     _currentProgress = next;
     _hasOptimisticProgress = true;
     _error = null;
-    options.ref.read(optimisticProgressProvider.notifier).apply(item.id, next);
+    applyOptimisticProgress(options.ref, item.id, next, cycleToken: item.cycleToken);
     // The cached detail payload (hover prefetch) would otherwise open the
     // detail screen with the pre-step number and snap only after refetch.
-    updateCachedDetailProgressRef(options.ref, item.id, next);
+    updateCachedDetailProgressRef(options.ref, item.id, next, cycleToken: item.cycleToken);
     _onProgressSaved = options.getOnProgressCommitted();
     _debounce.schedule(
       item.id,
       next,
       send: (id, value) async {
-        if (!_isCurrent) return;
-        await (_disposed ? api.setProgress(id, value) : sender(id, value));
+        _sendingCycleToken = item.cycleToken;
+        if (!_owns(id, item.cycleToken)) return;
+        await _promoting;
+        if (!_owns(id, item.cycleToken)) return;
+        if (_disposed || item.cycleToken != null) {
+          await api.setProgress(id, value, cycleToken: item.cycleToken);
+        } else {
+          await sender(id, value);
+        }
       },
     );
     _notifyChanged();

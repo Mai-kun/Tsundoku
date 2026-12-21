@@ -213,7 +213,7 @@ class _FranchiseGroupDetailViewState
     bool libraryChanged = true,
     VoidCallback? onDone,
   }) async {
-    if (!_busy.add(key)) return;
+    if (!isCurrentServerData || !_busy.add(key)) return;
     final client = _api;
     final id = widget.franchiseId;
     setState(() {});
@@ -293,17 +293,20 @@ class _FranchiseGroupDetailViewState
         await api.updateStatus(
           item.id,
           next > 0 ? MediaStatus.completed : MediaStatus.planned,
+          cycleToken: item.cycleToken,
         );
       case MediaType.tvshow:
         final current = await api.getMediaItem(item.id);
+        if (current.cycleToken != item.cycleToken) throw ApiError(409);
         for (final step in seriesStepsToTotal(current.seasons ?? [], next)) {
-          await api.setSeasonProgress(step.seasonId, step.currentEpisode);
+          if (!isCurrentServerData || !identical(api, _api)) return;
+          await api.setSeasonProgress(step.seasonId, step.currentEpisode, cycleToken: item.cycleToken);
         }
       case MediaType.book:
         await _writeBookProgress(api, item, next, progress.progressUnit);
       case MediaType.manga:
       case MediaType.game:
-        await api.setProgress(item.id, next);
+        await api.setProgress(item.id, next, cycleToken: item.cycleToken);
     }
     if (isCurrentServerData && identical(api, _api)) {
       ref.read(mediaDetailCacheProvider).invalidate(item.id);
@@ -319,15 +322,15 @@ class _FranchiseGroupDetailViewState
     if (progressUnit == 'pages' ||
         progressUnit == 'chapters' ||
         progressUnit == 'volumes') {
-      await api.setFranchiseBookProgress(book.id, next, progressUnit!);
+      await api.setFranchiseBookProgress(book.id, next, progressUnit!, cycleToken: book.cycleToken);
       return;
     }
     final novel = book.format == 'light_novel' || book.format == 'web_novel';
     final unit = _memberProgressUnit(book);
     if (unit == (novel ? 'chapters' : 'pages')) {
-      await api.setProgress(book.id, next);
+      await api.setProgress(book.id, next, cycleToken: book.cycleToken);
     } else {
-      await api.setFranchiseBookProgress(book.id, next, unit);
+      await api.setFranchiseBookProgress(book.id, next, unit, cycleToken: book.cycleToken);
     }
   }
 

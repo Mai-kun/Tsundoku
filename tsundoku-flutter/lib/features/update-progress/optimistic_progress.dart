@@ -11,14 +11,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../entities/media/model/progress_rules.dart';
+import '../../shared/api/server_session.dart';
 import '../../shared/types/models.dart';
 
 @immutable
 class OptimisticEntry {
   final int value;
   final DateTime at;
+  final String? cycleToken;
 
-  const OptimisticEntry({required this.value, required this.at});
+  const OptimisticEntry({required this.value, required this.at, this.cycleToken});
 }
 
 @immutable
@@ -35,6 +37,11 @@ class OptimisticProgressState {
     this.entries = const <String, OptimisticEntry>{},
   });
 
+  int? valueFor(MediaItem item) {
+    final entry = entries[item.id];
+    return entry?.cycleToken == item.cycleToken ? entry?.value : null;
+  }
+
   OptimisticProgressState copyWith({Map<String, OptimisticEntry>? entries}) =>
       OptimisticProgressState(entries: entries ?? this.entries);
 }
@@ -43,49 +50,53 @@ class OptimisticProgressController extends Notifier<OptimisticProgressState> {
   bool get isActive => ref.mounted;
 
   @override
-  OptimisticProgressState build() => const OptimisticProgressState();
+  OptimisticProgressState build() {
+    ref.watch(serverDataRevisionProvider);
+    return const OptimisticProgressState();
+  }
 
   /// Records (or updates, while the debounce keeps resetting) the local value.
-  void apply(String id, int value) {
-    applyAt(id, value, DateTime.now());
+  void apply(String id, int value, {String? cycleToken}) {
+    applyAt(id, value, DateTime.now(), cycleToken: cycleToken);
   }
 
   /// Test entry point with an explicit timestamp for checking expiration.
   @visibleForTesting
-  void applyAt(String id, int value, DateTime at) {
+  void applyAt(String id, int value, DateTime at, {String? cycleToken}) {
     final next = <String, OptimisticEntry>{...state.entries};
-    next[id] = OptimisticEntry(value: value, at: at);
+    next[id] = OptimisticEntry(value: value, at: at, cycleToken: cycleToken);
     state = state.copyWith(entries: next);
   }
 
   /// Server confirmed `confirmed`: drop the override, or re-base it if a newer
   /// step landed while the request was in flight.
-  void resolve(String id, int confirmed) {
+  void resolve(String id, int confirmed, {String? cycleToken}) {
     final entry = state.entries[id];
-    if (entry == null) return;
+    if (entry == null || entry.cycleToken != cycleToken) return;
     final next = <String, OptimisticEntry>{...state.entries};
     if (entry.value == confirmed) {
       next.remove(id);
     } else {
-      next[id] = OptimisticEntry(value: entry.value, at: DateTime.now());
+      next[id] = OptimisticEntry(value: entry.value, at: DateTime.now(), cycleToken: cycleToken);
     }
     state = state.copyWith(entries: next);
   }
 
   /// The request failed: the optimistic value has nothing backing it anymore.
-  void clear(String id) {
-    if (!state.entries.containsKey(id)) return;
+  void clear(String id, {String? cycleToken}) {
+    final entry = state.entries[id];
+    if (entry == null || entry.cycleToken != cycleToken) return;
     final next = <String, OptimisticEntry>{...state.entries};
     next.remove(id);
     state = state.copyWith(entries: next);
   }
 
-  int? peek(String id) {
+  int? peek(String id, {String? cycleToken}) {
     final entry = state.entries[id];
-    if (entry == null) return null;
+    if (entry == null || entry.cycleToken != cycleToken) return null;
     if (DateTime.now().difference(entry.at) >
         OptimisticProgressState.entryTtl) {
-      clear(id);
+      clear(id, cycleToken: cycleToken);
       return null;
     }
     return entry.value;
@@ -96,11 +107,11 @@ class OptimisticProgressController extends Notifier<OptimisticProgressState> {
   /// visible number back to the stale server value in either direction, so the
   /// optimistic value is held until the server reports the same number — which
   /// also clears the override, since the server has caught up.
-  int reconcile(String id, int incoming) {
-    final optimistic = peek(id);
+  int reconcile(String id, int incoming, {String? cycleToken}) {
+    final optimistic = peek(id, cycleToken: cycleToken);
     if (optimistic == null) return incoming;
     if (optimistic == incoming) {
-      clear(id);
+      clear(id, cycleToken: cycleToken);
       return incoming;
     }
     return optimistic;
@@ -123,7 +134,7 @@ class OptimisticProgressController extends Notifier<OptimisticProgressState> {
 
   MediaItem _reconciledItem(MediaItem item) {
     final current = readCardProgress(item);
-    final reconciled = reconcile(item.id, current);
+    final reconciled = reconcile(item.id, current, cycleToken: item.cycleToken);
     if (reconciled == current) return item;
     return writeCardProgress(item, reconciled);
   }
@@ -137,23 +148,45 @@ final optimisticProgressProvider =
 void applyOptimisticProgress(
   ProviderContainer container,
   String id,
-  int value,
-) => container.read(optimisticProgressProvider.notifier).apply(id, value);
+  int value, {
+  String? cycleToken,
+}) => container
+    .read(optimisticProgressProvider.notifier)
+    .apply(id, value, cycleToken: cycleToken);
 
 void resolveOptimisticProgress(
   ProviderContainer container,
   String id,
-  int confirmed,
-) => container.read(optimisticProgressProvider.notifier).resolve(id, confirmed);
+  int confirmed, {
+  String? cycleToken,
+}) => container
+    .read(optimisticProgressProvider.notifier)
+    .resolve(id, confirmed, cycleToken: cycleToken);
 
-void clearOptimisticProgress(ProviderContainer container, String id) =>
-    container.read(optimisticProgressProvider.notifier).clear(id);
+void clearOptimisticProgress(
+  ProviderContainer container,
+  String id, {
+  String? cycleToken,
+}) => container
+    .read(optimisticProgressProvider.notifier)
+    .clear(id, cycleToken: cycleToken);
 
-int? peekOptimisticProgress(ProviderContainer ref, String id) =>
-    ref.read(optimisticProgressProvider.notifier).peek(id);
+int? peekOptimisticProgress(
+  ProviderContainer container,
+  String id, {
+  String? cycleToken,
+}) => container
+    .read(optimisticProgressProvider.notifier)
+    .peek(id, cycleToken: cycleToken);
 
-int reconcileProgress(ProviderContainer ref, String id, int incoming) =>
-    ref.read(optimisticProgressProvider.notifier).reconcile(id, incoming);
+int reconcileProgress(
+  ProviderContainer container,
+  String id,
+  int incoming, {
+  String? cycleToken,
+}) => container
+    .read(optimisticProgressProvider.notifier)
+    .reconcile(id, incoming, cycleToken: cycleToken);
 
 List<MediaItem> reconcileListProgress(
   ProviderContainer ref,

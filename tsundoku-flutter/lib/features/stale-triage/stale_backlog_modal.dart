@@ -189,154 +189,83 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal>
     }
   }
 
-  Future<void> _handleFocus(MediaItem item) async {
+  Future<void> _handleFocus(MediaItem item) =>
+      _apply(item, ref.read(tProvider).staleTriage.toastFocus);
+
+  Future<void> _handlePause(MediaItem item) => _apply(
+    item,
+    ref.read(tProvider).staleTriage.toastOnHold,
+    status: MediaStatus.onHold,
+  );
+
+  Future<void> _handleDrop(MediaItem item) => _apply(
+    item,
+    ref.read(tProvider).staleTriage.toastDropped,
+    status: MediaStatus.dropped,
+  );
+
+  Future<void> _handleToPlanned(MediaItem item) => _apply(
+    item,
+    ref.read(tProvider).staleTriage.toastPlanned,
+    status: MediaStatus.planned,
+  );
+
+  Future<void> _apply(MediaItem item, String title, {MediaStatus? status}) async {
+    if (!isCurrentServerData) return;
     setState(() {
       _allInProgress = _allInProgress.where((x) => x.id != item.id).toList();
     });
 
     final t = ref.read(tProvider);
     final locale = ref.read(i18nProvider);
-    showToast(
-      ref,
-      ToastOptions(
-        title: t.staleTriage.toastFocus,
-        description: t.toast.descUpdated,
-      ),
-    );
-
+    final api = ref.read(apiClientProvider);
     try {
-      final api = ref.read(apiClientProvider);
-      await api.updateMedia(
-        item.id,
-        UpdateMediaPayload(
-          lastActivityAt: DateTime.now().toUtc().toIso8601String(),
+      if (status == null) {
+        await api.updateMedia(
+          item.id,
+          UpdateMediaPayload(
+            lastActivityAt: DateTime.now().toUtc().toIso8601String(),
+          ),
+          cycleToken: item.cycleToken,
+        );
+      } else {
+        await api.updateStatus(item.id, status, cycleToken: item.cycleToken);
+      }
+    } catch (e) {
+      if (!isCurrentServerData) return;
+      if (!_allInProgress.any((row) => row.id == item.id)) {
+        setState(() => _allInProgress.add(item));
+      }
+      showToast(
+        ref,
+        ToastOptions(
+          title: t.toast.actionFailed,
+          description: errorMessage(e, locale),
+          type: ToastType.error,
         ),
       );
-      widget.onMediaChanged?.call();
-    } catch (e) {
-      if (mounted) {
-        showToast(
-          ref,
-          ToastOptions(
-            title: t.toast.actionFailed,
-            description: errorMessage(e, locale),
-            type: ToastType.error,
-          ),
-        );
-      }
+      return;
     }
-  }
-
-  Future<void> _handlePause(MediaItem item) async {
-    setState(() {
-      _allInProgress = _allInProgress.where((x) => x.id != item.id).toList();
-    });
-
-    final t = ref.read(tProvider);
-    final locale = ref.read(i18nProvider);
-    showToast(
-      ref,
-      ToastOptions(
-        title: t.staleTriage.toastOnHold,
-        description: t.toast.descUpdated,
-      ),
-    );
-
-    try {
-      final api = ref.read(apiClientProvider);
-      await api.updateStatus(item.id, MediaStatus.onHold);
-      widget.onMediaChanged?.call();
-    } catch (e) {
-      if (mounted) {
-        showToast(
-          ref,
-          ToastOptions(
-            title: t.toast.actionFailed,
-            description: errorMessage(e, locale),
-            type: ToastType.error,
-          ),
-        );
-      }
-    }
-  }
-
-  Future<void> _handleDrop(MediaItem item) async {
-    setState(() {
-      _allInProgress = _allInProgress.where((x) => x.id != item.id).toList();
-    });
-
-    final t = ref.read(tProvider);
-    final locale = ref.read(i18nProvider);
-    showToast(
-      ref,
-      ToastOptions(
-        title: t.staleTriage.toastDropped,
-        description: t.toast.descUpdated,
-      ),
-    );
-
-    try {
-      final api = ref.read(apiClientProvider);
-      await api.updateStatus(item.id, MediaStatus.dropped);
-      widget.onMediaChanged?.call();
-
+    if (!isCurrentServerData) return;
+    showToast(ref, ToastOptions(title: title, description: t.toast.descUpdated));
+    widget.onMediaChanged?.call();
+    if (status == MediaStatus.dropped && isCurrentServerData) {
       ref
           .read(dropPromptStateProvider.notifier)
           .open(
             DropPromptTarget(
               id: item.id,
+              cycleToken: item.cycleToken,
               title: item.title,
               type: item.type.name,
               isAnime: item.isAnime,
               dropReason: item.dropReason,
               dropNotes: item.dropNotes,
-              onSaved: (_, _) => widget.onMediaChanged?.call(),
+              onSaved: (_, _) {
+                if (isCurrentServerData) widget.onMediaChanged?.call();
+              },
             ),
           );
-    } catch (e) {
-      if (mounted) {
-        showToast(
-          ref,
-          ToastOptions(
-            title: t.toast.actionFailed,
-            description: errorMessage(e, locale),
-            type: ToastType.error,
-          ),
-        );
-      }
-    }
-  }
-
-  Future<void> _handleToPlanned(MediaItem item) async {
-    setState(() {
-      _allInProgress = _allInProgress.where((x) => x.id != item.id).toList();
-    });
-
-    final t = ref.read(tProvider);
-    final locale = ref.read(i18nProvider);
-    showToast(
-      ref,
-      ToastOptions(
-        title: t.staleTriage.toastPlanned,
-        description: t.toast.descUpdated,
-      ),
-    );
-
-    try {
-      final api = ref.read(apiClientProvider);
-      await api.updateStatus(item.id, MediaStatus.planned);
-      widget.onMediaChanged?.call();
-    } catch (e) {
-      if (mounted) {
-        showToast(
-          ref,
-          ToastOptions(
-            title: t.toast.actionFailed,
-            description: errorMessage(e, locale),
-            type: ToastType.error,
-          ),
-        );
-      }
     }
   }
 

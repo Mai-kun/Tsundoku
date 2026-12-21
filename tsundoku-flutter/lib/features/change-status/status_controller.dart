@@ -100,6 +100,11 @@ CardStatusState createCardStatus(CardStatusOptions options) {
   Future<void> changeStatus(MediaStatus newStatus) async {
     if (!isCurrent()) return;
     final item = options.getItem();
+    bool ownsItem() {
+      if (!isCurrent()) return false;
+      final current = options.getItem();
+      return current.id == item.id && current.cycleToken == item.cycleToken;
+    }
     final prevItem = item;
     final prevStatus = item.status;
     final leavesCompleted =
@@ -107,7 +112,7 @@ CardStatusState createCardStatus(CardStatusOptions options) {
         newStatus != MediaStatus.completed;
     if (leavesCompleted && item.type != MediaType.movie) {
       final confirmed = await confirmProgressReset(ref, item, newStatus);
-      if (!confirmed || !isCurrent()) return;
+      if (!confirmed || !ownsItem()) return;
     }
     final progressBeforeReset = leavesCompleted ? readCardProgress(item) : null;
     var current = item.copyWithFields(status: newStatus);
@@ -118,18 +123,18 @@ CardStatusState createCardStatus(CardStatusOptions options) {
       // Rule 2: leaving Completed is the only status change that resets
       // progress.
       current = writeCardProgress(current, 0);
-      updateCachedDetailProgressRef(ref, item.id, 0);
+      updateCachedDetailProgressRef(ref, item.id, 0, cycleToken: item.cycleToken);
     }
     options.getOnStatusChange?.call()?.call(current, newStatus);
     try {
       if (item.type == MediaType.tvshow) {
         await ref
             .read(seriesProgressControllerProvider)
-            .changeSeriesStatus(item.id, newStatus);
+            .changeSeriesStatus(item.id, newStatus, cycleToken: item.cycleToken);
       } else {
-        await ref.read(apiClientProvider).updateStatus(item.id, newStatus);
+        await ref.read(apiClientProvider).updateStatus(item.id, newStatus, cycleToken: item.cycleToken);
       }
-      if (!isCurrent()) return;
+      if (!ownsItem()) return;
       options.getOnProgressCommitted()();
       if (newStatus == MediaStatus.dropped) {
         ref
@@ -137,13 +142,14 @@ CardStatusState createCardStatus(CardStatusOptions options) {
             .open(
               DropPromptTarget(
                 id: current.id,
+                cycleToken: current.cycleToken,
                 title: current.title,
                 type: current.type.wire,
                 isAnime: current.isAnime,
                 dropReason: current.dropReason,
                 dropNotes: current.dropNotes,
                 onSaved: (reason, notes) {
-                  if (!isCurrent()) return;
+                  if (!ownsItem()) return;
                   final saved = current.copyWithFields(
                     dropReason: reason,
                     dropNotes: notes,
@@ -154,13 +160,13 @@ CardStatusState createCardStatus(CardStatusOptions options) {
             );
       }
     } catch (error) {
-      if (!isCurrent()) return;
+      if (!ownsItem()) return;
       // Restore status, progress, and drop information from the original item.
       var restored = prevItem;
       if (progressBeforeReset != null) {
         // The reset never happened server-side: restore the old progress.
         restored = writeCardProgress(restored, progressBeforeReset);
-        updateCachedDetailProgressRef(ref, item.id, progressBeforeReset);
+        updateCachedDetailProgressRef(ref, item.id, progressBeforeReset, cycleToken: item.cycleToken);
       }
       options.getOnStatusChange?.call()?.call(restored, prevStatus);
     }

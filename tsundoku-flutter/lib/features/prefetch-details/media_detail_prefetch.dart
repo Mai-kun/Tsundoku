@@ -48,10 +48,11 @@ Future<MediaDetail> loadMediaDetailRef(ProviderContainer ref, String id) {
 void updateCachedDetailProgress(
   PrefetchCache<MediaDetail> cache,
   String id,
-  int value,
-) {
+  int value, {
+  String? cycleToken,
+}) {
   final cached = cache.peek(id);
-  if (cached != null && cached.id == id) {
+  if (cached != null && cached.id == id && cached.cycleToken == cycleToken) {
     final patched = writeCardProgress(cached, value);
     cache.set(id, patched as MediaDetail);
   }
@@ -60,9 +61,10 @@ void updateCachedDetailProgress(
 void updateCachedDetailProgressRef(
   ProviderContainer ref,
   String id,
-  int value,
-) {
-  updateCachedDetailProgress(ref.read(mediaDetailCacheProvider), id, value);
+  int value, {
+  String? cycleToken,
+}) {
+  updateCachedDetailProgress(ref.read(mediaDetailCacheProvider), id, value, cycleToken: cycleToken);
 }
 
 /// Prefetch is best-effort. An error is shown only when the user opens the item.

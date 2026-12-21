@@ -47,6 +47,14 @@ class _MangaCardState extends ConsumerState<MangaCard> {
   }
 
   @override
+  void didUpdateWidget(covariant MangaCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(widget.props.item, oldWidget.props.item)) {
+      _progress?.onItemReplaced(widget.props.item);
+    }
+  }
+
+  @override
   void dispose() {
     _progress
       ?..removeChangeListener(_onControllerChanged)

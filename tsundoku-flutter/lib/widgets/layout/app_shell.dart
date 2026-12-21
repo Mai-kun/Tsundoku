@@ -56,11 +56,7 @@ class AppShellState extends ConsumerState<AppShell> {
             constraints: const BoxConstraints(minHeight: 56),
             decoration: BoxDecoration(
               color: th.bgCanvas,
-              border: Border(
-                bottom: BorderSide(
-                  color: th.borderSubtle,
-                ),
-              ),
+              border: Border(bottom: BorderSide(color: th.borderSubtle)),
             ),
             child: widget.header,
           ),
@@ -80,11 +76,7 @@ class AppShellState extends ConsumerState<AppShell> {
             padding: const EdgeInsets.all(Workspace.field),
             decoration: BoxDecoration(
               color: th.roles.side,
-              border: Border(
-                right: BorderSide(
-                  color: th.borderSubtle,
-                ),
-              ),
+              border: Border(right: BorderSide(color: th.borderSubtle)),
             ),
             child: widget.sidebar,
           ),
@@ -98,13 +90,17 @@ class AppShellState extends ConsumerState<AppShell> {
           Expanded(child: mainArea),
           Container(
             key: const Key('appshell-sidebar'), // data-widget="sidebar"
-            constraints: const BoxConstraints(minHeight: Workspace.touch + 2 * Workspace.tight + Workspace.hairline),
-            padding: const EdgeInsets.symmetric(horizontal: Workspace.related, vertical: Workspace.tight),
+            constraints: const BoxConstraints(
+              minHeight:
+                  Workspace.touch + 2 * Workspace.tight + Workspace.hairline,
+            ),
+            padding: const EdgeInsets.symmetric(
+              horizontal: Workspace.related,
+              vertical: Workspace.tight,
+            ),
             decoration: BoxDecoration(
               color: th.roles.side,
-              border: Border(
-                top: BorderSide(color: th.borderSubtle),
-              ),
+              border: Border(top: BorderSide(color: th.borderSubtle)),
             ),
             child: widget.sidebar,
           ),

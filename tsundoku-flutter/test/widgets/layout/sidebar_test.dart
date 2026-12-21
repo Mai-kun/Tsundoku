@@ -251,50 +251,103 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final marker=find.byKey(const ValueKey('navigation-marker'));
+      final marker = find.byKey(const ValueKey('navigation-marker'));
       final homeTop = tester.getCenter(marker).dy;
-      expect(homeTop,tester.getCenter(find.text('Главная')).dy);
+      expect(homeTop, tester.getCenter(find.text('Главная')).dy);
       outerSetState(() => current = 'settings');
       await tester.pumpAndSettle();
-      expect(tester.getCenter(marker).dy,greaterThan(homeTop));
+      expect(tester.getCenter(marker).dy, greaterThan(homeTop));
       tester.view.physicalSize = const Size(1440, 480);
       await tester.pumpAndSettle();
-      expect(tester.getCenter(marker).dy,tester.getCenter(find.text('Настройки')).dy);
-      expect(tester.getCenter(marker).dy,lessThan(480));
+      expect(
+        tester.getCenter(marker).dy,
+        tester.getCenter(find.text('Настройки')).dy,
+      );
+      expect(tester.getCenter(marker).dy, lessThan(480));
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
-      expect(current,'home');
+      expect(current, 'home');
     },
   );
 
-  testWidgets('320px rail reveals active promoted category, keeping Tools reachable', (tester) async {
-    await pumpSidebar(tester,activeView:'comics',size:const Size(320,640));
-    expect(tester.takeException(),isNull);
-    final category = find.byKey(const ValueKey('comics'));
-    expect(tester.getSize(category).width, greaterThanOrEqualTo(48));
-    expect(tester.getSize(category).height, greaterThanOrEqualTo(48));
-    expect(tester.getRect(category).right,lessThanOrEqualTo(tester.getRect(find.byIcon(LucideIcons.menu)).left));
-    await tester.tap(category);
-    expect(navigated,['comics']);
-  });
+  testWidgets(
+    '320px rail reveals active promoted category, keeping Tools reachable',
+    (tester) async {
+      await pumpSidebar(
+        tester,
+        activeView: 'comics',
+        size: const Size(320, 640),
+      );
+      expect(tester.takeException(), isNull);
+      final category = find.byKey(const ValueKey('comics'));
+      expect(tester.getSize(category).width, greaterThanOrEqualTo(48));
+      expect(tester.getSize(category).height, greaterThanOrEqualTo(48));
+      expect(
+        tester.getRect(category).right,
+        lessThanOrEqualTo(tester.getRect(find.byIcon(LucideIcons.menu)).left),
+      );
+      await tester.tap(category);
+      expect(navigated, ['comics']);
+    },
+  );
 
-  testWidgets('LogisticOne uses independent navigation inks on light surfaces', (tester) async {
-    final theme=TsundokuTheme.resolve(const VisualPreferences(
-      brightness:ThemeMode.light, palette:PaletteFamily.logisticOne,surface:SurfaceTreatment.tinted,
-    ),Brightness.light);
-    tester.view.physicalSize=const Size(1440,900);
-    tester.view.devicePixelRatio=1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(UncontrolledProviderScope(container:container,child:MaterialApp(
-      theme:buildTsundokuTheme(tokens:theme),
-      home:Scaffold(body:SizedBox(width:240,child:Sidebar(activeView:'home',onNavigate:navigated.add,onCreate:(){}))),
-    )));
-    await tester.pumpAndSettle();
-    expect(tester.widget<Text>(find.text('Главная')).style?.color, theme.roles.sideInk);
-    expect(tester.widget<Text>(find.text('Книги')).style?.color, theme.roles.sideText);
-    expect(tester.widget<Material>(find.ancestor(of:find.text('Главная'),matching:find.byType(Material)).first).color,theme.roles.sidePick);
-  });
+  testWidgets(
+    'LogisticOne uses independent navigation inks on light surfaces',
+    (tester) async {
+      final theme = TsundokuTheme.resolve(
+        const VisualPreferences(
+          brightness: ThemeMode.light,
+          palette: PaletteFamily.logisticOne,
+          surface: SurfaceTreatment.tinted,
+        ),
+        Brightness.light,
+      );
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: buildTsundokuTheme(tokens: theme),
+            home: Scaffold(
+              body: SizedBox(
+                width: 240,
+                child: Sidebar(
+                  activeView: 'home',
+                  onNavigate: navigated.add,
+                  onCreate: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.text('Главная')).style?.color,
+        theme.roles.sideInk,
+      );
+      expect(
+        tester.widget<Text>(find.text('Книги')).style?.color,
+        theme.roles.sideText,
+      );
+      expect(
+        tester
+            .widget<Material>(
+              find
+                  .ancestor(
+                    of: find.text('Главная'),
+                    matching: find.byType(Material),
+                  )
+                  .first,
+            )
+            .color,
+        theme.roles.sidePick,
+      );
+    },
+  );
 }

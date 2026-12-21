@@ -201,8 +201,8 @@ class _FilterBarState extends ConsumerState<FilterBar> {
           closeDelay: 220,
           trigger: (context, ctx) => _FilterTrigger(
             icon: groupIcon(widget.groupBy),
-            tooltip:t.grouping.label,
-            open:ctx.isOpen,
+            tooltip: t.grouping.label,
+            open: ctx.isOpen,
           ),
         ),
         TsundokuPopoverMenu<StatusFilter>(
@@ -215,10 +215,10 @@ class _FilterBarState extends ConsumerState<FilterBar> {
           openOnHover: true,
           closeDelay: 220,
           trigger: (context, ctx) => _FilterTrigger(
-            label: _labelForStatus(widget.status,t),
-            count:count,
-            tooltip:t.status.label,
-            open:ctx.isOpen,
+            label: _labelForStatus(widget.status, t),
+            count: count,
+            tooltip: t.status.label,
+            open: ctx.isOpen,
           ),
         ),
         ?widget.footer,
@@ -246,7 +246,8 @@ class _FilterBarState extends ConsumerState<FilterBar> {
     final searchAndSort = LayoutBuilder(
       builder: (context, bounds) {
         // Leave room for the search icons and input beside the sort trigger.
-        if (bounds.maxWidth < 440 || MediaQuery.textScalerOf(context).scale(14)>18) {
+        if (bounds.maxWidth < 440 ||
+            MediaQuery.textScalerOf(context).scale(14) > 18) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -273,7 +274,7 @@ class _FilterBarState extends ConsumerState<FilterBar> {
     );
     // Home supplies the outer keyline. Avoid a field-like panel around fields.
     return Padding(
-      padding: EdgeInsets.symmetric(vertical:th.gap),
+      padding: EdgeInsets.symmetric(vertical: th.gap),
       child: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth >= 660) {
@@ -321,34 +322,59 @@ class _FilterTrigger extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context){
-    final th=TsundokuTheme.of(context);
-    final target=th.target(context);
-    final content=IgnorePointer(
-      child:Container(
-        constraints:BoxConstraints(minHeight:target,minWidth:target),
-        decoration:BoxDecoration(
-          color:open ? th.roles.selected : th.bgElevated,
-          border:Border.all(color:open ? th.roles.ring : th.borderStrong),
-          borderRadius:BorderRadius.circular(Workspace.radius),
+  Widget build(BuildContext context) {
+    final th = TsundokuTheme.of(context);
+    final target = th.target(context);
+    final content = IgnorePointer(
+      child: Container(
+        constraints: BoxConstraints(minHeight: target, minWidth: target),
+        decoration: BoxDecoration(
+          color: open ? th.roles.selected : th.bgElevated,
+          border: Border.all(color: open ? th.roles.ring : th.borderStrong),
+          borderRadius: BorderRadius.circular(Workspace.radius),
         ),
-        child:icon!=null ? Icon(icon,size:Workspace.iconSmall,color:th.textPrimary)
-          : Padding(
-              padding:const EdgeInsets.symmetric(horizontal:Workspace.field),
-              child:Row(
-                mainAxisSize:MainAxisSize.min,
-                spacing:Workspace.related,
-                children:[
-                  Flexible(child:Text(label!,style:Theme.of(context).textTheme.labelLarge)),
-                  if(count!=null)
-                    Text('$count',style:Theme.of(context).textTheme.labelMedium?.copyWith(color:th.textMuted,fontFeatures:const [FontFeature.tabularFigures()])),
-                  AnimatedRotation(turns:open ? .5 : 0,duration:th.motion(Workspace.quick),curve:Workspace.curve,
-                    child:Icon(LucideIcons.chevronDown,size:Workspace.iconSmall,color:th.textMuted)),
-                ],
+        child: icon != null
+            ? Icon(icon, size: Workspace.iconSmall, color: th.textPrimary)
+            : Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Workspace.field,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: Workspace.related,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        label!,
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                    ),
+                    if (count != null)
+                      Text(
+                        '$count',
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              color: th.textMuted,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                      ),
+                    AnimatedRotation(
+                      turns: open ? .5 : 0,
+                      duration: th.motion(Workspace.quick),
+                      curve: Workspace.curve,
+                      child: Icon(
+                        LucideIcons.chevronDown,
+                        size: Workspace.iconSmall,
+                        color: th.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
       ),
     );
-    return open ? content : Tooltip(message:tooltip,child:content);
+    return open ? content : Tooltip(message: tooltip, child: content);
   }
 }

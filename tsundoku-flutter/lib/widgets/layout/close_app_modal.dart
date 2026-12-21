@@ -87,63 +87,88 @@ class _CloseAppModalState extends ConsumerState<CloseAppModal> {
     final labels = t.closeAppModal;
     final type = Theme.of(context).textTheme;
     return TsundokuModal(
-      isOpen:true,
-      closable:!_isApplying,
-      onClose:widget.onClose,
-      child:SingleChildScrollView(
-        child:Column(
+      isOpen: true,
+      closable: !_isApplying,
+      onClose: widget.onClose,
+      child: SingleChildScrollView(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children:[
-            Semantics(header:true, child:Text(labels.title,style:type.titleLarge)),
-            SizedBox(height:th.gap),
+          children: [
+            Semantics(
+              header: true,
+              child: Text(labels.title, style: type.titleLarge),
+            ),
+            SizedBox(height: th.gap),
             RadioGroup<_CloseChoice>(
-              groupValue:_choice,
-              onChanged:(value) {
-                if(value!=null && !_isApplying) setState(()=>_choice=value);
+              groupValue: _choice,
+              onChanged: (value) {
+                if (value != null && !_isApplying)
+                  setState(() => _choice = value);
               },
-              child:Column(
-                children:[
-                  for (final (choice,title,description) in [
-                    (_CloseChoice.tray,labels.backgroundTitle,labels.backgroundDescription),
-                    (_CloseChoice.exit,labels.exitTitle,labels.exitDescription),
+              child: Column(
+                children: [
+                  for (final (choice, title, description) in [
+                    (
+                      _CloseChoice.tray,
+                      labels.backgroundTitle,
+                      labels.backgroundDescription,
+                    ),
+                    (
+                      _CloseChoice.exit,
+                      labels.exitTitle,
+                      labels.exitDescription,
+                    ),
                   ])
                     RadioListTile<_CloseChoice>(
-                      value:choice,
-                      enabled:!_isApplying,
-                      contentPadding:EdgeInsets.zero,
-                      title:Text(title,style:type.titleMedium),
-                      subtitle:Text(description,style:type.bodyMedium?.copyWith(color:th.textMuted)),
+                      value: choice,
+                      enabled: !_isApplying,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(title, style: type.titleMedium),
+                      subtitle: Text(
+                        description,
+                        style: type.bodyMedium?.copyWith(color: th.textMuted),
+                      ),
                     ),
                 ],
               ),
             ),
-            if(widget.forcePrompt)
+            if (widget.forcePrompt)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical:Workspace.related),
-                child: Text(labels.forcePromptHint,style:type.bodyMedium?.copyWith(color:th.textSecondary)),
+                padding: const EdgeInsets.symmetric(
+                  vertical: Workspace.related,
+                ),
+                child: Text(
+                  labels.forcePromptHint,
+                  style: type.bodyMedium?.copyWith(color: th.textSecondary),
+                ),
               )
             else
               CheckboxListTile(
-                value:_rememberChoice,
-                controlAffinity:ListTileControlAffinity.leading,
-                contentPadding:EdgeInsets.zero,
-                title:Text(labels.rememberChoice),
-                onChanged:_isApplying ? null : (value)=>setState(()=>_rememberChoice=value ?? false),
+                value: _rememberChoice,
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                title: Text(labels.rememberChoice),
+                onChanged: _isApplying
+                    ? null
+                    : (value) =>
+                          setState(() => _rememberChoice = value ?? false),
               ),
             const SizedBox(height: Workspace.inset),
             Wrap(
-              alignment:WrapAlignment.end,
+              alignment: WrapAlignment.end,
               spacing: Workspace.related,
               runSpacing: Workspace.related,
-              children:[
+              children: [
                 TsundokuButton(
-                  onPressed:widget.onClose,disabled:_isApplying,
-                  child:Text(labels.cancel),
+                  onPressed: widget.onClose,
+                  disabled: _isApplying,
+                  child: Text(labels.cancel),
                 ),
                 TsundokuButton(
-                  variant:ButtonVariant.primary,
-                  onPressed:_apply,loading:_isApplying,
-                  child:Text(labels.apply),
+                  variant: ButtonVariant.primary,
+                  onPressed: _apply,
+                  loading: _isApplying,
+                  child: Text(labels.apply),
                 ),
               ],
             ),

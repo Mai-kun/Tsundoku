@@ -72,7 +72,8 @@ class _SortPriorityPopoverState extends ConsumerState<SortPriorityPopover>
     PopoverCoordinator.instance.registerOpen(context, _hide);
     setState(() => _isOpen = true);
     _portalController.show();
-    _animController.duration = TsundokuTheme.of(context).motion(Workspace.quick);
+    _animController.duration = TsundokuTheme.of(context)
+        .motion(Workspace.quick);
     _animController.forward(from: 0.0);
   }
 
@@ -117,16 +118,24 @@ class _SortPriorityPopoverState extends ConsumerState<SortPriorityPopover>
         groupId: 'library-sort-priority',
         child: KeyedSubtree(
           key: _triggerKey,
-          child:Semantics(
-            expanded:_isOpen,
-            child:OutlinedButton.icon(
-              onPressed:_toggle,
-              icon:Icon(LucideIcons.arrowUpDown,size:Workspace.iconSmall,color:_isOpen ? th.roles.link : th.textMuted),
-              label:Tooltip(
-                message:t.sort.priorityTitle,
-                child:ConstrainedBox(
-                  constraints:const BoxConstraints(maxWidth:180),
-                  child:Text(label,maxLines:2,overflow:TextOverflow.ellipsis),
+          child: Semantics(
+            expanded: _isOpen,
+            child: OutlinedButton.icon(
+              onPressed: _toggle,
+              icon: Icon(
+                LucideIcons.arrowUpDown,
+                size: Workspace.iconSmall,
+                color: _isOpen ? th.roles.link : th.textMuted,
+              ),
+              label: Tooltip(
+                message: t.sort.priorityTitle,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 180),
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
             ),
@@ -273,13 +282,15 @@ class _SortPopoverPanelState extends ConsumerState<_SortPopoverPanel> {
               ),
               const SizedBox(height: Workspace.field),
               TsundokuSegmentedControl<bool>(
-                adaptive:true, expand:true, equalWidth:true,
-                options:[
-                  SegmentedOption(value:false,label:t.sort.titlesTab),
-                  SegmentedOption(value:true,label:t.sort.statusGroupsOrder),
+                adaptive: true,
+                expand: true,
+                equalWidth: true,
+                options: [
+                  SegmentedOption(value: false, label: t.sort.titlesTab),
+                  SegmentedOption(value: true, label: t.sort.statusGroupsOrder),
                 ],
-                value:_showStatuses,
-                onChanged:(value)=>setState(()=>_showStatuses=value),
+                value: _showStatuses,
+                onChanged: (value) => setState(() => _showStatuses = value),
               ),
               const SizedBox(height: Workspace.field),
               Flexible(
@@ -317,7 +328,9 @@ class _SortPopoverPanelState extends ConsumerState<_SortPopoverPanel> {
                           child: MouseRegion(
                             cursor: SystemMouseCursors.grab,
                             child: ConstrainedBox(
-                              constraints: BoxConstraints(minHeight:th.target(context)),
+                              constraints: BoxConstraints(
+                                minHeight: th.target(context),
+                              ),
                               child: Row(
                                 children: [
                                   Icon(
@@ -384,13 +397,21 @@ class _SortPopoverHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Expanded(child:Text(title,style:Theme.of(context).textTheme.titleSmall?.copyWith(color:th.textPrimary))),
-        const SizedBox(width:Workspace.related),
-        Flexible(child: TextButton.icon(
-          onPressed: canReset ? onReset : null,
-          icon: const Icon(LucideIcons.rotateCcw,size:Workspace.iconSmall),
-          label: Text(resetLabel),
-        )),
+        Expanded(
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(color: th.textPrimary),
+          ),
+        ),
+        const SizedBox(width: Workspace.related),
+        Flexible(
+          child: TextButton.icon(
+            onPressed: canReset ? onReset : null,
+            icon: const Icon(LucideIcons.rotateCcw, size: Workspace.iconSmall),
+            label: Text(resetLabel),
+          ),
+        ),
       ],
     );
   }
@@ -422,38 +443,65 @@ class _SortPriorityRow extends StatelessWidget {
     final isDesc = rule.direction == SortOrder.desc;
 
     final direction = isDesc ? t.sort.descending : t.sort.ascending;
-    final compact = MediaQuery.sizeOf(context).width < 480 || MediaQuery.textScalerOf(context).scale(14) > 18;
+    final compact =
+        MediaQuery.sizeOf(context).width < 480 ||
+        MediaQuery.textScalerOf(context).scale(14) > 18;
     return Padding(
-      padding:const EdgeInsets.only(bottom:Workspace.tight),
-      child:Row(
-        children:[
+      padding: const EdgeInsets.only(bottom: Workspace.tight),
+      child: Row(
+        children: [
           ReorderableDragStartListener(
-            index:index,
-            child:MouseRegion(
-              cursor:SystemMouseCursors.grab,
-              child:SizedBox.square(
-                dimension:th.target(context),
-                child:Icon(LucideIcons.gripVertical,size:Workspace.iconSmall,color:th.textMuted),
+            index: index,
+            child: MouseRegion(
+              cursor: SystemMouseCursors.grab,
+              child: SizedBox.square(
+                dimension: th.target(context),
+                child: Icon(
+                  LucideIcons.gripVertical,
+                  size: Workspace.iconSmall,
+                  color: th.textMuted,
+                ),
               ),
             ),
           ),
-          Text(activeRank!=null ? '$activeRank' : '—',style:Theme.of(context).textTheme.labelMedium?.copyWith(
-            color:rule.enabled? th.roles.link : th.textMuted, fontFeatures:const [FontFeature.tabularFigures()],
-          )),
-          Expanded(child:CheckboxListTile(
-            contentPadding:EdgeInsets.zero,
-            value:rule.enabled, onChanged:(_)=>onToggleEnabled(),
-            controlAffinity:ListTileControlAffinity.leading,
-            title:Text(label,style:Theme.of(context).textTheme.bodyMedium?.copyWith(color:rule.enabled ? th.textPrimary : th.textMuted)),
-          )),
-          if(compact)
-            IconButton(tooltip:direction,onPressed:onToggleDirection,
-              icon:Icon(isDesc? LucideIcons.arrowDown:LucideIcons.arrowUp,size:Workspace.iconSmall))
+          Text(
+            activeRank != null ? '$activeRank' : '—',
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: rule.enabled ? th.roles.link : th.textMuted,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          Expanded(
+            child: CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: rule.enabled,
+              onChanged: (_) => onToggleEnabled(),
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Text(
+                label,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: rule.enabled ? th.textPrimary : th.textMuted,
+                ),
+              ),
+            ),
+          ),
+          if (compact)
+            IconButton(
+              tooltip: direction,
+              onPressed: onToggleDirection,
+              icon: Icon(
+                isDesc ? LucideIcons.arrowDown : LucideIcons.arrowUp,
+                size: Workspace.iconSmall,
+              ),
+            )
           else
             TextButton.icon(
-              onPressed:onToggleDirection,
-              icon:Icon(isDesc? LucideIcons.arrowDown:LucideIcons.arrowUp,size:Workspace.iconSmall),
-              label:Text(direction),
+              onPressed: onToggleDirection,
+              icon: Icon(
+                isDesc ? LucideIcons.arrowDown : LucideIcons.arrowUp,
+                size: Workspace.iconSmall,
+              ),
+              label: Text(direction),
             ),
         ],
       ),

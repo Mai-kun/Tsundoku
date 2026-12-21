@@ -53,9 +53,9 @@ void main() {
     expect(find.text('Сворачивать в трей'), findsOneWidget);
     expect(find.text('Полный выход из Tsundoku'), findsOneWidget);
     expect(find.text('Применить'), findsOneWidget);
-    expect(find.byType(TsundokuModal),findsOneWidget);
-    expect(find.byType(TsundokuButton),findsNWidgets(2));
-    expect(find.byType(CheckboxListTile),findsOneWidget);
+    expect(find.byType(TsundokuModal), findsOneWidget);
+    expect(find.byType(TsundokuButton), findsNWidgets(2));
+    expect(find.byType(CheckboxListTile), findsOneWidget);
 
     await tester.tap(find.text('Применить'));
     await tester.pump();

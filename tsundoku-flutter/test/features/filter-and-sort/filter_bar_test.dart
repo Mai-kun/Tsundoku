@@ -88,18 +88,23 @@ void main() {
     expect(find.byIcon(LucideIcons.search), findsOneWidget);
   });
 
-  testWidgets('compact sort offers a labeled direction and responsive tabs', (tester) async {
-    addTearDown(()=>tester.binding.setSurfaceSize(null));
-    await tester.binding.setSurfaceSize(const Size(320,720));
+  testWidgets('compact sort offers a labeled direction and responsive tabs', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(320, 720));
     await pumpBar(tester);
     await tester.tap(find.byIcon(LucideIcons.arrowUpDown));
     await tester.pumpAndSettle();
-    expect(tester.takeException(),isNull);
-    expect(find.byType(TsundokuSegmentedControl<bool>),findsOneWidget);
-    final direction=find.byTooltip('По убыванию').first;
+    expect(tester.takeException(), isNull);
+    expect(find.byType(TsundokuSegmentedControl<bool>), findsOneWidget);
+    final tooltip = find.byTooltip('По убыванию');
+    final direction = tooltip.evaluate().isNotEmpty
+        ? tooltip.first
+        : find.text('По убыванию').first;
     await tester.tap(direction);
     await tester.pumpAndSettle();
-    expect(priorityUpdates.single.first.direction,SortOrder.asc);
+    expect(priorityUpdates.single.first.direction, SortOrder.asc);
   });
 
   testWidgets('статус-поповер: 6 опций, выбор → onStatusChange', (

@@ -52,9 +52,9 @@ class Header extends ConsumerWidget {
     ];
 
     final vpWidth = MediaQuery.sizeOf(context).width;
-    final target=th.target(context);
+    final target = th.target(context);
     // Reserve room for all actions, including offline status and job activity.
-    final padH=vpWidth < 360 ? Workspace.related : Workspace.margin(vpWidth);
+    final padH = vpWidth < 360 ? Workspace.related : Workspace.margin(vpWidth);
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: padH),
@@ -93,10 +93,16 @@ class Header extends ConsumerWidget {
                             child: SizedBox(
                               width: 16,
                               height: 16,
-                              child: th.reducedMotion ? Icon(LucideIcons.activity,size:Workspace.iconSmall,color:th.roles.progress) : CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: th.roles.progress,
-                              ),
+                              child: th.reducedMotion
+                                  ? Icon(
+                                      LucideIcons.activity,
+                                      size: Workspace.iconSmall,
+                                      color: th.roles.progress,
+                                    )
+                                  : CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: th.roles.progress,
+                                    ),
                             ),
                           ),
                         ),
@@ -157,7 +163,8 @@ class Header extends ConsumerWidget {
               semanticsLabel: title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style:Theme.of(context).textTheme.titleMedium?.copyWith(color:th.textPrimary),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(color: th.textPrimary),
             ),
           );
           return Row(
@@ -168,14 +175,20 @@ class Header extends ConsumerWidget {
                         children: [
                           IconButton(
                             tooltip: t.arrowsFlow.back,
-                            icon: const Icon(LucideIcons.arrowLeft, size: Workspace.icon),
+                            icon: const Icon(
+                              LucideIcons.arrowLeft,
+                              size: Workspace.icon,
+                            ),
                             color: th.textPrimary,
                             disabledColor: th.roles.disabled,
                             onPressed: onBack,
                           ),
                           IconButton(
                             tooltip: t.arrowsFlow.forward,
-                            icon: const Icon(LucideIcons.arrowRight, size: Workspace.icon),
+                            icon: const Icon(
+                              LucideIcons.arrowRight,
+                              size: Workspace.icon,
+                            ),
                             color: th.textPrimary,
                             disabledColor: th.roles.disabled,
                             onPressed: onForward,
@@ -252,9 +265,7 @@ class _CenteredSearch extends ConsumerWidget {
                 decoration: BoxDecoration(
                   color: th.bgCard,
                   borderRadius: BorderRadius.circular(Workspace.radius),
-                  border: Border.all(
-                    color: th.warning,
-                  ),
+                  border: Border.all(color: th.warning),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -316,6 +327,7 @@ class _CenteredSearch extends ConsumerWidget {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Align(
+                          heightFactor: 1,
                           alignment: Alignment.centerLeft,
                           child: Text(
                             t.header.searchButton,
@@ -338,9 +350,7 @@ class _CenteredSearch extends ConsumerWidget {
                           decoration: BoxDecoration(
                             color: th.bgCanvas, // bg-canvas
                             borderRadius: BorderRadius.circular(4), // rounded
-                            border: Border.all(
-                              color: th.borderSubtle,
-                            ),
+                            border: Border.all(color: th.borderSubtle),
                           ),
                           child: Text(
                             t.common.searchShortcut,
@@ -395,7 +405,7 @@ class _LanguageTriggerState extends State<_LanguageTrigger> {
       child: AnimatedContainer(
         duration: th.motion(Workspace.quick),
         curve: Curves.easeOutCubic,
-        constraints:BoxConstraints(minHeight:th.target(context)),
+        constraints: BoxConstraints(minHeight: th.target(context)),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(Workspace.radius),
           color: _hovered
@@ -413,7 +423,7 @@ class _LanguageTriggerState extends State<_LanguageTrigger> {
               size: Workspace.iconSmall,
               color: _hovered || widget.isOpen ? th.textPrimary : th.textMuted,
             ),
-            const SizedBox(width:Workspace.tight),
+            const SizedBox(width: Workspace.tight),
             Text(
               widget.code,
               style: TextStyle(
@@ -422,7 +432,7 @@ class _LanguageTriggerState extends State<_LanguageTrigger> {
                 color: th.textPrimary,
               ),
             ),
-            const SizedBox(width:Workspace.tight),
+            const SizedBox(width: Workspace.tight),
             AnimatedRotation(
               turns: widget.isOpen ? 0.5 : 0.0,
               duration: th.motion(Workspace.quick),

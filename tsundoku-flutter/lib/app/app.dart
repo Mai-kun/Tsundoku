@@ -34,7 +34,6 @@ import '../shared/platform/windows_update_close.dart';
 import '../shared/search/omni_library.dart';
 import '../shared/search/search_commands.dart';
 import '../shared/theme/appearance.dart';
-import '../shared/theme/tsundoku_theme.dart' show TsundokuPalette;
 import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/types/enums.dart' hide SettingsTab;
 import '../shared/types/models.dart';
@@ -1040,6 +1039,11 @@ class _AppRouterState extends ConsumerState<_AppRouter>
     }
   }
 
+  double get _pageMargin {
+    final width = MediaQuery.sizeOf(context).width;
+    return Workspace.margin(width >= Workspace.desktop ? width - 240 : width);
+  }
+
   Widget _buildCachedSection(String viewKey, TsundokuTheme th) {
     if (viewKey == AppViews.home) {
       return CustomScrollView(
@@ -1048,12 +1052,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
         scrollCacheExtent: const ScrollCacheExtent.pixels(800),
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(
-              24,
-              24,
-              TsundokuPalette.scrollbarContentInset,
-              24,
-            ),
+            padding: EdgeInsets.all(_pageMargin),
             sliver: HomeView(
               key: const ValueKey('home'),
               selectedCategory: _activeCategory,
@@ -1161,7 +1160,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
       );
     } else if (viewKey == AppViews.history) {
       return Padding(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(_pageMargin),
         child: HistoryView(
           key: const ValueKey('history'),
           refreshKey: _mediaRevision,
@@ -1174,7 +1173,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
         refreshKey: _mediaRevision,
         key: const ValueKey('calendar'),
         feedScrollController: _controllerFor(viewKey),
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(_pageMargin),
         onOpenMedia: (mediaId) => openDetailById(mediaId),
       );
     } else if (viewKey == AppViews.goals) {
@@ -1191,7 +1190,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
     return SingleChildScrollView(
       key: ValueKey('scroll-$viewKey'),
       controller: _controllerFor(viewKey),
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(_pageMargin),
       child: inner,
     );
   }
@@ -1242,7 +1241,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
       return SingleChildScrollView(
         key: ValueKey('scroll-seasons-$_selectedMediaId'),
         controller: _detailScroll,
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(_pageMargin),
         child: ShowSeasonsView(
           key: ValueKey('seasons-$_selectedMediaId'),
           mediaId: _selectedMediaId!,

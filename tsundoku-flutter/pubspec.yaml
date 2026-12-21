@@ -92,6 +92,8 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/fonts/Inter-LICENSE.txt
+    - assets/Catppuccin-LICENSE.txt
     - web/icons/alt.ico
     - windows/runner/resources/app_icon.ico
 

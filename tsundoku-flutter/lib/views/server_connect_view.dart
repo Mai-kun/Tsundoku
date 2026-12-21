@@ -466,28 +466,26 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                           Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: Colors.red.withAlpha(22),
+                              color: th.bgCard,
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: Colors.redAccent.withAlpha(90),
-                              ),
+                              border: Border.all(color: th.danger),
                             ),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Icon(
+                                Icon(
                                   LucideIcons.circleAlert,
                                   size: 16,
-                                  color: Color(0xFFF87171),
+                                  color: th.danger,
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
                                     _errorMessage!,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       height: 1.35,
-                                      color: Color(0xFFFCA5A5),
+                                      color: th.danger,
                                     ),
                                   ),
                                 ),
@@ -501,27 +499,16 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                           runSpacing: 10,
                           children: [
                             ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: th.accent,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 18,
-                                  vertical: 12,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                              ),
                               onPressed: (_isSubmitting || _isDiscovering)
                                   ? null
                                   : _handleConnectForm,
                               icon: _isSubmitting
-                                  ? const SizedBox(
+                                  ? SizedBox(
                                       width: 14,
                                       height: 14,
                                       child: CircularProgressIndicator(
                                         strokeWidth: 2,
-                                        color: Colors.white,
+                                        color: th.textMuted,
                                       ),
                                     )
                                   : const Icon(LucideIcons.plug, size: 15),
@@ -535,17 +522,6 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                             ),
                             if (!kIsWeb)
                               OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: th.textSecondary,
-                                  side: BorderSide(color: th.borderSubtle),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 12,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                ),
                                 onPressed: (_isSubmitting || _isDiscovering)
                                     ? null
                                     : _handleDiscoverLocal,
@@ -604,16 +580,13 @@ class _ProfileCard extends ConsumerWidget {
     final strings = ref.watch(tProvider);
     final labels = strings.serverConnect;
     final (Color dotColor, String statusText) = switch (pingResult?.status) {
-      ServerPingStatus.online => (const Color(0xFF34D399), labels.online),
-      ServerPingStatus.unauthorized => (
-        const Color(0xFFFBBF24),
-        labels.needsToken,
-      ),
+      ServerPingStatus.online => (th.success, labels.online),
+      ServerPingStatus.unauthorized => (th.warning, labels.needsToken),
       ServerPingStatus.forbidden => (
         th.warningText,
         strings.profileFlow.forbidden,
       ),
-      ServerPingStatus.offline => (const Color(0xFFF87171), labels.offline),
+      ServerPingStatus.offline => (th.danger, labels.offline),
       null => (th.textMuted, labels.checking),
     };
 
@@ -704,14 +677,6 @@ class _ProfileCard extends ConsumerWidget {
         ),
         actions: [
           ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: th.accent,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
             onPressed: disabled ? null : onConnect,
             child: Text(
               labels.connect,
@@ -726,11 +691,7 @@ class _ProfileCard extends ConsumerWidget {
           IconButton(
             tooltip: labels.delete,
             onPressed: disabled ? null : onDelete,
-            icon: const Icon(
-              LucideIcons.trash2,
-              size: 15,
-              color: Color(0xFFF87171),
-            ),
+            icon: Icon(LucideIcons.trash2, size: 15, color: th.danger),
           ),
         ],
       ),

@@ -218,10 +218,7 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
         final options = show
             ? searchCommandSuggestions(draft.token, aliases)
             : const <String>[];
-        // A focused field draws its two-pixel border inside the box.
-        // Leave the full device target available to both trailing actions.
         final field = TsundokuTextField(
-          height: th.target(context) + 2 * Workspace.focusWidth,
           contentPadding: const EdgeInsetsDirectional.only(start:Workspace.related),
           controller: widget.controller,
           focusNode: _focus,

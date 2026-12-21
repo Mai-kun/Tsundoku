@@ -224,12 +224,20 @@ class SearchModalState extends ConsumerState<SearchModal>
     return false;
   }
 
-  void _initModal() {
+  void _queueQueryFocus() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (isCurrentServerData && widget.isOpen) {
+      if (mounted &&
+          isCurrentServerData &&
+          widget.isOpen &&
+          _previewItem == null &&
+          ModalRoute.isCurrentOf(context) != false) {
         _searchFocusNode.requestFocus();
       }
     });
+  }
+
+  void _initModal() {
+    _queueQueryFocus();
     _cancelSearch();
     if (_preferExternal && _canSearchExternal) {
       _searchExternal();
@@ -783,8 +791,10 @@ class SearchModalState extends ConsumerState<SearchModal>
   void _changeFilter(VoidCallback update) {
     final wasExternal = _externalActive;
     _changeSearch(update);
-    _searchFocusNode.requestFocus();
     if (wasExternal) unawaited(_searchExternal());
+    // The popover restores focus to its trigger after onSelect returns.
+    // Reclaim it once the menu has closed so typing resumes in the query.
+    _queueQueryFocus();
   }
 
   void _cancelSearch() {

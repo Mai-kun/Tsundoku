@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/update-progress/optimistic_progress.dart';
 import '../shared/api/api.dart';
 import '../shared/api/server_session.dart';
 import '../shared/i18n/index.dart';
@@ -93,10 +94,20 @@ class _ShowSeasonsViewState extends ConsumerState<ShowSeasonsView>
 
   @override
   Widget build(BuildContext context) {
+    if (!isCurrentServerData) return const SizedBox.shrink();
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
     final cycleToken = _show?.media.cycleToken;
     final api = ref.read(apiClientProvider);
+    final onMediaChanged = widget.onMediaChanged;
+    // A row flushes on disposal. Navigation may remove the view before a
+    // legitimate write completes, but a server change must retire both callbacks.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final revision = container.read(serverDataRevisionProvider);
+    final progress = container.read(optimisticProgressProvider.notifier);
+    bool ownsWrite() =>
+        progress.isActive &&
+        container.read(serverDataRevisionProvider) == revision;
 
     return Align(
       alignment: Alignment.topCenter,
@@ -119,9 +130,13 @@ class _ShowSeasonsViewState extends ConsumerState<ShowSeasonsView>
                 t: t,
                 th: th,
                 show: _show!,
-                onProgress: (id, value) =>
-                    api.setSeasonProgress(id, value, cycleToken: cycleToken),
-                onMediaChanged: widget.onMediaChanged,
+                onProgress: (id, value) async {
+                  if (!ownsWrite()) return;
+                  await api.setSeasonProgress(id, value, cycleToken: cycleToken);
+                },
+                onMediaChanged: () {
+                  if (ownsWrite()) onMediaChanged();
+                },
               ),
             ],
           ],
@@ -452,7 +467,7 @@ class _SeasonsSection extends StatelessWidget {
         else ...[
           for (var i = 0; i < show.seasons.length; i++) ...[
             SeasonRow(
-              key: ValueKey(show.seasons[i].id),
+              key: ValueKey((show.seasons[i].id, show.media.cycleToken)),
               season: show.seasons[i],
               onProgress: onProgress,
               onProgressCommitted: onMediaChanged,

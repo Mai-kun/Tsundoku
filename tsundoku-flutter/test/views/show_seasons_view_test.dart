@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/views/show_seasons_view.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/season_row.dart';
 
@@ -66,6 +67,7 @@ void main() {
     WidgetTester tester, {
     required ResponseBody Function(RequestOptions options) handler,
     int refreshKey = 0,
+    VoidCallback? onMediaChanged,
   }) async {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -87,7 +89,7 @@ void main() {
               mediaId: 'tv1',
               refreshKey: refreshKey,
               onBack: () {},
-              onMediaChanged: () {},
+              onMediaChanged: onMediaChanged ?? () {},
             ),
           ),
         ),
@@ -96,6 +98,65 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     return (container, adapter);
+  }
+
+  for (final switchProfile in [false, true]) {
+    testWidgets(
+      'F05d pending season write on disposal, switchProfile=$switchProfile',
+      (tester) async {
+        var commits = 0;
+        final (container, adapter) = await pumpView(
+          tester,
+          onMediaChanged: () => commits++,
+          handler: (request) => request.method == 'PUT'
+              ? jsonBody(null)
+              : jsonBody({
+                  ...showPayload(
+                    seasons: [
+                      {
+                        'id': 's1',
+                        'seasonNumber': 1,
+                        'title': 'Season 1',
+                        'status': 1,
+                        'currentEpisode': 3,
+                        'totalEpisodes': 7,
+                        'tvShowId': 'tv1',
+                      },
+                    ],
+                  ),
+                  'cycleToken': 'replay',
+                }),
+        );
+        expect(
+          tester.widget<SeasonRow>(find.byType(SeasonRow)).key,
+          const ValueKey<(String, String?)>(('s1', 'replay')),
+        );
+        await tester.tap(find.bySemanticsLabel('Увеличить прогресс'));
+        await tester.pump();
+        final writes = adapter.seen.where((request) => request.method == 'PUT');
+        expect(writes, isEmpty);
+        if (switchProfile) {
+          container.read(serverSessionProvider.notifier).activate((
+            profileId: 'other',
+            url: 'http://localhost:5151',
+            token: null,
+          ));
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        if (switchProfile) {
+          expect(writes, isEmpty);
+          expect(commits, 0);
+        } else {
+          expect(writes.single.path, '/api/seasons/s1/progress');
+          expect(writes.single.data, {
+            'currentEpisode': 4,
+            'cycleToken': 'replay',
+          });
+          expect(commits, 1);
+        }
+      },
+    );
   }
 
   testWidgets('загрузка: скелетон → header-карточка + heading + сезоны', (

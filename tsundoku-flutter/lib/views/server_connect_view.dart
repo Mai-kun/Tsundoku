@@ -256,15 +256,15 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                         width: 44,
                         height: 44,
                         decoration: BoxDecoration(
-                          color: th.accent.withAlpha(32),
+                          color: th.roles.selected,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: th.accent.withAlpha(80)),
+                          border: Border.all(color: th.roles.edge),
                         ),
                         alignment: Alignment.center,
                         child: Icon(
                           LucideIcons.server,
                           size: 22,
-                          color: th.accent,
+                          color: th.roles.link,
                         ),
                       ),
                       const SizedBox(width: 14),
@@ -593,11 +593,9 @@ class _ProfileCard extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: isActive ? th.accent.withAlpha(18) : th.bgCanvas,
+        color: isActive ? th.roles.selected : th.bgCanvas,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: isActive ? th.accent.withAlpha(140) : th.borderSubtle,
-        ),
+        border: Border.all(color: isActive ? th.roles.edge : th.borderSubtle),
       ),
       child: ServerProfileActions(
         details: Row(

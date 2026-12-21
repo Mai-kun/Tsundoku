@@ -16,8 +16,6 @@ abstract final class TsundokuPalette {
   static const double radiusField = Workspace.radius;
   static const double radiusBox = Workspace.panelRadius;
   static const Color successLine = Color(0xFF34D399);
-  static const Color posterSurface = Color(0xFF131520);
-  static const Color subtleSurface = Color.fromRGBO(255, 255, 255, .06);
   static const double scrollbarWidth = 4;
   static const double scrollbarContentInset = 24;
 
@@ -243,13 +241,13 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
       }),
       trackColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.disabled)) return r.subdued;
-        return states.contains(WidgetState.selected) ? r.accent : r.track;
+        return states.contains(WidgetState.selected) ? r.accent : r.subdued;
       }),
     ),
     sliderTheme: SliderThemeData(
       activeTrackColor: r.progress,
       inactiveTrackColor: r.track,
-      thumbColor: r.edge,
+      thumbColor: r.progress,
       overlayColor: r.ring.withValues(alpha: .22),
       disabledActiveTrackColor: r.disabled,
       disabledInactiveTrackColor: r.subdued,

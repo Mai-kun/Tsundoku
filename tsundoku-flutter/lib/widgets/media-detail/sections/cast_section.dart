@@ -374,11 +374,13 @@ class _CastSectionState extends ConsumerState<CastSection> {
                     _RowEntry(entry: overflowEntries[i], large: large, th: th),
                   ],
                   AnimatedSize(
-                    duration: const Duration(milliseconds: 200),
+                    duration: TsundokuTheme.of(context)
+                        .motion(Workspace.settle),
                     curve: Curves.easeOutCubic,
                     alignment: Alignment.topCenter,
                     child: AnimatedOpacity(
-                      duration: const Duration(milliseconds: 180),
+                      duration: TsundokuTheme.of(context)
+                          .motion(Workspace.settle),
                       curve: Curves.easeOutCubic,
                       opacity: _supportingCollapsed ? 0.0 : 1.0,
                       child: !_supportingCollapsed
@@ -419,7 +421,8 @@ class _CastSectionState extends ConsumerState<CastSection> {
                       MediaQuery.sizeOf(context).width >= 640 &&
                       constraints.maxWidth >= 260;
                   return AnimatedSize(
-                    duration: const Duration(milliseconds: 200),
+                    duration: TsundokuTheme.of(context)
+                        .motion(Workspace.settle),
                     curve: Curves.easeOutCubic,
                     alignment: Alignment.topCenter,
                     child: _buildCompactGrid(
@@ -527,7 +530,7 @@ class _CollapseChevronState extends State<_CollapseChevron> {
                 borderRadius: BorderRadius.circular(Workspace.radius),
               ),
               child: AnimatedRotation(
-                duration: const Duration(milliseconds: 180),
+                duration: TsundokuTheme.of(context).motion(Workspace.settle),
                 curve: Curves.easeOutCubic,
                 turns: widget.collapsed ? 0.5 : 0.0, // rotate-180
                 child: Icon(
@@ -606,7 +609,8 @@ class _PortraitCard extends StatelessWidget {
                     _portraitPlaceholder(th),
                   if (hasVoicePhoto)
                     AnimatedOpacity(
-                      duration: const Duration(milliseconds: 200),
+                      duration: TsundokuTheme.of(context)
+                          .motion(Workspace.settle),
                       curve: Curves.easeOutCubic,
                       opacity: revealed ? 1 : 0,
                       child: TsundokuImage(

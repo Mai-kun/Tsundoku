@@ -201,12 +201,13 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
               ClipRRect(
                 borderRadius: BorderRadius.circular(999),
                 child: Container(
-                  height: 6, // h-1.5
-                  color: th.bgCanvas,
+                  height: 6,
+                  color: th.roles.track,
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: AnimatedFractionallySizedBox(
-                      duration: const Duration(milliseconds: 200),
+                      duration: TsundokuTheme.of(context)
+                          .motion(Workspace.settle),
                       curve: Curves.easeOutCubic,
                       alignment: Alignment.centerLeft,
                       widthFactor: math
@@ -214,7 +215,7 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
                           .clamp(0.0, 1.0)
                           .toDouble(),
                       heightFactor: 1,
-                      child: Container(color: th.accent),
+                      child: Container(color: th.roles.localProgress),
                     ),
                   ),
                 ),

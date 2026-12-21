@@ -457,11 +457,11 @@ class _RatingBadgeWidgetState extends State<_RatingBadgeWidget> {
           child: Stack(
             children: [
               AnimatedOpacity(
-                duration: const Duration(milliseconds: 200),
+                duration: TsundokuTheme.of(context).motion(Workspace.settle),
                 curve: Curves.easeOutCubic,
                 opacity: _hovered && hasVotes ? 0 : 1,
                 child: AnimatedSlide(
-                  duration: const Duration(milliseconds: 200),
+                  duration: TsundokuTheme.of(context).motion(Workspace.settle),
                   curve: Curves.easeOutCubic,
                   offset: _hovered && hasVotes
                       ? const Offset(0, -1 / 6) // -translate-y-1.5 @ h-9
@@ -515,11 +515,13 @@ class _RatingBadgeWidgetState extends State<_RatingBadgeWidget> {
               if (hasVotes)
                 Positioned.fill(
                   child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 200),
+                    duration: TsundokuTheme.of(context)
+                        .motion(Workspace.settle),
                     curve: Curves.easeOutCubic,
                     opacity: _hovered ? 1 : 0,
                     child: AnimatedSlide(
-                      duration: const Duration(milliseconds: 200),
+                      duration: TsundokuTheme.of(context)
+                          .motion(Workspace.settle),
                       curve: Curves.easeOutCubic,
                       offset: _hovered ? Offset.zero : const Offset(0, 1),
                       child: SizedBox(

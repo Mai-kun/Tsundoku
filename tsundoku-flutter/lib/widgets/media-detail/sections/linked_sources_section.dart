@@ -738,11 +738,11 @@ class _LinkedSourceRow extends StatelessWidget {
           ),
           if (hasFields)
             AnimatedSize(
-              duration: const Duration(milliseconds: 180),
+              duration: TsundokuTheme.of(context).motion(Workspace.settle),
               curve: Curves.easeOutCubic,
               alignment: Alignment.topCenter,
               child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 160),
+                duration: TsundokuTheme.of(context).motion(Workspace.settle),
                 curve: Curves.easeOutCubic,
                 opacity: expanded ? 1.0 : 0.0,
                 child: expanded
@@ -948,7 +948,8 @@ class _FieldsCountButton extends StatelessWidget {
                       ),
                     ),
                     AnimatedRotation(
-                      duration: const Duration(milliseconds: 180),
+                      duration: TsundokuTheme.of(context)
+                          .motion(Workspace.settle),
                       curve: Curves.easeOutCubic,
                       turns: expanded ? 0.5 : 0.0, // rotate-180
                       child: Icon(

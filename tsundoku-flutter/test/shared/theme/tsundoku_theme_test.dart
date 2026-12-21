@@ -228,6 +228,50 @@ void main() {
       );
     });
 
+    test(
+      'resolved switch and slider marks contrast with their actual tracks',
+      () {
+        for (final family in PaletteFamily.values) {
+          for (final brightness in Brightness.values) {
+            for (final flavor
+                in family == PaletteFamily.catppuccin
+                    ? CatFlavor.values
+                    : [CatFlavor.mocha]) {
+              for (final surface in SurfaceTreatment.values) {
+                final prefs = VisualPreferences(
+                  palette: family,
+                  flavor: flavor,
+                  surface: surface,
+                );
+                final theme = buildTsundokuTheme(
+                  tokens: TsundokuTheme.resolve(prefs, brightness),
+                );
+                final toggle = theme.switchTheme;
+                for (final states in [
+                  <WidgetState>{},
+                  {WidgetState.selected},
+                ]) {
+                  final track = toggle.trackColor!.resolve(states)!;
+                  final thumb = toggle.thumbColor!.resolve(states)!;
+                  expect(
+                    _contrast(thumb, track),
+                    greaterThanOrEqualTo(3),
+                    reason: '$family $brightness $surface switch $states',
+                  );
+                }
+                final slider = theme.sliderTheme;
+                expect(
+                  _contrast(slider.thumbColor!, slider.inactiveTrackColor!),
+                  greaterThanOrEqualTo(3),
+                  reason: '$family $brightness $surface slider',
+                );
+              }
+            }
+          }
+        }
+      },
+    );
+
     test('scrollbar uses functional surface contrast', () {
       expect(
         data.scrollbarTheme.thumbColor?.resolve(const <WidgetState>{}),

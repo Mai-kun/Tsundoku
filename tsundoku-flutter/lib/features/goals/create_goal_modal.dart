@@ -242,7 +242,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
     if (!widget.isOpen) return const SizedBox.shrink();
 
     final t = ref.watch(tProvider);
-    final tokens = Theme.of(context).extension<TsundokuTheme>()!;
+    final tokens = TsundokuTheme.of(context);
 
     final editing = widget.initialGoal != null;
     final goalYear = parseGoalYear(_yearController.text);
@@ -301,7 +301,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(label, style: labelStyle),
-        const SizedBox(height: 6),
+        const SizedBox(height: Workspace.tight),
         Semantics(label: label, child: input),
       ],
     );
@@ -342,26 +342,8 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Modal header
             Row(
               children: [
-                Container(
-                  width: 36, // size-9
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: tokens.bgElevated,
-                    borderRadius: BorderRadius.circular(8), // rounded-lg
-                    border: Border.all(
-                      color: Colors.white.withAlpha(20),
-                    ), // border-white/[0.08]
-                  ),
-                  child: const Icon(
-                    LucideIcons.trophy,
-                    size: 17,
-                    color: Color(0xFF818CF8),
-                  ),
-                ),
-                const SizedBox(width: 10), // gap-2.5
                 Expanded(
                   child: Text(
                     editing ? t.goalsFlow.edit : t.goals.modal.createTitle,
@@ -381,42 +363,30 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
             ),
             const SizedBox(height: 16),
             if (!editing) ...[
-              Row(
-                children: [
-                  for (final (tab, label) in [
+              Wrap(
+                spacing: Workspace.related,
+                runSpacing: Workspace.related,
+                children:[
+                  for (final (tab,label) in [
                     ('templates', t.goals.modal.templatesTab),
                     ('custom', t.goals.modal.customTab),
                   ])
-                    Expanded(
-                      child: Semantics(
-                        selected: _tab == tab,
-                        child: TextButton(
-                          onPressed: _busy
-                              ? null
-                              : () => setState(() {
-                                  _tab = tab;
-                                  _error = '';
-                                }),
-                          style: TextButton.styleFrom(
-                            backgroundColor: _tab == tab
-                                ? tokens.accent.withAlpha(38)
-                                : tokens.bgCard,
-                            foregroundColor: _tab == tab
-                                ? tokens.textPrimary
-                                : tokens.textMuted,
-                          ),
-                          child: Text(label, textAlign: TextAlign.center),
-                        ),
-                      ),
+                    ChoiceChip(
+                      selected:_tab==tab,
+                      onSelected:_busy?null:(_)=>setState((){
+                        _tab=tab;
+                        _error='';
+                      }),
+                      label: Text(label),
                     ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height:Workspace.inset),
             ],
 
             // Tab Content
             AnimatedSwitcher(
-              duration: const Duration(milliseconds: 180),
+              duration: tokens.motion(Workspace.settle),
               switchInCurve: Curves.easeOutCubic,
               switchOutCurve: Curves.easeInCubic,
               child: _tab == 'templates'
@@ -448,14 +418,14 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
                                       ),
                                     );
                                   },
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(Workspace.radius),
                             child: Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: tokens.bgCard.withAlpha(153),
-                                borderRadius: BorderRadius.circular(8),
+                                color: tokens.bgCard,
+                                borderRadius: BorderRadius.circular(Workspace.radius),
                                 border: Border.all(
-                                  color: Colors.white.withAlpha(26),
+                                  color: tokens.roles.line,
                                 ),
                               ),
                               child: Row(
@@ -463,7 +433,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
                                   Icon(
                                     tmpl.iconData,
                                     size: 20,
-                                    color: const Color(0xFF818CF8),
+                                    color: tokens.roles.link,
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(
@@ -550,7 +520,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
                             number(t.goalsFlow.from, _fromController),
                             number(t.goalsFlow.to, _toController),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: Workspace.tight),
                           Text(
                             _mode == GoalCountMode.current
                                 ? t.goalsFlow.conditions
@@ -579,7 +549,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
                         ],
                         if (_conditions.hasOtherConditions ||
                             !_conditions.editable) ...[
-                          const SizedBox(height: 6),
+                          const SizedBox(height: Workspace.tight),
                           Text(t.goalsFlow.extra, style: labelStyle),
                         ],
                       ],
@@ -588,7 +558,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
 
             // Error display
             AnimatedSwitcher(
-              duration: const Duration(milliseconds: 180),
+              duration: tokens.motion(Workspace.settle),
               switchInCurve: Curves.easeOutCubic,
               switchOutCurve: Curves.easeInCubic,
               child: _error.isNotEmpty
@@ -598,29 +568,29 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
                       child: Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFB7185)
-                              .withAlpha(26), // rose-400/10
-                          borderRadius: BorderRadius.circular(8),
+                          color: tokens.roles.error
+                              .withAlpha(26),
+                          borderRadius: BorderRadius.circular(Workspace.radius),
                           border: Border.all(
-                            color: const Color(0xFFFB7185).withAlpha(64),
+                            color: tokens.roles.error.withAlpha(64),
                           ),
                         ),
                         child: Row(
                           children: [
-                            const Text(
+                            Text(
                               '!',
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFFFECDD3),
+                                color: tokens.roles.error,
                               ),
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 _error,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
-                                  color: Color(0xFFFECDD3),
+                                  color: tokens.roles.error,
                                 ),
                               ),
                             ),
@@ -633,7 +603,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
 
             // Submit button for custom tab
             AnimatedSwitcher(
-              duration: const Duration(milliseconds: 160),
+              duration: tokens.motion(Workspace.settle),
               switchInCurve: Curves.easeOutCubic,
               switchOutCurve: Curves.easeInCubic,
               child: _tab == 'custom'
@@ -647,27 +617,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
                               _busy || _titleController.text.trim().isEmpty
                               ? null
                               : _submitCustom,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF5446CF),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 10,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              side: BorderSide(
-                                color: const Color(0xFF818CF8).withAlpha(102),
-                              ),
-                            ),
-                          ),
-                          child: Text(
-                            editing ? t.common.save : t.goals.modal.create,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+                          child: Text(editing ? t.common.save : t.goals.modal.create),
                         ),
                       ),
                     )

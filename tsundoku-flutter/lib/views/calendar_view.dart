@@ -19,6 +19,7 @@ import '../shared/platform/platform.dart';
 import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/types/dtos.dart';
 import '../shared/ui/media_cover_placeholder.dart';
+import '../shared/ui/segmented_control.dart';
 import '../shared/ui/tsundoku_image.dart';
 import '../shared/ui/popover_menu.dart';
 import '../shared/ui/toast.dart';
@@ -579,13 +580,13 @@ class _CalendarViewState extends ConsumerState<CalendarView>
           spans.add(
             TextSpan(
               text: ' • ',
-              style: TextStyle(color: tokens.textMuted.withAlpha(128)),
+              style: TextStyle(color: tokens.textMuted),
             ),
           );
           spans.add(
             TextSpan(
               text: pace,
-              style: const TextStyle(color: Color(0xFF6EE7B7)),
+              style: TextStyle(color: tokens.roles.success),
             ),
           );
         }
@@ -595,7 +596,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
           TextSpan(
             text:
                 ' · ${t.mediaDetailUi.seasonEpisodeNumber(season: item.seasonNumber!, episode: item.episodeNumber!)}',
-            style: TextStyle(color: tokens.textMuted.withAlpha(153)),
+            style: TextStyle(color: tokens.textMuted),
           ),
         );
       }
@@ -619,7 +620,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
               if (progress != null)
                 TextSpan(
                   text: ' · $progress',
-                  style: TextStyle(color: tokens.textMuted.withAlpha(153)),
+                  style: TextStyle(color: tokens.textMuted),
                 ),
             ],
           ),
@@ -737,7 +738,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final locale = ref.watch(i18nProvider);
-    final tokens = Theme.of(context).extension<TsundokuTheme>()!;
+    final tokens = TsundokuTheme.of(context);
     final controls = _buildControlPanel(t, locale, tokens);
     final Widget content;
     if (_isLoading) {
@@ -755,14 +756,24 @@ class _CalendarViewState extends ConsumerState<CalendarView>
     if (_mode == 'grid') {
       return Padding(
         padding: widget.padding,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 16,
-          children: [
-            controls,
-            Expanded(child: content),
-          ],
-        ),
+        child:LayoutBuilder(builder:(context, constraints){
+          // Keep the grid and event pane reachable when filters wrap vertically.
+          final narrow = constraints.maxWidth < MediaQuery.textScalerOf(context).scale(14) * 40;
+          return Column(
+            crossAxisAlignment:CrossAxisAlignment.stretch,
+            spacing:Workspace.inset,
+            children:[
+              if(narrow)
+                ConstrainedBox(
+                  constraints:BoxConstraints(maxHeight:constraints.maxHeight*.4),
+                  child:SingleChildScrollView(primary:false,child:controls),
+                )
+              else
+                controls,
+              Expanded(child:content),
+            ],
+          );
+        }),
       );
     }
 
@@ -811,7 +822,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: tokens.bgSurface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(Workspace.panelRadius),
         border: Border.all(color: tokens.borderSubtle),
       ),
       child: Column(
@@ -839,7 +850,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
                   color: tokens.bgCard,
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: BorderRadius.circular(Workspace.radius),
                   border: Border.all(color: tokens.borderSubtle),
                 ),
                 child: Text(
@@ -888,18 +899,18 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                   final item = backlogItems[index];
                   return InkWell(
                     onTap: () => widget.onOpenMedia?.call(item.mediaId),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(Workspace.panelRadius),
                     child: Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
                         color: tokens.bgCard,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.white.withAlpha(15)),
+                        borderRadius: BorderRadius.circular(Workspace.panelRadius),
+                        border: Border.all(color: tokens.roles.line),
                       ),
                       child: Row(
                         children: [
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(Workspace.radius),
                             child: SizedBox(
                               width: 40,
                               height: 60,
@@ -940,29 +951,29 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                                         ),
                                       ),
                                     ),
-                                    const SizedBox(width: 6),
+                                    const SizedBox(width: Workspace.tight),
                                     Container(
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 8,
                                         vertical: 2,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFFBBF24)
+                                        color: tokens.roles.warning
                                             .withAlpha(38),
                                         borderRadius: BorderRadius.circular(
                                           999,
                                         ),
                                         border: Border.all(
-                                          color: const Color(0xFFFBBF24)
+                                          color: tokens.roles.warning
                                               .withAlpha(76),
                                         ),
                                       ),
                                       child: Text(
                                         _formatDaysLeft(item.daysLeft, t),
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 10,
                                           fontWeight: FontWeight.bold,
-                                          color: Color(0xFFFCD34D),
+                                          color: tokens.roles.warning,
                                         ),
                                       ),
                                     ),
@@ -1030,68 +1041,17 @@ class _CalendarViewState extends ConsumerState<CalendarView>
           // Left: Month Navigation + Category + Event Filter + Reset
           Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 10,
-            runSpacing: 10,
+            spacing: Workspace.related,
+            runSpacing: Workspace.related,
             children: [
-              // Month navigation
               Row(
                 mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: tokens.bgCard,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.white.withAlpha(20)),
-                    ),
-                    child: IconButton(
-                      onPressed: () => _shiftMonth(-1),
-                      icon: const Icon(LucideIcons.chevronLeft, size: 17),
-                      tooltip: t.views.calendarPrevMonth,
-                      padding: EdgeInsets.zero,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  SizedBox(
-                    height: 36,
-                    child: TextButton(
-                      onPressed: _goToday,
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: Text(
-                        _monthLabel(locale),
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: tokens.bgCard,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.white.withAlpha(20)),
-                    ),
-                    child: IconButton(
-                      onPressed: () => _shiftMonth(1),
-                      icon: const Icon(LucideIcons.chevronRight, size: 17),
-                      tooltip: t.views.calendarNextMonth,
-                      padding: EdgeInsets.zero,
-                    ),
-                  ),
+                children:[
+                  IconButton(onPressed:()=>_shiftMonth(-1),icon:const Icon(LucideIcons.chevronLeft,size:Workspace.icon),tooltip:t.views.calendarPrevMonth),
+                  Flexible(child:TextButton(onPressed:_goToday,child:Text(_monthLabel(locale),textAlign:TextAlign.center))),
+                  IconButton(onPressed:()=>_shiftMonth(1),icon:const Icon(LucideIcons.chevronRight,size:Workspace.icon),tooltip:t.views.calendarNextMonth),
                 ],
               ),
-
               // Category select
               TsundokuSelect<String>(
                 id: 'calendar-category',
@@ -1099,7 +1059,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                 value: _typeFilter,
                 onChange: (v) => setState(() => _typeFilter = v),
                 width: 160,
-                height: 36,
+                height: tokens.target(context),
               ),
 
               // Event kind select
@@ -1109,37 +1069,14 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                 value: _kindFilter,
                 onChange: (v) => setState(() => _kindFilter = v),
                 width: 175,
-                height: 36,
+                height: tokens.target(context),
               ),
 
-              // Reset filters
               if (_hasActiveFilters)
-                InkWell(
-                  onTap: _resetFilters,
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    height: 36,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: tokens.bgSurface,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.white.withAlpha(26)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(LucideIcons.rotateCcw, size: 13),
-                        const SizedBox(width: 6),
-                        Text(
-                          t.views.calendarReset,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: tokens.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                TextButton.icon(
+                  onPressed:_resetFilters,
+                  icon:const Icon(LucideIcons.rotateCcw,size:Workspace.iconSmall),
+                  label:Text(t.views.calendarReset),
                 ),
             ],
           ),
@@ -1153,80 +1090,27 @@ class _CalendarViewState extends ConsumerState<CalendarView>
               // Export ICS
               ElevatedButton.icon(
                 onPressed: _isExportingIcs ? null : _handleExportIcs,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: tokens.bgCard,
-                  foregroundColor: tokens.textPrimary,
-                  minimumSize: const Size(0, 36),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    side: BorderSide(color: Colors.white.withAlpha(20)),
-                  ),
-                ),
-                icon: const Icon(LucideIcons.download, size: 15),
-                label: Text(
-                  t.views.calendarExportIcs,
-                  style: const TextStyle(fontSize: 12),
-                ),
+                icon: const Icon(LucideIcons.download,size: Workspace.iconSmall),
+                label: Text(t.views.calendarExportIcs),
               ),
-
-              // Cell Mode toggle (Posters / Icons)
-              if (_mode == 'grid')
-                Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: tokens.bgCard,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.white.withAlpha(20)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _IconToggleOption(
-                        active: _cellMode == 'posters',
-                        icon: LucideIcons.image,
-                        label: t.views.calendarCellModePosters,
-                        onTap: () => _setCellMode('posters'),
-                        tokens: tokens,
-                      ),
-                      _IconToggleOption(
-                        active: _cellMode == 'icons',
-                        icon: LucideIcons.layers,
-                        label: t.views.calendarCellModeIcons,
-                        onTap: () => _setCellMode('icons'),
-                        tokens: tokens,
-                      ),
-                    ],
-                  ),
-                ),
-
-              // View Mode toggle (Grid / Feed)
-              Container(
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  color: tokens.bgCard,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.white.withAlpha(20)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _IconToggleOption(
-                      active: _mode == 'grid',
-                      icon: LucideIcons.layoutGrid,
-                      label: t.views.calendarViewMonth,
-                      onTap: () => _setMode('grid'),
-                      tokens: tokens,
-                    ),
-                    _IconToggleOption(
-                      active: _mode == 'feed',
-                      icon: LucideIcons.list,
-                      label: t.views.calendarViewFeed,
-                      onTap: () => _setMode('feed'),
-                      tokens: tokens,
-                    ),
+              if (_mode=='grid')
+                TsundokuSegmentedControl<String>(
+                  adaptive:true,
+                  value:_cellMode,
+                  onChanged:_setCellMode,
+                  options:[
+                    SegmentedOption(value:'posters',icon:LucideIcons.image,label:t.views.calendarCellModePosters),
+                    SegmentedOption(value:'icons',icon:LucideIcons.layers,label:t.views.calendarCellModeIcons),
                   ],
                 ),
+              TsundokuSegmentedControl<String>(
+                adaptive:true,
+                value:_mode,
+                onChanged:_setMode,
+                options:[
+                  SegmentedOption(value:'grid',icon:LucideIcons.layoutGrid,label:t.views.calendarViewMonth),
+                  SegmentedOption(value:'feed',icon:LucideIcons.list,label:t.views.calendarViewFeed),
+                ],
               ),
             ],
           ),
@@ -1268,14 +1152,14 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                       ),
                       decoration: BoxDecoration(
                         color: tokens.accent,
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: BorderRadius.circular(Workspace.radius),
                       ),
                       child: Text(
                         t.views.calendarToday,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                          color:tokens.roles.onAccent,
                         ),
                       ),
                     )
@@ -1286,9 +1170,9 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: tokens.accent.withAlpha(26),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: tokens.accent.withAlpha(76)),
+                        color: tokens.roles.selected,
+                        borderRadius: BorderRadius.circular(Workspace.radius),
+                        border: Border.all(color: tokens.roles.line),
                       ),
                       child: Text(
                         t.views.calendarTomorrow,
@@ -1404,15 +1288,15 @@ class _CalendarViewState extends ConsumerState<CalendarView>
             return Container(
               padding: EdgeInsets.all(cellPadding),
               decoration: BoxDecoration(
-                color: const Color(0xFF12151C).withAlpha(51),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.white.withAlpha(8)),
+                color: tokens.roles.card,
+                borderRadius: BorderRadius.circular(Workspace.radius),
+                border: Border.all(color: tokens.roles.subdued),
               ),
               child: Text(
                 cell.dayOfMonth.toString(),
                 style: TextStyle(
                   fontSize: 11,
-                  color: tokens.textMuted.withAlpha(102),
+                  color: tokens.textMuted,
                 ),
               ),
             );
@@ -1426,7 +1310,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
               fontSize: 11,
               fontWeight: isToday ? FontWeight.bold : FontWeight.w600,
               color: isToday
-                  ? Colors.white
+                  ? tokens.roles.onAccent
                   : isSelected
                   ? tokens.accentSoft
                   : tokens.textPrimary,
@@ -1437,22 +1321,22 @@ class _CalendarViewState extends ConsumerState<CalendarView>
           return InkWell(
             key: ValueKey('calendar-day-${cell.date}'),
             onTap: () => setState(() => _selectedDay = cell.date),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(Workspace.radius),
             child: Container(
               padding: EdgeInsets.all(cellPadding),
               decoration: BoxDecoration(
                 color: isSelected
-                    ? tokens.accent.withAlpha(26)
+                    ? tokens.roles.selected
                     : cellItems.isNotEmpty
-                    ? Colors.white.withAlpha(8)
-                    : const Color(0xFF12151C).withAlpha(102),
-                borderRadius: BorderRadius.circular(10),
+                    ? tokens.roles.subdued
+                    : tokens.roles.card,
+                borderRadius: BorderRadius.circular(Workspace.radius),
                 border: Border.all(
                   color: isSelected
-                      ? tokens.accent.withAlpha(153)
+                      ? tokens.roles.ring
                       : cellItems.isNotEmpty
-                      ? Colors.white.withAlpha(26)
-                      : Colors.white.withAlpha(10),
+                      ? tokens.roles.line
+                      : tokens.roles.subdued,
                   width: isSelected ? 2 : 1,
                 ),
               ),
@@ -1494,8 +1378,8 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                                   vertical: 1,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: tokens.accent.withAlpha(38),
-                                  borderRadius: BorderRadius.circular(999),
+                                  color: tokens.roles.selected,
+                                  borderRadius: BorderRadius.circular(Workspace.radius),
                                 ),
                                 child: Text(
                                   '+$remaining',
@@ -1579,8 +1463,8 @@ class _CalendarViewState extends ConsumerState<CalendarView>
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: tokens.bgSurface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white.withAlpha(18)),
+            borderRadius: BorderRadius.circular(Workspace.panelRadius),
+            border: Border.all(color: tokens.roles.line),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1623,14 +1507,14 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                         ),
                         decoration: BoxDecoration(
                           color: tokens.accent,
-                          borderRadius: BorderRadius.circular(999),
+                          borderRadius: BorderRadius.circular(Workspace.radius),
                         ),
                         child: Text(
                           t.views.calendarToday,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
-                            color: Colors.white,
+                            color:tokens.roles.onAccent,
                           ),
                         ),
                       )
@@ -1641,10 +1525,10 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: tokens.accent.withAlpha(26),
-                          borderRadius: BorderRadius.circular(999),
+                          color: tokens.roles.selected,
+                          borderRadius: BorderRadius.circular(Workspace.radius),
                           border: Border.all(
-                            color: tokens.accent.withAlpha(76),
+                            color: tokens.roles.line,
                           ),
                         ),
                         child: Text(
@@ -1762,7 +1646,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
             LucideIcons.sparkles,
             t.views.calendarFilterOnlyRelease,
             releases.length,
-            const Color(0xFFFBBF24),
+            tokens.roles.warning,
           ),
           const SizedBox(height: 8),
           for (final item in releases) ...[
@@ -1776,7 +1660,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
             LucideIcons.play,
             t.views.calendarFilterOnlyAirDate,
             airDates.length,
-            const Color(0xFF34D399),
+            tokens.roles.success,
           ),
           const SizedBox(height: 8),
           for (final item in airDates) ...[
@@ -1790,7 +1674,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
             LucideIcons.refreshCw,
             '${t.views.calendarFilterOnlyAutoRefresh} · ${_formatEventShortLabel(autoRefresh[interval]!.first, t)}',
             autoRefresh[interval]!.length,
-            const Color(0xFF818CF8),
+            tokens.roles.link,
           ),
           const SizedBox(height: 8),
           for (final item in autoRefresh[interval]!) ...[
@@ -1810,24 +1694,16 @@ class _CalendarViewState extends ConsumerState<CalendarView>
   ) {
     return Row(
       children: [
-        Icon(icon, size: 13, color: color),
-        const SizedBox(width: 6),
-        Text(
-          title.toUpperCase(),
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
-            color: color,
-            letterSpacing: 0.5,
-          ),
-        ),
-        const Spacer(),
+        Icon(icon,size:Workspace.iconSmall,color:color),
+        const SizedBox(width:Workspace.related),
+        Expanded(child:Text(title,style:Theme.of(context).textTheme.labelLarge)),
+        const SizedBox(width:Workspace.related),
         Text(
           count.toString(),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w600,
-            color: Colors.white70,
+            color: TsundokuTheme.of(context).roles.muted,
           ),
         ),
       ],
@@ -1847,8 +1723,8 @@ class _CalendarViewState extends ConsumerState<CalendarView>
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: tokens.bgCard,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white.withAlpha(15)),
+        borderRadius: BorderRadius.circular(Workspace.radius),
+        border: Border.all(color: tokens.roles.line),
       ),
       child: Row(
         children: [
@@ -1905,7 +1781,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 11,
-                      color: tokens.textMuted.withAlpha(204),
+                      color: tokens.textMuted,
                     ),
                   ),
                 ],
@@ -1931,13 +1807,13 @@ class _CalendarViewState extends ConsumerState<CalendarView>
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
                 color: item.kind == CalendarEventKind.airDate
-                    ? const Color(0xFF34D399).withAlpha(26)
-                    : const Color(0xFFFBBF24).withAlpha(26),
-                borderRadius: BorderRadius.circular(999),
+                    ? tokens.roles.success.withAlpha(26)
+                    : tokens.roles.warning.withAlpha(26),
+                borderRadius: BorderRadius.circular(Workspace.radius),
                 border: Border.all(
                   color: item.kind == CalendarEventKind.airDate
-                      ? const Color(0xFF34D399).withAlpha(76)
-                      : const Color(0xFFFBBF24).withAlpha(76),
+                      ? tokens.roles.success.withAlpha(76)
+                      : tokens.roles.warning.withAlpha(76),
                 ),
               ),
               child: Text(
@@ -1946,8 +1822,8 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
                   color: item.kind == CalendarEventKind.airDate
-                      ? const Color(0xFF34D399)
-                      : const Color(0xFFFCD34D),
+                      ? tokens.roles.success
+                      : tokens.roles.warning,
                 ),
               ),
             ),
@@ -1962,32 +1838,32 @@ class _CalendarViewState extends ConsumerState<CalendarView>
 
     if (item.isAnime == true || item.type == 'anime') {
       icon = LucideIcons.clapperboard;
-      color = const Color(0xFFC084FC);
+      color = TsundokuTheme.of(context).roles.link;
     } else {
       switch (item.type) {
         case 'manga':
           icon = LucideIcons.library;
-          color = const Color(0xFF34D399);
+          color = TsundokuTheme.of(context).roles.success;
           break;
         case 'tvshow':
           icon = LucideIcons.tv;
-          color = const Color(0xFF38BDF8);
+          color = TsundokuTheme.of(context).roles.info;
           break;
         case 'movie':
           icon = LucideIcons.film;
-          color = const Color(0xFFFBBF24);
+          color = TsundokuTheme.of(context).roles.warning;
           break;
         case 'game':
           icon = LucideIcons.gamepad2;
-          color = const Color(0xFF818CF8);
+          color = TsundokuTheme.of(context).roles.link;
           break;
         case 'book':
           icon = LucideIcons.bookOpen;
-          color = const Color(0xFFFB7185);
+          color = TsundokuTheme.of(context).roles.error;
           break;
         default:
           icon = LucideIcons.sparkles;
-          color = const Color(0xFF94A3B8);
+          color = TsundokuTheme.of(context).roles.muted;
       }
     }
 
@@ -2005,12 +1881,12 @@ class _CalendarViewState extends ConsumerState<CalendarView>
 
   Color _eventAccentColor(CalendarItemDto item) {
     if (item.kind == CalendarEventKind.autoRefresh) {
-      return const Color(0xFFA5B4FC);
+      return TsundokuTheme.of(context).roles.link;
     }
     if (item.kind == CalendarEventKind.airDate) {
-      return const Color(0xFF34D399);
+      return TsundokuTheme.of(context).roles.success;
     }
-    return const Color(0xFFFCD34D);
+    return TsundokuTheme.of(context).roles.warning;
   }
 
   String _gridEventSubtitle(CalendarItemDto item, Translations t) {
@@ -2032,7 +1908,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
       decoration: BoxDecoration(
         color: tokens.bgCard,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: Colors.white.withAlpha(15)),
+        border: Border.all(color: tokens.roles.line),
       ),
       child: Row(
         children: [
@@ -2044,7 +1920,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
             )
           else
             _buildMiniPoster(item),
-          const SizedBox(width: 6),
+          const SizedBox(width: Workspace.tight),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2107,7 +1983,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
       height: 96,
       decoration: BoxDecoration(
         color: tokens.bgCard,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(Workspace.panelRadius),
       ),
     );
     return Column(
@@ -2122,23 +1998,19 @@ class _CalendarViewState extends ConsumerState<CalendarView>
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: const Color(0xFFFB7185).withAlpha(13),
-        borderRadius: BorderRadius.circular(12),
+        color: tokens.roles.error.withAlpha(13),
+        borderRadius: BorderRadius.circular(Workspace.panelRadius),
       ),
       child: Center(
         child: Column(
           children: [
             Text(
               errorMessage(_loadError!, locale),
-              style: const TextStyle(fontSize: 14, color: Color(0xFFFECDD3)),
+              style: TextStyle(fontSize: 14, color: tokens.roles.error),
             ),
             const SizedBox(height: 12),
             ElevatedButton.icon(
               onPressed: _loadSchedule,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: tokens.accent,
-                foregroundColor: Colors.white,
-              ),
               icon: const Icon(LucideIcons.refreshCw, size: 15),
               label: Text(t.common.retry),
             ),
@@ -2154,7 +2026,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: tokens.bgSurface,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(Workspace.radius),
       ),
       child: Center(
         child: Column(
@@ -2165,7 +2037,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
               height: 48,
               decoration: BoxDecoration(
                 color: tokens.bgCard,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(Workspace.radius),
               ),
               child: Icon(
                 LucideIcons.calendarDays,
@@ -2220,19 +2092,19 @@ class _FeedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final badgeColor = item.kind == CalendarEventKind.autoRefresh
-        ? const Color(0xFFA5B4FC)
+        ? TsundokuTheme.of(context).roles.link
         : item.kind == CalendarEventKind.airDate
-        ? const Color(0xFF34D399)
-        : const Color(0xFFFCD34D);
+        ? TsundokuTheme.of(context).roles.success
+        : TsundokuTheme.of(context).roles.warning;
 
     return InkWell(
       onTap: onOpenMedia,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(Workspace.radius),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: tokens.bgCard,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(Workspace.radius),
           border: Border.all(color: tokens.borderSubtle),
         ),
         child: Row(
@@ -2294,9 +2166,9 @@ class _FeedCard extends StatelessWidget {
                                       strokeWidth: 2,
                                     ),
                                   )
-                                : const Icon(
+                                : Icon(
                                     LucideIcons.refreshCw,
-                                    color: Color(0xFFA5B4FC),
+                                    color: TsundokuTheme.of(context).roles.link,
                                   ),
                           ),
                         ),
@@ -2310,7 +2182,7 @@ class _FeedCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 12, color: tokens.textMuted),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: Workspace.tight),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
@@ -2330,7 +2202,7 @@ class _FeedCard extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w500,
-                              color: badgeColor.withAlpha(217),
+                              color: badgeColor,
                             ),
                           ),
                           const SizedBox(width: 4),
@@ -2354,57 +2226,6 @@ class _FeedCard extends StatelessWidget {
                     ),
                   ),
                 ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Icon Toggle Option ───────────────────────────────────────────────────────
-class _IconToggleOption extends StatelessWidget {
-  final bool active;
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final TsundokuTheme tokens;
-
-  const _IconToggleOption({
-    required this.active,
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    required this.tokens,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: active ? tokens.accent.withAlpha(38) : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 15,
-              color: active ? tokens.accentSoft : tokens.textMuted,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: active ? tokens.accentSoft : tokens.textMuted,
               ),
             ),
           ],

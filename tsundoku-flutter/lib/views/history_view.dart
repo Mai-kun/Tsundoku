@@ -12,6 +12,7 @@ import '../shared/api/api.dart';
 import '../shared/api/server_session.dart';
 import '../shared/i18n/index.dart';
 import '../shared/theme/tsundoku_tokens.dart';
+import '../shared/ui/button.dart';
 import '../shared/types/enums.dart';
 import '../shared/types/models.dart';
 import '../shared/ui/confirm_dialog.dart';
@@ -362,11 +363,11 @@ class _HistoryViewState extends ConsumerState<HistoryView>
   void _scrollToYear(int year) {
     setState(() => _expandedYears.add(year));
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final key = _yearKeys[year];
-      if (key?.currentContext != null) {
+      final target = _yearKeys[year]?.currentContext;
+      if (target != null) {
         Scrollable.ensureVisible(
-          key!.currentContext!,
-          duration: const Duration(milliseconds: 300),
+          target,
+          duration:TsundokuTheme.of(target).motion(Workspace.settle),
           curve: Curves.easeInOut,
           alignment: 0.0,
         );
@@ -464,7 +465,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final locale = ref.watch(i18nProvider);
-    final tokens = Theme.of(context).extension<TsundokuTheme>()!;
+    final tokens = TsundokuTheme.of(context);
 
     final chronicle = _activeTab == 'chronicle' ? _chronicleForBuild() : null;
 
@@ -479,8 +480,8 @@ class _HistoryViewState extends ConsumerState<HistoryView>
               shrinkWrap: !bounded,
               physics: bounded ? null : const NeverScrollableScrollPhysics(),
               slivers: [
-                SliverToBoxAdapter(child: _buildTopBar(context, t, tokens)),
-                const SliverToBoxAdapter(child: SizedBox(height: 20)),
+                SliverToBoxAdapter(child: _buildTopBar(context, t)),
+                const SliverToBoxAdapter(child: SizedBox(height: Workspace.group)),
                 if (chronicle != null)
                   ..._buildChronicleSlivers(t, locale, tokens, chronicle)
                 else
@@ -499,7 +500,6 @@ class _HistoryViewState extends ConsumerState<HistoryView>
   Widget _buildTopBar(
     BuildContext context,
     Translations t,
-    TsundokuTheme tokens,
   ) {
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
@@ -508,7 +508,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
       runSpacing: 12,
       children: [
         TsundokuSegmentedControl<String>(
-          value: _activeTab,
+          value: _activeTab,adaptive:true,
           options: [
             SegmentedOption(
               value: 'chronicle',
@@ -524,7 +524,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
           onChanged: _switchTab,
         ),
         if (_activeTab == 'activity')
-          _buildActivityControls(context, t, tokens),
+          _buildActivityControls(context, t),
       ],
     );
   }
@@ -532,7 +532,6 @@ class _HistoryViewState extends ConsumerState<HistoryView>
   Widget _buildActivityControls(
     BuildContext context,
     Translations t,
-    TsundokuTheme tokens,
   ) {
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -540,8 +539,8 @@ class _HistoryViewState extends ConsumerState<HistoryView>
       runSpacing: 8,
       children: [
         // Date picker button
-        InkWell(
-          onTap: () async {
+        OutlinedButton.icon(
+          onPressed: () async {
             DateTime initial = DateTime.now();
             if (_selectedDate.isNotEmpty) {
               try {
@@ -554,99 +553,29 @@ class _HistoryViewState extends ConsumerState<HistoryView>
               firstDate: DateTime(2000),
               lastDate: DateTime(2100),
             );
-            if (picked != null) {
+            if (mounted && picked != null) {
               setState(() {
                 _selectedDate = DateFormat('yyyy-MM-dd').format(picked);
               });
               _loadEvents(++_eventsSequence, forceRefresh: true);
             }
           },
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            height: 32,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              color: tokens.bgSurface,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.white.withAlpha(26)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  LucideIcons.calendar,
-                  size: 14,
-                  color: Colors.white70,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  _selectedDate.isNotEmpty
-                      ? _selectedDate
-                      : t.views.filterByDate,
-                  style: const TextStyle(fontSize: 12, color: Colors.white),
-                ),
-              ],
-            ),
-          ),
+          icon:const Icon(LucideIcons.calendar,size:Workspace.iconSmall),
+          label:Text(_selectedDate.isNotEmpty ? _selectedDate : t.views.filterByDate),
         ),
-
-        // Reset date button
         if (_selectedDate.isNotEmpty)
-          InkWell(
-            onTap: () {
-              setState(() => _selectedDate = '');
-              _loadEvents(++_eventsSequence, forceRefresh: true);
+          TextButton(
+            onPressed:(){
+              setState(()=>_selectedDate='');
+              _loadEvents(++_eventsSequence,forceRefresh:true);
             },
-            borderRadius: BorderRadius.circular(8),
-            child: Container(
-              height: 32,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              decoration: BoxDecoration(
-                color: tokens.bgSurface,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.white.withAlpha(26)),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                t.views.resetDate,
-                style: TextStyle(fontSize: 12, color: tokens.textMuted),
-              ),
-            ),
+            child:Text(t.views.resetDate),
           ),
-
-        // Clear all button
         if (_events.isNotEmpty)
-          InkWell(
-            onTap: _clearing ? null : _handleClearAll,
-            borderRadius: BorderRadius.circular(6),
-            child: Container(
-              height: 32,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: tokens.bgSurface,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: Colors.white.withAlpha(26)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    LucideIcons.trash2,
-                    size: 13,
-                    color: Color(0xFFFB7185), // rose-400
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    t.views.clearHistory,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFFFB7185), // rose-400
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          TsundokuButton(
+            variant:ButtonVariant.danger,
+            onPressed:_clearing ? null : _handleClearAll,
+            child:Text(t.views.clearHistory),
           ),
       ],
     );
@@ -672,7 +601,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                 height: 160,
                 decoration: BoxDecoration(
                   color: tokens.bgCard,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(Workspace.panelRadius),
                 ),
               ),
             ),
@@ -688,8 +617,8 @@ class _HistoryViewState extends ConsumerState<HistoryView>
             constraints: const BoxConstraints(minHeight: 288),
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: const Color(0xFFFB7185).withAlpha(13), // rose-400/5
-              borderRadius: BorderRadius.circular(8),
+              color: tokens.roles.error.withAlpha(13),
+              borderRadius: BorderRadius.circular(Workspace.radius),
             ),
             child: Center(
               child: Column(
@@ -698,25 +627,14 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                   Text(
                     errorMessage(_loadItemsError!, locale),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
-                      color: Color(0xFFFECDD3), // rose-200
+                      color: tokens.roles.error,
                     ),
                   ),
                   const SizedBox(height: 12),
                   ElevatedButton.icon(
                     onPressed: _retryItems,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: tokens.accent,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                    ),
                     icon: const Icon(LucideIcons.refreshCw, size: 15),
                     label: Text(t.common.retry),
                   ),
@@ -752,10 +670,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                 // Scale toggle
                 TsundokuSegmentedControl<TimelineScale>(
                   value: _scale,
-                  padding: const EdgeInsets.all(2),
-                  fontSize: 12,
-                  activeColor: tokens.accent.withAlpha(51), // accent/20
-                  activeTextColor: tokens.accentSoft,
+                  adaptive:true,
                   options: [
                     SegmentedOption(
                       value: 'months',
@@ -766,82 +681,22 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                   onChanged: (val) => setState(() => _scale = val),
                 ),
 
-                // Category chips
                 Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: categoryChips.map((chip) {
-                    final isSelected = _categoryFilter == chip.key;
-                    return InkWell(
-                      onTap: () => setState(() => _categoryFilter = chip.key),
-                      borderRadius: BorderRadius.circular(999),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? tokens.accent.withAlpha(38)
-                              : tokens.bgSurface,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: isSelected
-                                ? tokens.accent.withAlpha(128)
-                                : Colors.white.withAlpha(26),
-                          ),
-                        ),
-                        child: Text(
-                          chip.label,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: isSelected
-                                ? tokens.accentSoft
-                                : tokens.textMuted,
-                          ),
-                        ),
+                  spacing: Workspace.related,
+                  runSpacing: Workspace.related,
+                  children:[
+                    for(final chip in categoryChips)
+                      ChoiceChip(
+                        label:Text(chip.label),
+                        selected:_categoryFilter==chip.key,
+                        onSelected:(_)=>setState(()=>_categoryFilter=chip.key),
                       ),
-                    );
-                  }).toList(),
+                  ],
                 ),
-
-                // In-progress toggle
-                InkWell(
-                  onTap: () =>
-                      setState(() => _includeInProgress = !_includeInProgress),
-                  borderRadius: BorderRadius.circular(4),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 4,
-                      horizontal: 4,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: Checkbox(
-                            value: _includeInProgress,
-                            onChanged: (v) =>
-                                setState(() => _includeInProgress = v ?? false),
-                            activeColor: tokens.accent,
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          t.views.includeInProgress,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: tokens.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                FilterChip(
+                  label:Text(t.views.includeInProgress),
+                  selected:_includeInProgress,
+                  onSelected:(include)=>setState(()=>_includeInProgress=include),
                 ),
               ],
             ),
@@ -876,32 +731,13 @@ class _HistoryViewState extends ConsumerState<HistoryView>
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: chronicle.years.map((yg) {
-                  return InkWell(
-                    onTap: () => _scrollToYear(yg.year),
-                    borderRadius: BorderRadius.circular(999),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: tokens.bgSurface,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: Colors.white.withAlpha(26)),
-                      ),
-                      child: Text(
-                        yg.year.toString(),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: tokens.textMuted,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
+                children:[
+                  for (final section in chronicle.years)
+                    OutlinedButton(
+                      onPressed:()=>_scrollToYear(section.year),
+                      child:Text(section.year.toString()),
                     ),
-                  );
-                }).toList(),
+                ],
               ),
               const SizedBox(height: 24),
             ],
@@ -915,7 +751,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
                   color: tokens.bgSurface,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(Workspace.radius),
                 ),
                 child: Center(
                   child: Column(
@@ -926,7 +762,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                         height: 48,
                         decoration: BoxDecoration(
                           color: tokens.bgCard,
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(Workspace.radius),
                         ),
                         child: Icon(
                           LucideIcons.calendarDays,
@@ -1036,11 +872,11 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                 children: [
                   Text(
                     yg.year.toString(),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 28,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                       letterSpacing: -0.5,
-                      color: Colors.white,
+                      color: tokens.roles.text,
                       fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -1051,8 +887,8 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                     ),
                     decoration: BoxDecoration(
                       color: tokens.bgSurface,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: Colors.white.withAlpha(26)),
+                      borderRadius: BorderRadius.circular(Workspace.radius),
+                      border: Border.all(color: tokens.roles.line),
                     ),
                     child: Text(
                       t.views.yearSummaryCount(count: yg.totalCount),
@@ -1070,19 +906,19 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFBBF24)
-                            .withAlpha(26), // amber-400/10
-                        borderRadius: BorderRadius.circular(999),
+                        color: tokens.roles.warning
+                            .withAlpha(26),
+                        borderRadius: BorderRadius.circular(Workspace.radius),
                         border: Border.all(
-                          color: const Color(0xFFFBBF24).withAlpha(51),
+                          color: tokens.roles.warning.withAlpha(51),
                         ),
                       ),
                       child: Text(
                         t.views.yearAvgScore(score: yg.averageScore.toString()),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFFFCD34D), // amber-300
+                          color: tokens.roles.warning,
                         ),
                       ),
                     ),
@@ -1090,7 +926,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                     InkWell(
                       onTap: () =>
                           widget.onOpenMedia?.call(yg.topRatedItem!.id),
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: BorderRadius.circular(Workspace.radius),
                       child: Container(
                         constraints: const BoxConstraints(maxWidth: 320),
                         padding: const EdgeInsets.symmetric(
@@ -1099,18 +935,18 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                         ),
                         decoration: BoxDecoration(
                           color: tokens.bgSurface,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: Colors.white.withAlpha(26)),
+                          borderRadius: BorderRadius.circular(Workspace.radius),
+                          border: Border.all(color: tokens.roles.line),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(
+                            Icon(
                               LucideIcons.trophy,
                               size: 11,
-                              color: Color(0xFFFBBF24),
+                              color: tokens.roles.warning,
                             ),
-                            const SizedBox(width: 6),
+                            const SizedBox(width: Workspace.tight),
                             Flexible(
                               child: Text(
                                 t.views.yearFavorite(
@@ -1139,11 +975,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
           SliverToBoxAdapter(
             child: Align(
               alignment: Alignment.centerLeft,
-              child: _HistoryExpandChip(
-                label: t.views.yearSummaryCount(count: yg.totalCount),
-                icon: LucideIcons.chevronDown,
-                tokens: tokens,
-                onTap: () => setState(() => _expandedYears.add(yg.year)),
+              child: TextButton.icon(icon: const Icon(LucideIcons.chevronDown,size:Workspace.iconSmall),label: Text(t.views.yearSummaryCount(count: yg.totalCount)),onPressed: () => setState(() => _expandedYears.add(yg.year)),
               ),
             ),
           )
@@ -1187,7 +1019,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.bold,
-                                  color: tokens.textPrimary.withAlpha(204),
+                                  color: tokens.textPrimary,
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -1198,9 +1030,9 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                                 ),
                                 decoration: BoxDecoration(
                                   color: tokens.bgSurface,
-                                  borderRadius: BorderRadius.circular(999),
+                                  borderRadius: BorderRadius.circular(Workspace.radius),
                                   border: Border.all(
-                                    color: Colors.white.withAlpha(26),
+                                    color: tokens.roles.line,
                                   ),
                                 ),
                                 child: Text(
@@ -1262,11 +1094,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                     SliverToBoxAdapter(
                       child: Align(
                         alignment: Alignment.centerLeft,
-                        child: _HistoryExpandChip(
-                          label: '+${yg.months.length - showMonthLimit}',
-                          tokens: tokens,
-                          onTap: () =>
-                              setState(() => _expandedMonthYears.add(yg.year)),
+                        child: TextButton(onPressed: () =>setState(() => _expandedMonthYears.add(yg.year)),child:Text('+${yg.months.length - showMonthLimit}'),
                         ),
                       ),
                     ),
@@ -1327,18 +1155,11 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                 children: [
                   AnimatedRotation(
                     turns: _undatedExpanded ? 0.25 : 0.0,
-                    duration: const Duration(milliseconds: 200),
+                    duration:tokens.motion(Workspace.settle),
                     child: const Text('▶', style: TextStyle(fontSize: 12)),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    t.views.undatedCompletedTitle(count: undated.length),
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: tokens.textMuted,
-                    ),
-                  ),
+                  Expanded(child:Text(t.views.undatedCompletedTitle(count:undated.length),style:Theme.of(context).textTheme.titleSmall)),
                 ],
               ),
             ),
@@ -1393,7 +1214,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
       return Container(
         decoration: BoxDecoration(
           color: tokens.bgSurface,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(Workspace.radius),
           border: Border.all(color: tokens.borderSubtle),
         ),
         child: Column(
@@ -1403,7 +1224,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
               height: 44,
               decoration: BoxDecoration(
                 border: index > 0
-                    ? Border(top: BorderSide(color: Colors.white.withAlpha(13)))
+                    ? Border(top: BorderSide(color: tokens.roles.line))
                     : null,
               ),
             ),
@@ -1417,8 +1238,8 @@ class _HistoryViewState extends ConsumerState<HistoryView>
         constraints: const BoxConstraints(minHeight: 288),
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: const Color(0xFFFB7185).withAlpha(13),
-          borderRadius: BorderRadius.circular(8),
+          color: tokens.roles.error.withAlpha(13),
+          borderRadius: BorderRadius.circular(Workspace.radius),
         ),
         child: Center(
           child: Column(
@@ -1427,22 +1248,11 @@ class _HistoryViewState extends ConsumerState<HistoryView>
               Text(
                 errorMessage(_loadEventsError!, locale),
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 14, color: Color(0xFFFECDD3)),
+                style: TextStyle(fontSize: 14, color: tokens.roles.error),
               ),
               const SizedBox(height: 12),
               ElevatedButton.icon(
                 onPressed: _retryEvents,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: tokens.accent,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                ),
                 icon: const Icon(LucideIcons.refreshCw, size: 15),
                 label: Text(t.common.retry),
               ),
@@ -1458,7 +1268,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
           color: tokens.bgSurface,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(Workspace.radius),
         ),
         child: Center(
           child: Column(
@@ -1469,7 +1279,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                 height: 48,
                 decoration: BoxDecoration(
                   color: tokens.bgCard,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(Workspace.radius),
                 ),
                 child: Icon(
                   LucideIcons.history,
@@ -1500,7 +1310,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
         Container(
           decoration: BoxDecoration(
             color: tokens.bgSurface,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(Workspace.radius),
             border: Border.all(color: tokens.borderSubtle),
           ),
           clipBehavior: Clip.antiAlias,
@@ -1511,11 +1321,12 @@ class _HistoryViewState extends ConsumerState<HistoryView>
             separatorBuilder: (context, index) => Divider(
               height: 1,
               thickness: 1,
-              color: Colors.white.withAlpha(13), // white/5
+              color: tokens.roles.line,
             ),
             itemBuilder: (context, index) {
               final event = _events[index];
               return _ActivityLogRow(
+                deleteLabel:t.common.delete,
                 event: event,
                 eventLabel: formatHistoryEventLabel(event, t),
                 dateLabel: _formatDate(event.createdAt, locale),
@@ -1533,10 +1344,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
             padding: const EdgeInsets.only(top: 12),
             child: Align(
               alignment: Alignment.center,
-              child: _HistoryExpandChip(
-                label: '+${_events.length - 50}',
-                tokens: tokens,
-                onTap: () => setState(() => _showAllEvents = true),
+              child: TextButton(onPressed: () => setState(() => _showAllEvents = true),child:Text('+${_events.length - 50}'),
               ),
             ),
           ),
@@ -1545,7 +1353,8 @@ class _HistoryViewState extends ConsumerState<HistoryView>
   }
 }
 
-class _ActivityLogRow extends StatefulWidget {
+class _ActivityLogRow extends StatelessWidget {
+  final String deleteLabel;
   final HistoryEvent event;
   final String eventLabel;
   final String dateLabel;
@@ -1556,6 +1365,7 @@ class _ActivityLogRow extends StatefulWidget {
   final TsundokuTheme tokens;
 
   const _ActivityLogRow({
+    required this.deleteLabel,
     required this.event,
     required this.eventLabel,
     required this.dateLabel,
@@ -1567,23 +1377,14 @@ class _ActivityLogRow extends StatefulWidget {
   });
 
   @override
-  State<_ActivityLogRow> createState() => _ActivityLogRowState();
-}
-
-class _ActivityLogRowState extends State<_ActivityLogRow> {
-  bool _trashHovered = false;
-
-  @override
   Widget build(BuildContext context) {
-    final event = widget.event;
-    final tokens = widget.tokens;
     final icon = historyEventIcons[event.type] ?? LucideIcons.flag;
     final isDeleted = event.type == HistoryEventType.deleted;
     final hasMedia = event.title != null && !isDeleted;
 
     final titleWidget = hasMedia
         ? InkWell(
-            onTap: () => widget.onOpenMedia?.call(event.mediaId),
+            onTap: () => onOpenMedia?.call(event.mediaId),
             borderRadius: BorderRadius.circular(4),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -1600,7 +1401,7 @@ class _ActivityLogRowState extends State<_ActivityLogRow> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 3),
+                const SizedBox(width: Workspace.tight),
                 Icon(
                   LucideIcons.arrowUpRight,
                   size: 12,
@@ -1633,50 +1434,24 @@ class _ActivityLogRowState extends State<_ActivityLogRow> {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 2,
-                children: [
+              child:Wrap(
+                crossAxisAlignment:WrapCrossAlignment.center,
+                spacing:Workspace.related,
+                runSpacing:Workspace.tight,
+                children:[
                   titleWidget,
-                  Text(
-                    widget.eventLabel,
-                    style: TextStyle(fontSize: 12.5, color: tokens.textMuted),
-                  ),
+                  Text(eventLabel,style:Theme.of(context).textTheme.bodySmall?.copyWith(color:tokens.textMuted)),
+                  Text(dateLabel,style:Theme.of(context).textTheme.labelSmall?.copyWith(color:tokens.textMuted)),
                 ],
               ),
             ),
-            const SizedBox(width: 12),
-            Text(
-              widget.dateLabel,
-              style: TextStyle(
-                fontSize: 12,
-                color: tokens.textMuted,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-            const SizedBox(width: 6),
-            MouseRegion(
-              onEnter: (_) => setState(() => _trashHovered = true),
-              onExit: (_) => setState(() => _trashHovered = false),
-              child: IconButton(
-                onPressed: widget.disableDelete ? null : widget.onDelete,
-                iconSize: 14,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                icon: widget.isDeleting
-                    ? const SizedBox(
-                        width: 13,
-                        height: 13,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Icon(
-                        LucideIcons.trash2,
-                        color: _trashHovered
-                            ? const Color(0xFFFB7185)
-                            : tokens.textMuted.withAlpha(140),
-                      ),
-              ),
+            const SizedBox(width:Workspace.related),
+            IconButton(
+              tooltip:deleteLabel,
+              onPressed:disableDelete?null:onDelete,
+              icon:isDeleting
+                ? const SizedBox.square(dimension: Workspace.iconSmall,child:CircularProgressIndicator(strokeWidth:2))
+                :const Icon(LucideIcons.trash2,size:Workspace.iconSmall),
             ),
           ],
         ),
@@ -1709,7 +1484,7 @@ class _ChronicleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(Workspace.radius),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1717,7 +1492,7 @@ class _ChronicleCard extends StatelessWidget {
           AspectRatio(
             aspectRatio: 2 / 3,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(Workspace.radius),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -1744,16 +1519,15 @@ class _ChronicleCard extends StatelessWidget {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF3B82F6)
-                                  .withAlpha(204), // blue-500/80
+                              color: tokens.roles.selected,
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
                               inProgressText,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.white,
+                                color: tokens.roles.text,
                               ),
                             ),
                           )
@@ -1764,15 +1538,15 @@ class _ChronicleCard extends StatelessWidget {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.black.withAlpha(178),
+                              color: tokens.roles.card,
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
                               '★ ${entry.item.score}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFFFCD34D), // amber-300
+                                color: tokens.roles.warning,
                               ),
                             ),
                           )
@@ -1782,7 +1556,7 @@ class _ChronicleCard extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: Workspace.tight),
 
           // Title
           Text(
@@ -1792,7 +1566,7 @@ class _ChronicleCard extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: tokens.textPrimary.withAlpha(230),
+              color: tokens.textPrimary,
               height: 1.2,
             ),
           ),
@@ -1875,15 +1649,15 @@ class _MiniCard extends StatelessWidget {
                     vertical: 1,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.black.withAlpha(178),
+                    color: tokens.roles.card,
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
                     '★${item.score}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 9,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFFFCD34D), // amber-300
+                      color: tokens.roles.warning,
                     ),
                   ),
                 ),
@@ -1921,7 +1695,7 @@ class _CycleLabel extends StatelessWidget {
     left: 0,
     right: 0,
     child: ColoredBox(
-      color: tokens.bgCard.withAlpha(235),
+      color: tokens.roles.card,
       child: Padding(
         padding: const EdgeInsets.all(4),
         child: Text(
@@ -1932,70 +1706,4 @@ class _CycleLabel extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _HistoryExpandChip extends StatefulWidget {
-  final String label;
-  final IconData? icon;
-  final TsundokuTheme tokens;
-  final VoidCallback onTap;
-
-  const _HistoryExpandChip({
-    required this.label,
-    required this.tokens,
-    required this.onTap,
-    this.icon,
-  });
-
-  @override
-  State<_HistoryExpandChip> createState() => _HistoryExpandChipState();
-}
-
-class _HistoryExpandChipState extends State<_HistoryExpandChip> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = widget.tokens;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(
-            color: _hovered ? t.bgHover : t.bgSurface,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: _hovered
-                  ? t.accent.withAlpha(102)
-                  : Colors.white.withAlpha(26),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (widget.icon != null) ...[
-                Icon(widget.icon, size: 14, color: t.accentSoft),
-                const SizedBox(width: 8),
-              ],
-              Text(
-                widget.label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: widget.icon != null ? t.textPrimary : t.accentSoft,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }

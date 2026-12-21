@@ -210,7 +210,7 @@ class _GoalsViewState extends ConsumerState<GoalsView>
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
-    final tokens = Theme.of(context).extension<TsundokuTheme>()!;
+    final tokens = TsundokuTheme.of(context);
 
     return Stack(
       children: [
@@ -303,82 +303,27 @@ class _GoalsViewState extends ConsumerState<GoalsView>
         // Right: Year buttons + Create button
         Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 10,
-          runSpacing: 10,
+          spacing: Workspace.related,
+          runSpacing: Workspace.related,
           children: [
-            // Year switcher
-            Container(
-              decoration: BoxDecoration(
-                color: tokens.bgElevated,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.white.withAlpha(20)),
+            for (final year in _years)
+              ChoiceChip(
+                label:Text(year.toString()),
+                selected:_year==year,
+                tooltip:_year==year ? t.goalsFlow.chooseYear : null,
+                onSelected:(_){
+                  if(_year==year){
+                    _pickYear();
+                  } else {
+                    _selectYear(year);
+                  }
+                },
               ),
-              child: Wrap(
-                children: _years.map((y) {
-                  final isSelected = _year == y;
-                  final button = InkWell(
-                    onTap: isSelected ? _pickYear : () => _selectYear(y),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? tokens.accentBright.withAlpha(
-                                51,
-                              ) // bg-accent-bright/20
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        y.toString(),
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: isSelected
-                              ? FontWeight.w600
-                              : FontWeight.w500,
-                          color: isSelected
-                              ? const Color(0xFFA5B4FC)
-                              : tokens.textMuted,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ),
-                  );
-                  return isSelected
-                      ? Tooltip(message: t.goalsFlow.chooseYear, child: button)
-                      : button;
-                }).toList(),
-              ),
-            ),
-
             // Create button
             ElevatedButton.icon(
               onPressed: () => setState(() => _isEditorOpen = true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF5446CF),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  side: BorderSide(
-                    color: const Color(0xFF818CF8).withAlpha(102),
-                  ),
-                ),
-              ),
               icon: const Icon(LucideIcons.trophy, size: 16),
-              label: Text(
-                t.goals.createGoal,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              label:Text(t.goals.createGoal),
             ),
           ],
         ),
@@ -388,27 +333,20 @@ class _GoalsViewState extends ConsumerState<GoalsView>
 
   Widget _buildErrorBox(Translations t) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(Workspace.inset),
       decoration: BoxDecoration(
-        color: const Color(0xFFFB7185).withAlpha(26), // rose-400/10
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFFB7185).withAlpha(64)),
+        color: TsundokuTheme.of(context).roles.error.withAlpha(26),
+        borderRadius: BorderRadius.circular(Workspace.radius),
+        border: Border.all(color: TsundokuTheme.of(context).roles.error.withAlpha(64)),
       ),
       child: Row(
         children: [
-          const Text(
-            '!',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFFFECDD3),
-            ),
-          ),
-          const SizedBox(width: 10),
+          Icon(LucideIcons.triangleAlert,size:Workspace.icon,color:TsundokuTheme.of(context).roles.error),
+          const SizedBox(width: Workspace.related),
           Expanded(
             child: Text(
               t.goals.loadFailed,
-              style: const TextStyle(fontSize: 12, color: Color(0xFFFECDD3)),
+              style: TextStyle(fontSize: 12, color: TsundokuTheme.of(context).roles.error),
             ),
           ),
         ],
@@ -417,19 +355,10 @@ class _GoalsViewState extends ConsumerState<GoalsView>
   }
 
   Widget _buildEmptyBox(Translations t, TsundokuTheme tokens) {
-    return Container(
-      padding: const EdgeInsets.all(40),
-      decoration: BoxDecoration(
-        color: tokens.bgCard.withAlpha(128),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: Colors.white.withAlpha(26),
-          style: BorderStyle.solid,
-        ),
-      ),
-      alignment: Alignment.center,
+    return Padding(
+      padding: const EdgeInsets.all(Workspace.section),
       child: Text(
-        t.goals.empty,
+        t.goals.empty,textAlign:TextAlign.center,
         style: TextStyle(fontSize: 14, color: tokens.textMuted),
       ),
     );
@@ -438,15 +367,9 @@ class _GoalsViewState extends ConsumerState<GoalsView>
   Widget _buildGoalsGrid(Translations t) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final crossAxisCount =
-            width >=
-                1280 // xl:grid-cols-3
-            ? 3
-            : width >=
-                  768 // md:grid-cols-2
-            ? 2
-            : 1;
+        // Each goal must still have room for its target, dates and actions.
+        final width = constraints.maxWidth / math.max(1,MediaQuery.textScalerOf(context).scale(14)/14);
+        final crossAxisCount = width>=1280 ? 3 : width>=768 ? 2 : 1;
 
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -500,16 +423,21 @@ class _GoalSummaryRing extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          CustomPaint(
-            size: const Size(80, 80),
-            painter: _RingPainter(percent: percent),
+          SizedBox.square(
+            dimension:68,
+            child:CircularProgressIndicator(
+              value:percent/100,
+              strokeWidth:7,
+              color: TsundokuTheme.of(context).roles.progress,
+              backgroundColor:TsundokuTheme.of(context).roles.track,
+            ),
           ),
           Text(
             '$percent%',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.bold,
-              color: Colors.white,
+              color: TsundokuTheme.of(context).roles.text,
               fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
@@ -517,45 +445,4 @@ class _GoalSummaryRing extends StatelessWidget {
       ),
     );
   }
-}
-
-class _RingPainter extends CustomPainter {
-  final int percent;
-
-  _RingPainter({required this.percent});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    const radius = 34.0;
-    const strokeWidth = 7.0;
-
-    final trackPaint = Paint()
-      ..color = const Color(0xFF2A3040)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth;
-
-    canvas.drawCircle(center, radius, trackPaint);
-
-    if (percent > 0) {
-      final sweepAngle = (percent / 100.0) * 2 * math.pi;
-      final progressPaint = Paint()
-        ..color = const Color(0xFF818CF8)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth
-        ..strokeCap = StrokeCap.round;
-
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: radius),
-        -math.pi / 2,
-        sweepAngle,
-        false,
-        progressPaint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _RingPainter oldDelegate) =>
-      oldDelegate.percent != percent;
 }

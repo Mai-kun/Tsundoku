@@ -296,6 +296,11 @@ try
         Log.Error("Unable to lock the data directory. Close the other server before opening this library.");
         return packageTrial is { IsConfirmed: false } ? 2 : 1;
     }
+    if (restore.HasPending && packageTrial is { IsConfirmed: false })
+    {
+        Log.Error("Finish the pending restore with the installed version before trying an update.");
+        return 2;
+    }
     if (restore.HasPending && !managedDatabase)
     {
         throw new IOException("A restore is pending for the data directory. Start with its managed SQLite database to continue.");

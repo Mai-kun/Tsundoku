@@ -77,6 +77,8 @@ final _relatedLibrarySwrProvider = serverSwrCacheProvider<List<MediaItem>>();
 
 MediaDetail _mediaDetailFromItem(MediaItem item) => MediaDetail(
   id: item.id,
+  cycleToken: item.cycleToken,
+  cycleOrdinal: item.cycleOrdinal,
   type: item.type,
   title: item.title,
   status: item.status,
@@ -639,7 +641,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       send: (id, value) => ref.read(apiClientProvider).setProgress(id, value),
       onCommitted: (id, value) {
         final container = _progressContainer!;
-        if (!_pendingProgressState!.isActive) return;
+        if (!_ownsProgressWrite) return;
         resolveOptimisticProgress(
           container,
           id,
@@ -664,7 +666,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       onError: (id, error) {
         if (_progressDebounce.hasPending) return;
         final container = _progressContainer!;
-        if (!_pendingProgressState!.isActive) return;
+        if (!_ownsProgressWrite) return;
         clearOptimisticProgress(container, id, cycleToken: _sendingCycleToken);
         if (!isCurrentServerData ||
             id != _media?.id ||
@@ -688,6 +690,14 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
   );
   ProviderContainer? _progressContainer;
   OptimisticProgressController? _pendingProgressState;
+  int? _progressRevision;
+
+  // Disposal may flush an old detail view after the provider has rebuilt on
+  // a different profile. The notifier itself can still be mounted.
+  bool get _ownsProgressWrite =>
+      _pendingProgressState!.isActive &&
+      _progressRevision == _progressContainer!.read(serverDataRevisionProvider);
+
   VoidCallback? _onProgressSaved;
   String? _promotedProgressMediaId;
 
@@ -695,7 +705,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
   String? _sendingCycleToken;
   void _scheduleProgressWrite(MediaDetail target, int value) {
     final id = target.id;
+    if (!isCurrentServerData) return;
     _progressContainer ??= _container;
+    _progressRevision ??= _progressContainer!.read(serverDataRevisionProvider);
     _pendingProgressState ??= ref.read(optimisticProgressProvider.notifier);
     _onProgressSaved = widget.onUpdate;
     final api = ref.read(apiClientProvider);
@@ -705,9 +717,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       value,
       send: (id, value) async {
         _sendingCycleToken = target.cycleToken;
-        if (!_pendingProgressState!.isActive) return;
+        if (!_ownsProgressWrite) return;
         await api.setProgress(id, value, cycleToken: target.cycleToken);
-        if (promote && value != 1 && _pendingProgressState!.isActive) {
+        if (promote && value != 1 && _ownsProgressWrite) {
           await api.updateStatus(
             id,
             MediaStatus.inProgress,
@@ -1014,6 +1026,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       }
       if (sequence != _requestSequence || !isCurrentServerData) return;
       setState(() {
+        if (_media?.cycleToken != loaded.cycleToken) {
+          _statusBusy = false;
+          _statusError = null;
+          _promotedProgressMediaId = null;
+        }
         _media = loaded;
         _hasInitialItemFallback = false;
         _syncFrom(loaded);
@@ -1918,6 +1935,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
   // Progress updates for individual steps, seasons and counters.
 
   void _stepProgress(int delta) {
+    if (!isCurrentServerData) return;
     final info = _progressInfo;
     final target = _media;
     if (info == null || !info.editable || target == null) return;
@@ -1933,6 +1951,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       final container = _container;
       final api = ref.read(apiClientProvider);
       final optimistic = container.read(optimisticProgressProvider.notifier);
+      final revision = container.read(serverDataRevisionProvider);
       _promotedProgressMediaId = target.id;
       setState(() {
         _media = flipped;
@@ -1950,6 +1969,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
             container,
             api,
             optimistic,
+            revision,
             undo: true,
           ),
           keepStatus: () => _settleProgressPromotion(
@@ -1958,6 +1978,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
             container,
             api,
             optimistic,
+            revision,
           ),
         ),
       );
@@ -1991,10 +2012,14 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     MediaStatus previousStatus,
     ProviderContainer container,
     TsundokuApi api,
-    OptimisticProgressController optimistic, {
+    OptimisticProgressController optimistic,
+    int revision, {
     bool undo = false,
   }) async {
-    if (!optimistic.isActive) return;
+    bool ownsSession() =>
+        optimistic.isActive &&
+        revision == container.read(serverDataRevisionProvider);
+    if (!ownsSession()) return;
     final isCurrent = isCurrentServerData && _media?.id == target.id;
     final cache = container.read(mediaDetailCacheProvider);
     bool replaced() {
@@ -2043,15 +2068,15 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     }
     try {
       await writing;
-      if (!optimistic.isActive || replaced()) return;
+      if (!ownsSession() || replaced()) return;
       await api.setProgress(target.id, value, cycleToken: target.cycleToken);
-      if (!optimistic.isActive || replaced()) return;
+      if (!ownsSession() || replaced()) return;
       await api.updateStatus(
         target.id,
         previousStatus,
         cycleToken: target.cycleToken,
       );
-      if (!optimistic.isActive) return;
+      if (!ownsSession() || replaced()) return;
       resolveOptimisticProgress(
         container,
         target.id,
@@ -2060,7 +2085,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       );
       _onProgressSaved?.call();
     } catch (error) {
-      if (!optimistic.isActive || replaced()) return;
+      if (!ownsSession() || replaced()) return;
       cache.invalidate(target.id);
       clearOptimisticProgress(
         container,
@@ -2467,6 +2492,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     } catch (error) {
       // The series queue may have already reloaded the stored episodes/status
       // or a newer edit may own the display.
+      if (!showsTarget()) return;
       final needsRollback = !isSeries || identical(_media, nextMedia);
       if (needsRollback) {
         if (isSeries) {

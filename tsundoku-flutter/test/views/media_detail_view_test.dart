@@ -120,6 +120,7 @@ void main() {
     FutureOr<ResponseBody> Function(RequestOptions options)? handler,
     TsundokuApi? api,
     ProviderContainer? existingContainer,
+    int refreshKey = 0,
     MediaItem? initialItem,
     VoidCallback? onUpdate,
     SubTab initialSubTab = SubTab.overview,
@@ -149,7 +150,7 @@ void main() {
             child: MediaDetailView(
               mediaId: 'm1',
               initialItem: initialItem,
-              refreshKey: 0,
+              refreshKey: refreshKey,
               onBack: () {},
               onUpdate: onUpdate ?? () {},
               onDelete: (_) async {},
@@ -1058,6 +1059,72 @@ void main() {
     await flushTimers(tester);
   });
 
+  testWidgets('the initial repeat card keeps its identity until detail loads', (
+    tester,
+  ) async {
+    final pending = Completer<ResponseBody>();
+    final media = mediaPayload({'cycleToken': 'attempt-two', 'cycleOrdinal': 2});
+    await pumpView(
+      tester,
+      initialItem: MediaItem.fromJson(media),
+      handler: (request) =>
+          request.uri.path == '/api/media/m1' ? pending.future : jsonBody([]),
+    );
+    expect(overview(tester).media.cycleToken, 'attempt-two');
+    expect(overview(tester).media.cycleOrdinal, 2);
+    pending.complete(jsonBody(media));
+    await tester.pumpAndSettle();
+    await flushTimers(tester);
+  });
+
+  for (final started in [false, true]) {
+    testWidgets('switch during repeat write (started=$started) blocks promotion and Undo', (
+      tester,
+    ) async {
+      final pending = Completer<ResponseBody>();
+      final writes = <String>[];
+      var updates = 0;
+      final container = await pumpView(
+        tester,
+        onUpdate: () => updates++,
+        handler: (request) {
+          if (request.method == 'PUT') {
+            writes.add(request.uri.path);
+            return pending.future;
+          }
+          return request.uri.path == '/api/media/m1'
+              ? jsonBody(mediaPayload({
+                  'cycleToken': 'attempt-two',
+                  'cycleOrdinal': 2,
+                  'currentChapter': 0,
+                  'status': 3,
+                }))
+              : jsonBody([]);
+        },
+      );
+      overview(tester).onStep(1);
+      await tester.pump();
+      overview(tester).onStep(1);
+      await tester.pump();
+      final toast = container.read(toastStoreProvider).first;
+      if (started) await tester.pump(const Duration(seconds: 4));
+      final expected = [if (started) '/api/media/m1/progress'];
+      expect(writes, expected);
+      container.read(serverSessionProvider.notifier).activate((
+        profileId: 'other',
+        url: 'http://example.test',
+        token: null,
+      ));
+      await tester.pumpWidget(const SizedBox.shrink());
+      toast.undo!();
+      pending.complete(jsonBody({}));
+      await tester.pumpAndSettle();
+      await flushTimers(tester);
+      expect(writes, expected);
+      expect(updates, 0);
+    });
+  }
+
   testWidgets('series queued edits and old toast stop on session change', (
     tester,
   ) async {
@@ -1668,6 +1735,37 @@ void main() {
     }
     expect(find.byType(DetailSidebar), findsOneWidget);
     expect(container.read(apiClientProvider), isNotNull);
+    await flushTimers(tester);
+  });
+
+  testWidgets('late status conflict cannot restore a previous cycle', (
+    tester,
+  ) async {
+    final pending = Completer<ResponseBody>();
+    var cycle = 'second';
+    final container = await pumpView(
+      tester,
+      handler: (request) {
+        if (request.uri.path.endsWith('/status')) return pending.future;
+        return request.uri.path == '/api/media/m1'
+            ? jsonBody(mediaPayload({'cycleToken': cycle}))
+            : jsonBody([]);
+      },
+    );
+    DetailSidebar sidebar() =>
+        tester.widget<DetailSidebar>(find.byType(DetailSidebar));
+    final writing = sidebar().onChangeStatus(MediaStatus.onHold);
+    await tester.pump();
+    expect(sidebar().statusBusy, isTrue);
+    cycle = 'third';
+    await pumpView(tester, existingContainer: container, refreshKey: 1);
+    expect(sidebar().media.cycleToken, 'third');
+    expect(sidebar().statusBusy, isFalse);
+    pending.complete(jsonBody({}, 409));
+    await writing;
+    await tester.pump();
+    expect(container.read(mediaDetailCacheProvider).peek('m1')?.cycleToken, 'third');
+    expect(sidebar().statusError, isNull);
     await flushTimers(tester);
   });
 

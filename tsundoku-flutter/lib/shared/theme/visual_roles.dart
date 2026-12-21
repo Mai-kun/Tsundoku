@@ -160,7 +160,8 @@ final class VisualRoles {
     // Do not fade between opposite foreground and background polarities.
     if (onAccent != other.onAccent ||
         onLocal != other.onLocal ||
-        (side.computeLuminance() < .18) != (other.side.computeLuminance() < .18) ||
+        (side.computeLuminance() < .18) !=
+            (other.side.computeLuminance() < .18) ||
         (bg.computeLuminance() < .18) != (other.bg.computeLuminance() < .18)) {
       return t < 0.5 ? this : other;
     }
@@ -247,12 +248,22 @@ final class VisualRoles {
     for (final amount in const [.06, .03]) {
       final tint = _mix(card, seed, amount);
       final contrast = _Backings([tint]);
-      if ([text, muted, link, success, warning, error, info].every(
-            (color) => contrast.passes(color, 4.5),
-          ) &&
-          [input, disabled, ring, edge, progress].every(
-            (color) => contrast.passes(color, 3),
-          )) {
+      if ([
+            text,
+            muted,
+            link,
+            success,
+            warning,
+            error,
+            info,
+          ].every((color) => contrast.passes(color, 4.5)) &&
+          [
+            input,
+            disabled,
+            ring,
+            edge,
+            progress,
+          ].every((color) => contrast.passes(color, 3))) {
         backing = tint;
         break;
       }

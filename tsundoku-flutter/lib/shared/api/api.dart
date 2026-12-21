@@ -986,11 +986,11 @@ class TsundokuApi {
         parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
       );
 
-  Future<MediaDetail> updateMedia(String id, UpdateMediaPayload payload) =>
+  Future<MediaDetail> updateMedia(String id, UpdateMediaPayload payload,{String? cycleToken}) =>
       requestJson<MediaDetail>(
         '$mediaEndpoint/$id',
         method: 'PUT',
-        body: payload.toJson(),
+        body: {...payload.toJson(), 'cycleToken': ?cycleToken},
         contentType: 'application/json',
         parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
       );
@@ -1006,23 +1006,23 @@ class TsundokuApi {
         parse: (json) => MediaDetail.fromJson(json as Map<String, dynamic>),
       );
 
-  Future<void> setProgress(String id, int currentProgress) => requestVoid(
+  Future<void> setProgress(String id, int currentProgress,{String? cycleToken}) => requestVoid(
     '$mediaEndpoint/$id/progress',
     method: 'PUT',
-    body: {'currentProgress': currentProgress},
+    body: {'currentProgress': currentProgress, 'cycleToken': ?cycleToken},
   );
 
-  Future<void> setSeasonProgress(String id, int currentEpisode) => requestVoid(
+  Future<void> setSeasonProgress(String id, int currentEpisode,{String? cycleToken}) => requestVoid(
     '/api/seasons/$id/progress',
     method: 'PUT',
-    body: {'currentEpisode': currentEpisode},
+    body: {'currentEpisode': currentEpisode, 'cycleToken': ?cycleToken},
   );
 
   /// Updates only the media status using a status payload.
-  Future<void> updateStatus(String id, MediaStatus status) => requestVoid(
+  Future<void> updateStatus(String id, MediaStatus status,{String? cycleToken}) => requestVoid(
     '$mediaEndpoint/$id/status',
     method: 'PUT',
-    body: {'status': status.value},
+    body: {'status': status.value, 'cycleToken': ?cycleToken},
   );
 
   /// Updates the status and optional drop fields. Null drop values are
@@ -1030,6 +1030,7 @@ class TsundokuApi {
   Future<void> updateStatusWithDropInfo(
     String id,
     MediaStatus status, {
+    String? cycleToken,
     String? dropReason,
     String? dropNotes,
   }) => requestVoid(
@@ -1037,6 +1038,7 @@ class TsundokuApi {
     method: 'PUT',
     body: {
       'status': status.value,
+      'cycleToken': ?cycleToken,
       'dropReason': dropReason,
       'dropNotes': dropNotes,
     },

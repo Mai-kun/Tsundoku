@@ -95,6 +95,8 @@ class _ShowSeasonsViewState extends ConsumerState<ShowSeasonsView>
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
+    final cycleToken = _show?.media.cycleToken;
+    final api = ref.read(apiClientProvider);
 
     return Align(
       alignment: Alignment.topCenter,
@@ -117,7 +119,7 @@ class _ShowSeasonsViewState extends ConsumerState<ShowSeasonsView>
                 t: t,
                 th: th,
                 show: _show!,
-                onProgress: ref.read(apiClientProvider).setSeasonProgress,
+                onProgress: (id, value) => api.setSeasonProgress(id, value, cycleToken: cycleToken),
                 onMediaChanged: widget.onMediaChanged,
               ),
             ],

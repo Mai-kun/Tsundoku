@@ -973,7 +973,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
         }
         saved = await ref
             .read(apiClientProvider)
-            .updateMedia(editing.id, payload);
+            .updateMedia(editing.id, payload, cycleToken: detail.cycleToken);
       } else {
         saved = await ref.read(apiClientProvider).createMedia(_buildPayload());
       }

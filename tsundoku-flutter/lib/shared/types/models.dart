@@ -377,6 +377,8 @@ class MediaItem {
   final double? userRatingOverride;
   final int? sumCurrent;
   final int? sumTotal;
+  final String? cycleToken;
+  final int cycleOrdinal;
   final String? externalId;
   final String? externalSource;
   final String? importSource;
@@ -472,6 +474,8 @@ class MediaItem {
     this.sumCurrent,
     this.sumTotal,
     required this.externalId,
+    this.cycleToken,
+    this.cycleOrdinal = 1,
     required this.externalSource,
     required this.importSource,
     required this.externalRating,
@@ -625,6 +629,8 @@ class MediaItem {
       sumCurrent: sumCurrent,
       sumTotal: sumTotal,
       externalId: externalId ?? this.externalId,
+      cycleToken: cycleToken,
+      cycleOrdinal: cycleOrdinal,
       externalSource: externalSource ?? this.externalSource,
       importSource: importSource ?? this.importSource,
       externalRating: externalRating ?? this.externalRating,
@@ -734,6 +740,8 @@ class MediaItem {
     sumCurrent: _int(json['sumCurrent']),
     sumTotal: _int(json['sumTotal']),
     externalId: _str(json['externalId']),
+    cycleToken: _str(json['cycleToken']),
+    cycleOrdinal: _int(json['cycleOrdinal']) ?? 1,
     externalSource: _str(json['externalSource']),
     importSource: _str(json['importSource']),
     externalRating: _double(json['externalRating']),
@@ -825,6 +833,8 @@ class MediaItem {
       'sumTotal': sumTotal,
     },
     'externalId': externalId,
+    'cycleToken': ?cycleToken,
+    if (cycleToken != null) 'cycleOrdinal': cycleOrdinal,
     'externalSource': externalSource,
     'importSource': importSource,
     'externalRating': externalRating,
@@ -960,6 +970,8 @@ class MediaDetail extends MediaItem {
     required super.franchiseName,
     required super.franchiseOrder,
     required super.externalId,
+    super.cycleToken,
+    super.cycleOrdinal,
     required super.externalSource,
     required super.importSource,
     required super.externalRating,
@@ -1152,6 +1164,8 @@ class MediaDetail extends MediaItem {
       franchiseName: franchiseName ?? this.franchiseName,
       franchiseOrder: franchiseOrder ?? this.franchiseOrder,
       externalId: externalId ?? this.externalId,
+      cycleToken: cycleToken,
+      cycleOrdinal: cycleOrdinal,
       externalSource: externalSource ?? this.externalSource,
       importSource: importSource ?? this.importSource,
       externalRating: externalRating ?? this.externalRating,
@@ -1253,6 +1267,8 @@ class MediaDetail extends MediaItem {
       franchiseName: base.franchiseName,
       franchiseOrder: base.franchiseOrder,
       externalId: base.externalId,
+      cycleToken: base.cycleToken,
+      cycleOrdinal: base.cycleOrdinal,
       externalSource: base.externalSource,
       importSource: base.importSource,
       externalRating: base.externalRating,

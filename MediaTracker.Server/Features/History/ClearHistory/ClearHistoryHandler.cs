@@ -1,4 +1,3 @@
-using Dapper;
 using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Features.Media.GetMediaStats;
@@ -21,12 +20,14 @@ public sealed class ClearHistoryHandler(AppDbContext db, IMemoryCache cache) : I
     public async Task<Result> HandleAsync(CancellationToken ct)
     {
         await using var tx = await db.BeginWriteTransactionAsync(ct);
-        await db.Connection.ExecuteAsync(new CommandDefinition(
-            """
+        using var clear = db.Connection.CreateCommand();
+        clear.Transaction = tx;
+        clear.CommandText = """
             DELETE FROM Events;
             UPDATE MediaItems SET StartedAt = NULL, FinishedAt = NULL
             WHERE StartedAt IS NOT NULL OR FinishedAt IS NOT NULL;
-            """, transaction: tx, cancellationToken: ct));
+            """;
+        await clear.ExecuteNonQueryAsync(ct);
         ct.ThrowIfCancellationRequested();
         await tx.CommitAsync(ct);
 

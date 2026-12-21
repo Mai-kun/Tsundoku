@@ -180,12 +180,11 @@ class _MediaFilesSectionState extends ConsumerState<MediaFilesSection> {
       child: DetailFilesPanel(
         count: widget.attachments.length,
         dragging: _isDragging,
-        action: _AttachButton(
-          uploading: _uploading,
-          label: t.detail.filesAttach,
-          th: th,
-          onTap: _pickAndUpload,
-        ),
+        action: IconButton(
+          tooltip:t.detail.filesAttach,
+          onPressed:_uploading?null:_pickAndUpload,
+          icon:_uploading?const SizedBox.square(dimension:Workspace.iconSmall,child:CircularProgressIndicator(strokeWidth:2)):
+            const Icon(LucideIcons.plus)),
         child: widget.attachments.isEmpty
             ? Text(
                 t.detail.filesEmpty,
@@ -227,22 +226,15 @@ class DetailFilesPanel extends ConsumerWidget {
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
     return Container(
-      padding: const EdgeInsets.all(20), // p-5
+      padding: const EdgeInsets.all(Workspace.inset), // p-5
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12), // rounded-xl
         border: Border.all(
           color: dragging
               ? th.accentSoft
-              : Colors.white.withAlpha(15), // /[0.06]
+              : th.bgHover,
         ),
         color: dragging ? th.bgCard : th.bgSurface, // panel-line
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0D000000),
-            offset: Offset(0, 1),
-            blurRadius: 2,
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -253,16 +245,16 @@ class DetailFilesPanel extends ConsumerWidget {
                 LucideIcons.paperclip,
                 size: 16,
                 color: th.accentSoft,
-              ), // text-accent-soft
+              ),
               const SizedBox(width: 8), // gap-2
               Expanded(
                 child: Text(
                   t.detail.filesTitle.toUpperCase(),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12, // text-xs
                     fontWeight: FontWeight.w700, // font-bold
                     letterSpacing: 0.6, // tracking-wider
-                    color: Color(0xFFCBD5E1), // text-slate-300
+                    color: th.textPrimary,
                   ),
                 ),
               ),
@@ -274,15 +266,15 @@ class DetailFilesPanel extends ConsumerWidget {
                   ), // px-2 py-0.5
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(999), // rounded-full
-                    color: Colors.white.withAlpha(26), // bg-white/10
+                    color: th.bgHover,
                   ),
                   child: Text(
                     '$count',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFeatures: [FontFeature.tabularFigures()],
                       fontSize: 10, // text-[10px]
                       fontWeight: FontWeight.w700, // font-bold
-                      color: Color(0xFFCBD5E1), // text-slate-300
+                      color: th.textPrimary,
                     ),
                   ),
                 ),
@@ -300,68 +292,7 @@ class DetailFilesPanel extends ConsumerWidget {
   }
 }
 
-class _AttachButton extends StatefulWidget {
-  final bool uploading;
-  final String label;
-  final TsundokuTheme th;
-  final VoidCallback onTap;
-
-  const _AttachButton({
-    required this.uploading,
-    required this.label,
-    required this.th,
-    required this.onTap,
-  });
-
-  @override
-  State<_AttachButton> createState() => _AttachButtonState();
-}
-
-class _AttachButtonState extends State<_AttachButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: widget.label,
-      child: Semantics(
-        button: true,
-        label: widget.label,
-        child: MouseRegion(
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() => _hovered = false),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: widget.uploading ? null : widget.onTap,
-            child: SizedBox.square(
-              dimension: 32,
-              child: Center(
-                child: widget.uploading
-                    ? const SizedBox(
-                        width: 15,
-                        height: 15,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Color(0xFFCBD5E1),
-                        ),
-                      )
-                    : Icon(
-                        LucideIcons.plus,
-                        size: 16,
-                        color: _hovered
-                            ? widget.th.textPrimary
-                            : widget.th.textMuted,
-                      ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class DetailFileRow extends ConsumerStatefulWidget {
+class DetailFileRow extends ConsumerWidget {
   const DetailFileRow({
     super.key,
     required this.attachment,
@@ -378,13 +309,6 @@ class DetailFileRow extends ConsumerStatefulWidget {
   final VoidCallback? onOpen;
   final VoidCallback onDownload;
   final VoidCallback? onDelete;
-
-  @override
-  ConsumerState<DetailFileRow> createState() => _FileRowState();
-}
-
-class _FileRowState extends ConsumerState<DetailFileRow> {
-  bool _hovered = false;
 
   static final RegExp _bookFileRe = RegExp(
     r'\.(epub|fb2|fb2\.zip|mobi|azw3?|djvu?)$',
@@ -407,175 +331,36 @@ class _FileRowState extends ConsumerState<DetailFileRow> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context,WidgetRef ref) {
     final th = TsundokuTheme.of(context);
     final t = ref.watch(tProvider);
-    final size = formatLocalizedFileSize(t, widget.attachment.fileSizeBytes);
-    final subtitle = [?widget.memberTitle, size].join(' · ');
+    final size = formatLocalizedFileSize(t, attachment.fileSizeBytes);
+    final subtitle = [?memberTitle, size].join(' · ');
 
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8), // space-y-2
-        padding: const EdgeInsets.all(12), // p-3
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12), // rounded-xl
-          border: Border.all(
-            color: _hovered
-                ? TsundokuTheme.of(context).borderHover
-                : Colors.white.withAlpha(13), // border-white/5
-          ),
-          color: th.bgCard,
-        ),
-        child: Row(
-          children: [
-            Icon(
-              _iconFor(widget.attachment.fileName),
-              size: 16,
-              color: th.accentSoft,
-            ),
-            const SizedBox(width: 12), // gap-3
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.attachment.fileName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12, // text-xs
-                      fontWeight: FontWeight.w500, // font-medium
-                      color: Color(0xFFE2E8F0), // text-slate-200
-                    ),
-                  ),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFeatures: [FontFeature.tabularFigures()],
-                      fontSize: 11, // text-[11px]
-                      color: Color(0xFF94A3B8), // text-slate-400
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            if (widget.onOpen != null) ...[
-              _FileIconButton(
-                icon: widget.busy ? null : LucideIcons.eye,
-                busy: widget.busy,
-                tooltip: t.detail.filesOpen,
-                th: th,
-                onTap: widget.busy ? null : widget.onOpen,
-              ),
-              const SizedBox(width: 6),
-            ],
-            _FileIconButton(
-              icon: LucideIcons.download,
-              busy: false,
-              tooltip: t.detail.filesDownload,
-              th: th,
-              onTap: widget.onDownload,
-            ),
-            if (widget.onDelete != null) ...[
-              const SizedBox(width: 6),
-              _FileIconButton(
-                icon: LucideIcons.trash2,
-                busy: widget.busy,
-                tooltip: t.detail.filesDelete,
-                danger: true,
-                th: th,
-                onTap: widget.busy ? null : widget.onDelete,
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FileIconButton extends StatefulWidget {
-  final IconData? icon;
-  final bool busy;
-  final String tooltip;
-  final bool danger;
-  final TsundokuTheme th;
-  final VoidCallback? onTap;
-
-  const _FileIconButton({
-    required this.icon,
-    required this.busy,
-    required this.tooltip,
-    required this.th,
-    this.danger = false,
-    required this.onTap,
-  });
-
-  @override
-  State<_FileIconButton> createState() => _FileIconButtonState();
-}
-
-class _FileIconButtonState extends State<_FileIconButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: widget.tooltip,
-      child: Semantics(
-        button: true,
-        label: widget.tooltip,
-        child: MouseRegion(
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() => _hovered = false),
-          child: GestureDetector(
-            onTap: widget.onTap,
-            child: Container(
-              width: 32, // size-8
-              height: 32,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8), // rounded-lg
-                border: Border.all(
-                  color: widget.danger && _hovered
-                      ? const Color(0x33F43F5E) // hover:border-rose-500/20
-                      : Colors.white.withAlpha(13), // border-white/5
-                ),
-                color: _hovered
-                    ? (widget.danger
-                          ? const Color(0x1AF43F5E) // hover:bg-rose-500/10
-                          : Theme.of(context).hoverColor)
-                    : Colors.white.withAlpha(8), // bg-white/[0.03]
-              ),
-              child: Center(
-                child: widget.busy
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Color(0xFF94A3B8),
-                        ),
-                      )
-                    : Icon(
-                        widget.icon,
-                        size: 14,
-                        color: widget.danger
-                            ? const Color(0xFFF87171) // text-rose-400
-                            : _hovered
-                            ? Colors
-                                  .white // hover:text-white
-                            : const Color(0xFF94A3B8), // text-slate-400
-                      ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+    final text=Theme.of(context).textTheme;
+    final metadata=Row(children:[
+      Icon(_iconFor(attachment.fileName),size:Workspace.icon,color:th.roles.link),
+      const SizedBox(width:Workspace.field),
+      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(attachment.fileName,maxLines:2,overflow:TextOverflow.ellipsis,style:text.labelLarge),
+        Text(subtitle,style:text.bodySmall?.copyWith(color:th.textMuted)),
+      ])),
+    ]);
+    final actions=Wrap(spacing:Workspace.related,runSpacing:Workspace.related,children:[
+      if(onOpen!=null)
+        IconButton(tooltip:t.detail.filesOpen,onPressed:busy?null:onOpen,
+          icon:busy?const SizedBox.square(dimension:Workspace.iconSmall,child:CircularProgressIndicator(strokeWidth:2)):const Icon(LucideIcons.eye)),
+      IconButton(tooltip:t.detail.filesDownload,onPressed:onDownload,icon:const Icon(LucideIcons.download)),
+      if(onDelete!=null)
+        IconButton(tooltip:t.detail.filesDelete,onPressed:busy?null:onDelete,
+          icon:Icon(LucideIcons.trash2,semanticLabel:t.detail.filesDelete,color:busy?null:th.danger)),
+    ]);
+    return Padding(padding:const EdgeInsets.symmetric(vertical:Workspace.related),
+      child:LayoutBuilder(builder:(context,constraints){
+        if(constraints.maxWidth<360||MediaQuery.textScalerOf(context).scale(16)>20){
+          return Column(crossAxisAlignment:CrossAxisAlignment.start,spacing:Workspace.related,children:[metadata,actions]);
+        }
+        return Row(children:[Expanded(child:metadata),const SizedBox(width:Workspace.field),actions]);
+      }));
   }
 }

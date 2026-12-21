@@ -28,7 +28,6 @@ class TrailerSection extends ConsumerStatefulWidget {
 }
 
 class _TrailerSectionState extends ConsumerState<TrailerSection> {
-  bool _hovered = false;
   bool _playing = false;
 
   @override
@@ -60,8 +59,8 @@ class _TrailerSectionState extends ConsumerState<TrailerSection> {
         padding: const EdgeInsets.all(20), // p-5
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12), // rounded-xl
-          border: Border.all(color: Colors.white.withAlpha(13)), // white/5
-          color: th.bgSurface.withAlpha(102), // /[0.40]
+          border: Border.all(color: th.borderSubtle), // white/5
+          color: th.bgSurface, // /[0.40]
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -69,7 +68,7 @@ class _TrailerSectionState extends ConsumerState<TrailerSection> {
             Icon(
               LucideIcons.film,
               size: 26,
-              color: th.textMuted.withAlpha(153),
+              color: th.textMuted,
             ),
             const SizedBox(height: 8), // mb-2
             Text(
@@ -88,7 +87,7 @@ class _TrailerSectionState extends ConsumerState<TrailerSection> {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12), // rounded-xl
-        border: Border.all(color: Colors.white.withAlpha(26)), // white/10
+        border: Border.all(color: th.borderSubtle), // white/10
         color: Colors.black.withAlpha(153), // bg-black/60
       ),
       child: AspectRatio(
@@ -107,56 +106,15 @@ class _TrailerSectionState extends ConsumerState<TrailerSection> {
                     fit: BoxFit.cover,
                     errorWidget: Container(color: Colors.black),
                   ),
-                  // group-hover:bg-black/25 → /40.
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    color: Colors.black.withAlpha(_hovered ? 102 : 64),
-                  ),
-                  MouseRegion(
-                    onEnter: (_) => setState(() => _hovered = true),
-                    onExit: (_) => setState(() => _hovered = false),
-                    child: GestureDetector(
-                      onTap: () => setState(() => _playing = true),
-                      child: Center(
-                        child: AnimatedScale(
-                          duration: const Duration(milliseconds: 200),
-                          curve: Curves.easeOutCubic,
-                          scale: _hovered ? 1.03 : 1.0,
-                          child: Container(
-                            width: 56, // size-14
-                            height: 56,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(
-                                16,
-                              ), // rounded-2xl
-                              color: _hovered
-                                  ? const Color(
-                                      0xE6EF4444,
-                                    ) // hover:bg-red-500/90
-                                  : const Color(0xE6DC2626), // bg-red-600/90
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Color(0x4D000000),
-                                  offset: Offset(0, 20),
-                                  blurRadius: 25,
-                                  spreadRadius: -5,
-                                ),
-                              ],
-                            ),
-                            child: const Icon(
-                              LucideIcons.play,
-                              size: 25,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                  ColoredBox(color:Colors.black.withAlpha(96)),
+                  Center(child:IconButton.filled(
+                    tooltip:t.detail.trailerTitle,
+                    onPressed:()=>setState(()=>_playing=true),
+                    icon:const Icon(LucideIcons.play,size:Workspace.iconLarge),
+                  )),
                   Positioned(
-                    top: 10,
-                    right: 10,
+                    top: Workspace.related,
+                    right: Workspace.related,
                     child: LinkContextArea(
                       url:
                           'https://www.youtube-nocookie.com/embed/${Uri.encodeComponent(videoId)}?autoplay=1',

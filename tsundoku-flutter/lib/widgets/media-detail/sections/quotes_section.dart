@@ -220,7 +220,6 @@ class DetailQuotePanel extends ConsumerWidget {
           : DetailRecordIconButton(
               tooltip: t.detail.quotesAdd,
               icon: LucideIcons.plus,
-              backgroundColor: Colors.transparent,
               onPressed: onAdd,
             ),
       child: child,
@@ -338,9 +337,9 @@ class _QuoteCardState extends ConsumerState<DetailQuoteCard> {
         border: Border.all(
           color: _hovered
               ? th.borderStrong
-              : Colors.white.withValues(alpha: 0.07),
+              : th.borderSubtle,
         ),
-        color: _hovered ? th.bgHover : Colors.white.withValues(alpha: 0.02),
+        color: _hovered ? th.bgHover : th.bgHover,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -362,12 +361,12 @@ class _QuoteCardState extends ConsumerState<DetailQuoteCard> {
                 Text.rich(
                   TextSpan(
                     children: [
-                      const TextSpan(
+                      TextSpan(
                         text: '“',
                         style: TextStyle(
                           fontSize: 16, // text-base
                           height: 1.0, // leading-none
-                          color: Color(0x66FBBF24), // amber-400/40
+                          color: th.warning, // amber-400/40
                         ),
                       ),
                       TextSpan(
@@ -376,15 +375,15 @@ class _QuoteCardState extends ConsumerState<DetailQuoteCard> {
                           fontSize: 14, // text-sm
                           height: 1.625, // leading-relaxed
                           fontStyle: FontStyle.italic, // italic
-                          color: const Color(0xFFE2E8F0), // text-slate-200
+                          color: th.textPrimary,
                         ),
                       ),
-                      const TextSpan(
+                      TextSpan(
                         text: '”',
                         style: TextStyle(
                           fontSize: 16,
                           height: 1.0,
-                          color: Color(0x66FBBF24),
+                          color: th.warning,
                         ),
                       ),
                     ],
@@ -398,10 +397,10 @@ class _QuoteCardState extends ConsumerState<DetailQuoteCard> {
                       '— ${widget.quote.pageOrContext}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12, // text-xs
                         fontWeight: FontWeight.w500, // font-medium
-                        color: Color(0xFFFCD34D), // text-amber-300
+                        color: th.warning,
                       ),
                     ),
                   ),

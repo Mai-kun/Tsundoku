@@ -9,6 +9,9 @@ import 'package:tsundoku_flutter/widgets/media-detail/sections/people_size_toggl
 /// Тесты `PeopleSizeToggle.svelte`: переключение компакт/крупный вид для
 /// cast/staff-блоков (сохранение в uiSettings по категории).
 void main() {
+  bool? selected(WidgetTester tester,IconData icon)=>tester.widget<IconButton>(
+    find.ancestor(of:find.byIcon(icon),matching:find.byType(IconButton))).isSelected;
+
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
@@ -39,13 +42,11 @@ void main() {
   ) async {
     await pumpToggle(tester, category: 'anime', block: PeopleBlock.cast);
 
-    // Обе иконки присутствуют; крупная (layoutGrid) — активная (белая).
+    // Обе иконки присутствуют; крупная (layoutGrid) — активная.
     expect(find.byIcon(LucideIcons.list), findsOneWidget);
     expect(find.byIcon(LucideIcons.layoutGrid), findsOneWidget);
-    final listIcon = tester.widget<Icon>(find.byIcon(LucideIcons.list));
-    final gridIcon = tester.widget<Icon>(find.byIcon(LucideIcons.layoutGrid));
-    expect(gridIcon.color, Colors.white); // bg-accent text-white
-    expect(listIcon.color, isNot(Colors.white)); // text-muted
+    expect(selected(tester,LucideIcons.list),isFalse);
+    expect(selected(tester,LucideIcons.layoutGrid),isTrue);
   });
 
   testWidgets('тап на компактный вид → переключение в uiSettings (cast)', (
@@ -72,8 +73,8 @@ void main() {
       PeopleCardSize.compact,
     );
     // List теперь активен.
-    final listIcon = tester.widget<Icon>(find.byIcon(LucideIcons.list));
-    expect(listIcon.color, Colors.white);
+    expect(selected(tester,LucideIcons.list),isTrue);
+    expect(selected(tester,LucideIcons.layoutGrid),isFalse);
   });
 
   testWidgets('staff-блок хранит размер отдельно от cast', (tester) async {

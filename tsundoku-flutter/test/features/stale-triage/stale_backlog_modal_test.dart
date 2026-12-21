@@ -149,6 +149,20 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
+  testWidgets('triage actions wrap and remain reachable at 320dp', (tester) async {
+    tester.view.physicalSize=const Size(320,680);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_buildSubject(items:[_makeStaleItem(
+      id:'item-1',title:'A long title that spans more than one line',type:MediaType.game,daysInactive:240)]));
+    await tester.pumpAndSettle();
+    final action=find.text('В планы');
+    await tester.ensureVisible(action);
+    await tester.pumpAndSettle();
+    expect(action.hitTestable(),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+
   testWidgets('hides when isOpen is false', (tester) async {
     await tester.pumpWidget(_buildSubject(isOpen: false));
     await tester.pumpAndSettle();

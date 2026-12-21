@@ -17,6 +17,7 @@ import '../../shared/api/api.dart';
 import '../../shared/api/server_session.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/types/index.dart';
+import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/ui/modal.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
 import '../../shared/ui/toast.dart';
@@ -290,163 +291,55 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal>
       (365, t.staleTriage.threshold365),
     ];
 
+    final type = Theme.of(context).textTheme;
+    final th=TsundokuTheme.of(context);
     return TsundokuModal(
       isOpen: widget.isOpen,
       onClose: widget.onClose,
       size: ModalSize.lg,
-      contentPadding: EdgeInsets.zero,
-      child: Column(
+      child: LayoutBuilder(builder:(context,box)=>Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: Color(0x0DFFFFFF))),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: const Color(0x1AF59E0B),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0x33F59E0B)),
-                  ),
-                  child: const Icon(
-                    LucideIcons.hourglass,
-                    size: 20,
-                    color: Color(0xFFFBBF24),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        t.staleTriage.staleTriageTitle,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        t.staleTriage.staleTriageSubtitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF94A3B8),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                InkWell(
-                  onTap: widget.onClose,
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    width: 32,
-                    height: 32,
-                    alignment: Alignment.center,
-                    child: const Icon(
-                      LucideIcons.x,
-                      size: 18,
-                      color: Color(0xFF94A3B8),
-                    ),
-                  ),
-                ),
+          ConstrainedBox(
+            constraints:BoxConstraints(maxHeight:box.maxHeight*.45),
+            child: SingleChildScrollView(primary:false,child:Column(
+              crossAxisAlignment:CrossAxisAlignment.stretch,
+              children:[
+                Row(children:[
+                  Expanded(child:Text(t.staleTriage.staleTriageTitle,style:type.titleLarge)),
+                  IconButton(onPressed:widget.onClose,tooltip:t.common.close,icon:const Icon(LucideIcons.x)),
+                ]),
+                Text(t.staleTriage.staleTriageSubtitle,style:type.bodyMedium?.copyWith(color:th.textMuted)),
+                SizedBox(height:th.gap),
+                Wrap(crossAxisAlignment:WrapCrossAlignment.center,spacing:Workspace.related,runSpacing:Workspace.related,
+                  children:[
+                    for(final (days,label) in thresholdOptions)
+                      ChoiceChip(label:Text(label),selected:_threshold==days,showCheckmark:true,
+                        onSelected:(_)=>setState(()=>_threshold=days)),
+                    if(!_loading&&!_loadFailed)
+                      Text(t.staleTriage.foundCount(count:stale.length),style:type.labelLarge),
+                  ]),
               ],
-            ),
+            )),
           ),
-
-          // Threshold selector bar
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            decoration: const BoxDecoration(
-              color: Color(0x05FFFFFF),
-              border: Border(bottom: BorderSide(color: Color(0x0DFFFFFF))),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: thresholdOptions.map((opt) {
-                        final isSelected = _threshold == opt.$1;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 6.0),
-                          child: InkWell(
-                            onTap: () => setState(() => _threshold = opt.$1),
-                            borderRadius: BorderRadius.circular(8),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? const Color(0xFF8B5CF6)
-                                    : const Color(0x0DFFFFFF),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                opt.$2,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                  color: isSelected
-                                      ? Colors.white
-                                      : const Color(0xFFCBD5E1),
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                ),
-                if (!_loading && !_loadFailed) ...[
-                  const SizedBox(width: 8),
-                  Text(
-                    t.staleTriage.foundCount(count: stale.length),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFF94A3B8),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-
-          // Items list or success state
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: _buildBody(t, locale, stale),
-            ),
-          ),
+          SizedBox(height:th.gap),
+          Expanded(child:_buildBody(t,locale,stale)),
         ],
-      ),
+      )),
     );
   }
 
   Widget _buildBody(Translations t, Locale locale, List<MediaItem> stale) {
+    final th=TsundokuTheme.of(context);
+    final type=Theme.of(context).textTheme;
+    final muted=type.bodySmall?.copyWith(color:th.textMuted);
     final Widget child;
     if (_loading) {
       child = Center(
         key: const ValueKey('loading'),
         child: Text(
           t.common.loading,
-          style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
+          style: muted,
         ),
       );
     } else if (_loadFailed) {
@@ -470,269 +363,76 @@ class _StaleBacklogModalState extends ConsumerState<StaleBacklogModal>
     } else if (stale.isEmpty) {
       child = Center(
         key: const ValueKey('empty'),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: const Color(0x1A10B981),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0x3310B981)),
-              ),
-              child: const Center(
-                child: Icon(
-                  LucideIcons.checkCircle2,
-                  size: 26,
-                  color: Color(0xFF34D399),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              t.staleTriage.triageCompleteTitle,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(height: 6),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Text(
-                t.staleTriage.triageCompleteText(threshold: _threshold),
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 12,
-                  height: 1.4,
-                  color: Color(0xFF94A3B8),
-                ),
-              ),
-            ),
+        child: SingleChildScrollView(child:Column(
+          children:[
+            Icon(LucideIcons.checkCircle2,color:th.success,size:Workspace.iconLarge),
+            const SizedBox(height:Workspace.related),
+            Text(t.staleTriage.triageCompleteTitle,style:type.titleMedium,textAlign:TextAlign.center),
+            const SizedBox(height:Workspace.tight),
+            ConstrainedBox(constraints:const BoxConstraints(maxWidth:420),child:Text(
+              t.staleTriage.triageCompleteText(threshold:_threshold),
+              textAlign:TextAlign.center,style:muted)),
           ],
-        ),
+        )),
       );
     } else {
       child = ListView.separated(
         key: const ValueKey('list'),
         controller: _listScrollController,
-        itemCount: stale.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 12),
-        itemBuilder: (context, index) {
-          final item = stale[index];
-          final rawDate =
-              item.lastActivityAt ?? item.startedAt ?? item.createdAt;
-          final days = getDaysInactive(
-            lastActivityAt: item.lastActivityAt,
-            startedAt: item.startedAt,
-            createdAt: item.createdAt,
-          );
-          final progress = _formatProgress(item, t);
-
-          return Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: const Color(0x05FFFFFF),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0x0DFFFFFF)),
-            ),
-            child: Row(
-              children: [
-                // Cover
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    width: 56,
-                    height: 84,
-                    color: const Color(0x0DFFFFFF),
-                    child: item.coverUrl != null && item.coverUrl!.isNotEmpty
-                        ? TsundokuImage(
-                            imageUrl: item.coverUrl!,
-                            fit: BoxFit.cover,
-                            errorWidget: const Center(
-                              child: Icon(
-                                LucideIcons.image,
-                                size: 20,
-                                color: Color(0xFF64748B),
-                              ),
-                            ),
-                          )
-                        : const Center(
-                            child: Icon(
-                              LucideIcons.image,
-                              size: 20,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                  ),
-                ),
-                const SizedBox(width: 14),
-
-                // Title and details
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        runSpacing: 4,
-                        children: [
-                          Text(
-                            item.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0x0DFFFFFF),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: const Color(0x1AFFFFFF),
-                              ),
-                            ),
-                            child: Text(
-                              cardTypeLabel(item, t),
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
-                                color: Color(0xFFCBD5E1),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (progress.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          progress,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: Color(0xFF94A3B8),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 4),
-                      Text(
-                        t.staleTriage.daysInactive(
-                          days: days,
-                          date: _formatDate(rawDate, locale),
-                        ),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: Color(0xFFFBBF24),
-                        ),
-                      ),
+        itemCount:stale.length,
+        separatorBuilder:(_,_)=>Divider(color:th.borderSubtle,height:Workspace.group),
+        itemBuilder:(context,index){
+          final item=stale[index];
+          final rawDate=item.lastActivityAt??item.startedAt??item.createdAt;
+          final days=getDaysInactive(lastActivityAt:item.lastActivityAt,startedAt:item.startedAt,createdAt:item.createdAt);
+          final progress=_formatProgress(item,t);
+          final fallback=Center(child:Icon(LucideIcons.image,color:th.textMuted));
+          return Column(
+            crossAxisAlignment:CrossAxisAlignment.stretch,
+            children:[
+              Row(
+                crossAxisAlignment:CrossAxisAlignment.start,spacing:Workspace.field,
+                children:[
+                  ClipRRect(borderRadius:BorderRadius.circular(Workspace.radius),child:Container(
+                    width:56,height:84,color:th.bgSurface,child:item.coverUrl?.isNotEmpty==true
+                        ? TsundokuImage(imageUrl:item.coverUrl!,blurred:item.isCoverBlurred,fit:BoxFit.cover,errorWidget:fallback)
+                        : fallback,
+                  )),
+                  Expanded(child:Column(
+                    crossAxisAlignment:CrossAxisAlignment.start,spacing:Workspace.tight,
+                    children:[
+                      Text(item.title,style:type.titleSmall),
+                      Wrap(spacing:Workspace.related,children:[
+                        Text(cardTypeLabel(item,t),style:muted),
+                        if(progress.isNotEmpty) Text(progress,style:muted),
+                      ]),
+                      Text(t.staleTriage.daysInactive(days:days,date:_formatDate(rawDate,locale)),
+                        style:type.bodyMedium?.copyWith(color:th.warningText)),
                     ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-
-                // Action buttons (Focus, Pause, Drop, ToPlanned)
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _buildActionButton(
-                        icon: LucideIcons.flame,
-                        label: t.staleTriage.actionFocus,
-                        color: const Color(0xFFFB923C), // orange-400
-                        bgColor: const Color(0x1AFB923C),
-                        borderColor: const Color(0x33FB923C),
-                        onTap: () => _handleFocus(item),
-                      ),
-                      const SizedBox(width: 8),
-                      _buildActionButton(
-                        icon: LucideIcons.pause,
-                        label: t.staleTriage.actionOnHold,
-                        color: const Color(0xFFFBBF24), // amber-400
-                        bgColor: const Color(0x1AFBBF24),
-                        borderColor: const Color(0x33FBBF24),
-                        onTap: () => _handlePause(item),
-                      ),
-                      const SizedBox(width: 8),
-                      _buildActionButton(
-                        icon: LucideIcons.ban,
-                        label: t.staleTriage.actionDrop,
-                        color: const Color(0xFFFB7185), // rose-400
-                        bgColor: const Color(0x1AFB7185),
-                        borderColor: const Color(0x33FB7185),
-                        onTap: () => _handleDrop(item),
-                      ),
-                      const SizedBox(width: 8),
-                      _buildActionButton(
-                        icon: LucideIcons.bookmark,
-                        label: t.staleTriage.actionToPlanned,
-                        color: const Color(0xFF60A5FA), // blue-400
-                        bgColor: const Color(0x1A60A5FA),
-                        borderColor: const Color(0x3360A5FA),
-                        onTap: () => _handleToPlanned(item),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+                  )),
+                ],
+              ),
+              SizedBox(height:th.gap),
+              Wrap(spacing:Workspace.related,runSpacing:Workspace.related,
+                children:[
+                  for (final (label,icon,apply) in [
+                    (t.staleTriage.actionFocus,LucideIcons.flame,_handleFocus),
+                    (t.staleTriage.actionOnHold,LucideIcons.pause,_handlePause),
+                    (t.staleTriage.actionDrop,LucideIcons.ban,_handleDrop),
+                    (t.staleTriage.actionToPlanned,LucideIcons.bookmark,_handleToPlanned),
+                  ])
+                    OutlinedButton.icon(onPressed:()=>apply(item),icon:Icon(icon),label:Text(label)),
+                ]),
+            ],
           );
         },
       );
     }
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 200),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      child: child,
-    );
-  }
-
-  Widget _buildActionButton({
-    required IconData icon,
-    required String label,
-    required Color color,
-    required Color bgColor,
-    required Color borderColor,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: borderColor),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 15, color: color),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: color,
-              ),
-            ),
-          ],
-        ),
-      ),
+      duration:th.motion(Workspace.settle),
+      switchInCurve:Workspace.curve,
+      switchOutCurve:Curves.easeInCubic,
+      child:child,
     );
   }
 }

@@ -109,9 +109,11 @@ void main() {
     await tester.tap(chipFinder);
     await tester.pumpAndSettle();
 
-    // Tap again to toggle off
+    final chip=find.widgetWithText(ChoiceChip, 'Скучно / Затянуто');
+    expect(tester.widget<ChoiceChip>(chip).selected,isTrue);
     await tester.tap(chipFinder);
     await tester.pumpAndSettle();
+    expect(tester.widget<ChoiceChip>(chip).selected,isFalse);
   });
 
   testWidgets('saves selected reason and notes via API and triggers onSaved', (

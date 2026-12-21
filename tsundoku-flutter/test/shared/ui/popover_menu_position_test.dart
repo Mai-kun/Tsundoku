@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
@@ -5,6 +6,40 @@ import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 
 void main() {
+  testWidgets('custom popover owns one keyboard stop and restores it after Escape and Back', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: TsundokuPopoverMenu<int>(
+            id:'tools',
+            label:'Tools',
+            selected:0,
+            options:const [PopoverOption(value:0,label:'Edit')],
+            onSelect:(_){},
+            trigger:(_, _) => const Icon(Icons.menu),
+          ),
+        ),
+      ),
+    ));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    final trigger = tester.widget<InkWell>(find.byType(InkWell));
+    expect(trigger.focusNode!.hasPrimaryFocus,isTrue);
+    for(final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.space]){
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+      expect(find.text('Edit'), findsOneWidget);
+      if (key == LogicalKeyboardKey.enter) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      } else {
+        await tester.binding.handlePopRoute();
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Edit'),findsNothing);
+      expect(trigger.focusNode!.hasPrimaryFocus,isTrue);
+    }
+  });
+
   testWidgets(
     'TsundokuPopoverMenu positions adjacent to trigger, strictly not at (0, 0)',
     (tester) async {
@@ -65,7 +100,7 @@ void main() {
       final option = tester.widget<InkWell>(
         find.ancestor(of: opt1Finder, matching: find.byType(InkWell)).first,
       );
-      expect(option.hoverColor, TsundokuTheme.obsidian.bgHover);
+      expect(option.hoverColor, TsundokuTheme.of(tester.element(opt1Finder)).bgHover);
 
       // Verify position of Option 1 in global coordinates
       final opt1RenderBox = tester.renderObject(opt1Finder) as RenderBox;
@@ -82,9 +117,9 @@ void main() {
         greaterThan(triggerOffset.dy + triggerSize.height),
       );
 
-      // Verify font size is 14px (text-sm)
+      // Labels inherit the same type as other selectable body text.
       final textWidget = tester.widget<Text>(opt1Finder);
-      expect(textWidget.style?.fontSize, 14);
+      expect(textWidget.style?.fontSize, Theme.of(tester.element(opt1Finder)).textTheme.bodyMedium?.fontSize);
     },
   );
 

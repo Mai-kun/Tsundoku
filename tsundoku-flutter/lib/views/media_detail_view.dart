@@ -4054,7 +4054,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       ),
       _ => (
         _buildSidebar(media, t),
-        Theme(data: detailTheme, child: _RightColumn(state: this, t: t, th: th, media: media)),
+        Theme(data: detailTheme, child: _RightColumn(state: this, t: t, media: media)),
       ),
     };
 
@@ -4075,7 +4075,14 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
             header: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _BackRow(t: t, th: th, onBack: widget.onBack),
+                Align(
+                  alignment:AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed:widget.onBack,
+                    icon:const Icon(LucideIcons.arrowLeft,size:Workspace.iconSmall),
+                    label:Text(t.detail.backToLibrary),
+                  ),
+                ),
                 if (media?.franchiseId case final franchiseId?)
                   if (media?.franchiseName case final franchiseTitle?)
                     if (widget.onOpenFranchise case final openFranchise?)
@@ -4241,53 +4248,6 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
   }
 }
 
-class _BackRow extends ConsumerStatefulWidget {
-  final Translations t;
-  final TsundokuTheme th;
-  final VoidCallback onBack;
-
-  const _BackRow({required this.t, required this.th, required this.onBack});
-
-  @override
-  ConsumerState<_BackRow> createState() => _BackRowState();
-}
-
-class _BackRowState extends ConsumerState<_BackRow> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.onBack,
-        behavior: HitTestBehavior.opaque,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              LucideIcons.arrowLeft,
-              size: 16,
-              color: _hovered ? Colors.white : widget.th.textSecondary,
-            ),
-            const SizedBox(width: 6), // gap-1.5
-            Text(
-              widget.t.detail.backToLibrary.toUpperCase(),
-              style: TextStyle(
-                fontSize: 12, // text-xs
-                fontWeight: FontWeight.w600, // font-semibold
-                letterSpacing: 0.06 * 12, // tracking-wider
-                color: _hovered ? Colors.white : widget.th.textSecondary,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// Loading placeholders for the sidebar and main content.
 (Widget, Widget) _detailSkeleton(TsundokuTheme th) => (
   AspectRatio(
@@ -4320,108 +4280,40 @@ class _BackRowState extends ConsumerState<_BackRow> {
 );
 
 /// Error-box (min-h-72 rose).
-class _ErrorBoxView extends ConsumerStatefulWidget {
+class _ErrorBoxView extends StatelessWidget {
   final Translations t;
   final TsundokuTheme th;
   final String message;
   final bool canRetry;
   final VoidCallback onRetry;
 
-  const _ErrorBoxView({
-    required this.t,
-    required this.th,
-    required this.message,
-    required this.canRetry,
-    required this.onRetry,
-  });
+  const _ErrorBoxView({required this.t, required this.th, required this.message, required this.canRetry, required this.onRetry});
 
   @override
-  ConsumerState<_ErrorBoxView> createState() => _ErrorBoxViewState();
-}
-
-class _ErrorBoxViewState extends ConsumerState<_ErrorBoxView> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 288), // min-h-72
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(
-          TsundokuPalette.radiusBox,
-        ), // rounded-xl
-        color: Colors.white.withAlpha(13),
-      ),
-      padding: const EdgeInsets.all(24), // p-6
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            widget.message,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 14,
-              color: const Color(0xFFFECDD3),
-            ), // rose-200
-          ),
-          if (widget.canRetry) ...[
-            const SizedBox(height: 12), // gap-3
-            MouseRegion(
-              onEnter: (_) => setState(() => _hovered = true),
-              onExit: (_) => setState(() => _hovered = false),
-              child: GestureDetector(
-                onTap: widget.onRetry,
-                behavior: HitTestBehavior.opaque,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ), // px-4 py-2
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(6), // rounded-md
-                    color: _hovered ? widget.th.accentHover : widget.th.accent,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        LucideIcons.refreshCw,
-                        size: 15,
-                        color: Colors.white,
-                      ),
-                      const SizedBox(width: 8), // gap-2
-                      Text(
-                        widget.t.common.retry,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(Workspace.group),
+    child:Column(
+      spacing: Workspace.field,
+      children:[
+        Semantics(liveRegion:true,child:Text(message, textAlign:TextAlign.center,
+          style:Theme.of(context).textTheme.bodyMedium?.copyWith(color: th.danger))),
+        if(canRetry) FilledButton.icon(onPressed:onRetry,
+          icon:const Icon(LucideIcons.refreshCw,size:Workspace.iconSmall),
+          label:Text(t.common.retry)),
+      ],
+    ),
+  );
 }
 
 /// Detail header, tabs and external title preview.
 class _RightColumn extends ConsumerStatefulWidget {
   final _MediaDetailViewState state;
   final Translations t;
-  final TsundokuTheme th;
   final MediaDetail media;
 
   const _RightColumn({
     required this.state,
     required this.t,
-    required this.th,
     required this.media,
   });
 
@@ -4443,12 +4335,7 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         DetailHeroColumns(
-          primary: DecoratedBox(
-            decoration: BoxDecoration(
-              color: th.roles.header,
-              borderRadius: BorderRadius.circular(Workspace.panelRadius),
-            ),
-            child: Padding(padding: EdgeInsets.all(th.padding), child: detail_header.DetailHeader(
+          primary: detail_header.DetailHeader(
             key: ValueKey(('detail-header', media.id)),
             title: media.title,
             originalTitle: null,
@@ -4466,7 +4353,7 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
             translatedSynopsis: st._translatedSynopsis,
             translatingSynopsis: st._translatingSynopsis,
             onToggleTranslate: () => unawaited(st._toggleTranslateSynopsis()),
-          ))),
+          ),
           characteristics: DetailCharacteristicsPanel(
             key: ValueKey(media.id),
             rows: specRows(
@@ -4494,7 +4381,7 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
         // Panel stack: incoming slides over, outgoing recedes (grid cell
         // overlap → AnimatedSwitcher stack).
         AnimatedSwitcher(
-          duration: const Duration(milliseconds: 220),
+          duration: th.motion(Workspace.settle),
           switchInCurve: Curves.easeOutCubic, // cubicOut
           layoutBuilder: (currentChild, previousChildren) => Stack(
             alignment: Alignment.topLeft,

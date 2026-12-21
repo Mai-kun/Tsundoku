@@ -115,33 +115,31 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
     );
     final showTitles = _showTitles && titles.isNotEmpty;
 
-    return Column(
+    return Container(
+      padding: EdgeInsets.all(th.padding),
+      decoration: BoxDecoration(color:th.roles.header,
+        borderRadius:BorderRadius.circular(Workspace.panelRadius)),
+      child:Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Text(
+        Semantics(
+          header:true,
+          child:Text(
             widget.title,
-            style: const TextStyle(
-              fontSize: 30,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.75,
-              color: Colors.white,
-              height: 1.2,
-            ),
+            style:Theme.of(context).textTheme.headlineMedium?.copyWith(color:th.textPrimary),
           ),
         ),
         if (titles.isNotEmpty || (widget.originalTitle?.isNotEmpty ?? false))
           Padding(
-            padding: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.only(top: Workspace.tight),
             child: _subtitle(t, th),
           ),
         if (visibleRatings.isNotEmpty) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: Workspace.related),
           Wrap(
-            spacing: 10,
-            runSpacing: 10,
+            spacing: Workspace.related,
+            runSpacing: Workspace.related,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               for (final rating in visibleRatings)
@@ -208,7 +206,7 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
           ),
         ),
       ],
-    );
+    ));
   }
 
   Widget _subtitle(Translations t, TsundokuTheme th) {
@@ -263,13 +261,8 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
     final titles = widget.alternateTitles;
     final label = titles.isEmpty
         ? Text(
-            t.detail.synopsisTitle.toUpperCase(),
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.6,
-              color: th.textSecondary,
-            ),
+            t.detail.synopsisTitle,
+            style: Theme.of(context).textTheme.titleSmall,
           )
         : DetailSynopsisTabs(
             selectedIndex: showTitles ? 1 : 0,

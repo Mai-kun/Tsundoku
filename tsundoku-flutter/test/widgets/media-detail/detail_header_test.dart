@@ -75,7 +75,7 @@ void main() {
     // Кнопка разворота есть (expandable).
     expect(find.textContaining('Читать далее'), findsOneWidget);
     // Секция синопсиса с заголовком.
-    expect(find.text('СИНОПСИС'), findsOneWidget);
+    expect(find.text('Синопсис'), findsOneWidget);
   });
 
   testWidgets('synopsis text has a top gap and actions hover without a fill', (

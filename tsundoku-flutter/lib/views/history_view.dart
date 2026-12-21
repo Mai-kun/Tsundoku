@@ -217,15 +217,13 @@ class _HistoryViewState extends ConsumerState<HistoryView>
           .getHistoryEvents(
             date: _selectedDate.isNotEmpty ? _selectedDate : null,
           );
-      if (!isCurrentServerData) return;
+      if (!isCurrentServerData || sequence != _eventsSequence) return;
       eventsCache.set(cacheKey, nextEvents);
       _loadedEventsKeys.add(freshKey);
-      if (sequence == _eventsSequence) {
-        setState(() {
-          _events = nextEvents;
-          _loadingEvents = false;
-        });
-      }
+      setState(() {
+        _events = nextEvents;
+        _loadingEvents = false;
+      });
     } catch (error) {
       if (!isCurrentServerData) return;
       if (sequence == _eventsSequence) {
@@ -264,7 +262,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
         danger: true,
       ),
     );
-    if (!confirmed) return;
+    if (!confirmed || !isCurrentServerData) return;
 
     final prevEvents = List<HistoryEvent>.from(_events);
     setState(() {
@@ -275,6 +273,9 @@ class _HistoryViewState extends ConsumerState<HistoryView>
     final locale = ref.read(i18nProvider);
     try {
       await ref.read(apiClientProvider).deleteHistoryEvent(event.id);
+      if (!isCurrentServerData) return;
+      ref.read(_historyEventsSwrProvider).clear();
+      _loadedEventsKeys.clear();
       showToast(
         ref,
         ToastOptions(
@@ -310,7 +311,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
         danger: true,
       ),
     );
-    if (!confirmed) return;
+    if (!confirmed || !isCurrentServerData) return;
 
     setState(() => _clearing = true);
     final prevEvents = List<HistoryEvent>.from(_events);
@@ -319,6 +320,19 @@ class _HistoryViewState extends ConsumerState<HistoryView>
     final locale = ref.read(i18nProvider);
     try {
       await ref.read(apiClientProvider).clearAllHistory();
+      if (!isCurrentServerData) return;
+      // Only current dates were cleared. Re-read the surviving archives and
+      // reject any in-flight event page from before the clear operation.
+      _eventsSequence++;
+      _loadedEventsKeys.clear();
+      ref.read(_historyEventsSwrProvider).clear();
+      ref.read(_historyChronicleSwrProvider).clear();
+      setState(() {
+        _events = const [];
+        _loadingEvents = false;
+        _page = const _ChroniclePage([]);
+      });
+      _loadAllItems(++_itemsSequence);
       showToast(
         ref,
         ToastOptions(

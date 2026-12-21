@@ -455,6 +455,18 @@ void main() {
   testWidgets('вкладка активность: полная очистка истории', (tester) async {
     bool cleared = false;
     final api = _StubHistoryApi(
+      onPage: (_) async => {
+        'version': cleared ? 2 : 1,
+        'hasMore': false,
+        'rows': [
+          for (final item in _sampleMedia().take(cleared ? 1 : 2))
+            {
+              ...item.toJson(),
+              'cycleId': item.id,
+              'isCurrent': item.id != 'm1',
+            },
+        ],
+      },
       onClearAllHistory: () async {
         cleared = true;
       },
@@ -473,7 +485,7 @@ void main() {
 
     // ConfirmModal
     expect(
-      find.text('Вы уверены, что хотите полностью очистить историю?'),
+      find.text('Удалить события и даты текущих прохождений? Даты прошлых прохождений сохранятся.'),
       findsOneWidget,
     );
     await tester.tap(find.text('Удалить'));
@@ -481,5 +493,10 @@ void main() {
 
     expect(cleared, isTrue);
     expect(find.text('Elden Ring'), findsNothing);
+    await tester.tap(find.text('Хроника'));
+    await tester.pumpAndSettle();
+    expect(find.text('Цикл 1'), findsOneWidget);
+    expect(find.text('Elden Ring'), findsWidgets);
+    expect(find.text('Sousou no Frieren'), findsNothing);
   });
 }

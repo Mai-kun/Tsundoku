@@ -28,6 +28,7 @@ class AppearanceTab extends ConsumerWidget {
       uiSettingsProvider.select((s) => s.quotesNotesSideBySide),
     );
     final currentLocale = ref.watch(i18nProvider);
+    final isAndroid = Theme.of(context).platform == TargetPlatform.android;
 
     return SettingsTabLayout(
       embedded: embedded,
@@ -100,7 +101,9 @@ class AppearanceTab extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                t.settingsModal.appearance.appIconTitle,
+                isAndroid
+                    ? t.iconFlow.desktopIconTitle
+                    : t.settingsModal.appearance.appIconTitle,
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
@@ -109,7 +112,9 @@ class AppearanceTab extends ConsumerWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                t.settingsModal.appearance.appIconDescription,
+                isAndroid
+                    ? t.iconFlow.desktopIconDescription
+                    : t.settingsModal.appearance.appIconDescription,
                 style: TextStyle(fontSize: 12, color: theme.textMuted),
               ),
               const SizedBox(height: 16),

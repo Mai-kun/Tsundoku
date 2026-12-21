@@ -119,15 +119,15 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
 
     String displayLabel;
     if (widget.label != null && widget.label!.isNotEmpty) {
-      displayLabel = widget.label!.toUpperCase();
+      displayLabel = widget.label!;
     } else if (widget.mediaType == 'game') {
-      displayLabel = t.creator.developer.toUpperCase();
+      displayLabel = t.creator.developer;
     } else if (widget.role == CreatorRole.studio) {
-      displayLabel = t.creator.studio.toUpperCase();
+      displayLabel = t.creator.studio;
     } else if (widget.role == CreatorRole.director) {
-      displayLabel = t.creator.director.toUpperCase();
+      displayLabel = t.creator.director;
     } else {
-      displayLabel = t.creator.author.toUpperCase();
+      displayLabel = t.creator.author;
     }
 
     return Container(
@@ -192,12 +192,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                         displayLabel,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 10, // text-[10px]
-                          fontWeight: FontWeight.w700, // font-bold
-                          letterSpacing: 0.6, // tracking-wider
-                          color: th.textMuted, // text-muted
-                        ),
+                        style: Theme.of(context).textTheme.titleSmall,
                       ),
                       Text(
                         widget.creatorName,
@@ -353,13 +348,8 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                     children: [
                       Expanded(
                         child: Text(
-                          t.creator.staffHeading.toUpperCase(),
-                          style: TextStyle(
-                            fontSize: 12, // text-xs
-                            fontWeight: FontWeight.w700, // font-bold
-                            letterSpacing: 0.6, // tracking-wider
-                            color: th.textPrimary,
-                          ),
+                          t.creator.staffHeading,
+                          style: Theme.of(context).textTheme.titleSmall,
                         ),
                       ),
                       PeopleSizeToggle(
@@ -437,13 +427,8 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  t.creator.otherWorks.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.6,
-                    color: th.textPrimary,
-                  ),
+                  t.creator.otherWorks,
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
                 const SizedBox(height: 8), // space-y-2
                 SingleChildScrollView(

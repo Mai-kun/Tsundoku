@@ -68,13 +68,8 @@ class _DetailCharacteristicsPanelState
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(
-            t.detail.detailsTitle.toUpperCase(),
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.6,
-              color: th.textSecondary,
-            ),
+            t.detail.detailsTitle,
+            style: Theme.of(context).textTheme.titleSmall,
           ),
         ),
         Flexible(

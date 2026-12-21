@@ -344,13 +344,8 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection>
                   children: [
                     Flexible(
                       child: Text(
-                        t.detail.linkedSourcesTitle.toUpperCase(),
-                        style: TextStyle(
-                          fontSize: 12, // text-xs
-                          fontWeight: FontWeight.w700, // font-bold
-                          letterSpacing: 0.6, // tracking-wider
-                          color: th.textPrimary,
-                        ),
+                        t.detail.linkedSourcesTitle,
+                        style: Theme.of(context).textTheme.titleSmall,
                       ),
                     ),
                     if (_sources.isNotEmpty) ...[

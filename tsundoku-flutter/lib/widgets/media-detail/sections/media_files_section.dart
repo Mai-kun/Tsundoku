@@ -246,13 +246,8 @@ class DetailFilesPanel extends ConsumerWidget {
               const SizedBox(width: 8), // gap-2
               Expanded(
                 child: Text(
-                  t.detail.filesTitle.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 12, // text-xs
-                    fontWeight: FontWeight.w700, // font-bold
-                    letterSpacing: 0.6, // tracking-wider
-                    color: th.textPrimary,
-                  ),
+                  t.detail.filesTitle,
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
               ),
               if (count > 0)

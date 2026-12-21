@@ -144,9 +144,9 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Страницы'), findsOneWidget);
-      expect(find.text('ОБ ИЗДАНИИ'), findsOneWidget);
+      expect(find.text('Об издании'), findsOneWidget);
       expect(find.text('Ваши заметки и мысли'), findsOneWidget);
-      expect(find.text('АВТОР'), findsOneWidget);
+      expect(find.text('Автор'), findsOneWidget);
       expect(find.text('Миядзаки'), findsOneWidget);
     },
   );
@@ -203,7 +203,7 @@ void main() {
     );
 
     expect(find.textContaining('Достижения не загружены'), findsOneWidget);
-    expect(find.text('РАЗРАБОТЧИК'), findsOneWidget);
+    expect(find.text('Разработчик'), findsOneWidget);
     // Цитаты: game без quotesJson → нет.
     expect(find.byType(DetailQuotePanel), findsNothing);
   });

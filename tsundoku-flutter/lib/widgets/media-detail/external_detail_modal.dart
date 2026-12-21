@@ -597,13 +597,8 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              t.detail.detailsTitle.toUpperCase(),
-              style: TextStyle(
-                fontSize: 12, // text-xs
-                fontWeight: FontWeight.w700, // font-bold
-                letterSpacing: 0.6, // tracking-wider
-                color: th.textPrimary,
-              ),
+              t.detail.detailsTitle,
+              style: Theme.of(context).textTheme.titleSmall,
             ),
             const SizedBox(height: 8), // mb-2
             Container(

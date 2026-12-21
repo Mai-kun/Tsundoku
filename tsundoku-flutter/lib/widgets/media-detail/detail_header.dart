@@ -11,6 +11,7 @@ import '../../shared/i18n/index.dart';
 import '../../entities/media/model/media_labels.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/ui/button.dart';
+import 'detail_page_layout.dart';
 import 'detail_synopsis_body.dart';
 import 'detail_synopsis_tab.dart';
 
@@ -125,14 +126,15 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            header: true,
-            child: Text(
-              widget.title,
-              style: Theme.of(context).textTheme.headlineMedium
-                  ?.copyWith(color: th.textPrimary),
+          if (!DetailPageLayout.isStacked(context))
+            Semantics(
+              header: true,
+              child: Text(
+                widget.title,
+                style: Theme.of(context).textTheme.headlineMedium
+                    ?.copyWith(color: th.textPrimary),
+              ),
             ),
-          ),
           if (titles.isNotEmpty || (widget.originalTitle?.isNotEmpty ?? false))
             Padding(
               padding: const EdgeInsets.only(top: Workspace.tight),

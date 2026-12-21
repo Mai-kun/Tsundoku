@@ -44,7 +44,8 @@ class DetailPageLayout extends StatelessWidget {
         _ => padding.right,
       };
       if (sidebar == null ||
-          constraints.maxWidth - padding.left - rightInset < Workspace.desktop) {
+          constraints.maxWidth - padding.left - rightInset <
+              Workspace.desktop) {
         final body = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

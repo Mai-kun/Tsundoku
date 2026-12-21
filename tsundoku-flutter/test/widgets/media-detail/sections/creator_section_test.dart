@@ -126,7 +126,7 @@ void main() {
     await tester.pump();
     await tester.pumpAndSettle();
 
-    expect(find.text('АВТОР'), findsOneWidget);
+    expect(find.text('Автор'), findsOneWidget);
     expect(find.text('Kentaro Miura'), findsOneWidget);
     expect(find.byIcon(LucideIcons.bookOpen), findsOneWidget);
     final search = find.byTooltip('Искать другие работы в базе');
@@ -258,7 +258,7 @@ void main() {
       ],
     );
 
-    expect(find.text('СТУДИЯ'), findsOneWidget);
+    expect(find.text('Студия'), findsOneWidget);
     expect(
       find.textContaining(RegExp('Авторы и создатели', caseSensitive: false)),
       findsOneWidget,
@@ -305,7 +305,7 @@ void main() {
     await tester.pump();
     await tester.pumpAndSettle();
 
-    expect(find.text('РАЗРАБОТЧИК'), findsOneWidget);
+    expect(find.text('Разработчик'), findsOneWidget);
     expect(find.byIcon(LucideIcons.gamepad2), findsOneWidget);
   });
 

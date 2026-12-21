@@ -858,7 +858,9 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                     for (final axis in _axes)
                       if (savedMap[axis.key] != null)
                         Padding(
-                          padding: const EdgeInsets.only(top: Workspace.related),
+                          padding: const EdgeInsets.only(
+                            top: Workspace.related,
+                          ),
                           child: Row(
                             children: [
                               SizedBox(

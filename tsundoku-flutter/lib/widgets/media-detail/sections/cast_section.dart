@@ -310,13 +310,8 @@ class _CastSectionState extends ConsumerState<CastSection> {
             children: [
               Expanded(
                 child: Text(
-                  display.title.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 12, // text-xs
-                    fontWeight: FontWeight.w700, // font-bold
-                    letterSpacing: 0.6, // tracking-wider
-                    color: th.textPrimary,
-                  ),
+                  display.title,
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
               ),
               if (hasSupporting)

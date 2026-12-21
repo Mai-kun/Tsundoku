@@ -4051,6 +4051,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     final media = _media;
     final isLoading = _isLoading;
     final detailTheme = _coverTheme(th, media);
+    final margin = Workspace.margin(MediaQuery.sizeOf(context).width);
 
     ref.listen<JobsState>(jobsClientProvider, _observeJobs);
 
@@ -4089,7 +4090,12 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       child: Stack(
         children: [
           DetailPageLayout(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 44),
+            padding: EdgeInsets.fromLTRB(
+              margin,
+              Workspace.inset,
+              margin,
+              Workspace.touch,
+            ),
             contentScrollController: widget.scrollController,
             header: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

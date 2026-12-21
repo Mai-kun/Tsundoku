@@ -98,13 +98,8 @@ class _BookEditionSectionState extends ConsumerState<BookEditionSection> {
               Icon(LucideIcons.library, size: 16, color: th.accentSoft),
               const SizedBox(width: 8), // gap-2
               Text(
-                edition.heading.toUpperCase(),
-                style: TextStyle(
-                  fontSize: 12, // text-xs
-                  fontWeight: FontWeight.w700, // font-bold
-                  letterSpacing: 0.6, // tracking-wider
-                  color: th.textPrimary,
-                ),
+                edition.heading,
+                style: Theme.of(context).textTheme.titleSmall,
               ),
             ],
           ),

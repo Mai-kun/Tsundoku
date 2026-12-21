@@ -58,7 +58,7 @@ void main() {
       }),
     );
 
-    expect(find.text('ОБ ИЗДАНИИ'), findsOneWidget);
+    expect(find.text('Об издании'), findsOneWidget);
     expect(find.text('Издатель'), findsOneWidget);
     expect(find.text('Азбука'), findsOneWidget);
     expect(find.text('320 стр.'), findsOneWidget);
@@ -87,7 +87,7 @@ void main() {
       locale: i18n.Locale.en,
     );
 
-    expect(find.text('PUBLICATION'), findsOneWidget);
+    expect(find.text('Publication'), findsOneWidget);
     expect(find.text('320 pages'), findsOneWidget);
     expect(find.text('Copy'), findsOneWidget);
     expect(find.byTooltip('Copy ISBN'), findsOneWidget);

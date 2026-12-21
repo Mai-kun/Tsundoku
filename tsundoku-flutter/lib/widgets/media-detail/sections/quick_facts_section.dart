@@ -132,13 +132,8 @@ class QuickFactsSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          t.detail.quickFacts.toUpperCase(),
-          style: TextStyle(
-            fontSize: 12, // text-xs
-            fontWeight: FontWeight.w600, // font-semibold
-            letterSpacing: 1.68, // tracking-[0.14em]
-            color: th.textMuted, // text-muted
-          ),
+          t.detail.quickFacts,
+          style: Theme.of(context).textTheme.titleSmall,
         ),
         const SizedBox(height: 8), // space-y-2
         Wrap(

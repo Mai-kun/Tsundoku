@@ -32,12 +32,22 @@ class CycleStatsPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
     final theme = TsundokuTheme.of(context);
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(Workspace.panelRadius),
+      side: BorderSide(color: theme.borderSubtle),
+    );
     return Material(
       color: theme.bgCard,
       borderRadius: BorderRadius.circular(Workspace.panelRadius),
       child: ExpansionTile(
-        title: Text(t.cycleStats.title),
-        leading: const Icon(LucideIcons.history),
+        shape: shape,
+        collapsedShape: shape,
+        tilePadding: EdgeInsets.symmetric(horizontal: theme.padding),
+        title: Text(
+          t.cycleStats.title,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        leading: const Icon(LucideIcons.history, size: Workspace.icon),
         expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
         childrenPadding: EdgeInsets.fromLTRB(
           theme.padding,
@@ -68,6 +78,9 @@ class _CountersState extends ConsumerState<_Counters> {
     final t = ref.watch(tProvider);
     final locale = ref.watch(i18nProvider);
     final labels = t.cycleStats;
+    final theme = TsundokuTheme.of(context);
+    final type = Theme.of(context).textTheme;
+    final helpStyle = type.bodySmall?.copyWith(color: theme.textMuted);
     final months = t.stats.months;
     final choices = [
       labels.whole,
@@ -95,8 +108,8 @@ class _CountersState extends ConsumerState<_Counters> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: Workspace.related,
+          runSpacing: Workspace.related,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             ChoiceChip(
@@ -149,7 +162,7 @@ class _CountersState extends ConsumerState<_Counters> {
               ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: Workspace.inset),
         ref
             .watch(request)
             .when(
@@ -171,15 +184,14 @@ class _CountersState extends ConsumerState<_Counters> {
                   if (value is! int) return const SizedBox.shrink();
                   return MergeSemantics(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: Workspace.tight,
+                      ),
                       child: Row(
                         children: [
                           if (key == 'repeatedCompletions') ...[
                             CustomPaint(
-                              painter: _RepeatHatch(
-                                TsundokuTheme.of(context).roles.c1,
-                                TsundokuTheme.of(context).bgCard,
-                              ),
+                              painter: _RepeatHatch(theme.roles.c1, theme.bgCard),
                               child: const SizedBox.square(
                                 dimension: Workspace.field,
                               ),
@@ -187,15 +199,12 @@ class _CountersState extends ConsumerState<_Counters> {
                             const SizedBox(width: Workspace.related),
                           ],
                           Expanded(child: Text(label)),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: Workspace.field),
                           Text(
                             '$value',
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
+                            style: type.titleMedium?.copyWith(
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
                           ),
                         ],
                       ),
@@ -205,8 +214,8 @@ class _CountersState extends ConsumerState<_Counters> {
 
                 final completed = stats['completedCycles'];
                 final repeated = stats['repeatedCompletions'];
-                final roles = TsundokuTheme.of(context).roles;
-                return Column(
+                final roles = theme.roles;
+                final completions = Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (completed is int &&
@@ -215,8 +224,8 @@ class _CountersState extends ConsumerState<_Counters> {
                         repeated >= 0 &&
                         repeated <= completed)
                       Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: Workspace.field,
+                        padding: const EdgeInsets.only(
+                          bottom: Workspace.related,
                         ),
                         // This compares repeat completions with *all* completions.
                         // Unique works in the period remain a separate metric.
@@ -256,13 +265,15 @@ class _CountersState extends ConsumerState<_Counters> {
                     counter(labels.repeated, 'repeatedCompletions'),
                     counter(labels.dropped, 'droppedCycles'),
                     counter(labels.unknown, 'undatedCompletions'),
-                    const SizedBox(height: 8),
-                    Text(labels.help),
-                    const Divider(height: 24),
-                    Text(
-                      labels.activity,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
+                    const SizedBox(height: Workspace.related),
+                    Text(labels.help, style: helpStyle),
+                  ],
+                );
+                final lifetime = Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(labels.activity, style: type.titleMedium),
+                    const SizedBox(height: Workspace.related),
                     counter(t.stats.pages, 'lifetimePages'),
                     counter(t.stats.chapters, 'lifetimeChapters'),
                     counter(labels.volumes, 'lifetimeVolumes'),
@@ -270,9 +281,33 @@ class _CountersState extends ConsumerState<_Counters> {
                     counter(labels.minutes, 'estimatedViewingMinutes'),
                     counter(labels.manual, 'manualGameHours'),
                     counter(labels.steam, 'steamHours'),
-                    const SizedBox(height: 8),
-                    Text(labels.units),
+                    const SizedBox(height: Workspace.related),
+                    Text(labels.units, style: helpStyle),
                   ],
+                );
+                return LayoutBuilder(
+                  builder: (context, constraints) {
+                    // Give each group room for the localized label and value.
+                    if (constraints.maxWidth <
+                        MediaQuery.textScalerOf(context).scale(800)) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          completions,
+                          const SizedBox(height: Workspace.group),
+                          lifetime,
+                        ],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: completions),
+                        const SizedBox(width: Workspace.section),
+                        Expanded(child: lifetime),
+                      ],
+                    );
+                  },
                 );
               },
             ),

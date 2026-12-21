@@ -142,6 +142,10 @@ void main() {
     expect(find.text('15%'), findsOneWidget);
     expect(find.text('10%'), findsNWidgets(2)); // movie & book
     expect(find.text('5%'), findsOneWidget);
+    // Hours and percentages share a trailing keyline across the legend.
+    final edge = tester.getRect(find.text('120 ч.')).right;
+    expect(tester.getRect(find.text('40%')).right, closeTo(edge, 1));
+    expect(tester.getRect(find.text('5%')).right, closeTo(edge, 1));
   });
 
   testWidgets('нулевое время: кольцо рендерится пустым, 0% на карточках', (

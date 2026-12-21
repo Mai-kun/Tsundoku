@@ -20,6 +20,7 @@ class RatingPsychology extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
     final theme = TsundokuTheme.of(context);
+    final type = Theme.of(context).textTheme;
 
     final typeLabels = <String, String>{
       'game': t.stats.games,
@@ -48,31 +49,22 @@ class RatingPsychology extends ConsumerWidget {
         .toList();
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: Workspace.field,
+          runSpacing: Workspace.tight,
           children: [
-            Text(
-              t.stats.ratingPsychology,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                letterSpacing: -0.4,
-                color: theme.textPrimary,
-              ),
-            ),
+            Text(t.stats.ratingPsychology, style: type.titleMedium),
             if (stats.averageScore > 0)
               Text(
                 t.stats.averageScoreChip(
                   score: formatStatsScore(stats.averageScore),
                 ),
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: theme.roles.warning,
-                ),
+                style: type.labelMedium?.copyWith(color: theme.roles.warning),
               ),
           ],
         ),
@@ -97,66 +89,31 @@ class RatingPsychology extends ConsumerWidget {
 
         if (typeScores.isNotEmpty) ...[
           const SizedBox(height: 16),
-          Container(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: theme.roles.subdued)),
-            ),
-            padding: const EdgeInsets.only(top: 8), // pt-2
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  t.stats.averageByCategory,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: 1.0,
-                    color: theme.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final item in typeScores)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: theme.roles.subdued),
-                          color: theme.roles.subdued,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              '${item.label}: ',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: theme.roles.warning,
-                              ),
-                            ),
-                            Text(
-                              '${formatStatsScore(item.score)} ★',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: theme.roles.warning,
-                              ),
-                            ),
-                          ],
+          Text(t.stats.averageByCategory, style: type.labelLarge),
+          const SizedBox(height: Workspace.related),
+          Wrap(
+            spacing: Workspace.inset,
+            runSpacing: Workspace.related,
+            children: [
+              for (final item in typeScores)
+                MergeSemantics(
+                  child: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        '${item.label}: ',
+                        style: type.bodySmall?.copyWith(color: theme.textMuted),
+                      ),
+                      Text(
+                        '${formatStatsScore(item.score)} ★',
+                        style: type.labelMedium?.copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
-                  ],
+                    ],
+                  ),
                 ),
-              ],
-            ),
+            ],
           ),
         ],
       ],

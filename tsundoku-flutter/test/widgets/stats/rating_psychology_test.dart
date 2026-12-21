@@ -66,6 +66,26 @@ Future<void> pumpRatingPsychology(
 }
 
 void main() {
+  testWidgets('narrow scaled rating headings keep their score visible', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 1200);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpRatingPsychology(
+      tester,
+      stats: _makeStats(averageScore: 8.4),
+      width: 264,
+    );
+    final heading = tester.getRect(find.text('Психология оценок'));
+    final average = tester.getRect(find.text('Средняя: 8.4 ★'));
+    expect(average.top, greaterThan(heading.bottom));
+    expect(average.left, heading.left);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('шапка: тайтл и бейдж средней оценки', (tester) async {
     final stats = _makeStats(averageScore: 8.4);
     await pumpRatingPsychology(tester, stats: stats);

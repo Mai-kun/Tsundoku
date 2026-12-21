@@ -1,0 +1,10 @@
+{
+  "notLoaded": "Recommendations have not been requested yet.",
+  "load": "Load from {source}",
+  "refresh": "Refresh from {source}",
+  "failed": "Could not load recommendations. Try again.",
+  "offline": "Go online to load recommendations.",
+  "unavailable": "No enabled source can recommend titles for this work.",
+  "sourcesFailed": "Could not check the available sources.",
+  "cannotOpen": "This recommendation could not be opened."
+}

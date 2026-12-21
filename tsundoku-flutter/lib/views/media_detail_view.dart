@@ -20,6 +20,7 @@ import '../features/update-progress/optimistic_progress.dart';
 import '../features/update-progress/series_progress_controller.dart';
 import '../features/update-progress/status_promotion_toast.dart';
 import '../shared/api/api.dart';
+import '../shared/api/offline_mode.dart';
 import '../shared/api/server_session.dart';
 import '../shared/api/jobs_client.dart';
 import '../shared/i18n/index.dart';
@@ -558,6 +559,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
   String? _autoRelatedAttemptedId;
 
   RelatedEntry? _previewRelatedItem;
+  bool _previewRecommendation = false;
   MediaStatus _previewStatus = MediaStatus.planned;
   bool _previewAddingBusy = false;
   bool _previewRelatedLoading = false;
@@ -565,8 +567,12 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
   // ignore: unused_field
   bool _isEnriching = false;
 
-  List<ExternalRecommendation> _recommendations =
-      const <ExternalRecommendation>[];
+  List<ExternalRecommendation>? _recommendations;
+  bool _recommendationsLoading = false;
+  bool _recommendationsFailed = false;
+  int _recommendationsSequence = 0;
+  bool _sourcesPending = false;
+  bool _sourcesFailed = false;
 
   bool _deleteBusy = false;
   Object? _deleteError;
@@ -742,21 +748,28 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     if (cachedSources != null && cachedSources.isNotEmpty) {
       _availableSources = cachedSources;
     } else {
+      _sourcesPending = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!isCurrentServerData) return;
-        unawaited(
-          ref
-              .read(apiClientProvider)
-              .getSources()
-              .then((res) {
-                if (!isCurrentServerData) return;
-                sourcesCache.set('all', res);
-                if (res.isNotEmpty) {
-                  setState(() => _availableSources = res);
-                }
-              })
-              .catchError((Object _) {}),
-        );
+        if (isCurrentServerData) unawaited(_loadSources());
+      });
+    }
+  }
+
+  Future<void> _loadSources() async {
+    try {
+      final sources = await ref.read(apiClientProvider).getSources();
+      if (!isCurrentServerData) return;
+      ref.read(_sourcesSwrProvider).set('all', sources);
+      setState(() {
+        _availableSources = sources;
+        _sourcesPending = false;
+        _sourcesFailed = false;
+      });
+    } catch (_) {
+      if (!isCurrentServerData) return;
+      setState(() {
+        _sourcesPending = false;
+        _sourcesFailed = true;
       });
     }
   }
@@ -913,6 +926,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       _refreshReloading = false;
       _refreshError = null;
       _relatedSequence++;
+      _resetRecommendations();
       _relatedLoading = false;
       _related = const [];
       _autoRelatedAttemptedId = null;
@@ -930,7 +944,6 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
         _related = const <RelatedEntry>[];
         _relatedError = null;
         _previewRelatedItem = null;
-        _recommendations = const <ExternalRecommendation>[];
         _progressError = null;
         _statusError = null;
         _ratingError = null;
@@ -1055,13 +1068,6 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       }
     }
 
-    // Recommendations come back with the detail payload, already parsed by the
-    // server, so the tab is populated on F5 without the panel issuing a request
-    // of its own.
-    final recs = item.recommendations;
-    if (recs != null && recs.isNotEmpty) {
-      _recommendations = recs;
-    }
     return hasStoredAchievements;
   }
 
@@ -1389,7 +1395,83 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     }
   }
 
-  Future<void> _handleRelatedClick(RelatedEntry rel) async {
+  void _resetRecommendations() {
+    _recommendationsSequence++;
+    _recommendations = null;
+    _recommendationsLoading = false;
+    _recommendationsFailed = false;
+  }
+
+  Future<void> _requestRecommendations(
+    MediaDetail media,
+    String source, {
+    required bool refresh,
+  }) async {
+    if (!_isCurrentSeries(media.id) ||
+        _recommendationsLoading ||
+        ref.read(offlineModeProvider).isOffline) {
+      return;
+    }
+    final sequence = ++_recommendationsSequence;
+    setState(() {
+      _recommendationsLoading = true;
+      _recommendationsFailed = false;
+    });
+    try {
+      final result = await ref.read(apiClientProvider).loadRecommendations(
+        media.id,
+        source,
+        forceRefresh: refresh,
+      );
+      if (!_isCurrentSeries(media.id) || sequence != _recommendationsSequence) return;
+      ref.read(mediaDetailCacheProvider).invalidate(media.id);
+      setState(() {
+        _recommendations = result;
+        _recommendationsLoading = false;
+      });
+    } catch (_) {
+      if (!_isCurrentSeries(media.id) || sequence != _recommendationsSequence) return;
+      setState(() {
+        _recommendationsLoading = false;
+        _recommendationsFailed = true;
+      });
+    }
+  }
+
+  void _openRecommendation(MediaDetail media, RecommendationItem rec) {
+    if (!_isCurrentSeries(media.id)) return;
+    if (rec.source.trim().isEmpty || rec.id.trim().isEmpty) {
+      showToast(ref, ToastOptions(title: _t.recoFlow.cannotOpen));
+      return;
+    }
+    final type = recommendationType(media);
+    final library = ref.read(omniLibraryProvider);
+    final index = library.isCurrent ? library.snapshot : null;
+    final id = index?.addedId(ExternalMedia.fromJson({
+      'type': type,
+      'externalId': rec.id,
+      'externalSource': rec.source,
+      'title': rec.title,
+    }));
+    final local = id == null ? null : index?.itemById(id);
+    final source = availableRecommendationSource(media, _availableSources);
+    unawaited(_handleRelatedClick(RelatedEntry(
+      id: rec.id,
+      externalSource: rec.source,
+      type: type,
+      title: rec.title,
+      coverUrl: rec.coverUrl,
+      score: rec.rating,
+      localItem: local,
+    ), recommendation: true, loadDetails: !ref.read(offlineModeProvider).isOffline &&
+        source?.id.toLowerCase() == rec.source.toLowerCase()));
+  }
+
+  Future<void> _handleRelatedClick(
+    RelatedEntry rel, {
+    bool recommendation = false,
+    bool loadDetails = true,
+  }) async {
     if (rel.localItem != null) {
       widget.onOpenRelated(rel.localItem!);
       return;
@@ -1397,9 +1479,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
 
     setState(() {
       _previewRelatedItem = rel;
+      _previewRecommendation = recommendation;
       _previewStatus = MediaStatus.planned;
-      _previewRelatedLoading = true;
+      _previewRelatedLoading = loadDetails;
     });
+    if (!loadDetails) return;
 
     try {
       final details = await ref
@@ -2826,6 +2910,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
   /// spec sheet move with it.
   void _applyRelinked(MediaDetail payload) {
     setState(() {
+      _resetRecommendations();
       _media = payload;
       _syncFrom(payload);
       _related = const <RelatedEntry>[];
@@ -3793,7 +3878,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
               adding: _previewAddingBusy,
               status: _previewStatus,
               onStatusChange: (v) => setState(() => _previewStatus = v),
-              onAdd: (status) {
+              // Related media can join this franchise. Recommendations cannot
+              // infer a franchise relationship from provider suggestions.
+              onAdd: _previewRecommendation ? null : (status) {
                 final rel = _previewRelatedItem;
                 if (rel != null) {
                   unawaited(_addRelatedToLibrary(rel, status));
@@ -4334,9 +4421,30 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
           },
         );
       case SubTab.recommendations:
+        final rows = st._recommendations ?? media.recommendations ?? const <ExternalRecommendation>[];
+        final requested = st._recommendations != null ||
+            media.recommendationsUpdatedAt != null || rows.isNotEmpty;
         return RecommendationsTab(
+          controls: RecommendationActions(
+            media: media,
+            sources: st._availableSources,
+            sourcesPending: st._sourcesPending || st._hasInitialItemFallback,
+            sourcesFailed: st._sourcesFailed,
+            onRetrySources: () {
+              st.setState(() => st._sourcesPending = true);
+              unawaited(st._loadSources());
+            },
+            requested: requested,
+            loading: st._recommendationsLoading,
+            failed: st._recommendationsFailed,
+            onLoad: (source) => unawaited(st._requestRecommendations(
+              media, source, refresh: requested || st._recommendationsFailed,
+            )),
+          ),
+          onOpen: (rec) => st._openRecommendation(media, rec),
+          showEmpty: requested && !st._recommendationsLoading && !st._recommendationsFailed,
           items: [
-            for (final r in st._recommendations)
+            for (final r in rows)
               RecommendationItem(
                 id: r.id,
                 title: r.title,

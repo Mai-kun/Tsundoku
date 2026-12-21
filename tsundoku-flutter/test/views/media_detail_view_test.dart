@@ -15,6 +15,7 @@ import 'package:tsundoku_flutter/features/drop-reason/drop_reason_prompt.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/jobs_client.dart';
 import 'package:tsundoku_flutter/shared/api/server_session.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart' show tProvider;
 import 'package:tsundoku_flutter/shared/search/omni_library.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
@@ -31,6 +32,7 @@ import 'package:tsundoku_flutter/widgets/media-detail/detail_tabs.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_types.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/fill_missing_modal.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/overwrite_confirm_modal.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/panels/related_preview_modal.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/linked_sources_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/notes_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/quotes_section.dart';
@@ -165,6 +167,144 @@ void main() {
     }
     return container;
   }
+
+  const recSource = {
+    'id': 'anilist',
+    'name': 'AniList',
+    'description': '',
+    'mediaTypes': ['manga'],
+    'requiresApiKey': false,
+    'optionalApiKey': false,
+    'isConfigured': true,
+    'hasKey': false,
+    'isEnabled': true,
+    'isScraper': false,
+  };
+  const linked = {'externalSource': 'anilist', 'externalId': '40'};
+  const rec = {'id': '42', 'source': 'AniList', 'title': 'Recommendation'};
+
+  Future<void> tapCard(WidgetTester tester, String label) async {
+    final control = find.text(label);
+    await tester.ensureVisible(control);
+    await tester.pumpAndSettle();
+    await tester.tap(control);
+    await tester.pump(Duration.zero);
+    await tester.pump();
+  }
+
+  testWidgets('recommendations distinguish unrequested, empty and failed refresh', (tester) async {
+    final requests = <RequestOptions>[];
+    final container = await pumpView(
+      tester,
+      initialSubTab: SubTab.recommendations,
+      handler: (request) {
+        if (request.uri.path == '/api/media/m1/recommendations') {
+          requests.add(request);
+          return switch (requests.length) {
+            1 => jsonBody([]),
+            2 => jsonBody([rec]),
+            _ => jsonBody({}, 503),
+          };
+        }
+        return switch (request.uri.path) {
+          '/api/settings/sources' => jsonBody([recSource]),
+          '/api/media/m1' => jsonBody(mediaPayload(linked)),
+          _ => jsonBody([]),
+        };
+      },
+    );
+    final t = container.read(tProvider);
+    final refresh = t.recoFlow.refresh(source: 'AniList');
+    expect(requests, isEmpty);
+    expect(find.text(t.recoFlow.notLoaded), findsOneWidget);
+    expect(find.text(t.detail.noRecommendations), findsNothing);
+    await tapCard(tester, t.recoFlow.load(source: 'AniList'));
+    expect(requests.single.method, 'POST');
+    expect(requests.single.queryParameters['source'], 'anilist');
+    expect(requests.single.queryParameters['forceRefresh'], false);
+    expect(find.text(t.detail.noRecommendations), findsOneWidget);
+    await tapCard(tester, refresh);
+    expect(requests.last.queryParameters['forceRefresh'], true);
+    expect(find.text('Recommendation'), findsOneWidget);
+    await tapCard(tester, refresh);
+    expect(find.text(t.recoFlow.failed), findsOneWidget);
+    expect(find.text('Recommendation'), findsOneWidget);
+    await flushTimers(tester);
+  });
+
+  testWidgets('cached recommendations open the exact library item or preview, never a title match', (tester) async {
+    final opened = <String>[];
+    final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
+    dio.httpClientAdapter = StubAdapter((request) => switch (request.uri.path) {
+      '/api/media' => jsonBody([
+        mediaPayload({'id': 'exact', 'externalSource': 'anilist', 'externalId': '42'}),
+        mediaPayload({'id': 'other', 'title': 'Remake', 'externalSource': 'anilist', 'externalId': '44'}),
+      ]),
+      '/api/media/m1' => jsonBody(mediaPayload({
+        ...linked,
+        'recommendations': [
+          rec,
+          {...rec, 'id': '43', 'title': 'Remake'},
+        ],
+      })),
+      '/api/settings/sources' => jsonBody([{...recSource, 'isEnabled': false}]),
+      _ => jsonBody(null, 404),
+    });
+    final container = ProviderContainer.test(
+      overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+    );
+    final cards = container.read(omniLibraryProvider.notifier).loadCards();
+    await tester.pump(Duration.zero);
+    await cards;
+    await tester.pump(Duration.zero);
+    await pumpView(
+      tester,
+      existingContainer: container,
+      initialSubTab: SubTab.recommendations,
+      onOpenRelated: (item) => opened.add(item.id),
+    );
+    expect(find.text(container.read(tProvider).recoFlow.unavailable), findsOneWidget);
+    await tapCard(tester, 'Recommendation');
+    expect(opened, ['exact']);
+    await tapCard(tester, 'Remake');
+    await tester.pumpAndSettle();
+    expect(opened, ['exact']);
+    final preview = tester.widget<RelatedPreviewModal>(find.byType(RelatedPreviewModal));
+    expect(preview.item?.id, '43');
+    expect(preview.item?.externalSource, 'AniList');
+    expect(preview.onAdd, isNull);
+    await flushTimers(tester);
+  });
+
+  testWidgets('delayed recommendations cannot cross a profile change', (tester) async {
+    final reply = Completer<ResponseBody>();
+    var started = false;
+    final container = await pumpView(
+      tester,
+      initialSubTab: SubTab.recommendations,
+      handler: (request) {
+        if (request.uri.path == '/api/media/m1/recommendations') {
+          started = true;
+          return reply.future;
+        }
+        return switch (request.uri.path) {
+          '/api/settings/sources' => jsonBody([recSource]),
+          '/api/media/m1' => jsonBody(mediaPayload(linked)),
+          _ => jsonBody([]),
+        };
+      },
+    );
+    await tapCard(tester, container.read(tProvider).recoFlow.load(source: 'AniList'));
+    expect(started, isTrue);
+    container.read(serverSessionProvider.notifier).activate((
+      profileId: 'other', url: 'http://127.0.0.1:5151', token: null,
+    ));
+    reply.complete(jsonBody([rec]));
+    await tester.pump(Duration.zero);
+    await tester.pump();
+    expect(find.text('Recommendation'), findsNothing);
+    await flushTimers(tester);
+  });
 
   testWidgets('stored relations discard stale links and open the exact row', (
     tester,

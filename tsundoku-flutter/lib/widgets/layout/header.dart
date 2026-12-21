@@ -10,7 +10,6 @@ import '../../shared/api/jobs_client.dart';
 import '../../shared/api/network_activity.dart';
 import '../../shared/api/offline_mode.dart';
 import '../../shared/i18n/index.dart';
-import '../../shared/theme/tsundoku_theme.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/ui/button.dart';
 import '../../shared/ui/popover_menu.dart';
@@ -53,13 +52,9 @@ class Header extends ConsumerWidget {
     ];
 
     final vpWidth = MediaQuery.sizeOf(context).width;
-    final padH = vpWidth >= 1024
-        ? 32.0
-        : (vpWidth >= 640
-              ? 24.0
-              : vpWidth < 400
-              ? 8.0
-              : 16.0);
+    final target=th.target(context);
+    // Reserve room for all actions, including offline status and job activity.
+    final padH=vpWidth < 360 ? Workspace.related : Workspace.margin(vpWidth);
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: padH),
@@ -70,19 +65,19 @@ class Header extends ConsumerWidget {
           final compact = width < 440 || scaled;
           // Keep the search centered and reserve space for the title.
           final showHistory =
-              vpWidth >= 1024 &&
+              vpWidth >= Workspace.desktop &&
               width >= 720 &&
               (onBack != null || onForward != null);
           // Allow space on both sides for the title and trailing buttons.
           final searchWidth = (width - 448 - 46 - (isOffline ? 128 : 0))
-              .clamp(0.0, vpWidth >= 1024 ? 512.0 : 448.0)
+              .clamp(0.0, vpWidth >= Workspace.desktop ? 512.0 : 448.0)
               .toDouble();
           final centered = !scaled && searchWidth >= 224;
           final trailing = Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               AnimatedSwitcher(
-                duration: const Duration(milliseconds: 180),
+                duration: th.motion(Workspace.settle),
                 switchInCurve: Curves.easeOutCubic,
                 switchOutCurve: Curves.easeInCubic,
                 // Leave transition keys to AnimatedSwitcher so each fade is unique.
@@ -92,15 +87,15 @@ class Header extends ConsumerWidget {
                         key: const ValueKey('updating'),
                         message: t.header.updatingData,
                         child: SizedBox(
-                          width: compact ? 22 : 36,
-                          height: 36,
+                          width: compact ? Workspace.icon : target,
+                          height: target,
                           child: Center(
                             child: SizedBox(
                               width: 16,
                               height: 16,
-                              child: CircularProgressIndicator(
+                              child: th.reducedMotion ? Icon(LucideIcons.activity,size:Workspace.iconSmall,color:th.roles.progress) : CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: th.accentSoft,
+                                color: th.roles.progress,
                               ),
                             ),
                           ),
@@ -108,7 +103,7 @@ class Header extends ConsumerWidget {
                       )
                     : const SizedBox.shrink(key: ValueKey('idle')),
               ),
-              SizedBox(width: compact ? 4 : 10),
+              SizedBox(width: compact ? Workspace.tight : Workspace.related),
               TsundokuPopoverMenu<Locale>(
                 id: 'language-select',
                 options: localeOptions,
@@ -122,10 +117,10 @@ class Header extends ConsumerWidget {
                     ? Tooltip(
                         message: t.header.language,
                         child: SizedBox.square(
-                          dimension: 36,
+                          dimension: target,
                           child: Icon(
                             LucideIcons.languages,
-                            size: 15,
+                            size: Workspace.iconSmall,
                             color: th.textPrimary,
                           ),
                         ),
@@ -137,7 +132,7 @@ class Header extends ConsumerWidget {
                       ),
               ),
               if (onExitClick != null) ...[
-                SizedBox(width: compact ? 4 : 10),
+                SizedBox(width: compact ? Workspace.tight : Workspace.related),
                 Tooltip(
                   message: t.header.exit,
                   child: TsundokuButton(
@@ -147,7 +142,7 @@ class Header extends ConsumerWidget {
                     onPressed: onExitClick,
                     child: Icon(
                       LucideIcons.power,
-                      size: 16,
+                      size: Workspace.iconSmall,
                       color: th.textMuted,
                     ),
                   ),
@@ -162,12 +157,7 @@ class Header extends ConsumerWidget {
               semanticsLabel: title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                letterSpacing: -0.4,
-                color: th.textPrimary,
-              ),
+              style:Theme.of(context).textTheme.titleMedium?.copyWith(color:th.textPrimary),
             ),
           );
           return Row(
@@ -178,18 +168,16 @@ class Header extends ConsumerWidget {
                         children: [
                           IconButton(
                             tooltip: t.arrowsFlow.back,
-                            icon: const Icon(LucideIcons.arrowLeft, size: 18),
+                            icon: const Icon(LucideIcons.arrowLeft, size: Workspace.icon),
                             color: th.textPrimary,
-                            disabledColor: th.textMuted.withValues(alpha: 0.5),
-                            visualDensity: VisualDensity.compact,
+                            disabledColor: th.roles.disabled,
                             onPressed: onBack,
                           ),
                           IconButton(
                             tooltip: t.arrowsFlow.forward,
-                            icon: const Icon(LucideIcons.arrowRight, size: 18),
+                            icon: const Icon(LucideIcons.arrowRight, size: Workspace.icon),
                             color: th.textPrimary,
-                            disabledColor: th.textMuted.withValues(alpha: 0.5),
-                            visualDensity: VisualDensity.compact,
+                            disabledColor: th.roles.disabled,
                             onPressed: onForward,
                           ),
                           const SizedBox(width: 8),
@@ -253,37 +241,37 @@ class _CenteredSearch extends ConsumerWidget {
       children: [
         if (isOffline)
           Padding(
-            padding: const EdgeInsets.only(right: 10), // mr-2.5
+            padding: const EdgeInsets.only(right: Workspace.related),
             child: Tooltip(
               message: t.header.offlineBadgeTooltip,
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
+                  horizontal: Workspace.related,
                   vertical: 4,
-                ), // px-2.5 py-1
+                ),
                 decoration: BoxDecoration(
-                  color: const Color(0x26F59E0B), // bg-amber-500/15
-                  borderRadius: BorderRadius.circular(8), // rounded-lg
+                  color: th.bgCard,
+                  borderRadius: BorderRadius.circular(Workspace.radius),
                   border: Border.all(
-                    color: const Color(0x4DF59E0B),
-                  ), // border-amber-500/30
+                    color: th.warning,
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
-                      LucideIcons.cloudOff, // CloudOff size={15}
-                      size: 15,
-                      color: Color(0xFFFBBF24), // text-amber-400
+                    Icon(
+                      LucideIcons.cloudOff,
+                      size: Workspace.iconSmall,
+                      color: th.warning,
                     ),
                     if (!compact) ...[
-                      const SizedBox(width: 6), // gap-1.5
+                      const SizedBox(width: Workspace.tight),
                       Text(
                         t.header.offlineBadgeText,
-                        style: const TextStyle(
-                          fontSize: 11, // text-[11px]
-                          fontWeight: FontWeight.w600, // font-semibold
-                          color: Color(0xFFFBBF24), // text-amber-400
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: th.warning,
                         ),
                       ),
                     ],
@@ -303,8 +291,8 @@ class _CenteredSearch extends ConsumerWidget {
                   iconOnly: true,
                   onPressed: onSearch,
                   child: Icon(
-                    LucideIcons.search, // Search size={17}
-                    size: 17,
+                    LucideIcons.search,
+                    size: Workspace.iconSmall,
                     color: th.textMuted,
                   ),
                 ),
@@ -321,9 +309,9 @@ class _CenteredSearch extends ConsumerWidget {
                   child: Row(
                     children: [
                       Icon(
-                        LucideIcons.search, // Search size={16}
-                        size: 16,
-                        color: th.textMuted, // text-muted
+                        LucideIcons.search,
+                        size: Workspace.iconSmall,
+                        color: th.textMuted,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -332,10 +320,10 @@ class _CenteredSearch extends ConsumerWidget {
                           child: Text(
                             t.header.searchButton,
                             maxLines: 1,
-                            overflow: TextOverflow.ellipsis, // truncate
-                            style: const TextStyle(
-                              color: Color(0xFFA1A1AA), // text-zinc-400
-                              fontWeight: FontWeight.w400, // font-normal
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: th.textMuted,
+                              fontWeight: FontWeight.w400,
                               fontSize: 14,
                             ),
                           ),
@@ -344,23 +332,23 @@ class _CenteredSearch extends ConsumerWidget {
                       if (showSearchShortcut)
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
+                            horizontal: Workspace.related,
                             vertical: 2,
-                          ), // px-1.5 py-0.5
+                          ),
                           decoration: BoxDecoration(
                             color: th.bgCanvas, // bg-canvas
                             borderRadius: BorderRadius.circular(4), // rounded
                             border: Border.all(
-                              color: Colors.white.withAlpha(20),
-                            ), // white/[0.08]
+                              color: th.borderSubtle,
+                            ),
                           ),
                           child: Text(
                             t.common.searchShortcut,
                             style: TextStyle(
                               fontFamily: 'Inter',
-                              fontSize: 10, // text-[10px]
-                              fontWeight: FontWeight.w500, // font-medium
-                              color: th.textMuted, // text-muted
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: th.textMuted,
                             ),
                           ),
                         ),
@@ -372,7 +360,7 @@ class _CenteredSearch extends ConsumerWidget {
           },
         ),
         Padding(
-          padding: const EdgeInsets.only(left: 10), // ml-2.5
+          padding: const EdgeInsets.only(left: Workspace.related),
           child: const ActivityDropdown(),
         ),
       ],
@@ -405,49 +393,49 @@ class _LanguageTriggerState extends State<_LanguageTrigger> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
+        duration: th.motion(Workspace.quick),
         curve: Curves.easeOutCubic,
-        width: 88, // w-[88px]
-        height: 40, // Button h-10 (md)
+        constraints:BoxConstraints(minHeight:th.target(context)),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(Workspace.radius),
           color: _hovered
               ? th.bgHover
               : widget.isOpen
-              ? TsundokuPalette.subtleSurface
+              ? th.roles.selected
               : Colors.transparent,
         ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(width: 10), // px-2.5
+            const SizedBox(width: Workspace.related),
             Icon(
-              LucideIcons.languages, // Languages size={15}
-              size: 15,
+              LucideIcons.languages,
+              size: Workspace.iconSmall,
               color: _hovered || widget.isOpen ? th.textPrimary : th.textMuted,
             ),
-            const Spacer(), // justify-between
+            const SizedBox(width:Workspace.tight),
             Text(
               widget.code,
-              style: const TextStyle(
-                fontSize: 12, // text-xs
-                fontWeight: FontWeight.w600, // font-semibold
-                color: Colors.white,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: th.textPrimary,
               ),
             ),
-            const Spacer(),
+            const SizedBox(width:Workspace.tight),
             AnimatedRotation(
               turns: widget.isOpen ? 0.5 : 0.0,
-              duration: const Duration(milliseconds: 150),
+              duration: th.motion(Workspace.quick),
               curve: Curves.easeOutCubic,
               child: Icon(
-                LucideIcons.chevronDown, // ChevronDown size={14}
-                size: 14,
+                LucideIcons.chevronDown,
+                size: Workspace.iconSmall,
                 color: _hovered || widget.isOpen
                     ? th.textPrimary
                     : th.textMuted,
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: Workspace.related),
           ],
         ),
       ),

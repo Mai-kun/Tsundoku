@@ -11,6 +11,7 @@ import '../../shared/theme/tsundoku_theme.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/enums.dart';
 import '../../shared/ui/popover_menu.dart';
+import '../../shared/ui/segmented_control.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
 import '../../shared/utils/ui_settings.dart';
 import '../../views/category_model.dart';
@@ -71,6 +72,7 @@ class _SortPriorityPopoverState extends ConsumerState<SortPriorityPopover>
     PopoverCoordinator.instance.registerOpen(context, _hide);
     setState(() => _isOpen = true);
     _portalController.show();
+    _animController.duration = TsundokuTheme.of(context).motion(Workspace.quick);
     _animController.forward(from: 0.0);
   }
 
@@ -115,19 +117,16 @@ class _SortPriorityPopoverState extends ConsumerState<SortPriorityPopover>
         groupId: 'library-sort-priority',
         child: KeyedSubtree(
           key: _triggerKey,
-          child: Semantics(
-            button: true,
-            label: t.sort.priorityTitle,
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _toggle,
-                child: _SortTriggerButton(
-                  label: label,
-                  tooltip: t.sort.priorityTitle,
-                  isOpen: _isOpen,
-                  th: th,
+          child:Semantics(
+            expanded:_isOpen,
+            child:OutlinedButton.icon(
+              onPressed:_toggle,
+              icon:Icon(LucideIcons.arrowUpDown,size:Workspace.iconSmall,color:_isOpen ? th.roles.link : th.textMuted),
+              label:Tooltip(
+                message:t.sort.priorityTitle,
+                child:ConstrainedBox(
+                  constraints:const BoxConstraints(maxWidth:180),
+                  child:Text(label,maxLines:2,overflow:TextOverflow.ellipsis),
                 ),
               ),
             ),
@@ -169,67 +168,6 @@ class _SortPriorityPopoverState extends ConsumerState<SortPriorityPopover>
         ),
       ),
     );
-  }
-}
-
-class _SortTriggerButton extends StatelessWidget {
-  final String label;
-  final String tooltip;
-  final bool isOpen;
-  final TsundokuTheme th;
-
-  const _SortTriggerButton({
-    required this.label,
-    required this.tooltip,
-    required this.isOpen,
-    required this.th,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final body = IgnorePointer(
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        curve: Curves.easeOutCubic,
-        height: 36,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: th.bgElevated,
-          borderRadius: BorderRadius.circular(TsundokuPalette.radiusField),
-          border: Border.all(color: isOpen ? th.accent : th.borderStrong),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              LucideIcons.arrowUpDown,
-              size: 15,
-              color: isOpen ? th.accentSoft : th.textMuted,
-            ),
-            const SizedBox(width: 8),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 180),
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: th.textPrimary,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (!isOpen && tooltip.isNotEmpty) {
-      return Tooltip(message: tooltip, child: body);
-    }
-    return body;
   }
 }
 
@@ -300,16 +238,15 @@ class _SortPopoverPanelState extends ConsumerState<_SortPopoverPanel> {
 
     return Material(
       color: th.bgOverlay,
-      elevation: 12,
-      shadowColor: Colors.black.withAlpha(128),
+      elevation: 4,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(TsundokuPalette.radiusSelector),
+        borderRadius: BorderRadius.circular(Workspace.panelRadius),
         side: BorderSide(color: th.borderStrong),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minWidth: 340, maxWidth: 430),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(Workspace.field),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -334,28 +271,23 @@ class _SortPopoverPanelState extends ConsumerState<_SortPopoverPanel> {
                 },
                 th: th,
               ),
-              const SizedBox(height: 10),
-              SegmentedButton<bool>(
-                showSelectedIcon: false,
-                segments: [
-                  ButtonSegment(value: false, label: Text(t.sort.titlesTab)),
-                  ButtonSegment(
-                    value: true,
-                    label: Text(t.sort.statusGroupsOrder),
-                  ),
+              const SizedBox(height: Workspace.field),
+              TsundokuSegmentedControl<bool>(
+                adaptive:true, expand:true, equalWidth:true,
+                options:[
+                  SegmentedOption(value:false,label:t.sort.titlesTab),
+                  SegmentedOption(value:true,label:t.sort.statusGroupsOrder),
                 ],
-                selected: {_showStatuses},
-                onSelectionChanged: (value) =>
-                    setState(() => _showStatuses = value.single),
+                value:_showStatuses,
+                onChanged:(value)=>setState(()=>_showStatuses=value),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: Workspace.field),
               Flexible(
                 child: ReorderableListView.builder(
                   key: ValueKey(_showStatuses),
                   shrinkWrap: true,
                   primary: false,
                   buildDefaultDragHandles: false,
-                  itemExtent: 44,
                   itemCount: _showStatuses ? order.length : priorities.length,
                   onReorderItem: (oldIndex, newIndex) {
                     if (_showStatuses) {
@@ -369,8 +301,7 @@ class _SortPopoverPanelState extends ConsumerState<_SortPopoverPanel> {
                   },
                   proxyDecorator: (child, index, animation) => Material(
                     color: th.bgElevated,
-                    elevation: 8,
-                    shadowColor: Colors.black.withAlpha(140),
+                    elevation: 4,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(
                         TsundokuPalette.radiusField,
@@ -385,10 +316,8 @@ class _SortPopoverPanelState extends ConsumerState<_SortPopoverPanel> {
                           index: index,
                           child: MouseRegion(
                             cursor: SystemMouseCursors.grab,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                              ),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(minHeight:th.target(context)),
                               child: Row(
                                 children: [
                                   Icon(
@@ -455,44 +384,13 @@ class _SortPopoverHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(LucideIcons.arrowUpDown, size: 15, color: th.accentSoft),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: th.textPrimary,
-            ),
-          ),
-        ),
-        TextButton.icon(
+        Expanded(child:Text(title,style:Theme.of(context).textTheme.titleSmall?.copyWith(color:th.textPrimary))),
+        const SizedBox(width:Workspace.related),
+        Flexible(child: TextButton.icon(
           onPressed: canReset ? onReset : null,
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            foregroundColor: canReset ? th.accentSoft : th.textMuted,
-          ),
-          icon: Icon(
-            LucideIcons.rotateCcw,
-            size: 13,
-            color: canReset ? th.accentSoft : th.textMuted.withAlpha(120),
-          ),
-          label: Text(
-            resetLabel,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: canReset ? th.accentSoft : th.textMuted.withAlpha(120),
-            ),
-          ),
-        ),
+          icon: const Icon(LucideIcons.rotateCcw,size:Workspace.iconSmall),
+          label: Text(resetLabel),
+        )),
       ],
     );
   }
@@ -523,135 +421,40 @@ class _SortPriorityRow extends StatelessWidget {
     final label = criterionLabel(rule.criterion, t);
     final isDesc = rule.direction == SortOrder.desc;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        color: rule.enabled ? th.bgElevated : Colors.transparent,
-        borderRadius: BorderRadius.circular(TsundokuPalette.radiusField),
-        border: Border.all(
-          color: rule.enabled ? th.borderSubtle : Colors.transparent,
-        ),
-      ),
-      child: Row(
-        children: [
+    final direction = isDesc ? t.sort.descending : t.sort.ascending;
+    final compact = MediaQuery.sizeOf(context).width < 480 || MediaQuery.textScalerOf(context).scale(14) > 18;
+    return Padding(
+      padding:const EdgeInsets.only(bottom:Workspace.tight),
+      child:Row(
+        children:[
           ReorderableDragStartListener(
-            index: index,
-            child: MouseRegion(
-              cursor: SystemMouseCursors.grab,
-              child: Padding(
-                padding: const EdgeInsets.all(2),
-                child: Icon(
-                  LucideIcons.gripVertical,
-                  size: 16,
-                  color: th.textMuted,
-                ),
+            index:index,
+            child:MouseRegion(
+              cursor:SystemMouseCursors.grab,
+              child:SizedBox.square(
+                dimension:th.target(context),
+                child:Icon(LucideIcons.gripVertical,size:Workspace.iconSmall,color:th.textMuted),
               ),
             ),
           ),
-          const SizedBox(width: 6),
-          SizedBox(
-            width: 20,
-            child: Text(
-              activeRank != null ? '$activeRank' : '—',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: activeRank != null
-                    ? th.accentSoft
-                    : th.textMuted.withAlpha(120),
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
+          Text(activeRank!=null ? '$activeRank' : '—',style:Theme.of(context).textTheme.labelMedium?.copyWith(
+            color:rule.enabled? th.roles.link : th.textMuted, fontFeatures:const [FontFeature.tabularFigures()],
+          )),
+          Expanded(child:CheckboxListTile(
+            contentPadding:EdgeInsets.zero,
+            value:rule.enabled, onChanged:(_)=>onToggleEnabled(),
+            controlAffinity:ListTileControlAffinity.leading,
+            title:Text(label,style:Theme.of(context).textTheme.bodyMedium?.copyWith(color:rule.enabled ? th.textPrimary : th.textMuted)),
+          )),
+          if(compact)
+            IconButton(tooltip:direction,onPressed:onToggleDirection,
+              icon:Icon(isDesc? LucideIcons.arrowDown:LucideIcons.arrowUp,size:Workspace.iconSmall))
+          else
+            TextButton.icon(
+              onPressed:onToggleDirection,
+              icon:Icon(isDesc? LucideIcons.arrowDown:LucideIcons.arrowUp,size:Workspace.iconSmall),
+              label:Text(direction),
             ),
-          ),
-          const SizedBox(width: 6),
-          Semantics(
-            toggled: rule.enabled,
-            label: label,
-            child: InkWell(
-              onTap: onToggleEnabled,
-              borderRadius: BorderRadius.circular(4),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                curve: Curves.easeOutCubic,
-                width: 18,
-                height: 18,
-                decoration: BoxDecoration(
-                  color: rule.enabled ? th.accent : Colors.transparent,
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(
-                    color: rule.enabled ? th.accent : th.borderStrong,
-                  ),
-                ),
-                child: rule.enabled
-                    ? const Icon(
-                        LucideIcons.check,
-                        size: 12,
-                        color: Colors.white,
-                      )
-                    : null,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: InkWell(
-              onTap: onToggleEnabled,
-              borderRadius: BorderRadius.circular(4),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13,
-                    fontWeight: rule.enabled
-                        ? FontWeight.w500
-                        : FontWeight.w400,
-                    color: rule.enabled ? th.textPrimary : th.textMuted,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          InkWell(
-            onTap: onToggleDirection,
-            borderRadius: BorderRadius.circular(TsundokuPalette.radiusSelector),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: th.bgSurface,
-                borderRadius: BorderRadius.circular(
-                  TsundokuPalette.radiusSelector,
-                ),
-                border: Border.all(color: th.borderSubtle),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    isDesc ? LucideIcons.arrowDown : LucideIcons.arrowUp,
-                    size: 13,
-                    color: rule.enabled ? th.accentSoft : th.textMuted,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    isDesc ? t.sort.descending : t.sort.ascending,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 12,
-                      color: rule.enabled ? th.textSecondary : th.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
         ],
       ),
     );

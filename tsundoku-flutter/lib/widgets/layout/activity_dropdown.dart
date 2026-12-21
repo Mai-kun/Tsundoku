@@ -14,6 +14,7 @@ import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/enums.dart';
 import '../../shared/types/index.dart' show ApiRateLimitStatus;
+import '../../shared/ui/button.dart';
 import '../../shared/ui/popover_menu.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
 import 'job_cancellation_notice.dart';
@@ -160,17 +161,23 @@ class _ActivityDropdownState extends ConsumerState<ActivityDropdown> {
         if (box == null) return const SizedBox.shrink();
         final buttonTop = box.localToGlobal(Offset.zero).dy;
         final buttonRight = box.localToGlobal(Offset(box.size.width, 0)).dx;
-        final screenWidth = MediaQuery.sizeOf(overlayContext).width;
+        final screen = MediaQuery.of(overlayContext);
+        final top = buttonTop + box.size.height + Workspace.related;
+        final maxWidth = (screen.size.width - Workspace.inset).clamp(0.0,384.0).toDouble();
+        final right = (screen.size.width - buttonRight).clamp(Workspace.related,screen.size.width-maxWidth).toDouble();
 
         return Positioned(
-          top: buttonTop + box.size.height + 8, // top: anchor(bottom) + 8px
-          right: screenWidth - buttonRight, // right: anchor(right)
+          top: top,
+          right: right, width:maxWidth,
           child: MouseRegion(
             onEnter: (_) => _cancelHoverClose(),
             onExit: (_) {
               if (_portal.isShowing) _scheduleHoverClose();
             },
-            child: _Popover(state: this, t: t, th: th),
+            child: ConstrainedBox(
+               constraints: BoxConstraints(maxHeight:(screen.size.height-top-screen.padding.bottom-screen.viewInsets.bottom-Workspace.related).clamp(0.0,560.0).toDouble()),
+               child:_Popover(state: this, t: t, th: th),
+            ),
           ),
         );
       },
@@ -208,7 +215,7 @@ class _ActivityButton extends StatefulWidget {
     required this.onPressed,
   });
 
-  bool get spinning => activeCount > 0;
+  bool get spinning => activeCount > 0 && !th.reducedMotion;
 
   @override
   State<_ActivityButton> createState() => _ActivityButtonState();
@@ -247,82 +254,33 @@ class _ActivityButtonState extends State<_ActivityButton>
   @override
   Widget build(BuildContext context) {
     final th = widget.th;
-    final badge = widget.activeCount > 0
-        ? Container(
-            constraints: const BoxConstraints(minWidth: 16), // min-w-4
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            decoration: BoxDecoration(
-              color: th.accentBright, // bg-accent-bright
-              borderRadius: BorderRadius.circular(999), // rounded-full
-            ),
-            child: Text(
-              '${widget.activeCount}',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 10, // text-[10px]
-                height: 16 / 10, // leading-4
-                fontWeight: FontWeight.w700, // font-bold
-                color: Colors.white,
-                fontFeatures: [FontFeature.tabularFigures()], // tabular-nums
+    final hasActive=widget.activeCount>0;
+    final count=hasActive ? widget.activeCount : widget.pendingCount;
+    final fill=hasActive ? th.accent : th.warning;
+    final ink = fill.computeLuminance() > .179 ? Colors.black : Colors.white;
+    final icon = Icon(LucideIcons.activity,size:Workspace.icon,color:th.textMuted);
+    return Tooltip(
+      message:widget.t.activity.open,
+      child:Stack(
+        clipBehavior: Clip.none,
+        children:[
+          TsundokuButton(size:ButtonSize.icon,iconOnly:true,
+            onPressed:widget.onPressed,
+            child:widget.spinning ? RotationTransition(turns:_spin,child:icon) : icon,
+          ),
+          if(count > 0) Positioned(
+            top:-Workspace.tight,right:-Workspace.tight,
+            child:IgnorePointer(
+              child:Container(
+                constraints:const BoxConstraints(minWidth:Workspace.inset),
+                padding:const EdgeInsets.symmetric(horizontal:Workspace.tight),
+                decoration: BoxDecoration(color:fill,borderRadius:BorderRadius.circular(Workspace.radius)),
+                child:Text('$count',textAlign:TextAlign.center,
+                  style:Theme.of(context).textTheme.labelSmall?.copyWith(color:ink,fontFeatures:const [FontFeature.tabularFigures()])),
               ),
             ),
-          )
-        : widget.pendingCount > 0
-        ? Container(
-            constraints: const BoxConstraints(minWidth: 16),
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            decoration: BoxDecoration(
-              color: const Color(0xE6F59E0B), // bg-amber-500/90
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              '${widget.pendingCount}',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 10,
-                height: 16 / 10,
-                fontWeight: FontWeight.w700,
-                color: Colors.black,
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
-            ),
-          )
-        : null;
-
-    return GestureDetector(
-      onTap: widget.onPressed,
-      child: Tooltip(
-        message: widget.t.activity.open,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Container(
-              width: 36, // h-9 w-9
-              height: 36,
-              decoration: BoxDecoration(
-                color: th.bgElevated, // bg-elevated
-                borderRadius: BorderRadius.circular(8), // rounded-lg
-                border: Border.all(
-                  color: Colors.white.withAlpha(20),
-                ), // white/[0.08]
-              ),
-              child: Center(
-                child: widget.spinning
-                    ? RotationTransition(
-                        turns: _spin,
-                        child: Icon(
-                          LucideIcons.activity, // Activity size={17}
-                          size: 17,
-                          color: th.textMuted, // text-muted
-                        ),
-                      )
-                    : Icon(LucideIcons.activity, size: 17, color: th.textMuted),
-              ),
-            ),
-            if (badge != null)
-              Positioned(top: -4, right: -4, child: badge), // -top-1 -right-1
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -348,21 +306,11 @@ class _Popover extends ConsumerWidget {
       child: Container(
         width: 384, // sm:w-96
         constraints: const BoxConstraints(maxHeight: 560),
-        padding: const EdgeInsets.all(12), // p-3
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: const Color(0xFF181B24), // bg-[#181b24]
-          borderRadius: BorderRadius.circular(8), // rounded-lg
-          border: Border.all(
-            color: Colors.white.withAlpha(26),
-          ), // border-white/10
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0xB3000000), // shadow-black/70
-              offset: Offset(0, 25),
-              blurRadius: 50,
-              spreadRadius: -12,
-            ),
-          ],
+          color:th.bgOverlay,
+          borderRadius:BorderRadius.circular(Workspace.panelRadius),
+          border:Border.all(color:th.borderSubtle),
         ),
         child: TsundokuSmoothScrollView(
           child: Column(
@@ -370,18 +318,18 @@ class _Popover extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _Header(th: th, t: t, activeCount: activeCount),
-              const SizedBox(height: 8), // mb-2
+              const SizedBox(height: 8),
               AnimatedSwitcher(
-                duration: const Duration(milliseconds: 180),
+                duration: th.motion(Workspace.settle),
                 switchInCurve: Curves.easeOutCubic,
                 switchOutCurve: Curves.easeInCubic,
                 child: pendingCount > 0
                     ? Padding(
                         key: const ValueKey('pending-review'),
                         padding: const EdgeInsets.only(bottom: 8),
-                        child: _PendingReviewButton(
-                          t: t,
-                          pendingCount: pendingCount,
+                        child: TsundokuButton(
+                          variant:ButtonVariant.primary,
+                          child:Text(t.backgroundJobs.pendingCount(count:pendingCount)),
                           onPressed: () =>
                               state._openProcesses(JobsModalTab.review),
                         ),
@@ -389,7 +337,7 @@ class _Popover extends ConsumerWidget {
                     : const SizedBox.shrink(key: ValueKey('no-pending-review')),
               ),
               AnimatedSwitcher(
-                duration: const Duration(milliseconds: 180),
+                duration: th.motion(Workspace.settle),
                 switchInCurve: Curves.easeOutCubic,
                 switchOutCurve: Curves.easeInCubic,
                 child: jobs.jobs.isEmpty
@@ -404,18 +352,18 @@ class _Popover extends ConsumerWidget {
                             Text(
                               t.activity.empty,
                               style: TextStyle(
-                                fontSize: 14, // text-sm
-                                fontWeight: FontWeight.w500, // font-medium
-                                color: th.textPrimary, // text-ink
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: th.textPrimary,
                               ),
                             ),
-                            const SizedBox(height: 4), // mt-1
+                            const SizedBox(height: 4),
                             Text(
                               t.activity.emptyHint,
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                fontSize: 12, // text-xs
-                                color: th.textMuted, // text-muted
+                                fontSize: 12,
+                                color: th.textMuted,
                               ),
                             ),
                           ],
@@ -445,10 +393,9 @@ class _Popover extends ConsumerWidget {
               ),
               if (state._rateLimits.isNotEmpty)
                 _RateLimitsSection(state: state, t: t, th: th),
-              const SizedBox(height: 12), // mt-3
-              _OpenWindowButton(
-                t: t,
-                th: th,
+              const SizedBox(height: 12),
+              TsundokuButton(
+                child:Text(t.backgroundJobs.openWindow),
                 onPressed: () => state._openProcesses(JobsModalTab.jobs),
               ),
             ],
@@ -472,13 +419,8 @@ class _Header extends StatelessWidget {
       children: [
         Expanded(
           child: Text(
-            t.activity.label.toUpperCase(), // uppercase
-            style: TextStyle(
-              fontSize: 12, // text-xs
-              fontWeight: FontWeight.w700, // font-bold
-              letterSpacing: 0.05 * 12, // tracking-wider
-              color: const Color(0xFFCBD5E1), // text-slate-300
-            ),
+            t.activity.label,
+            style:Theme.of(context).textTheme.titleSmall,
           ),
         ),
         if (activeCount > 0)
@@ -486,74 +428,22 @@ class _Header extends StatelessWidget {
             padding: const EdgeInsets.symmetric(
               horizontal: 8,
               vertical: 2,
-            ), // px-2 py-0.5
+            ),
             decoration: BoxDecoration(
-              color: th.accentBright.withAlpha(51), // bg-accent-bright/20
-              borderRadius: BorderRadius.circular(999), // rounded-full
+              color: th.roles.selected,
+              borderRadius: BorderRadius.circular(999),
             ),
             child: Text(
               '$activeCount',
-              style: const TextStyle(
-                fontSize: 10, // text-[10px]
-                fontWeight: FontWeight.w700, // font-bold
-                color: Color(0xFF8F7FFF), // text-[#8f7fff]
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: th.roles.link,
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
           ),
       ],
-    );
-  }
-}
-
-class _PendingReviewButton extends StatefulWidget {
-  final Translations t;
-  final int pendingCount;
-  final VoidCallback onPressed;
-
-  const _PendingReviewButton({
-    required this.t,
-    required this.pendingCount,
-    required this.onPressed,
-  });
-
-  @override
-  State<_PendingReviewButton> createState() => _PendingReviewButtonState();
-}
-
-class _PendingReviewButtonState extends State<_PendingReviewButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.onPressed,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 8,
-          ), // px-3 py-2
-          decoration: BoxDecoration(
-            color: _hovered
-                ? const Color(0xE6FBBF24) // hover:bg-amber-400/90
-                : const Color(0xE6F59E0B), // bg-amber-500/90
-            borderRadius: BorderRadius.circular(6), // rounded-md
-          ),
-          child: Center(
-            child: Text(
-              widget.t.backgroundJobs.pendingCount(count: widget.pendingCount),
-              style: const TextStyle(
-                fontSize: 12, // text-xs
-                fontWeight: FontWeight.w700, // font-bold
-                color: Colors.black,
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -583,13 +473,8 @@ class _JobCard extends StatelessWidget {
     final title = jobDisplayTitle(job, t);
 
     return Container(
-      margin: const EdgeInsets.only(top: 8), // space-y-2
-      padding: const EdgeInsets.all(10), // p-2.5
-      decoration: BoxDecoration(
-        color: Colors.white.withAlpha(8), // bg-white/[0.03]
-        borderRadius: BorderRadius.circular(6), // rounded-md
-        border: Border.all(color: Colors.white.withAlpha(15)), // white/[0.06]
-      ),
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(vertical:Workspace.related),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -601,9 +486,9 @@ class _JobCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis, // truncate
                   style: TextStyle(
-                    fontSize: 12, // text-xs
-                    fontWeight: FontWeight.w600, // font-semibold
-                    color: th.textPrimary, // text-ink
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: th.textPrimary,
                   ),
                 ),
               ),
@@ -613,28 +498,27 @@ class _JobCard extends StatelessWidget {
                   onPressed: onCancel,
                   icon: const Icon(LucideIcons.x, size: 14),
                   color: th.textMuted,
-                  visualDensity: VisualDensity.compact,
+
                 ),
             ],
           ),
-          const SizedBox(height: 8), // mt-2
-          // progressbar: bg-white/[0.08] h-1 rounded-full; fill accent-bright.
+          const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(999),
             child: Stack(
               children: [
-                Container(height: 4, color: Colors.white.withAlpha(20)),
+                Container(height: 4, color: th.roles.track),
                 FractionallySizedBox(
                   widthFactor: fraction,
                   child: Container(
                     height: 4,
-                    color: th.accentBright, // bg-accent-bright
+                    color: th.roles.progress,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 6), // mt-1.5
+          const SizedBox(height: Workspace.related),
           Row(
             children: [
               Expanded(
@@ -643,19 +527,19 @@ class _JobCard extends StatelessWidget {
                   maxLines: job.status == JobStatus.unknown ? 3 : 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11, // text-[11px]
+                    fontSize: 12,
                     color: job.status == JobStatus.failed
-                        ? const Color(0xFFFDA4AF) // text-rose-300
-                        : th.textMuted, // text-muted
+                        ? th.danger
+                        : th.textMuted,
                   ),
                 ),
               ),
               Text(
                 '${job.progressPercent.round()}%',
                 style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500, // font-medium
-                  color: const Color(0xFF94A3B8), // text-slate-400
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: th.textMuted,
                   fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
@@ -685,12 +569,12 @@ class _RateLimitsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(top: 12), // mt-3
-      padding: const EdgeInsets.only(top: 10), // pt-2.5
-      decoration: const BoxDecoration(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.only(top: Workspace.field),
+      decoration: BoxDecoration(
         border: Border(
-          top: BorderSide(color: Color(0x14FFFFFF)),
-        ), // white/[0.08]
+          top: BorderSide(color: th.borderSubtle),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -699,13 +583,8 @@ class _RateLimitsSection extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  t.activity.rateLimitsTitle.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 11, // text-[11px]
-                    fontWeight: FontWeight.w700, // font-bold
-                    letterSpacing: 0.05 * 11, // tracking-wider
-                    color: const Color(0xFF94A3B8), // text-slate-400
-                  ),
+                  t.activity.rateLimitsTitle,
+                  style:Theme.of(context).textTheme.titleSmall,
                 ),
               ),
               _RefreshButton(
@@ -715,7 +594,7 @@ class _RateLimitsSection extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8), // mb-2
+          const SizedBox(height: 8),
           for (final limit in state._rateLimits)
             _RateLimitCard(limit: limit, t: t, th: th),
         ],
@@ -724,82 +603,22 @@ class _RateLimitsSection extends StatelessWidget {
   }
 }
 
-class _RefreshButton extends StatefulWidget {
+class _RefreshButton extends StatelessWidget {
   final Translations t;
   final bool refreshing;
   final VoidCallback onRefresh;
-
-  const _RefreshButton({
-    required this.t,
-    required this.refreshing,
-    required this.onRefresh,
-  });
+  const _RefreshButton({required this.t,required this.refreshing,required this.onRefresh});
 
   @override
-  State<_RefreshButton> createState() => _RefreshButtonState();
-}
-
-class _RefreshButtonState extends State<_RefreshButton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _spin = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 1), // animate-spin
+  Widget build(BuildContext context) => IconButton(
+    tooltip:t.activity.rateLimitsRefresh,
+    onPressed: refreshing ? null : onRefresh,
+    icon:refreshing && !TsundokuTheme.of(context).reducedMotion
+      ? const SizedBox.square(dimension:Workspace.iconSmall,child:CircularProgressIndicator(strokeWidth:2))
+      : const Icon(LucideIcons.rotateCw,size:Workspace.iconSmall),
   );
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.refreshing) _spin.repeat();
-  }
-
-  @override
-  void didUpdateWidget(_RefreshButton oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.refreshing) {
-      _spin.repeat();
-    } else {
-      _spin.stop();
-    }
-  }
-
-  @override
-  void dispose() {
-    _spin.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = widget.t;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: Tooltip(
-        message: t.activity.rateLimitsRefresh,
-        child: GestureDetector(
-          onTap: widget.onRefresh,
-          child: Container(
-            width: 24, // h-6 w-6
-            height: 24,
-            decoration: BoxDecoration(
-              color: Colors.transparent,
-              borderRadius: BorderRadius.circular(6), // rounded-md
-            ),
-            child: RotationTransition(
-              turns: _spin,
-              child: Icon(
-                LucideIcons.rotateCw, // RefreshCw size={13}
-                size: 13,
-                color: Colors.white.withAlpha(120), // text-muted
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
-/// Show the remaining quota, or the reset time when the quota is unknown.
 class _RateLimitCard extends StatelessWidget {
   final ApiRateLimitStatus limit;
   final Translations t;
@@ -816,13 +635,8 @@ class _RateLimitCard extends StatelessWidget {
     if (limit.limit <= 0) {
       final isCoolingDown = limit.resetSecondsRemaining > 0;
       return Container(
-        margin: const EdgeInsets.only(top: 8), // space-y-2
-        padding: const EdgeInsets.all(8), // p-2
-        decoration: BoxDecoration(
-          color: Colors.white.withAlpha(8), // bg-white/[0.03]
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: Colors.white.withAlpha(15)), // white/[0.06]
-        ),
+        margin: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.symmetric(vertical:Workspace.related),
         child: Row(
           children: [
             Expanded(
@@ -830,23 +644,23 @@ class _RateLimitCard extends StatelessWidget {
                 limit.provider,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12, // text-xs
-                  fontWeight: FontWeight.w500, // font-medium
-                  color: Color(0xFFE2E8F0), // text-slate-200
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: th.textPrimary,
                 ),
               ),
             ),
-            Text(
+            Flexible(child:Text(
               isCoolingDown
                   ? t.activity.resetInSeconds(sec: limit.resetSecondsRemaining)
                   : t.activity.rateLimitsUnlimited,
               style: TextStyle(
-                fontSize: 11, // text-[11px]
+                fontSize: 12,
                 color: isCoolingDown ? th.warning : th.textMuted,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
-            ),
+            )),
           ],
         ),
       );
@@ -855,19 +669,14 @@ class _RateLimitCard extends StatelessWidget {
     final ratio = limit.limit > 0 ? limit.remaining / limit.limit : 0.0;
     final percent = (ratio * 100).round().clamp(0, 100);
     final barColor = limit.remaining <= 0
-        ? const Color(0xE6F43F5E) // bg-rose-500/90
+        ? th.danger
         : ratio < 0.3
-        ? const Color(0xE6F59E0B) // bg-amber-500/90
-        : const Color(0xE610B981); // bg-emerald-500/90
+        ? th.warning
+        : th.success;
 
     return Container(
-      margin: const EdgeInsets.only(top: 8), // space-y-2
-      padding: const EdgeInsets.all(8), // p-2
-      decoration: BoxDecoration(
-        color: Colors.white.withAlpha(8),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: Colors.white.withAlpha(15)),
-      ),
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(vertical:Workspace.related),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -878,33 +687,33 @@ class _RateLimitCard extends StatelessWidget {
                   limit.provider,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
-                    color: Color(0xFFE2E8F0),
+                    color: th.textPrimary,
                   ),
                 ),
               ),
-              Text(
+              Flexible(child:Text(
                 t.activity.remaining(
                   remaining: limit.remaining,
                   limit: limit.limit,
                 ),
-                style: const TextStyle(
-                  fontSize: 11, // text-[11px]
-                  fontWeight: FontWeight.w500, // font-medium
-                  color: Color(0xFF94A3B8), // text-slate-400
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: th.textMuted,
                   fontFeatures: [FontFeature.tabularFigures()],
                 ),
-              ),
+              )),
             ],
           ),
-          const SizedBox(height: 6), // mt-1.5
+          const SizedBox(height: Workspace.related),
           ClipRRect(
             borderRadius: BorderRadius.circular(999),
             child: Stack(
               children: [
-                Container(height: 4, color: Colors.white.withAlpha(20)),
+                Container(height: 4, color: th.roles.track),
                 FractionallySizedBox(
                   widthFactor: percent / 100,
                   alignment: Alignment.centerLeft,
@@ -913,94 +722,32 @@ class _RateLimitCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 4), // mt-1
+          const SizedBox(height: 4),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
+              Expanded(child:Text(
                 limit.resetSecondsRemaining > 0
                     ? t.activity.resetInSeconds(
                         sec: limit.resetSecondsRemaining,
                       )
                     : t.activity.resetReady,
                 style: TextStyle(
-                  fontSize: 10, // text-[10px]
-                  color: th.textMuted, // text-muted
+                  fontSize: 12,
+                  color: th.textMuted,
                 ),
-              ),
+              )),
               Text(
                 '$percent%',
                 style: TextStyle(
-                  fontSize: 10, // text-[10px]
-                  color: th.textMuted, // text-muted
-                  // font-mono tabular-nums
+                  fontSize: 12,
+                  color: th.textMuted,
                   fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _OpenWindowButton extends StatefulWidget {
-  final Translations t;
-  final TsundokuTheme th;
-  final VoidCallback onPressed;
-
-  const _OpenWindowButton({
-    required this.t,
-    required this.th,
-    required this.onPressed,
-  });
-
-  @override
-  State<_OpenWindowButton> createState() => _OpenWindowButtonState();
-}
-
-class _OpenWindowButtonState extends State<_OpenWindowButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.onPressed,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 8,
-          ), // px-3 py-2
-          decoration: BoxDecoration(
-            color: _hovered
-                ? widget
-                      .th
-                      .bgElevated // hover:bg-elevated
-                : widget.th.bgSurface, // bg-field (— var(--bg-surface))
-            borderRadius: BorderRadius.circular(6), // rounded-md
-            border: Border.all(color: Colors.white.withAlpha(26)), // white/10
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                widget.t.backgroundJobs.openWindow,
-                style: TextStyle(
-                  fontSize: 12, // text-xs
-                  fontWeight: FontWeight.w600, // font-semibold
-                  color: _hovered
-                      ? Colors
-                            .white // hover:text-white
-                      : widget.th.textPrimary, // text-ink
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

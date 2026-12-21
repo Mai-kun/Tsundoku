@@ -1,5 +1,3 @@
-/// 1:1 port of `mediatracker-ui/src/features/filter-and-sort/FilterBar.svelte`.
-///
 /// Library toolbar with grouping, status filters, search, and sort controls. Search is debounced.
 library;
 
@@ -13,10 +11,8 @@ import '../../entities/media/model/media_labels.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/search/search_command_field.dart';
 import '../../shared/search/search_commands.dart';
-import '../../shared/theme/tsundoku_theme.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/enums.dart';
-import '../../shared/ui/badge.dart';
 import '../../shared/ui/popover_menu.dart';
 import '../../shared/ui/total_badge.dart';
 import '../../shared/utils/ui_settings.dart';
@@ -190,11 +186,10 @@ class _FilterBarState extends ConsumerState<FilterBar> {
     final count = widget.counts[widget.status];
 
     final filters = Wrap(
-      spacing: 8,
-      runSpacing: 8,
+      spacing: th.gap,
+      runSpacing: th.gap,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Icon(LucideIcons.slidersHorizontal, size: 16, color: th.textMuted),
         TsundokuPopoverMenu<String>(
           id: 'library-group',
           options: groupOptions,
@@ -204,11 +199,10 @@ class _FilterBarState extends ConsumerState<FilterBar> {
           placement: PopoverPlacement.bottomStart,
           openOnHover: true,
           closeDelay: 220,
-          trigger: (context, ctx) => _IconButtonTrigger(
-            tooltip: t.grouping.label,
+          trigger: (context, ctx) => _FilterTrigger(
             icon: groupIcon(widget.groupBy),
-            th: th,
-            showTooltip: !ctx.isOpen,
+            tooltip:t.grouping.label,
+            open:ctx.isOpen,
           ),
         ),
         TsundokuPopoverMenu<StatusFilter>(
@@ -220,11 +214,11 @@ class _FilterBarState extends ConsumerState<FilterBar> {
           placement: PopoverPlacement.bottomStart,
           openOnHover: true,
           closeDelay: 220,
-          trigger: (context, ctx) => _StatusTrigger(
-            label: _labelForStatus(widget.status, t),
-            count: count,
-            th: th,
-            showTooltip: !ctx.isOpen,
+          trigger: (context, ctx) => _FilterTrigger(
+            label: _labelForStatus(widget.status,t),
+            count:count,
+            tooltip:t.status.label,
+            open:ctx.isOpen,
           ),
         ),
         ?widget.footer,
@@ -252,7 +246,7 @@ class _FilterBarState extends ConsumerState<FilterBar> {
     final searchAndSort = LayoutBuilder(
       builder: (context, bounds) {
         // Leave room for the search icons and input beside the sort trigger.
-        if (bounds.maxWidth < 320) {
+        if (bounds.maxWidth < 440 || MediaQuery.textScalerOf(context).scale(14)>18) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -277,15 +271,9 @@ class _FilterBarState extends ConsumerState<FilterBar> {
         );
       },
     );
-    final pad = MediaQuery.sizeOf(context).width >= 640 ? 14.0 : 12.0;
-
-    return Container(
-      padding: EdgeInsets.all(pad),
-      decoration: BoxDecoration(
-        color: th.bgSurface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: th.borderSubtle),
-      ),
+    // Home supplies the outer keyline. Avoid a field-like panel around fields.
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical:th.gap),
       child: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth >= 660) {
@@ -302,7 +290,7 @@ class _FilterBarState extends ConsumerState<FilterBar> {
             children: [
               Wrap(
                 alignment: WrapAlignment.spaceBetween,
-                runSpacing: 8,
+                runSpacing: th.gap,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [filters, total],
               ),
@@ -316,120 +304,51 @@ class _FilterBarState extends ConsumerState<FilterBar> {
   }
 }
 
-class _IconButtonTrigger extends StatelessWidget {
+/// PopoverMenu owns focus and activation. Both triggers use one visual contract.
+class _FilterTrigger extends StatelessWidget {
   final String tooltip;
-  final IconData icon;
-  final TsundokuTheme th;
-  final bool showTooltip;
-
-  const _IconButtonTrigger({
-    required this.tooltip,
-    required this.icon,
-    required this.th,
-    this.showTooltip = true,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    // Let the popover handle presses by keeping its visual button out of the gesture arena.
-    final body = IgnorePointer(
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
-        curve: Curves.easeOutCubic,
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: !showTooltip ? TsundokuPalette.subtleSurface : th.bgElevated,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: !showTooltip
-                ? th.accent.withAlpha(102)
-                : Colors.white.withAlpha(26),
-          ), // white/10
-        ),
-        child: Icon(
-          icon,
-          size: 16,
-          color: !showTooltip ? th.textPrimary : th.textMuted,
-        ),
-      ),
-    );
-    if (showTooltip && tooltip.isNotEmpty) {
-      return Tooltip(message: tooltip, child: body);
-    }
-    return body;
-  }
-}
-
-class _StatusTrigger extends StatelessWidget {
-  final String label;
+  final IconData? icon;
+  final String? label;
   final int? count;
-  final TsundokuTheme th;
-  final bool showTooltip;
+  final bool open;
 
-  const _StatusTrigger({
-    required this.label,
-    required this.count,
-    required this.th,
-    this.showTooltip = true,
+  const _FilterTrigger({
+    this.icon,
+    this.label,
+    this.count,
+    required this.open,
+    required this.tooltip,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final open = !showTooltip;
-    final body = IgnorePointer(
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
-        curve: Curves.easeOutCubic,
-        height: 36,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: open ? TsundokuPalette.subtleSurface : th.bgElevated,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: open ? th.accent.withAlpha(102) : Colors.white.withAlpha(26),
-          ),
+  Widget build(BuildContext context){
+    final th=TsundokuTheme.of(context);
+    final target=th.target(context);
+    final content=IgnorePointer(
+      child:Container(
+        constraints:BoxConstraints(minHeight:target,minWidth:target),
+        decoration:BoxDecoration(
+          color:open ? th.roles.selected : th.bgElevated,
+          border:Border.all(color:open ? th.roles.ring : th.borderStrong),
+          borderRadius:BorderRadius.circular(Workspace.radius),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: th.textPrimary,
+        child:icon!=null ? Icon(icon,size:Workspace.iconSmall,color:th.textPrimary)
+          : Padding(
+              padding:const EdgeInsets.symmetric(horizontal:Workspace.field),
+              child:Row(
+                mainAxisSize:MainAxisSize.min,
+                spacing:Workspace.related,
+                children:[
+                  Flexible(child:Text(label!,style:Theme.of(context).textTheme.labelLarge)),
+                  if(count!=null)
+                    Text('$count',style:Theme.of(context).textTheme.labelMedium?.copyWith(color:th.textMuted,fontFeatures:const [FontFeature.tabularFigures()])),
+                  AnimatedRotation(turns:open ? .5 : 0,duration:th.motion(Workspace.quick),curve:Workspace.curve,
+                    child:Icon(LucideIcons.chevronDown,size:Workspace.iconSmall,color:th.textMuted)),
+                ],
               ),
             ),
-            if (count != null) ...[
-              const SizedBox(width: 6),
-              TsundokuBadge(
-                tone: BadgeTone.neutral,
-                size: BadgeSize.xs,
-                borderRadius: 9999, // rounded-full
-                child: Text('$count'),
-              ),
-            ],
-            const SizedBox(width: 6),
-            AnimatedRotation(
-              turns: open ? 0.5 : 0.0,
-              duration: const Duration(milliseconds: 140),
-              curve: Curves.easeOutCubic,
-              child: Icon(
-                LucideIcons.chevronDown,
-                size: 14,
-                color: open ? th.textPrimary : th.textMuted,
-              ),
-            ),
-          ],
-        ),
       ),
     );
-    if (showTooltip && label.isNotEmpty) {
-      return Tooltip(message: label, child: body);
-    }
-    return body;
+    return open ? content : Tooltip(message:tooltip,child:content);
   }
 }

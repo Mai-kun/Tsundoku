@@ -525,6 +525,7 @@ class _BaseCardState extends ConsumerState<BaseCard>
           child: AspectRatio(
             aspectRatio: 2 / 3, // aspect-[2/3]
             child: PosterCardSurface(
+              showProgress: widget.progress != null,
               borderRadius: borderRadius,
               focused: _focused,
               hovered: _hovered,

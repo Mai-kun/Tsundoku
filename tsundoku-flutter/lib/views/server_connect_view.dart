@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import '../shared/api/server_connections.dart';
 import '../shared/i18n/index.dart';
 import '../shared/theme/tsundoku_tokens.dart';
+import '../shared/ui/badge.dart';
 import '../shared/ui/server_profile_actions.dart';
 import '../shared/ui/text_field.dart';
 
@@ -243,7 +244,9 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all(
+              Workspace.margin(MediaQuery.sizeOf(context).width),
+            ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
               child: Column(
@@ -267,7 +270,7 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                           color: th.roles.link,
                         ),
                       ),
-                      const SizedBox(width: 14),
+                      const SizedBox(width: Workspace.field),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -307,10 +310,12 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                   // Saved profiles list (when available)
                   if (profiles.isNotEmpty) ...[
                     Container(
-                      padding: const EdgeInsets.all(18),
+                      padding: const EdgeInsets.all(Workspace.inset),
                       decoration: BoxDecoration(
                         color: th.bgSurface,
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(
+                          Workspace.panelRadius,
+                        ),
                         border: Border.all(color: th.borderSubtle),
                       ),
                       child: Column(
@@ -339,9 +344,10 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: Workspace.related),
                           for (var i = 0; i < profiles.length; i++) ...[
-                            if (i > 0) const SizedBox(height: 10),
+                            if (i > 0)
+                              const SizedBox(height: Workspace.related),
                             _ProfileCard(
                               profile: profiles[i],
                               isActive:
@@ -358,15 +364,17 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: Workspace.group),
                   ],
 
                   // Add / Edit server form
                   Container(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(Workspace.inset),
                     decoration: BoxDecoration(
                       color: th.bgSurface,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(
+                        Workspace.panelRadius,
+                      ),
                       border: Border.all(color: th.borderSubtle),
                     ),
                     child: Column(
@@ -393,31 +401,25 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                               ),
                           ],
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: Workspace.field),
                         Text(
                           labels.nameLabel,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: th.textSecondary,
-                          ),
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(color: th.textSecondary),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: Workspace.tight),
                         TsundokuTextField(
                           controller: _nameController,
                           enabled: !_isSubmitting && !_isDiscovering,
                           placeholder: labels.nameExample,
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: Workspace.field),
                         Text(
                           labels.urlLabel,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: th.textSecondary,
-                          ),
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(color: th.textSecondary),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: Workspace.tight),
                         TsundokuTextField(
                           controller: _urlController,
                           enabled: !_isSubmitting && !_isDiscovering,
@@ -429,40 +431,40 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                           placeholder: t.serverConnect.remoteUrlPlaceholder,
                           onSubmitted: (_) => _handleConnectForm(),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: Workspace.field),
                         Text(
                           labels.tokenLabel,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: th.textSecondary,
-                          ),
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(color: th.textSecondary),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: Workspace.tight),
                         TsundokuTextField(
                           controller: _tokenController,
                           enabled: !_isSubmitting && !_isDiscovering,
                           onChanged: (_) => _tokenUrl = _urlController.text,
                           obscureText: _obscureToken,
                           placeholder: t.serverConnect.tokenPlaceholder,
-                          suffix: GestureDetector(
-                            onTap: () =>
-                                setState(() => _obscureToken = !_obscureToken),
-                            child: Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: Icon(
+                          suffix: SizedBox.square(
+                            dimension: th.target(context),
+                            child: IconButton(
+                              tooltip: _obscureToken
+                                  ? t.appearance.showSecret
+                                  : t.appearance.hideSecret,
+                              onPressed: () => setState(
+                                () => _obscureToken = !_obscureToken,
+                              ),
+                              icon: Icon(
                                 _obscureToken
                                     ? LucideIcons.eye
                                     : LucideIcons.eyeOff,
-                                size: 16,
-                                color: th.textMuted,
+                                size: Workspace.iconSmall,
                               ),
                             ),
                           ),
                           onSubmitted: (_) => _handleConnectForm(),
                         ),
                         if (_errorMessage != null) ...[
-                          const SizedBox(height: 14),
+                          const SizedBox(height: Workspace.field),
                           Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
@@ -493,10 +495,10 @@ class _ServerConnectViewState extends ConsumerState<ServerConnectView> {
                             ),
                           ),
                         ],
-                        const SizedBox(height: 18),
+                        const SizedBox(height: Workspace.inset),
                         Wrap(
-                          spacing: 10,
-                          runSpacing: 10,
+                          spacing: Workspace.related,
+                          runSpacing: Workspace.related,
                           children: [
                             ElevatedButton.icon(
                               onPressed: (_isSubmitting || _isDiscovering)
@@ -579,42 +581,33 @@ class _ProfileCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(tProvider);
     final labels = strings.serverConnect;
-    final (Color dotColor, String statusText) = switch (pingResult?.status) {
-      ServerPingStatus.online => (th.success, labels.online),
-      ServerPingStatus.unauthorized => (th.warning, labels.needsToken),
+    final (BadgeTone tone, String statusText) = switch (pingResult?.status) {
+      ServerPingStatus.online => (BadgeTone.success, labels.online),
+      ServerPingStatus.unauthorized => (BadgeTone.warning, labels.needsToken),
       ServerPingStatus.forbidden => (
-        th.warningText,
+        BadgeTone.warning,
         strings.profileFlow.forbidden,
       ),
-      ServerPingStatus.offline => (th.danger, labels.offline),
-      null => (th.textMuted, labels.checking),
+      ServerPingStatus.offline => (BadgeTone.danger, labels.offline),
+      null => (BadgeTone.neutral, labels.checking),
     };
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(Workspace.field),
       decoration: BoxDecoration(
         color: isActive ? th.roles.selected : th.bgCanvas,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(Workspace.radius),
         border: Border.all(color: isActive ? th.roles.edge : th.borderSubtle),
       ),
       child: ServerProfileActions(
         details: Row(
           children: [
-            Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(
-                color: dotColor,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Wrap(
-                    spacing: 6,
+                    spacing: Workspace.related,
                     runSpacing: 4,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
@@ -626,24 +619,7 @@ class _ProfileCard extends ConsumerWidget {
                           color: th.textPrimary,
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: dotColor.withAlpha(28),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          statusText,
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: dotColor,
-                          ),
-                        ),
-                      ),
+                      TsundokuBadge(tone: tone, child: Text(statusText)),
                       if (profile.apiToken != null &&
                           profile.apiToken!.isNotEmpty)
                         Icon(
@@ -653,7 +629,7 @@ class _ProfileCard extends ConsumerWidget {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: Workspace.tight),
                   Text(
                     profile.url,
                     style: TextStyle(

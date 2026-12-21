@@ -74,6 +74,34 @@ Future<_Storage> _edit(
 }
 
 void main() {
+  testWidgets('phone profile form exposes a labelled token visibility action', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _edit(
+      tester,
+      desktop: false,
+      pinger: (url, {apiToken}) async =>
+          const ServerPingResult(ServerPingStatus.online),
+    );
+    final strings = ProviderScope.containerOf(
+      tester.element(find.byType(ServerConnectView)),
+    ).read(tProvider);
+    final show = find.byTooltip(strings.appearance.showSecret);
+    await tester.ensureVisible(show);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(show).shortestSide, greaterThanOrEqualTo(48));
+    await tester.tap(show);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip(strings.appearance.hideSecret), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField).last).obscureText,
+      isFalse,
+    );
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   for (final desktop in [false, true]) {
     final form = desktop ? 'desktop' : 'startup';
     testWidgets('$form clears credentials before testing another origin', (

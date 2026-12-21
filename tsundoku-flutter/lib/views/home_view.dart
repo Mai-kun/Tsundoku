@@ -542,7 +542,9 @@ class _HomeViewState extends ConsumerState<HomeView>
             tools: _tools(t, compact),
           ),
         ),
-        if (_searchType != null || _searchSource != null || _search.trim().isNotEmpty)
+        if (_searchType != null ||
+            _searchSource != null ||
+            _search.trim().isNotEmpty)
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.only(top: th.gap),
@@ -553,7 +555,11 @@ class _HomeViewState extends ConsumerState<HomeView>
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.symmetric(vertical: th.gap),
-              child: Text(t.selectFlow.individual, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: th.textMuted)),
+              child: Text(
+                t.selectFlow.individual,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: th.textMuted),
+              ),
             ),
           ),
           PinnedHeaderSliver(
@@ -601,7 +607,14 @@ class _HomeViewState extends ConsumerState<HomeView>
               spacing: th.gap,
               runSpacing: th.gap,
               children: [
-                Semantics(liveRegion: true, child: Text(errorMessage(_loadError!, ref.watch(i18nProvider)),style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: th.roles.error))),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    errorMessage(_loadError!, ref.watch(i18nProvider)),
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: th.roles.error),
+                  ),
+                ),
                 TextButton(
                   key: const ValueKey('library-retry'),
                   onPressed: _refresh,
@@ -622,8 +635,13 @@ class _HomeViewState extends ConsumerState<HomeView>
                   liveRegion: true,
                   child: Text(
                     [
-                      if (_fits > 0) t.timeBudget.summary(fitting: _fits,finishable: _finishable),
-                      if (_unknownPace > 0) t.gridFlow.unknownCount(count: _unknownPace),
+                      if (_fits > 0)
+                        t.timeBudget.summary(
+                          fitting: _fits,
+                          finishable: _finishable,
+                        ),
+                      if (_unknownPace > 0)
+                        t.gridFlow.unknownCount(count: _unknownPace),
                     ].join('\n'),
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
@@ -744,7 +762,8 @@ class _HomeViewState extends ConsumerState<HomeView>
   ) {
     final empty = _items.isEmpty;
     final budget = _timeBudget;
-    final budgetOnly = !empty && budget != null && !_hasSearch && status == null;
+    final budgetOnly =
+        !empty && budget != null && !_hasSearch && status == null;
     final category = widget.selectedCategory;
     final filters = [
       if (category != null)
@@ -763,59 +782,71 @@ class _HomeViewState extends ConsumerState<HomeView>
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: Workspace.field,
-          children: [
-            Icon(
-              empty ? LucideIcons.inbox : budgetOnly ? LucideIcons.clock3 : LucideIcons.search,
-              size: Workspace.iconLarge,
-              color: th.textMuted,
-            ),
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                empty ? t.gridFlow.emptyLibrary : budgetOnly ? t.timeBudget.emptyTitle : t.library.emptyTitle,
-                textAlign: TextAlign.center,
-                style: type.titleMedium,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: Workspace.field,
+            children: [
+              Icon(
+                empty
+                    ? LucideIcons.inbox
+                    : budgetOnly
+                    ? LucideIcons.clock3
+                    : LucideIcons.search,
+                size: Workspace.iconLarge,
+                color: th.textMuted,
               ),
-            ),
-            if (budgetOnly || filters.isNotEmpty)
-              Text(
-                budgetOnly ? t.timeBudget.emptyHint(timeLabel: formatTimeBudgetChip(budget,t:t)) : filters.join(' · '),
-                textAlign: TextAlign.center,
-                style: type.bodyMedium?.copyWith(color: th.textSecondary),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  empty
+                      ? t.gridFlow.emptyLibrary
+                      : budgetOnly
+                      ? t.timeBudget.emptyTitle
+                      : t.library.emptyTitle,
+                  textAlign: TextAlign.center,
+                  style: type.titleMedium,
+                ),
               ),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: th.gap,
-              runSpacing: th.gap,
-              children: [
-                if (empty && widget.onSearchLibrary != null)
-                  FilledButton(
-                    onPressed: widget.onSearchLibrary,
-                    child: Text(t.gridFlow.findTitle),
-                  ),
-                if (empty && widget.onImportLibrary != null)
-                  OutlinedButton(
-                    onPressed: widget.onImportLibrary,
-                    child: Text(t.gridFlow.importTitles),
-                  ),
-                if (budgetOnly)
-                  FilledButton(
-                    onPressed: () => setState(() => _timeBudget = null),
-                    child: Text(t.timeBudget.reset),
-                  )
-                else if (filters.isNotEmpty)
-                  TextButton(
-                    onPressed: _clearFilters,
-                    child: Text(t.gridFlow.clearFilters),
-                  ),
-              ],
-            ),
-          ],
+              if (budgetOnly || filters.isNotEmpty)
+                Text(
+                  budgetOnly
+                      ? t.timeBudget.emptyHint(
+                          timeLabel: formatTimeBudgetChip(budget, t: t),
+                        )
+                      : filters.join(' · '),
+                  textAlign: TextAlign.center,
+                  style: type.bodyMedium?.copyWith(color: th.textSecondary),
+                ),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: th.gap,
+                runSpacing: th.gap,
+                children: [
+                  if (empty && widget.onSearchLibrary != null)
+                    FilledButton(
+                      onPressed: widget.onSearchLibrary,
+                      child: Text(t.gridFlow.findTitle),
+                    ),
+                  if (empty && widget.onImportLibrary != null)
+                    OutlinedButton(
+                      onPressed: widget.onImportLibrary,
+                      child: Text(t.gridFlow.importTitles),
+                    ),
+                  if (budgetOnly)
+                    FilledButton(
+                      onPressed: () => setState(() => _timeBudget = null),
+                      child: Text(t.timeBudget.reset),
+                    )
+                  else if (filters.isNotEmpty)
+                    TextButton(
+                      onPressed: _clearFilters,
+                      child: Text(t.gridFlow.clearFilters),
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -989,7 +1020,12 @@ class _HomeViewState extends ConsumerState<HomeView>
                 Flexible(
                   child: Semantics(
                     header: true,
-                    child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: type.titleLarge),
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: type.titleLarge,
+                    ),
                   ),
                 ),
                 if (count != null)
@@ -1000,7 +1036,9 @@ class _HomeViewState extends ConsumerState<HomeView>
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
-                if (count != null && stale > 0 && widget.onOpenStaleBacklog != null)
+                if (count != null &&
+                    stale > 0 &&
+                    widget.onOpenStaleBacklog != null)
                   _StaleAction(
                     label: t.staleTriage.staleCountBadge(count: stale),
                     onTap: widget.onOpenStaleBacklog!,
@@ -1089,68 +1127,72 @@ class _HomeViewState extends ConsumerState<HomeView>
   }
 
   List<Widget> _tools(Translations t, bool compact) => [
-      TsundokuPopoverMenu<int?>(
-        id: 'library-time-budget',
-        options: [
-          PopoverOption(value: null, label: t.timeBudget.options.all),
-          PopoverOption(value: 15, label: t.timeBudget.options.m15),
-          PopoverOption(value: 30, label: t.timeBudget.options.m30),
-          PopoverOption(value: 45, label: t.timeBudget.options.m45),
-          PopoverOption(value: 60, label: t.timeBudget.options.h1),
-          PopoverOption(value: 90, label: t.timeBudget.options.h1_5),
-          PopoverOption(value: 120, label: t.timeBudget.options.h2_plus),
-        ],
-        selected: _timeBudget,
-        onSelect: (value) => setState(() => _timeBudget = value),
-        label: _timeBudget == null ? t.timeBudget.filterTitle : '${t.timeBudget.filterTitle}, ${formatTimeBudgetChip(_timeBudget!, t: t)}',
-        placement: PopoverPlacement.bottomStart,
-        openOnHover: true,
-        closeDelay: 220,
-        initiallyOpen: widget.initiallyOpenTimeBudget,
-        footer: (_, footer) => _CustomTimeBudget(
-          t: t,
-          onApply: (value) {
-            setState(() => _timeBudget = value);
-            footer.close();
-          },
-        ),
-        trigger: (context, ctx) => FilterTrigger(
-          icon: LucideIcons.clock3,
-          tooltip: t.timeBudget.filterTitle,
-          label: _timeBudget == null ? null : formatTimeBudgetChip(_timeBudget!, t: t),
-          open: ctx.isOpen,
-        ),
-      ),
-      IconButton(
-        tooltip: t.home.randomPick,
-        icon: const Icon(LucideIcons.dices, size: Workspace.iconSmall),
-        onPressed: _partial ? null : _pickRandomTitle,
-      ),
-      IconButton(
-        key: const ValueKey('library-row-limit'),
-        tooltip: compact ? t.home.showAllRows : t.home.limitToSixRows,
-        icon: const Icon(LucideIcons.layoutGrid, size: Workspace.iconSmall),
-        isSelected: !compact,
-        onPressed: () {
-          if (widget.selectedCategory == null) {
-            unawaited(
-              ref.read(uiSettingsProvider.notifier).setHomeClampRows(!compact),
-            );
-          } else {
-            setState(() => _compactCategory = !compact);
-          }
+    TsundokuPopoverMenu<int?>(
+      id: 'library-time-budget',
+      options: [
+        PopoverOption(value: null, label: t.timeBudget.options.all),
+        PopoverOption(value: 15, label: t.timeBudget.options.m15),
+        PopoverOption(value: 30, label: t.timeBudget.options.m30),
+        PopoverOption(value: 45, label: t.timeBudget.options.m45),
+        PopoverOption(value: 60, label: t.timeBudget.options.h1),
+        PopoverOption(value: 90, label: t.timeBudget.options.h1_5),
+        PopoverOption(value: 120, label: t.timeBudget.options.h2_plus),
+      ],
+      selected: _timeBudget,
+      onSelect: (value) => setState(() => _timeBudget = value),
+      label: _timeBudget == null
+          ? t.timeBudget.filterTitle
+          : '${t.timeBudget.filterTitle}, ${formatTimeBudgetChip(_timeBudget!, t: t)}',
+      placement: PopoverPlacement.bottomStart,
+      openOnHover: true,
+      closeDelay: 220,
+      initiallyOpen: widget.initiallyOpenTimeBudget,
+      footer: (_, footer) => _CustomTimeBudget(
+        t: t,
+        onApply: (value) {
+          setState(() => _timeBudget = value);
+          footer.close();
         },
       ),
-      if (widget.onListsChanged != null &&
-          _selection == null &&
-          _sections.isNotEmpty)
-        TextButton.icon(
-          key: const ValueKey('library-select'),
-          onPressed: () => setState(() => _selection = <String>{}),
-          icon: const Icon(LucideIcons.squareCheck, size: Workspace.iconSmall),
-          label: Text(t.selectFlow.select),
-        ),
-    ];
+      trigger: (context, ctx) => FilterTrigger(
+        icon: LucideIcons.clock3,
+        tooltip: t.timeBudget.filterTitle,
+        label: _timeBudget == null
+            ? null
+            : formatTimeBudgetChip(_timeBudget!, t: t),
+        open: ctx.isOpen,
+      ),
+    ),
+    IconButton(
+      tooltip: t.home.randomPick,
+      icon: const Icon(LucideIcons.dices, size: Workspace.iconSmall),
+      onPressed: _partial ? null : _pickRandomTitle,
+    ),
+    IconButton(
+      key: const ValueKey('library-row-limit'),
+      tooltip: compact ? t.home.showAllRows : t.home.limitToSixRows,
+      icon: const Icon(LucideIcons.layoutGrid, size: Workspace.iconSmall),
+      isSelected: !compact,
+      onPressed: () {
+        if (widget.selectedCategory == null) {
+          unawaited(
+            ref.read(uiSettingsProvider.notifier).setHomeClampRows(!compact),
+          );
+        } else {
+          setState(() => _compactCategory = !compact);
+        }
+      },
+    ),
+    if (widget.onListsChanged != null &&
+        _selection == null &&
+        _sections.isNotEmpty)
+      TextButton.icon(
+        key: const ValueKey('library-select'),
+        onPressed: () => setState(() => _selection = <String>{}),
+        icon: const Icon(LucideIcons.squareCheck, size: Workspace.iconSmall),
+        label: Text(t.selectFlow.select),
+      ),
+  ];
 
   Widget _filterChips(TsundokuTheme th) => Wrap(
     spacing: th.gap,
@@ -1308,30 +1350,29 @@ class _CustomTimeBudgetState extends State<_CustomTimeBudget> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       TsundokuTextField(
-              placeholder: widget.t.timeBudget.customTimePlaceholder,
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(6),
-              ],
-              onChanged: (value) =>
-                  setState(() => _amount = int.tryParse(value)),
-              onSubmitted: (_) => _apply(),
-            ),
-          const SizedBox(height: Workspace.related),
-          TsundokuSegmentedControl<int>(
-            expand: true,
-            itemHeight: math.max(
-              TsundokuTheme.of(context).target(context),
-              MediaQuery.textScalerOf(context).scale(18) + Workspace.related,
-            ),
-            value: _minutesPerUnit,
-            options: [
-              SegmentedOption(value: 1, label: widget.t.timeBudget.unitMin),
-              SegmentedOption(value: 60, label: widget.t.timeBudget.unitHours),
-            ],
-            onChanged: (value) => setState(() => _minutesPerUnit = value),
-          ),
+        placeholder: widget.t.timeBudget.customTimePlaceholder,
+        keyboardType: TextInputType.number,
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(6),
+        ],
+        onChanged: (value) => setState(() => _amount = int.tryParse(value)),
+        onSubmitted: (_) => _apply(),
+      ),
+      const SizedBox(height: Workspace.related),
+      TsundokuSegmentedControl<int>(
+        expand: true,
+        itemHeight: math.max(
+          TsundokuTheme.of(context).target(context),
+          MediaQuery.textScalerOf(context).scale(18) + Workspace.related,
+        ),
+        value: _minutesPerUnit,
+        options: [
+          SegmentedOption(value: 1, label: widget.t.timeBudget.unitMin),
+          SegmentedOption(value: 60, label: widget.t.timeBudget.unitHours),
+        ],
+        onChanged: (value) => setState(() => _minutesPerUnit = value),
+      ),
       const SizedBox(height: Workspace.related),
       TsundokuButton(
         size: ButtonSize.sm,

@@ -335,6 +335,11 @@ void main() {
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
       expect(container.read(homeCacheProvider).peek(homeKey), isNull);
       expect(container.read(omniLibraryProvider).isCurrent, isFalse);
+      // Titles now sit below the poster. At 800×600 this caption can be
+      // below the fold while the second page is still pending.
+      await tester.ensureVisible(find.text('Book 0'));
+      await tester.pump();
+      expect(find.text('Book 0').hitTestable(),findsOneWidget);
       await tester.tap(find.text('Book 0'));
       expect(opened, 'b0');
 

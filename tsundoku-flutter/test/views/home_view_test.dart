@@ -98,7 +98,8 @@ void main() {
         child: MaterialApp(
           theme: theme ?? buildTsundokuTheme(),
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
             child: child!,
           ),
           home: Scaffold(
@@ -696,43 +697,73 @@ void main() {
     expect(searchRect.height, Workspace.touch);
     expect(buttonRect.height, searchRect.height);
     expect(buttonRect.center.dy, searchRect.center.dy);
-    expect(tester.getCenter(find.byKey(const ValueKey('library-select'))).dy,searchRect.center.dy);
+    expect(
+      tester.getCenter(find.byKey(const ValueKey('library-select'))).dy,
+      searchRect.center.dy,
+    );
     await tester.tap(find.byKey(const ValueKey('library-select')));
     await tester.pumpAndSettle();
-    expect(tester.getRect(searchFieldFinder),searchRect);
-    expect(tester.getTopLeft(find.textContaining('Выбирайте отдельные')).dy, greaterThan(searchRect.bottom));
+    expect(tester.getRect(searchFieldFinder), searchRect);
+    expect(
+      tester.getTopLeft(find.textContaining('Выбирайте отдельные')).dy,
+      greaterThan(searchRect.bottom),
+    );
   });
 
-  testWidgets('a palette change reuses sorted sections and the search draft', (tester) async {
+  testWidgets('a palette change reuses sorted sections and the search draft', (
+    tester,
+  ) async {
     await pumpHome(tester);
-    final controller = tester.widget<TextField>(find.byType(TextField)).controller!;
+    final controller = tester
+        .widget<TextField>(find.byType(TextField))
+        .controller!;
     final grid = find.byType(MediaGrid);
     final sections = tester.widget<MediaGrid>(grid).sections;
     expect(sections, isNotEmpty);
-    await pumpHome(tester, theme: buildTsundokuTheme(tokens: TsundokuTheme.resolve(
-      const VisualPreferences(palette: PaletteFamily.raspberry),Brightness.light,
-    )));
+    await pumpHome(
+      tester,
+      theme: buildTsundokuTheme(
+        tokens: TsundokuTheme.resolve(
+          const VisualPreferences(palette: PaletteFamily.raspberry),
+          Brightness.light,
+        ),
+      ),
+    );
     expect(tester.widget<MediaGrid>(grid).sections, same(sections));
-    expect(tester.widget<TextField>(find.byType(TextField)).controller, same(controller));
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller,
+      same(controller),
+    );
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('narrow scaled filters keep time, random and selection actions reachable', (tester) async {
-    await pumpHome(tester,size: const Size(288,900),textScale: 2,listsChanged: () {});
-    expect(tester.takeException(),isNull);
-    for (final finder in [
-      find.byKey(const ValueKey('library-select')),
-      find.byKey(const ValueKey('library-row-limit')),
-      find.widgetWithIcon(IconButton,LucideIcons.dices),
-    ]) {
-      expect(tester.getSize(finder).height, greaterThanOrEqualTo(Workspace.touch));
-      expect(tester.getRect(finder).right,lessThanOrEqualTo(288));
-    }
-    await tester.tap(find.byIcon(LucideIcons.clock3));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    expect(find.byType(TsundokuTextField),findsNWidgets(2));
-  });
+  testWidgets(
+    'narrow scaled filters keep time, random and selection actions reachable',
+    (tester) async {
+      await pumpHome(
+        tester,
+        size: const Size(288, 900),
+        textScale: 2,
+        listsChanged: () {},
+      );
+      expect(tester.takeException(), isNull);
+      for (final finder in [
+        find.byKey(const ValueKey('library-select')),
+        find.byKey(const ValueKey('library-row-limit')),
+        find.widgetWithIcon(IconButton, LucideIcons.dices),
+      ]) {
+        expect(
+          tester.getSize(finder).height,
+          greaterThanOrEqualTo(Workspace.touch),
+        );
+        expect(tester.getRect(finder).right, lessThanOrEqualTo(288));
+      }
+      await tester.tap(find.byIcon(LucideIcons.clock3));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(TsundokuTextField), findsNWidgets(2));
+    },
+  );
 
   for (final (label, category) in [('Home', null), ('Library', 'book')]) {
     testWidgets('$label toggles the row limit with a matching square icon', (
@@ -773,7 +804,12 @@ void main() {
       final random = find.widgetWithIcon(IconButton, LucideIcons.dices);
       final size = tester.getSize(random);
       expect(size, const Size.square(Workspace.touch));
-      expect(tester.getSize(find.ancestor(of: clock, matching: find.byType(Container)).first), size);
+      expect(
+        tester.getSize(
+          find.ancestor(of: clock, matching: find.byType(Container)).first,
+        ),
+        size,
+      );
       expect(tester.getSize(limit), size);
       expect(tester.getCenter(limit).dy, tester.getCenter(clock).dy);
       expect(tester.getCenter(limit).dy, tester.getCenter(dice).dy);
@@ -792,8 +828,10 @@ void main() {
       void expectMode(bool compact) {
         expect(tester.widget<IconButton>(limit).isSelected, !compact);
         final style = IconButtonTheme.of(tester.element(limit)).style!;
-        expect(style.backgroundColor!.resolve({WidgetState.selected}),
-            isNot(style.backgroundColor!.resolve({})));
+        expect(
+          style.backgroundColor!.resolve({WidgetState.selected}),
+          isNot(style.backgroundColor!.resolve({})),
+        );
         expect(
           tester.widget<Semantics>(selection).properties.selected,
           !compact,

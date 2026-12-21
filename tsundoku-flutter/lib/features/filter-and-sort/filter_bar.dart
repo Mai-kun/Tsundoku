@@ -241,41 +241,43 @@ class _FilterBarState extends ConsumerState<FilterBar> {
     );
     // Home supplies the outer keyline. Avoid a field-like panel around fields.
     return LayoutBuilder(
-        builder: (context, constraints) {
-          // Reserve space for the command field and longest sort action.
-          // Keep the search element mounted across window width changes.
-          const pairWidth = 512.0;
-          final scaled = MediaQuery.textScalerOf(context).scale(14) > 18;
-          final inline = constraints.maxWidth >= Workspace.desktop && !scaled;
-          final right = inline ? pairWidth : constraints.maxWidth;
-          final stack = right < pairWidth || scaled;
-          return Wrap(
-            spacing: th.gap,
-            runSpacing: th.gap,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              SizedBox(
-                width: inline
-                    ? constraints.maxWidth - right - th.gap
-                    : constraints.maxWidth,
-                child: filters,
+      builder: (context, constraints) {
+        // Reserve space for the command field and longest sort action.
+        // Keep the search element mounted across window width changes.
+        const pairWidth = 512.0;
+        final scaled = MediaQuery.textScalerOf(context).scale(14) > 18;
+        final inline = constraints.maxWidth >= Workspace.desktop && !scaled;
+        final right = inline ? pairWidth : constraints.maxWidth;
+        final stack = right < pairWidth || scaled;
+        return Wrap(
+          spacing: th.gap,
+          runSpacing: th.gap,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            SizedBox(
+              width: inline
+                  ? constraints.maxWidth - right - th.gap
+                  : constraints.maxWidth,
+              child: filters,
+            ),
+            SizedBox(
+              width: right,
+              child: Flex(
+                direction: stack ? Axis.vertical : Axis.horizontal,
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: stack
+                    ? CrossAxisAlignment.stretch
+                    : CrossAxisAlignment.center,
+                spacing: th.gap,
+                children: [
+                  Flexible(child: search),
+                  sort,
+                ],
               ),
-              SizedBox(
-                width: right,
-                child: Flex(
-                  direction: stack ? Axis.vertical : Axis.horizontal,
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: stack ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
-                  spacing: th.gap,
-                  children: [
-                    Flexible(child: search),
-                    sort,
-                  ],
-                ),
-              ),
-            ],
-          );
-        },
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -321,7 +323,11 @@ class FilterTrigger extends StatelessWidget {
                   spacing: Workspace.related,
                   children: [
                     if (icon != null)
-                      Icon(icon, size: Workspace.iconSmall, color: th.textPrimary),
+                      Icon(
+                        icon,
+                        size: Workspace.iconSmall,
+                        color: th.textPrimary,
+                      ),
                     Flexible(
                       child: Text(
                         label!,

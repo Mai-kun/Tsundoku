@@ -87,9 +87,7 @@ void main() {
     expect(searches, ['ocean']);
   });
 
-  testWidgets('рендер: фильтры, поиск и сортировка', (
-    tester,
-  ) async {
+  testWidgets('рендер: фильтры, поиск и сортировка', (tester) async {
     await pumpBar(
       tester,
       counts: {const StatusFilter.all(): 42},

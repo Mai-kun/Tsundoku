@@ -13,6 +13,7 @@ import 'package:tsundoku_flutter/shared/api/server_connections.dart';
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
+import 'package:tsundoku_flutter/shared/ui/badge.dart';
 import 'package:tsundoku_flutter/shared/ui/confirm_dialog.dart';
 import 'package:tsundoku_flutter/shared/ui/toast.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
@@ -393,7 +394,11 @@ void main() {
 
       expect(find.text('Локальный сервер'), findsOneWidget);
       expect(find.text('Домашний NAS'), findsOneWidget);
-      expect(find.text('Активен'), findsOneWidget);
+      final active = find.ancestor(
+        of: find.text('Активен'),
+        matching: find.byType(TsundokuBadge),
+      );
+      expect(tester.widget<TsundokuBadge>(active).tone, BadgeTone.success);
       expect(find.text('Переключиться'), findsOneWidget);
 
       final probesOnStartup = pings;

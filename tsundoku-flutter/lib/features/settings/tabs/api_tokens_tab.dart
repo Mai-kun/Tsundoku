@@ -1216,8 +1216,8 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                             ),
                             const SizedBox(height: 8),
                             Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
+                              spacing: Workspace.related,
+                              runSpacing: Workspace.related,
                               children: [
                                 _buildOperationsBadge(token, t, theme),
                                 _buildEndpointsBadge(token, t, theme),
@@ -1797,6 +1797,8 @@ class _OperationCheckboxTile extends StatelessWidget {
   );
 }
 
+// A token's full allow/deny scope must wrap. TsundokuBadge truncates
+// ordinary status labels to one line, which could conceal permissions here.
 class _PermissionBadge extends StatelessWidget {
   final String label;
   final Color color;

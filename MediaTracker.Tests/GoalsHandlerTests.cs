@@ -22,7 +22,10 @@ public sealed class GoalsHandlerTests
         var handler = new GoalsHandler(db);
         var movie = new Movie
         {
-            Title = "Retro", Status = MediaStatus.Completed, IsAnime = true, ReleaseYear = 1995,
+            Title = "Retro",
+            Status = MediaStatus.Completed,
+            IsAnime = true,
+            ReleaseYear = 1995,
             FinishedAt = new DateTime(2026, 1, 1),
         };
         await db.InsertMediaItemAsync(movie);
@@ -68,7 +71,9 @@ public sealed class GoalsHandlerTests
         {
             await db.InsertMediaItemAsync(new Movie
             {
-                Title = $"Film {index}", Status = MediaStatus.Completed, FinishedAt = new DateTime(2026, 6, 1),
+                Title = $"Film {index}",
+                Status = MediaStatus.Completed,
+                FinishedAt = new DateTime(2026, 6, 1),
             });
         }
         var all = Retro with { SmartQueryJson = """{"goalCountMode":"allCompletions"}""" };
@@ -86,7 +91,10 @@ public sealed class GoalsHandlerTests
         var handler = new GoalsHandler(db);
         await db.InsertMediaItemAsync(new Movie
         {
-            Title = "Unknown", Status = MediaStatus.Completed, ReleaseYear = 1999, UpdatedAt = new DateTime(2026, 2, 1),
+            Title = "Unknown",
+            Status = MediaStatus.Completed,
+            ReleaseYear = 1999,
+            UpdatedAt = new DateTime(2026, 2, 1),
         });
         var legacy = (await handler.CreateAsync(Retro, default)).Value!;
         Assert.Equal(1, legacy.CurrentCount);

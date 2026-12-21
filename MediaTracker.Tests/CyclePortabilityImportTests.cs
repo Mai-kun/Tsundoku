@@ -23,8 +23,12 @@ public sealed class CyclePortabilityImportTests
         using var cache = new MemoryCache(new MemoryCacheOptions());
         var game = new VideoGame
         {
-            Title = "Game", Platform = "PC", Status = MediaStatus.Completed,
-            HoursPlayed = 10, ExternalSource = "steam", ExternalId = "42",
+            Title = "Game",
+            Platform = "PC",
+            Status = MediaStatus.Completed,
+            HoursPlayed = 10,
+            ExternalSource = "steam",
+            ExternalId = "42",
         };
         await db.InsertMediaItemAsync(game);
         var cycles = new CycleService(db, cache);
@@ -33,10 +37,10 @@ public sealed class CyclePortabilityImportTests
         var handler = new ImportMediaHandler(db, null!, new ConfigurationBuilder().Build(), Options.Create(new ExternalApiOptions()));
         var row = new ParsedMediaItemDto("Game", "game", MediaStatus.Completed, ExternalId: "42", ExternalSource: "steam",
             MatchedLibraryItemId: game.Id, PlaytimeMinutes: 1200, ResolutionAction: DuplicateResolutionActions.Skip);
-        Assert.True((await handler.CommitAsync(new([row]), default)).IsSuccess);
+        Assert.Equal(1, (await handler.CommitAsync(new([row]), default)).SkippedDuplicates);
         Assert.Equal(10, Assert.IsType<VideoGame>(await db.LoadMediaItemAsync(game.Id)).HoursPlayed);
         row = row with { ResolutionAction = DuplicateResolutionActions.Merge };
-        Assert.True((await handler.CommitAsync(new([row]), default)).IsSuccess);
+        Assert.Equal(1, (await handler.CommitAsync(new([row]), default)).MergedCount);
         var page = (await cycles.ReadAsync(game.Id, 0, 10, default)).Value;
         Assert.Equal(started.Token, page.Token);
         Assert.Equal(20, page.Current.Progress.HoursPlayed);

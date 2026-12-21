@@ -14,6 +14,7 @@ import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/enums.dart';
 import '../../shared/types/index.dart' show ApiRateLimitStatus;
+import '../../shared/ui/popover_menu.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
 import 'job_cancellation_notice.dart';
 
@@ -83,11 +84,7 @@ class _ActivityDropdownState extends ConsumerState<ActivityDropdown> {
 
   void _scheduleHoverClose() {
     _cancelHoverClose();
-    _hoverCloseTimer = Timer(const Duration(milliseconds: 500), () {
-      if (!mounted || !_portal.isShowing) return;
-      _portal.hide();
-      _stopRateLimitTracking();
-    });
+    _hoverCloseTimer = Timer(const Duration(milliseconds: 500), _hide);
   }
 
   void _cancelHoverClose() {
@@ -96,20 +93,24 @@ class _ActivityDropdownState extends ConsumerState<ActivityDropdown> {
   }
 
   void _toggle() {
-    _cancelHoverClose();
     if (_portal.isShowing) {
-      _portal.hide();
-      _stopRateLimitTracking();
+      _hide();
     } else {
+      PopoverCoordinator.instance.registerOpen(context, _hide);
       _portal.show();
       _startRateLimitTracking();
     }
   }
 
-  void _openProcesses(JobsModalTab tab) {
+  void _hide() {
+    PopoverCoordinator.instance.unregister(_hide);
     _cancelHoverClose();
-    if (_portal.isShowing) _portal.hide();
     _stopRateLimitTracking();
+    if (_portal.isShowing) _portal.hide();
+  }
+
+  void _openProcesses(JobsModalTab tab) {
+    _hide();
     ref.read(jobsClientProvider.notifier).openModal(tab);
   }
 
@@ -135,6 +136,7 @@ class _ActivityDropdownState extends ConsumerState<ActivityDropdown> {
 
   @override
   void dispose() {
+    PopoverCoordinator.instance.unregister(_hide);
     _cancelHoverClose();
     _stopRateLimitTracking();
     super.dispose();

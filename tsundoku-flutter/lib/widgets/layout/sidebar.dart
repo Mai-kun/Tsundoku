@@ -8,6 +8,7 @@ import '../../shared/api/navigation_categories.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/enums.dart';
+import '../../shared/ui/popover_menu.dart';
 import '../../shared/ui/segmented_control.dart';
 
 const double _lgBreakpoint = 1024;
@@ -118,9 +119,20 @@ class _SidebarState extends ConsumerState<Sidebar> {
     }
   }
 
-  void _navigate(AppView view) {
-    setState(() => _toolsOpen = false);
+  @override
+  void dispose() {
+    PopoverCoordinator.instance.unregister(_hideTools);
+    super.dispose();
+  }
+
+  void _hideTools() {
+    PopoverCoordinator.instance.unregister(_hideTools);
+    if (_toolsOpen) setState(() => _toolsOpen = false);
     if (_toolsPortal.isShowing) _toolsPortal.hide();
+  }
+
+  void _navigate(AppView view) {
+    _hideTools();
     widget.onNavigate(view);
   }
 
@@ -289,6 +301,12 @@ class _SidebarState extends ConsumerState<Sidebar> {
     );
 
     if (isDesktop) {
+      // The desktop sidebar replaces the mobile portal with inline tools.
+      if (_toolsOpen) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _mobileStackKey.currentContext == null) _hideTools();
+        });
+      }
       final navItems = mainNavChildren(true, _desktopItemKeys);
       return LayoutBuilder(
         builder: (context, constraints) {
@@ -459,8 +477,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
                       active: false,
                       th: th,
                       onNavigate: (_) {
-                        setState(() => _toolsOpen = false);
-                        if (_toolsPortal.isShowing) _toolsPortal.hide();
+                        _hideTools();
                         widget.onCreate();
                       },
                       py: 10,
@@ -561,13 +578,14 @@ class _SidebarState extends ConsumerState<Sidebar> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
-          setState(() => _toolsOpen = !_toolsOpen);
           if (_toolsOpen) {
-            _toolsPortal.show();
-            _scheduleMeasure();
-          } else if (_toolsPortal.isShowing) {
-            _toolsPortal.hide();
+            _hideTools();
+            return;
           }
+          PopoverCoordinator.instance.registerOpen(context, _hideTools);
+          setState(() => _toolsOpen = true);
+          _toolsPortal.show();
+          _scheduleMeasure();
         },
         child: Semantics(
           label: ref.watch(tProvider).navigation.toolsLabel,

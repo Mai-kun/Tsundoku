@@ -175,12 +175,24 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     _lastMediaJson = widget.media.detailedScoreJson;
     _detailedDraft = parseDetailedScore(widget.media.detailedScoreJson);
     if (widget.ratingOpen) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && widget.ratingOpen && !_ratingPortal.isShowing) {
-          _ratingPortal.show();
-        }
-      });
+      WidgetsBinding.instance.addPostFrameCallback(_syncRatingPortal);
     }
+  }
+
+  void _syncRatingPortal(Duration _) {
+    if (!mounted) return;
+    if (widget.ratingOpen && !_ratingPortal.isShowing) {
+      PopoverCoordinator.instance.registerOpen(context, _dismissRating);
+      _ratingPortal.show();
+    } else if (!widget.ratingOpen && _ratingPortal.isShowing) {
+      PopoverCoordinator.instance.unregister(_dismissRating);
+      _ratingPortal.hide();
+    }
+  }
+
+  void _dismissRating() {
+    _ratingPortal.hide();
+    widget.onRatingHide();
   }
 
   void _resetAndReloadCover() {
@@ -213,19 +225,13 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     }
     // Update the overlay after the frame because it cannot be shown or hidden during build.
     if (widget.ratingOpen != oldWidget.ratingOpen) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        if (widget.ratingOpen && !_ratingPortal.isShowing) {
-          _ratingPortal.show();
-        } else if (!widget.ratingOpen && _ratingPortal.isShowing) {
-          _ratingPortal.hide();
-        }
-      });
+      WidgetsBinding.instance.addPostFrameCallback(_syncRatingPortal);
     }
   }
 
   @override
   void dispose() {
+    PopoverCoordinator.instance.unregister(_dismissRating);
     _deleteHold.dispose();
     super.dispose();
   }

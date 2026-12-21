@@ -118,6 +118,24 @@ void main() {
         );
   }
 
+  testWidgets('F01a Back closes Activity and stops its rate-limit polling', (
+    tester,
+  ) async {
+    int polls() => adapter.seen
+        .where((o) => o.path == '/api/system/rate-limits')
+        .length;
+    await pumpDropdown(tester);
+    await tester.tap(find.byIcon(LucideIcons.activity));
+    await tester.pumpAndSettle();
+    expect(find.text('ФОНОВЫЕ ПРОЦЕССЫ'), findsOneWidget);
+    expect(polls(), 1);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('ФОНОВЫЕ ПРОЦЕССЫ'), findsNothing);
+    await tester.pump(const Duration(seconds: 21));
+    expect(polls(), 1);
+  });
+
   testWidgets('бейдж active при активной задаче, нет бейджа без задач', (
     tester,
   ) async {

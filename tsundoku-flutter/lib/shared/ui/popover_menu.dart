@@ -166,6 +166,7 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
   bool _isOpen = false;
   final _triggerFocus = FocusNode();
   final _menuFocus = FocusScopeNode();
+  FocusNode? _focusedChild;
   bool _focused = false;
   bool _openedByHover = false;
 
@@ -217,6 +218,9 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
   void _show({bool hover = false}) {
     if (!widget.enabled) return;
     _openedByHover = hover;
+    _focusedChild = _triggerFocus.hasFocus && !_triggerFocus.hasPrimaryFocus
+        ? FocusManager.instance.primaryFocus
+        : null;
     _cancelPendingClose();
     PopoverCoordinator.instance.registerOpen(context, _hide);
     setState(() => _isOpen = true);
@@ -244,8 +248,16 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
           _menuFocus.hasFocus &&
           _triggerFocus.canRequestFocus &&
           ModalRoute.of(context)?.isCurrent != false) {
-        _triggerFocus.requestFocus();
+        final child = _focusedChild;
+        if (child != null &&
+            _triggerFocus.descendants.contains(child) &&
+            child.canRequestFocus) {
+          child.requestFocus();
+        } else {
+          _triggerFocus.requestFocus();
+        }
       }
+      _focusedChild = null;
       _animController.reset();
       setState(() => _isOpen = false);
       if (_portalController.isShowing) _portalController.hide();
@@ -336,7 +348,12 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
                       )
                     : null,
               ),
-              child: ExcludeFocus(
+              // Keep a single Tab stop while allowing an explicit focus
+              // request from a custom trigger, including after dismissal.
+              child: Focus(
+                canRequestFocus: false,
+                descendantsAreFocusable: widget.enabled,
+                descendantsAreTraversable: false,
                 child: widget.trigger(context, triggerContext),
               ),
             ),

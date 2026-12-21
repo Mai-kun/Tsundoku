@@ -1279,6 +1279,9 @@ class _AppRouterState extends ConsumerState<_AppRouter>
     });
     final rendered = _renderedView;
     final title = _titleForView(_activeView);
+    final (canGoBack, canGoForward) = ref.watch(
+      navigationHistoryProvider.select((s) => (s.canGoBack, s.canGoForward)),
+    );
     final jobsModalOpen = ref.watch(
       jobsClientProvider.select((s) => s.isModalOpen),
     );
@@ -1349,6 +1352,8 @@ class _AppRouterState extends ConsumerState<_AppRouter>
                       ),
                       header: Header(
                         title: title,
+                        onBack: canGoBack ? goBack : null,
+                        onForward: canGoForward ? goForward : null,
                         onSearch: () => openSearch(),
                         onExitClick: () =>
                             unawaited(handleExitClick(forcePrompt: true)),
@@ -1461,7 +1466,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
         dropPrompt != null ||
         jobsModalOpen ||
         _isTransientView(_activeView) ||
-        ref.watch(navigationHistoryProvider.select((s) => s.canGoBack)) ||
+        canGoBack ||
         ref.watch(contextMenuStoreProvider.select((s) => s.isOpen)) ||
         ref.watch(lightboxProvider.select((s) => s.isOpen)) ||
         ref.watch(activeListPickerMediaIdProvider) != null;

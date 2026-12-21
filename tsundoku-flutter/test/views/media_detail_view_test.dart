@@ -1063,7 +1063,10 @@ void main() {
     tester,
   ) async {
     final pending = Completer<ResponseBody>();
-    final media = mediaPayload({'cycleToken': 'attempt-two', 'cycleOrdinal': 2});
+    final media = mediaPayload({
+      'cycleToken': 'attempt-two',
+      'cycleOrdinal': 2,
+    });
     await pumpView(
       tester,
       initialItem: MediaItem.fromJson(media),
@@ -1078,54 +1081,57 @@ void main() {
   });
 
   for (final started in [false, true]) {
-    testWidgets('switch during repeat write (started=$started) blocks promotion and Undo', (
-      tester,
-    ) async {
-      final pending = Completer<ResponseBody>();
-      final writes = <String>[];
-      var updates = 0;
-      final container = await pumpView(
-        tester,
-        onUpdate: () => updates++,
-        handler: (request) {
-          if (request.method == 'PUT') {
-            writes.add(request.uri.path);
-            return pending.future;
-          }
-          return request.uri.path == '/api/media/m1'
-              ? jsonBody(mediaPayload({
-                  'cycleToken': 'attempt-two',
-                  'cycleOrdinal': 2,
-                  'currentChapter': 0,
-                  'status': 3,
-                }))
-              : jsonBody([]);
-        },
-      );
-      overview(tester).onStep(1);
-      await tester.pump();
-      overview(tester).onStep(1);
-      await tester.pump();
-      final toast = container.read(toastStoreProvider).first;
-      if (started) {
-        await tester.pump(const Duration(seconds: 4));
-        await tester.pump(Duration.zero);
-      }
-      final expected = [if (started) '/api/media/m1/progress'];
-      expect(writes, expected);
-      container.read(serverSessionProvider.notifier).activate((
-        profileId: 'other',
-        url: 'http://example.test',
-        token: null,
-      ));
-      await tester.pumpWidget(const SizedBox.shrink());
-      toast.undo!();
-      pending.complete(jsonBody({}));
-      await tester.pumpAndSettle();
-      await flushTimers(tester);
-      expect(writes, expected);
-      expect(updates, 0);
-    });
+    testWidgets(
+      'switch during repeat write (started=$started) blocks promotion and Undo',
+      (tester) async {
+        final pending = Completer<ResponseBody>();
+        final writes = <String>[];
+        var updates = 0;
+        final container = await pumpView(
+          tester,
+          onUpdate: () => updates++,
+          handler: (request) {
+            if (request.method == 'PUT') {
+              writes.add(request.uri.path);
+              return pending.future;
+            }
+            return request.uri.path == '/api/media/m1'
+                ? jsonBody(
+                    mediaPayload({
+                      'cycleToken': 'attempt-two',
+                      'cycleOrdinal': 2,
+                      'currentChapter': 0,
+                      'status': 3,
+                    }),
+                  )
+                : jsonBody([]);
+          },
+        );
+        overview(tester).onStep(1);
+        await tester.pump();
+        overview(tester).onStep(1);
+        await tester.pump();
+        final toast = container.read(toastStoreProvider).first;
+        if (started) {
+          await tester.pump(const Duration(seconds: 4));
+          await tester.pump(Duration.zero);
+        }
+        final expected = [if (started) '/api/media/m1/progress'];
+        expect(writes, expected);
+        container.read(serverSessionProvider.notifier).activate((
+          profileId: 'other',
+          url: 'http://example.test',
+          token: null,
+        ));
+        await tester.pumpWidget(const SizedBox.shrink());
+        toast.undo!();
+        pending.complete(jsonBody({}));
+        await tester.pumpAndSettle();
+        await flushTimers(tester);
+        expect(writes, expected);
+        expect(updates, 0);
+      },
+    );
   }
 
   testWidgets('series queued edits and old toast stop on session change', (
@@ -1768,7 +1774,10 @@ void main() {
     await tester.pumpAndSettle();
     await writing;
     await tester.pump();
-    expect(container.read(mediaDetailCacheProvider).peek('m1')?.cycleToken, 'third');
+    expect(
+      container.read(mediaDetailCacheProvider).peek('m1')?.cycleToken,
+      'third',
+    );
     expect(sidebar().statusError, isNull);
     await flushTimers(tester);
   });
@@ -1798,7 +1807,10 @@ void main() {
     await tester.pump();
     expect(overview(tester).media.status, MediaStatus.onHold);
     expect(overview(tester).media.hoursPlayed, 70);
-    expect(container.read(mediaDetailCacheProvider).peek('m1')?.hoursPlayed, 70);
+    expect(
+      container.read(mediaDetailCacheProvider).peek('m1')?.hoursPlayed,
+      70,
+    );
     await flushTimers(tester);
   });
 

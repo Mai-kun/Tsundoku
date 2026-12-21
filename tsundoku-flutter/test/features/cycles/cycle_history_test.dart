@@ -101,8 +101,7 @@ void main() {
     tester,
   ) async {
     final past = [
-      for (var i = 20; i > 0; i--)
-        {..._first, 'id': 'cycle-$i', 'ordinal': i},
+      for (var i = 20; i > 0; i--) {..._first, 'id': 'cycle-$i', 'ordinal': i},
     ];
     final adapter = StubAdapter((options) {
       if (options.method == 'GET' && options.queryParameters['offset'] == 0) {

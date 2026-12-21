@@ -132,7 +132,11 @@ class _ShowSeasonsViewState extends ConsumerState<ShowSeasonsView>
                 show: _show!,
                 onProgress: (id, value) async {
                   if (!ownsWrite()) return;
-                  await api.setSeasonProgress(id, value, cycleToken: cycleToken);
+                  await api.setSeasonProgress(
+                    id,
+                    value,
+                    cycleToken: cycleToken,
+                  );
                 },
                 onMediaChanged: () {
                   if (ownsWrite()) onMediaChanged();

@@ -193,7 +193,8 @@ void main() {
       final controller = createCardStatus(
         CardStatusOptions(
           getItem: () => item,
-          getOnStatusChange: () => (updated, _) => changed = updated,
+          getOnStatusChange: () =>
+              (updated, _) => changed = updated,
           getOnProgressCommitted: () => () {},
           ref: container,
         ),
@@ -224,7 +225,10 @@ void main() {
       ]) {
         final detail = MediaDetail.fromJson({...game, ...fields});
         expect(detail.usesCumulativeHours, isTrue);
-        expect(detail.resetsProgressOnStatusChange(MediaStatus.onHold), isFalse);
+        expect(
+          detail.resetsProgressOnStatusChange(MediaStatus.onHold),
+          isFalse,
+        );
         final legacy = MediaDetail.fromJson({
           ...game,
           ...fields,

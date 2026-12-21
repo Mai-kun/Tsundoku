@@ -10,146 +10,208 @@ import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 import 'package:tsundoku_flutter/views/settings_view.dart';
 
 class _Recorder extends UiSettingsController {
-  _Recorder(SharedPreferences prefs) : super(prefs);
+  _Recorder(super.prefs);
   int attempts = 0;
   bool reject = false;
 
   @override
-  Future<void> saveVisualPreferences(VisualPreferences value, {
+  Future<void> saveVisualPreferences(
+    VisualPreferences value, {
     bool replaceUnsupported = false,
     bool reset = false,
   }) async {
     attempts++;
-    if(reject) throw StateError('rejected');
-    await super.saveVisualPreferences(value, replaceUnsupported:replaceUnsupported,reset:reset);
+    if (reject) throw StateError('rejected');
+    await super.saveVisualPreferences(
+      value,
+      replaceUnsupported: replaceUnsupported,
+      reset: reset,
+    );
   }
 }
 
 const _key = 'tsundoku_visual_preferences';
 
-Future<_Recorder> _mount(WidgetTester tester,{String? stored,double scale = 1}) async {
-  SharedPreferences.setMockInitialValues({if(stored!=null)_key:stored});
+Future<_Recorder> _mount(
+  WidgetTester tester, {
+  String? stored,
+  double scale = 1,
+}) async {
+  SharedPreferences.setMockInitialValues({_key: ?stored});
   final record = _Recorder(await SharedPreferences.getInstance());
-  await tester.pumpWidget(ProviderScope(
-    overrides:[
-      uiSettingsProvider.overrideWith(()=>record),
-      systemAccentProvider.overrideWithValue(null),
-    ],
-    child:Consumer(builder:(context,ref,_) {
-      final pair=ref.watch(appThemesProvider);
-      return MaterialApp(
-        theme:pair.light, darkTheme:pair.dark, themeMode:pair.mode,
-        themeAnimationDuration:Duration.zero,
-        home:Builder(builder:(context) => MediaQuery(
-          data:MediaQuery.of(context).copyWith(textScaler:TextScaler.linear(scale)),
-          child:const Scaffold(body:SingleChildScrollView(
-            padding:EdgeInsets.all(16),child:AppearanceControls())),
-        )),
-      );
-    }),
-  ));
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        uiSettingsProvider.overrideWith(() => record),
+        systemAccentProvider.overrideWithValue(null),
+      ],
+      child: Consumer(
+        builder: (context, ref, _) {
+          final pair = ref.watch(appThemesProvider);
+          return MaterialApp(
+            theme: pair.light,
+            darkTheme: pair.dark,
+            themeMode: pair.mode,
+            themeAnimationDuration: Duration.zero,
+            home: Builder(
+              builder: (context) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(scale)),
+                child: const Scaffold(
+                  body: SingleChildScrollView(
+                    padding: EdgeInsets.all(16),
+                    child: AppearanceControls(),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    ),
+  );
   await tester.pumpAndSettle();
   return record;
 }
 
 ProviderContainer _container(WidgetTester tester) => ProviderScope.containerOf(
-  tester.element(find.byType(AppearanceControls)),listen:false);
+  tester.element(find.byType(AppearanceControls)),
+  listen: false,
+);
 
-Future<void> _tap(WidgetTester tester,String key) async {
-  final finder=find.byKey(ValueKey('appearance-$key'));
+Future<void> _tap(WidgetTester tester, String key) async {
+  final finder = find.byKey(ValueKey('appearance-$key'));
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
   await tester.tap(finder);
   await tester.pumpAndSettle();
 }
 
-void main(){
-  test('appearance controls are discoverable in both locales',(){
-    final index=SettingsSearchIndex()..update(app.translationsFor(app.Locale.en));
-    expect(index.match('theme accent'),contains(SettingsTab.appearance));
+void main() {
+  test('appearance controls are discoverable in both locales', () {
+    final index = SettingsSearchIndex()
+      ..update(app.translationsFor(app.Locale.en));
+    expect(index.match('theme accent'), contains(SettingsTab.appearance));
     index.update(app.translationsFor(app.Locale.ru));
-    expect(index.match('палитра контраст'),contains(SettingsTab.appearance));
+    expect(index.match('палитра контраст'), contains(SettingsTab.appearance));
   });
 
-  testWidgets('draft, invalid input and cancel never persist, valid apply writes once',(tester)async{
-    final recorder=await _mount(tester);
-    final scope=_container(tester);
-    final hex=find.byKey(const ValueKey('appearance-hex'));
-    await _tap(tester,'catppuccin');
-    expect(scope.read(visualPreviewProvider)?.palette,PaletteFamily.catppuccin);
-    await tester.ensureVisible(hex);
-    await tester.enterText(hex,'#473bb8');
-    await tester.pumpAndSettle();
-    expect(scope.read(visualPreviewProvider)?.customHex,'#473BB8');
-    await tester.enterText(hex,'#12345678');
-    await tester.pumpAndSettle();
-    await _tap(tester,'apply');
-    expect(recorder.attempts,0);
-    expect(scope.read(visualPreviewProvider)?.customHex,'#473BB8');
-    await _tap(tester,'cancel');
-    expect(scope.read(visualPreviewProvider),isNull);
-    expect(scope.read(uiSettingsProvider).visualPreferences,const VisualPreferences());
-    await _tap(tester,'artwork');
-    await _tap(tester,'apply');
-    expect(recorder.attempts,1);
-    expect(scope.read(uiSettingsProvider).visualPreferences.artwork,isTrue);
-    expect(scope.read(visualPreviewProvider),isNull);
-    await _tap(tester,'reset');
-    expect(scope.read(visualPreviewProvider)?.artwork,isFalse);
-    await _tap(tester,'cancel');
-    expect(recorder.attempts,1);
-    expect(scope.read(uiSettingsProvider).visualPreferences.artwork,isTrue);
-  });
-
-  testWidgets('failed Apply offers a retry without confirming failed edits',(tester)async{
-    final recorder=await _mount(tester);
-    final scope=_container(tester);
-    recorder.reject=true;
-    await _tap(tester,'sand');
-    await _tap(tester,'apply');
-    expect(scope.read(uiSettingsProvider).visualPreferences.palette,PaletteFamily.graphite);
-    expect(scope.read(visualPreviewProvider)?.palette,PaletteFamily.sand);
-    expect(find.text(scope.read(app.tProvider).appearance.failed),findsWidgets);
-    recorder.reject=false;
-    await _tap(tester,'apply');
-    expect(recorder.attempts,2);
-    expect(scope.read(uiSettingsProvider).visualPreferences.palette,PaletteFamily.sand);
-  });
-
-  testWidgets('future data survives reset and dismissal until replacement confirmed',(tester)async{
-    const original='{"version":45,"future":"kept"}';
-    final recorder=await _mount(tester,stored:original);
-    final t=_container(tester).read(app.tProvider);
-    await _tap(tester,'reset');
-    await _tap(tester,'apply');
-    await tester.tap(find.descendant(of:find.byType(AlertDialog),matching:find.text(t.common.cancel)));
-    await tester.pumpAndSettle();
-    expect(recorder.attempts,0);
-    expect((await SharedPreferences.getInstance()).getString(_key),original);
-    await _tap(tester,'apply');
-    await tester.tap(find.text(t.appearance.replace));
-    await tester.pumpAndSettle();
-    expect(recorder.attempts,1);
-    expect(_container(tester).read(uiSettingsProvider).visualReplacementRequired,isFalse);
-  });
-
-  testWidgets('Russian previews reflow and expose selectable palette names at 200%', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(320,800));
-    addTearDown(()=>tester.binding.setSurfaceSize(null));
-    await _mount(tester,scale:2);
-    final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
-    final scope=_container(tester);
-    final name=scope.read(app.tProvider).appearance.graphite;
-    await tester.ensureVisible(find.byKey(const ValueKey('appearance-graphite')));
-    await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel(name),findsOneWidget);
-    await _tap(tester,'catppuccin');
-    for (final width in [320,390,768,1023,1024,1440]) {
-      await tester.binding.setSurfaceSize(Size(width.toDouble(),840));
+  testWidgets(
+    'draft, invalid input and cancel never persist, valid apply writes once',
+    (tester) async {
+      final recorder = await _mount(tester);
+      final scope = _container(tester);
+      final hex = find.byKey(const ValueKey('appearance-hex'));
+      await _tap(tester, 'catppuccin');
+      expect(
+        scope.read(visualPreviewProvider)?.palette,
+        PaletteFamily.catppuccin,
+      );
+      await tester.ensureVisible(hex);
+      await tester.enterText(hex, '#473bb8');
       await tester.pumpAndSettle();
-      expect(tester.takeException(),isNull,reason:'width $width');
-    }
-    await _tap(tester,'cancel');
-  }, variant:TargetPlatformVariant.only(TargetPlatform.android));
+      expect(scope.read(visualPreviewProvider)?.customHex, '#473BB8');
+      await tester.enterText(hex, '#12345678');
+      await tester.pumpAndSettle();
+      await _tap(tester, 'apply');
+      expect(recorder.attempts, 0);
+      expect(scope.read(visualPreviewProvider)?.customHex, '#473BB8');
+      await _tap(tester, 'cancel');
+      expect(scope.read(visualPreviewProvider), isNull);
+      expect(
+        scope.read(uiSettingsProvider).visualPreferences,
+        const VisualPreferences(),
+      );
+      await _tap(tester, 'artwork');
+      await _tap(tester, 'apply');
+      expect(recorder.attempts, 1);
+      expect(scope.read(uiSettingsProvider).visualPreferences.artwork, isTrue);
+      expect(scope.read(visualPreviewProvider), isNull);
+      await _tap(tester, 'reset');
+      expect(scope.read(visualPreviewProvider)?.artwork, isFalse);
+      await _tap(tester, 'cancel');
+      expect(recorder.attempts, 1);
+      expect(scope.read(uiSettingsProvider).visualPreferences.artwork, isTrue);
+    },
+  );
+
+  testWidgets('failed Apply offers a retry without confirming failed edits', (
+    tester,
+  ) async {
+    final recorder = await _mount(tester);
+    final scope = _container(tester);
+    recorder.reject = true;
+    await _tap(tester, 'sand');
+    await _tap(tester, 'apply');
+    expect(
+      scope.read(uiSettingsProvider).visualPreferences.palette,
+      PaletteFamily.graphite,
+    );
+    expect(scope.read(visualPreviewProvider)?.palette, PaletteFamily.sand);
+    expect(
+      find.text(scope.read(app.tProvider).appearance.failed),
+      findsWidgets,
+    );
+    recorder.reject = false;
+    await _tap(tester, 'apply');
+    expect(recorder.attempts, 2);
+    expect(
+      scope.read(uiSettingsProvider).visualPreferences.palette,
+      PaletteFamily.sand,
+    );
+  });
+
+  testWidgets(
+    'future data survives reset and dismissal until replacement confirmed',
+    (tester) async {
+      const original = '{"version":45,"future":"kept"}';
+      final recorder = await _mount(tester, stored: original);
+      final t = _container(tester).read(app.tProvider);
+      await _tap(tester, 'reset');
+      await _tap(tester, 'apply');
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(t.common.cancel),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(recorder.attempts, 0);
+      expect((await SharedPreferences.getInstance()).getString(_key), original);
+      await _tap(tester, 'apply');
+      await tester.tap(find.text(t.appearance.replace));
+      await tester.pumpAndSettle();
+      expect(recorder.attempts, 1);
+      expect(
+        _container(tester).read(uiSettingsProvider).visualReplacementRequired,
+        isFalse,
+      );
+    },
+  );
+
+  testWidgets(
+    'Russian previews reflow and expose selectable palette names at 200%',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await _mount(tester, scale: 2);
+      final semantics = tester.ensureSemantics();
+      addTearDown(semantics.dispose);
+      final scope = _container(tester);
+      final name = scope.read(app.tProvider).appearance.graphite;
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('appearance-graphite')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel(name), findsOneWidget);
+      await _tap(tester, 'catppuccin');
+      for (final width in [320, 390, 768, 1023, 1024, 1440]) {
+        await tester.binding.setSurfaceSize(Size(width.toDouble(), 840));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'width $width');
+      }
+      await _tap(tester, 'cancel');
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
 }

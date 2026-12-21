@@ -42,6 +42,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 
 	// Translations
 	late final Translations$activity$en activity = Translations$activity$en.internal(_root);
+	late final Translations$appearance$en appearance = Translations$appearance$en.internal(_root);
 	late final Translations$arrowsFlow$en arrowsFlow = Translations$arrowsFlow$en.internal(_root);
 	late final Translations$backgroundJobs$en backgroundJobs = Translations$backgroundJobs$en.internal(_root);
 	late final Translations$calendarFlow$en calendarFlow = Translations$calendarFlow$en.internal(_root);
@@ -190,6 +191,204 @@ class Translations$activity$en {
 
 	/// en: 'The task exceeded its time limit'
 	String get timeoutError => 'The task exceeded its time limit';
+}
+
+// Path: appearance
+class Translations$appearance$en {
+	Translations$appearance$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'On this device'
+	String get device => 'On this device';
+
+	/// en: 'Preview · unsaved changes'
+	String get preview => 'Preview · unsaved changes';
+
+	/// en: 'Reset appearance'
+	String get resetVisual => 'Reset appearance';
+
+	/// en: 'Apply'
+	String get apply => 'Apply';
+
+	/// en: 'Appearance saved'
+	String get saved => 'Appearance saved';
+
+	/// en: 'Appearance could not be saved. Try again or cancel to restore the previous settings.'
+	String get failed => 'Appearance could not be saved. Try again or cancel to restore the previous settings.';
+
+	/// en: 'Replace appearance settings?'
+	String get replaceTitle => 'Replace appearance settings?';
+
+	/// en: 'This version cannot read your saved appearance. Applying changes will replace those settings on this device.'
+	String get replaceWarning => 'This version cannot read your saved appearance. Applying changes will replace those settings on this device.';
+
+	/// en: 'Replace settings'
+	String get replace => 'Replace settings';
+
+	/// en: 'Brightness'
+	String get brightness => 'Brightness';
+
+	/// en: 'Light'
+	String get light => 'Light';
+
+	/// en: 'Dark'
+	String get dark => 'Dark';
+
+	/// en: 'System'
+	String get system => 'System';
+
+	/// en: 'In use now · {value}'
+	String effective({required Object value}) => 'In use now · ${value}';
+
+	/// en: 'Surfaces'
+	String get surface => 'Surfaces';
+
+	/// en: 'Neutral'
+	String get neutral => 'Neutral';
+
+	/// en: 'Tinted'
+	String get tinted => 'Tinted';
+
+	/// en: 'Deep black'
+	String get black => 'Deep black';
+
+	/// en: 'Deep black uses neutral surfaces in light mode.'
+	String get darkOnly => 'Deep black uses neutral surfaces in light mode.';
+
+	/// en: 'Neutral now. Deep black will return in dark mode.'
+	String get rememberBlack => 'Neutral now. Deep black will return in dark mode.';
+
+	/// en: 'Palette'
+	String get palette => 'Palette';
+
+	/// en: 'Paired light and dark colors'
+	String get paired => 'Paired light and dark colors';
+
+	/// en: 'Graphite'
+	String get graphite => 'Graphite';
+
+	/// en: 'Light Green'
+	String get lightGreen => 'Light Green';
+
+	/// en: 'LogisticOne'
+	String get logisticOne => 'LogisticOne';
+
+	/// en: 'openprofile'
+	String get openprofile => 'openprofile';
+
+	/// en: 'qrafthive'
+	String get qrafthive => 'qrafthive';
+
+	/// en: 'Raspberry'
+	String get raspberry => 'Raspberry';
+
+	/// en: 'Tiesen'
+	String get tiesen => 'Tiesen';
+
+	/// en: 'Catppuccin'
+	String get catppuccin => 'Catppuccin';
+
+	/// en: 'Fjord'
+	String get fjord => 'Fjord';
+
+	/// en: 'Sand'
+	String get sand => 'Sand';
+
+	/// en: 'Evergreen'
+	String get evergreen => 'Evergreen';
+
+	/// en: 'Monochrome'
+	String get monochrome => 'Monochrome';
+
+	/// en: 'Dark flavor'
+	String get darkFlavor => 'Dark flavor';
+
+	/// en: 'Light mode uses Latte'
+	String get latte => 'Light mode uses Latte';
+
+	/// en: 'Frappé'
+	String get frappe => 'Frappé';
+
+	/// en: 'Macchiato'
+	String get macchiato => 'Macchiato';
+
+	/// en: 'Mocha'
+	String get mocha => 'Mocha';
+
+	/// en: 'Custom'
+	String get custom => 'Custom';
+
+	/// en: 'Choose Palette to restore its accent.'
+	String get paletteDefault => 'Choose Palette to restore its accent.';
+
+	/// en: 'System color unavailable. Using the palette accent.'
+	String get unavailable => 'System color unavailable. Using the palette accent.';
+
+	/// en: 'Custom color'
+	String get color => 'Custom color';
+
+	/// en: 'Choose a swatch or enter #RRGGBB.'
+	String get colorHint => 'Choose a swatch or enter #RRGGBB.';
+
+	/// en: 'Graphite replaces the old default. To keep the former indigo, enter #473BB8.'
+	String get legacyHint => 'Graphite replaces the old default. To keep the former indigo, enter #473BB8.';
+
+	/// en: 'Enter # followed by six HEX digits.'
+	String get invalid => 'Enter # followed by six HEX digits.';
+
+	/// en: 'HEX color'
+	String get hex => 'HEX color';
+
+	/// en: 'Use {value}'
+	String swatch({required Object value}) => 'Use ${value}';
+
+	/// en: 'Effective accent · {value}'
+	String effectiveColor({required Object value}) => 'Effective accent · ${value}';
+
+	/// en: 'Mix color'
+	String get picker => 'Mix color';
+
+	/// en: 'Red'
+	String get red => 'Red';
+
+	/// en: 'Green'
+	String get green => 'Green';
+
+	/// en: 'Blue'
+	String get blue => 'Blue';
+
+	/// en: 'Artwork colors'
+	String get artwork => 'Artwork colors';
+
+	/// en: 'Only affects media details.'
+	String get artworkHint => 'Only affects media details.';
+
+	/// en: 'Detail preview'
+	String get artworkSample => 'Detail preview';
+
+	/// en: 'Density'
+	String get density => 'Density';
+
+	/// en: 'Compact'
+	String get compact => 'Compact';
+
+	/// en: 'Standard'
+	String get standard => 'Standard';
+
+	/// en: 'Comfortable'
+	String get comfortable => 'Comfortable';
+
+	/// en: 'Motion'
+	String get motion => 'Motion';
+
+	/// en: 'Device limits always apply.'
+	String get motionHint => 'Device limits always apply.';
+
+	/// en: 'Reduced'
+	String get reduced => 'Reduced';
 }
 
 // Path: arrowsFlow
@@ -8612,8 +8811,8 @@ class Translations$settingsModal$sections$en {
 	/// en: 'System'
 	String get systemGroup => 'System';
 
-	/// en: 'language icon sidebar subcategories blur blurred blurring hide covers'
-	String get appearanceSearchTerms => 'language icon sidebar subcategories blur blurred blurring hide covers';
+	/// en: 'brightness theme palette accent contrast surfaces colors density motion artwork dark light graphite custom hex deep black catppuccin raspberry fjord sand evergreen monochrome language icon sidebar subcategories blur blurred blurring hide covers'
+	String get appearanceSearchTerms => 'brightness theme palette accent contrast surfaces colors density motion artwork dark light graphite custom hex deep black catppuccin raspberry fjord sand evergreen monochrome language icon sidebar subcategories blur blurred blurring hide covers';
 
 	/// en: 'sources API keys web scrapers'
 	String get sourcesSearchTerms => 'sources API keys web scrapers';
@@ -10263,6 +10462,69 @@ extension on Translations {
 			'activity.syncing' => 'Syncing',
 			'activity.timedOut' => 'Task timed out',
 			'activity.timeoutError' => 'The task exceeded its time limit',
+			'appearance.device' => 'On this device',
+			'appearance.preview' => 'Preview · unsaved changes',
+			'appearance.resetVisual' => 'Reset appearance',
+			'appearance.apply' => 'Apply',
+			'appearance.saved' => 'Appearance saved',
+			'appearance.failed' => 'Appearance could not be saved. Try again or cancel to restore the previous settings.',
+			'appearance.replaceTitle' => 'Replace appearance settings?',
+			'appearance.replaceWarning' => 'This version cannot read your saved appearance. Applying changes will replace those settings on this device.',
+			'appearance.replace' => 'Replace settings',
+			'appearance.brightness' => 'Brightness',
+			'appearance.light' => 'Light',
+			'appearance.dark' => 'Dark',
+			'appearance.system' => 'System',
+			'appearance.effective' => ({required Object value}) => 'In use now · ${value}',
+			'appearance.surface' => 'Surfaces',
+			'appearance.neutral' => 'Neutral',
+			'appearance.tinted' => 'Tinted',
+			'appearance.black' => 'Deep black',
+			'appearance.darkOnly' => 'Deep black uses neutral surfaces in light mode.',
+			'appearance.rememberBlack' => 'Neutral now. Deep black will return in dark mode.',
+			'appearance.palette' => 'Palette',
+			'appearance.paired' => 'Paired light and dark colors',
+			'appearance.graphite' => 'Graphite',
+			'appearance.lightGreen' => 'Light Green',
+			'appearance.logisticOne' => 'LogisticOne',
+			'appearance.openprofile' => 'openprofile',
+			'appearance.qrafthive' => 'qrafthive',
+			'appearance.raspberry' => 'Raspberry',
+			'appearance.tiesen' => 'Tiesen',
+			'appearance.catppuccin' => 'Catppuccin',
+			'appearance.fjord' => 'Fjord',
+			'appearance.sand' => 'Sand',
+			'appearance.evergreen' => 'Evergreen',
+			'appearance.monochrome' => 'Monochrome',
+			'appearance.darkFlavor' => 'Dark flavor',
+			'appearance.latte' => 'Light mode uses Latte',
+			'appearance.frappe' => 'Frappé',
+			'appearance.macchiato' => 'Macchiato',
+			'appearance.mocha' => 'Mocha',
+			'appearance.custom' => 'Custom',
+			'appearance.paletteDefault' => 'Choose Palette to restore its accent.',
+			'appearance.unavailable' => 'System color unavailable. Using the palette accent.',
+			'appearance.color' => 'Custom color',
+			'appearance.colorHint' => 'Choose a swatch or enter #RRGGBB.',
+			'appearance.legacyHint' => 'Graphite replaces the old default. To keep the former indigo, enter #473BB8.',
+			'appearance.invalid' => 'Enter # followed by six HEX digits.',
+			'appearance.hex' => 'HEX color',
+			'appearance.swatch' => ({required Object value}) => 'Use ${value}',
+			'appearance.effectiveColor' => ({required Object value}) => 'Effective accent · ${value}',
+			'appearance.picker' => 'Mix color',
+			'appearance.red' => 'Red',
+			'appearance.green' => 'Green',
+			'appearance.blue' => 'Blue',
+			'appearance.artwork' => 'Artwork colors',
+			'appearance.artworkHint' => 'Only affects media details.',
+			'appearance.artworkSample' => 'Detail preview',
+			'appearance.density' => 'Density',
+			'appearance.compact' => 'Compact',
+			'appearance.standard' => 'Standard',
+			'appearance.comfortable' => 'Comfortable',
+			'appearance.motion' => 'Motion',
+			'appearance.motionHint' => 'Device limits always apply.',
+			'appearance.reduced' => 'Reduced',
 			'arrowsFlow.back' => 'Back — Alt+←',
 			'arrowsFlow.forward' => 'Forward — Alt+→',
 			'backgroundJobs.banner' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} title found where the match algorithm is not fully confident', other: 'Titles found where the match algorithm is not fully confident: ${count}', zero: 'No titles require match verification', ), 
@@ -10689,6 +10951,8 @@ extension on Translations {
 			'detail.formatMovie' => 'Movie',
 			'detail.formatSeries' => 'Series',
 			'detail.formats.manga' => 'Manga',
+			_ => null,
+		} ?? switch (path) {
 			'detail.formats.movie' => 'Movie',
 			'detail.formats.music' => 'Music Video',
 			'detail.formats.novel' => 'Light Novel',
@@ -10752,8 +11016,6 @@ extension on Translations {
 			'detail.gameAchievements.syncEmpty' => 'This game has no achievements on Steam.',
 			'detail.gameAchievements.unlockedTooltip' => 'Unlocked (click to lock)',
 			'detail.gameAchievements.lockedTooltip' => 'Locked (click to unlock)',
-			_ => null,
-		} ?? switch (path) {
 			'detail.gameAchievements.pageSummary' => ({required int page, required int totalPages, required int visible, required int total}) => 'Page ${page} of ${totalPages} (showing ${visible} of ${total} achievements)',
 			'detail.gameAchievements.previousPage' => 'Prev',
 			'detail.gameAchievements.nextPage' => 'Next',
@@ -11203,6 +11465,8 @@ extension on Translations {
 			'genres.genres.sports' => 'Sports',
 			'genres.genres.steampunk' => 'Steampunk',
 			'genres.genres.strategy' => 'Strategy',
+			_ => null,
+		} ?? switch (path) {
 			'genres.genres.superhero' => 'Superhero',
 			'genres.genres.supernatural' => 'Supernatural',
 			'genres.genres.survival' => 'Survival',
@@ -11266,8 +11530,6 @@ extension on Translations {
 			'goalsFlow.failed' => 'Could not save your changes.',
 			'goalsFlow.unsupported' => 'This server does not support editing goals. Update the server and try again.',
 			'goalsFlow.missing' => 'Goal not found. Refresh the goals list.',
-			_ => null,
-		} ?? switch (path) {
 			'goalsFlow.from' => 'Release year from',
 			'goalsFlow.to' => 'Release year to',
 			'goalsFlow.conditions' => 'The goal year counts titles completed that year. Release years are optional.',
@@ -11717,6 +11979,8 @@ extension on Translations {
 			'navigation.book' => 'Books',
 			'navigation.brand' => 'Media tracker',
 			'navigation.calendar' => 'Calendar',
+			_ => null,
+		} ?? switch (path) {
 			'navigation.create' => 'Add media',
 			'navigation.game' => 'Games',
 			'navigation.goals' => 'Goals',
@@ -11780,8 +12044,6 @@ extension on Translations {
 			'progress.unitsChapters' => 'Chapters',
 			'progress.unitsEpisodes' => 'Episodes',
 			'progress.unitsHours' => 'Hours',
-			_ => null,
-		} ?? switch (path) {
 			'progress.unitsPages' => 'Pages',
 			'progress.watchedVerb' => 'Watched',
 			'recoFlow.notLoaded' => 'Recommendations have not been requested yet.',
@@ -12231,6 +12493,8 @@ extension on Translations {
 			'settingsModal.sources.inputPlaceholder' => 'Enter API key...',
 			'settingsModal.sources.keyConfigured' => 'API key configured (encrypted in SQLite)',
 			'settingsModal.sources.keyMissing' => 'API key missing',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.sources.keyRequired' => 'API key required',
 			'settingsModal.sources.kindApi' => 'Official APIs',
 			'settingsModal.sources.kindScrapers' => 'Site scrapers',
@@ -12294,8 +12558,6 @@ extension on Translations {
 			'settingsModal.sources.testFailed' => 'Connection failed',
 			'settingsModal.sources.testSuccess' => ({required num ms}) => 'Connected (${ms} ms)',
 			'settingsModal.sources.testing' => 'Testing...',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.sources.title' => 'Supported Sources',
 			'settingsModal.storage.coversPathLabel' => 'Covers:',
 			'settingsModal.storage.customPathLabel' => 'Data path',
@@ -12402,7 +12664,7 @@ extension on Translations {
 			'settingsModal.sections.applicationGroup' => 'Application',
 			'settingsModal.sections.contentGroup' => 'Content',
 			'settingsModal.sections.systemGroup' => 'System',
-			'settingsModal.sections.appearanceSearchTerms' => 'language icon sidebar subcategories blur blurred blurring hide covers',
+			'settingsModal.sections.appearanceSearchTerms' => 'brightness theme palette accent contrast surfaces colors density motion artwork dark light graphite custom hex deep black catppuccin raspberry fjord sand evergreen monochrome language icon sidebar subcategories blur blurred blurring hide covers',
 			'settingsModal.sections.sourcesSearchTerms' => 'sources API keys web scrapers',
 			'settingsModal.sections.searchSearchTerms' => 'categories search order sources aliases commands',
 			'settingsModal.sections.networkSearchTerms' => 'proxy offline mode databases',
@@ -12745,6 +13007,8 @@ extension on Translations {
 			'status.paused' => 'On hold',
 			'status.planned' => 'Planned',
 			'timeBudget.applyCustomTime' => 'Apply',
+			_ => null,
+		} ?? switch (path) {
 			'timeBudget.customTimePlaceholder' => 'Time…',
 			'timeBudget.emptyHint' => ({required String timeLabel}) => 'Nothing in your backlog fits in ${timeLabel}. Try choosing a longer time slot or adding shorter titles.',
 			'timeBudget.emptyTitle' => 'Nothing fits this time slot',
@@ -12808,8 +13072,6 @@ extension on Translations {
 			'views.calendarAllDays' => 'All days',
 			'views.calendarBacklogPaceEveryDays' => ({required num days, required String unit}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(days, one: 'Pace: 1 ${unit} every ${days} day', other: 'Pace: 1 ${unit} every ${days} days', ), 
 			'views.calendarBacklogPacePerDay' => ({required String rate, required String unit}) => 'Pace: ~${rate} ${unit}/day',
-			_ => null,
-		} ?? switch (path) {
 			'views.calendarCategoryLabel' => 'Category',
 			'views.calendarCellModeIcons' => 'Icons',
 			'views.calendarCellModePosters' => 'Covers',

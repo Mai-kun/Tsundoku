@@ -40,6 +40,7 @@ class TranslationsRu extends Translations with BaseTranslations<AppLocale, Trans
 
 	// Translations
 	@override late final _Translations$activity$ru activity = _Translations$activity$ru._(_root);
+	@override late final _Translations$appearance$ru appearance = _Translations$appearance$ru._(_root);
 	@override late final _Translations$arrowsFlow$ru arrowsFlow = _Translations$arrowsFlow$ru._(_root);
 	@override late final _Translations$backgroundJobs$ru backgroundJobs = _Translations$backgroundJobs$ru._(_root);
 	@override late final _Translations$calendarFlow$ru calendarFlow = _Translations$calendarFlow$ru._(_root);
@@ -144,6 +145,78 @@ class _Translations$activity$ru extends Translations$activity$en {
 	@override String get syncing => 'Синхронизация';
 	@override String get timedOut => 'Таймаут выполнения';
 	@override String get timeoutError => 'Превышено время ожидания задачи';
+}
+
+// Path: appearance
+class _Translations$appearance$ru extends Translations$appearance$en {
+	_Translations$appearance$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get device => 'На этом устройстве';
+	@override String get preview => 'Предпросмотр · есть несохранённые изменения';
+	@override String get resetVisual => 'Сбросить оформление';
+	@override String get apply => 'Применить';
+	@override String get saved => 'Оформление сохранено';
+	@override String get failed => 'Не удалось сохранить оформление. Попробуйте ещё раз или отмените изменения.';
+	@override String get replaceTitle => 'Заменить настройки оформления?';
+	@override String get replaceWarning => 'Эта версия не может прочитать сохранённые настройки оформления. Применение изменений заменит их на этом устройстве.';
+	@override String get replace => 'Заменить настройки';
+	@override String get brightness => 'Яркость';
+	@override String get light => 'Светлая';
+	@override String get dark => 'Тёмная';
+	@override String get system => 'Системная';
+	@override String effective({required Object value}) => 'Сейчас · ${value}';
+	@override String get surface => 'Поверхности';
+	@override String get neutral => 'Нейтральные';
+	@override String get tinted => 'Тонированные';
+	@override String get black => 'Глубокий чёрный';
+	@override String get darkOnly => 'В светлой теме вместо глубокого чёрного используется нейтральный фон.';
+	@override String get rememberBlack => 'Сейчас фон нейтральный. В тёмной теме вернётся глубокий чёрный.';
+	@override String get palette => 'Палитра';
+	@override String get paired => 'Пары светлых и тёмных цветов';
+	@override String get graphite => 'Графит';
+	@override String get lightGreen => 'Светло-зелёная';
+	@override String get logisticOne => 'LogisticOne';
+	@override String get openprofile => 'openprofile';
+	@override String get qrafthive => 'qrafthive';
+	@override String get raspberry => 'Малиновая';
+	@override String get tiesen => 'Tiesen';
+	@override String get catppuccin => 'Catppuccin';
+	@override String get fjord => 'Фьорд';
+	@override String get sand => 'Песочная';
+	@override String get evergreen => 'Хвойная';
+	@override String get monochrome => 'Монохром';
+	@override String get darkFlavor => 'Тёмный вариант';
+	@override String get latte => 'В светлой теме используется Latte';
+	@override String get frappe => 'Frappé';
+	@override String get macchiato => 'Macchiato';
+	@override String get mocha => 'Mocha';
+	@override String get custom => 'Свой';
+	@override String get paletteDefault => 'Выберите «Палитра», чтобы вернуть её цвет.';
+	@override String get unavailable => 'Системный цвет недоступен. Используется цвет палитры.';
+	@override String get color => 'Свой цвет';
+	@override String get colorHint => 'Выберите образец или введите #RRGGBB.';
+	@override String get legacyHint => 'Графит заменил прежнюю тему. Чтобы вернуть цвет индиго, введите #473BB8.';
+	@override String get invalid => 'Введите # и шесть шестнадцатеричных цифр.';
+	@override String get hex => 'Цвет HEX';
+	@override String swatch({required Object value}) => 'Выбрать ${value}';
+	@override String effectiveColor({required Object value}) => 'Цвет с учётом контраста · ${value}';
+	@override String get picker => 'Настроить цвет';
+	@override String get red => 'Красный';
+	@override String get green => 'Зелёный';
+	@override String get blue => 'Синий';
+	@override String get artwork => 'Цвета обложки';
+	@override String get artworkHint => 'Только в подробностях о произведении.';
+	@override String get artworkSample => 'Пример';
+	@override String get density => 'Плотность';
+	@override String get compact => 'Компактная';
+	@override String get standard => 'Обычная';
+	@override String get comfortable => 'Свободная';
+	@override String get motion => 'Анимация';
+	@override String get motionHint => 'Системные ограничения действуют всегда.';
+	@override String get reduced => 'Минимальная';
 }
 
 // Path: arrowsFlow
@@ -4419,7 +4492,7 @@ class _Translations$settingsModal$sections$ru extends Translations$settingsModal
 	@override String get applicationGroup => 'Приложение';
 	@override String get contentGroup => 'Контент';
 	@override String get systemGroup => 'Система';
-	@override String get appearanceSearchTerms => 'язык иконка боковая панель подкатегории размытие размыть размывать скрытие обложек';
+	@override String get appearanceSearchTerms => 'яркость тема темы палитра акцент контраст цвет оформление плотность анимация обложка обложки тёмная светлая графит свой hex глубокий чёрный catppuccin малиновая фьорд песочная хвойная монохром язык иконка боковая панель подкатегории размытие размыть размывать скрытие обложек';
 	@override String get sourcesSearchTerms => 'источники API ключи парсеры';
 	@override String get searchSearchTerms => 'категории поиск порядок источники алиасы команды';
 	@override String get networkSearchTerms => 'прокси офлайн режим базы';
@@ -5416,6 +5489,69 @@ extension on TranslationsRu {
 			'activity.syncing' => 'Синхронизация',
 			'activity.timedOut' => 'Таймаут выполнения',
 			'activity.timeoutError' => 'Превышено время ожидания задачи',
+			'appearance.device' => 'На этом устройстве',
+			'appearance.preview' => 'Предпросмотр · есть несохранённые изменения',
+			'appearance.resetVisual' => 'Сбросить оформление',
+			'appearance.apply' => 'Применить',
+			'appearance.saved' => 'Оформление сохранено',
+			'appearance.failed' => 'Не удалось сохранить оформление. Попробуйте ещё раз или отмените изменения.',
+			'appearance.replaceTitle' => 'Заменить настройки оформления?',
+			'appearance.replaceWarning' => 'Эта версия не может прочитать сохранённые настройки оформления. Применение изменений заменит их на этом устройстве.',
+			'appearance.replace' => 'Заменить настройки',
+			'appearance.brightness' => 'Яркость',
+			'appearance.light' => 'Светлая',
+			'appearance.dark' => 'Тёмная',
+			'appearance.system' => 'Системная',
+			'appearance.effective' => ({required Object value}) => 'Сейчас · ${value}',
+			'appearance.surface' => 'Поверхности',
+			'appearance.neutral' => 'Нейтральные',
+			'appearance.tinted' => 'Тонированные',
+			'appearance.black' => 'Глубокий чёрный',
+			'appearance.darkOnly' => 'В светлой теме вместо глубокого чёрного используется нейтральный фон.',
+			'appearance.rememberBlack' => 'Сейчас фон нейтральный. В тёмной теме вернётся глубокий чёрный.',
+			'appearance.palette' => 'Палитра',
+			'appearance.paired' => 'Пары светлых и тёмных цветов',
+			'appearance.graphite' => 'Графит',
+			'appearance.lightGreen' => 'Светло-зелёная',
+			'appearance.logisticOne' => 'LogisticOne',
+			'appearance.openprofile' => 'openprofile',
+			'appearance.qrafthive' => 'qrafthive',
+			'appearance.raspberry' => 'Малиновая',
+			'appearance.tiesen' => 'Tiesen',
+			'appearance.catppuccin' => 'Catppuccin',
+			'appearance.fjord' => 'Фьорд',
+			'appearance.sand' => 'Песочная',
+			'appearance.evergreen' => 'Хвойная',
+			'appearance.monochrome' => 'Монохром',
+			'appearance.darkFlavor' => 'Тёмный вариант',
+			'appearance.latte' => 'В светлой теме используется Latte',
+			'appearance.frappe' => 'Frappé',
+			'appearance.macchiato' => 'Macchiato',
+			'appearance.mocha' => 'Mocha',
+			'appearance.custom' => 'Свой',
+			'appearance.paletteDefault' => 'Выберите «Палитра», чтобы вернуть её цвет.',
+			'appearance.unavailable' => 'Системный цвет недоступен. Используется цвет палитры.',
+			'appearance.color' => 'Свой цвет',
+			'appearance.colorHint' => 'Выберите образец или введите #RRGGBB.',
+			'appearance.legacyHint' => 'Графит заменил прежнюю тему. Чтобы вернуть цвет индиго, введите #473BB8.',
+			'appearance.invalid' => 'Введите # и шесть шестнадцатеричных цифр.',
+			'appearance.hex' => 'Цвет HEX',
+			'appearance.swatch' => ({required Object value}) => 'Выбрать ${value}',
+			'appearance.effectiveColor' => ({required Object value}) => 'Цвет с учётом контраста · ${value}',
+			'appearance.picker' => 'Настроить цвет',
+			'appearance.red' => 'Красный',
+			'appearance.green' => 'Зелёный',
+			'appearance.blue' => 'Синий',
+			'appearance.artwork' => 'Цвета обложки',
+			'appearance.artworkHint' => 'Только в подробностях о произведении.',
+			'appearance.artworkSample' => 'Пример',
+			'appearance.density' => 'Плотность',
+			'appearance.compact' => 'Компактная',
+			'appearance.standard' => 'Обычная',
+			'appearance.comfortable' => 'Свободная',
+			'appearance.motion' => 'Анимация',
+			'appearance.motionHint' => 'Системные ограничения действуют всегда.',
+			'appearance.reduced' => 'Минимальная',
 			'arrowsFlow.back' => 'Назад — Alt+←',
 			'arrowsFlow.forward' => 'Вперёд — Alt+→',
 			'backgroundJobs.banner' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: 'Найдено ${count} тайтла, где алгоритм сомневается в точном совпадении', many: 'Найдено ${count} тайтлов, где алгоритм сомневается в точном совпадении', one: 'Найден ${count} тайтл, где алгоритм сомневается в точном совпадении', other: 'Найдено ${count} тайтла, где алгоритм сомневается в точном совпадении', zero: 'Найдено тайтлов, где алгоритм сомневается в точном совпадении: ${count}', ), 
@@ -5842,6 +5978,8 @@ extension on TranslationsRu {
 			'detail.formatMovie' => 'Фильм',
 			'detail.formatSeries' => 'Сериал',
 			'detail.formats.manga' => 'Манга',
+			_ => null,
+		} ?? switch (path) {
 			'detail.formats.movie' => 'Фильм',
 			'detail.formats.music' => 'Клип',
 			'detail.formats.novel' => 'Ранобэ',
@@ -5905,8 +6043,6 @@ extension on TranslationsRu {
 			'detail.gameAchievements.syncEmpty' => 'В Steam у этой игры нет достижений.',
 			'detail.gameAchievements.unlockedTooltip' => 'Получено (нажмите, чтобы снять)',
 			'detail.gameAchievements.lockedTooltip' => 'Не получено (нажмите, чтобы отметить)',
-			_ => null,
-		} ?? switch (path) {
 			'detail.gameAchievements.pageSummary' => ({required int page, required int totalPages, required int visible, required int total}) => 'Страница ${page} из ${totalPages} (показано ${visible} из ${total} достижений)',
 			'detail.gameAchievements.previousPage' => 'Назад',
 			'detail.gameAchievements.nextPage' => 'Вперед',
@@ -6356,6 +6492,8 @@ extension on TranslationsRu {
 			'genres.genres.sports' => 'Спорт',
 			'genres.genres.steampunk' => 'Стимпанк',
 			'genres.genres.strategy' => 'Стратегия',
+			_ => null,
+		} ?? switch (path) {
 			'genres.genres.superhero' => 'Супергерои',
 			'genres.genres.supernatural' => 'Сверхъестественное',
 			'genres.genres.survival' => 'Выживание',
@@ -6419,8 +6557,6 @@ extension on TranslationsRu {
 			'goalsFlow.failed' => 'Не удалось сохранить изменения.',
 			'goalsFlow.unsupported' => 'Сервер не поддерживает изменение целей. Обновите сервер и повторите попытку.',
 			'goalsFlow.missing' => 'Цель не найдена. Обновите список целей.',
-			_ => null,
-		} ?? switch (path) {
 			'goalsFlow.from' => 'Год выхода от',
 			'goalsFlow.to' => 'Год выхода до',
 			'goalsFlow.conditions' => 'Год цели определяет, когда завершён тайтл. Годы выхода можно не указывать.',
@@ -6870,6 +7006,8 @@ extension on TranslationsRu {
 			'navigation.book' => 'Книги',
 			'navigation.brand' => 'Медиа-трекер',
 			'navigation.calendar' => 'Календарь',
+			_ => null,
+		} ?? switch (path) {
 			'navigation.create' => 'Добавить медиа',
 			'navigation.game' => 'Игры',
 			'navigation.goals' => 'Цели',
@@ -6933,8 +7071,6 @@ extension on TranslationsRu {
 			'progress.unitsChapters' => 'Главы',
 			'progress.unitsEpisodes' => 'Серии',
 			'progress.unitsHours' => 'Часы',
-			_ => null,
-		} ?? switch (path) {
 			'progress.unitsPages' => 'Страницы',
 			'progress.watchedVerb' => 'Просмотрено',
 			'recoFlow.notLoaded' => 'Рекомендации ещё не запрашивались.',
@@ -7384,6 +7520,8 @@ extension on TranslationsRu {
 			'settingsModal.sources.proxy.passwordLabel' => 'Пароль (необязательно)',
 			'settingsModal.sources.proxy.passwordPlaceholder' => 'Введите пароль прокси...',
 			'settingsModal.sources.proxy.passwordStoredHint' => 'Пароль сохранён (шифруется в SQLite). Введите новый, чтобы заменить.',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.sources.proxy.perSourceHint' => 'Запросы этого источника (API и обложки) пойдут через настроенный прокси',
 			'settingsModal.sources.proxy.perSourceToggle' => 'Через прокси',
 			'settingsModal.sources.proxy.perSourceToggleStatus' => ({required String source, required String status}) => '${source}: Через прокси ${status}',
@@ -7447,8 +7585,6 @@ extension on TranslationsRu {
 			'settingsModal.storage.clientLocalSettings' => 'Локальные настройки клиента',
 			'settingsModal.storage.maintenance' => 'Обслуживание',
 			'settingsModal.storage.pathCopied' => 'Путь скопирован',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.storage.copyPathHint' => 'Нажмите, чтобы скопировать путь',
 			'settingsModal.storage.devSandboxNotice' => 'Активен режим разработки (Dev Sandbox): все данные, база, обложки и логи принудительно изолированы в папке data-dev внутри проекта. Запись в системную папку пользователя заблокирована.',
 			'settingsModal.storage.currentDataLocation' => 'Текущее расположение данных (сейчас):',
@@ -7520,7 +7656,7 @@ extension on TranslationsRu {
 			'settingsModal.sections.applicationGroup' => 'Приложение',
 			'settingsModal.sections.contentGroup' => 'Контент',
 			'settingsModal.sections.systemGroup' => 'Система',
-			'settingsModal.sections.appearanceSearchTerms' => 'язык иконка боковая панель подкатегории размытие размыть размывать скрытие обложек',
+			'settingsModal.sections.appearanceSearchTerms' => 'яркость тема темы палитра акцент контраст цвет оформление плотность анимация обложка обложки тёмная светлая графит свой hex глубокий чёрный catppuccin малиновая фьорд песочная хвойная монохром язык иконка боковая панель подкатегории размытие размыть размывать скрытие обложек',
 			'settingsModal.sections.sourcesSearchTerms' => 'источники API ключи парсеры',
 			'settingsModal.sections.searchSearchTerms' => 'категории поиск порядок источники алиасы команды',
 			'settingsModal.sections.networkSearchTerms' => 'прокси офлайн режим базы',
@@ -7898,6 +8034,8 @@ extension on TranslationsRu {
 			'toast.descAuth' => 'Токен авторизации сохранён, запросы к источнику будут выполняться от вашего аккаунта.',
 			'toast.descAuthOff' => 'Привязка аккаунта отвязана, источник доступен без авторизации.',
 			'toast.descCopied' => 'Значение скопировано в буфер обмена.',
+			_ => null,
+		} ?? switch (path) {
 			'toast.descCreated' => 'Новый элемент добавлен в библиотеку и готов к работе.',
 			'toast.descDeleted' => 'Элемент удалён из библиотеки безвозвратно.',
 			'toast.descNoItems' => 'Добавьте хотя бы один тайтл в библиотеку, чтобы получить рекомендацию.',
@@ -7961,8 +8099,6 @@ extension on TranslationsRu {
 			'views.calendarSelectDay' => 'Выберите день в календаре',
 			'views.calendarSubtitle' => 'Расписание выхода серий, премьер и автоматических проверок новых глав',
 			'views.calendarTitle' => 'Календарь релизов и обновлений',
-			_ => null,
-		} ?? switch (path) {
 			'views.calendarToday' => 'Сегодня',
 			'views.calendarTomorrow' => 'Завтра',
 			'views.calendarViewFeed' => 'Лента ближайших',

@@ -38,14 +38,11 @@ class AppearanceTab extends ConsumerWidget {
             const Divider(height: Workspace.section),
           ] else ...[
             // Title & Description
-            Text(
-              t.settingsModal.appearance.title,
-              style: text.titleMedium,
-            ),
+            Text(t.settingsModal.appearance.title, style: text.titleMedium),
             const SizedBox(height: Workspace.tight),
             Text(
               t.settingsModal.appearance.description,
-              style: text.bodySmall?.copyWith(color:theme.textMuted),
+              style: text.bodySmall?.copyWith(color: theme.textMuted),
             ),
             const SizedBox(height: Workspace.group),
           ],
@@ -59,11 +56,12 @@ class AppearanceTab extends ConsumerWidget {
               const SizedBox(height: Workspace.tight),
               Text(
                 t.settingsModal.appearance.languageDescription,
-                style: text.bodySmall?.copyWith(color:theme.textMuted),
+                style: text.bodySmall?.copyWith(color: theme.textMuted),
               ),
               const SizedBox(height: Workspace.inset),
               Wrap(
-                spacing:theme.gap,runSpacing:theme.gap,
+                spacing: theme.gap,
+                runSpacing: theme.gap,
                 children: [
                   _buildLangButton(
                     label: t.settingsModal.appearance.russianLanguageName,
@@ -96,12 +94,14 @@ class AppearanceTab extends ConsumerWidget {
                 isAndroid
                     ? t.iconFlow.desktopIconDescription
                     : t.settingsModal.appearance.appIconDescription,
-                style: text.bodySmall?.copyWith(color:theme.textMuted),
+                style: text.bodySmall?.copyWith(color: theme.textMuted),
               ),
               const SizedBox(height: Workspace.inset),
               LayoutBuilder(
                 builder: (context, constraints) {
-                  final isWide = constraints.maxWidth > MediaQuery.textScalerOf(context).scale(500);
+                  final isWide =
+                      constraints.maxWidth >
+                      MediaQuery.textScalerOf(context).scale(500);
                   final defaultCard = _buildIconCard(
                     iconId: 'default',
                     title: t.settingsModal.appearance.iconDefaultTitle,
@@ -175,8 +175,8 @@ class AppearanceTab extends ConsumerWidget {
             ],
           ),
           if (!embedded) ...[
-            const Divider(height:Workspace.section),
-            const AppearanceControls(embedded:false),
+            const Divider(height: Workspace.section),
+            const AppearanceControls(embedded: false),
           ],
         ],
       ),
@@ -188,11 +188,14 @@ class AppearanceTab extends ConsumerWidget {
     required bool isSelected,
     required VoidCallback onTap,
   }) => Semantics(
-    selected:isSelected,
-    child:OutlinedButton.icon(
-      onPressed:onTap,
-      icon:Icon(isSelected ? LucideIcons.checkCircle2 : LucideIcons.globe,size: Workspace.iconSmall),
-      label:Text(label),
+    selected: isSelected,
+    child: OutlinedButton.icon(
+      onPressed: onTap,
+      icon: Icon(
+        isSelected ? LucideIcons.checkCircle2 : LucideIcons.globe,
+        size: Workspace.iconSmall,
+      ),
+      label: Text(label),
     ),
   );
 
@@ -205,49 +208,88 @@ class AppearanceTab extends ConsumerWidget {
     required TsundokuTheme theme,
   }) {
     final radius = BorderRadius.circular(Workspace.panelRadius);
-    return Semantics(selected:isSelected,button:true,child:Material(
-      color:isSelected ? theme.roles.selected : theme.bgCard,
-      shape:RoundedRectangleBorder(
-        borderRadius:radius,
-        side:BorderSide(color:isSelected ? theme.roles.edge : theme.borderSubtle)),
-      child:InkWell(
-        borderRadius:radius,
-        onTap:onTap,
-        child:Padding(
-          padding:EdgeInsets.all(theme.padding),
-          child:Builder(builder:(context){
-            final text = Theme.of(context).textTheme;
-            return Row(
-              spacing: theme.gap,
-              children: [
-                ClipRRect(
-                  borderRadius:BorderRadius.circular(Workspace.radius),
-                  child:Image.asset(
-                    iconId=='default' ? 'assets/images/default.png' : 'assets/images/alt.png',
-                    excludeFromSemantics:true,
-                    width:Workspace.touch,height:Workspace.touch,fit:BoxFit.cover,
-                    errorBuilder:(_,_,_)=>TsundokuImage(
-                      imageUrl:iconId=='default' ? '/icons/default.png' : '/icons/alt.png',
-                      width:Workspace.touch,height:Workspace.touch,fit:BoxFit.cover,
-                      errorWidget:Icon(iconId=='default' ? LucideIcons.box : LucideIcons.sparkles,color:theme.roles.link),
+    return Semantics(
+      selected: isSelected,
+      button: true,
+      child: Material(
+        color: isSelected ? theme.roles.selected : theme.bgCard,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(
+            color: isSelected ? theme.roles.edge : theme.borderSubtle,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.all(theme.padding),
+            child: Builder(
+              builder: (context) {
+                final text = Theme.of(context).textTheme;
+                return Row(
+                  spacing: theme.gap,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(Workspace.radius),
+                      child: Image.asset(
+                        iconId == 'default'
+                            ? 'assets/images/default.png'
+                            : 'assets/images/alt.png',
+                        excludeFromSemantics: true,
+                        width: Workspace.touch,
+                        height: Workspace.touch,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => TsundokuImage(
+                          imageUrl: iconId == 'default'
+                              ? '/icons/default.png'
+                              : '/icons/alt.png',
+                          width: Workspace.touch,
+                          height: Workspace.touch,
+                          fit: BoxFit.cover,
+                          errorWidget: Icon(
+                            iconId == 'default'
+                                ? LucideIcons.box
+                                : LucideIcons.sparkles,
+                            color: theme.roles.link,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                Expanded(child:Column(
-                  crossAxisAlignment:CrossAxisAlignment.start, spacing:Workspace.tight,
-                  children:[
-                    Row(children:[
-                      Expanded(child:Text(title,style:text.titleSmall)),
-                      if(isSelected) Icon(LucideIcons.check,size:Workspace.iconSmall,color:theme.roles.link),
-                    ]),
-                    Text(description,style:text.bodySmall?.copyWith(color:theme.textMuted)),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: Workspace.tight,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(title, style: text.titleSmall),
+                              ),
+                              if (isSelected)
+                                Icon(
+                                  LucideIcons.check,
+                                  size: Workspace.iconSmall,
+                                  color: theme.roles.link,
+                                ),
+                            ],
+                          ),
+                          Text(
+                            description,
+                            style: text.bodySmall?.copyWith(
+                              color: theme.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
-                )),
-              ],
-            );
-          }),
+                );
+              },
+            ),
+          ),
         ),
       ),
-    ));
+    );
   }
 }

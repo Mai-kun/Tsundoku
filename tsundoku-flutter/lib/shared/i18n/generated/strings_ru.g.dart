@@ -44,6 +44,7 @@ class TranslationsRu extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$backgroundJobs$ru backgroundJobs = _Translations$backgroundJobs$ru._(_root);
 	@override late final _Translations$calendarFlow$ru calendarFlow = _Translations$calendarFlow$ru._(_root);
 	@override late final _Translations$card$ru card = _Translations$card$ru._(_root);
+	@override late final _Translations$chronicleCycles$ru chronicleCycles = _Translations$chronicleCycles$ru._(_root);
 	@override late final _Translations$closeAppModal$ru closeAppModal = _Translations$closeAppModal$ru._(_root);
 	@override late final _Translations$common$ru common = _Translations$common$ru._(_root);
 	@override late final _Translations$confirmDialog$ru confirmDialog = _Translations$confirmDialog$ru._(_root);
@@ -52,6 +53,8 @@ class TranslationsRu extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$coversModal$ru coversModal = _Translations$coversModal$ru._(_root);
 	@override late final _Translations$createModal$ru createModal = _Translations$createModal$ru._(_root);
 	@override late final _Translations$creator$ru creator = _Translations$creator$ru._(_root);
+	@override late final _Translations$cycleStats$ru cycleStats = _Translations$cycleStats$ru._(_root);
+	@override late final _Translations$cycles$ru cycles = _Translations$cycles$ru._(_root);
 	@override late final _Translations$detail$ru detail = _Translations$detail$ru._(_root);
 	@override late final _Translations$detailFlow$ru detailFlow = _Translations$detailFlow$ru._(_root);
 	@override late final _Translations$detailModal$ru detailModal = _Translations$detailModal$ru._(_root);
@@ -65,6 +68,7 @@ class TranslationsRu extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$franchiseDialog$ru franchiseDialog = _Translations$franchiseDialog$ru._(_root);
 	@override late final _Translations$franchiseNavigation$ru franchiseNavigation = _Translations$franchiseNavigation$ru._(_root);
 	@override late final _Translations$genres$ru genres = _Translations$genres$ru._(_root);
+	@override late final _Translations$goalCycles$ru goalCycles = _Translations$goalCycles$ru._(_root);
 	@override late final _Translations$goals$ru goals = _Translations$goals$ru._(_root);
 	@override late final _Translations$goalsFlow$ru goalsFlow = _Translations$goalsFlow$ru._(_root);
 	@override late final _Translations$gridFlow$ru gridFlow = _Translations$gridFlow$ru._(_root);
@@ -375,6 +379,17 @@ class _Translations$card$ru extends Translations$card$en {
 	@override String volume({required num volume}) => 'Том ${volume}';
 }
 
+// Path: chronicleCycles
+class _Translations$chronicleCycles$ru extends Translations$chronicleCycles$en {
+	_Translations$chronicleCycles$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get editHint => 'Чтобы посмотреть или исправить цикл, откройте тайтл и выберите «История и повторы».';
+	@override String get more => 'Показана часть хроники. Загрузить ещё';
+}
+
 // Path: closeAppModal
 class _Translations$closeAppModal$ru extends Translations$closeAppModal$en {
 	_Translations$closeAppModal$ru._(TranslationsRu root) : this._root = root, super.internal(root);
@@ -657,6 +672,92 @@ class _Translations$creator$ru extends Translations$creator$en {
 		other: '${count} тайтла',
 		zero: '${count} тайтлов',
 	);
+}
+
+// Path: cycleStats
+class _Translations$cycleStats$ru extends Translations$cycleStats$en {
+	_Translations$cycleStats$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get title => 'Завершения и повторы';
+	@override String get all => 'За всё время';
+	@override String get year => 'По годам';
+	@override String get previous => 'Предыдущий год';
+	@override String get next => 'Следующий год';
+	@override String get whole => 'Весь год';
+	@override String get works => 'Уникальные завершённые произведения';
+	@override String get cycles => 'Завершённые циклы';
+	@override String get repeated => 'Повторные завершения';
+	@override String get dropped => 'Брошенные циклы';
+	@override String get unknown => 'Завершения без даты за всё время';
+	@override String get help => 'Каждое произведение учитывается один раз за период. Завершение считается повторным, даже если предыдущее было в другом году. Завершения без даты учитываются только за всё время.';
+	@override String get activity => 'Активность за все циклы';
+	@override String get units => 'Итоги за всё время включают незаконченные и брошенные циклы. Учитываются только записанные данные. Время просмотра рассчитано по известной длительности. Часы Steam учтены один раз для каждой игры.';
+	@override String get minutes => 'Примерное время просмотра (мин)';
+	@override String get volumes => 'Прочитано томов';
+	@override String get manual => 'Время в играх вручную (ч)';
+	@override String get steam => 'Общее время в Steam (ч)';
+}
+
+// Path: cycles
+class _Translations$cycles$ru extends Translations$cycles$en {
+	_Translations$cycles$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get heading => 'История и повторы';
+	@override String get read => 'Читать заново';
+	@override String get watch => 'Смотреть заново';
+	@override String get play => 'Играть заново';
+	@override String get watched => 'Повторный просмотр';
+	@override String current({required num number}) => 'Текущий цикл ${number}';
+	@override String past({required num number}) => 'Цикл ${number}';
+	@override String get earlier => 'Предыдущие циклы';
+	@override String count({required num count}) => 'Завершённых циклов: ${count}';
+	@override String get first => 'Первый цикл';
+	@override String get previous => 'Ранее завершено';
+	@override String get continueHint => 'На странице произведения меняйте прогресс и статус, чтобы продолжить, завершить или бросить этот цикл.';
+	@override String get start => 'Дата начала';
+	@override String get finish => 'Дата окончания';
+	@override String get unknown => 'Неизвестно';
+	@override String clear({required String label}) => 'Очистить поле «${label}»';
+	@override String get startHint => 'Текущий цикл останется в истории. Прогресс начнётся с нуля, статус сменится на «В процессе». Это может повлиять на фильтры по статусу и текущие цели.';
+	@override String get filmHint => 'Добавить ещё один завершённый просмотр за выбранный день. Предыдущий просмотр останется в истории.';
+	@override String get sameDay => 'В этот день уже есть завершение. Подтвердите, чтобы учесть ещё одно.';
+	@override String get editHint => 'Изменится только этот прошлый цикл. Даты и статус могут повлиять на число завершений и годовые цели.';
+	@override String get remove => 'Удалить последний повтор';
+	@override String get removeHint => 'Последний цикл и его прогресс будут удалены. Предыдущий цикл станет текущим. Произведение, заметки и оценка сохранятся.';
+	@override String get restore => 'Будет восстановлен';
+	@override String get undo => 'Отменить повтор';
+	@override String get saved => 'Цикл сохранён';
+	@override String get removed => 'Предыдущий цикл восстановлен';
+	@override String get older => 'Более ранние циклы';
+	@override String get newer => 'Более поздние циклы';
+	@override String correct({required num number}) => 'Изменить цикл ${number}';
+	@override String get noData => 'Прогресс не указан';
+	@override String get pages => 'Страницы';
+	@override String get volumes => 'Тома';
+	@override String get chapters => 'Главы';
+	@override String get episodes => 'Серии';
+	@override String get hours => 'Часы игры';
+	@override String get steam => 'Всего часов за все прохождения';
+	@override String get duration => 'Длительность (мин)';
+	@override String get episodeLength => 'Длительность серии (мин)';
+	@override String volume({required num number}) => 'Том ${number}';
+	@override String season({required num number}) => 'Сезон ${number}';
+	@override String get loadFailed => 'Не удалось загрузить историю циклов.';
+	@override String get unknownWrite => 'Не удалось подтвердить изменение. Перед повтором обновите историю.';
+	@override String get stale => 'Данные изменились. Обновите историю перед повторным изменением.';
+	@override String get invalid => 'Проверьте прогресс и даты. Циклы должны следовать друг за другом.';
+	@override String get reload => 'Обновить историю';
+	@override String get unavailable => 'История недоступна. Проверьте, поддерживает ли сервер повторы и не удалено ли произведение.';
+	@override String editing({required num number}) => 'Изменение прошлого цикла ${number}';
+	@override String get denied => 'Сервер отклонил операцию.';
+	@override String get bounds => 'Введите допустимое целое число';
+	@override String get dismissDraft => 'Обновить и сбросить изменения';
 }
 
 // Path: detail
@@ -1543,6 +1644,24 @@ class _Translations$genres$ru extends Translations$genres$en {
 		'work_life': 'Работа',
 		'zombies': 'Зомби',
 	};
+}
+
+// Path: goalCycles
+class _Translations$goalCycles$ru extends Translations$goalCycles$en {
+	_Translations$goalCycles$ru._(TranslationsRu root) : this._root = root, super.internal(root);
+
+	final TranslationsRu _root; // ignore: unused_field
+
+	// Translations
+	@override String get metric => 'Что учитывать для цели';
+	@override String get current => 'Тайтлы со статусом «Завершено»';
+	@override String get unique => 'Уникальные тайтлы за год';
+	@override String get all => 'Все завершения, включая повторы';
+	@override String get dated => 'Учитываются только известные даты завершения за выбранный год. Годы выпуска необязательны.';
+	@override String get unsupported => 'Обновите сервер, чтобы учитывать повторы в целях.';
+	@override String get previewFailed => 'Не удалось рассчитать прогресс. Изменения не сохранены.';
+	@override String credit({required num year, required num count}) => 'Начальный прогресс за ${year} год — ${count}. Создать цель?';
+	@override String compare({required num previous, required num year, required num count}) => 'Сейчас зачтено ${previous}. По новым правилам за ${year} год будет зачтено ${count}. Сохранить изменения?';
 }
 
 // Path: goals
@@ -2902,7 +3021,7 @@ class _Translations$views$ru extends Translations$views$en {
 	@override String get calendarViewFeed => 'Лента ближайших';
 	@override String get calendarViewMonth => 'Сетка месяца';
 	@override String get clearHistory => 'Очистить историю';
-	@override String get confirmClearHistory => 'Вы уверены, что хотите полностью очистить историю?';
+	@override String get confirmClearHistory => 'Удалить события и даты текущих прохождений? Даты прошлых прохождений сохранятся.';
 	@override String get confirmDeleteHistoryEntry => 'Удалить эту запись из истории?';
 	@override String get emptyChronicleHint => 'Отметьте тайтлы как завершённые — они появятся здесь по годам.';
 	@override String get emptyChronicleTitle => 'Хроника пуста';
@@ -3925,7 +4044,7 @@ class _Translations$settingsModal$backup$ru extends Translations$settingsModal$b
 	@override String get dangerZone => 'Опасная зона';
 	@override String get exportButton => 'Скачать резервную копию';
 	@override String get exportCsvButton => 'Скачать CSV';
-	@override String get exportDataDescription => 'Выгрузите тайтлы в JSON или CSV и загрузите обратно через «Импорт → Custom». Для сериалов сохраняется общее число просмотренных серий. Чтобы сохранить сезоны, обложки и вложения, используйте резервную копию ZIP.';
+	@override String get exportDataDescription => 'Выгрузите тайтлы в JSON или CSV и загрузите обратно через «Импорт → Custom». Для сериалов сохраняется общее число просмотренных серий. В таблицу попадает только текущее прохождение. Для сохранения истории повторов, сезонов, обложек и вложений используйте резервную копию ZIP.';
 	@override String get exportDataTitle => 'Экспорт таблицы данных';
 	@override String get exportDescription => 'Создает полный автономный архив вашей медиатеки: базу данных SQLite и все скачанные обложки в оригинальном качестве.';
 	@override String get exportJsonButton => 'Скачать JSON';
@@ -5373,6 +5492,8 @@ extension on TranslationsRu {
 			'card.pages' => ({required num current, required num total}) => '${current} / ${total} стр.',
 			'card.pagesTotal' => ({required num total}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(total, few: '${total} стр.', many: '${total} стр.', one: '${total} стр.', other: '${total} стр.', zero: '—', ), 
 			'card.volume' => ({required num volume}) => 'Том ${volume}',
+			'chronicleCycles.editHint' => 'Чтобы посмотреть или исправить цикл, откройте тайтл и выберите «История и повторы».',
+			'chronicleCycles.more' => 'Показана часть хроники. Загрузить ещё',
 			'closeAppModal.apply' => 'Применить',
 			'closeAppModal.backgroundDescription' => 'Интерфейс закрывается, сервер продолжает работать в фоне, иконка остаётся в системном трее.',
 			'closeAppModal.backgroundTitle' => 'Сворачивать в трей',
@@ -5555,6 +5676,74 @@ extension on TranslationsRu {
 			'creator.staffHeading' => 'Авторы и создатели',
 			'creator.studio' => 'Студия',
 			'creator.titlesCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, few: '${count} тайтла', many: '${count} тайтлов', one: '${count} тайтл', other: '${count} тайтла', zero: '${count} тайтлов', ), 
+			'cycleStats.title' => 'Завершения и повторы',
+			'cycleStats.all' => 'За всё время',
+			'cycleStats.year' => 'По годам',
+			'cycleStats.previous' => 'Предыдущий год',
+			'cycleStats.next' => 'Следующий год',
+			'cycleStats.whole' => 'Весь год',
+			'cycleStats.works' => 'Уникальные завершённые произведения',
+			'cycleStats.cycles' => 'Завершённые циклы',
+			'cycleStats.repeated' => 'Повторные завершения',
+			'cycleStats.dropped' => 'Брошенные циклы',
+			'cycleStats.unknown' => 'Завершения без даты за всё время',
+			'cycleStats.help' => 'Каждое произведение учитывается один раз за период. Завершение считается повторным, даже если предыдущее было в другом году. Завершения без даты учитываются только за всё время.',
+			'cycleStats.activity' => 'Активность за все циклы',
+			'cycleStats.units' => 'Итоги за всё время включают незаконченные и брошенные циклы. Учитываются только записанные данные. Время просмотра рассчитано по известной длительности. Часы Steam учтены один раз для каждой игры.',
+			'cycleStats.minutes' => 'Примерное время просмотра (мин)',
+			'cycleStats.volumes' => 'Прочитано томов',
+			'cycleStats.manual' => 'Время в играх вручную (ч)',
+			'cycleStats.steam' => 'Общее время в Steam (ч)',
+			'cycles.heading' => 'История и повторы',
+			'cycles.read' => 'Читать заново',
+			'cycles.watch' => 'Смотреть заново',
+			'cycles.play' => 'Играть заново',
+			'cycles.watched' => 'Повторный просмотр',
+			'cycles.current' => ({required num number}) => 'Текущий цикл ${number}',
+			'cycles.past' => ({required num number}) => 'Цикл ${number}',
+			'cycles.earlier' => 'Предыдущие циклы',
+			'cycles.count' => ({required num count}) => 'Завершённых циклов: ${count}',
+			'cycles.first' => 'Первый цикл',
+			'cycles.previous' => 'Ранее завершено',
+			'cycles.continueHint' => 'На странице произведения меняйте прогресс и статус, чтобы продолжить, завершить или бросить этот цикл.',
+			'cycles.start' => 'Дата начала',
+			'cycles.finish' => 'Дата окончания',
+			'cycles.unknown' => 'Неизвестно',
+			'cycles.clear' => ({required String label}) => 'Очистить поле «${label}»',
+			'cycles.startHint' => 'Текущий цикл останется в истории. Прогресс начнётся с нуля, статус сменится на «В процессе». Это может повлиять на фильтры по статусу и текущие цели.',
+			'cycles.filmHint' => 'Добавить ещё один завершённый просмотр за выбранный день. Предыдущий просмотр останется в истории.',
+			'cycles.sameDay' => 'В этот день уже есть завершение. Подтвердите, чтобы учесть ещё одно.',
+			'cycles.editHint' => 'Изменится только этот прошлый цикл. Даты и статус могут повлиять на число завершений и годовые цели.',
+			'cycles.remove' => 'Удалить последний повтор',
+			'cycles.removeHint' => 'Последний цикл и его прогресс будут удалены. Предыдущий цикл станет текущим. Произведение, заметки и оценка сохранятся.',
+			'cycles.restore' => 'Будет восстановлен',
+			'cycles.undo' => 'Отменить повтор',
+			'cycles.saved' => 'Цикл сохранён',
+			'cycles.removed' => 'Предыдущий цикл восстановлен',
+			'cycles.older' => 'Более ранние циклы',
+			'cycles.newer' => 'Более поздние циклы',
+			'cycles.correct' => ({required num number}) => 'Изменить цикл ${number}',
+			'cycles.noData' => 'Прогресс не указан',
+			'cycles.pages' => 'Страницы',
+			'cycles.volumes' => 'Тома',
+			'cycles.chapters' => 'Главы',
+			'cycles.episodes' => 'Серии',
+			'cycles.hours' => 'Часы игры',
+			'cycles.steam' => 'Всего часов за все прохождения',
+			'cycles.duration' => 'Длительность (мин)',
+			'cycles.episodeLength' => 'Длительность серии (мин)',
+			'cycles.volume' => ({required num number}) => 'Том ${number}',
+			'cycles.season' => ({required num number}) => 'Сезон ${number}',
+			'cycles.loadFailed' => 'Не удалось загрузить историю циклов.',
+			'cycles.unknownWrite' => 'Не удалось подтвердить изменение. Перед повтором обновите историю.',
+			'cycles.stale' => 'Данные изменились. Обновите историю перед повторным изменением.',
+			'cycles.invalid' => 'Проверьте прогресс и даты. Циклы должны следовать друг за другом.',
+			'cycles.reload' => 'Обновить историю',
+			'cycles.unavailable' => 'История недоступна. Проверьте, поддерживает ли сервер повторы и не удалено ли произведение.',
+			'cycles.editing' => ({required num number}) => 'Изменение прошлого цикла ${number}',
+			'cycles.denied' => 'Сервер отклонил операцию.',
+			'cycles.bounds' => 'Введите допустимое целое число',
+			'cycles.dismissDraft' => 'Обновить и сбросить изменения',
 			'detail.confirmProgressReset' => ({required Object title}) => 'Изменить статус «${title}»?',
 			'detail.progressResetWarning' => ({required Object progress}) => 'Весь прогресс будет обнулён. Сейчас отмечено ${progress}.',
 			'detail.actionsMore' => 'Другие действия',
@@ -5716,6 +5905,8 @@ extension on TranslationsRu {
 			'detail.gameAchievements.syncEmpty' => 'В Steam у этой игры нет достижений.',
 			'detail.gameAchievements.unlockedTooltip' => 'Получено (нажмите, чтобы снять)',
 			'detail.gameAchievements.lockedTooltip' => 'Не получено (нажмите, чтобы отметить)',
+			_ => null,
+		} ?? switch (path) {
 			'detail.gameAchievements.pageSummary' => ({required int page, required int totalPages, required int visible, required int total}) => 'Страница ${page} из ${totalPages} (показано ${visible} из ${total} достижений)',
 			'detail.gameAchievements.previousPage' => 'Назад',
 			'detail.gameAchievements.nextPage' => 'Вперед',
@@ -5786,8 +5977,6 @@ extension on TranslationsRu {
 			'detail.playLocationPlaceholder' => 'Выбрать или ввести',
 			'detail.playLocationPiratedCopy' => 'Пиратская копия',
 			'detail.previewModal.addToLibrary' => 'Добавить в библиотеку',
-			_ => null,
-		} ?? switch (path) {
 			'detail.previewModal.addingToLibrary' => 'Добавление…',
 			'detail.previewModal.author' => 'Автор',
 			'detail.previewModal.chaptersCount' => ({required num count}) => 'Глав: ${count}',
@@ -6184,6 +6373,15 @@ extension on TranslationsRu {
 			'genres.genres.western' => 'Вестерн',
 			'genres.genres.work_life' => 'Работа',
 			'genres.genres.zombies' => 'Зомби',
+			'goalCycles.metric' => 'Что учитывать для цели',
+			'goalCycles.current' => 'Тайтлы со статусом «Завершено»',
+			'goalCycles.unique' => 'Уникальные тайтлы за год',
+			'goalCycles.all' => 'Все завершения, включая повторы',
+			'goalCycles.dated' => 'Учитываются только известные даты завершения за выбранный год. Годы выпуска необязательны.',
+			'goalCycles.unsupported' => 'Обновите сервер, чтобы учитывать повторы в целях.',
+			'goalCycles.previewFailed' => 'Не удалось рассчитать прогресс. Изменения не сохранены.',
+			'goalCycles.credit' => ({required num year, required num count}) => 'Начальный прогресс за ${year} год — ${count}. Создать цель?',
+			'goalCycles.compare' => ({required num previous, required num year, required num count}) => 'Сейчас зачтено ${previous}. По новым правилам за ${year} год будет зачтено ${count}. Сохранить изменения?',
 			'goals.completedBadge' => 'Выполнено',
 			'goals.confirmDeleteBtn' => 'Удалить',
 			'goals.createGoal' => 'Новая цель',
@@ -6221,6 +6419,8 @@ extension on TranslationsRu {
 			'goalsFlow.failed' => 'Не удалось сохранить изменения.',
 			'goalsFlow.unsupported' => 'Сервер не поддерживает изменение целей. Обновите сервер и повторите попытку.',
 			'goalsFlow.missing' => 'Цель не найдена. Обновите список целей.',
+			_ => null,
+		} ?? switch (path) {
 			'goalsFlow.from' => 'Год выхода от',
 			'goalsFlow.to' => 'Год выхода до',
 			'goalsFlow.conditions' => 'Год цели определяет, когда завершён тайтл. Годы выхода можно не указывать.',
@@ -6300,8 +6500,6 @@ extension on TranslationsRu {
 			'importModal.customFoldersCreateListFor' => ({required String folder}) => 'Создать список «${folder}» в Tsundoku и добавить туда эти тайтлы',
 			'importModal.customFoldersCreateLists' => 'Создать такие же списки в Tsundoku и добавить туда эти тайтлы',
 			'importModal.customFoldersExplanation' => 'В импорте найдены тайтлы из пользовательских папок SocialLib. Выберите статус и настройки создания списков для каждой папки:',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.customFoldersStatusLabel' => 'Статус в медиатеке',
 			'importModal.customFoldersTitle' => 'Настройка пользовательских списков',
 			'importModal.customTitle' => 'Свой файл',
@@ -6735,6 +6933,8 @@ extension on TranslationsRu {
 			'progress.unitsChapters' => 'Главы',
 			'progress.unitsEpisodes' => 'Серии',
 			'progress.unitsHours' => 'Часы',
+			_ => null,
+		} ?? switch (path) {
 			'progress.unitsPages' => 'Страницы',
 			'progress.watchedVerb' => 'Просмотрено',
 			'recoFlow.notLoaded' => 'Рекомендации ещё не запрашивались.',
@@ -6814,8 +7014,6 @@ extension on TranslationsRu {
 			'searchModal.emptyQueryTitle' => 'Введите название для поиска…',
 			'searchModal.emptyTitle' => 'Ничего не найдено',
 			'searchModal.errorHint' => 'Проверьте соединение и попробуйте другой запрос.',
-			_ => null,
-		} ?? switch (path) {
 			'searchModal.eyebrow' => 'Внешние базы',
 			'searchModal.foundViaDirectLink' => '✓ Найдено по прямой ссылке',
 			'searchModal.goToTitle' => 'Перейти к тайтлу',
@@ -7016,7 +7214,7 @@ extension on TranslationsRu {
 			'settingsModal.backup.dangerZone' => 'Опасная зона',
 			'settingsModal.backup.exportButton' => 'Скачать резервную копию',
 			'settingsModal.backup.exportCsvButton' => 'Скачать CSV',
-			'settingsModal.backup.exportDataDescription' => 'Выгрузите тайтлы в JSON или CSV и загрузите обратно через «Импорт → Custom». Для сериалов сохраняется общее число просмотренных серий. Чтобы сохранить сезоны, обложки и вложения, используйте резервную копию ZIP.',
+			'settingsModal.backup.exportDataDescription' => 'Выгрузите тайтлы в JSON или CSV и загрузите обратно через «Импорт → Custom». Для сериалов сохраняется общее число просмотренных серий. В таблицу попадает только текущее прохождение. Для сохранения истории повторов, сезонов, обложек и вложений используйте резервную копию ZIP.',
 			'settingsModal.backup.exportDataTitle' => 'Экспорт таблицы данных',
 			'settingsModal.backup.exportDescription' => 'Создает полный автономный архив вашей медиатеки: базу данных SQLite и все скачанные обложки в оригинальном качестве.',
 			'settingsModal.backup.exportJsonButton' => 'Скачать JSON',
@@ -7249,6 +7447,8 @@ extension on TranslationsRu {
 			'settingsModal.storage.clientLocalSettings' => 'Локальные настройки клиента',
 			'settingsModal.storage.maintenance' => 'Обслуживание',
 			'settingsModal.storage.pathCopied' => 'Путь скопирован',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.storage.copyPathHint' => 'Нажмите, чтобы скопировать путь',
 			'settingsModal.storage.devSandboxNotice' => 'Активен режим разработки (Dev Sandbox): все данные, база, обложки и логи принудительно изолированы в папке data-dev внутри проекта. Запись в системную папку пользователя заблокирована.',
 			'settingsModal.storage.currentDataLocation' => 'Текущее расположение данных (сейчас):',
@@ -7328,8 +7528,6 @@ extension on TranslationsRu {
 			'settingsModal.sections.backupSearchTerms' => 'резервная копия восстановление сброс библиотеки настройки JSON CSV',
 			'settingsModal.sections.apiTokensSearchTerms' => 'серверы подключение токен авторизация',
 			'settingsModal.sections.desktopSearchTerms' => 'окно трей выход подтверждения',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.sections.updateSearchTerms' => 'версия установка обновления',
 			'settingsModal.sections.readingSearchTerms' => 'скорость книги манга чтение',
 			'shellFlow.storageCheckFailed' => 'Не удалось проверить, где сервер хранит библиотеку.',
@@ -7763,12 +7961,14 @@ extension on TranslationsRu {
 			'views.calendarSelectDay' => 'Выберите день в календаре',
 			'views.calendarSubtitle' => 'Расписание выхода серий, премьер и автоматических проверок новых глав',
 			'views.calendarTitle' => 'Календарь релизов и обновлений',
+			_ => null,
+		} ?? switch (path) {
 			'views.calendarToday' => 'Сегодня',
 			'views.calendarTomorrow' => 'Завтра',
 			'views.calendarViewFeed' => 'Лента ближайших',
 			'views.calendarViewMonth' => 'Сетка месяца',
 			'views.clearHistory' => 'Очистить историю',
-			'views.confirmClearHistory' => 'Вы уверены, что хотите полностью очистить историю?',
+			'views.confirmClearHistory' => 'Удалить события и даты текущих прохождений? Даты прошлых прохождений сохранятся.',
 			'views.confirmDeleteHistoryEntry' => 'Удалить эту запись из истории?',
 			'views.emptyChronicleHint' => 'Отметьте тайтлы как завершённые — они появятся здесь по годам.',
 			'views.emptyChronicleTitle' => 'Хроника пуста',
@@ -7842,8 +8042,6 @@ extension on TranslationsRu {
 			'views.seasonsOf' => ({required String title}) => 'Сезоны: ${title}',
 			'views.smartBadge' => 'Умный',
 			'views.smartCategories' => 'Типы медиа',
-			_ => null,
-		} ?? switch (path) {
 			'views.smartCategoryAnime' => 'Аниме',
 			'views.smartCategoryBook' => 'Книги',
 			'views.smartCategoryGame' => 'Игры',

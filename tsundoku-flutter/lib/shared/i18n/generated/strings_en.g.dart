@@ -46,6 +46,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$backgroundJobs$en backgroundJobs = Translations$backgroundJobs$en.internal(_root);
 	late final Translations$calendarFlow$en calendarFlow = Translations$calendarFlow$en.internal(_root);
 	late final Translations$card$en card = Translations$card$en.internal(_root);
+	late final Translations$chronicleCycles$en chronicleCycles = Translations$chronicleCycles$en.internal(_root);
 	late final Translations$closeAppModal$en closeAppModal = Translations$closeAppModal$en.internal(_root);
 	late final Translations$common$en common = Translations$common$en.internal(_root);
 	late final Translations$confirmDialog$en confirmDialog = Translations$confirmDialog$en.internal(_root);
@@ -54,6 +55,8 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$coversModal$en coversModal = Translations$coversModal$en.internal(_root);
 	late final Translations$createModal$en createModal = Translations$createModal$en.internal(_root);
 	late final Translations$creator$en creator = Translations$creator$en.internal(_root);
+	late final Translations$cycleStats$en cycleStats = Translations$cycleStats$en.internal(_root);
+	late final Translations$cycles$en cycles = Translations$cycles$en.internal(_root);
 	late final Translations$detail$en detail = Translations$detail$en.internal(_root);
 	late final Translations$detailFlow$en detailFlow = Translations$detailFlow$en.internal(_root);
 	late final Translations$detailModal$en detailModal = Translations$detailModal$en.internal(_root);
@@ -67,6 +70,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$franchiseDialog$en franchiseDialog = Translations$franchiseDialog$en.internal(_root);
 	late final Translations$franchiseNavigation$en franchiseNavigation = Translations$franchiseNavigation$en.internal(_root);
 	late final Translations$genres$en genres = Translations$genres$en.internal(_root);
+	late final Translations$goalCycles$en goalCycles = Translations$goalCycles$en.internal(_root);
 	late final Translations$goals$en goals = Translations$goals$en.internal(_root);
 	late final Translations$goalsFlow$en goalsFlow = Translations$goalsFlow$en.internal(_root);
 	late final Translations$gridFlow$en gridFlow = Translations$gridFlow$en.internal(_root);
@@ -543,6 +547,21 @@ class Translations$card$en {
 	///
 	/// en: 'Volume {volume: num}'
 	String volume({required num volume}) => 'Volume ${volume}';
+}
+
+// Path: chronicleCycles
+class Translations$chronicleCycles$en {
+	Translations$chronicleCycles$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'To inspect or correct a cycle, open its title and choose History and repeats.'
+	String get editHint => 'To inspect or correct a cycle, open its title and choose History and repeats.';
+
+	/// en: 'Showing part of the timeline. Load more entries'
+	String get more => 'Showing part of the timeline. Load more entries';
 }
 
 // Path: closeAppModal
@@ -1065,6 +1084,228 @@ class Translations$creator$en {
 		other: '${count} titles',
 		zero: '0 titles',
 	);
+}
+
+// Path: cycleStats
+class Translations$cycleStats$en {
+	Translations$cycleStats$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Completions and repeats'
+	String get title => 'Completions and repeats';
+
+	/// en: 'All time'
+	String get all => 'All time';
+
+	/// en: 'By year'
+	String get year => 'By year';
+
+	/// en: 'Previous year'
+	String get previous => 'Previous year';
+
+	/// en: 'Next year'
+	String get next => 'Next year';
+
+	/// en: 'Whole year'
+	String get whole => 'Whole year';
+
+	/// en: 'Distinct works completed'
+	String get works => 'Distinct works completed';
+
+	/// en: 'Completed cycles'
+	String get cycles => 'Completed cycles';
+
+	/// en: 'Repeat completions'
+	String get repeated => 'Repeat completions';
+
+	/// en: 'Abandoned cycles'
+	String get dropped => 'Abandoned cycles';
+
+	/// en: 'Completions without dates (all time)'
+	String get unknown => 'Completions without dates (all time)';
+
+	/// en: 'Each work counts once per period. A repeat is a completion after an earlier finish, even in a different year. Undated finishes only count in All time.'
+	String get help => 'Each work counts once per period. A repeat is a completion after an earlier finish, even in a different year. Undated finishes only count in All time.';
+
+	/// en: 'Activity across all cycles'
+	String get activity => 'Activity across all cycles';
+
+	/// en: 'Lifetime totals include unfinished and abandoned cycles. Only recorded counters are shown. Viewing time uses known runtimes. Steam hours count once per game.'
+	String get units => 'Lifetime totals include unfinished and abandoned cycles. Only recorded counters are shown. Viewing time uses known runtimes. Steam hours count once per game.';
+
+	/// en: 'Estimated viewing minutes'
+	String get minutes => 'Estimated viewing minutes';
+
+	/// en: 'Volumes read'
+	String get volumes => 'Volumes read';
+
+	/// en: 'Manual playtime (hours)'
+	String get manual => 'Manual playtime (hours)';
+
+	/// en: 'Steam lifetime hours'
+	String get steam => 'Steam lifetime hours';
+}
+
+// Path: cycles
+class Translations$cycles$en {
+	Translations$cycles$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'History and repeats'
+	String get heading => 'History and repeats';
+
+	/// en: 'Read again'
+	String get read => 'Read again';
+
+	/// en: 'Watch again'
+	String get watch => 'Watch again';
+
+	/// en: 'Play again'
+	String get play => 'Play again';
+
+	/// en: 'Watched again'
+	String get watched => 'Watched again';
+
+	/// en: 'Current cycle {number: num}'
+	String current({required num number}) => 'Current cycle ${number}';
+
+	/// en: 'Cycle {number: num}'
+	String past({required num number}) => 'Cycle ${number}';
+
+	/// en: 'Previous cycles'
+	String get earlier => 'Previous cycles';
+
+	/// en: 'Completed cycles: {count: num}'
+	String count({required num count}) => 'Completed cycles: ${count}';
+
+	/// en: 'First cycle'
+	String get first => 'First cycle';
+
+	/// en: 'Previously completed'
+	String get previous => 'Previously completed';
+
+	/// en: 'Use progress and status on the detail page to continue, finish or drop this cycle.'
+	String get continueHint => 'Use progress and status on the detail page to continue, finish or drop this cycle.';
+
+	/// en: 'Start date'
+	String get start => 'Start date';
+
+	/// en: 'End date'
+	String get finish => 'End date';
+
+	/// en: 'Unknown'
+	String get unknown => 'Unknown';
+
+	/// en: 'Clear {label: String}'
+	String clear({required String label}) => 'Clear ${label}';
+
+	/// en: 'The current cycle will move to history. Progress starts over and the active status changes to In progress. Current-status filters and existing goals may change.'
+	String get startHint => 'The current cycle will move to history. Progress starts over and the active status changes to In progress. Current-status filters and existing goals may change.';
+
+	/// en: 'Save another completed viewing on the selected day. The earlier viewing stays in history.'
+	String get filmHint => 'Save another completed viewing on the selected day. The earlier viewing stays in history.';
+
+	/// en: 'You already have a completion on this day. Confirm to count another one.'
+	String get sameDay => 'You already have a completion on this day. Confirm to count another one.';
+
+	/// en: 'Only this past cycle will change. Changing dates or status can affect completion counts and annual goals.'
+	String get editHint => 'Only this past cycle will change. Changing dates or status can affect completion counts and annual goals.';
+
+	/// en: 'Remove latest repeat'
+	String get remove => 'Remove latest repeat';
+
+	/// en: 'This removes the latest cycle and its progress. The previous cycle will become current. The work, notes and rating will stay.'
+	String get removeHint => 'This removes the latest cycle and its progress. The previous cycle will become current. The work, notes and rating will stay.';
+
+	/// en: 'Will be restored'
+	String get restore => 'Will be restored';
+
+	/// en: 'Undo repeat'
+	String get undo => 'Undo repeat';
+
+	/// en: 'Cycle saved'
+	String get saved => 'Cycle saved';
+
+	/// en: 'Previous cycle restored'
+	String get removed => 'Previous cycle restored';
+
+	/// en: 'Older cycles'
+	String get older => 'Older cycles';
+
+	/// en: 'Newer cycles'
+	String get newer => 'Newer cycles';
+
+	/// en: 'Edit cycle {number: num}'
+	String correct({required num number}) => 'Edit cycle ${number}';
+
+	/// en: 'Progress not recorded'
+	String get noData => 'Progress not recorded';
+
+	/// en: 'Pages'
+	String get pages => 'Pages';
+
+	/// en: 'Volumes'
+	String get volumes => 'Volumes';
+
+	/// en: 'Chapters'
+	String get chapters => 'Chapters';
+
+	/// en: 'Episodes'
+	String get episodes => 'Episodes';
+
+	/// en: 'Hours played'
+	String get hours => 'Hours played';
+
+	/// en: 'Cumulative hours (all playthroughs)'
+	String get steam => 'Cumulative hours (all playthroughs)';
+
+	/// en: 'Duration (min)'
+	String get duration => 'Duration (min)';
+
+	/// en: 'Episode duration (min)'
+	String get episodeLength => 'Episode duration (min)';
+
+	/// en: 'Volume {number: num}'
+	String volume({required num number}) => 'Volume ${number}';
+
+	/// en: 'Season {number: num}'
+	String season({required num number}) => 'Season ${number}';
+
+	/// en: 'Could not load cycle history.'
+	String get loadFailed => 'Could not load cycle history.';
+
+	/// en: 'Could not confirm the change. Reload history before trying again.'
+	String get unknownWrite => 'Could not confirm the change. Reload history before trying again.';
+
+	/// en: 'This work has changed. Check the latest history before editing again.'
+	String get stale => 'This work has changed. Check the latest history before editing again.';
+
+	/// en: 'Check the progress and dates. Cycles must follow each other in order.'
+	String get invalid => 'Check the progress and dates. Cycles must follow each other in order.';
+
+	/// en: 'Reload history'
+	String get reload => 'Reload history';
+
+	/// en: 'History is unavailable. Check that the server supports repeats and that the work still exists.'
+	String get unavailable => 'History is unavailable. Check that the server supports repeats and that the work still exists.';
+
+	/// en: 'Editing past cycle {number: num}'
+	String editing({required num number}) => 'Editing past cycle ${number}';
+
+	/// en: 'This server did not allow the operation.'
+	String get denied => 'This server did not allow the operation.';
+
+	/// en: 'Enter a valid whole number'
+	String get bounds => 'Enter a valid whole number';
+
+	/// en: 'Reload and discard draft'
+	String get dismissDraft => 'Reload and discard draft';
 }
 
 // Path: detail
@@ -2703,6 +2944,46 @@ class Translations$genres$en {
 		'work_life': 'Work Life',
 		'zombies': 'Zombies',
 	};
+}
+
+// Path: goalCycles
+class Translations$goalCycles$en {
+	Translations$goalCycles$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'What counts toward this goal'
+	String get metric => 'What counts toward this goal';
+
+	/// en: 'Currently completed titles'
+	String get current => 'Currently completed titles';
+
+	/// en: 'Distinct titles finished in the goal year'
+	String get unique => 'Distinct titles finished in the goal year';
+
+	/// en: 'All completions, including repeats'
+	String get all => 'All completions, including repeats';
+
+	/// en: 'Only recorded completion dates in the goal year count. Release years are optional.'
+	String get dated => 'Only recorded completion dates in the goal year count. Release years are optional.';
+
+	/// en: 'Update the server to use repeat-aware goals.'
+	String get unsupported => 'Update the server to use repeat-aware goals.';
+
+	/// en: 'Could not preview this goal. No changes were saved.'
+	String get previewFailed => 'Could not preview this goal. No changes were saved.';
+
+	/// Preview for a new goal in {year} with {count} qualifying completions
+	///
+	/// en: 'Progress for {year: num} would start at {count: num}. Create this goal?'
+	String credit({required num year, required num count}) => 'Progress for ${year} would start at ${count}. Create this goal?';
+
+	/// Compare {previous} and {count} toward the revised goal for {year}
+	///
+	/// en: 'Current progress is {previous: num}. With these rules, progress for {year: num} would be {count: num}. Save the changes?'
+	String compare({required num previous, required num year, required num count}) => 'Current progress is ${previous}. With these rules, progress for ${year} would be ${count}. Save the changes?';
 }
 
 // Path: goals
@@ -5449,8 +5730,8 @@ class Translations$views$en {
 	/// en: 'Clear history'
 	String get clearHistory => 'Clear history';
 
-	/// en: 'Are you sure you want to clear all history?'
-	String get confirmClearHistory => 'Are you sure you want to clear all history?';
+	/// en: 'Delete activity events and current tracking dates? Dates from previous attempts will be kept.'
+	String get confirmClearHistory => 'Delete activity events and current tracking dates? Dates from previous attempts will be kept.';
 
 	/// en: 'Delete this history entry?'
 	String get confirmDeleteHistoryEntry => 'Delete this history entry?';
@@ -7547,8 +7828,8 @@ class Translations$settingsModal$backup$en {
 	/// en: 'Download CSV'
 	String get exportCsvButton => 'Download CSV';
 
-	/// en: 'Export titles to JSON or CSV and load them again via Import → Custom. Series progress is a single episode count. Use a ZIP backup to keep seasons, covers and attachments.'
-	String get exportDataDescription => 'Export titles to JSON or CSV and load them again via Import → Custom. Series progress is a single episode count. Use a ZIP backup to keep seasons, covers and attachments.';
+	/// en: 'Export titles to JSON or CSV and load them again via Import → Custom. Series progress is a single episode count. Only the current attempt is exported. Use a ZIP backup to preserve repeat history, seasons, covers and attachments.'
+	String get exportDataDescription => 'Export titles to JSON or CSV and load them again via Import → Custom. Series progress is a single episode count. Only the current attempt is exported. Use a ZIP backup to preserve repeat history, seasons, covers and attachments.';
 
 	/// en: 'Data Table Export'
 	String get exportDataTitle => 'Data Table Export';
@@ -10058,6 +10339,8 @@ extension on Translations {
 			'card.pages' => ({required num current, required num total}) => '${current} / ${total} pp.',
 			'card.pagesTotal' => ({required num total}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(total, one: '${total} pp.', other: '${total} pp.', zero: '—', ), 
 			'card.volume' => ({required num volume}) => 'Volume ${volume}',
+			'chronicleCycles.editHint' => 'To inspect or correct a cycle, open its title and choose History and repeats.',
+			'chronicleCycles.more' => 'Showing part of the timeline. Load more entries',
 			'closeAppModal.apply' => 'Apply',
 			'closeAppModal.backgroundDescription' => 'The interface closes, the server keeps running in the background, and the tray icon stays.',
 			'closeAppModal.backgroundTitle' => 'Minimize to tray',
@@ -10240,6 +10523,74 @@ extension on Translations {
 			'creator.staffHeading' => 'Staff',
 			'creator.studio' => 'Studio',
 			'creator.titlesCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} title', other: '${count} titles', zero: '0 titles', ), 
+			'cycleStats.title' => 'Completions and repeats',
+			'cycleStats.all' => 'All time',
+			'cycleStats.year' => 'By year',
+			'cycleStats.previous' => 'Previous year',
+			'cycleStats.next' => 'Next year',
+			'cycleStats.whole' => 'Whole year',
+			'cycleStats.works' => 'Distinct works completed',
+			'cycleStats.cycles' => 'Completed cycles',
+			'cycleStats.repeated' => 'Repeat completions',
+			'cycleStats.dropped' => 'Abandoned cycles',
+			'cycleStats.unknown' => 'Completions without dates (all time)',
+			'cycleStats.help' => 'Each work counts once per period. A repeat is a completion after an earlier finish, even in a different year. Undated finishes only count in All time.',
+			'cycleStats.activity' => 'Activity across all cycles',
+			'cycleStats.units' => 'Lifetime totals include unfinished and abandoned cycles. Only recorded counters are shown. Viewing time uses known runtimes. Steam hours count once per game.',
+			'cycleStats.minutes' => 'Estimated viewing minutes',
+			'cycleStats.volumes' => 'Volumes read',
+			'cycleStats.manual' => 'Manual playtime (hours)',
+			'cycleStats.steam' => 'Steam lifetime hours',
+			'cycles.heading' => 'History and repeats',
+			'cycles.read' => 'Read again',
+			'cycles.watch' => 'Watch again',
+			'cycles.play' => 'Play again',
+			'cycles.watched' => 'Watched again',
+			'cycles.current' => ({required num number}) => 'Current cycle ${number}',
+			'cycles.past' => ({required num number}) => 'Cycle ${number}',
+			'cycles.earlier' => 'Previous cycles',
+			'cycles.count' => ({required num count}) => 'Completed cycles: ${count}',
+			'cycles.first' => 'First cycle',
+			'cycles.previous' => 'Previously completed',
+			'cycles.continueHint' => 'Use progress and status on the detail page to continue, finish or drop this cycle.',
+			'cycles.start' => 'Start date',
+			'cycles.finish' => 'End date',
+			'cycles.unknown' => 'Unknown',
+			'cycles.clear' => ({required String label}) => 'Clear ${label}',
+			'cycles.startHint' => 'The current cycle will move to history. Progress starts over and the active status changes to In progress. Current-status filters and existing goals may change.',
+			'cycles.filmHint' => 'Save another completed viewing on the selected day. The earlier viewing stays in history.',
+			'cycles.sameDay' => 'You already have a completion on this day. Confirm to count another one.',
+			'cycles.editHint' => 'Only this past cycle will change. Changing dates or status can affect completion counts and annual goals.',
+			'cycles.remove' => 'Remove latest repeat',
+			'cycles.removeHint' => 'This removes the latest cycle and its progress. The previous cycle will become current. The work, notes and rating will stay.',
+			'cycles.restore' => 'Will be restored',
+			'cycles.undo' => 'Undo repeat',
+			'cycles.saved' => 'Cycle saved',
+			'cycles.removed' => 'Previous cycle restored',
+			'cycles.older' => 'Older cycles',
+			'cycles.newer' => 'Newer cycles',
+			'cycles.correct' => ({required num number}) => 'Edit cycle ${number}',
+			'cycles.noData' => 'Progress not recorded',
+			'cycles.pages' => 'Pages',
+			'cycles.volumes' => 'Volumes',
+			'cycles.chapters' => 'Chapters',
+			'cycles.episodes' => 'Episodes',
+			'cycles.hours' => 'Hours played',
+			'cycles.steam' => 'Cumulative hours (all playthroughs)',
+			'cycles.duration' => 'Duration (min)',
+			'cycles.episodeLength' => 'Episode duration (min)',
+			'cycles.volume' => ({required num number}) => 'Volume ${number}',
+			'cycles.season' => ({required num number}) => 'Season ${number}',
+			'cycles.loadFailed' => 'Could not load cycle history.',
+			'cycles.unknownWrite' => 'Could not confirm the change. Reload history before trying again.',
+			'cycles.stale' => 'This work has changed. Check the latest history before editing again.',
+			'cycles.invalid' => 'Check the progress and dates. Cycles must follow each other in order.',
+			'cycles.reload' => 'Reload history',
+			'cycles.unavailable' => 'History is unavailable. Check that the server supports repeats and that the work still exists.',
+			'cycles.editing' => ({required num number}) => 'Editing past cycle ${number}',
+			'cycles.denied' => 'This server did not allow the operation.',
+			'cycles.bounds' => 'Enter a valid whole number',
+			'cycles.dismissDraft' => 'Reload and discard draft',
 			'detail.confirmProgressReset' => ({required Object title}) => 'Change the status of “${title}”?',
 			'detail.progressResetWarning' => ({required Object progress}) => 'All tracked progress will be reset to zero. Current progress is ${progress}.',
 			'detail.actionsMore' => 'More actions',
@@ -10401,6 +10752,8 @@ extension on Translations {
 			'detail.gameAchievements.syncEmpty' => 'This game has no achievements on Steam.',
 			'detail.gameAchievements.unlockedTooltip' => 'Unlocked (click to lock)',
 			'detail.gameAchievements.lockedTooltip' => 'Locked (click to unlock)',
+			_ => null,
+		} ?? switch (path) {
 			'detail.gameAchievements.pageSummary' => ({required int page, required int totalPages, required int visible, required int total}) => 'Page ${page} of ${totalPages} (showing ${visible} of ${total} achievements)',
 			'detail.gameAchievements.previousPage' => 'Prev',
 			'detail.gameAchievements.nextPage' => 'Next',
@@ -10471,8 +10824,6 @@ extension on Translations {
 			'detail.playLocationPlaceholder' => 'Choose or type',
 			'detail.playLocationPiratedCopy' => 'Pirated copy',
 			'detail.previewModal.addToLibrary' => 'Add to library',
-			_ => null,
-		} ?? switch (path) {
 			'detail.previewModal.addingToLibrary' => 'Adding…',
 			'detail.previewModal.author' => 'Author',
 			'detail.previewModal.chaptersCount' => ({required num count}) => 'Chapters: ${count}',
@@ -10869,6 +11220,15 @@ extension on Translations {
 			'genres.genres.western' => 'Western',
 			'genres.genres.work_life' => 'Work Life',
 			'genres.genres.zombies' => 'Zombies',
+			'goalCycles.metric' => 'What counts toward this goal',
+			'goalCycles.current' => 'Currently completed titles',
+			'goalCycles.unique' => 'Distinct titles finished in the goal year',
+			'goalCycles.all' => 'All completions, including repeats',
+			'goalCycles.dated' => 'Only recorded completion dates in the goal year count. Release years are optional.',
+			'goalCycles.unsupported' => 'Update the server to use repeat-aware goals.',
+			'goalCycles.previewFailed' => 'Could not preview this goal. No changes were saved.',
+			'goalCycles.credit' => ({required num year, required num count}) => 'Progress for ${year} would start at ${count}. Create this goal?',
+			'goalCycles.compare' => ({required num previous, required num year, required num count}) => 'Current progress is ${previous}. With these rules, progress for ${year} would be ${count}. Save the changes?',
 			'goals.completedBadge' => 'Completed',
 			'goals.confirmDeleteBtn' => 'Delete',
 			'goals.createGoal' => 'New goal',
@@ -10906,6 +11266,8 @@ extension on Translations {
 			'goalsFlow.failed' => 'Could not save your changes.',
 			'goalsFlow.unsupported' => 'This server does not support editing goals. Update the server and try again.',
 			'goalsFlow.missing' => 'Goal not found. Refresh the goals list.',
+			_ => null,
+		} ?? switch (path) {
 			'goalsFlow.from' => 'Release year from',
 			'goalsFlow.to' => 'Release year to',
 			'goalsFlow.conditions' => 'The goal year counts titles completed that year. Release years are optional.',
@@ -10985,8 +11347,6 @@ extension on Translations {
 			'importModal.customFoldersCreateListFor' => ({required String folder}) => 'Create «${folder}» list in Tsundoku and add these titles there',
 			'importModal.customFoldersCreateLists' => 'Create matching lists in Tsundoku and add these titles there',
 			'importModal.customFoldersExplanation' => 'Found titles from custom SocialLib folders. Choose status and list options for each folder:',
-			_ => null,
-		} ?? switch (path) {
 			'importModal.customFoldersStatusLabel' => 'Library status',
 			'importModal.customFoldersTitle' => 'Custom Lists Setup',
 			'importModal.customTitle' => 'Custom file',
@@ -11420,6 +11780,8 @@ extension on Translations {
 			'progress.unitsChapters' => 'Chapters',
 			'progress.unitsEpisodes' => 'Episodes',
 			'progress.unitsHours' => 'Hours',
+			_ => null,
+		} ?? switch (path) {
 			'progress.unitsPages' => 'Pages',
 			'progress.watchedVerb' => 'Watched',
 			'recoFlow.notLoaded' => 'Recommendations have not been requested yet.',
@@ -11499,8 +11861,6 @@ extension on Translations {
 			'searchModal.searchExternalFor' => ({required String query}) => 'Search external sources for “${query}”',
 			'searchModal.settingsAndSections' => 'Settings and sections',
 			'searchModal.settingsScope' => 'Settings only',
-			_ => null,
-		} ?? switch (path) {
 			'searchModal.externalResults' => 'External sources',
 			'searchModal.inspectorOpen' => 'Enter — Open',
 			'searchModal.inspectorDetails' => 'Enter — View details',
@@ -11736,7 +12096,7 @@ extension on Translations {
 			'settingsModal.backup.dangerZone' => 'Danger Zone',
 			'settingsModal.backup.exportButton' => 'Download Backup',
 			'settingsModal.backup.exportCsvButton' => 'Download CSV',
-			'settingsModal.backup.exportDataDescription' => 'Export titles to JSON or CSV and load them again via Import → Custom. Series progress is a single episode count. Use a ZIP backup to keep seasons, covers and attachments.',
+			'settingsModal.backup.exportDataDescription' => 'Export titles to JSON or CSV and load them again via Import → Custom. Series progress is a single episode count. Only the current attempt is exported. Use a ZIP backup to preserve repeat history, seasons, covers and attachments.',
 			'settingsModal.backup.exportDataTitle' => 'Data Table Export',
 			'settingsModal.backup.exportDescription' => 'Creates a complete standalone archive of your media library: SQLite database and all downloaded covers in original quality.',
 			'settingsModal.backup.exportJsonButton' => 'Download JSON',
@@ -11934,6 +12294,8 @@ extension on Translations {
 			'settingsModal.sources.testFailed' => 'Connection failed',
 			'settingsModal.sources.testSuccess' => ({required num ms}) => 'Connected (${ms} ms)',
 			'settingsModal.sources.testing' => 'Testing...',
+			_ => null,
+		} ?? switch (path) {
 			'settingsModal.sources.title' => 'Supported Sources',
 			'settingsModal.storage.coversPathLabel' => 'Covers:',
 			'settingsModal.storage.customPathLabel' => 'Data path',
@@ -12013,8 +12375,6 @@ extension on Translations {
 			'settingsModal.update.unavailableReasons.noAssetLinuxAppImage' => 'No Linux AppImage found in the GitHub release — download manually',
 			'settingsModal.update.unavailableReasons.noAssetWindows' => 'No Windows archive found in the GitHub release — download manually',
 			'settingsModal.update.unavailableReasons.readOnly' => 'Application directory is not writable — download the update manually',
-			_ => null,
-		} ?? switch (path) {
 			'settingsModal.update.unavailableReasons.signatureUnavailable' => 'Automatic installation requires a trusted release key and a signed archive',
 			'settingsModal.update.unavailableReasons.unsupportedOs' => 'Auto-update is not supported on this OS — download manually',
 			'settingsModal.update.upToDate' => 'You are running the latest version.',
@@ -12448,6 +12808,8 @@ extension on Translations {
 			'views.calendarAllDays' => 'All days',
 			'views.calendarBacklogPaceEveryDays' => ({required num days, required String unit}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(days, one: 'Pace: 1 ${unit} every ${days} day', other: 'Pace: 1 ${unit} every ${days} days', ), 
 			'views.calendarBacklogPacePerDay' => ({required String rate, required String unit}) => 'Pace: ~${rate} ${unit}/day',
+			_ => null,
+		} ?? switch (path) {
 			'views.calendarCategoryLabel' => 'Category',
 			'views.calendarCellModeIcons' => 'Icons',
 			'views.calendarCellModePosters' => 'Covers',
@@ -12488,7 +12850,7 @@ extension on Translations {
 			'views.calendarViewFeed' => 'Upcoming Feed',
 			'views.calendarViewMonth' => 'Month View',
 			'views.clearHistory' => 'Clear history',
-			'views.confirmClearHistory' => 'Are you sure you want to clear all history?',
+			'views.confirmClearHistory' => 'Delete activity events and current tracking dates? Dates from previous attempts will be kept.',
 			'views.confirmDeleteHistoryEntry' => 'Delete this history entry?',
 			'views.emptyChronicleHint' => 'Mark titles as completed — they will appear here by year.',
 			'views.emptyChronicleTitle' => 'Chronicle is empty',
@@ -12527,8 +12889,6 @@ extension on Translations {
 			'views.listMetaUpdated' => ({required String titles, required String date}) => '${titles} · Updated ${date}',
 			'views.listModal.cancel' => 'Cancel',
 			'views.listModal.save' => 'Save',
-			_ => null,
-		} ?? switch (path) {
 			'views.listModal.saving' => 'Saving…',
 			'views.listModalHint' => 'Choose a name and style for your collection.',
 			'views.listName' => 'Name',

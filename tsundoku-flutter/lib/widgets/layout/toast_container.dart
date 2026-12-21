@@ -202,32 +202,32 @@ class _ToastContainerState extends ConsumerState<ToastContainer> {
             maxWidth: 420, // w-[420px]
           ),
           child: SingleChildScrollView(
-            primary:false,
-            reverse:true,
+            primary: false,
+            reverse: true,
             child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final toast in toasts)
-                Focus(
-                  key: ValueKey(toast.id),
-                  canRequestFocus: false,
-                  onFocusChange: (value) => _focusCard(toast.id, value),
-                  child: _ToastCard(
-                    toast: toast,
-                    t: t,
-                    isExpanded: _expanded.contains(toast.id),
-                    progressListenable: _progressNotifiers[toast.id],
-                    hasButtons: _hasButtons(toast),
-                    onEnter: () => _enterCard(toast),
-                    onLeave: () => _leaveCard(toast),
-                    onToggle: () => _toggleExpanded(toast),
-                    onClose: () => _close(toast),
-                    onRunAction: (action) => _runAction(toast, action),
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final toast in toasts)
+                  Focus(
+                    key: ValueKey(toast.id),
+                    canRequestFocus: false,
+                    onFocusChange: (value) => _focusCard(toast.id, value),
+                    child: _ToastCard(
+                      toast: toast,
+                      t: t,
+                      isExpanded: _expanded.contains(toast.id),
+                      progressListenable: _progressNotifiers[toast.id],
+                      hasButtons: _hasButtons(toast),
+                      onEnter: () => _enterCard(toast),
+                      onLeave: () => _leaveCard(toast),
+                      onToggle: () => _toggleExpanded(toast),
+                      onClose: () => _close(toast),
+                      onRunAction: (action) => _runAction(toast, action),
+                    ),
                   ),
-                ),
-            ],
-          ),
+              ],
+            ),
           ),
         ),
       ),
@@ -274,35 +274,47 @@ class _ToastCard extends StatelessWidget {
     final theme = TsundokuTheme.of(context);
     final (accent, statusIcon) = switch (toast.type) {
       ToastType.error => (theme.dangerText, LucideIcons.circleAlert),
-      ToastType.success => (
-        theme.success,
-        LucideIcons.circleCheck,
-      ),
+      ToastType.success => (theme.success, LucideIcons.circleCheck),
       ToastType.warning => (theme.warningText, LucideIcons.triangleAlert),
       ToastType.info => (theme.roles.info, LucideIcons.info),
     };
     final actions = <Widget>[];
-    void addAction(String label, IconData? icon, VoidCallback run, {bool primary=false}) {
+    void addAction(
+      String label,
+      IconData? icon,
+      VoidCallback run, {
+      bool primary = false,
+    }) {
       void invoke() => onRunAction(run);
       if (!isExpanded && icon != null) {
-        actions.add(Tooltip(
-          message:label, excludeFromSemantics:true,
-          child: IconButton(
-            onPressed:invoke,
-            icon:Icon(icon,semanticLabel:label,size:Workspace.icon),
+        actions.add(
+          Tooltip(
+            message: label,
+            excludeFromSemantics: true,
+            child: IconButton(
+              onPressed: invoke,
+              icon: Icon(icon, semanticLabel: label, size: Workspace.icon),
+            ),
           ),
-        ));
+        );
       } else {
-        actions.add(primary
-          ? FilledButton(onPressed:invoke, child:Text(label))
-          : TextButton(onPressed:invoke, child:Text(label)));
+        actions.add(
+          primary
+              ? FilledButton(onPressed: invoke, child: Text(label))
+              : TextButton(onPressed: invoke, child: Text(label)),
+        );
       }
     }
-    if (toast.undo case final undo?) {addAction(t.toast.undo, LucideIcons.rotateCw, undo);}
-    for(final action in toast.actions) {
-      addAction(action.label,_actionIcon(action.id),action.onClick);
+
+    if (toast.undo case final undo?) {
+      addAction(t.toast.undo, LucideIcons.rotateCw, undo);
     }
-    if(toast.showOk) {addAction(t.toast.ok,LucideIcons.check,(){},primary:true);}
+    for (final action in toast.actions) {
+      addAction(action.label, _actionIcon(action.id), action.onClick);
+    }
+    if (toast.showOk) {
+      addAction(t.toast.ok, LucideIcons.check, () {}, primary: true);
+    }
 
     return Padding(
       padding: const EdgeInsets.only(top: Workspace.related),
@@ -325,44 +337,64 @@ class _ToastCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(children:[
-                    Icon(statusIcon, size:Workspace.icon, color:accent),
-                    const SizedBox(width:Workspace.related),
-                    Expanded(child:Semantics(
-                      liveRegion:true,
-                      child:Text(toast.title,style:Theme.of(context).textTheme.titleSmall),
-                    )),
-                    IconButton(
-                      tooltip: isExpanded ? t.toast.collapse : t.toast.expand,
-                      onPressed: onToggle,
-                      icon: Icon(
-                        isExpanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
-                        size: Workspace.iconSmall,
+                  Row(
+                    children: [
+                      Icon(statusIcon, size: Workspace.icon, color: accent),
+                      const SizedBox(width: Workspace.related),
+                      Expanded(
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            toast.title,
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                        ),
                       ),
-                    ),
-                    IconButton(
-                      tooltip: t.toast.close,
-                      onPressed: onClose,
-                      icon: const Icon(LucideIcons.x, size: Workspace.iconSmall),
-                    ),
-                  ]),
-                  if(toast.description.isNotEmpty) AnimatedSize(
-                    duration: theme.motion(Workspace.settle),
-                    curve: Workspace.curve,
-                    alignment: Alignment.bottomCenter,
-                    child: isExpanded ? ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight:160),
-                      child: TsundokuSmoothScrollView(
-                        child:Text(toast.description,style:Theme.of(context).textTheme.bodyMedium?.copyWith(color:theme.textSecondary)),
+                      IconButton(
+                        tooltip: isExpanded ? t.toast.collapse : t.toast.expand,
+                        onPressed: onToggle,
+                        icon: Icon(
+                          isExpanded
+                              ? LucideIcons.chevronUp
+                              : LucideIcons.chevronDown,
+                          size: Workspace.iconSmall,
+                        ),
                       ),
-                    ) : const SizedBox(width:double.infinity),
+                      IconButton(
+                        tooltip: t.toast.close,
+                        onPressed: onClose,
+                        icon: const Icon(
+                          LucideIcons.x,
+                          size: Workspace.iconSmall,
+                        ),
+                      ),
+                    ],
                   ),
-                  if(hasButtons) Wrap(
-                    alignment:WrapAlignment.end,
-                    spacing:Workspace.related,
-                    runSpacing:Workspace.related,
-                    children:actions,
-                  ),
+                  if (toast.description.isNotEmpty)
+                    AnimatedSize(
+                      duration: theme.motion(Workspace.settle),
+                      curve: Workspace.curve,
+                      alignment: Alignment.bottomCenter,
+                      child: isExpanded
+                          ? ConstrainedBox(
+                              constraints: const BoxConstraints(maxHeight: 160),
+                              child: TsundokuSmoothScrollView(
+                                child: Text(
+                                  toast.description,
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(color: theme.textSecondary),
+                                ),
+                              ),
+                            )
+                          : const SizedBox(width: double.infinity),
+                    ),
+                  if (hasButtons)
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: Workspace.related,
+                      runSpacing: Workspace.related,
+                      children: actions,
+                    ),
                 ],
               ),
             ),

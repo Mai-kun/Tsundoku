@@ -554,7 +554,8 @@ void main() {
     // Filter strips can scroll horizontally when constrained.
     expect(
       find.byWidgetPredicate(
-        (widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
+        (widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
       ),
       findsOneWidget,
     );
@@ -587,7 +588,8 @@ void main() {
     // Filter strips can scroll horizontally when constrained.
     expect(
       find.byWidgetPredicate(
-        (widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
+        (widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
       ),
       findsOneWidget,
     );

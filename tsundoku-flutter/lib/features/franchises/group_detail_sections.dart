@@ -472,7 +472,8 @@ class _GroupSidebarStatus extends StatelessWidget {
       children: [
         Text(
           statusLabel(status, t),
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(color: foreground),
+          style: Theme.of(context).textTheme.labelLarge
+              ?.copyWith(color: foreground),
         ),
         Tooltip(
           message: ratingLabel,
@@ -1263,10 +1264,12 @@ class _GroupMemberProgressRow extends StatelessWidget {
               ? null
               : () => onStep(-1),
         ),
-        Flexible(child: Text(
-          '${_groupProgressValue(progress.currentProgress, progress.totalProgress, t)} $unitLabel',
-          style: _numbers,
-        )),
+        Flexible(
+          child: Text(
+            '${_groupProgressValue(progress.currentProgress, progress.totalProgress, t)} $unitLabel',
+            style: _numbers,
+          ),
+        ),
         _GroupAction(
           label: t.franchise.increaseProgress(title: progress.title),
           icon: LucideIcons.plus,
@@ -1292,7 +1295,10 @@ class _GroupMemberProgressRow extends StatelessWidget {
         }
         return Row(
           spacing: Workspace.related,
-          children: [Expanded(child: title), Flexible(child: stepper)],
+          children: [
+            Expanded(child: title),
+            Flexible(child: stepper),
+          ],
         );
       },
     );
@@ -1474,9 +1480,12 @@ class _GroupRelated extends StatelessWidget {
       final gap = TsundokuTheme.of(context).padding;
       final caption = cardCaptionHeight(context, progress: false);
       final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-      final minimum = (Workspace.touch * 3 - Workspace.related) * scale.clamp(1.0, double.infinity);
+      final minimum =
+          (Workspace.touch * 3 - Workspace.related) *
+          scale.clamp(1.0, double.infinity);
       final columns = ((constraints.maxWidth + gap) / (minimum + gap))
-          .floor().clamp(1, columnsForWidth(constraints.maxWidth));
+          .floor()
+          .clamp(1, columnsForWidth(constraints.maxWidth));
       final width = (constraints.maxWidth - (columns - 1) * gap) / columns;
       return Wrap(
         key: const ValueKey('franchise-related-members'),
@@ -1489,11 +1498,11 @@ class _GroupRelated extends StatelessWidget {
               width: width,
               height: width * 1.5 + caption,
               child: MediaCard(
-                  key: ValueKey(member.id),
-                  props: MediaCardProps(
-                    item: member,
-                    showProgress: false,
-                    onOpen: (item) => onOpen(item.id),
+                key: ValueKey(member.id),
+                props: MediaCardProps(
+                  item: member,
+                  showProgress: false,
+                  onOpen: (item) => onOpen(item.id),
                 ),
               ),
             ),
@@ -1701,7 +1710,9 @@ class _GroupPeople extends StatelessWidget {
       children: [
         LayoutBuilder(
           builder: (context, constraints) {
-            final width = constraints.maxWidth < 260 * MediaQuery.textScalerOf(context).scale(14) / 14
+            final width =
+                constraints.maxWidth <
+                    260 * MediaQuery.textScalerOf(context).scale(14) / 14
                 ? constraints.maxWidth
                 : (constraints.maxWidth - Workspace.related) / 2;
             return Wrap(

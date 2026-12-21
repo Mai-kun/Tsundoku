@@ -1,4 +1,3 @@
-
 /// Background jobs: the Queue tab shows progress, cancellation and batch ETA.
 /// The Review tab lists pending matches and lets you search for candidates,
 /// including by direct link, then score, sort, resolve, keep or delete them.
@@ -412,7 +411,6 @@ String _candidateSourceLabel(String source) => switch (source.toLowerCase()) {
   _ => source,
 };
 
-
 /// Manual-search panel state per review card. `results` stays null until the
 /// user searches.
 class ManualSearchData {
@@ -684,11 +682,17 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
         children: [
           Row(
             children: [
-              Expanded(child: Text(t.activity.label, style: Theme.of(context).textTheme.titleLarge)),
+              Expanded(
+                child: Text(
+                  t.activity.label,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
               IconButton(
                 tooltip: t.backgroundJobs.close,
                 icon: const Icon(LucideIcons.x),
-                onPressed: () => ref.read(jobsClientProvider.notifier).closeModal(),
+                onPressed: () =>
+                    ref.read(jobsClientProvider.notifier).closeModal(),
               ),
             ],
           ),
@@ -699,7 +703,11 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
             children: [
               tab(JobsModalTab.jobs, t.backgroundJobs.tabQueue, activeCount),
               if (pendingCount > 0)
-                tab(JobsModalTab.review, t.backgroundJobs.tabReview, pendingCount),
+                tab(
+                  JobsModalTab.review,
+                  t.backgroundJobs.tabReview,
+                  pendingCount,
+                ),
             ],
           ),
         ],
@@ -734,7 +742,9 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 TextButton(
-                  onPressed: () => ref.read(jobsClientProvider.notifier).setModalTab(JobsModalTab.review),
+                  onPressed: () => ref
+                      .read(jobsClientProvider.notifier)
+                      .setModalTab(JobsModalTab.review),
                   child: Text(t.backgroundJobs.gotoReview),
                 ),
               ],
@@ -937,7 +947,10 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
                               accept: true,
                             ),
                           ),
-                    icon: const Icon(LucideIcons.link2, size: Workspace.iconSmall),
+                    icon: const Icon(
+                      LucideIcons.link2,
+                      size: Workspace.iconSmall,
+                    ),
                     label: Text(t.backgroundJobs.combineFranchise),
                   ),
                   TextButton.icon(
@@ -949,7 +962,10 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
                               accept: false,
                             ),
                           ),
-                    icon: const Icon(LucideIcons.unlink, size: Workspace.iconSmall),
+                    icon: const Icon(
+                      LucideIcons.unlink,
+                      size: Workspace.iconSmall,
+                    ),
                     label: Text(t.backgroundJobs.doNotCombineFranchise),
                   ),
                 ],
@@ -1047,7 +1063,10 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
       children: [
         Container(
           width: double.infinity,
-          padding: EdgeInsets.symmetric(horizontal: th.padding, vertical: Workspace.related),
+          padding: EdgeInsets.symmetric(
+            horizontal: th.padding,
+            vertical: Workspace.related,
+          ),
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: th.borderSubtle)),
           ),
@@ -1077,7 +1096,10 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
                       : null,
                   icon: _dismissingAll
                       ? _ReviewProgress(color: th.textMuted)
-                      : const Icon(LucideIcons.listChecks, size: Workspace.iconSmall),
+                      : const Icon(
+                          LucideIcons.listChecks,
+                          size: Workspace.iconSmall,
+                        ),
                   label: Text(t.backgroundJobs.keepAll),
                 ),
               ),
@@ -1132,7 +1154,6 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
                 onChanged: (_) => setState(() {}),
                 prefixIcon: const Icon(LucideIcons.search),
                 placeholder: t.backgroundJobs.listSearchPlaceholder,
-
               ),
               const SizedBox(height: 8),
               Text(
@@ -1199,7 +1220,10 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
                   ),
                 TextButton.icon(
                   onPressed: selectedItem == null ? null : _skipCurrent,
-                  icon: const Icon(LucideIcons.chevronRight, size: Workspace.iconSmall),
+                  icon: const Icon(
+                    LucideIcons.chevronRight,
+                    size: Workspace.iconSmall,
+                  ),
                   label: Text(t.backgroundJobs.skipNext),
                 ),
               ],
@@ -1231,142 +1255,168 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
     };
 
     final header = Container(
-          padding: EdgeInsets.all(th.padding),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: th.borderSubtle)),
-          ),
-          child: Column(
+      padding: EdgeInsets.all(th.padding),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: th.borderSubtle)),
+      ),
+      child: Column(
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text.rich(
-                      TextSpan(
-                        text: item.title,
-                        style: TextStyle(
-                          fontSize: 14, // text-sm
-                          fontWeight: FontWeight.w700, // font-bold
-                          color: th.textPrimary,
-                        ),
-                        children: [
-                          if (item.originalTitle != null ||
-                              (item.romajiTitle != null &&
-                                  item.romajiTitle != item.title)) ...[
-                            const WidgetSpan(child: SizedBox(width: 4)),
-                            TextSpan(
-                              text:
-                                  '(${item.originalTitle ?? item.romajiTitle})',
-                              style: TextStyle(
-                                fontSize: 12, // text-xs
-                                fontWeight: FontWeight.w400, // font-normal
-                                color: th.textMuted,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    text: item.title,
+                    style: TextStyle(
+                      fontSize: 14, // text-sm
+                      fontWeight: FontWeight.w700, // font-bold
+                      color: th.textPrimary,
                     ),
-                  ),
-                  if (item.currentProgress != null) ...[
-                    const SizedBox(width: 8),
-                    Text(
-                      '$progressText $progressUnit',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: th.textMuted,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ],
-                  const SizedBox(width: 12),
-                  IconButton(
-                    tooltip: t.backgroundJobs.keepWithoutLink,
-                    icon: Icon(LucideIcons.x, semanticLabel: t.backgroundJobs.keepAsIs),
-                    onPressed: () => unawaited(_keep(item)),
-                  ),
-                  const SizedBox(width: Workspace.related),
-                  IconButton(
-                    tooltip: t.backgroundJobs.deleteFromLibrary,
-                    icon: Icon(LucideIcons.trash2, semanticLabel: t.backgroundJobs.delete, color: th.danger),
-                    onPressed: () => _deleteItem(item.id),
-                  ),
-                ],
-              ),
-              if (duplicate == null) ...[
-                const SizedBox(height: 8), // mt-2
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final field = TsundokuTextField(
-                      controller: _queryControllerFor(item.id, search.query),
-                      onSubmitted: (_) => unawaited(_runSearch(item)),
-                      onChanged: (value) => setState(() => search.query = value),
-                      placeholder: t.backgroundJobs.searchPlaceholder,
-                    );
-                    Widget language(String label, String tooltip, String query) {
-                      return ChoiceChip(
-                        label: Text(label),
-                        tooltip: tooltip,
-                        selected: search.query == query,
-                        onSelected: (_) {
-                          setState(() => search.query = query);
-                          _queryControllerFor(item.id, query).text = query;
-                          unawaited(_runSearch(item));
-                        },
-                      );
-                    }
-                    final actions = Wrap(
-                      spacing: Workspace.related,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        language('RU', t.backgroundJobs.searchRussianTitle, extractRussian(item.title)),
-                        language('EN', t.backgroundJobs.searchRomajiTitle, _preferredSearchQuery(item)),
-                        IconButton(
-                          tooltip: t.backgroundJobs.findManually,
-                          onPressed: search.loading ? null : () => unawaited(_runSearch(item)),
-                          icon: search.loading ? _ReviewProgress(color: th.textMuted)
-                              : const Icon(LucideIcons.search),
+                    children: [
+                      if (item.originalTitle != null ||
+                          (item.romajiTitle != null &&
+                              item.romajiTitle != item.title)) ...[
+                        const WidgetSpan(child: SizedBox(width: 4)),
+                        TextSpan(
+                          text: '(${item.originalTitle ?? item.romajiTitle})',
+                          style: TextStyle(
+                            fontSize: 12, // text-xs
+                            fontWeight: FontWeight.w400, // font-normal
+                            color: th.textMuted,
+                          ),
                         ),
                       ],
-                    );
-                    if (constraints.maxWidth < 440 ||
-                        MediaQuery.textScalerOf(context).scale(14) > 18) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [field, const SizedBox(height: Workspace.related), actions],
-                      );
-                    }
-                    return Row(
-                      children: [Expanded(child: field), const SizedBox(width: Workspace.related), actions],
-                    );
-                  },
+                    ],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (item.currentProgress != null) ...[
+                const SizedBox(width: 8),
+                Text(
+                  '$progressText $progressUnit',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: th.textMuted,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ],
+              const SizedBox(width: 12),
+              IconButton(
+                tooltip: t.backgroundJobs.keepWithoutLink,
+                icon: Icon(
+                  LucideIcons.x,
+                  semanticLabel: t.backgroundJobs.keepAsIs,
+                ),
+                onPressed: () => unawaited(_keep(item)),
+              ),
+              const SizedBox(width: Workspace.related),
+              IconButton(
+                tooltip: t.backgroundJobs.deleteFromLibrary,
+                icon: Icon(
+                  LucideIcons.trash2,
+                  semanticLabel: t.backgroundJobs.delete,
+                  color: th.danger,
+                ),
+                onPressed: () => _deleteItem(item.id),
+              ),
             ],
           ),
-        );
-    final key = ValueKey('jobs-pending-detail-${item.id}');
-    final results = duplicate != null || candidates.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: duplicate != null
-                        ? _duplicateCard(t, th, item, duplicate)
-                        : Text(
-                            t.backgroundJobs.noCandidates,
-                            style: TextStyle(
-                              fontSize: 12,
-                              height: 1.625,
-                              color: th.textMuted,
-                            ),
-                          ),
-                  )
-                : Column(
+          if (duplicate == null) ...[
+            const SizedBox(height: 8), // mt-2
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final field = TsundokuTextField(
+                  controller: _queryControllerFor(item.id, search.query),
+                  onSubmitted: (_) => unawaited(_runSearch(item)),
+                  onChanged: (value) => setState(() => search.query = value),
+                  placeholder: t.backgroundJobs.searchPlaceholder,
+                );
+                Widget language(String label, String tooltip, String query) {
+                  return ChoiceChip(
+                    label: Text(label),
+                    tooltip: tooltip,
+                    selected: search.query == query,
+                    onSelected: (_) {
+                      setState(() => search.query = query);
+                      _queryControllerFor(item.id, query).text = query;
+                      unawaited(_runSearch(item));
+                    },
+                  );
+                }
+
+                final actions = Wrap(
+                  spacing: Workspace.related,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    language(
+                      'RU',
+                      t.backgroundJobs.searchRussianTitle,
+                      extractRussian(item.title),
+                    ),
+                    language(
+                      'EN',
+                      t.backgroundJobs.searchRomajiTitle,
+                      _preferredSearchQuery(item),
+                    ),
+                    IconButton(
+                      tooltip: t.backgroundJobs.findManually,
+                      onPressed: search.loading
+                          ? null
+                          : () => unawaited(_runSearch(item)),
+                      icon: search.loading
+                          ? _ReviewProgress(color: th.textMuted)
+                          : const Icon(LucideIcons.search),
+                    ),
+                  ],
+                );
+                if (constraints.maxWidth < 440 ||
+                    MediaQuery.textScalerOf(context).scale(14) > 18) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      for (final candidate in candidates)
-                        _candidateRow(t, th, item, candidate),
+                      field,
+                      const SizedBox(height: Workspace.related),
+                      actions,
                     ],
                   );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: field),
+                    const SizedBox(width: Workspace.related),
+                    actions,
+                  ],
+                );
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+    final key = ValueKey('jobs-pending-detail-${item.id}');
+    final results = duplicate != null || candidates.isEmpty
+        ? Padding(
+            padding: const EdgeInsets.all(16),
+            child: duplicate != null
+                ? _duplicateCard(t, th, item, duplicate)
+                : Text(
+                    t.backgroundJobs.noCandidates,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.625,
+                      color: th.textMuted,
+                    ),
+                  ),
+          )
+        : Column(
+            children: [
+              for (final candidate in candidates)
+                _candidateRow(t, th, item, candidate),
+            ],
+          );
     if (MediaQuery.sizeOf(context).width < 768 ||
         MediaQuery.textScalerOf(context).scale(14) > 18) {
       return TsundokuSmoothScrollView(
@@ -1374,10 +1424,14 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
         child: Column(children: [header, results]),
       );
     }
-    return Column(children: [
-      header,
-      Expanded(child: TsundokuSmoothScrollView(key: key, child: results)),
-    ]);
+    return Column(
+      children: [
+        header,
+        Expanded(
+          child: TsundokuSmoothScrollView(key: key, child: results),
+        ),
+      ],
+    );
   }
 
   Widget _duplicateCard(
@@ -1509,102 +1563,96 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
     }
 
     return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (matchPct != null) ...[
-            _MatchBadge(
-              score: matchPct,
-              label: t.backgroundJobs.matchScore(score: matchPct),
-              th: th,
-            ),
-            const SizedBox(height: 8),
-          ],
-          Text(
-            t.backgroundJobs.duplicateIntro(
-              incoming: duplicate.incomingTitle ?? item.title,
-              existing: duplicate.existingTitle,
-            ),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: th.warningText,
-            ),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (matchPct != null) ...[
+          _MatchBadge(
+            score: matchPct,
+            label: t.backgroundJobs.matchScore(score: matchPct),
+            th: th,
           ),
-          const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final incomingCard = sideCard(
-                label: t.importModal.preview.importSideLabel.replaceAll(
-                  ':',
-                  '',
-                ),
-                title: duplicate.incomingTitle ?? item.title,
-                originalTitle:
-                    duplicate.incomingOriginalTitle ?? item.originalTitle,
-                coverUrl: duplicate.incomingCoverUrl,
-                meta: formatMeta(
-                  duplicate.incomingSource,
-                  duplicate.incomingAuthor ?? item.author,
-                  duplicate.incomingReleaseYear ?? item.releaseYear,
-                  duplicate.incomingTotalCount ?? item.totalCount,
-                  null,
-                ),
-                accentColor: th.warningText,
-              );
-              final existingCard = sideCard(
-                label: t.importModal.preview.librarySideLabel.replaceAll(
-                  ':',
-                  '',
-                ),
-                title: duplicate.existingTitle,
-                originalTitle: duplicate.existingOriginalTitle,
-                coverUrl: duplicate.existingCoverUrl,
-                meta: formatMeta(
-                  null,
-                  duplicate.existingAuthor,
-                  duplicate.existingReleaseYear,
-                  duplicate.existingTotalCount,
-                  duplicate.existingScore,
-                ),
-                accentColor: th.success,
-              );
-              if (constraints.maxWidth >= 560) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: incomingCard),
-                    const SizedBox(width: 12),
-                    Expanded(child: existingCard),
-                  ],
-                );
-              }
-              return Column(
+          const SizedBox(height: 8),
+        ],
+        Text(
+          t.backgroundJobs.duplicateIntro(
+            incoming: duplicate.incomingTitle ?? item.title,
+            existing: duplicate.existingTitle,
+          ),
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: th.warningText),
+        ),
+        const SizedBox(height: 12),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final incomingCard = sideCard(
+              label: t.importModal.preview.importSideLabel.replaceAll(':', ''),
+              title: duplicate.incomingTitle ?? item.title,
+              originalTitle:
+                  duplicate.incomingOriginalTitle ?? item.originalTitle,
+              coverUrl: duplicate.incomingCoverUrl,
+              meta: formatMeta(
+                duplicate.incomingSource,
+                duplicate.incomingAuthor ?? item.author,
+                duplicate.incomingReleaseYear ?? item.releaseYear,
+                duplicate.incomingTotalCount ?? item.totalCount,
+                null,
+              ),
+              accentColor: th.warningText,
+            );
+            final existingCard = sideCard(
+              label: t.importModal.preview.librarySideLabel.replaceAll(':', ''),
+              title: duplicate.existingTitle,
+              originalTitle: duplicate.existingOriginalTitle,
+              coverUrl: duplicate.existingCoverUrl,
+              meta: formatMeta(
+                null,
+                duplicate.existingAuthor,
+                duplicate.existingReleaseYear,
+                duplicate.existingTotalCount,
+                duplicate.existingScore,
+              ),
+              accentColor: th.success,
+            );
+            if (constraints.maxWidth >= 560) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  incomingCard,
-                  const SizedBox(height: Workspace.related),
-                  existingCard,
+                  Expanded(child: incomingCard),
+                  const SizedBox(width: 12),
+                  Expanded(child: existingCard),
                 ],
               );
-            },
-          ),
-          const SizedBox(height: 16), // mt-4
-          Wrap(
-            spacing: 8, // gap-2
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              FilledButton.icon(
-                onPressed: merging ? null : () => unawaited(_mergeDuplicate(item)),
-                icon: merging
-                    ? _ReviewProgress(color: th.textMuted)
-                    : const Icon(LucideIcons.check),
-                label: Text(t.backgroundJobs.duplicateMerge),
-              ),
-              TextButton(
-                onPressed: () => unawaited(_keepSeparate(item)),
-                child: Text(t.backgroundJobs.duplicateKeep),
-              ),
-            ],
-          ),
-        ],
-
+            }
+            return Column(
+              children: [
+                incomingCard,
+                const SizedBox(height: Workspace.related),
+                existingCard,
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 16), // mt-4
+        Wrap(
+          spacing: 8, // gap-2
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            FilledButton.icon(
+              onPressed: merging
+                  ? null
+                  : () => unawaited(_mergeDuplicate(item)),
+              icon: merging
+                  ? _ReviewProgress(color: th.textMuted)
+                  : const Icon(LucideIcons.check),
+              label: Text(t.backgroundJobs.duplicateMerge),
+            ),
+            TextButton(
+              onPressed: () => unawaited(_keepSeparate(item)),
+              child: Text(t.backgroundJobs.duplicateKeep),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -2228,7 +2276,6 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
 
 // Modal widgets
 
-
 /// Queue job card with title, percentage, cancellation and progress.
 /// Batch imports also show a notice and ETA, plus a step or error.
 class _JobCard extends StatelessWidget {
@@ -2301,8 +2348,11 @@ class _JobCard extends StatelessWidget {
           LinearProgressIndicator(
             semanticsLabel: jobDisplayTitle(job, t),
             value: (job.progressPercent / 100).clamp(0.0, 1.0),
-            color: failed ? th.danger
-                : job.status == JobStatus.completed ? th.success : th.roles.progress,
+            color: failed
+                ? th.danger
+                : job.status == JobStatus.completed
+                ? th.success
+                : th.roles.progress,
             backgroundColor: th.roles.track,
           ),
           if (batch) ...[
@@ -2326,9 +2376,8 @@ class _JobCard extends StatelessWidget {
           const SizedBox(height: 8), // mt-2
           Text(
             job.errorMessage ?? statusLabelOf(job, t) ?? '',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: failed ? th.dangerText : th.textMuted,
-            ),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: failed ? th.dangerText : th.textMuted),
           ),
         ],
       ),
@@ -2444,7 +2493,6 @@ class _PendingRow extends StatelessWidget {
     );
   }
 }
-
 
 class _CandidatePoster extends StatelessWidget {
   const _CandidatePoster({

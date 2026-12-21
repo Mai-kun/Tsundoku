@@ -1077,7 +1077,10 @@ void main() {
       expect(cards, findsNWidgets(2));
       expect(tester.getSize(cards.first).width, greaterThan(200));
       final size = tester.getSize(cards.first);
-      final caption = cardCaptionHeight(tester.element(cards.first), progress: false);
+      final caption = cardCaptionHeight(
+        tester.element(cards.first),
+        progress: false,
+      );
       expect(size.height, closeTo(size.width * 1.5 + caption, 0.01));
       await tester.ensureVisible(cards.first);
       await tester.tap(cards.first);

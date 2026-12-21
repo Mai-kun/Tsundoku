@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/features/settings/tabs/api_tokens_tab.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/server_connections.dart';
+import 'package:tsundoku_flutter/shared/ui/button.dart';
 import 'package:tsundoku_flutter/shared/api/server_session.dart'
     show serverSessionNavigatorKeyProvider;
 import 'package:tsundoku_flutter/shared/platform/platform.dart';
@@ -524,7 +525,7 @@ void main() {
 
     expect(find.text('Отозвать токен?'), findsOneWidget);
 
-    final revokeBtn = find.widgetWithText(ElevatedButton, 'Отозвать');
+    final revokeBtn = find.widgetWithText(TsundokuButton, 'Отозвать');
     await tester.tap(revokeBtn);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));

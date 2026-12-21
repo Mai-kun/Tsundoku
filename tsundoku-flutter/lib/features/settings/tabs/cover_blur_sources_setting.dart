@@ -217,13 +217,13 @@ class _CoverBlurSourcesDialogState extends State<_CoverBlurSourcesDialog> {
                     width: 32,
                     height: 32,
                     decoration: BoxDecoration(
-                      color: theme.accent.withValues(alpha: 0.1),
+                      color: theme.roles.subtle,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(
                       LucideIcons.eyeOff,
                       size: 16,
-                      color: theme.accent,
+                      color: theme.accentSoft,
                     ),
                   ),
                   Expanded(
@@ -313,7 +313,7 @@ class _CoverBlurSourcesDialogState extends State<_CoverBlurSourcesDialog> {
                                           in group.sources.entries)
                                         SizedBox(
                                           width: tileWidth,
-                                          height: 40,
+                                          height: theme.target(context),
                                           child: _CoverSourceTile(
                                             key: ValueKey(
                                               'cover-blur-source-${source.key}',
@@ -397,19 +397,19 @@ class _CoverSourceTile extends StatelessWidget {
       checked: selected,
       child: Material(
         color: selected
-            ? theme.accent.withValues(alpha: 0.09)
+            ? theme.bgActive
             : theme.bgElevated,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
           side: BorderSide(
             color: selected
-                ? theme.accent.withValues(alpha: 0.56)
+                ? theme.roles.edge
                 : theme.borderSubtle,
           ),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          hoverColor: theme.accent.withValues(alpha: 0.08),
+          hoverColor: theme.bgHover,
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -431,7 +431,7 @@ class _CoverSourceTile extends StatelessWidget {
                 SizedBox(
                   width: 14,
                   child: selected
-                      ? Icon(LucideIcons.check, size: 14, color: theme.accent)
+                      ? Icon(LucideIcons.check, size: 14, color: theme.accentSoft)
                       : null,
                 ),
               ],

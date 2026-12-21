@@ -6,6 +6,7 @@ import '../../../shared/api/api.dart';
 import '../../../shared/api/server_connections.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
+import '../../../shared/ui/button.dart';
 import '../../../shared/ui/text_field.dart';
 
 final _categoryCountsProvider = FutureProvider.autoDispose((ref) {
@@ -80,7 +81,7 @@ class _LibraryResetDialogState extends ConsumerState<LibraryResetDialog> {
       backgroundColor: theme.bgElevated,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(Workspace.panelRadius),
         side: BorderSide(color: theme.borderSubtle),
       ),
       child: SizedBox(
@@ -96,7 +97,7 @@ class _LibraryResetDialogState extends ConsumerState<LibraryResetDialog> {
                   DecoratedBox(
                     decoration: BoxDecoration(
                       color: theme.dangerSoft,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(Workspace.radius),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(8),
@@ -206,7 +207,7 @@ class _LibraryResetDialogState extends ConsumerState<LibraryResetDialog> {
                             DecoratedBox(
                               decoration: BoxDecoration(
                                 color: theme.dangerSoft,
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(Workspace.radius),
                               ),
                               child: Padding(
                                 padding: const EdgeInsets.all(12),
@@ -253,12 +254,9 @@ class _LibraryResetDialogState extends ConsumerState<LibraryResetDialog> {
                 overflowSpacing: 8,
                 children: [
                   TextButton(onPressed: close, child: Text(t.common.cancel)),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: theme.danger,
-                      disabledBackgroundColor: theme.dangerSoft,
-                      disabledForegroundColor: theme.textMuted,
-                    ),
+                  TsundokuButton(
+                    key: const ValueKey('confirm-library-reset'),
+                    variant: ButtonVariant.danger,
                     onPressed: canDelete
                         ? () => close<LibraryResetSelection>((
                             keepApiKeys: _keepApiKeys,
@@ -304,10 +302,10 @@ class _LibraryResetDialogState extends ConsumerState<LibraryResetDialog> {
       horizontalTitleGap: 4,
       minTileHeight: 44,
       selected: selected,
-      selectedTileColor: theme.accent.withValues(alpha: 0.12),
+      selectedTileColor: theme.bgActive,
       tileColor: theme.bgSurface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(Workspace.radius),
         side: BorderSide(
           color: selected ? theme.accentSoft : theme.borderSubtle,
         ),

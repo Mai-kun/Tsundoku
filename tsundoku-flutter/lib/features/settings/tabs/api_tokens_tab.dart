@@ -14,6 +14,7 @@ import '../../../shared/api/server_session.dart'
 import '../../../shared/i18n/index.dart';
 import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
+import '../../../shared/ui/button.dart';
 import '../../../shared/types/dtos.dart';
 import '../../../shared/ui/context_menu_controller.dart';
 import '../../../shared/ui/segmented_control.dart';
@@ -366,21 +367,17 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
   }
 
   Future<_SelfLockoutAction?> _showSelfLockoutDialog(Translations t) {
-    final theme = TsundokuTheme.of(context);
+
     final i18n = t.settingsModal.apiTokens;
 
     return showDialog<_SelfLockoutAction>(
       context: context,
-      barrierColor: const Color(0xCC090B10),
-      builder: (dialogCtx) => Dialog(
-        backgroundColor: const Color(0xFF151A26),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: Colors.white.withAlpha(20)),
-        ),
+      builder: (dialogCtx) {
+       final theme = TsundokuTheme.of(dialogCtx);
+       return Dialog(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 500),
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -393,17 +390,17 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: Colors.amber.withAlpha(30),
+                        color: theme.roles.subtle,
                         shape: BoxShape.circle,
                       ),
                       alignment: Alignment.center,
-                      child: const Icon(
+                      child: Icon(
                         LucideIcons.triangleAlert,
                         size: 20,
-                        color: Colors.amber,
+                        color: theme.warning,
                       ),
                     ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: Workspace.field),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -416,7 +413,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                               color: theme.textPrimary,
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: Workspace.related),
                           Text(
                             i18n.selfLockoutDesc,
                             style: TextStyle(
@@ -430,7 +427,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: Workspace.group),
                 Wrap(
                   alignment: WrapAlignment.end,
                   spacing: 8,
@@ -444,30 +441,16 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                       ),
                     ),
                     OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: theme.textSecondary,
-                        side: BorderSide(color: theme.borderSubtle),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
                       onPressed: () =>
                           Navigator.of(dialogCtx)
                               .pop(_SelfLockoutAction.enableWithoutToken),
                       child: Text(i18n.selfLockoutConfirmOnlyButton),
                     ),
                     ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: theme.accent,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
                       onPressed: () =>
                           Navigator.of(dialogCtx)
                               .pop(_SelfLockoutAction.createAndBind),
-                      icon: const Icon(LucideIcons.keyRound, size: 14),
+                      icon: const Icon(LucideIcons.keyRound, size: Workspace.iconSmall),
                       label: Text(i18n.selfLockoutAutoCreateButton),
                     ),
                   ],
@@ -476,7 +459,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
             ),
           ),
         ),
-      ),
+      );},
     );
   }
 
@@ -489,7 +472,6 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
     final api = ref.read(apiClientProvider);
     final result = await showDialog<_TokenFormResult?>(
       context: context,
-      barrierColor: const Color(0xCC090B10),
       builder: (_) => _TokenFormDialog(
         existing: existing,
         api: api,
@@ -535,22 +517,16 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
   }) async {
     bool hasCopied = false;
     final targetContext = dialogContext ?? context;
-    final theme = TsundokuTheme.of(targetContext);
 
     await showDialog<void>(
       context: targetContext,
-      barrierColor: const Color(0xCC090B10),
       builder: (dialogCtx) => StatefulBuilder(
         builder: (context, setDialogState) {
+ final theme = TsundokuTheme.of(context);
           return Dialog(
-            backgroundColor: const Color(0xFF151A26),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: Colors.white.withAlpha(20)),
-            ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 540),
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -562,17 +538,17 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF10B981).withAlpha(30),
+                            color: theme.roles.subtle,
                             shape: BoxShape.circle,
                           ),
                           alignment: Alignment.center,
-                          child: const Icon(
+                          child: Icon(
                             LucideIcons.shieldCheck,
                             size: 22,
-                            color: Color(0xFF34D399),
+                            color: theme.success,
                           ),
                         ),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: Workspace.field),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -604,38 +580,38 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: Colors.amber.withAlpha(20),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: Colors.amber.withAlpha(70)),
+                        color: theme.roles.subtle,
+                        borderRadius: BorderRadius.circular(Workspace.radius),
+                        border: Border.all(color: theme.borderSubtle),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(
+                          Icon(
                             LucideIcons.triangleAlert,
                             size: 18,
-                            color: Colors.amber,
+                            color: theme.warning,
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: Workspace.related),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
                                   t.settingsModal.apiTokens.warningTitle,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.amber,
+                                    color: theme.warning,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   t.settingsModal.apiTokens.warningText,
-                                  style: const TextStyle(
-                                    fontSize: 11,
+                                  style: TextStyle(
+                                    fontSize: 12,
                                     height: 1.35,
-                                    color: Color(0xFFFDE68A),
+                                    color: theme.warning,
                                   ),
                                 ),
                               ],
@@ -653,36 +629,25 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                         vertical: 10,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.black.withAlpha(70),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.white.withAlpha(25)),
+                        color: theme.bgHover,
+                        borderRadius: BorderRadius.circular(Workspace.radius),
+                        border: Border.all(color: theme.borderSubtle),
                       ),
                       child: Row(
                         children: [
                           Expanded(
                             child: Text(
                               token.rawToken,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: 'monospace',
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF34D399),
+                                color: theme.success,
                               ),
                             ),
                           ),
                           const SizedBox(width: 8),
                           ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: theme.accent,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                            ),
                             onPressed: () async {
                               await platformService.copyText(token.rawToken);
                               if (context.mounted) {
@@ -691,14 +656,14 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                             },
                             icon: Icon(
                               hasCopied ? LucideIcons.check : LucideIcons.copy,
-                              size: 13,
+                              size: Workspace.iconSmall,
                             ),
                             label: Text(
                               hasCopied
                                   ? t.settingsModal.apiTokens.copied
                                   : t.settingsModal.apiTokens.copyToken,
                               style: const TextStyle(
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -706,15 +671,11 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: Workspace.group),
 
                     Align(
                       alignment: Alignment.centerRight,
                       child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: theme.textPrimary,
-                          side: BorderSide(color: theme.borderSubtle),
-                        ),
                         onPressed: () => Navigator.of(dialogCtx).pop(),
                         child: Text(t.settingsModal.apiTokens.closeModal),
                       ),
@@ -737,22 +698,18 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
       return;
     }
     final api = ref.read(apiClientProvider);
-    final theme = TsundokuTheme.of(context);
+
     _confirmingRevocation = token.id;
 
     try {
       final confirmed = await showDialog<bool>(
         context: context,
-        barrierColor: const Color(0xCC090B10),
-        builder: (dialogCtx) => Dialog(
-          backgroundColor: const Color(0xFF151A26),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: Colors.white.withAlpha(20)),
-          ),
+        builder: (dialogCtx) {
+       final theme = TsundokuTheme.of(dialogCtx);
+       return Dialog(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -765,17 +722,17 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                         width: 40,
                         height: 40,
                         decoration: BoxDecoration(
-                          color: Colors.red.withAlpha(30),
+                          color: theme.roles.subtle,
                           shape: BoxShape.circle,
                         ),
                         alignment: Alignment.center,
-                        child: const Icon(
+                        child: Icon(
                           LucideIcons.triangleAlert,
                           size: 20,
-                          color: Colors.redAccent,
+                          color: theme.danger,
                         ),
                       ),
-                      const SizedBox(width: 14),
+                      const SizedBox(width: Workspace.field),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -788,7 +745,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                                 color: theme.textPrimary,
                               ),
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: Workspace.related),
                             Text(
                               t.settingsModal.apiTokens.revokeConfirmText,
                               style: TextStyle(
@@ -807,7 +764,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                                 color: theme.bgSurface,
                                 borderRadius: BorderRadius.circular(6),
                                 border: Border.all(
-                                  color: Colors.white.withAlpha(20),
+                                  color: theme.borderSubtle,
                                 ),
                               ),
                               child: Row(
@@ -821,11 +778,11 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                                   ),
                                   Text(
                                     '${token.tokenPrefix}••••••••',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: 'monospace',
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                      color: Color(0xFFA5B4FC),
+                                      color: theme.accentSoft,
                                     ),
                                   ),
                                 ],
@@ -837,10 +794,8 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                     ],
                   ),
                   const SizedBox(height: 24),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      TextButton(
+                  Wrap(alignment: WrapAlignment.end, runSpacing: Workspace.related, children:[
+                      TextButton(autofocus:true,
                         onPressed: () => Navigator.of(dialogCtx).pop(false),
                         child: Text(
                           t.settingsModal.apiTokens.cancel,
@@ -848,17 +803,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.red.shade700,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        onPressed: () => Navigator.of(dialogCtx).pop(true),
-                        icon: const Icon(LucideIcons.trash2, size: 14),
-                        label: Text(t.settingsModal.apiTokens.revokeButton),
+                      TsundokuButton(variant:ButtonVariant.danger,onPressed: () => Navigator.of(dialogCtx).pop(true),child: Text(t.settingsModal.apiTokens.revokeButton),
                       ),
                     ],
                   ),
@@ -866,7 +811,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
               ),
             ),
           ),
-        ),
+        );},
       );
 
       if (!_isCurrent(connection)) return;
@@ -938,7 +883,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
       children: [
         Row(
           children: [
-            Icon(LucideIcons.shield, size: 16, color: theme.accentBright),
+            Icon(LucideIcons.shield, size: 16, color: theme.accentSoft),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -970,17 +915,16 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
           children: [
             for (int i = 0; i < options.length; i++) ...[
               if (i > 0) const SizedBox(height: 8),
-              _PolicyOptionCard(
+              SettingsChoice(
                 key: ValueKey('auth-policy-${options[i].mode}'),
                 title: options[i].title,
                 description: options[i].desc,
                 icon: options[i].icon,
                 selected: _authRequirementMode == options[i].mode,
-                enabled: _authRequirementMode != null && _pendingPolicy == null,
+
                 pending:
                     !_confirmingPolicy && _pendingPolicy == options[i].mode,
-                theme: theme,
-                onTap: () => _handleSelectPolicy(options[i].mode, t),
+                onTap: _authRequirementMode != null && _pendingPolicy == null ? () => _handleSelectPolicy(options[i].mode, t) : null,
               ),
             ],
           ],
@@ -1006,8 +950,8 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
         : (parts.isEmpty ? i18n.badgeNoOps : parts.join(' · '));
 
     final color = isFull
-        ? const Color(0xFF34D399)
-        : (parts.isEmpty ? Colors.redAccent : const Color(0xFFA5B4FC));
+        ? theme.success
+        : (parts.isEmpty ? theme.danger : theme.accentSoft);
 
     return _PermissionBadge(label: label, color: color);
   }
@@ -1026,10 +970,10 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
     final Color color;
     if (token.endpointRuleMode == 'allow_list') {
       label = i18n.badgeOnlyPrefix(scopes: scopeLabels);
-      color = Colors.amber;
+      color = theme.warning;
     } else if (token.endpointRuleMode == 'deny_list') {
       label = i18n.badgeExceptPrefix(scopes: scopeLabels);
-      color = const Color(0xFFF87171);
+      color = theme.danger;
     } else {
       label = i18n.badgeAllEndpoints;
       color = theme.textSecondary;
@@ -1056,14 +1000,9 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
         children: [
           _buildAuthPolicySection(t, theme),
           const SizedBox(height: 16),
-          // Header Row
-          Row(
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
                     Text(
                       t.settingsModal.apiTokens.title,
                       style: TextStyle(
@@ -1081,32 +1020,18 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                         color: theme.textMuted,
                       ),
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 16),
+              const SizedBox(height: Workspace.field),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: Workspace.related,
+                runSpacing: Workspace.related,
                 children: [
                   LinkContextArea(
                     url: ref.read(apiClientProvider).absoluteUrl('/api/docs'),
                     child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: theme.textSecondary,
-                        side: BorderSide(color: theme.borderSubtle),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
                       onPressed: () => platformService.openExternalUrl(
                         ref.read(apiClientProvider).absoluteUrl('/api/docs'),
                       ),
-                      icon: const Icon(LucideIcons.externalLink, size: 13),
+                      icon: const Icon(LucideIcons.externalLink, size: Workspace.iconSmall),
                       label: Text(
                         t.settingsModal.apiTokens.docsButton,
                         style: const TextStyle(
@@ -1118,19 +1043,8 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                   ),
                   if (_tokens.isNotEmpty)
                     ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: theme.accent,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
                       onPressed: () => _showTokenFormDialog(t),
-                      icon: const Icon(LucideIcons.plus, size: 14),
+                      icon: const Icon(LucideIcons.plus, size: Workspace.iconSmall),
                       label: Text(
                         t.settingsModal.apiTokens.createButton,
                         style: const TextStyle(
@@ -1143,7 +1057,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: Workspace.group),
 
           if (_tokenLoadError case final error?)
             Row(
@@ -1165,9 +1079,9 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
               width: double.infinity,
               padding: const EdgeInsets.all(40),
               decoration: BoxDecoration(
-                color: Colors.white.withAlpha(5),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.white.withAlpha(20)),
+                color: theme.bgHover,
+                borderRadius: BorderRadius.circular(Workspace.panelRadius),
+                border: Border.all(color: theme.borderSubtle),
               ),
               child: Column(
                 children: [
@@ -1175,17 +1089,17 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      color: theme.accent.withAlpha(25),
-                      borderRadius: BorderRadius.circular(16),
+                      color: theme.roles.subtle,
+                      borderRadius: BorderRadius.circular(Workspace.panelRadius),
                     ),
                     alignment: Alignment.center,
                     child: Icon(
                       LucideIcons.keyRound,
                       size: 22,
-                      color: theme.accent,
+                      color: theme.accentSoft,
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: Workspace.field),
                   Text(
                     t.settingsModal.apiTokens.emptyState,
                     style: TextStyle(
@@ -1194,7 +1108,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                       color: theme.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: Workspace.related),
                   Text(
                     t.settingsModal.apiTokens.description,
                     textAlign: TextAlign.center,
@@ -1202,19 +1116,8 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                   ),
                   const SizedBox(height: 18),
                   ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: theme.accent,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
                     onPressed: () => _showTokenFormDialog(t),
-                    icon: const Icon(LucideIcons.plus, size: 14),
+                    icon: const Icon(LucideIcons.plus, size: Workspace.iconSmall),
                     label: Text(
                       t.settingsModal.apiTokens.createButton,
                       style: const TextStyle(
@@ -1232,7 +1135,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: _tokens.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              separatorBuilder: (_, _) => const SizedBox(height: Workspace.related),
               itemBuilder: (context, index) {
                 final token = _tokens[index];
                 final revoking = _revokingTokens.contains(token.id);
@@ -1242,7 +1145,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: theme.bgSurface,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(Workspace.panelRadius),
                     border: Border.all(color: theme.borderSubtle),
                   ),
                   child: Row(
@@ -1271,18 +1174,18 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                                     vertical: 2,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.black.withAlpha(50),
+                                    color: theme.bgHover,
                                     borderRadius: BorderRadius.circular(4),
                                     border: Border.all(
-                                      color: Colors.white.withAlpha(15),
+                                      color: theme.borderSubtle,
                                     ),
                                   ),
                                   child: Text(
                                     '${token.tokenPrefix}••••••••',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: 'monospace',
-                                      fontSize: 11,
-                                      color: Color(0xFFA5B4FC),
+                                      fontSize: 12,
+                                      color: theme.accentSoft,
                                     ),
                                   ),
                                 ),
@@ -1309,14 +1212,14 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                                       date: _formatDate(token.createdAt),
                                     ),
                                     style: TextStyle(
-                                      fontSize: 11,
+                                      fontSize: 12,
                                       color: theme.textMuted,
                                     ),
                                   ),
                                   Text(
                                     '•',
                                     style: TextStyle(
-                                      fontSize: 11,
+                                      fontSize: 12,
                                       color: theme.textMuted,
                                     ),
                                   ),
@@ -1327,7 +1230,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                                           : t.settingsModal.apiTokens.neverUsed,
                                     ),
                                     style: TextStyle(
-                                      fontSize: 11,
+                                      fontSize: 12,
                                       color: theme.textSecondary,
                                     ),
                                   ),
@@ -1335,7 +1238,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                                     Text(
                                       '•',
                                       style: TextStyle(
-                                        fontSize: 11,
+                                        fontSize: 12,
                                         color: theme.textMuted,
                                       ),
                                     ),
@@ -1343,9 +1246,9 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                                       t.settingsModal.apiTokens.expiresAtValue(
                                         date: _formatDate(token.expiresAt!),
                                       ),
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        color: Colors.amber,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: theme.warning,
                                       ),
                                     ),
                                   ],
@@ -1377,10 +1280,10 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                                   strokeWidth: 2,
                                 ),
                               )
-                            : const Icon(
+                            : Icon(
                                 LucideIcons.trash2,
                                 size: 16,
-                                color: Color(0xFFF87171),
+                                color: theme.danger,
                               ),
                         tooltip: t.settingsModal.apiTokens.revokeButton,
                         onPressed: revoking || !_hasLoadedTokens
@@ -1536,11 +1439,6 @@ class _TokenFormDialogState extends State<_TokenFormDialog> {
     final hasValidScopes = !needsScopes || _selectedScopes.isNotEmpty;
 
     final dialog = Dialog(
-      backgroundColor: const Color(0xFF151A26),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.white.withAlpha(20)),
-      ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 580, maxHeight: 820),
         child: SingleChildScrollView(
@@ -1555,7 +1453,7 @@ class _TokenFormDialogState extends State<_TokenFormDialog> {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: theme.accent.withAlpha(30),
+                      color: theme.roles.subtle,
                       shape: BoxShape.circle,
                     ),
                     alignment: Alignment.center,
@@ -1564,10 +1462,10 @@ class _TokenFormDialogState extends State<_TokenFormDialog> {
                           ? LucideIcons.slidersHorizontal
                           : LucideIcons.keyRound,
                       size: 20,
-                      color: theme.accent,
+                      color: theme.accentSoft,
                     ),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: Workspace.field),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1584,7 +1482,7 @@ class _TokenFormDialogState extends State<_TokenFormDialog> {
                         Text(
                           i18n.description,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 12,
                             color: theme.textMuted,
                           ),
                         ),
@@ -1603,15 +1501,15 @@ class _TokenFormDialogState extends State<_TokenFormDialog> {
                     fontWeight: FontWeight.w600,
                     color: theme.textSecondary,
                   ),
-                  children: const [
+                  children: [
                     TextSpan(
                       text: ' *',
-                      style: TextStyle(color: Colors.redAccent),
+                      style: TextStyle(color: theme.danger),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: Workspace.related),
               TsundokuTextField(
                 controller: _nameController,
                 autofocus: true,
@@ -1635,7 +1533,7 @@ class _TokenFormDialogState extends State<_TokenFormDialog> {
                     color: theme.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: Workspace.related),
                 TsundokuTextField(
                   controller: _daysController,
                   enabled: !_isSubmitting,
@@ -1650,12 +1548,12 @@ class _TokenFormDialogState extends State<_TokenFormDialog> {
                   placeholder: i18n.expiresInDaysPlaceholder,
                 ),
                 if (_showExpirationError) ...[
-                  const SizedBox(height: 6),
+                  const SizedBox(height: Workspace.related),
                   Text(
                     i18n.invalidExpirationDays,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: Colors.redAccent,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.danger,
                     ),
                   ),
                 ],
@@ -1677,14 +1575,14 @@ class _TokenFormDialogState extends State<_TokenFormDialog> {
                 theme: theme,
                 onChanged: (v) => setState(() => _canRead = v),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: Workspace.related),
               _OperationCheckboxTile(
                 label: i18n.opWrite,
                 value: _canWrite,
                 theme: theme,
                 onChanged: (v) => setState(() => _canWrite = v),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: Workspace.related),
               _OperationCheckboxTile(
                 label: i18n.opDelete,
                 value: _canDelete,
@@ -1745,32 +1643,26 @@ class _TokenFormDialogState extends State<_TokenFormDialog> {
                   children: [
                     for (final scope in kCanonicalApiScopes)
                       FilterChip(
-                        visualDensity: VisualDensity.compact,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
                         selected: _selectedScopes.contains(scope),
                         label: Text(
                           '${widget.scopeLabelBuilder(scope)} ($scope)',
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: _selectedScopes.contains(scope)
                                 ? FontWeight.w600
                                 : FontWeight.normal,
                             color: _selectedScopes.contains(scope)
-                                ? Colors.white
+                                ? theme.textPrimary
                                 : theme.textSecondary,
                           ),
                         ),
-                        selectedColor: theme.accent,
+                        selectedColor: theme.bgActive,
                         backgroundColor: theme.bgSurface,
-                        checkmarkColor: Colors.white,
+                        checkmarkColor: theme.accentSoft,
                         side: BorderSide(
                           color: _selectedScopes.contains(scope)
-                              ? theme.accent
-                              : Colors.white.withAlpha(25),
+                              ? theme.roles.edge
+                              : theme.borderStrong,
                         ),
                         onSelected: (selected) {
                           setState(() {
@@ -1788,21 +1680,19 @@ class _TokenFormDialogState extends State<_TokenFormDialog> {
                   ],
                 ),
                 if (_showScopeError && !hasValidScopes) ...[
-                  const SizedBox(height: 6),
+                  const SizedBox(height: Workspace.related),
                   Text(
                     i18n.scopesValidationError,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: Colors.redAccent,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.danger,
                     ),
                   ),
                 ],
               ],
 
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
+              const SizedBox(height: Workspace.group),
+              Wrap(alignment: WrapAlignment.end, runSpacing: Workspace.related, children:[
                   TextButton(
                     onPressed: _isSubmitting
                         ? null
@@ -1814,26 +1704,19 @@ class _TokenFormDialogState extends State<_TokenFormDialog> {
                   ),
                   const SizedBox(width: 8),
                   ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: theme.accent,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
                     onPressed: (!isNameValid || _isSubmitting) ? null : _submit,
                     icon: _isSubmitting
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 14,
                             height: 14,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: theme.roles.onAccent,
                             ),
                           )
                         : Icon(
                             _isEdit ? LucideIcons.check : LucideIcons.plus,
-                            size: 14,
+                            size: Workspace.iconSmall,
                           ),
                     label: Text(
                       _isEdit
@@ -1867,97 +1750,6 @@ class _TokenFormResult {
   const _TokenFormResult.updated(this.updated) : created = null;
 }
 
-class _PolicyOptionCard extends StatelessWidget {
-  final String title;
-  final String description;
-  final IconData icon;
-  final bool selected;
-  final bool enabled;
-  final bool pending;
-  final TsundokuTheme theme;
-  final VoidCallback onTap;
-
-  const _PolicyOptionCard({
-    super.key,
-    required this.title,
-    required this.description,
-    required this.icon,
-    required this.selected,
-    required this.enabled,
-    required this.pending,
-    required this.theme,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: enabled ? onTap : null,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: selected
-              ? theme.accent.withAlpha(22)
-              : Colors.white.withAlpha(4),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: selected
-                ? theme.accent.withAlpha(140)
-                : Colors.white.withAlpha(18),
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: selected ? theme.accentBright : theme.textMuted,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: theme.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    description,
-                    style: TextStyle(
-                      fontSize: 11,
-                      height: 1.35,
-                      color: theme.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            if (pending)
-              const SizedBox.square(
-                dimension: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            else
-              Icon(
-                selected ? LucideIcons.circleCheck : LucideIcons.circle,
-                size: 16,
-                color: selected ? theme.accentBright : theme.textMuted,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _OperationCheckboxTile extends StatelessWidget {
   final String label;
   final bool value;
@@ -1972,42 +1764,13 @@ class _OperationCheckboxTile extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => onChanged(!value),
-      hoverColor: Colors.transparent,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: theme.bgSurface,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: value
-                ? theme.accent.withAlpha(90)
-                : Colors.white.withAlpha(18),
-          ),
-        ),
-        child: Row(
-          children: [
-            Checkbox(
-              value: value,
-              hoverColor: Colors.transparent,
-              activeColor: theme.accent,
-              onChanged: (v) => onChanged(v ?? false),
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(fontSize: 12, color: theme.textPrimary),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => CheckboxListTile(
+    value: value,
+    controlAffinity: ListTileControlAffinity.leading,
+    onChanged: (v)=>onChanged(v??false),
+    contentPadding: EdgeInsets.zero,
+    title: Text(label,style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: theme.textPrimary)),
+  );
 }
 
 class _PermissionBadge extends StatelessWidget {
@@ -2021,14 +1784,14 @@ class _PermissionBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withAlpha(24),
+        color: TsundokuTheme.of(context).roles.subtle,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withAlpha(75)),
+
       ),
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: FontWeight.w600,
           color: color,
         ),

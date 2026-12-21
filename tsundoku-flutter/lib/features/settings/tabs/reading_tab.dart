@@ -163,7 +163,7 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
             t.settingsModal.reading.description,
             style: TextStyle(fontSize: 12, height: 1.4, color: theme.textMuted),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: Workspace.group),
 
           _buildSpeedRow(
             id: 'book-reading-speed',
@@ -178,7 +178,7 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
             defaultValue: defaultBookPageMinutes,
             presets: const [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 5.0],
           ),
-          const Divider(color: Color(0x14FFFFFF), height: 24),
+          Divider(color: theme.borderSubtle, height: 24),
 
           _buildSpeedRow(
             id: 'manga-reading-speed',
@@ -193,7 +193,7 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
             defaultValue: defaultMangaChapterMinutes,
             presets: const [1.0, 2.0, 4.0, 6.0, 8.0, 10.0, 15.0, 20.0],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: Workspace.group),
 
           // Save Button
           Consumer(
@@ -207,27 +207,16 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
                       _parseMinutes(_mangaChapterController.text) ==
                           saved.manga;
                   return ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: theme.accent,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 14,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
                     onPressed: _isSaving || unchanged
                         ? null
                         : () => _handleSave(t),
                     child: _isSaving
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 16,
                             height: 16,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: theme.roles.onAccent,
                             ),
                           )
                         : Text(
@@ -264,32 +253,6 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
     controller.text = clamped.toStringAsFixed(1);
   }
 
-  Widget _buildStepButton({
-    required IconData icon,
-    required TsundokuTheme theme,
-    required VoidCallback onPressed,
-  }) {
-    return SizedBox(
-      width: 34,
-      height: 36,
-      child: Material(
-        color: const Color(0xFF0F1219),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: BorderSide(color: theme.borderSubtle),
-        ),
-        child: InkWell(
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(8),
-          hoverColor: Theme.of(context).hoverColor,
-          child: Center(
-            child: Icon(icon, size: 14, color: theme.textSecondary),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildSpeedRow({
     required String id,
     required TsundokuTheme theme,
@@ -315,28 +278,23 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
           ),
         ),
         const SizedBox(height: 3),
-        Text(caption, style: TextStyle(fontSize: 11.5, color: theme.textMuted)),
+        Text(caption, style: TextStyle(fontSize: 12, color: theme.textMuted)),
       ],
     );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final narrow = constraints.maxWidth < 520;
+          final narrow = constraints.maxWidth < MediaQuery.textScalerOf(context).scale(14) * 38;
           final controls = ValueListenableBuilder<TextEditingValue>(
             valueListenable: controller,
             builder: (context, value, _) {
               final current = _parseOrDefault(value.text, defaultValue);
-              return Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _buildStepButton(
-                    icon: LucideIcons.minus,
-                    theme: theme,
+              return Wrap(crossAxisAlignment:WrapCrossAlignment.center,spacing: Workspace.related,runSpacing: Workspace.related, children:[ IconButton(
+                    tooltip:ref.read(tProvider).appearance.decreaseValue, icon:const Icon(LucideIcons.minus,size: Workspace.iconSmall),
                     onPressed: () =>
                         _setNumericValue(controller, current - step, min, max),
                   ),
-                  const SizedBox(width: 6),
                   TsundokuTextField(
                     width: narrow ? 80 : 120,
                     controller: controller,
@@ -349,14 +307,11 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
                     textAlign: TextAlign.center,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 8),
                   ),
-                  const SizedBox(width: 6),
-                  _buildStepButton(
-                    icon: LucideIcons.plus,
-                    theme: theme,
+                  IconButton(
+                    tooltip:ref.read(tProvider).appearance.increaseValue, icon:const Icon(LucideIcons.plus,size: Workspace.iconSmall),
                     onPressed: () =>
                         _setNumericValue(controller, current + step, min, max),
                   ),
-                  const SizedBox(width: 6),
                   TsundokuPopoverMenu<double>(
                     id: id,
                     label: title,
@@ -372,30 +327,26 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
                     onSelect: (picked) =>
                         _setNumericValue(controller, picked, min, max),
                     trigger: (context, ctx) => Container(
-                      width: 34,
-                      height: 36,
+                      width: theme.target(context),
+                      height: theme.target(context),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0F1219),
-                        borderRadius: BorderRadius.circular(8),
+                        color: theme.bgSurface,
+                        borderRadius: BorderRadius.circular(Workspace.radius),
                         border: Border.all(
-                          color: ctx.isOpen ? theme.accent : theme.borderSubtle,
+                          color: ctx.isOpen ? theme.roles.ring : theme.borderStrong,
                         ),
                       ),
                       alignment: Alignment.center,
                       child: Icon(
                         LucideIcons.chevronDown,
-                        size: 14,
+                        size: Workspace.iconSmall,
                         color: theme.textSecondary,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    width: 58,
-                    child: Text(
+                  Text(
                       suffixText,
                       style: TextStyle(fontSize: 12, color: theme.textMuted),
-                    ),
                   ),
                 ],
               );
@@ -411,7 +362,7 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
             children: [
               Expanded(child: label),
               const SizedBox(width: 16),
-              controls,
+              Flexible(child:controls),
             ],
           );
         },

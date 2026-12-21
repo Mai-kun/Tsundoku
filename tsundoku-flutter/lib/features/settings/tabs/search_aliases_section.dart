@@ -114,17 +114,8 @@ class _SearchAliasesSectionState extends ConsumerState<SearchAliasesSection> {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 10,
+        spacing: Workspace.related,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 10,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 3,
-                  children: [
                     Text(
                       copy.title,
                       style: TextStyle(
@@ -137,14 +128,8 @@ class _SearchAliasesSectionState extends ConsumerState<SearchAliasesSection> {
                       copy.description(backslash: backslash),
                       style: captionStyle,
                     ),
-                    Text(
-                      copy.examples(backslash: backslash),
-                      style: captionStyle,
-                    ),
-                  ],
-                ),
-              ),
-              Tooltip(
+                    Text(copy.examples(backslash: backslash),style: captionStyle),
+              Align(alignment: AlignmentDirectional.centerStart,child: Tooltip(
                 message: copy.resetHint,
                 child: TsundokuButton(
                   variant: ButtonVariant.secondary,
@@ -157,25 +142,18 @@ class _SearchAliasesSectionState extends ConsumerState<SearchAliasesSection> {
                   },
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
-                    spacing: 5,
+                    spacing: Workspace.related,
                     children: [
-                      const Icon(LucideIcons.rotateCcw, size: 14),
-                      Text(copy.reset),
+                      const Icon(LucideIcons.rotateCcw, size: Workspace.iconSmall),
+                      Flexible(child: Text(copy.reset)),
                     ],
                   ),
                 ),
-              ),
-            ],
-          ),
+              )),
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TsundokuSegmentedControl<_AliasGroup>(
               value: _group,
-              itemHeight: 28,
-              fontSize: 12,
-              backgroundColor: Colors.transparent,
-              activeColor: theme.bgHover,
-              activeTextColor: theme.textPrimary,
               options: [
                 SegmentedOption(
                   value: _AliasGroup.categories,
@@ -249,13 +227,13 @@ class _SearchAliasesSectionState extends ConsumerState<SearchAliasesSection> {
     return SettingsListRow(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 6,
+        spacing: Workspace.related,
         children: [
           SizedBox(
-            width: 116,
-            height: 28,
+            width: MediaQuery.sizeOf(context).width < 400 ? 96 : 116,
+
             child: Row(
-              spacing: 6,
+              spacing: Workspace.related,
               children: [
                 Icon(icon, size: 15, color: theme.textMuted),
                 Flexible(
@@ -282,8 +260,8 @@ class _SearchAliasesSectionState extends ConsumerState<SearchAliasesSection> {
               spacing: 4,
               children: [
                 Wrap(
-                  spacing: 4,
-                  runSpacing: 4,
+                  spacing: Workspace.related,
+                  runSpacing: Workspace.related,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     for (final alias in aliases)
@@ -313,9 +291,7 @@ class _SearchAliasesSectionState extends ConsumerState<SearchAliasesSection> {
                           ),
                           side: BorderSide.none,
                           backgroundColor: theme.bgElevated,
-                          visualDensity: VisualDensity.compact,
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
+
                           onPressed: () => _edit(target, alias),
                           onDeleted: () => _remove(alias),
                           deleteButtonTooltipMessage: t.searchAliases.remove(
@@ -326,22 +302,11 @@ class _SearchAliasesSectionState extends ConsumerState<SearchAliasesSection> {
                     if (editing != null && editing.alias == null)
                       _editor(target, t, theme)
                     else
-                      IconButton.filled(
+                      IconButton(
                         key: ValueKey('search-alias-add-$target'),
                         tooltip: addTooltip,
                         onPressed: () => _edit(target),
-                        icon: const Icon(LucideIcons.plus, size: 14),
-                        style: IconButton.styleFrom(
-                          backgroundColor: theme.bgElevated,
-                          foregroundColor: theme.textMuted,
-                          minimumSize: const Size.square(26),
-                          maximumSize: const Size.square(26),
-                          padding: EdgeInsets.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                        ),
+                        icon: const Icon(LucideIcons.plus, size: Workspace.iconSmall),
                       ),
                   ],
                 ),
@@ -373,8 +338,7 @@ class _SearchAliasesSectionState extends ConsumerState<SearchAliasesSection> {
           focusNode: _editorFocus,
           placeholder: t.searchAliases.placeholder,
           width: 136,
-          height: 28,
-          borderRadius: 6,
+
           focusedBorderColor: _error == null ? null : theme.danger,
           contentPadding: const EdgeInsetsDirectional.only(start: 8, end: 3),
           textInputAction: TextInputAction.done,
@@ -386,8 +350,8 @@ class _SearchAliasesSectionState extends ConsumerState<SearchAliasesSection> {
             tooltip: t.common.save,
             onPressed: _save,
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 22, height: 24),
-            icon: Icon(LucideIcons.check, size: 14, color: theme.accentSoft),
+
+            icon: Icon(LucideIcons.check, size: Workspace.iconSmall, color: theme.accentSoft),
           ),
         ),
       );

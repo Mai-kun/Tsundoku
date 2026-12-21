@@ -12,9 +12,11 @@ import '../../shared/api/server_restart.dart';
 import '../../shared/api/server_connections.dart';
 import '../../shared/api/server_session.dart';
 import '../../shared/i18n/index.dart';
+import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/models.dart';
 import '../../shared/ui/modal.dart';
 import '../../shared/ui/text_field.dart';
+import 'settings_layout.dart';
 
 /// A failed startup check must leave the library usable.
 class StorageCheckNotice extends ConsumerWidget {
@@ -245,6 +247,7 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal>
 
     final t = ref.watch(tProvider);
 
+    final theme = TsundokuTheme.of(context);
     return TsundokuModal(
       isOpen: widget.isOpen,
       onClose: () {},
@@ -257,56 +260,16 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Header
-            Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: const Color(0x266366F1),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0x336366F1)),
-                  ),
-                  child: const Icon(
-                    LucideIcons.server,
-                    size: 20,
-                    color: Color(0xFF818CF8),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        t.settings.storageSetupRequired,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        t.settingsModal.storage.description,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF94A3B8),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-
             // Content
             Flexible(
               child: SingleChildScrollView(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 180),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children:[
+Text(t.settings.storageSetupRequired,style: Theme.of(context).textTheme.titleLarge),
+const SizedBox(height: Workspace.tight),
+Text(t.settingsModal.storage.description,style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: theme.textMuted)),
+const SizedBox(height: Workspace.inset),
+AnimatedSwitcher(
+                  duration: theme.motion(Workspace.settle),
                   switchInCurve: Curves.easeOutCubic,
                   switchOutCurve: Curves.easeInCubic,
                   child: _saving
@@ -321,7 +284,7 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal>
                                 height: 32,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 3,
-                                  color: Color(0xFF818CF8),
+
                                 ),
                               ),
                               const SizedBox(height: 16),
@@ -330,7 +293,7 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal>
                                 style: const TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w500,
-                                  color: Colors.white,
+
                                 ),
                               ),
                             ],
@@ -346,7 +309,7 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal>
                               height: 24,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: Color(0xFF818CF8),
+
                               ),
                             ),
                           ),
@@ -409,14 +372,14 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal>
                                   title: t.settings.storageDefault,
                                   subtitle: _settings!.defaultDirectory,
                                 ),
-                                const SizedBox(height: 10),
+                                const SizedBox(height: Workspace.related),
                                 _buildOptionCard(
                                   mode: StorageMode.portable,
                                   icon: LucideIcons.archive,
                                   title: t.settings.storagePortable,
                                   subtitle: _settings!.portableDirectory,
                                 ),
-                                const SizedBox(height: 10),
+                                const SizedBox(height: Workspace.related),
                                 _buildOptionCard(
                                   mode: StorageMode.custom,
                                   icon: LucideIcons.folderOpen,
@@ -425,36 +388,19 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal>
                                       t.settingsModal.storage.customPathLabel,
                                 ),
                                 AnimatedSize(
-                                  duration: const Duration(milliseconds: 180),
+                                  duration: theme.motion(Workspace.settle),
                                   curve: Curves.easeOutCubic,
                                   child: _mode == StorageMode.custom
                                       ? Padding(
                                           padding: const EdgeInsets.only(
-                                            top: 10,
+                                            top: Workspace.related,
                                           ),
                                           child: TsundokuTextField(
                                             controller: _customPathController,
-                                            style: const TextStyle(
-                                              fontSize: 13,
-                                              color: Colors.white,
-                                            ),
-                                            backgroundColor: const Color(
-                                              0x0AFFFFFF,
-                                            ),
-                                            borderColor: const Color(
-                                              0x1AFFFFFF,
-                                            ),
-                                            focusedBorderColor: const Color(
-                                              0x806366F1,
-                                            ),
                                             placeholder: t
                                                 .settingsModal
                                                 .storage
                                                 .customPathPlaceholder,
-                                            hintStyle: const TextStyle(
-                                              fontSize: 12,
-                                              color: Color(0xFF64748B),
-                                            ),
                                             onChanged: (_) => setState(() {}),
                                           ),
                                         )
@@ -469,21 +415,10 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal>
                             const SizedBox(height: 24),
 
                             // Action button
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
+                            Wrap(
+                              alignment: WrapAlignment.end,
                               children: [
                                 ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF4F46E5),
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 20,
-                                      vertical: 10,
-                                    ),
-                                  ),
                                   onPressed:
                                       (_saving ||
                                           (_mode == StorageMode.custom &&
@@ -504,7 +439,7 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal>
                             ),
                           ],
                         ),
-                ),
+                ),]),
               ),
             ),
           ],
@@ -519,61 +454,12 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal>
     required String title,
     required String subtitle,
   }) {
-    final isSelected = _mode == mode;
-
-    return InkWell(
-      onTap: () => setState(() => _mode = mode),
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0x266366F1) : const Color(0x05FFFFFF),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isSelected
-                ? const Color(0x996366F1)
-                : const Color(0x1AFFFFFF),
-            width: isSelected ? 1.5 : 1,
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              size: 18,
-              color: isSelected
-                  ? const Color(0xFF818CF8)
-                  : const Color(0xFF94A3B8),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: isSelected
-                          ? Colors.white
-                          : const Color(0xFFCBD5E1),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF94A3B8),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+    return SettingsChoice(
+      title: title,
+      description: subtitle,
+      icon: icon,
+      selected: _mode == mode,
+      onTap: _saving ? null : () => setState(() => _mode = mode),
     );
   }
 }

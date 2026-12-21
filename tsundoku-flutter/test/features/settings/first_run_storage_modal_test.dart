@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:tsundoku_flutter/features/settings/first_run_storage_modal.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/features/settings/settings_layout.dart';
 
 class _FakeStorageAdapter implements HttpClientAdapter {
   Map<String, dynamic>? lastPostBody;
@@ -279,5 +280,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(saves, 1);
     expect(adapter.posts, 1);
+  });
+
+  testWidgets('storage choices wrap and stay reachable at large text scale', (tester) async {
+    tester.view.physicalSize = const Size(320,800);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final adapter = _FakeStorageAdapter();
+    await tester.pumpWidget(_buildSubject(adapter: adapter));
+    await tester.pumpAndSettle();
+    final choices = find.byType(SettingsChoice);
+    expect(choices, findsNWidgets(3));
+    final portable = choices.at(1);
+    await tester.ensureVisible(portable);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(portable).height, greaterThanOrEqualTo(48));
+    await tester.tap(portable);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SettingsChoice>(portable).selected, isTrue);
+    expect(adapter.posts, 0);
+    expect(tester.takeException(), isNull);
   });
 }

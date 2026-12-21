@@ -496,7 +496,7 @@ void main() {
         CheckboxListTile,
         'Сохранить настроенные API-ключи',
       );
-      final confirm = find.byType(FilledButton);
+      final confirm = find.byKey(const ValueKey('confirm-library-reset'));
       final field = find.byType(TextField);
       expect(selectAll, findsOneWidget);
       expect(field, findsOneWidget);
@@ -508,13 +508,13 @@ void main() {
       await tester.ensureVisible(field);
       await tester.enterText(field, 'УДАЛИТЬ');
       await tester.pumpAndSettle();
-      expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+      expect(tester.widget<TsundokuButton>(confirm).onPressed, isNotNull);
 
       await tester.ensureVisible(selectAll);
       await tester.tap(selectAll);
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(field).controller!.text, isEmpty);
-      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+      expect(tester.widget<TsundokuButton>(confirm).onPressed, isNull);
       expect(find.byType(CheckboxListTile), findsNWidgets(8));
       expect(
         tester.widgetList<CheckboxListTile>(find.byType(CheckboxListTile)),
@@ -525,16 +525,16 @@ void main() {
       await tester.ensureVisible(keepKeys);
       await tester.tap(keepKeys);
       await tester.pumpAndSettle();
-      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+      expect(tester.widget<TsundokuButton>(confirm).onPressed, isNull);
 
       await tester.ensureVisible(field);
       await tester.enterText(field, 'НЕ ТО');
       await tester.pumpAndSettle();
-      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+      expect(tester.widget<TsundokuButton>(confirm).onPressed, isNull);
 
       await tester.enterText(field, 'УДАЛИТЬ');
       await tester.pumpAndSettle();
-      expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+      expect(tester.widget<TsundokuButton>(confirm).onPressed, isNotNull);
       await tester.tap(confirm);
       await tester.pumpAndSettle();
 
@@ -557,8 +557,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Игры'));
     await tester.pumpAndSettle();
-    final delete = find.widgetWithText(FilledButton, 'Удалить выбранное (3)');
-    expect(tester.widget<FilledButton>(delete).onPressed, isNull);
+    final delete = find.widgetWithText(TsundokuButton, 'Удалить выбранное (3)');
+    expect(tester.widget<TsundokuButton>(delete).onPressed, isNull);
     await tester.enterText(find.byType(TextField), 'УДАЛИТЬ');
     await tester.pumpAndSettle();
     await tester.tap(delete);
@@ -617,22 +617,22 @@ void main() {
       final games = find.text('Игры');
       final books = find.text('Книги');
       final empty = find.widgetWithText(CheckboxListTile, 'Сериалы');
-      final delete = find.widgetWithText(FilledButton, 'Удалить выбранное (4)');
+      final delete = find.widgetWithText(TsundokuButton, 'Удалить выбранное (4)');
       expect(tester.getTopLeft(games).dy, tester.getTopLeft(books).dy);
       expect(tester.widget<CheckboxListTile>(empty).value, isFalse);
       expect(
-        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        tester.widget<TsundokuButton>(find.byKey(const ValueKey('confirm-library-reset'))).onPressed,
         isNull,
       );
       await tester.tap(games);
       await tester.tap(books);
       await tester.pumpAndSettle();
-      expect(tester.widget<FilledButton>(delete).onPressed, isNull);
+      expect(tester.widget<TsundokuButton>(delete).onPressed, isNull);
       final field = find.byType(TextField);
       await tester.ensureVisible(field);
       await tester.enterText(field, 'УДАЛИТЬ');
       await tester.pumpAndSettle();
-      expect(tester.widget<FilledButton>(delete).onPressed, isNotNull);
+      expect(tester.widget<TsundokuButton>(delete).onPressed, isNotNull);
       expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
 
       await tester.tap(find.text('Отмена'));
@@ -662,7 +662,7 @@ void main() {
       await tester.enterText(field, 'УДАЛИТЬ');
       await tester.pumpAndSettle();
       expect(
-        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        tester.widget<TsundokuButton>(find.byKey(const ValueKey('confirm-library-reset'))).onPressed,
         isNull,
       );
     },
@@ -679,21 +679,21 @@ void main() {
     await tester.tap(find.text('Сбросить данные...'));
     await tester.pumpAndSettle();
 
-    final confirm = find.byType(FilledButton);
+    final confirm = find.byKey(const ValueKey('confirm-library-reset'));
     final field = find.byType(TextField);
     await tester.enterText(field, 'УДАЛИТЬ');
     await tester.pumpAndSettle();
-    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    expect(tester.widget<TsundokuButton>(confirm).onPressed, isNull);
 
     adapter.countsStatus = 200;
     await tester.tap(find.text('Повторить'));
     await tester.pumpAndSettle();
-    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    expect(tester.widget<TsundokuButton>(confirm).onPressed, isNull);
     await tester.tap(find.text('Игры'));
     await tester.pumpAndSettle();
-    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    expect(tester.widget<TsundokuButton>(confirm).onPressed, isNull);
     await tester.enterText(field, 'УДАЛИТЬ');
     await tester.pumpAndSettle();
-    expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+    expect(tester.widget<TsundokuButton>(confirm).onPressed, isNotNull);
   });
 }

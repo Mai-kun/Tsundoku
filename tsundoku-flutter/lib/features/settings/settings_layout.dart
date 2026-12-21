@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/theme/tsundoku_tokens.dart';
@@ -17,7 +18,7 @@ class SettingsTabLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     if (embedded) return child;
     return TsundokuSmoothScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(Workspace.margin(MediaQuery.sizeOf(context).width)),
       child: Align(
         alignment: Alignment.topLeft,
         child: ConstrainedBox(
@@ -44,11 +45,11 @@ class SettingsCard extends StatelessWidget {
         color: danger ? theme.dangerSoft : theme.bgSurface,
         shape: RoundedRectangleBorder(
           side: BorderSide(
-            color: danger ? theme.danger.withAlpha(130) : theme.borderSubtle,
+            color: danger ? theme.danger : theme.borderSubtle,
           ),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(Workspace.panelRadius),
         ),
-        child: Padding(padding: const EdgeInsets.all(16), child: child),
+        child: Padding(padding: EdgeInsets.all(theme.padding), child: child),
       ),
     );
   }
@@ -57,18 +58,87 @@ class SettingsCard extends StatelessWidget {
 class SettingsListRow extends StatelessWidget {
   const SettingsListRow({super.key, required this.child});
 
-  static const spacing = 6.0;
+  static const spacing = Workspace.related;
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-    decoration: BoxDecoration(
-      color: const Color(0x05FFFFFF),
-      borderRadius: BorderRadius.circular(8),
-      border: Border.all(color: const Color(0x1AFFFFFF)),
-    ),
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    final theme = TsundokuTheme.of(context);
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: theme.gap / 2),
+      child: child,
+    );
+  }
+}
+
+/// A single, selectable settings row with explanatory text. The caller owns
+/// confirmation and pending state. No selection is inferred from a tap.
+class SettingsChoice extends StatelessWidget {
+  const SettingsChoice({
+    super.key,
+    required this.title,
+    this.description,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+    this.pending = false,
+  });
+
+  final String title;
+  final String? description;
+  final bool selected;
+  final VoidCallback? onTap;
+  final IconData? icon;
+  final bool pending;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = TsundokuTheme.of(context);
+    final text = Theme.of(context).textTheme;
+    return Semantics(
+      checked: selected,
+      inMutuallyExclusiveGroup: true,
+      enabled: onTap != null,
+      child: Material(
+        color: selected ? theme.bgActive : Colors.transparent,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: selected ? theme.roles.edge : theme.borderSubtle),
+          borderRadius: BorderRadius.circular(Workspace.radius),
+        ),
+        child: TextButton(
+          onPressed: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: Workspace.tight),
+            child: Row(
+              spacing: Workspace.related,
+              children: [
+                if (icon case final glyph?)
+                  Icon(glyph, size: Workspace.iconSmall, color: theme.textMuted),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: Workspace.tight,
+                    children: [
+                      Text(title, style: text.titleSmall?.copyWith(color: theme.textPrimary)),
+                      if (description case final detail?) Text(detail,style: text.bodySmall?.copyWith(color: theme.textMuted)),
+                    ],
+                  ),
+                ),
+                if (pending)
+                  const SizedBox.square(
+                    dimension: Workspace.iconSmall,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else
+                  Icon(selected ? LucideIcons.circleCheck : LucideIcons.circle,
+                    size: Workspace.icon, color: selected ? theme.accentSoft : theme.textMuted),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

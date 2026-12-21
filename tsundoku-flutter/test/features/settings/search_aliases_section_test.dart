@@ -56,7 +56,7 @@ void main() {
     final steam = find.byKey(const ValueKey('search-alias-row-steam'));
     final aniList = find.byKey(const ValueKey('search-alias-row-anilist'));
     expect(tester.getTopLeft(steam).dy, tester.getTopLeft(aniList).dy);
-    expect(tester.getTopLeft(aniList).dx - tester.getTopRight(steam).dx, 6);
+    expect(tester.getTopLeft(aniList).dx - tester.getTopRight(steam).dx, SettingsListRow.spacing);
     final steamChip = find.byKey(const ValueKey('search-alias-steam'));
     final addSteam = find.byKey(const ValueKey('search-alias-add-steam'));
     final chip = tester.widget<InputChip>(steamChip);
@@ -65,14 +65,10 @@ void main() {
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
     );
     expect(chip.side, BorderSide.none);
-    expect(
-      tester.widget<IconButton>(addSteam).style!.shape!.resolve({}),
-      chip.shape,
-    );
-    expect(
-      tester.getTopLeft(addSteam).dx - tester.getTopRight(steamChip).dx,
-      4,
-    );
+    expect(tester.widget<IconButton>(addSteam).style,isNull);
+    expect(tester.widget<IconButton>(addSteam).tooltip,isNotEmpty);
+    expect(tester.getTopLeft(addSteam).dx - tester.getTopRight(steamChip).dx,
+      SettingsListRow.spacing);
     await tap(find.byKey(const ValueKey('search-alias-steam')));
     final input = find.byType(TextField);
     Future<void> submit() async {

@@ -68,7 +68,7 @@
   "calendarViewFeed": "Лента ближайших",
   "calendarViewMonth": "Сетка месяца",
   "clearHistory": "Очистить историю",
-  "confirmClearHistory": "Вы уверены, что хотите полностью очистить историю?",
+  "confirmClearHistory": "Удалить события и даты текущих прохождений? Даты прошлых прохождений сохранятся.",
   "confirmDeleteHistoryEntry": "Удалить эту запись из истории?",
   "emptyChronicleHint": "Отметьте тайтлы как завершённые — они появятся здесь по годам.",
   "emptyChronicleTitle": "Хроника пуста",

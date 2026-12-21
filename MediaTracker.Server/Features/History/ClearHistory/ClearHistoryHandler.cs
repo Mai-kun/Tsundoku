@@ -1,8 +1,8 @@
 using Dapper;
 using MediaTracker.Server.Domain.Common;
+using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Features.Media.GetMediaStats;
 using MediaTracker.Server.Infrastructure.Persistence;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace MediaTracker.Server.Features.History.ClearHistory;
@@ -13,18 +13,24 @@ public interface IClearHistoryHandler
 }
 
 /// <summary>
-/// Wipes the activity log and the start/finish stamps it is derived from, so the history screen and
-/// the "when did I start this" columns agree afterwards.
+/// Clears recorded events and current tracking dates. Archived attempts are explicitly
+/// managed from their work and cannot be overwritten by this legacy operation.
 /// </summary>
 public sealed class ClearHistoryHandler(AppDbContext db, IMemoryCache cache) : IClearHistoryHandler
 {
     public async Task<Result> HandleAsync(CancellationToken ct)
     {
-        var conn = await db.OpenConnectionAsync(ct);
+        await using var tx = await db.BeginWriteTransactionAsync(ct);
+        await db.Connection.ExecuteAsync(new CommandDefinition(
+            """
+            DELETE FROM Events;
+            UPDATE MediaItems SET StartedAt = NULL, FinishedAt = NULL
+            WHERE StartedAt IS NOT NULL OR FinishedAt IS NOT NULL;
+            """, transaction: tx, cancellationToken: ct));
+        ct.ThrowIfCancellationRequested();
+        await tx.CommitAsync(ct);
 
-        await conn.ExecuteAsync("DELETE FROM Events;");
-        await conn.ExecuteAsync("UPDATE MediaItems SET StartedAt = NULL, FinishedAt = NULL;");
-
+        MediaListCache.Invalidate();
         AdvancedStatsCalculator.InvalidateCache(cache);
         TasteProfileCalculator.InvalidateCache(cache);
 

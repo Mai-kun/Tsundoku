@@ -63,7 +63,7 @@
   "calendarViewFeed": "Upcoming Feed",
   "calendarViewMonth": "Month View",
   "clearHistory": "Clear history",
-  "confirmClearHistory": "Are you sure you want to clear all history?",
+  "confirmClearHistory": "Delete activity events and current tracking dates? Dates from previous attempts will be kept.",
   "confirmDeleteHistoryEntry": "Delete this history entry?",
   "emptyChronicleHint": "Mark titles as completed — they will appear here by year.",
   "emptyChronicleTitle": "Chronicle is empty",

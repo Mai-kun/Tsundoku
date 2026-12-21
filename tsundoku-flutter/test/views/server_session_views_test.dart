@@ -24,7 +24,7 @@ const _origin = 'https://session-fixture.invalid';
 const _date = '2026-03-16';
 const _statsPath = '/api/media/stats/advanced';
 const _tastePath = '/api/media/stats/taste-profile';
-const _mediaPath = '/api/media';
+const _mediaPath = '/api/media/cycle-chronicle';
 const _historyPath = '/api/history';
 const _calendarPath = '/api/media/calendar';
 const _deadlinesPath = '/api/media/calendar/backlog-deadlines';
@@ -121,9 +121,25 @@ class _FixtureApi extends TsundokuApi {
   );
 
   @override
-  Future<List<MediaItem>> getMedia([
-    MediaFilters filters = const MediaFilters(),
-  ]) => _read(_mediaPath, MediaItem.listFromJson);
+  Future<T> requestJson<T>(
+    String path, {
+    String method = 'GET',
+    Object? body,
+    Map<String, dynamic>? query,
+    T Function(Object? json)? parse,
+    CancelToken? cancelToken,
+    String? contentType,
+    Duration? sendTimeout,
+    Duration? receiveTimeout,
+    bool trackActivity = true,
+  }) => path != _mediaPath ? Future.error(ApiError(404)) : _read(path, (body) => <String, dynamic>{
+    'version': 1,
+    'hasMore': false,
+    'rows': [
+      for (final item in (body as List).cast<Map<String,dynamic>>())
+        {...item, 'cycleId': item['id'], 'isCurrent': true},
+    ],
+  } as T);
 
   @override
   Future<List<HistoryEvent>> getHistoryEvents({

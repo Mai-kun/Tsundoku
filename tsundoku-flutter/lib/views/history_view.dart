@@ -21,8 +21,44 @@ import '../shared/ui/tsundoku_image.dart';
 import '../shared/utils/history_formatters.dart';
 import '../shared/utils/swr_cache.dart';
 
-final _historyChronicleSwrProvider = serverSwrCacheProvider<List<MediaItem>>();
+final _historyChronicleSwrProvider = serverSwrCacheProvider<_ChroniclePage>();
 final _historyEventsSwrProvider = serverSwrCacheProvider<List<HistoryEvent>>();
+
+class _ChroniclePage {
+  final List<MediaItem> items;
+  final Set<(String, int)> archived;
+  final Set<String> cycleIds;
+  final bool hasMore;
+  final int? version;
+
+  const _ChroniclePage(this.items, {
+    this.archived = const {},
+    this.cycleIds = const {},
+    this.hasMore = false,
+    this.version,
+  });
+
+  factory _ChroniclePage.fromJson(Map<String, dynamic> body) {
+    final items = <MediaItem>[];
+    final archived = <(String, int)>{};
+    final ids = <String>{};
+    for (final row in (body['rows'] as List).cast<Map<String, dynamic>>()) {
+      final item = MediaItem.fromJson(row);
+      items.add(item);
+      ids.add(row['cycleId'] as String);
+      if (row['isCurrent'] == false) {
+        archived.add((item.id, item.cycleOrdinal));
+      }
+    }
+    return _ChroniclePage(
+      items,
+      archived: archived,
+      cycleIds: ids,
+      hasMore: body['hasMore'] as bool,
+      version: body['version'] as int,
+    );
+  }
+}
 
 class HistoryView extends ConsumerStatefulWidget {
   final int refreshKey;
@@ -54,7 +90,9 @@ class _HistoryViewState extends ConsumerState<HistoryView>
   TimelineCategoryFilter _categoryFilter = 'all';
   bool _includeInProgress = false;
 
-  List<MediaItem> _allItems = const [];
+  _ChroniclePage _page = const _ChroniclePage([]);
+  List<MediaItem> get _allItems => _page.items;
+  bool _fetching = false;
   bool _loadingItems = true;
   Object? _loadItemsError;
   int _itemsSequence = 0;
@@ -89,32 +127,63 @@ class _HistoryViewState extends ConsumerState<HistoryView>
   }
 
   // ── Network: Chronicle items ───────────────────────────────────────────
-  Future<void> _loadAllItems(int sequence) async {
+  Future<void> _loadAllItems(int sequence, {bool append = false}) async {
     final chronicleCache = ref.read(_historyChronicleSwrProvider);
     final cached = chronicleCache.peek('all');
     if (cached != null && _allItems.isEmpty) {
-      _allItems = cached;
+      _page = cached;
     }
     setState(() {
       _loadingItems = _allItems.isEmpty;
+      _fetching = true;
       _loadItemsError = null;
     });
 
     try {
-      final data = await ref.read(apiClientProvider).getMedia();
-      if (!isCurrentServerData) return;
-      if (sequence == _itemsSequence) {
-        chronicleCache.set('all', data);
-        setState(() {
-          _allItems = data;
-          _loadingItems = false;
-        });
+      final api = ref.read(apiClientProvider);
+      final start = _page;
+      _ChroniclePage page;
+      try {
+        final response = await api.requestJson<Map<String, dynamic>>(
+          '$mediaEndpoint/cycle-chronicle',
+          query: {'offset': append ? start.items.length : 0, 'limit': 200},
+        );
+        if (!isCurrentServerData || sequence != _itemsSequence) return;
+        page = _ChroniclePage.fromJson(response);
+      } on ApiError catch (e) {
+        if (!isCurrentServerData || sequence != _itemsSequence) return;
+        if (append || e.status != 404) rethrow;
+        // A pre-cycle server exposes only the original library projection.
+        page = _ChroniclePage(await api.getMedia());
       }
+      if (!isCurrentServerData || sequence != _itemsSequence) return;
+      if (append) {
+        if (page.version != start.version || page.cycleIds.any(start.cycleIds.contains)) {
+          // A correction or deletion can move every offset in a later page.
+          return _loadAllItems(++_itemsSequence);
+        }
+        page = _ChroniclePage(
+          [...start.items, ...page.items],
+          archived: {...start.archived, ...page.archived},
+          cycleIds: {...start.cycleIds, ...page.cycleIds},
+          hasMore: page.hasMore,
+          version: page.version,
+        );
+      } else {
+        // Keep only the first page in the profile-scoped cache.
+        chronicleCache.set('all', page);
+      }
+      setState(() {
+        _page = page;
+        _fetching = false;
+        _loadingItems = false;
+      });
     } catch (err) {
       if (!isCurrentServerData) return;
       if (sequence == _itemsSequence) {
         setState(() {
           _loadItemsError = err;
+          _fetching = false;
           _loadingItems = false;
         });
       }
@@ -148,15 +217,13 @@ class _HistoryViewState extends ConsumerState<HistoryView>
           .getHistoryEvents(
             date: _selectedDate.isNotEmpty ? _selectedDate : null,
           );
-      if (!isCurrentServerData) return;
+      if (!isCurrentServerData || sequence != _eventsSequence) return;
       eventsCache.set(cacheKey, nextEvents);
       _loadedEventsKeys.add(freshKey);
-      if (sequence == _eventsSequence) {
-        setState(() {
-          _events = nextEvents;
-          _loadingEvents = false;
-        });
-      }
+      setState(() {
+        _events = nextEvents;
+        _loadingEvents = false;
+      });
     } catch (error) {
       if (!isCurrentServerData) return;
       if (sequence == _eventsSequence) {
@@ -195,7 +262,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
         danger: true,
       ),
     );
-    if (!confirmed) return;
+    if (!confirmed || !isCurrentServerData) return;
 
     final prevEvents = List<HistoryEvent>.from(_events);
     setState(() {
@@ -206,6 +273,9 @@ class _HistoryViewState extends ConsumerState<HistoryView>
     final locale = ref.read(i18nProvider);
     try {
       await ref.read(apiClientProvider).deleteHistoryEvent(event.id);
+      if (!isCurrentServerData) return;
+      ref.read(_historyEventsSwrProvider).clear();
+      _loadedEventsKeys.clear();
       showToast(
         ref,
         ToastOptions(
@@ -241,7 +311,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
         danger: true,
       ),
     );
-    if (!confirmed) return;
+    if (!confirmed || !isCurrentServerData) return;
 
     setState(() => _clearing = true);
     final prevEvents = List<HistoryEvent>.from(_events);
@@ -250,6 +320,19 @@ class _HistoryViewState extends ConsumerState<HistoryView>
     final locale = ref.read(i18nProvider);
     try {
       await ref.read(apiClientProvider).clearAllHistory();
+      if (!isCurrentServerData) return;
+      // Only current dates were cleared. Re-read the surviving archives and
+      // reject any in-flight event page from before the clear operation.
+      _eventsSequence++;
+      _loadedEventsKeys.clear();
+      ref.read(_historyEventsSwrProvider).clear();
+      ref.read(_historyChronicleSwrProvider).clear();
+      setState(() {
+        _events = const [];
+        _loadingEvents = false;
+        _page = const _ChroniclePage([]);
+      });
+      _loadAllItems(++_itemsSequence);
       showToast(
         ref,
         ToastOptions(
@@ -346,6 +429,14 @@ class _HistoryViewState extends ConsumerState<HistoryView>
     return t['types.${item.type.wire}'] as String;
   }
 
+  String? _cycleLabel(MediaItem item, Translations t) {
+    if (_page.archived.contains((item.id, item.cycleOrdinal))) {
+      return t.cycles.past(number: item.cycleOrdinal);
+    }
+    if (item.cycleOrdinal > 1) return t.cycles.current(number: item.cycleOrdinal);
+    return null;
+  }
+
   ChronicleResult _chronicleForBuild() {
     if (_memoChronicle == null ||
         !identical(_memoChronicleItems, _allItems) ||
@@ -356,6 +447,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
       _memoChronicleInProgress = _includeInProgress;
       _memoChronicle = buildChronicle(
         _allItems,
+        legacy: _page.version == null,
         category: _categoryFilter,
         includeInProgress: _includeInProgress,
       );
@@ -584,7 +676,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
       ];
     }
 
-    if (_loadItemsError != null) {
+    if (_loadItemsError != null && _allItems.isEmpty) {
       return [
         SliverToBoxAdapter(
           child: Container(
@@ -750,6 +842,23 @@ class _HistoryViewState extends ConsumerState<HistoryView>
             ),
             const SizedBox(height: 16),
 
+            if (_page.archived.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(t.chronicleCycles.editHint, style: TextStyle(color: tokens.textMuted)),
+              ),
+            if (_loadItemsError != null)
+              TextButton.icon(
+                onPressed: _retryItems,
+                icon: const Icon(LucideIcons.refreshCw),
+                label: Text('${t.cycles.loadFailed} ${t.common.retry}'),
+              )
+            else if (_page.hasMore)
+              TextButton(
+                onPressed: _fetching ? null : () => _loadAllItems(++_itemsSequence, append: true),
+                child: Text(_fetching ? t.common.loading : t.chronicleCycles.more),
+              ),
+
             // Year anchors
             if (chronicle.years.length > 1) ...[
               Wrap(
@@ -786,7 +895,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
             ],
 
             // Empty state
-            if (chronicle.years.isEmpty && chronicle.undatedCompleted.isEmpty)
+            if (!_page.hasMore && chronicle.years.isEmpty && chronicle.undatedCompleted.isEmpty)
               Container(
                 constraints: const BoxConstraints(minHeight: 288),
                 padding: const EdgeInsets.all(24),
@@ -1121,6 +1230,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                             final entry = mg.entries[index];
                             return _ChronicleCard(
                               entry: entry,
+                              cycleLabel: _cycleLabel(entry.item, t),
                               typeLabel: _typeLabel(entry.item, t),
                               shortDate: _shortDate(entry.date, locale),
                               inProgressText: t.status.inProgress,
@@ -1173,6 +1283,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                   final entry = yg.entries[index];
                   return _MiniCard(
                     item: entry.item,
+                    cycleLabel: _cycleLabel(entry.item, t),
                     onTap: () => widget.onOpenMedia?.call(entry.item.id),
                     tokens: tokens,
                   );
@@ -1243,6 +1354,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                   final item = undated[index];
                   return _MiniCard(
                     item: item,
+                    cycleLabel: _cycleLabel(item, t),
                     onTap: () => widget.onOpenMedia?.call(item.id),
                     tokens: tokens,
                   );
@@ -1562,6 +1674,7 @@ class _ActivityLogRowState extends State<_ActivityLogRow> {
 // ── Chronicle Card (Months scale) ───────────────────────────────────────────
 class _ChronicleCard extends StatelessWidget {
   final ChronicleEntry entry;
+  final String? cycleLabel;
   final String typeLabel;
   final String shortDate;
   final String inProgressText;
@@ -1570,6 +1683,7 @@ class _ChronicleCard extends StatelessWidget {
 
   const _ChronicleCard({
     required this.entry,
+    required this.cycleLabel,
     required this.typeLabel,
     required this.shortDate,
     required this.inProgressText,
@@ -1604,6 +1718,7 @@ class _ChronicleCard extends StatelessWidget {
                   else
                     _fallbackCover(),
 
+                  if (cycleLabel != null) _CycleLabel(cycleLabel!, tokens),
                   // Badge: score or in-progress
                   Positioned(
                     top: 6,
@@ -1704,11 +1819,13 @@ class _ChronicleCard extends StatelessWidget {
 // ── Mini Card (Years scale & Undated mosaic) ─────────────────────────────────
 class _MiniCard extends StatelessWidget {
   final MediaItem item;
+  final String? cycleLabel;
   final VoidCallback onTap;
   final TsundokuTheme tokens;
 
   const _MiniCard({
     required this.item,
+    required this.cycleLabel,
     required this.onTap,
     required this.tokens,
   });
@@ -1733,6 +1850,7 @@ class _MiniCard extends StatelessWidget {
             else
               _fallbackCover(),
 
+            if (cycleLabel != null) _CycleLabel(cycleLabel!, tokens),
             if (item.score != null && item.score! > 0)
               Positioned(
                 right: 2,
@@ -1776,6 +1894,26 @@ class _MiniCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _CycleLabel extends StatelessWidget {
+  final String label;
+  final TsundokuTheme tokens;
+  const _CycleLabel(this.label, this.tokens);
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    bottom: 0,
+    left: 0,
+    right: 0,
+    child: ColoredBox(
+      color: tokens.bgCard.withAlpha(235),
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Text(label, textAlign: TextAlign.center, style: TextStyle(color: tokens.textPrimary, fontSize: 11)),
+      ),
+    ),
+  );
 }
 
 class _HistoryExpandChip extends StatefulWidget {

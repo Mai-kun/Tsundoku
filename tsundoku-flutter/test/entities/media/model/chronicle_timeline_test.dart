@@ -73,6 +73,39 @@ MediaItem tvshow(String id, {bool? isAnime, String? finishedAt}) {
 
 /// Прямой перенос vitest-кейсов `chronicleTimeline.test.ts`.
 void main() {
+  test('cycle dates use civil days and missing finishes stay undated', () {
+    final result = buildChronicle(
+      [
+        game('current', finishedAt: '2026-01-01T00:01:00+09:00'),
+        game('past', finishedAt: '2025-12-31T23:59:00-09:00'),
+        game('undated', startedAt: '2025-01-01'),
+      ],
+      category: 'all',
+      includeInProgress: true,
+      legacy: false,
+    );
+    expect(result.years.map((year) => year.year), [2026, 2025]);
+    expect(result.undatedCompleted.single.id, 'undated');
+  });
+
+  test('same day cycles sort by attempt but share one rating', () {
+    final first = game('same', score: 9, finishedAt: '2025-01-03');
+    final result = buildChronicle(
+      [
+        first,
+        MediaItem.fromJson({...first.toJson(), 'cycleOrdinal': 2}),
+        game('other', score: 3, finishedAt: '2025-01-02'),
+      ],
+      category: 'all',
+      includeInProgress: false,
+      legacy: false,
+    );
+    final year = result.years.single;
+    expect(year.entries.map((entry) => entry.item.cycleOrdinal), [2, 1, 1]);
+    expect(year.averageScore, 6);
+    expect(year.months.single.averageScore, 6);
+  });
+
   test('groups items by year and month in descending order', () {
     final items = [
       game('g1', finishedAt: '2024-03-10T00:00:00Z', score: 8),

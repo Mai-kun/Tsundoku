@@ -1,4 +1,4 @@
-/// 1:1 port of `mediatracker-ui/src/entities/media/model/chronicleTimeline.ts`.
+/// Date-only Chronicle entries. The raw activity feed remains timestamp-based.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -97,7 +97,11 @@ bool _matchesCategory(MediaItem item, String category) {
 }
 
 double? _avgScore(List<ChronicleEntry> entries) {
-  final scored = entries.where((e) => (e.item.score ?? 0) > 0).toList();
+  // Ratings belong to works, so a second viewing should not weight the average.
+  final works = <String>{};
+  final scored = entries
+      .where((e) => (e.item.score ?? 0) > 0 && works.add(e.item.id))
+      .toList();
   if (scored.isEmpty) return null;
   final sum = scored.fold<int>(0, (acc, e) => acc + e.item.score!);
   return ((sum / scored.length) * 10).roundToDouble() / 10;
@@ -115,6 +119,7 @@ ChronicleResult buildChronicle(
   List<MediaItem> items, {
   required String category,
   required bool includeInProgress,
+  bool legacy = true,
 }) {
   final undatedCompleted = <MediaItem>[];
   final dated = <ChronicleEntry>[];
@@ -126,12 +131,12 @@ ChronicleResult buildChronicle(
     final isInProgress = item.status.value == _statusInProgress;
 
     if (isCompleted) {
-      final rawDate = item.finishedAt ?? item.startedAt;
-      if (rawDate == null) {
+      final rawDate = item.finishedAt ?? (legacy ? item.startedAt : null);
+      final date = _date(rawDate, legacy);
+      if (rawDate == null || date == null) {
         undatedCompleted.add(item);
         continue;
       }
-      final date = DateTime.parse(rawDate).toLocal();
       dated.add(
         ChronicleEntry(
           item: item,
@@ -143,7 +148,8 @@ ChronicleResult buildChronicle(
         ),
       );
     } else if (includeInProgress && isInProgress && item.startedAt != null) {
-      final date = DateTime.parse(item.startedAt!).toLocal();
+      final date = _date(item.startedAt, legacy);
+      if (date == null) continue;
       dated.add(
         ChronicleEntry(
           item: item,
@@ -170,7 +176,13 @@ ChronicleResult buildChronicle(
   // Sort entries within each month newest → oldest.
   List<ChronicleEntry> sortEntries(List<ChronicleEntry> arr) {
     final copy = [...arr];
-    copy.sort((a, b) => b.date.compareTo(a.date));
+    copy.sort((a, b) {
+      final byDate = b.date.compareTo(a.date);
+      if (byDate != 0) return byDate;
+      final byWork = a.item.id.compareTo(b.item.id);
+      if (byWork != 0) return byWork;
+      return b.item.cycleOrdinal.compareTo(a.item.cycleOrdinal);
+    });
     return copy;
   }
 
@@ -211,4 +223,12 @@ ChronicleResult buildChronicle(
     undatedCompleted: undatedCompleted,
     totalDatedCount: dated.length,
   );
+}
+
+DateTime? _date(String? value, bool legacy) {
+  if (value == null) return null;
+  if (legacy) return DateTime.tryParse(value)?.toLocal();
+  // A civil completion date must not drift into a different month abroad.
+  if (value.length < 10) return null;
+  return DateTime.tryParse(value.substring(0, 10));
 }

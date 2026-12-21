@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsundoku_flutter/features/goals/goal_conditions.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/dtos.dart';
@@ -46,6 +47,7 @@ class _GoalCardState extends ConsumerState<GoalCard> {
         : 0;
 
     final compact = MediaQuery.sizeOf(context).width < 768;
+    final mode = GoalConditions(widget.goal.smartQueryJson).mode;
     final showActions = compact || _hovered || _actionsFocused;
 
     return MouseRegion(
@@ -130,6 +132,13 @@ class _GoalCardState extends ConsumerState<GoalCard> {
                       ),
                     ],
                   ),
+                  if (mode != GoalCountMode.current) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      mode.label(t),
+                      style: TextStyle(fontSize: 12, color: theme.textSecondary),
+                    ),
+                  ],
                   const SizedBox(height: 12), // gap-3
 
                   Column(

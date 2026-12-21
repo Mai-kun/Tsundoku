@@ -1,0 +1,13 @@
+{
+  "metric": "What counts toward this goal",
+  "current": "Currently completed titles",
+  "unique": "Distinct titles finished in the goal year",
+  "all": "All completions, including repeats",
+  "dated": "Only recorded completion dates in the goal year count. Release years are optional.",
+  "unsupported": "Update the server to use repeat-aware goals.",
+  "previewFailed": "Could not preview this goal. No changes were saved.",
+  "@credit": "Preview for a new goal in {year} with {count} qualifying completions",
+  "credit": "Progress for {year: num} would start at {count: num}. Create this goal?",
+  "@compare": "Compare {previous} and {count} toward the revised goal for {year}",
+  "compare": "Current progress is {previous: num}. With these rules, progress for {year: num} would be {count: num}. Save the changes?"
+}

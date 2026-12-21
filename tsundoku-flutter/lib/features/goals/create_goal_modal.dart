@@ -10,6 +10,7 @@ import '../../shared/api/server_session.dart';
 import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/dtos.dart';
+import '../../shared/ui/confirm_dialog.dart';
 import '../../shared/ui/modal.dart';
 import '../../shared/ui/popover_menu.dart';
 import '../../shared/ui/text_field.dart';
@@ -51,6 +52,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
   final _fromController = TextEditingController();
   final _toController = TextEditingController();
   late GoalConditions _conditions;
+  late GoalCountMode _mode;
   late String _category;
 
   @override
@@ -81,6 +83,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
     _targetController.text = (goal?.targetCount ?? 10).toString();
     _category = goal?.category ?? 'all';
     _conditions = GoalConditions(goal?.smartQueryJson);
+    _mode = _conditions.mode;
     _fromController.text = _conditions.from;
     _toController.text = _conditions.to;
   }
@@ -99,7 +102,12 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
 
   Future<void> _submit(CreateGoalPayload payload) async {
     if (_busy || !isCurrentServerData) return;
-    final id = widget.initialGoal?.id;
+    final existing = widget.initialGoal;
+    final id = existing?.id;
+    final conditions = _conditions;
+    final mode = GoalConditions(payload.smartQueryJson).mode;
+    var previewing = mode != GoalCountMode.current || mode != conditions.mode;
+    bool current() => isCurrentServerData && widget.isOpen && identical(conditions, _conditions);
     setState(() {
       _busy = true;
       _error = '';
@@ -107,17 +115,62 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
 
     try {
       final api = ref.read(apiClientProvider);
+      if (previewing) {
+        // A previous server would silently ignore the new condition. Check support
+        // before any write and compare the old and proposed credit on conversion.
+        final preview = await api.previewGoal(payload);
+        if (!current()) return;
+        if (GoalConditions(preview.smartQueryJson).mode != mode) {
+          setState(() {
+            _busy = false;
+            _error = ref.read(tProvider).goalCycles.unsupported;
+          });
+          return;
+        }
+        if (mode != conditions.mode) {
+          final t = ref.read(tProvider);
+          if (ref.read(confirmDialogProvider).current != null) {
+            setState(() {
+              _busy = false;
+              _error = t.goalCycles.previewFailed;
+            });
+            return;
+          }
+          final confirmed = await confirmAction(
+            ref,
+            ConfirmRequest(
+              key: 'preview-annual-goal',
+              title: mode.label(t),
+              description: existing == null
+                  ? t.goalCycles.credit(year: payload.year, count: preview.currentCount)
+                  : t.goalCycles.compare(previous: existing.currentCount, count: preview.currentCount, year: payload.year),
+              confirmLabel: existing == null ? t.goals.modal.create : t.common.save,
+              allowRemember: false,
+            ),
+          );
+          if (!current()) return;
+          if (!confirmed) {
+            setState(() => _busy = false);
+            return;
+          }
+        }
+        previewing = false;
+      }
       final goal = id == null
           ? await api.createGoal(payload)
           : await api.updateGoal(id, payload);
-      if (!isCurrentServerData) return;
+      if (!current()) return;
       widget.onCreated(goal);
       widget.onClose();
     } catch (error) {
-      if (!isCurrentServerData) return;
+      if (!current()) return;
       final t = ref.read(tProvider);
       setState(() {
-        _error = id == null
+        _error = previewing
+            ? error is ApiError && const {404, 405, 501}.contains(error.status)
+                ? t.goalCycles.unsupported
+                : t.goalCycles.previewFailed
+            : id == null
             ? t.goals.modal.createFailed
             : switch (error) {
                 ApiError(status: 405 || 501) => t.goalsFlow.unsupported,
@@ -152,6 +205,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
       query = _conditions.encode(
         _fromController.text.trim(),
         _toController.text.trim(),
+        countMode: _mode,
       );
     } on FormatException {
       setState(() => _error = messages.range);
@@ -485,7 +539,27 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
                             number(t.goalsFlow.to, _toController),
                           ),
                           const SizedBox(height: 6),
-                          Text(t.goalsFlow.conditions, style: labelStyle),
+                          Text(
+                            _mode == GoalCountMode.current
+                                ? t.goalsFlow.conditions
+                                : t.goalCycles.dated,
+                            style: labelStyle,
+                          ),
+                          const SizedBox(height: 12),
+                          field(
+                            t.goalCycles.metric,
+                            TsundokuSelect<GoalCountMode>(
+                              id: 'goal-count-mode',
+                              height: 36,
+                              options: [
+                                for (final option in GoalCountMode.values)
+                                  PopoverOption(value: option, label: option.label(t)),
+                              ],
+                              value: _mode,
+                              disabled: _busy,
+                              onChange: (value) => setState(() => _mode = value),
+                            ),
+                          ),
                         ],
                         if (_conditions.hasOtherConditions ||
                             !_conditions.editable) ...[

@@ -4,6 +4,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tsundoku_flutter/features/goals/goal_conditions.dart';
 
 void main() {
+  test('counting is opt-in and does not overwrite unrelated filters', () {
+    const original = '{"ReleaseYearTo":1999,"genres":["comedy"]}';
+    final legacy = GoalConditions(original);
+    expect(legacy.mode, GoalCountMode.current);
+    expect(legacy.encode('', '1999', countMode: GoalCountMode.current), original);
+    final dated = GoalConditions(
+      legacy.encode('', '1999', countMode: GoalCountMode.uniqueWorks),
+    );
+    expect(dated.mode, GoalCountMode.uniqueWorks);
+    expect(dated.hasOtherConditions, isTrue);
+    expect(dated.encode('', '1999', countMode: GoalCountMode.current), original);
+    expect(jsonDecode(dated.encode('', '2000', countMode: GoalCountMode.allCompletions)!), {
+      'ReleaseYearTo': 2000,
+      'genres': ['comedy'],
+      'goalCountMode': 'allCompletions',
+    });
+    expect(GoalConditions('{"goalCountMode":"future"}').editable, isFalse);
+  });
+
   test('release edits retain case, sort order and unknown conditions', () {
     const original =
         '{"ReleaseYearTo":1999,"sortOrder":"desc","future":{"id":1}}';

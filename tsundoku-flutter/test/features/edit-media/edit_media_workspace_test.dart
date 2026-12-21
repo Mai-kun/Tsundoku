@@ -333,13 +333,13 @@ void main() {
       onClose: () => closed = true,
     );
     expect(find.byType(WorkspaceWindow), findsNWidgets(5));
-    expect(find.text('ОСНОВНЫЕ ДАННЫЕ И КАТЕГОРИЯ'), findsOneWidget);
-    expect(find.text('АЛЬТЕРНАТИВНЫЕ НАЗВАНИЯ'), findsOneWidget);
-    expect(find.text('ЗАМЕТКИ'), findsOneWidget);
-    expect(find.text('ЦИТАТЫ И ВЫПИСКИ'), findsOneWidget);
-    expect(find.text('ОБЛОЖКИ И ИЗОБРАЖЕНИЯ'), findsOneWidget);
+    expect(find.text('Основные данные и категория'), findsOneWidget);
+    expect(find.text('Альтернативные названия'), findsOneWidget);
+    expect(find.text('Заметки'), findsOneWidget);
+    expect(find.text('Цитаты и выписки'), findsOneWidget);
+    expect(find.text('Обложки и изображения'), findsOneWidget);
     // Control bar.
-    expect(find.text('ДОБАВИТЬ МЕДИА'), findsOneWidget);
+    expect(find.text('Добавить медиа'), findsOneWidget);
     expect(find.text('Сбросить раскладку'), findsOneWidget);
     expect(find.text('Отмена'), findsOneWidget);
     expect(find.text('Добавить'), findsOneWidget);
@@ -409,8 +409,7 @@ void main() {
       find.text('СОХРАНИТЬ'),
       findsNothing,
     ); // uppercase не применяется к кнопке
-    // Тайтл control bar — editTitle в uppercase.
-    expect(find.textContaining('РЕДАКТИРОВАТЬ МЕДИА'), findsOneWidget);
+    expect(find.textContaining('Редактировать медиа'), findsOneWidget);
   });
 
   testWidgets('mobile: скролл-стек секций вместо окон', (tester) async {
@@ -455,6 +454,8 @@ void main() {
         onClose: () {},
       );
 
+      await tester.pumpAndSettle();
+      expect(tester.binding.transientCallbackCount,0,reason:'idle workspace connections must not animate');
       final threadsPaintFinder = find.byKey(
         const ValueKey('workspace-threads-paint'),
       );

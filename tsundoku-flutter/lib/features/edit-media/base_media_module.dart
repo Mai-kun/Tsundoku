@@ -16,90 +16,7 @@ import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
-import 'package:tsundoku_flutter/shared/ui/text_field.dart';
-
-/// Each text binding keeps the controller synchronized with the caller's value.
-class _TextBinding extends StatefulWidget {
-  final String value;
-  final ValueChanged<String> onChange;
-  final String? placeholder;
-  final FocusNode? focusNode;
-  final TextInputType? keyboardType;
-  final List<TextInputFormatter>? inputFormatters;
-
-  const _TextBinding({
-    required this.value,
-    required this.onChange,
-    this.placeholder,
-    this.focusNode,
-    this.keyboardType,
-    this.inputFormatters,
-  });
-
-  @override
-  State<_TextBinding> createState() => _TextBindingState();
-}
-
-class _TextBindingState extends State<_TextBinding> {
-  late final TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.value);
-  }
-
-  @override
-  void didUpdateWidget(covariant _TextBinding oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.value != oldWidget.value && widget.value != _controller.text) {
-      _controller.value = TextEditingValue(
-        text: widget.value,
-        selection: TextSelection.collapsed(offset: widget.value.length),
-      );
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return TsundokuTextField(
-      controller: _controller,
-      focusNode: widget.focusNode,
-      onChanged: widget.onChange,
-      keyboardType: widget.keyboardType,
-      inputFormatters: widget.inputFormatters,
-      placeholder: widget.placeholder,
-    );
-  }
-}
-
-class _FieldLabel extends StatelessWidget {
-  final String label;
-
-  const _FieldLabel(this.label);
-
-  @override
-  Widget build(BuildContext context) {
-    final th = TsundokuTheme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6), // space-y-1.5
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 14, // text-sm
-          fontWeight: FontWeight.w500,
-          color: th.textPrimary, // text-ink
-        ),
-      ),
-    );
-  }
-}
+import 'package:tsundoku_flutter/features/create-media/form_field.dart';
 
 class BaseMediaModule extends ConsumerStatefulWidget {
   final bool flat;
@@ -155,26 +72,6 @@ class _BaseMediaModuleState extends ConsumerState<BaseMediaModule> {
         )
         .toList();
 
-    Widget pair(Widget first, Widget second) => LayoutBuilder(
-      builder: (context, bounds) {
-        final scaled = MediaQuery.textScalerOf(context).scale(14);
-        if (!widget.flat && bounds.maxWidth < 24 * scaled) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [first, const SizedBox(height: 12), second],
-          );
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: first),
-            const SizedBox(width: 12),
-            Expanded(child: second),
-          ],
-        );
-      },
-    );
-
     return ModuleCard(
       flat: widget.flat,
       title: t.createModal.modules.base,
@@ -184,12 +81,8 @@ class _BaseMediaModuleState extends ConsumerState<BaseMediaModule> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Row 1: type + title (sm:grid-cols-2).
-          pair(
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _FieldLabel(t.createModal.fields.type),
-                TsundokuSelect<String>(
+          MediaFieldPair(
+            TsundokuFormField(label:t.createModal.fields.type,child:TsundokuSelect<String>(
                   id: '${widget.idPrefix}-type',
                   options: kEditMediaTypes
                       .map(
@@ -204,29 +97,19 @@ class _BaseMediaModuleState extends ConsumerState<BaseMediaModule> {
                   onChange: (next) =>
                       widget.onTypeChange?.call(MediaType.fromWire(next)),
                 ),
-              ],
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _FieldLabel(t.createModal.fields.title),
-                _TextBinding(
+            TsundokuFormField(label:t.createModal.fields.title,child:CreateTextField(
                   value: widget.title,
                   focusNode: widget.titleFocusNode,
-                  placeholder: t.createModal.placeholders.title,
+                  hint: t.createModal.placeholders.title,
                   onChange: (v) => widget.onTitleChange?.call(v),
                 ),
-              ],
             ),
           ),
           const SizedBox(height: 12), // space-y-3
           // Row 2: score + status.
-          pair(
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _FieldLabel(t.createModal.fields.score),
-                _TextBinding(
+          MediaFieldPair(
+            TsundokuFormField(label:t.createModal.fields.score,child:CreateTextField(
                   value: widget.score,
                   keyboardType: TextInputType.number,
                   inputFormatters: [
@@ -234,45 +117,29 @@ class _BaseMediaModuleState extends ConsumerState<BaseMediaModule> {
                   ],
                   onChange: (v) => widget.onScoreChange?.call(v),
                 ),
-              ],
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _FieldLabel(t.status.label),
-                TsundokuSelect<MediaStatus>(
+            TsundokuFormField(label:t.status.label,child:TsundokuSelect<MediaStatus>(
                   id: '${widget.idPrefix}-status',
                   options: statusOptions,
                   value: widget.status,
                   onChange: (next) => widget.onStatusChange?.call(next),
                 ),
-              ],
             ),
           ),
           const SizedBox(height: 12),
           // Use a native date picker and preserve the API's ISO date format.
-          pair(
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _FieldLabel(t.createModal.fields.startedAt),
-                _DatePickerField(
+          MediaFieldPair(
+            TsundokuFormField(label:t.createModal.fields.startedAt,child:_DatePickerField(
                   label: t.createModal.fields.startedAt,
                   value: widget.startedAt,
                   onChange: (v) => widget.onStartedAtChange?.call(v),
                 ),
-              ],
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _FieldLabel(t.createModal.fields.finishedAt),
-                _DatePickerField(
+            TsundokuFormField(label:t.createModal.fields.finishedAt,child:_DatePickerField(
                   label: t.createModal.fields.finishedAt,
                   value: widget.finishedAt,
                   onChange: (v) => widget.onFinishedAtChange?.call(v),
                 ),
-              ],
             ),
           ),
         ],
@@ -311,17 +178,6 @@ class _DatePickerField extends ConsumerWidget {
       initialDate: initial,
       firstDate: DateTime(1900),
       lastDate: DateTime(2100),
-      builder: (context, child) {
-        return Theme(
-          data: ThemeData.dark().copyWith(
-            colorScheme: const ColorScheme.dark(
-              primary: Color(0xFF6366F1), // accent indigo
-              surface: Color(0xFF1E232E),
-            ),
-          ),
-          child: child!,
-        );
-      },
     );
     if (picked != null) {
       final iso =
@@ -333,52 +189,19 @@ class _DatePickerField extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final date = _parsedDate;
-    final th = TsundokuTheme.of(context);
     final locale = ref.watch(i18nProvider);
     final displayText = date != null ? _formatDisplay(date, locale) : '—';
 
-    return InkWell(
-      onTap: () => _pickDate(context),
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        height: 40,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: th.bgSurface,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.white.withAlpha(26)),
-        ),
-        child: Row(
-          children: [
-            const Icon(
-              LucideIcons.calendar,
-              size: 14,
-              color: Color(0xFF94A3B8),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                displayText,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: date != null ? th.textPrimary : th.textMuted,
-                ),
-              ),
-            ),
-            if (value.isNotEmpty)
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
-                icon: const Icon(
-                  LucideIcons.x,
-                  size: 13,
-                  color: Color(0xFF94A3B8),
-                ),
-                onPressed: () => onChange(''),
-              ),
-          ],
-        ),
-      ),
+    return Row(
+      spacing:Workspace.tight,
+      children:[
+        Expanded(child:Semantics(label:label,child:OutlinedButton.icon(
+          onPressed:()=>_pickDate(context),
+          icon:const Icon(LucideIcons.calendar),label:Text(displayText)))),
+        if(value.isNotEmpty)
+          IconButton(tooltip:ref.watch(tProvider).views.resetDate,
+            icon:const Icon(LucideIcons.x),onPressed:()=>onChange('')),
+      ],
     );
   }
 }

@@ -101,7 +101,7 @@ void main() {
       onCategoryChange: (_) {},
     );
     expect(find.byType(ModuleCard), findsOneWidget);
-    expect(find.text('КАТЕГОРИЯ'), findsOneWidget);
+    expect(find.text('Категория'), findsOneWidget);
     expect(find.text('Платформа'), findsWidgets);
     expect(find.text('Часы'), findsOneWidget);
     expect(find.text('Длительность (мин.)'), findsNothing);

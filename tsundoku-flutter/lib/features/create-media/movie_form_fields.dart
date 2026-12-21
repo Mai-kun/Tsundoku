@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:tsundoku_flutter/features/create-media/form_field.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
-import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 
 class MovieFormFields extends ConsumerWidget {
   final String durationMinutes;
@@ -29,63 +28,28 @@ class MovieFormFields extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
-    final th = TsundokuTheme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: TsundokuFormField(
+        MediaFieldPair(TsundokuFormField(
                 label: t.createModal.fields.durationMinutes,
                 child: CreateTextField(
                   value: durationMinutes,
                   number: true,
                   onChange: (v) => onDurationMinutesChange?.call(v),
                 ),
-              ),
-            ),
-            const SizedBox(width: 16), // gap-4
-            Expanded(
-              child: TsundokuFormField(
+              ),TsundokuFormField(
                 label: t.createModal.fields.studio,
                 child: CreateTextField(
                   value: studio,
                   hint: t.createModal.placeholders.studio,
                   onChange: (v) => onStudioChange?.call(v),
                 ),
-              ),
-            ),
-          ],
-        ),
+              ),),
         const SizedBox(height: 12),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => onIsAnimeChange?.call(!isAnime),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 16, // h-4 w-4
-                height: 16,
-                child: Checkbox(
-                  value: isAnime,
-                  onChanged: (v) => onIsAnimeChange?.call(v ?? false),
-                  activeColor: th.accent, // accent-accent
-                ),
-              ),
-              const SizedBox(width: 8), // gap-2
-              Text(
-                t.createModal.fields.isAnime,
-                style: TextStyle(
-                  fontSize: 14, // text-sm
-                  color: th.textMuted, // text-muted
-                ),
-              ),
-            ],
-          ),
-        ),
+        CheckboxListTile(title:Text(t.createModal.fields.isAnime),
+          contentPadding:EdgeInsets.zero,controlAffinity:ListTileControlAffinity.leading,
+          value:isAnime,onChanged:(value)=>onIsAnimeChange?.call(value??false)),
       ],
     );
   }

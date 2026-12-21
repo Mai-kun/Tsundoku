@@ -7,7 +7,6 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show listEquals, mapEquals;
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -15,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:tsundoku_flutter/entities/media/model/cover_url.dart';
 import 'package:tsundoku_flutter/features/change-status/status_controller.dart';
+import 'package:tsundoku_flutter/features/create-media/form_field.dart';
 import 'package:tsundoku_flutter/features/edit-media/alt_titles_module.dart';
 import 'package:tsundoku_flutter/features/edit-media/base_media_module.dart';
 import 'package:tsundoku_flutter/features/edit-media/category_fields_module.dart';
@@ -57,7 +57,7 @@ class EditMediaWorkspace extends ConsumerStatefulWidget {
 }
 
 class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
-    with TickerProviderStateMixin, ServerDataState<EditMediaWorkspace> {
+    with ServerDataState<EditMediaWorkspace> {
   // -------------------------------------------------------------------------
   // The workspace owns field state and passes it into reusable modules.
   // -------------------------------------------------------------------------
@@ -88,7 +88,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   // -------------------------------------------------------------------------
   // -------------------------------------------------------------------------
   bool get _isDesktop =>
-      MediaQuery.sizeOf(context).width >= 1024; // (min-width: 1024px)
+      MediaQuery.sizeOf(context).width >= Workspace.desktop; // (min-width: 1024px)
 
   late WorkspaceLayout _layout;
   Size? _layoutViewport;
@@ -159,13 +159,11 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     }
   }
 
-  Ticker? _threadTicker;
   final Map<String, ThreadSpring> _springs = <String, ThreadSpring>{};
   final ThreadsNotifier _threadsNotifier = ThreadsNotifier();
 
   @override
   void dispose() {
-    _threadTicker?.dispose();
     _threadsNotifier.dispose();
     _titleFocus.dispose();
     _tags.dispose();
@@ -176,7 +174,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _syncWorkspaceLayout();
-    _syncThreadLoop();
+    _syncThreads();
   }
 
   @override
@@ -191,7 +189,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       _loadEditableItem();
     }
     _syncWorkspaceLayout();
-    _syncThreadLoop();
+    _syncThreads();
   }
 
   void _syncWorkspaceLayout() {
@@ -201,7 +199,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       return;
     }
     final size = MediaQuery.sizeOf(context);
-    if (size.width < 1024) return;
+    if (size.width < Workspace.desktop) return;
     final previous = _layoutViewport;
     if (previous == size) return;
     _layoutViewport = size;
@@ -225,7 +223,6 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       _layout = _usesDefaultLayout(_layout, previous)
           ? defaultLayout(size.width, size.height)
           : _clampLayout(_layout, size);
-      _recomputeThreadPaths();
     }
   }
 
@@ -249,55 +246,22 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
         },
       );
 
-  void _syncThreadLoop() {
-    // Animate the threads only while the desktop editor is open.
-    final desktop = MediaQuery.sizeOf(context).width >= 1024;
-    if (widget.isOpen && desktop) {
-      _startThreadLoop();
+  void _syncThreads() {
+    if(widget.isOpen && _isDesktop) {
+      _recomputeThreadPaths();
     } else {
-      _threadTicker?.dispose();
-      _threadTicker = null;
-      if (!widget.isOpen && (_draggingId != null || _hoveredId != null)) {
-        setState(() {
-          _draggingId = null;
-          _hoveredId = null;
-        });
-      }
+      _draggingId=null;
+      _hoveredId=null;
     }
   }
 
+  // Repaint connections only on geometry changes. No idle animation or ticker.
   void _recomputeThreadPaths() {
-    if (_springs.isEmpty) return;
-    final now = DateTime.now().millisecondsSinceEpoch.toDouble();
-    for (final thread in _kThreads) {
-      final spring = _springs[thread.key];
-      if (spring == null) continue;
-      final target = nearestFaceAnchors(
-        _nodeRect(thread.from),
-        _nodeRect(thread.to),
-      );
-      _threadsNotifier.setPath(thread.key, spring.step(target, now, 1.0));
+    for(final thread in _kThreads) {
+      final anchor=nearestFaceAnchors(_nodeRect(thread.from),_nodeRect(thread.to));
+      final spring=_springs.putIfAbsent(thread.key,()=>ThreadSpring(anchor,0));
+      _threadsNotifier.setPath(thread.key,spring.step(anchor,0,1));
     }
-  }
-
-  void _startThreadLoop() {
-    if (_threadTicker != null) return;
-    final ticker = createTicker(_onTick);
-    _threadTicker = ticker;
-    // Give each spring a distinct phase and step it immediately for the first frame.
-    _springs.clear();
-    final now = DateTime.now().millisecondsSinceEpoch.toDouble();
-    for (var index = 0; index < _kThreads.length; index++) {
-      final thread = _kThreads[index];
-      final target = nearestFaceAnchors(
-        _nodeRect(thread.from),
-        _nodeRect(thread.to),
-      );
-      final spring = ThreadSpring(target, (index * 1.3 * 100).round());
-      _springs[thread.key] = spring;
-      _threadsNotifier.setPath(thread.key, spring.step(target, now, 1.0));
-    }
-    ticker.start();
   }
 
   static const List<({String key, String from, String to})> _kThreads =
@@ -320,25 +284,8 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     }
     final rect = _layout.windows[id]!;
     return _collapsedMap[id] == true
-        ? ThreadRect(x: rect.x, y: rect.y, w: rect.w, h: 40)
+        ? ThreadRect(x: rect.x, y: rect.y, w: rect.w, h: workspaceHeaderHeight(context))
         : ThreadRect(x: rect.x, y: rect.y, w: rect.w, h: rect.h);
-  }
-
-  void _onTick(Duration elapsed) {
-    final now = DateTime.now().millisecondsSinceEpoch.toDouble();
-    for (var index = 0; index < _kThreads.length; index++) {
-      final thread = _kThreads[index];
-      final spring = _springs[thread.key];
-      if (spring == null) continue;
-      final target = nearestFaceAnchors(
-        _nodeRect(thread.from),
-        _nodeRect(thread.to),
-      );
-      // Use a stiff spring while dragging a window so its cable follows the pointer.
-      final active = _draggingId == thread.from || _draggingId == thread.to;
-      final path = spring.step(target, now, active ? 0.35 : 0.14);
-      _threadsNotifier.setPath(thread.key, path);
-    }
   }
 
   bool _isThreadActive(({String key, String from, String to}) thread) {
@@ -406,6 +353,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
         windows: _layout.windows,
       );
     });
+    _recomputeThreadPaths();
   }
 
   void _finishCoverDrag() {
@@ -1039,7 +987,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
     final size = MediaQuery.sizeOf(context);
-    final desktop = size.width >= 1024;
+    final desktop = size.width >= Workspace.desktop;
 
     return Focus(
       autofocus: true,
@@ -1056,7 +1004,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           tween: Tween(begin: 0.0, end: 1.0),
           duration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
-              : const Duration(milliseconds: 220),
+              : th.motion(Workspace.settle),
           curve: Curves.easeOutCubic,
           builder: (context, progress, content) => Stack(
             fit: StackFit.expand,
@@ -1065,8 +1013,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                 // Prevent context menus from opening through the backdrop.
                 onSecondaryTap: () {},
                 child: ColoredBox(
-                  color: const Color(0xFF0D0F14)
-                      .withValues(alpha: .8 * progress),
+                  color: th.bgCanvas.withValues(alpha:progress*(desktop ? .94 : 1.0)),
                 ),
               ),
               Opacity(
@@ -1125,238 +1072,59 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
         ? t.createModal.actions.submitSave
         : t.createModal.actions.submitAdd;
     final submit = !_ready || _submitting ? null : _submit;
-    return Padding(
-      padding: desktop ? EdgeInsets.zero : const EdgeInsets.all(8),
-      child: Center(
-        heightFactor: 1,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (!desktop)
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 576),
-                child: Row(
-                  children: [
-                    IconButton(
-                      tooltip: t.createModal.actions.cancel,
-                      onPressed: _submitting ? null : widget.onClose,
-                      icon: const Icon(LucideIcons.x),
-                      visualDensity: VisualDensity.standard,
-                      constraints: const BoxConstraints(
-                        minWidth: 48,
-                        minHeight: 48,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: FilledButton(
-                        key: const ValueKey('editor-submit'),
-                        onPressed: submit,
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                          visualDensity: VisualDensity.standard,
-                        ),
-                        child: Text(submitLabel, textAlign: TextAlign.center),
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            else
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ), // px-4 py-2
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(999), // rounded-full
-                  border: Border.all(
-                    color: Colors.white.withAlpha(20),
-                  ), // white/[0.08]
-                  color: const Color(0xF212151C), // bg-[#12151c]/95
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x66000000), // shadow-xl shadow-black/40
-                      blurRadius: 20,
-                      offset: Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      (widget.editingItem != null
-                              ? t.createModal.editTitle
-                              : t.createModal.title)
-                          .toUpperCase(),
-                      style: TextStyle(
-                        fontSize: 12, // text-xs
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.92, // tracking-[0.16em]
-                        color: th.textPrimary, // text-ink
-                      ),
-                    ),
-                    const SizedBox(width: 4), // mr-1
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _resetLayout,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ), // px-2.5 py-1.5
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              LucideIcons.rotateCcw,
-                              size: 13,
-                              color: th.textMuted,
-                            ),
-                            const SizedBox(width: 6), // gap-1.5
-                            Text(
-                              t.editWorkspace.resetLayout,
-                              style: TextStyle(
-                                fontSize: 12, // text-xs
-                                fontWeight: FontWeight.w600,
-                                color: th.textMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 4), // mx-1
-                      width: 1,
-                      height: 20,
-                      color: Colors.white24, // bg-white/10
-                    ),
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _submitting ? null : widget.onClose,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        child: Text(
-                          t.createModal.actions.cancel,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: th.textMuted,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: submit,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 6,
-                        ), // px-4 py-1.5
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(999),
-                          color: !_ready || _submitting
-                              ? th.accent.withAlpha(178) // disabled:opacity-70
-                              : th.accent,
-                        ),
-                        child: Text(
-                          submitLabel,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            if (!_ready)
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      _detailFailed
-                          ? t.createModal.detailLoadFailed
-                          : t.common.loading,
-                      style: TextStyle(color: th.textPrimary),
-                    ),
-                  ),
-                  if (_detailFailed)
-                    TextButton(
-                      onPressed: () {
-                        setState(() => _detailFailed = false);
-                        unawaited(_loadDetail(widget.editingItem!));
-                      },
-                      child: Text(t.common.retry),
-                    ),
-                ],
-              ),
-            if (_validationError.isNotEmpty || _submitError != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8), // mt-2
-                child: Column(
-                  children: [
-                    if (_validationError.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ), // px-3 py-1.5
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: const Color(0x4DF87171),
-                          ), // rose-400/30
-                          color: const Color(0x1AF87171), // bg-rose-400/10
-                        ),
-                        child: Text(
-                          _validationError,
-                          style: const TextStyle(
-                            fontSize: 12, // text-xs
-                            color: Color(0xFFFECDD3), // text-rose-200
-                          ),
-                        ),
-                      ),
-                    if (_submitError != null)
-                      GestureDetector(
-                        onTap: () => setState(() => _submitError = null),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0x4DF87171)),
-                            color: const Color(0x1AF87171),
-                          ),
-                          child: Text(
-                            errorMessage(_submitError!, ref.read(i18nProvider)),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFFFECDD3),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
+    final type=Theme.of(context).textTheme;
+    final save=FilledButton(key:const ValueKey('editor-submit'),onPressed:submit,
+      child:Text(submitLabel,textAlign:TextAlign.center));
+    return Center(heightFactor:1,child:Container(
+      decoration:BoxDecoration(
+        borderRadius:desktop?BorderRadius.circular(Workspace.panelRadius):null,
+        color:th.bgElevated,border:Border.all(color:th.borderSubtle)),
+      padding:const EdgeInsets.symmetric(horizontal:Workspace.inset,vertical:Workspace.related),
+      child:Column(mainAxisSize:MainAxisSize.min,children:[
+        if(desktop)
+          Wrap(spacing:Workspace.related,runSpacing:Workspace.related,
+            crossAxisAlignment:WrapCrossAlignment.center,children:[
+              Semantics(header:true,child:Text(widget.editingItem!=null?t.createModal.editTitle:t.createModal.title,
+                style:type.titleMedium)),
+              TextButton.icon(onPressed:_resetLayout,icon:const Icon(LucideIcons.rotateCcw),
+                label:Text(t.editWorkspace.resetLayout)),
+              TextButton(onPressed:_submitting?null:widget.onClose,child:Text(t.createModal.actions.cancel)),
+              save,
+            ])
+        else
+          ConstrainedBox(constraints:const BoxConstraints(maxWidth:576),child:Row(
+            spacing:Workspace.related,children:[
+              IconButton(tooltip:t.createModal.actions.cancel,
+                onPressed:_submitting?null:widget.onClose,icon:const Icon(LucideIcons.x)),
+              Expanded(child:ConstrainedBox(constraints:const BoxConstraints(minHeight:Workspace.touch),child:save)),
+            ])),
+        if(!_ready)
+          Wrap(crossAxisAlignment:WrapCrossAlignment.center,spacing:Workspace.related,children:[
+            Semantics(liveRegion:true,child:Text(_detailFailed?t.createModal.detailLoadFailed:t.common.loading)),
+            if(_detailFailed) TextButton(onPressed:(){
+              setState(()=>_detailFailed=false);unawaited(_loadDetail(widget.editingItem!));
+            },child:Text(t.common.retry)),
+          ]),
+        if(_validationError.isNotEmpty)
+          Semantics(liveRegion:true,child:Text(_validationError,style:type.bodyMedium?.copyWith(color:th.dangerText))),
+        if(_submitError!=null)
+          Semantics(liveRegion:true,child:TextButton.icon(
+            onPressed:()=>setState(()=>_submitError=null),
+            icon:Icon(LucideIcons.x,color:th.dangerText),
+            label:Text(errorMessage(_submitError!,ref.read(i18nProvider)),style:TextStyle(color:th.dangerText)),
+          )),
+      ]),
+    ));
   }
+
+  Widget _cover(Translations t,TsundokuTheme th,double width)=>SizedBox(
+    width:width,height:width*1.5,child:ClipRRect(
+      borderRadius:BorderRadius.circular(Workspace.panelRadius),
+      child:_coverUrl.isEmpty? MediaCoverPlaceholder(label:t.activity.coverMissing):
+        TsundokuImage(imageUrl:fullSizeCoverUrl(_coverUrl),
+          blurred:widget.editingItem?.isCoverBlurred??false,fit:BoxFit.cover,
+          errorWidget:ColoredBox(color:th.bgSurface)),
+    ));
 
   List<Widget> _buildDesktop(Translations t, TsundokuTheme th, Size size) {
     // Use keyed children so raising a window in the stack preserves its state.
@@ -1372,7 +1140,9 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
             painter: _ThreadsPainter(
               notifier: _threadsNotifier,
               isThreadActive: _isThreadActive,
-              accentBright: th.accentBright,
+              accentBright: th.roles.link,
+              inactive:th.borderStrong,
+              activeId:_draggingId??_hoveredId,
             ),
           ),
         ),
@@ -1395,36 +1165,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
             onPanUpdate: _moveCoverDrag,
             onPanEnd: (_) => _finishCoverDrag(),
             onPanCancel: () => _finishCoverDrag(),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              curve: Curves.easeOutCubic,
-              height: kCoverSize.w * 3 / 2, // aspect-[2/3]
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12), // rounded-xl
-                border: Border.all(
-                  color: Colors.white.withAlpha(26),
-                ), // white/[0.1]
-                color: const Color(0xFF12151C),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0xB3000000), // shadow-2xl shadow-black/50
-                    blurRadius: 25,
-                    offset: Offset(0, 10),
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: _coverUrl.isEmpty
-                    ? MediaCoverPlaceholder(label: t.activity.coverMissing)
-                    : TsundokuImage(
-                        imageUrl: fullSizeCoverUrl(_coverUrl),
-                        blurred: widget.editingItem?.isCoverBlurred ?? false,
-                        fit: BoxFit.cover,
-                        errorWidget: Container(color: th.bgSurface),
-                      ),
-              ),
-            ),
+            child:_cover(t,th,kCoverSize.w),
           ),
         ),
       ),
@@ -1439,7 +1180,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           z: _zMap[winId] ?? 2,
           highlighted: _hoveredId == winId || _draggingId == winId,
           collapsed: _collapsedMap[winId] ?? false,
-          onCollapsedChange: (v) => setState(() => _collapsedMap[winId] = v),
+          onCollapsedChange: (v) {setState(() => _collapsedMap[winId] = v);_recomputeThreadPaths();},
           onFront: () => _bringToFront(winId),
           onHoverChange: (hovered) =>
               setState(() => _hoveredId = hovered ? winId : null),
@@ -1448,7 +1189,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
             setState(() => _draggingId = dragging ? winId : null);
           },
           onSettled: _persist,
-          onRectChange: (rect) => setState(() => _layout.windows[winId] = rect),
+          onRectChange: (rect) {setState(() => _layout.windows[winId] = rect);_recomputeThreadPaths();},
           viewportW: size.width,
           viewportH: size.height,
           child: _buildWindowBody(t, winId, flat: true, showLabel: false),
@@ -1457,81 +1198,18 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   }
 
   Widget _buildMobileForm(Translations t, TsundokuTheme th) {
-    Widget section(Widget child) => Container(
-      padding: const EdgeInsets.all(16), // p-4
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12), // rounded-xl
-        border: Border.all(color: Colors.white.withAlpha(15)), // white/[0.06]
-        color: const Color(0xF212151C), // bg-[#12151c]/95
-      ),
-      child: child,
-    );
-
     return TsundokuSmoothScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      child: Column(
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              widget.editingItem != null
-                  ? t.createModal.editTitle
-                  : t.createModal.title,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: th.textPrimary,
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: 128, // w-32
-            child: Container(
-              height: 192, // aspect 2/3
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: Colors.white.withAlpha(26),
-                ), // white/[0.1]
-                color: const Color(0xFF12151C),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: _coverUrl.isEmpty
-                    ? MediaCoverPlaceholder(label: t.activity.coverMissing)
-                    : TsundokuImage(
-                        imageUrl: fullSizeCoverUrl(_coverUrl),
-                        blurred: widget.editingItem?.isCoverBlurred ?? false,
-                        fit: BoxFit.cover,
-                        errorWidget: Container(color: th.bgSurface),
-                      ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16), // mt-4
-          Container(
-            constraints: const BoxConstraints(maxWidth: 576), // max-w-xl
-            child: Column(
-              children: [
-                for (final id in const [
-                  'main',
-                  'alt',
-                  'notes',
-                  'quotes',
-                  'images',
-                ]) ...[
-                  if (id != 'main') const SizedBox(height: 16),
-                  section(
-                    _buildWindowBody(t, id, flat: false, showLabel: true),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
+      padding: const EdgeInsets.fromLTRB(Workspace.inset,Workspace.related,Workspace.inset,Workspace.group),
+      child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:576),
+        child:Column(children:[
+          Semantics(header:true,child:Text(widget.editingItem!=null?t.createModal.editTitle:t.createModal.title,
+            textAlign:TextAlign.center,style:Theme.of(context).textTheme.titleLarge)),
+          const SizedBox(height:Workspace.field),
+          _cover(t,th,128),
+          for(final id in const ['main','alt','notes','quotes','images'])
+            _buildWindowBody(t,id,flat:false,showLabel:true),
+        ]),
+      )),
     );
   }
 
@@ -1582,9 +1260,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
             ),
             if (_ready) ...[
               const SizedBox(height: 12),
-              Text(t.editorFlow.tags),
-              const SizedBox(height: 6),
-              Semantics(
+              TsundokuFormField(label:t.editorFlow.tags,child:Semantics(
                 label: t.editorFlow.tags,
                 child: TsundokuTextField(
                   key: const ValueKey('editor-tags'),
@@ -1594,12 +1270,11 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                   minLines: 1,
                   maxLines: 4,
                 ),
-              ),
-              const SizedBox(height: 4),
+              )),
+              const SizedBox(height: Workspace.tight),
               Text(
                 _tagsByLine ? t.editorFlow.tagsLines : t.editorFlow.tagsHint,
-                style: TextStyle(
-                  fontSize: 12,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: TsundokuTheme.of(context).textMuted,
                 ),
               ),
@@ -1650,6 +1325,7 @@ class ThreadsNotifier extends ChangeNotifier {
   String? pathOf(String key) => _paths[key];
 
   void setPath(String key, String path) {
+    if(_paths[key]==path)return;
     _paths[key] = path;
     notifyListeners();
   }
@@ -1660,11 +1336,15 @@ class _ThreadsPainter extends CustomPainter {
   final ThreadsNotifier notifier;
   final bool Function(({String key, String from, String to})) isThreadActive;
   final Color accentBright;
+  final Color inactive;
+  final String? activeId;
 
   _ThreadsPainter({
     required this.notifier,
     required this.isThreadActive,
     required this.accentBright,
+    required this.inactive,
+    required this.activeId,
   }) : super(repaint: notifier);
 
   @override
@@ -1683,17 +1363,17 @@ class _ThreadsPainter extends CustomPainter {
       final active = isThreadActive(thread);
       final paint = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = active ? 2.2 : 1.8
+        ..strokeWidth = active ? Workspace.focusWidth : Workspace.hairline
         ..color = active
-            ? accentBright.withValues(alpha: 0.75)
-            : Colors.white.withValues(alpha: 0.24);
+            ? accentBright
+            : inactive;
       canvas.drawPath(path, paint);
     }
   }
 
   @override
   bool shouldRepaint(_ThreadsPainter oldDelegate) =>
-      oldDelegate.accentBright != accentBright;
+      oldDelegate.accentBright != accentBright || oldDelegate.inactive!=inactive || oldDelegate.activeId!=activeId;
 }
 
 /// Parse the cubic path produced by [ThreadSpring.step].

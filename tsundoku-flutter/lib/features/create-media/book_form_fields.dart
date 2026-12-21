@@ -71,22 +71,14 @@ class BookFormFields extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: TsundokuFormField(
+        MediaFieldPair(TsundokuFormField(
                 label: t.createModal.fields.author,
                 child: CreateTextField(
                   value: author,
                   hint: t.createModal.placeholders.author,
                   onChange: (v) => onAuthorChange?.call(v),
                 ),
-              ),
-            ),
-            const SizedBox(width: 16), // gap-4
-            Expanded(
-              child: TsundokuFormField(
+              ),TsundokuFormField(
                 label: t.createModal.fields.format,
                 child: TsundokuSelect<String>(
                   id: 'book-format-select',
@@ -94,55 +86,33 @@ class BookFormFields extends ConsumerWidget {
                   value: format.isEmpty ? 'book' : format,
                   onChange: (next) => onFormatChange?.call(next),
                 ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16), // space-y-4
+              ),),
+        const SizedBox(height: 12),
         if (_isNovel)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: TsundokuFormField(
+          MediaFieldPair(TsundokuFormField(
                   label: t.createModal.fields.totalChapters,
                   child: CreateTextField(
                     value: totalChapters,
                     number: true,
                     onChange: (v) => onTotalChaptersChange?.call(v),
                   ),
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: TsundokuFormField(
+                ),TsundokuFormField(
                   label: t.createModal.fields.totalVolumes,
                   child: CreateTextField(
                     value: totalVolumes,
                     number: true,
                     onChange: (v) => onTotalVolumesChange?.call(v),
                   ),
-                ),
-              ),
-            ],
-          )
+                ),)
         else
-          Row(
-            children: [
-              Expanded(
-                child: TsundokuFormField(
+          MediaFieldPair(TsundokuFormField(
                   label: t.createModal.fields.totalPages,
                   child: CreateTextField(
                     value: totalPages,
                     number: true,
                     onChange: (v) => onTotalPagesChange?.call(v),
                   ),
-                ),
-              ),
-              const SizedBox(width: 16),
-              const Expanded(child: SizedBox.shrink()),
-            ],
-          ),
+                ),null,),
       ],
     );
   }

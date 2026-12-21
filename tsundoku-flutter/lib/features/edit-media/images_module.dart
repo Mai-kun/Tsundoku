@@ -18,6 +18,7 @@ import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
+import 'package:tsundoku_flutter/shared/ui/button.dart';
 
 class ImagesModule extends ConsumerStatefulWidget {
   final bool flat;
@@ -247,200 +248,36 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
       showLabel: widget.showLabel,
       title: t.createModal.modules.images,
       count: widget.mediaId != null ? widget.covers.length : null,
-      icon: const Icon(LucideIcons.image, size: 15),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (widget.mediaId == null) ...[
-            Text(
-              t.createModal.fields.coverUrl,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: th.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 6), // space-y-1.5
-            CreateTextField(
-              value: widget.coverUrl,
-              hint: t.coversModal.urlPlaceholder,
-              onChange: (v) => widget.onCoverUrlChange?.call(v),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              t.createModal.imagesModule.createModeHint,
-              style: TextStyle(
-                fontSize: 12, // text-xs
-                color: th.textMuted.withAlpha(178), // text-muted/70
-              ),
-            ),
-          ] else ...[
-            Text(
-              t.coversModal.addByUrl,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: th.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            TextField(
-              controller: _urlDraft,
-              maxLines: 2,
-              minLines: 2,
-              onChanged: (_) => setState(() {}),
-              style: createFieldTextStyle(th),
-              decoration: InputDecoration(
-                isDense: true,
-                filled: true,
-                fillColor: th.bgSurface, // bg-field
-                contentPadding: const EdgeInsets.all(10), // p-2.5
-                border: createFieldBorder(th),
-                enabledBorder: createFieldBorder(th),
-                focusedBorder: createFieldBorder(th, focused: true),
-                hintText: t.createModal.imagesModule.multiUrlsPlaceholder,
-                hintStyle: TextStyle(color: th.textMuted),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => setState(() => _setAsActive = !_setAsActive),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: 14, // h-3.5 w-3.5
-                        height: 14,
-                        child: Checkbox(
-                          value: _setAsActive,
-                          onChanged: (v) =>
-                              setState(() => _setAsActive = v ?? true),
-                          activeColor: th.accent,
-                        ),
-                      ),
-                      const SizedBox(width: 8), // gap-2
-                      Flexible(
-                        child: Text(
-                          t.coversModal.setAsActive,
-                          style: TextStyle(fontSize: 12, color: th.textMuted),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                GestureDetector(
-                  onTap: _busy || _urlDraftCount == 0 ? null : _addUrls,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ), // px-3 py-1.5
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      color: _busy || _urlDraftCount == 0
-                          ? th.accent.withAlpha(128)
-                          : th.accent,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_busy) ...[
-                          SizedBox(
-                            width: 12,
-                            height: 12,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(width: 4), // mr-1
-                        ],
-                        Flexible(
-                          child: Text(
-                            _urlDraftCount > 1
-                                ? t.coversModal.addCoverWithCount(
-                                    count: _urlDraftCount,
-                                  )
-                                : t.coversModal.addCover,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            PlatformDropZone(
-              enabled: !_busy,
-              onFilesDropped: (files) => _uploadFiles([
-                for (final file in files) (name: file.name, bytes: file.bytes),
-              ]),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _busy ? null : _pickImages,
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 16,
-                  ), // px-3 py-4
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: Colors.white.withAlpha(26),
-                    ), // border-white/10
-                  ),
-                  child: Column(
-                    children: [
-                      Icon(LucideIcons.upload, size: 16, color: th.textMuted),
-                      const SizedBox(height: 6), // gap-1.5
-                      Text(
-                        t.createModal.imagesModule.dropHere,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12, // text-xs
-                          color: th.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            if (_error != null || _unsupportedImage)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(
-                  _error != null
-                      ? errorMessage(_error!, ref.read(i18nProvider))
-                      : t.importModal.invalidFile,
-                  style: const TextStyle(
-                    fontSize: 12, // text-xs
-                    color: Color(0xFFFDA4AF), // text-rose-300
-                  ),
-                ),
-              ),
-            if (widget.covers.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              LayoutBuilder(
+      icon: const Icon(LucideIcons.image, size: Workspace.iconSmall),
+      child:Column(spacing:Workspace.field,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        if(widget.mediaId==null)...[
+          TsundokuFormField(label:t.createModal.fields.coverUrl,child:CreateTextField(
+            value:widget.coverUrl,hint:t.coversModal.urlPlaceholder,onChange:(v)=>widget.onCoverUrlChange?.call(v))),
+          Text(t.createModal.imagesModule.createModeHint,style:Theme.of(context).textTheme.bodySmall?.copyWith(color:th.textMuted)),
+        ]else...[
+          TsundokuFormField(label:t.coversModal.addByUrl,child:TextField(
+            controller:_urlDraft,minLines:2,maxLines:2,onChanged:(_)=>setState((){}),
+            decoration:InputDecoration(hintText:t.createModal.imagesModule.multiUrlsPlaceholder),
+          )),
+          CheckboxListTile(
+            contentPadding:EdgeInsets.zero,controlAffinity:ListTileControlAffinity.leading,
+            title:Text(t.coversModal.setAsActive),value:_setAsActive,
+            onChanged:_busy?null:(v)=>setState(()=>_setAsActive=v??false)),
+          TsundokuButton(loading:_busy,disabled:_urlDraftCount==0,onPressed:_addUrls,
+            child:Text(_urlDraftCount>1?t.coversModal.addCoverWithCount(count:_urlDraftCount):t.coversModal.addCover)),
+          PlatformDropZone(enabled:!_busy,onFilesDropped:(files)=>_uploadFiles([
+            for(final file in files)(name:file.name,bytes:file.bytes)]),
+            child:OutlinedButton.icon(onPressed:_busy?null:_pickImages,icon:const Icon(LucideIcons.upload),
+              label:Text(t.createModal.imagesModule.dropHere,textAlign:TextAlign.center))),
+          if(_error!=null||_unsupportedImage)
+            Semantics(liveRegion:true,child:Text(
+              _error!=null?errorMessage(_error!,ref.read(i18nProvider)):t.importModal.invalidFile,
+              style:Theme.of(context).textTheme.bodySmall?.copyWith(color:th.dangerText))),
+          if(widget.covers.isNotEmpty)...[
+            LayoutBuilder(
                 builder: (context, constraints) {
-                  final columns = constraints.maxWidth >= 640
-                      ? 4
-                      : 3; // sm:grid-cols-4
-                  final gap = 8.0; // gap-2
+                  const gap=Workspace.related;
+                  final columns=((constraints.maxWidth+gap)/(MediaQuery.textScalerOf(context).scale(14)*8+gap)).floor().clamp(1,4);
                   final tileWidth =
                       (constraints.maxWidth - gap * (columns - 1)) / columns;
                   return Wrap(
@@ -500,154 +337,32 @@ class _CoverTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
-    return SizedBox(
-      width: width,
-      height: width * 3 / 2, // aspect-[2/3]
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8), // rounded-lg
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border.all(
-              color: active
-                  ? const Color(0xCC10B981) // border-emerald-500/80
-                  : Colors.white.withAlpha(26), // border-white/10
-            ),
-          ),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              // The image provider resolves relative cover URLs against the active server.
-              TsundokuImage(
-                imageUrl: cover.thumbUrl,
-                blurred: blurred,
-                fit: BoxFit.cover,
-                errorWidget: Container(color: th.bgSurface),
+    return Semantics(label:title,selected:active,child:SizedBox(width:width,child:
+        AspectRatio(aspectRatio:2/3,child:ClipRRect(
+          borderRadius:BorderRadius.circular(Workspace.radius),
+          child:Stack(fit:StackFit.expand,children:[
+            TsundokuImage(imageUrl:cover.thumbUrl,blurred:blurred,fit:BoxFit.cover,
+              errorWidget:ColoredBox(color:th.bgSurface)),
+            if(active)Align(alignment:Alignment.bottomCenter,child:ColoredBox(
+              color:th.bgElevated,child:Padding(padding:const EdgeInsets.all(Workspace.tight),
+                child:Row(spacing:Workspace.tight,mainAxisSize:MainAxisSize.min,children:[
+                  Icon(LucideIcons.check,size:Workspace.iconSmall,color:th.success),
+                  Flexible(child:Text(t.coversModal.activeBadge,style:Theme.of(context).textTheme.labelSmall)),
+                ]),
               ),
-              if (active)
-                Positioned(
-                  left: 4, // top-1 left-1
-                  top: 4,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 2,
-                    ), // px-1 py-0.5
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(4),
-                      color: const Color(0xF2059669), // bg-emerald-600/95
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          LucideIcons.check,
-                          size: 10,
-                          color: Colors.white,
-                        ), // strokeWidth 3 ≈ bold
-                        const SizedBox(width: 2), // gap-0.5
-                        Text(
-                          t.coversModal.activeBadge,
-                          style: const TextStyle(
-                            fontSize: 10, // text-[10px]
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              else
-                Tooltip(
-                  message: t.coversModal.select,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: busy ? null : onSelect,
-                    child: Container(
-                      color: busy && actionId == cover.id
-                          ? Colors.black.withAlpha(
-                              102,
-                            ) // group-hover:bg-black/40
-                          : Colors.transparent,
-                      alignment: Alignment.center,
-                      child: busy && actionId == cover.id
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : null,
-                    ),
-                  ),
-                ),
-              Positioned(
-                right: 4,
-                top: 4,
-                child: _CoverDeleteButton(
-                  busy: busy,
-                  tooltip: t.coversModal.delete,
-                  onDelete: onDelete,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CoverDeleteButton extends StatefulWidget {
-  final bool busy;
-  final String tooltip;
-  final VoidCallback onDelete;
-
-  const _CoverDeleteButton({
-    required this.busy,
-    required this.tooltip,
-    required this.onDelete,
-  });
-
-  @override
-  State<_CoverDeleteButton> createState() => _CoverDeleteButtonState();
-}
-
-class _CoverDeleteButtonState extends State<_CoverDeleteButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: widget.tooltip,
-      child: MouseRegion(
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          onTap: widget.busy ? null : widget.onDelete,
-          child: Container(
-            width: 24, // size-6
-            height: 24,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(6), // rounded-md
-              border: Border.all(
-                color: Colors.white.withAlpha(51),
-              ), // border-white/20
-              color: Colors.black.withAlpha(179), // bg-black/70
-            ),
-            alignment: Alignment.center,
-            child: Icon(
-              LucideIcons.trash2,
-              size: 12,
-              color: _hovered
-                  ? const Color(0xFFFDA4AF) // hover:text-rose-300
-                  : const Color(0xFFCBD5E1), // text-slate-300
-            ),
-          ),
-        ),
-      ),
-    );
+            ))else
+              Tooltip(message:t.coversModal.select,child:Material(type:MaterialType.transparency,child:InkWell(
+                onTap:busy?null:onSelect,
+                focusColor:th.roles.ring.withValues(alpha:.28),
+                child:busy&&actionId==cover.id?Center(child:ColoredBox(color:th.bgElevated,
+                  child:const CircularProgressIndicator())):null,
+              ))),
+            Positioned(top:Workspace.tight,right:Workspace.tight,
+              child:Material(color:th.bgElevated,borderRadius:BorderRadius.circular(Workspace.radius),
+              child:IconButton(tooltip:t.coversModal.delete,onPressed:busy?null:onDelete,
+                icon:Icon(LucideIcons.trash2,color:busy?null:th.dangerText)))),
+          ]),
+        )),
+    ));
   }
 }

@@ -30,7 +30,7 @@ void main() {
         child: Text('Тело'),
       ),
     );
-    expect(find.text('ОСНОВНОЕ'), findsOneWidget);
+    expect(find.text('Основное'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
     expect(find.byIcon(LucideIcons.fileText), findsOneWidget);
     expect(find.text('Тело'), findsOneWidget);
@@ -60,7 +60,7 @@ void main() {
         child: Text('Тело'),
       ),
     );
-    expect(find.text('ЦИТАТЫ'), findsOneWidget);
+    expect(find.text('Цитаты'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
     expect(find.text('Тело'), findsOneWidget);
   });
@@ -77,7 +77,7 @@ void main() {
         child: Text('Тело'),
       ),
     );
-    expect(find.text('ЦИТАТЫ'), findsNothing);
+    expect(find.text('Цитаты'), findsNothing);
     expect(find.text('2'), findsNothing);
     expect(find.text('Тело'), findsOneWidget);
   });

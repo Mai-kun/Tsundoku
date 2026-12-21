@@ -1421,16 +1421,18 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       final result = await ref
           .read(apiClientProvider)
           .loadRecommendations(media.id, source, forceRefresh: refresh);
-      if (!_isCurrentSeries(media.id) || sequence != _recommendationsSequence)
+      if (!_isCurrentSeries(media.id) || sequence != _recommendationsSequence) {
         return;
+      }
       ref.read(mediaDetailCacheProvider).invalidate(media.id);
       setState(() {
         _recommendations = result;
         _recommendationsLoading = false;
       });
     } catch (_) {
-      if (!_isCurrentSeries(media.id) || sequence != _recommendationsSequence)
+      if (!_isCurrentSeries(media.id) || sequence != _recommendationsSequence) {
         return;
+      }
       setState(() {
         _recommendationsLoading = false;
         _recommendationsFailed = true;
@@ -1441,7 +1443,14 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
   void _openRecommendation(MediaDetail media, RecommendationItem rec) {
     if (!_isCurrentSeries(media.id)) return;
     if (rec.source.trim().isEmpty || rec.id.trim().isEmpty) {
-      showToast(ref, ToastOptions(title: _t.recoFlow.cannotOpen));
+      showToast(
+        ref,
+        ToastOptions(
+          title: _t.toast.actionFailed,
+          description: _t.recoFlow.cannotOpen,
+          type: ToastType.error,
+        ),
+      );
       return;
     }
     final type = recommendationType(media);

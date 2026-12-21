@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/features/settings/tabs/appearance_controls.dart';
+import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart' as app;
 import 'package:tsundoku_flutter/shared/theme/appearance.dart';
 import 'package:tsundoku_flutter/shared/theme/visual_preferences.dart';
+import 'package:tsundoku_flutter/shared/ui/toast.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 import 'package:tsundoku_flutter/views/settings_view.dart';
 
@@ -13,6 +17,7 @@ class _Recorder extends UiSettingsController {
   _Recorder(super.prefs);
   int attempts = 0;
   bool reject = false;
+  Completer<void>? barrier;
 
   @override
   Future<void> saveVisualPreferences(
@@ -21,6 +26,7 @@ class _Recorder extends UiSettingsController {
     bool reset = false,
   }) async {
     attempts++;
+    if (barrier case final gate?) await gate.future;
     if (reject) throw StateError('rejected');
     await super.saveVisualPreferences(
       value,
@@ -36,6 +42,7 @@ Future<_Recorder> _mount(
   WidgetTester tester, {
   String? stored,
   double scale = 1,
+  ValueNotifier<bool?>? visible,
 }) async {
   SharedPreferences.setMockInitialValues({_key: ?stored});
   final record = _Recorder(await SharedPreferences.getInstance());
@@ -57,10 +64,18 @@ Future<_Recorder> _mount(
               builder: (context) => MediaQuery(
                 data: MediaQuery.of(context)
                     .copyWith(textScaler: TextScaler.linear(scale)),
-                child: const Scaffold(
+                child: Scaffold(
                   body: SingleChildScrollView(
-                    padding: EdgeInsets.all(16),
-                    child: AppearanceControls(),
+                    padding: const EdgeInsets.all(16),
+                    child: visible == null
+                        ? const AppearanceControls()
+                        : ValueListenableBuilder<bool?>(
+                            valueListenable: visible,
+                            builder: (_, enabled, child) => enabled == null
+                                ? const SizedBox.shrink()
+                                : TickerMode(enabled: enabled, child: child!),
+                            child: const AppearanceControls(),
+                          ),
                   ),
                 ),
               ),
@@ -160,6 +175,69 @@ void main() {
       PaletteFamily.sand,
     );
   });
+
+  testWidgets(
+    'leaving during Apply releases the preview and reports delayed failure',
+    (tester) async {
+      final visible = ValueNotifier<bool?>(true);
+      addTearDown(visible.dispose);
+      final recorder = await _mount(tester, visible: visible);
+      final scope = _container(tester);
+      final pending = Completer<void>();
+      recorder.barrier = pending;
+      recorder.reject = true;
+      await _tap(tester, 'sand');
+      await _tap(tester, 'apply');
+      expect(recorder.attempts, 1);
+      visible.value = false;
+      await tester.pumpAndSettle();
+      expect(scope.read(visualPreviewProvider), isNull);
+      expect(scope.read(toastStoreProvider), isEmpty);
+      const newer = VisualPreferences(palette: PaletteFamily.fjord);
+      scope.read(visualPreviewProvider.notifier).preview(newer);
+      pending.complete();
+      await tester.pumpAndSettle();
+      expect(scope.read(visualPreviewProvider), same(newer));
+      expect(
+        scope.read(uiSettingsProvider).visualPreferences,
+        const VisualPreferences(),
+      );
+      final notice = scope.read(toastStoreProvider).single;
+      expect(notice.type, ToastType.error);
+      expect(notice.description, scope.read(app.tProvider).appearance.failed);
+      expect(notice.actions, isEmpty);
+    },
+  );
+
+  for (final switched in [false, true]) {
+    testWidgets(
+      'disposed Apply failure respects original session (switched: $switched)',
+      (tester) async {
+        final visible = ValueNotifier<bool?>(true);
+        addTearDown(visible.dispose);
+        final recorder = await _mount(tester, visible: visible);
+        final scope = _container(tester);
+        final pending = Completer<void>();
+        recorder.barrier = pending;
+        recorder.reject = true;
+        await _tap(tester, 'sand');
+        await _tap(tester, 'apply');
+        visible.value = null;
+        await tester.pumpAndSettle();
+        expect(scope.read(visualPreviewProvider), isNull);
+        if (switched) {
+          scope.read(serverSessionProvider.notifier).activate((
+            profileId: 'other',
+            url: 'https://other.invalid',
+            token: null,
+          ));
+        }
+        pending.complete();
+        await tester.pumpAndSettle();
+        expect(scope.read(toastStoreProvider), hasLength(switched ? 0 : 1));
+      },
+    );
+  }
 
   testWidgets(
     'future data survives reset and dismissal until replacement confirmed',

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/theme/tsundoku_tokens.dart';
+import 'card_title_block.dart';
 
 /// The cover and caption are separate layers. Only the artwork is clipped.
 /// Both work and franchise tiles reserve the same caption space in a row.
@@ -10,6 +11,7 @@ class PosterCardSurface extends StatelessWidget {
     required this.borderRadius,
     required this.poster,
     required this.footer,
+    this.showProgress = false,
     this.foreground,
     this.focused = false,
     this.hovered = false,
@@ -18,6 +20,7 @@ class PosterCardSurface extends StatelessWidget {
   final BorderRadius borderRadius;
   final Widget poster;
   final Widget footer;
+  final bool showProgress;
   final Widget? foreground;
   final bool focused;
   final bool hovered;
@@ -50,8 +53,17 @@ class PosterCardSurface extends StatelessWidget {
             ),
           ),
         ),
-        SizedBox(height: theme.gap),
-        footer,
+        // Keep spare title space below the whole caption, so one-line titles
+        // stay attached to their own poster without moving adjacent covers.
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: cardCaptionHeight(context, progress: showProgress),
+          ),
+          child: Padding(
+            padding: EdgeInsets.only(top: theme.gap),
+            child: footer,
+          ),
+        ),
       ],
     );
   }

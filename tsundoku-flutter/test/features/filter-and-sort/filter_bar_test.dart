@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/features/filter-and-sort/filter_bar.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/ui/segmented_control.dart';
+import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 import 'package:tsundoku_flutter/views/category_model.dart';
 
 /// Widget-тесты `FilterBar`: группировка/статус/многоуровневая сортировка
@@ -23,6 +24,7 @@ void main() {
     Map<StatusFilter, int> counts = const {},
     int? totalCount,
     int? shownCount,
+    double scale = 1,
   }) async {
     statuses.clear();
     priorityUpdates.clear();
@@ -31,6 +33,10 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
+          builder: scale == 1 ? null : (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
           home: Scaffold(
             body: SizedBox(
               width: 1200,
@@ -86,6 +92,20 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(searches, ['ocean']);
   });
+
+  testWidgets('stacked sort labels use the row below touch-sized search', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(358, 800));
+    await pumpBar(tester, scale: 1.5);
+    final search = tester.getRect(find.byType(TsundokuTextField));
+    final label = tester.getRect(find.text('Дата завершения · +1'));
+    expect(search.height, greaterThanOrEqualTo(48));
+    expect(label.top, greaterThan(search.bottom));
+    expect(label.width, greaterThan(180));
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('рендер: фильтры, поиск и сортировка', (tester) async {
     await pumpBar(

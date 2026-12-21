@@ -78,6 +78,7 @@ class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
           onLongPress: showCardMenu,
           borderRadius: radius,
           child: PosterCardSurface(
+            showProgress: props.showProgress,
             borderRadius: radius,
             hovered: _hovered,
             focused: _focused,

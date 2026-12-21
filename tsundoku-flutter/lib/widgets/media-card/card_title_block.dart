@@ -121,22 +121,14 @@ class CardTitleBlock extends StatelessWidget {
       ),
     );
     final tooltipMessage = titleTooltip(title);
-    final titleHeight =
-        MediaQuery.textScalerOf(context).scale(titleStyle.fontSize!) * 1.25 * 2;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          height: titleHeight,
-          child: Align(
-            alignment: AlignmentDirectional.bottomStart,
-            child: deferTooltip
-                ? _LazyTitleTooltip(message: tooltipMessage, child: titleText)
-                : Tooltip(message: tooltipMessage, child: titleText),
-          ),
-        ),
+        deferTooltip
+            ? _LazyTitleTooltip(message: tooltipMessage, child: titleText)
+            : Tooltip(message: tooltipMessage, child: titleText),
         Padding(
           padding: const EdgeInsets.only(top: Workspace.micro),
           child: Row(

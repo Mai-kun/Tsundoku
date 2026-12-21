@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/widgets/media-card/card_title_block.dart';
+import 'package:tsundoku_flutter/widgets/media-card/poster_card_surface.dart';
 
 /// Widget-тесты `CardTitleBlock.svelte`: clamp-2 заголовок с Tooltip,
 /// clamp-1 подзаголовок.
@@ -36,7 +38,7 @@ void main() {
     expect(subtitle.maxLines, 1);
   });
 
-  testWidgets('reserves the same two-line title area at larger text scales', (
+  testWidgets('aligns scaled titles below the cover and reserves space after metadata', (
     tester,
   ) async {
     const titles = [
@@ -55,9 +57,14 @@ void main() {
                 for (final (index, title) in titles.indexed)
                   SizedBox(
                     width: 185,
-                    child: CardTitleBlock(
-                      title: title,
-                      subtitle: 'Author $index',
+                    height: 400,
+                    child: PosterCardSurface(
+                      borderRadius: BorderRadius.zero,
+                      poster: SizedBox(key: ValueKey(index)),
+                      footer: CardTitleBlock(
+                        title: title,
+                        subtitle: 'Author $index',
+                      ),
                     ),
                   ),
               ],
@@ -67,17 +74,16 @@ void main() {
       ),
     );
 
-    final subtitleBottom = tester.getBottomLeft(find.text('Author 0')).dy;
-    final titleBlockHeight = tester
-        .getSize(find.byType(CardTitleBlock).first)
-        .height;
+    final firstCover = tester.getRect(find.byKey(const ValueKey(0)));
+    final gap = TsundokuTheme.of(tester.element(find.text('Short'))).gap;
     for (final (index, title) in titles.indexed) {
       final subtitle = find.text('Author $index');
+      final cover = tester.getRect(find.byKey(ValueKey(index)));
+      expect(cover.height, closeTo(firstCover.height, 1));
       expect(
-        tester.getSize(find.byType(CardTitleBlock).at(index)).height,
-        closeTo(titleBlockHeight, .001),
+        tester.getTopLeft(find.text(title)).dy - cover.bottom,
+        closeTo(gap, .001),
       );
-      expect(tester.getBottomLeft(subtitle).dy, subtitleBottom);
       expect(
         tester.getTopLeft(subtitle).dy -
             tester.getBottomLeft(find.text(title)).dy,

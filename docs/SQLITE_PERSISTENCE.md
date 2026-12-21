@@ -4,6 +4,8 @@ The server registers one scoped `AppDbContext` per unit of work. It owns and dis
 
 ## Opening and initializing a library
 
+Schema 10 adds repeat history without rewriting the existing current attempt. See [consumption cycles](CONSUMPTION_CYCLES.md) for the transaction, compatibility, counting and rollback rules.
+
 - Every open, including a direct Dapper open or a reopen of a retained connection, checks `user_version` before applying connection settings. Unknown newer or negative versions fail closed. Keep the no-checkpoint protection for incompatible WAL files.
 - Foreign keys, synchronous mode, busy timeout, page cache and memory mapping belong to each open. The context registers Unicode search and source matching functions. A repository operation uses the open connection without reapplying these settings.
 - Application startup calls `EnsureSchemaAsync` before serving requests. WAL selection belongs to that library. Migration runs only when needed and stamps the supported revision after success. A repository read cannot bootstrap a missing schema.

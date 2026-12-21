@@ -32,22 +32,43 @@ class ModuleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
 
-    final type=Theme.of(context).textTheme;
+    final type = Theme.of(context).textTheme;
     return Padding(
-      padding: flat ? EdgeInsets.zero : EdgeInsets.symmetric(vertical:th.padding),
-      child:LayoutBuilder(builder:(context,c)=>Column(
-        crossAxisAlignment:CrossAxisAlignment.start,
-        mainAxisSize:MainAxisSize.min,
-        spacing:th.gap,
-        children:[
-          if(showLabel) Semantics(header:true,child:Row(spacing:Workspace.related,children:[
-            IconTheme.merge(data:IconThemeData(size:Workspace.iconSmall,color:th.textMuted),child:icon),
-            Flexible(child:Text(title,style:type.titleMedium)),
-            if((count??0)>0)Text('$count',style:type.labelMedium?.copyWith(color:th.textMuted)),
-          ])),
-          if (flat && c.hasBoundedHeight) Expanded(child:child) else child,
-        ],
-      )),
+      padding: flat
+          ? EdgeInsets.zero
+          : EdgeInsets.symmetric(vertical: th.padding),
+      child: LayoutBuilder(
+        builder: (context, c) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          spacing: th.gap,
+          children: [
+            if (showLabel)
+              Semantics(
+                header: true,
+                child: Row(
+                  spacing: Workspace.related,
+                  children: [
+                    IconTheme.merge(
+                      data: IconThemeData(
+                        size: Workspace.iconSmall,
+                        color: th.textMuted,
+                      ),
+                      child: icon,
+                    ),
+                    Flexible(child: Text(title, style: type.titleMedium)),
+                    if ((count ?? 0) > 0)
+                      Text(
+                        '$count',
+                        style: type.labelMedium?.copyWith(color: th.textMuted),
+                      ),
+                  ],
+                ),
+              ),
+            if (flat && c.hasBoundedHeight) Expanded(child: child) else child,
+          ],
+        ),
+      ),
     );
   }
 }

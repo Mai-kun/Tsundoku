@@ -110,8 +110,8 @@ void main() {
       commits ??= [];
       commits!.add(next);
     });
-    final remove=find.widgetWithIcon(IconButton,LucideIcons.trash2).first;
-    expect(tester.widget<IconButton>(remove).tooltip,isNotEmpty);
+    final remove = find.widgetWithIcon(IconButton, LucideIcons.trash2).first;
+    expect(tester.widget<IconButton>(remove).tooltip, isNotEmpty);
     await tester.tap(remove);
     await tester.pump();
     expect(commits!.last, ['B']);

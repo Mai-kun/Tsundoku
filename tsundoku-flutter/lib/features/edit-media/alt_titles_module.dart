@@ -112,48 +112,89 @@ class _AltTitlesModuleState extends ConsumerState<AltTitlesModule> {
       title: t.createModal.modules.altTitles,
       count: widget.altTitles.length,
       icon: const Icon(LucideIcons.tag, size: Workspace.iconSmall),
-      child:Column(
-        crossAxisAlignment:CrossAxisAlignment.stretch,spacing:th.gap,
-        children:[
-          Row(spacing:Workspace.related,children:[
-            Expanded(child:TsundokuTextField(
-              controller:_quickController,
-              placeholder:t.createModal.altTitlesModule.quickAddPlaceholder,
-              onSubmitted:(_)=>_commitQuickInput(),
-              onChanged:(_)=>setState((){}),
-            )),
-            IconButton(tooltip:t.createModal.altTitlesModule.add,
-              onPressed:_quickController.text.trim().isEmpty?null:_commitQuickInput,
-              icon:const Icon(LucideIcons.plus)),
-          ]),
-          if(widget.altTitles.isEmpty)
-            Text(t.createModal.altTitlesModule.empty,style:Theme.of(context).textTheme.bodyMedium?.copyWith(color:th.textMuted)),
-          for(var index=0;index<widget.altTitles.length;index++)
-            if(_editingIndex==index)
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: th.gap,
+        children: [
+          Row(
+            spacing: Workspace.related,
+            children: [
+              Expanded(
+                child: TsundokuTextField(
+                  controller: _quickController,
+                  placeholder:
+                      t.createModal.altTitlesModule.quickAddPlaceholder,
+                  onSubmitted: (_) => _commitQuickInput(),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+              IconButton(
+                tooltip: t.createModal.altTitlesModule.add,
+                onPressed: _quickController.text.trim().isEmpty
+                    ? null
+                    : _commitQuickInput,
+                icon: const Icon(LucideIcons.plus),
+              ),
+            ],
+          ),
+          if (widget.altTitles.isEmpty)
+            Text(
+              t.createModal.altTitlesModule.empty,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: th.textMuted),
+            ),
+          for (var index = 0; index < widget.altTitles.length; index++)
+            if (_editingIndex == index)
               Focus(
-                onFocusChange:(focused){if(!focused)_commitEditing();},
-                onKeyEvent:(node,event){
-                  if(event is KeyDownEvent && event.logicalKey==LogicalKeyboardKey.escape){
+                onFocusChange: (focused) {
+                  if (!focused) _commitEditing();
+                },
+                onKeyEvent: (node, event) {
+                  if (event is KeyDownEvent &&
+                      event.logicalKey == LogicalKeyboardKey.escape) {
                     _cancelEditing();
                     return KeyEventResult.handled;
                   }
                   return KeyEventResult.ignored;
                 },
-                child:Row(spacing:Workspace.related,children:[
-                  Expanded(child:Semantics(label:t.createModal.fields.altTitles,
-                    child:TsundokuTextField(controller:_editingController,autofocus:true,onSubmitted:(_)=>_commitEditing()))),
-                  IconButton(tooltip:t.createModal.altTitlesModule.cancel,
-                    icon:const Icon(LucideIcons.x),onPressed:_cancelEditing),
-                ]),
+                child: Row(
+                  spacing: Workspace.related,
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        label: t.createModal.fields.altTitles,
+                        child: TsundokuTextField(
+                          controller: _editingController,
+                          autofocus: true,
+                          onSubmitted: (_) => _commitEditing(),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: t.createModal.altTitlesModule.cancel,
+                      icon: const Icon(LucideIcons.x),
+                      onPressed: _cancelEditing,
+                    ),
+                  ],
+                ),
               )
             else
-              Row(spacing:Workspace.related,children:[
-                Expanded(child:Text(widget.altTitles[index])),
-                IconButton(tooltip:t.detailModal.edit,
-                  icon:const Icon(LucideIcons.pencil),onPressed:()=>_startEditing(index)),
-                IconButton(tooltip:t.createModal.altTitlesModule.remove,
-                  icon:Icon(LucideIcons.trash2,color:th.dangerText),onPressed:()=>_removeTitle(index)),
-              ]),
+              Row(
+                spacing: Workspace.related,
+                children: [
+                  Expanded(child: Text(widget.altTitles[index])),
+                  IconButton(
+                    tooltip: t.detailModal.edit,
+                    icon: const Icon(LucideIcons.pencil),
+                    onPressed: () => _startEditing(index),
+                  ),
+                  IconButton(
+                    tooltip: t.createModal.altTitlesModule.remove,
+                    icon: Icon(LucideIcons.trash2, color: th.dangerText),
+                    onPressed: () => _removeTitle(index),
+                  ),
+                ],
+              ),
         ],
       ),
     );

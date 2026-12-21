@@ -88,7 +88,8 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
   // -------------------------------------------------------------------------
   // -------------------------------------------------------------------------
   bool get _isDesktop =>
-      MediaQuery.sizeOf(context).width >= Workspace.desktop; // (min-width: 1024px)
+      MediaQuery.sizeOf(context).width >=
+      Workspace.desktop; // (min-width: 1024px)
 
   late WorkspaceLayout _layout;
   Size? _layoutViewport;
@@ -247,20 +248,26 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
       );
 
   void _syncThreads() {
-    if(widget.isOpen && _isDesktop) {
+    if (widget.isOpen && _isDesktop) {
       _recomputeThreadPaths();
     } else {
-      _draggingId=null;
-      _hoveredId=null;
+      _draggingId = null;
+      _hoveredId = null;
     }
   }
 
   // Repaint connections only on geometry changes. No idle animation or ticker.
   void _recomputeThreadPaths() {
-    for(final thread in _kThreads) {
-      final anchor=nearestFaceAnchors(_nodeRect(thread.from),_nodeRect(thread.to));
-      final spring=_springs.putIfAbsent(thread.key,()=>ThreadSpring(anchor,0));
-      _threadsNotifier.setPath(thread.key,spring.step(anchor,0,1));
+    for (final thread in _kThreads) {
+      final anchor = nearestFaceAnchors(
+        _nodeRect(thread.from),
+        _nodeRect(thread.to),
+      );
+      final spring = _springs.putIfAbsent(
+        thread.key,
+        () => ThreadSpring(anchor, 0),
+      );
+      _threadsNotifier.setPath(thread.key, spring.step(anchor, 0, 1));
     }
   }
 
@@ -284,7 +291,12 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
     }
     final rect = _layout.windows[id]!;
     return _collapsedMap[id] == true
-        ? ThreadRect(x: rect.x, y: rect.y, w: rect.w, h: workspaceHeaderHeight(context))
+        ? ThreadRect(
+            x: rect.x,
+            y: rect.y,
+            w: rect.w,
+            h: workspaceHeaderHeight(context),
+          )
         : ThreadRect(x: rect.x, y: rect.y, w: rect.w, h: rect.h);
   }
 
@@ -1013,7 +1025,9 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
                 // Prevent context menus from opening through the backdrop.
                 onSecondaryTap: () {},
                 child: ColoredBox(
-                  color: th.bgCanvas.withValues(alpha:progress*(desktop ? .94 : 1.0)),
+                  color: th.bgCanvas.withValues(
+                    alpha: progress * (desktop ? .94 : 1.0),
+                  ),
                 ),
               ),
               Opacity(
@@ -1072,59 +1086,142 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
         ? t.createModal.actions.submitSave
         : t.createModal.actions.submitAdd;
     final submit = !_ready || _submitting ? null : _submit;
-    final type=Theme.of(context).textTheme;
-    final save=FilledButton(key:const ValueKey('editor-submit'),onPressed:submit,
-      child:Text(submitLabel,textAlign:TextAlign.center));
-    return Center(heightFactor:1,child:Container(
-      decoration:BoxDecoration(
-        borderRadius:desktop?BorderRadius.circular(Workspace.panelRadius):null,
-        color:th.bgElevated,border:Border.all(color:th.borderSubtle)),
-      padding:const EdgeInsets.symmetric(horizontal:Workspace.inset,vertical:Workspace.related),
-      child:Column(mainAxisSize:MainAxisSize.min,children:[
-        if(desktop)
-          Wrap(spacing:Workspace.related,runSpacing:Workspace.related,
-            crossAxisAlignment:WrapCrossAlignment.center,children:[
-              Semantics(header:true,child:Text(widget.editingItem!=null?t.createModal.editTitle:t.createModal.title,
-                style:type.titleMedium)),
-              TextButton.icon(onPressed:_resetLayout,icon:const Icon(LucideIcons.rotateCcw),
-                label:Text(t.editWorkspace.resetLayout)),
-              TextButton(onPressed:_submitting?null:widget.onClose,child:Text(t.createModal.actions.cancel)),
-              save,
-            ])
-        else
-          ConstrainedBox(constraints:const BoxConstraints(maxWidth:576),child:Row(
-            spacing:Workspace.related,children:[
-              IconButton(tooltip:t.createModal.actions.cancel,
-                onPressed:_submitting?null:widget.onClose,icon:const Icon(LucideIcons.x)),
-              Expanded(child:ConstrainedBox(constraints:const BoxConstraints(minHeight:Workspace.touch),child:save)),
-            ])),
-        if(!_ready)
-          Wrap(crossAxisAlignment:WrapCrossAlignment.center,spacing:Workspace.related,children:[
-            Semantics(liveRegion:true,child:Text(_detailFailed?t.createModal.detailLoadFailed:t.common.loading)),
-            if(_detailFailed) TextButton(onPressed:(){
-              setState(()=>_detailFailed=false);unawaited(_loadDetail(widget.editingItem!));
-            },child:Text(t.common.retry)),
-          ]),
-        if(_validationError.isNotEmpty)
-          Semantics(liveRegion:true,child:Text(_validationError,style:type.bodyMedium?.copyWith(color:th.dangerText))),
-        if(_submitError!=null)
-          Semantics(liveRegion:true,child:TextButton.icon(
-            onPressed:()=>setState(()=>_submitError=null),
-            icon:Icon(LucideIcons.x,color:th.dangerText),
-            label:Text(errorMessage(_submitError!,ref.read(i18nProvider)),style:TextStyle(color:th.dangerText)),
-          )),
-      ]),
-    ));
+    final type = Theme.of(context).textTheme;
+    final save = FilledButton(
+      key: const ValueKey('editor-submit'),
+      onPressed: submit,
+      child: Text(submitLabel, textAlign: TextAlign.center),
+    );
+    return Center(
+      heightFactor: 1,
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: desktop
+              ? BorderRadius.circular(Workspace.panelRadius)
+              : null,
+          color: th.bgElevated,
+          border: Border.all(color: th.borderSubtle),
+        ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Workspace.inset,
+          vertical: Workspace.related,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (desktop)
+              Wrap(
+                spacing: Workspace.related,
+                runSpacing: Workspace.related,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      widget.editingItem != null
+                          ? t.createModal.editTitle
+                          : t.createModal.title,
+                      style: type.titleMedium,
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: _resetLayout,
+                    icon: const Icon(LucideIcons.rotateCcw),
+                    label: Text(t.editWorkspace.resetLayout),
+                  ),
+                  TextButton(
+                    onPressed: _submitting ? null : widget.onClose,
+                    child: Text(t.createModal.actions.cancel),
+                  ),
+                  save,
+                ],
+              )
+            else
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 576),
+                child: Row(
+                  spacing: Workspace.related,
+                  children: [
+                    IconButton(
+                      tooltip: t.createModal.actions.cancel,
+                      onPressed: _submitting ? null : widget.onClose,
+                      icon: const Icon(LucideIcons.x),
+                    ),
+                    Expanded(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: Workspace.touch,
+                        ),
+                        child: save,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (!_ready)
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: Workspace.related,
+                children: [
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      _detailFailed
+                          ? t.createModal.detailLoadFailed
+                          : t.common.loading,
+                    ),
+                  ),
+                  if (_detailFailed)
+                    TextButton(
+                      onPressed: () {
+                        setState(() => _detailFailed = false);
+                        unawaited(_loadDetail(widget.editingItem!));
+                      },
+                      child: Text(t.common.retry),
+                    ),
+                ],
+              ),
+            if (_validationError.isNotEmpty)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  _validationError,
+                  style: type.bodyMedium?.copyWith(color: th.dangerText),
+                ),
+              ),
+            if (_submitError != null)
+              Semantics(
+                liveRegion: true,
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _submitError = null),
+                  icon: Icon(LucideIcons.x, color: th.dangerText),
+                  label: Text(
+                    errorMessage(_submitError!, ref.read(i18nProvider)),
+                    style: TextStyle(color: th.dangerText),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
-  Widget _cover(Translations t,TsundokuTheme th,double width)=>SizedBox(
-    width:width,height:width*1.5,child:ClipRRect(
-      borderRadius:BorderRadius.circular(Workspace.panelRadius),
-      child:_coverUrl.isEmpty? MediaCoverPlaceholder(label:t.activity.coverMissing):
-        TsundokuImage(imageUrl:fullSizeCoverUrl(_coverUrl),
-          blurred:widget.editingItem?.isCoverBlurred??false,fit:BoxFit.cover,
-          errorWidget:ColoredBox(color:th.bgSurface)),
-    ));
+  Widget _cover(Translations t, TsundokuTheme th, double width) => SizedBox(
+    width: width,
+    height: width * 1.5,
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(Workspace.panelRadius),
+      child: _coverUrl.isEmpty
+          ? MediaCoverPlaceholder(label: t.activity.coverMissing)
+          : TsundokuImage(
+              imageUrl: fullSizeCoverUrl(_coverUrl),
+              blurred: widget.editingItem?.isCoverBlurred ?? false,
+              fit: BoxFit.cover,
+              errorWidget: ColoredBox(color: th.bgSurface),
+            ),
+    ),
+  );
 
   List<Widget> _buildDesktop(Translations t, TsundokuTheme th, Size size) {
     // Use keyed children so raising a window in the stack preserves its state.
@@ -1141,8 +1238,8 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
               notifier: _threadsNotifier,
               isThreadActive: _isThreadActive,
               accentBright: th.roles.link,
-              inactive:th.borderStrong,
-              activeId:_draggingId??_hoveredId,
+              inactive: th.borderStrong,
+              activeId: _draggingId ?? _hoveredId,
             ),
           ),
         ),
@@ -1165,7 +1262,7 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
             onPanUpdate: _moveCoverDrag,
             onPanEnd: (_) => _finishCoverDrag(),
             onPanCancel: () => _finishCoverDrag(),
-            child:_cover(t,th,kCoverSize.w),
+            child: _cover(t, th, kCoverSize.w),
           ),
         ),
       ),
@@ -1180,7 +1277,10 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
           z: _zMap[winId] ?? 2,
           highlighted: _hoveredId == winId || _draggingId == winId,
           collapsed: _collapsedMap[winId] ?? false,
-          onCollapsedChange: (v) {setState(() => _collapsedMap[winId] = v);_recomputeThreadPaths();},
+          onCollapsedChange: (v) {
+            setState(() => _collapsedMap[winId] = v);
+            _recomputeThreadPaths();
+          },
           onFront: () => _bringToFront(winId),
           onHoverChange: (hovered) =>
               setState(() => _hoveredId = hovered ? winId : null),
@@ -1189,7 +1289,10 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
             setState(() => _draggingId = dragging ? winId : null);
           },
           onSettled: _persist,
-          onRectChange: (rect) {setState(() => _layout.windows[winId] = rect);_recomputeThreadPaths();},
+          onRectChange: (rect) {
+            setState(() => _layout.windows[winId] = rect);
+            _recomputeThreadPaths();
+          },
           viewportW: size.width,
           viewportH: size.height,
           child: _buildWindowBody(t, winId, flat: true, showLabel: false),
@@ -1199,17 +1302,41 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
 
   Widget _buildMobileForm(Translations t, TsundokuTheme th) {
     return TsundokuSmoothScrollView(
-      padding: const EdgeInsets.fromLTRB(Workspace.inset,Workspace.related,Workspace.inset,Workspace.group),
-      child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:576),
-        child:Column(children:[
-          Semantics(header:true,child:Text(widget.editingItem!=null?t.createModal.editTitle:t.createModal.title,
-            textAlign:TextAlign.center,style:Theme.of(context).textTheme.titleLarge)),
-          const SizedBox(height:Workspace.field),
-          _cover(t,th,128),
-          for(final id in const ['main','alt','notes','quotes','images'])
-            _buildWindowBody(t,id,flat:false,showLabel:true),
-        ]),
-      )),
+      padding: const EdgeInsets.fromLTRB(
+        Workspace.inset,
+        Workspace.related,
+        Workspace.inset,
+        Workspace.group,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 576),
+          child: Column(
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  widget.editingItem != null
+                      ? t.createModal.editTitle
+                      : t.createModal.title,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              const SizedBox(height: Workspace.field),
+              _cover(t, th, 128),
+              for (final id in const [
+                'main',
+                'alt',
+                'notes',
+                'quotes',
+                'images',
+              ])
+                _buildWindowBody(t, id, flat: false, showLabel: true),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -1260,23 +1387,25 @@ class EditMediaWorkspaceState extends ConsumerState<EditMediaWorkspace>
             ),
             if (_ready) ...[
               const SizedBox(height: 12),
-              TsundokuFormField(label:t.editorFlow.tags,child:Semantics(
+              TsundokuFormField(
                 label: t.editorFlow.tags,
-                child: TsundokuTextField(
-                  key: const ValueKey('editor-tags'),
-                  controller: _tags,
-                  enabled: !_submitting,
-                  multiline: true,
-                  minLines: 1,
-                  maxLines: 4,
+                child: Semantics(
+                  label: t.editorFlow.tags,
+                  child: TsundokuTextField(
+                    key: const ValueKey('editor-tags'),
+                    controller: _tags,
+                    enabled: !_submitting,
+                    multiline: true,
+                    minLines: 1,
+                    maxLines: 4,
+                  ),
                 ),
-              )),
+              ),
               const SizedBox(height: Workspace.tight),
               Text(
                 _tagsByLine ? t.editorFlow.tagsLines : t.editorFlow.tagsHint,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: TsundokuTheme.of(context).textMuted,
-                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: TsundokuTheme.of(context).textMuted),
               ),
             ],
           ],
@@ -1325,7 +1454,7 @@ class ThreadsNotifier extends ChangeNotifier {
   String? pathOf(String key) => _paths[key];
 
   void setPath(String key, String path) {
-    if(_paths[key]==path)return;
+    if (_paths[key] == path) return;
     _paths[key] = path;
     notifyListeners();
   }
@@ -1364,16 +1493,16 @@ class _ThreadsPainter extends CustomPainter {
       final paint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = active ? Workspace.focusWidth : Workspace.hairline
-        ..color = active
-            ? accentBright
-            : inactive;
+        ..color = active ? accentBright : inactive;
       canvas.drawPath(path, paint);
     }
   }
 
   @override
   bool shouldRepaint(_ThreadsPainter oldDelegate) =>
-      oldDelegate.accentBright != accentBright || oldDelegate.inactive!=inactive || oldDelegate.activeId!=activeId;
+      oldDelegate.accentBright != accentBright ||
+      oldDelegate.inactive != inactive ||
+      oldDelegate.activeId != activeId;
 }
 
 /// Parse the cubic path produced by [ThreadSpring.step].

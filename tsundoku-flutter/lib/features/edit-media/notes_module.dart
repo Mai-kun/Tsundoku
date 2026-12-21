@@ -70,13 +70,15 @@ class _NotesModuleState extends ConsumerState<NotesModule> {
         builder: (context, c) {
           final stretch = widget.flat && c.maxHeight.isFinite;
           return TextField(
-            controller:_controller,
-            onChanged:(value)=>widget.onNotesChange?.call(value),
-            expands:stretch,
-            maxLines:stretch ? null : 5,
-            minLines:stretch ? null : 5,
-            keyboardType:TextInputType.multiline,
-            decoration:InputDecoration(hintText:t.createModal.placeholders.notes),
+            controller: _controller,
+            onChanged: (value) => widget.onNotesChange?.call(value),
+            expands: stretch,
+            maxLines: stretch ? null : 5,
+            minLines: stretch ? null : 5,
+            keyboardType: TextInputType.multiline,
+            decoration: InputDecoration(
+              hintText: t.createModal.placeholders.notes,
+            ),
           );
         },
       ),

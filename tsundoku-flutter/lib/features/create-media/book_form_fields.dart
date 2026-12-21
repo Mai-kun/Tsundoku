@@ -71,48 +71,57 @@ class BookFormFields extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        MediaFieldPair(TsundokuFormField(
-                label: t.createModal.fields.author,
-                child: CreateTextField(
-                  value: author,
-                  hint: t.createModal.placeholders.author,
-                  onChange: (v) => onAuthorChange?.call(v),
-                ),
-              ),TsundokuFormField(
-                label: t.createModal.fields.format,
-                child: TsundokuSelect<String>(
-                  id: 'book-format-select',
-                  options: formatOptions,
-                  value: format.isEmpty ? 'book' : format,
-                  onChange: (next) => onFormatChange?.call(next),
-                ),
-              ),),
+        MediaFieldPair(
+          TsundokuFormField(
+            label: t.createModal.fields.author,
+            child: CreateTextField(
+              value: author,
+              hint: t.createModal.placeholders.author,
+              onChange: (v) => onAuthorChange?.call(v),
+            ),
+          ),
+          TsundokuFormField(
+            label: t.createModal.fields.format,
+            child: TsundokuSelect<String>(
+              id: 'book-format-select',
+              options: formatOptions,
+              value: format.isEmpty ? 'book' : format,
+              onChange: (next) => onFormatChange?.call(next),
+            ),
+          ),
+        ),
         const SizedBox(height: 12),
         if (_isNovel)
-          MediaFieldPair(TsundokuFormField(
-                  label: t.createModal.fields.totalChapters,
-                  child: CreateTextField(
-                    value: totalChapters,
-                    number: true,
-                    onChange: (v) => onTotalChaptersChange?.call(v),
-                  ),
-                ),TsundokuFormField(
-                  label: t.createModal.fields.totalVolumes,
-                  child: CreateTextField(
-                    value: totalVolumes,
-                    number: true,
-                    onChange: (v) => onTotalVolumesChange?.call(v),
-                  ),
-                ),)
+          MediaFieldPair(
+            TsundokuFormField(
+              label: t.createModal.fields.totalChapters,
+              child: CreateTextField(
+                value: totalChapters,
+                number: true,
+                onChange: (v) => onTotalChaptersChange?.call(v),
+              ),
+            ),
+            TsundokuFormField(
+              label: t.createModal.fields.totalVolumes,
+              child: CreateTextField(
+                value: totalVolumes,
+                number: true,
+                onChange: (v) => onTotalVolumesChange?.call(v),
+              ),
+            ),
+          )
         else
-          MediaFieldPair(TsundokuFormField(
-                  label: t.createModal.fields.totalPages,
-                  child: CreateTextField(
-                    value: totalPages,
-                    number: true,
-                    onChange: (v) => onTotalPagesChange?.call(v),
-                  ),
-                ),null,),
+          MediaFieldPair(
+            TsundokuFormField(
+              label: t.createModal.fields.totalPages,
+              child: CreateTextField(
+                value: totalPages,
+                number: true,
+                onChange: (v) => onTotalPagesChange?.call(v),
+              ),
+            ),
+            null,
+          ),
       ],
     );
   }

@@ -249,35 +249,94 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
       title: t.createModal.modules.images,
       count: widget.mediaId != null ? widget.covers.length : null,
       icon: const Icon(LucideIcons.image, size: Workspace.iconSmall),
-      child:Column(spacing:Workspace.field,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        if(widget.mediaId==null)...[
-          TsundokuFormField(label:t.createModal.fields.coverUrl,child:CreateTextField(
-            value:widget.coverUrl,hint:t.coversModal.urlPlaceholder,onChange:(v)=>widget.onCoverUrlChange?.call(v))),
-          Text(t.createModal.imagesModule.createModeHint,style:Theme.of(context).textTheme.bodySmall?.copyWith(color:th.textMuted)),
-        ]else...[
-          TsundokuFormField(label:t.coversModal.addByUrl,child:TextField(
-            controller:_urlDraft,minLines:2,maxLines:2,onChanged:(_)=>setState((){}),
-            decoration:InputDecoration(hintText:t.createModal.imagesModule.multiUrlsPlaceholder),
-          )),
-          CheckboxListTile(
-            contentPadding:EdgeInsets.zero,controlAffinity:ListTileControlAffinity.leading,
-            title:Text(t.coversModal.setAsActive),value:_setAsActive,
-            onChanged:_busy?null:(v)=>setState(()=>_setAsActive=v??false)),
-          TsundokuButton(loading:_busy,disabled:_urlDraftCount==0,onPressed:_addUrls,
-            child:Text(_urlDraftCount>1?t.coversModal.addCoverWithCount(count:_urlDraftCount):t.coversModal.addCover)),
-          PlatformDropZone(enabled:!_busy,onFilesDropped:(files)=>_uploadFiles([
-            for(final file in files)(name:file.name,bytes:file.bytes)]),
-            child:OutlinedButton.icon(onPressed:_busy?null:_pickImages,icon:const Icon(LucideIcons.upload),
-              label:Text(t.createModal.imagesModule.dropHere,textAlign:TextAlign.center))),
-          if(_error!=null||_unsupportedImage)
-            Semantics(liveRegion:true,child:Text(
-              _error!=null?errorMessage(_error!,ref.read(i18nProvider)):t.importModal.invalidFile,
-              style:Theme.of(context).textTheme.bodySmall?.copyWith(color:th.dangerText))),
-          if(widget.covers.isNotEmpty)...[
-            LayoutBuilder(
+      child: Column(
+        spacing: Workspace.field,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.mediaId == null) ...[
+            TsundokuFormField(
+              label: t.createModal.fields.coverUrl,
+              child: CreateTextField(
+                value: widget.coverUrl,
+                hint: t.coversModal.urlPlaceholder,
+                onChange: (v) => widget.onCoverUrlChange?.call(v),
+              ),
+            ),
+            Text(
+              t.createModal.imagesModule.createModeHint,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: th.textMuted),
+            ),
+          ] else ...[
+            TsundokuFormField(
+              label: t.coversModal.addByUrl,
+              child: TextField(
+                controller: _urlDraft,
+                minLines: 2,
+                maxLines: 2,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: t.createModal.imagesModule.multiUrlsPlaceholder,
+                ),
+              ),
+            ),
+            Material(
+              type: MaterialType.transparency,
+              child: CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: Text(t.coversModal.setAsActive),
+                value: _setAsActive,
+                onChanged: _busy
+                    ? null
+                    : (v) => setState(() => _setAsActive = v ?? false),
+              ),
+            ),
+            TsundokuButton(
+              loading: _busy,
+              disabled: _urlDraftCount == 0,
+              onPressed: _addUrls,
+              child: Text(
+                _urlDraftCount > 1
+                    ? t.coversModal.addCoverWithCount(count: _urlDraftCount)
+                    : t.coversModal.addCover,
+              ),
+            ),
+            PlatformDropZone(
+              enabled: !_busy,
+              onFilesDropped: (files) => _uploadFiles([
+                for (final file in files) (name: file.name, bytes: file.bytes),
+              ]),
+              child: OutlinedButton.icon(
+                onPressed: _busy ? null : _pickImages,
+                icon: const Icon(LucideIcons.upload),
+                label: Text(
+                  t.createModal.imagesModule.dropHere,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+            if (_error != null || _unsupportedImage)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  _error != null
+                      ? errorMessage(_error!, ref.read(i18nProvider))
+                      : t.importModal.invalidFile,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: th.dangerText),
+                ),
+              ),
+            if (widget.covers.isNotEmpty) ...[
+              LayoutBuilder(
                 builder: (context, constraints) {
-                  const gap=Workspace.related;
-                  final columns=((constraints.maxWidth+gap)/(MediaQuery.textScalerOf(context).scale(14)*8+gap)).floor().clamp(1,4);
+                  const gap = Workspace.related;
+                  final columns =
+                      ((constraints.maxWidth + gap) /
+                              (MediaQuery.textScalerOf(context).scale(14) * 8 +
+                                  gap))
+                          .floor()
+                          .clamp(1, 4);
                   final tileWidth =
                       (constraints.maxWidth - gap * (columns - 1)) / columns;
                   return Wrap(
@@ -337,32 +396,91 @@ class _CoverTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
-    return Semantics(label:title,selected:active,child:SizedBox(width:width,child:
-        AspectRatio(aspectRatio:2/3,child:ClipRRect(
-          borderRadius:BorderRadius.circular(Workspace.radius),
-          child:Stack(fit:StackFit.expand,children:[
-            TsundokuImage(imageUrl:cover.thumbUrl,blurred:blurred,fit:BoxFit.cover,
-              errorWidget:ColoredBox(color:th.bgSurface)),
-            if(active)Align(alignment:Alignment.bottomCenter,child:ColoredBox(
-              color:th.bgElevated,child:Padding(padding:const EdgeInsets.all(Workspace.tight),
-                child:Row(spacing:Workspace.tight,mainAxisSize:MainAxisSize.min,children:[
-                  Icon(LucideIcons.check,size:Workspace.iconSmall,color:th.success),
-                  Flexible(child:Text(t.coversModal.activeBadge,style:Theme.of(context).textTheme.labelSmall)),
-                ]),
-              ),
-            ))else
-              Tooltip(message:t.coversModal.select,child:Material(type:MaterialType.transparency,child:InkWell(
-                onTap:busy?null:onSelect,
-                focusColor:th.roles.ring.withValues(alpha:.28),
-                child:busy&&actionId==cover.id?Center(child:ColoredBox(color:th.bgElevated,
-                  child:const CircularProgressIndicator())):null,
-              ))),
-            Positioned(top:Workspace.tight,right:Workspace.tight,
-              child:Material(color:th.bgElevated,borderRadius:BorderRadius.circular(Workspace.radius),
-              child:IconButton(tooltip:t.coversModal.delete,onPressed:busy?null:onDelete,
-                icon:Icon(LucideIcons.trash2,color:busy?null:th.dangerText)))),
-          ]),
-        )),
-    ));
+    return Semantics(
+      label: title,
+      selected: active,
+      child: SizedBox(
+        width: width,
+        child: AspectRatio(
+          aspectRatio: 2 / 3,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(Workspace.radius),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                TsundokuImage(
+                  imageUrl: cover.thumbUrl,
+                  blurred: blurred,
+                  fit: BoxFit.cover,
+                  errorWidget: ColoredBox(color: th.bgSurface),
+                ),
+                if (active)
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: ColoredBox(
+                      color: th.bgElevated,
+                      child: Padding(
+                        padding: const EdgeInsets.all(Workspace.tight),
+                        child: Row(
+                          spacing: Workspace.tight,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              LucideIcons.check,
+                              size: Workspace.iconSmall,
+                              color: th.success,
+                            ),
+                            Flexible(
+                              child: Text(
+                                t.coversModal.activeBadge,
+                                style: Theme.of(context).textTheme.labelSmall,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Tooltip(
+                    message: t.coversModal.select,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: InkWell(
+                        onTap: busy ? null : onSelect,
+                        focusColor: th.roles.ring.withValues(alpha: .28),
+                        child: busy && actionId == cover.id
+                            ? Center(
+                                child: ColoredBox(
+                                  color: th.bgElevated,
+                                  child: const CircularProgressIndicator(),
+                                ),
+                              )
+                            : null,
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  top: Workspace.tight,
+                  right: Workspace.tight,
+                  child: Material(
+                    color: th.bgElevated,
+                    borderRadius: BorderRadius.circular(Workspace.radius),
+                    child: IconButton(
+                      tooltip: t.coversModal.delete,
+                      onPressed: busy ? null : onDelete,
+                      icon: Icon(
+                        LucideIcons.trash2,
+                        color: busy ? null : th.dangerText,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

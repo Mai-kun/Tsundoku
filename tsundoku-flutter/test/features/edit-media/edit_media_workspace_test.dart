@@ -169,7 +169,7 @@ void main() {
     expect(api.writes, isEmpty);
 
     api.reads.single.complete(api.detail);
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, 'Draft'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Private note'), findsOneWidget);
     expect(find.text('Wiedźmin'), findsOneWidget);
@@ -200,7 +200,7 @@ void main() {
     await tester.pump();
     expect(api.reads, hasLength(2));
     api.reads.last.complete(api.detail);
-    await tester.pump();
+    await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Private note'), '');
     await tester.tap(find.byTooltip('Удалить'));
     await tester.pump();
@@ -233,7 +233,7 @@ void main() {
       token: null,
     ));
     api.reads.first.complete(api.detail);
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('Private note'), findsNothing);
     await tester.tap(find.text('Сохранить'));
     await tester.pump();
@@ -244,10 +244,10 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await open();
     api.reads[1].complete(api.detail);
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('Private note'), findsNothing);
     api.reads.last.complete(api.detail);
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('Private note'), findsOneWidget);
   });
 
@@ -455,7 +455,11 @@ void main() {
       );
 
       await tester.pumpAndSettle();
-      expect(tester.binding.transientCallbackCount,0,reason:'idle workspace connections must not animate');
+      expect(
+        tester.binding.transientCallbackCount,
+        0,
+        reason: 'idle workspace connections must not animate',
+      );
       final threadsPaintFinder = find.byKey(
         const ValueKey('workspace-threads-paint'),
       );

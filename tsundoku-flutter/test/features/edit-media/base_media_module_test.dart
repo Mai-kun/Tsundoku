@@ -216,12 +216,18 @@ void main() {
     // Даты: открывается DatePickerDialog при тапе по календарю.
     final datePickers = find.byIcon(LucideIcons.calendar);
     expect(datePickers, findsNWidgets(2));
-    final accent=Theme.of(tester.element(datePickers.first)).colorScheme.primary;
+    final accent = Theme.of(tester.element(datePickers.first))
+        .colorScheme
+        .primary;
     await tester.tap(datePickers.first);
     await tester.pumpAndSettle();
     expect(find.byType(DatePickerDialog), findsOneWidget);
-    expect(Theme.of(tester.element(find.byType(DatePickerDialog))).colorScheme.primary,
-           accent);
+    expect(
+      Theme.of(tester.element(find.byType(DatePickerDialog)))
+          .colorScheme
+          .primary,
+      accent,
+    );
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(started, isNotNull);

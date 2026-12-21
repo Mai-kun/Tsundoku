@@ -4,6 +4,7 @@ library;
 
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,9 +21,9 @@ const double _bottomMargin = 16;
 
 /// Preserve a full collapse target even in compact touch mode.
 double workspaceHeaderHeight(BuildContext context) {
-  final target=TsundokuTheme.of(context).target(context);
-  final title=MediaQuery.textScalerOf(context).scale(16)*1.4;
-  return math.max(40.0,math.max(target,title)+2*Workspace.hairline);
+  final target = TsundokuTheme.of(context).target(context);
+  final title = MediaQuery.textScalerOf(context).scale(16) * 1.4;
+  return math.max(40.0, math.max(target, title) + 2 * Workspace.hairline);
 }
 
 class WorkspaceWindow extends ConsumerStatefulWidget {
@@ -143,8 +144,8 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
     final collapsed = widget.collapsed;
-    final headerHeight=workspaceHeaderHeight(context);
-    final type=Theme.of(context).textTheme;
+    final headerHeight = workspaceHeaderHeight(context);
+    final type = Theme.of(context).textTheme;
 
     return Positioned(
       left: widget.rect.x,
@@ -162,9 +163,11 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
           height: collapsed ? headerHeight : widget.rect.h,
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            borderRadius:BorderRadius.circular(Workspace.panelRadius),
-            border:Border.all(color:widget.highlighted?th.roles.ring:th.borderSubtle),
-            color:th.bgElevated,
+            borderRadius: BorderRadius.circular(Workspace.panelRadius),
+            border: Border.all(
+              color: widget.highlighted ? th.roles.ring : th.borderSubtle,
+            ),
+            color: th.bgElevated,
           ),
           child: Stack(
             children: [
@@ -175,6 +178,7 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
                   // Use a pan recognizer so dragging continues after the pointer leaves the window.
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
+                    dragStartBehavior: DragStartBehavior.down,
                     onPanStart: (details) {
                       _startDrag(false, details.globalPosition);
                     },
@@ -184,22 +188,54 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
                     onPanCancel: () => _finishDrag(),
                     child: Container(
                       // Subtract the border from the available height to keep the outer size stable.
-                      height:headerHeight-2*Workspace.hairline,
-                      decoration:BoxDecoration(
-                        color:th.bgSurface,
-                        border:Border(bottom:BorderSide(color:th.borderSubtle))),
-                      padding:const EdgeInsets.only(left:Workspace.field),
-                      child:Row(spacing:Workspace.related,children:[
-                        Icon(widget.icon,size:Workspace.iconSmall,color:th.textMuted),
-                        Expanded(child:Tooltip(message:widget.title,child:Semantics(
-                          header:true,child:Text(widget.title,maxLines:1,
-                            overflow:TextOverflow.ellipsis,style:type.titleSmall)))),
-                        if((widget.count??0)>0)Text('${widget.count}',style:type.labelMedium),
-                        IconButton(tooltip:collapsed?t.createModal.workspaceWindow.expand:t.createModal.workspaceWindow.collapse,
-                          onPressed:widget.onCollapsedChange==null?null:()=>widget.onCollapsedChange!(!collapsed),
-                          icon:AnimatedRotation(turns:collapsed?0.5:0,duration:th.motion(Workspace.quick),curve:Workspace.curve,
-                            child:const Icon(LucideIcons.chevronUp))),
-                      ]),
+                      height: headerHeight - 2 * Workspace.hairline,
+                      decoration: BoxDecoration(
+                        color: th.bgSurface,
+                        border: Border(
+                          bottom: BorderSide(color: th.borderSubtle),
+                        ),
+                      ),
+                      padding: const EdgeInsets.only(left: Workspace.field),
+                      child: Row(
+                        spacing: Workspace.related,
+                        children: [
+                          Icon(
+                            widget.icon,
+                            size: Workspace.iconSmall,
+                            color: th.textMuted,
+                          ),
+                          Expanded(
+                            child: Tooltip(
+                              message: widget.title,
+                              child: Semantics(
+                                header: true,
+                                child: Text(
+                                  widget.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: type.titleSmall,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if ((widget.count ?? 0) > 0)
+                            Text('${widget.count}', style: type.labelMedium),
+                          IconButton(
+                            tooltip: collapsed
+                                ? t.createModal.workspaceWindow.expand
+                                : t.createModal.workspaceWindow.collapse,
+                            onPressed: widget.onCollapsedChange == null
+                                ? null
+                                : () => widget.onCollapsedChange!(!collapsed),
+                            icon: AnimatedRotation(
+                              turns: collapsed ? 0.5 : 0,
+                              duration: th.motion(Workspace.quick),
+                              curve: Workspace.curve,
+                              child: const Icon(LucideIcons.chevronUp),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   // Keep the body mounted so collapse preserves its state.
@@ -209,19 +245,22 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
                       duration: th.motion(Workspace.quick),
                       curve: Curves.easeOutCubic,
                       opacity: collapsed ? 0 : 1,
-                      child: ExcludeFocus(excluding: collapsed,child:IgnorePointer(
-                        ignoring: collapsed,
-                        child: Listener(
-                          behavior: HitTestBehavior.translucent,
-                          onPointerDown: (_) => widget.onFront(),
-                          child: TsundokuSmoothScrollView(
-                            padding: EdgeInsets.all(th.padding),
-                            child: widget.child,
+                      child: ExcludeFocus(
+                        excluding: collapsed,
+                        child: IgnorePointer(
+                          ignoring: collapsed,
+                          child: Listener(
+                            behavior: HitTestBehavior.translucent,
+                            onPointerDown: (_) => widget.onFront(),
+                            child: TsundokuSmoothScrollView(
+                              padding: EdgeInsets.all(th.padding),
+                              child: widget.child,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  )),
+                  ),
                 ],
               ),
               // ------------------------------------------------------------
@@ -243,9 +282,7 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
                       width: 20, // size-5
                       height: 20,
                       child: CustomPaint(
-                        painter: _ResizeGripPainter(
-                          color: th.textMuted,
-                        ),
+                        painter: _ResizeGripPainter(color: th.textMuted),
                       ),
                     ),
                   ),

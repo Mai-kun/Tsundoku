@@ -31,25 +31,35 @@ class MovieFormFields extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        MediaFieldPair(TsundokuFormField(
-                label: t.createModal.fields.durationMinutes,
-                child: CreateTextField(
-                  value: durationMinutes,
-                  number: true,
-                  onChange: (v) => onDurationMinutesChange?.call(v),
-                ),
-              ),TsundokuFormField(
-                label: t.createModal.fields.studio,
-                child: CreateTextField(
-                  value: studio,
-                  hint: t.createModal.placeholders.studio,
-                  onChange: (v) => onStudioChange?.call(v),
-                ),
-              ),),
+        MediaFieldPair(
+          TsundokuFormField(
+            label: t.createModal.fields.durationMinutes,
+            child: CreateTextField(
+              value: durationMinutes,
+              number: true,
+              onChange: (v) => onDurationMinutesChange?.call(v),
+            ),
+          ),
+          TsundokuFormField(
+            label: t.createModal.fields.studio,
+            child: CreateTextField(
+              value: studio,
+              hint: t.createModal.placeholders.studio,
+              onChange: (v) => onStudioChange?.call(v),
+            ),
+          ),
+        ),
         const SizedBox(height: 12),
-        CheckboxListTile(title:Text(t.createModal.fields.isAnime),
-          contentPadding:EdgeInsets.zero,controlAffinity:ListTileControlAffinity.leading,
-          value:isAnime,onChanged:(value)=>onIsAnimeChange?.call(value??false)),
+        Material(
+          type: MaterialType.transparency,
+          child: CheckboxListTile(
+            title: Text(t.createModal.fields.isAnime),
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: isAnime,
+            onChanged: (value) => onIsAnimeChange?.call(value ?? false),
+          ),
+        ),
       ],
     );
   }

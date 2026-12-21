@@ -37,38 +37,44 @@ class MangaFormFields extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        MediaFieldPair(TsundokuFormField(
-                label: t.createModal.fields.author,
-                child: CreateTextField(
-                  value: author,
-                  hint: t.createModal.placeholders.author,
-                  onChange: (v) => onAuthorChange?.call(v),
-                ),
-              ),TsundokuFormField(
-                label: t.createModal.fields.totalChapters,
-                child: CreateTextField(
-                  value: totalChapters,
-                  number: true,
-                  onChange: (v) => onTotalChaptersChange?.call(v),
-                ),
-              ),),
+        MediaFieldPair(
+          TsundokuFormField(
+            label: t.createModal.fields.author,
+            child: CreateTextField(
+              value: author,
+              hint: t.createModal.placeholders.author,
+              onChange: (v) => onAuthorChange?.call(v),
+            ),
+          ),
+          TsundokuFormField(
+            label: t.createModal.fields.totalChapters,
+            child: CreateTextField(
+              value: totalChapters,
+              number: true,
+              onChange: (v) => onTotalChaptersChange?.call(v),
+            ),
+          ),
+        ),
         const SizedBox(height: 12),
-        MediaFieldPair(TsundokuFormField(
-                label: t.createModal.fields.currentVolume,
-                child: CreateTextField(
-                  value: currentVolume,
-                  number: true,
-                  onChange: (v) => onCurrentVolumeChange?.call(v),
-                ),
-              ),TsundokuFormField(
-                label: t.detail.tabVolumes,
-                child: CreateTextField(
-                  value: totalVolumes,
-                  number: true,
-                  hint: '1',
-                  onChange: (v) => onTotalVolumesChange?.call(v),
-                ),
-              ),),
+        MediaFieldPair(
+          TsundokuFormField(
+            label: t.createModal.fields.currentVolume,
+            child: CreateTextField(
+              value: currentVolume,
+              number: true,
+              onChange: (v) => onCurrentVolumeChange?.call(v),
+            ),
+          ),
+          TsundokuFormField(
+            label: t.detail.tabVolumes,
+            child: CreateTextField(
+              value: totalVolumes,
+              number: true,
+              hint: '1',
+              onChange: (v) => onTotalVolumesChange?.call(v),
+            ),
+          ),
+        ),
       ],
     );
   }

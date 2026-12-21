@@ -21,9 +21,13 @@ class TsundokuFormField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       spacing: Workspace.tight,
-      children:[Text(label,style:Theme.of(context).textTheme.labelLarge),child],
+      children: [
+        Text(label, style: Theme.of(context).textTheme.labelLarge),
+        child,
+      ],
     );
   }
 }
@@ -32,17 +36,24 @@ class TsundokuFormField extends StatelessWidget {
 class MediaFieldPair extends StatelessWidget {
   final Widget first;
   final Widget? second;
-  const MediaFieldPair(this.first,this.second,{super.key});
+  const MediaFieldPair(this.first, this.second, {super.key});
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder:(context, bounds){
-      final wide=bounds.maxWidth >= 24*MediaQuery.textScalerOf(context).scale(14);
-      final width=wide?(bounds.maxWidth-Workspace.field)/2:bounds.maxWidth;
-      return Wrap(spacing:Workspace.field,runSpacing:Workspace.field,children:[
-        SizedBox(width:width,child:first),
-        if(second!=null) SizedBox(width:width,child:second),
-      ]);
+    builder: (context, bounds) {
+      final wide =
+          bounds.maxWidth >= 24 * MediaQuery.textScalerOf(context).scale(14);
+      final width = wide
+          ? (bounds.maxWidth - Workspace.field) / 2
+          : bounds.maxWidth;
+      return Wrap(
+        spacing: Workspace.field,
+        runSpacing: Workspace.field,
+        children: [
+          SizedBox(width: width, child: first),
+          if (second != null) SizedBox(width: width, child: second),
+        ],
+      );
     },
   );
 }
@@ -110,7 +121,9 @@ class _CreateTextFieldState extends State<CreateTextField> {
       keyboardType:
           widget.keyboardType ?? (widget.number ? TextInputType.number : null),
       focusNode: widget.focusNode,
-      inputFormatters: widget.inputFormatters ?? (widget.number ? [createNumberFormatter()] : null),
+      inputFormatters:
+          widget.inputFormatters ??
+          (widget.number ? [createNumberFormatter()] : null),
       placeholder: widget.hint,
     );
   }

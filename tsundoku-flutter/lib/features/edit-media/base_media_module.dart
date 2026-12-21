@@ -82,64 +82,76 @@ class _BaseMediaModuleState extends ConsumerState<BaseMediaModule> {
         children: [
           // Row 1: type + title (sm:grid-cols-2).
           MediaFieldPair(
-            TsundokuFormField(label:t.createModal.fields.type,child:TsundokuSelect<String>(
-                  id: '${widget.idPrefix}-type',
-                  options: kEditMediaTypes
-                      .map(
-                        (w) => PopoverOption<String>(
-                          value: w,
-                          label: t['types.$w'] as String,
-                        ),
-                      )
-                      .toList(),
-                  value: widget.type.wire,
-                  disabled: widget.onTypeChange == null,
-                  onChange: (next) =>
-                      widget.onTypeChange?.call(MediaType.fromWire(next)),
-                ),
+            TsundokuFormField(
+              label: t.createModal.fields.type,
+              child: TsundokuSelect<String>(
+                id: '${widget.idPrefix}-type',
+                options: kEditMediaTypes
+                    .map(
+                      (w) => PopoverOption<String>(
+                        value: w,
+                        label: t['types.$w'] as String,
+                      ),
+                    )
+                    .toList(),
+                value: widget.type.wire,
+                disabled: widget.onTypeChange == null,
+                onChange: (next) =>
+                    widget.onTypeChange?.call(MediaType.fromWire(next)),
+              ),
             ),
-            TsundokuFormField(label:t.createModal.fields.title,child:CreateTextField(
-                  value: widget.title,
-                  focusNode: widget.titleFocusNode,
-                  hint: t.createModal.placeholders.title,
-                  onChange: (v) => widget.onTitleChange?.call(v),
-                ),
+            TsundokuFormField(
+              label: t.createModal.fields.title,
+              child: CreateTextField(
+                value: widget.title,
+                focusNode: widget.titleFocusNode,
+                hint: t.createModal.placeholders.title,
+                onChange: (v) => widget.onTitleChange?.call(v),
+              ),
             ),
           ),
           const SizedBox(height: 12), // space-y-3
           // Row 2: score + status.
           MediaFieldPair(
-            TsundokuFormField(label:t.createModal.fields.score,child:CreateTextField(
-                  value: widget.score,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'^\d{0,2}$')),
-                  ],
-                  onChange: (v) => widget.onScoreChange?.call(v),
-                ),
+            TsundokuFormField(
+              label: t.createModal.fields.score,
+              child: CreateTextField(
+                value: widget.score,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'^\d{0,2}$')),
+                ],
+                onChange: (v) => widget.onScoreChange?.call(v),
+              ),
             ),
-            TsundokuFormField(label:t.status.label,child:TsundokuSelect<MediaStatus>(
-                  id: '${widget.idPrefix}-status',
-                  options: statusOptions,
-                  value: widget.status,
-                  onChange: (next) => widget.onStatusChange?.call(next),
-                ),
+            TsundokuFormField(
+              label: t.status.label,
+              child: TsundokuSelect<MediaStatus>(
+                id: '${widget.idPrefix}-status',
+                options: statusOptions,
+                value: widget.status,
+                onChange: (next) => widget.onStatusChange?.call(next),
+              ),
             ),
           ),
           const SizedBox(height: 12),
           // Use a native date picker and preserve the API's ISO date format.
           MediaFieldPair(
-            TsundokuFormField(label:t.createModal.fields.startedAt,child:_DatePickerField(
-                  label: t.createModal.fields.startedAt,
-                  value: widget.startedAt,
-                  onChange: (v) => widget.onStartedAtChange?.call(v),
-                ),
+            TsundokuFormField(
+              label: t.createModal.fields.startedAt,
+              child: _DatePickerField(
+                label: t.createModal.fields.startedAt,
+                value: widget.startedAt,
+                onChange: (v) => widget.onStartedAtChange?.call(v),
+              ),
             ),
-            TsundokuFormField(label:t.createModal.fields.finishedAt,child:_DatePickerField(
-                  label: t.createModal.fields.finishedAt,
-                  value: widget.finishedAt,
-                  onChange: (v) => widget.onFinishedAtChange?.call(v),
-                ),
+            TsundokuFormField(
+              label: t.createModal.fields.finishedAt,
+              child: _DatePickerField(
+                label: t.createModal.fields.finishedAt,
+                value: widget.finishedAt,
+                onChange: (v) => widget.onFinishedAtChange?.call(v),
+              ),
             ),
           ),
         ],
@@ -193,14 +205,24 @@ class _DatePickerField extends ConsumerWidget {
     final displayText = date != null ? _formatDisplay(date, locale) : '—';
 
     return Row(
-      spacing:Workspace.tight,
-      children:[
-        Expanded(child:Semantics(label:label,child:OutlinedButton.icon(
-          onPressed:()=>_pickDate(context),
-          icon:const Icon(LucideIcons.calendar),label:Text(displayText)))),
-        if(value.isNotEmpty)
-          IconButton(tooltip:ref.watch(tProvider).views.resetDate,
-            icon:const Icon(LucideIcons.x),onPressed:()=>onChange('')),
+      spacing: Workspace.tight,
+      children: [
+        Expanded(
+          child: Semantics(
+            label: label,
+            child: OutlinedButton.icon(
+              onPressed: () => _pickDate(context),
+              icon: const Icon(LucideIcons.calendar),
+              label: Text(displayText),
+            ),
+          ),
+        ),
+        if (value.isNotEmpty)
+          IconButton(
+            tooltip: ref.watch(tProvider).views.resetDate,
+            icon: const Icon(LucideIcons.x),
+            onPressed: () => onChange(''),
+          ),
       ],
     );
   }

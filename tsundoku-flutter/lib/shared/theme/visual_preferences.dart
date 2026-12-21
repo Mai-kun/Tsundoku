@@ -145,11 +145,16 @@ class VisualPreferenceRecord {
       return const VisualPreferenceRecord.unsupported();
     }
 
-    T read<T extends Enum>(String key, List<T> choices, T fallback) =>
-        choices.firstWhere((v) => v.name == fields[key], orElse: () => fallback);
+    final values = fields;
+    T read<T extends Enum>(String key, List<T> choices, T fallback) => choices
+        .firstWhere((v) => v.name == values[key], orElse: () => fallback);
 
     final accent = VisualPreferences.parseHex(fields['customAccent']);
-    final source = read('accentSource', AccentSource.values, defaults.accentSource);
+    final source = read(
+      'accentSource',
+      AccentSource.values,
+      defaults.accentSource,
+    );
     final artwork = fields['artwork'];
     return VisualPreferenceRecord._(
       VisualPreferences(
@@ -196,14 +201,44 @@ class VisualPreferenceRecord {
     return jsonEncode({
       ..._fields,
       'version': 1,
-      'brightness': id('brightness', value.brightness, next.brightness, ThemeMode.values),
-      'palette': id('palette', value.palette, next.palette, PaletteFamily.values),
+      'brightness': id(
+        'brightness',
+        value.brightness,
+        next.brightness,
+        ThemeMode.values,
+      ),
+      'palette': id(
+        'palette',
+        value.palette,
+        next.palette,
+        PaletteFamily.values,
+      ),
       'flavor': id('flavor', value.flavor, next.flavor, CatFlavor.values),
-      'accentSource': id('accentSource', value.accentSource, next.accentSource, AccentSource.values),
+      'accentSource': id(
+        'accentSource',
+        value.accentSource,
+        next.accentSource,
+        AccentSource.values,
+      ),
       'customAccent': next.customHex,
-      'surface': id('surface', value.surface, next.surface, SurfaceTreatment.values),
-      'density': id('density', value.density, next.density, InterfaceDensity.values),
-      'motion': id('motion', value.motion, next.motion, MotionPreference.values),
+      'surface': id(
+        'surface',
+        value.surface,
+        next.surface,
+        SurfaceTreatment.values,
+      ),
+      'density': id(
+        'density',
+        value.density,
+        next.density,
+        InterfaceDensity.values,
+      ),
+      'motion': id(
+        'motion',
+        value.motion,
+        next.motion,
+        MotionPreference.values,
+      ),
       'artwork': next.artwork,
     });
   }

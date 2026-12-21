@@ -455,10 +455,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     errorMessage(widget.statusError!, ref.read(i18nProvider)),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: th.dangerText,
-                    ),
+                    style: TextStyle(fontSize: 12, color: th.dangerText),
                   ),
                 ),
               if (widget.media.status == MediaStatus.dropped) ...[
@@ -566,10 +563,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
               child: Text(
                 t.activity.loadingCover,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: th.textMuted,
-                ),
+                style: TextStyle(fontSize: 12, color: th.textMuted),
               ),
             ),
           ],
@@ -612,43 +606,44 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     return AspectRatio(
       aspectRatio: 2 / 3,
       child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(Workspace.panelRadius),
-            border: Border.all(
-              color: th.borderSubtle,
-            ),
-            color: th.bgSurface,
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              coverArea,
-              Positioned(
-                top: Workspace.related,
-                right: Workspace.related,
-                left: Workspace.related,
-                child: Align(
-                  alignment: AlignmentDirectional.topEnd,
-                  child: Material(
-                    color: th.bgOverlay,
-                    borderRadius: BorderRadius.circular(Workspace.radius),
-                    child: TextButton.icon(
-                      onPressed: () => setState(() => _isCoverManagerOpen = true),
-                      icon: const Icon(LucideIcons.image, size: Workspace.iconSmall),
-                      label: Text(
-                        (media.covers?.length ?? 0) > 1
-                            ? '${t.coversModal.openCovers} (${media.covers!.length})'
-                            : t.coversModal.openCovers,
-                        textAlign: TextAlign.center,
-                      ),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(Workspace.panelRadius),
+          border: Border.all(color: th.borderSubtle),
+          color: th.bgSurface,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            coverArea,
+            Positioned(
+              top: Workspace.related,
+              right: Workspace.related,
+              left: Workspace.related,
+              child: Align(
+                alignment: AlignmentDirectional.topEnd,
+                child: Material(
+                  color: th.bgOverlay,
+                  borderRadius: BorderRadius.circular(Workspace.radius),
+                  child: TextButton.icon(
+                    onPressed: () => setState(() => _isCoverManagerOpen = true),
+                    icon: const Icon(
+                      LucideIcons.image,
+                      size: Workspace.iconSmall,
+                    ),
+                    label: Text(
+                      (media.covers?.length ?? 0) > 1
+                          ? '${t.coversModal.openCovers} (${media.covers!.length})'
+                          : t.coversModal.openCovers,
+                      textAlign: TextAlign.center,
                     ),
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
+      ),
     );
   }
 
@@ -673,12 +668,16 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                   duration: th.motion(Workspace.quick),
                   curve: Workspace.curve,
                   constraints: BoxConstraints(minHeight: th.target(context)),
-                  padding: const EdgeInsets.symmetric(horizontal: Workspace.field),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Workspace.field,
+                  ),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(Workspace.radius),
                     border: Border.all(
                       color: ctx.isOpen ? th.roles.ring : th.roles.input,
-                      width: ctx.isOpen ? Workspace.focusWidth : Workspace.hairline,
+                      width: ctx.isOpen
+                          ? Workspace.focusWidth
+                          : Workspace.hairline,
                     ),
                     color: hovered ? th.bgHover : th.bgCard,
                   ),
@@ -728,14 +727,16 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       overlayChildBuilder: (context, info) {
         final size = info.overlaySize;
         final anchor = MatrixUtils.transformRect(
-          info.childPaintTransform, Offset.zero & info.childSize,
+          info.childPaintTransform,
+          Offset.zero & info.childSize,
         );
         final above = anchor.center.dy > size.height / 2;
         final offset = above ? size.height - anchor.top : anchor.bottom;
         final right = (size.width - anchor.right).clamp(
-          0.0, (size.width - 288).clamp(0.0, size.width),
+          0.0,
+          (size.width - 288).clamp(0.0, size.width),
         );
-        final inset = (offset + Workspace.related).clamp(0.0,size.height);
+        final inset = (offset + Workspace.related).clamp(0.0, size.height);
         return Align(
           alignment: above ? Alignment.bottomRight : Alignment.topRight,
           child: Padding(
@@ -766,7 +767,11 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
               iconOnly: true,
               onPressed: widget.onRatingOpen,
               child: hasScore
-                  ? Text('$score', style: Theme.of(context).textTheme.labelLarge?.copyWith(color: th.warning))
+                  ? Text(
+                      '$score',
+                      style: Theme.of(context).textTheme.labelLarge
+                          ?.copyWith(color: th.warning),
+                    )
                   : const Icon(LucideIcons.star, size: Workspace.icon),
             ),
           ),
@@ -790,9 +795,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
         builder: (context, hovered) => Container(
           padding: const EdgeInsets.all(12), // p-3
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(
-              Workspace.panelRadius,
-            ),
+            borderRadius: BorderRadius.circular(Workspace.panelRadius),
             border: Border.all(
               color: hovered
                   ? TsundokuTheme.of(context).borderHover
@@ -849,7 +852,9 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(Workspace.tight),
+                                  borderRadius: BorderRadius.circular(
+                                    Workspace.tight,
+                                  ),
                                   child: Container(
                                     height: 6,
                                     color: th.roles.track,
@@ -857,7 +862,9 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                                       alignment: Alignment.centerLeft,
                                       widthFactor: (savedMap[axis.key]! * 0.1)
                                           .clamp(0, 1),
-                                      child: ColoredBox(color: th.roles.progress),
+                                      child: ColoredBox(
+                                        color: th.roles.progress,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -894,12 +901,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
 
     void addRow(Widget row, {bool first = false}) {
       if (!first && rows.isNotEmpty) {
-        rows.add(
-          Container(
-            height: Workspace.hairline,
-            color: th.borderSubtle,
-          ),
-        );
+        rows.add(Container(height: Workspace.hairline, color: th.borderSubtle));
       }
       rows.add(row);
     }
@@ -1122,9 +1124,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                     height: th.target(context),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(
-                        Workspace.radius,
-                      ),
+                      borderRadius: BorderRadius.circular(Workspace.radius),
                       color: hovered ? th.bgHover : Colors.transparent,
                     ),
                     child: Icon(
@@ -1157,10 +1157,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Text(
                     widget.syncStep!,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: th.textMuted,
-                    ),
+                    style: TextStyle(fontSize: 11, color: th.textMuted),
                   ),
                 ),
               if (widget.refreshError != null)
@@ -1168,10 +1165,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Text(
                     errorMessage(widget.refreshError!, ref.read(i18nProvider)),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: th.dangerText,
-                    ),
+                    style: TextStyle(fontSize: 12, color: th.dangerText),
                   ),
                 ),
               if (_isOngoing)
@@ -1241,10 +1235,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Text(
                     errorMessage(widget.deleteError!, ref.read(i18nProvider)),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: th.dangerText,
-                    ),
+                    style: TextStyle(fontSize: 12, color: th.dangerText),
                   ),
                 ),
             ],
@@ -1310,10 +1301,7 @@ class _DropReasonPill extends ConsumerWidget {
         child: AnimatedContainer(
           duration: th.motion(Workspace.quick),
           curve: Workspace.curve,
-          padding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 8,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(Workspace.radius),
             border: Border.all(color: hovered ? th.danger : th.borderSubtle),
@@ -1321,7 +1309,11 @@ class _DropReasonPill extends ConsumerWidget {
           ),
           child: Row(
             children: [
-              Icon(LucideIcons.ban, size: Workspace.iconSmall, color: th.dangerText),
+              Icon(
+                LucideIcons.ban,
+                size: Workspace.iconSmall,
+                color: th.dangerText,
+              ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text.rich(
@@ -1347,10 +1339,7 @@ class _DropReasonPill extends ConsumerWidget {
                           media.dropNotes!.isNotEmpty)
                         TextSpan(
                           text: ' (${media.dropNotes})',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: th.dangerText,
-                          ),
+                          style: TextStyle(fontSize: 11, color: th.dangerText),
                         ),
                     ],
                   ),
@@ -1390,189 +1379,64 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
     final score = st.widget.scoreValue;
     final savedSummary = st._savedSummary;
     final draftSummary = st._draftSummary;
-    final width = st._detailedExpanded || th.target(context) >= 40 ? 288.0 : 240.0;
+    final width = st._detailedExpanded || th.target(context) >= 40
+        ? 288.0
+        : 240.0;
 
     return Container(
       width: width,
-      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .55),
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * .55,
+      ),
       padding: const EdgeInsets.all(Workspace.field),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(Workspace.panelRadius),
-        border: Border.all(
-          color: th.borderSubtle,
-        ),
+        border: Border.all(color: th.borderSubtle),
         color: th.bgOverlay,
       ),
-      child: TsundokuSmoothScrollView(child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  if (score != null)
-                    TextSpan(
-                      text: '$score ',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: th.warning,
-                      ),
-                    ),
-                  TextSpan(
-                    text:
-                        t[score != null
-                                ? 'detail.yourRating'
-                                : 'detail.rateButton']
-                            as String,
-                  ),
-                ],
-              ),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: th.textSecondary,
-              ),
-            ),
-          ),
-          Wrap(
-            spacing: Workspace.related,
-            runSpacing: Workspace.related,
-            children: [
-              for (var index = 0; index < 10; index++)
-                _ScoreButton(state: st, th: th, value: index + 1),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: Workspace.related),
-            child: Container(
-              decoration: BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: th.borderSubtle),
-                ),
-              ),
-              padding: const EdgeInsets.only(top: 8),
-              child: TsundokuButton(
-                variant: ButtonVariant.ghost,
-                onPressed: () => st.sidebarSetState(
-                  () => st._detailedExpanded = !st._detailedExpanded,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(child: Text(
-                      t.detail.byCriteria,
-                    )),
-                    if (savedSummary != null) ...[
-                      const SizedBox(width: 6),
-                      TsundokuBadge(
-                        tone: BadgeTone.warning,
-                        size: BadgeSize.xs,
-                        child: Text(
-                          '★ ${savedSummary.exact.toStringAsFixed(1)}',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700, // font-bold
-                          ),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(width: Workspace.related),
-                    AnimatedRotation(
-                      turns: st._detailedExpanded ? 0.5 : 0,
-                      duration: th.motion(Workspace.quick),
-                      child: Icon(
-                        LucideIcons.chevronDown,
-                        size: Workspace.iconSmall,
-                        color: th.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          if (st._detailedExpanded)
+      child: TsundokuSmoothScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Container(
-                decoration: BoxDecoration(
-                  border: Border(top: BorderSide(color: th.borderSubtle)),
-                ),
-                padding: const EdgeInsets.only(top: Workspace.related),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text.rich(
+                TextSpan(
                   children: [
-                    for (final axis in st._axes)
-                      _AxisSlider(state: st, th: th, axis: axis),
-                    if (draftSummary != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            border: Border(
-                              top: BorderSide(color: th.borderSubtle),
-                            ),
-                          ),
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Column(
-                            children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    t.detail.detailedAverageLabel,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: th.textSecondary,
-                                    ),
-                                  ),
-                                  Text(
-                                    '★ ${draftSummary.exact.toStringAsFixed(1)}',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: th.warning,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              TsundokuButton(
-                                variant: ButtonVariant.primary,
-                                onPressed: () async {
-                                  final json = serializeDetailedScore(st._detailedDraft);
-                                  if (st.widget.onSaveDetailedScore != null) {
-                                    await st.widget.onSaveDetailedScore!(json,draftSummary.rounded);
-                                  } else {
-                                    await st.widget.onSetScore(draftSummary.rounded);
-                                  }
-                                  if (st.mounted) st.widget.onRatingHide();
-                                },
-                                child: Text(t.detail.saveDetailedScore(score: draftSummary.rounded), textAlign: TextAlign.center),
-                              ),
-                              if (st.widget.onSaveDetailedScore != null &&
-                                  (score == null || score != draftSummary.rounded))
-                                TsundokuButton(
-                                  onPressed: () async {
-                                    final json = serializeDetailedScore(st._detailedDraft);
-                                    await st.widget.onSaveDetailedScore!(json);
-                                    if (st.mounted) st.widget.onRatingHide();
-                                  },
-                                  child: Text(t.detail.saveCriteriaOnly, textAlign: TextAlign.center),
-                                ),
-                            ],
-                          ),
+                    if (score != null)
+                      TextSpan(
+                        text: '$score ',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: th.warning,
                         ),
                       ),
+                    TextSpan(
+                      text:
+                          t[score != null
+                                  ? 'detail.yourRating'
+                                  : 'detail.rateButton']
+                              as String,
+                    ),
                   ],
+                ),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: th.textSecondary,
                 ),
               ),
             ),
-          // Clear rating.
-          if (score != null || savedSummary != null)
+            Wrap(
+              spacing: Workspace.related,
+              runSpacing: Workspace.related,
+              children: [
+                for (var index = 0; index < 10; index++)
+                  _ScoreButton(state: st, th: th, value: index + 1),
+              ],
+            ),
             Padding(
               padding: const EdgeInsets.only(top: Workspace.related),
               child: Container(
@@ -1582,27 +1446,172 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
                 padding: const EdgeInsets.only(top: 8),
                 child: TsundokuButton(
                   variant: ButtonVariant.ghost,
-                  onPressed: () {
-                    st.widget.onClearScore();
-                    st.sidebarSetState(
-                      () => st._detailedDraft = <String, int>{},
-                    );
-                    st.widget.onRatingHide();
-                  },
-                  child: Text(
-                    t.detail.clearRating,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: th.dangerText,
-                    ),
+                  onPressed: () => st.sidebarSetState(
+                    () => st._detailedExpanded = !st._detailedExpanded,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(child: Text(t.detail.byCriteria)),
+                      if (savedSummary != null) ...[
+                        const SizedBox(width: 6),
+                        TsundokuBadge(
+                          tone: BadgeTone.warning,
+                          size: BadgeSize.xs,
+                          child: Text(
+                            '★ ${savedSummary.exact.toStringAsFixed(1)}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700, // font-bold
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(width: Workspace.related),
+                      AnimatedRotation(
+                        turns: st._detailedExpanded ? 0.5 : 0,
+                        duration: th.motion(Workspace.quick),
+                        child: Icon(
+                          LucideIcons.chevronDown,
+                          size: Workspace.iconSmall,
+                          color: th.textMuted,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
-        ],
-      )),
+            if (st._detailedExpanded)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Container(
+                  decoration: BoxDecoration(
+                    border: Border(top: BorderSide(color: th.borderSubtle)),
+                  ),
+                  padding: const EdgeInsets.only(top: Workspace.related),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final axis in st._axes)
+                        _AxisSlider(state: st, th: th, axis: axis),
+                      if (draftSummary != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              border: Border(
+                                top: BorderSide(color: th.borderSubtle),
+                              ),
+                            ),
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Column(
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      t.detail.detailedAverageLabel,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: th.textSecondary,
+                                      ),
+                                    ),
+                                    Text(
+                                      '★ ${draftSummary.exact.toStringAsFixed(1)}',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: th.warning,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                TsundokuButton(
+                                  variant: ButtonVariant.primary,
+                                  onPressed: () async {
+                                    final json = serializeDetailedScore(
+                                      st._detailedDraft,
+                                    );
+                                    if (st.widget.onSaveDetailedScore != null) {
+                                      await st.widget.onSaveDetailedScore!(
+                                        json,
+                                        draftSummary.rounded,
+                                      );
+                                    } else {
+                                      await st.widget.onSetScore(
+                                        draftSummary.rounded,
+                                      );
+                                    }
+                                    if (st.mounted) st.widget.onRatingHide();
+                                  },
+                                  child: Text(
+                                    t.detail.saveDetailedScore(
+                                      score: draftSummary.rounded,
+                                    ),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+                                if (st.widget.onSaveDetailedScore != null &&
+                                    (score == null ||
+                                        score != draftSummary.rounded))
+                                  TsundokuButton(
+                                    onPressed: () async {
+                                      final json = serializeDetailedScore(
+                                        st._detailedDraft,
+                                      );
+                                      await st.widget.onSaveDetailedScore!(
+                                        json,
+                                      );
+                                      if (st.mounted) st.widget.onRatingHide();
+                                    },
+                                    child: Text(
+                                      t.detail.saveCriteriaOnly,
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            // Clear rating.
+            if (score != null || savedSummary != null)
+              Padding(
+                padding: const EdgeInsets.only(top: Workspace.related),
+                child: Container(
+                  decoration: BoxDecoration(
+                    border: Border(top: BorderSide(color: th.borderSubtle)),
+                  ),
+                  padding: const EdgeInsets.only(top: 8),
+                  child: TsundokuButton(
+                    variant: ButtonVariant.ghost,
+                    onPressed: () {
+                      st.widget.onClearScore();
+                      st.sidebarSetState(
+                        () => st._detailedDraft = <String, int>{},
+                      );
+                      st.widget.onRatingHide();
+                    },
+                    child: Text(
+                      t.detail.clearRating,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: th.dangerText,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1623,15 +1632,18 @@ class _ScoreButton extends StatelessWidget {
     final selected = value == state.widget.scoreValue;
     return Semantics(
       selected: selected,
-      child: SizedBox(width: th.target(context),child: TsundokuButton(
-        variant: selected ? ButtonVariant.primary : ButtonVariant.secondary,
-        size: ButtonSize.icon,
-        onPressed: () {
-          unawaited(state.widget.onSetScore(value));
-          state.widget.onRatingHide();
-        },
-        child: Text('$value'),
-      )),
+      child: SizedBox(
+        width: th.target(context),
+        child: TsundokuButton(
+          variant: selected ? ButtonVariant.primary : ButtonVariant.secondary,
+          size: ButtonSize.icon,
+          onPressed: () {
+            unawaited(state.widget.onSetScore(value));
+            state.widget.onRatingHide();
+          },
+          child: Text('$value'),
+        ),
+      ),
     );
   }
 }
@@ -1694,10 +1706,7 @@ class _AxisSlider extends StatelessWidget {
                       padding: const EdgeInsets.only(left: 2), // ml-0.5
                       child: Text(
                         '✕',
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: th.textMuted,
-                        ),
+                        style: TextStyle(fontSize: 10, color: th.textMuted),
                       ),
                     ),
                   ),
@@ -1708,9 +1717,7 @@ class _AxisSlider extends StatelessWidget {
           SliderTheme(
             data: SliderTheme.of(context).copyWith(
               trackHeight: 6,
-              activeTrackColor: val == null
-                  ? th.roles.track
-                  : th.warning,
+              activeTrackColor: val == null ? th.roles.track : th.warning,
               inactiveTrackColor: th.roles.track,
               thumbColor: th.warning,
               overlayColor: Colors.transparent,
@@ -1883,9 +1890,7 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
                 elevation: 2,
                 borderOnForeground: true,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(
-                    Workspace.radius,
-                  ),
+                  borderRadius: BorderRadius.circular(Workspace.radius),
                   side: BorderSide(color: th.borderSubtle),
                 ),
                 child: ConstrainedBox(
@@ -1904,7 +1909,9 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
                           Material(
                             color: Colors.transparent,
                             child: InkWell(
-                              borderRadius: BorderRadius.circular(Workspace.radius),
+                              borderRadius: BorderRadius.circular(
+                                Workspace.radius,
+                              ),
                               hoverColor: Theme.of(context).hoverColor,
                               onTap: () {
                                 state._commitComboValue(value);
@@ -1978,9 +1985,7 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
                         child: Icon(
                           LucideIcons.chevronDown,
                           size: Workspace.iconSmall,
-                          color: _isOpen
-                              ? th.textPrimary
-                              : th.textMuted,
+                          color: _isOpen ? th.textPrimary : th.textMuted,
                         ),
                       ),
                     ),
@@ -2212,7 +2217,11 @@ class _HoldDeleteButton extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Row(
                     children: [
-                      Icon(LucideIcons.trash2, size: Workspace.iconSmall, color: th.dangerText),
+                      Icon(
+                        LucideIcons.trash2,
+                        size: Workspace.iconSmall,
+                        color: th.dangerText,
+                      ),
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
@@ -2290,7 +2299,12 @@ class _ComboOptionRow extends StatelessWidget {
             ),
           ),
         ),
-        if (isSelected) Icon(LucideIcons.check, size: Workspace.iconSmall, color: th.accentSoft),
+        if (isSelected)
+          Icon(
+            LucideIcons.check,
+            size: Workspace.iconSmall,
+            color: th.accentSoft,
+          ),
       ],
     );
   }

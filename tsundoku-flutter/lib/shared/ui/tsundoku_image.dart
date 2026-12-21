@@ -381,7 +381,11 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
       height: widget.height,
       color: th.roles.subdued,
       child: Center(
-        child: Icon(LucideIcons.image, size: Workspace.iconLarge, color: th.textMuted),
+        child: Icon(
+          LucideIcons.image,
+          size: Workspace.iconLarge,
+          color: th.textMuted,
+        ),
       ),
     );
   }
@@ -545,7 +549,8 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
         return AnimatedOpacity(
           opacity: frame == null ? 0.0 : 1.0,
           duration: MediaQuery.maybeDisableAnimationsOf(ctx) == true
-              ? Duration.zero : Workspace.settle,
+              ? Duration.zero
+              : Workspace.settle,
           curve: Workspace.curve,
           child: child,
         );
@@ -560,7 +565,9 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
       },
       errorBuilder: (ctx, err, st) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _lastRequestUrl == requestUrl && mapEquals(_lastHeaders,headers)) {
+          if (mounted &&
+              _lastRequestUrl == requestUrl &&
+              mapEquals(_lastHeaders, headers)) {
             widget.detailArtwork?.invalidate();
             _handleImageError(resolvedUrl, requestUrl, cw);
           }

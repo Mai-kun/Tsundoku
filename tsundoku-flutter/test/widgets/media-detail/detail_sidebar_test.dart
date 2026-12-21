@@ -574,25 +574,36 @@ void main() {
     },
   );
 
-  testWidgets('rating grid keeps a touch target and the selected score', (tester) async {
-    await pumpSidebar(tester, media: media({'score':9}), scoreValue:9,
-      sidebarWidth:320, ratingOpen:true);
+  testWidgets('rating grid keeps a touch target and the selected score', (
+    tester,
+  ) async {
+    await pumpSidebar(
+      tester,
+      media: media({'score': 9}),
+      scoreValue: 9,
+      sidebarWidth: 320,
+      ratingOpen: true,
+    );
     final seven = find.ancestor(
       of: find.text('7'),
       matching: find.byType(TsundokuButton),
     );
     expect(seven, findsOneWidget);
     expect(tester.getSize(seven).shortestSide, greaterThanOrEqualTo(48));
-    expect(find.ancestor(
-      of: find.text('9'),
-      matching: find.byWidgetPredicate((widget) =>
-        widget is Semantics && widget.properties.selected == true),
-    ), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.text('9'),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Semantics && widget.properties.selected == true,
+        ),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.text('7'));
     await tester.pump();
     expect(recorder['score'], 7);
     expect(tester.takeException(), isNull);
-  },variant: TargetPlatformVariant.only(TargetPlatform.android));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets(
     'кнопка удаления в панели сбрасывает прогресс наполнения при отжатии и действия используют TsundokuButton',

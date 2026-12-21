@@ -8,8 +8,11 @@ import 'package:flutter/widgets.dart';
 /// One optional observer per mounted, eligible detail. Never resolves an image.
 /// The single waiting observer only requests a fresh frame, retaining no pixels.
 final class DetailArtwork with WidgetsBindingObserver {
-  DetailArtwork({required this.current, required this.rebuild,
-    this.sample = readArtwork}) {
+  DetailArtwork({
+    required this.current,
+    required this.rebuild,
+    this.sample = readArtwork,
+  }) {
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -25,7 +28,9 @@ final class DetailArtwork with WidgetsBindingObserver {
   Color? _color;
 
   Color? get color => _color;
-  bool get _eligible => !_disposed && current() &&
+  bool get _eligible =>
+      !_disposed &&
+      current() &&
       (switch (WidgetsBinding.instance.lifecycleState) {
         null || AppLifecycleState.resumed => true,
         _ => false,
@@ -135,7 +140,9 @@ Future<Uint8List?> _sample(ui.Image image, bool Function() valid) async {
     picture = recorder.endRecording();
     small = await picture.toImage(w, h);
     if (!valid()) return null;
-    final bytes = await small.toByteData(format: ui.ImageByteFormat.rawStraightRgba);
+    final bytes = await small.toByteData(
+      format: ui.ImageByteFormat.rawStraightRgba,
+    );
     return bytes?.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes);
   } finally {
     small?.dispose();
@@ -169,13 +176,22 @@ int? artworkColor(Uint8List rgba) {
     final r = _linear(rgba[i]);
     final g = _linear(rgba[i + 1]);
     final b = _linear(rgba[i + 2]);
-    final l = math.pow(.4122214708*r + .5363325363*g + .0514459929*b, 1/3);
-    final m = math.pow(.2119034982*r + .6806995451*g + .1073969566*b, 1/3);
-    final s = math.pow(.0883024619*r + .2817188376*g + .6299787005*b, 1/3);
-    final lightness = .2104542553*l + .793617785*m - .0040720468*s;
+    final l = math.pow(
+      .4122214708 * r + .5363325363 * g + .0514459929 * b,
+      1 / 3,
+    );
+    final m = math.pow(
+      .2119034982 * r + .6806995451 * g + .1073969566 * b,
+      1 / 3,
+    );
+    final s = math.pow(
+      .0883024619 * r + .2817188376 * g + .6299787005 * b,
+      1 / 3,
+    );
+    final lightness = .2104542553 * l + .793617785 * m - .0040720468 * s;
     if (lightness < .18 || lightness > .90) continue;
-    final axisA = 1.9779984951*l - 2.428592205*m + .4505937099*s;
-    final axisB = .0259040371*l + .7827717662*m - .808675766*s;
+    final axisA = 1.9779984951 * l - 2.428592205 * m + .4505937099 * s;
+    final axisB = .0259040371 * l + .7827717662 * m - .808675766 * s;
     final chroma = math.sqrt(axisA * axisA + axisB * axisB);
     if (chroma < .035) continue;
     usable++;
@@ -189,28 +205,38 @@ int? artworkColor(Uint8List rgba) {
   }
   final pixels = rgba.length ~/ 4;
   if (usable < 16 || usable < pixels * .10) return null;
-  final best = bins.reduce((prev, bin) => bin.count > prev.count ||
-      (bin.count == prev.count && bin.weight > prev.weight) ? bin : prev);
+  final best = bins.reduce(
+    (prev, bin) =>
+        bin.count > prev.count ||
+            (bin.count == prev.count && bin.weight > prev.weight)
+        ? bin
+        : prev,
+  );
   if (best.count < 8 || best.count < pixels * .05) return null;
-  return _toSrgb(best.lightness / best.count, best.a / best.count, best.b / best.count);
+  return _toSrgb(
+    best.lightness / best.count,
+    best.a / best.count,
+    best.b / best.count,
+  );
 }
 
 // Compress chroma along a constant OKLab hue instead of clipping channels.
 int _toSrgb(double lightness, double a, double b) {
   double cube(double v) => v * v * v;
-  int byte(double v) => (255 * (v <= .0031308
-      ? 12.92 * v : 1.055 * math.pow(v, 1/2.4) - .055)).round();
-  var high = math.min(1.0, .16 / math.sqrt(a*a+b*b));
+  int byte(double v) =>
+      (255 * (v <= .0031308 ? 12.92 * v : 1.055 * math.pow(v, 1 / 2.4) - .055))
+          .round();
+  var high = math.min(1.0, .16 / math.sqrt(a * a + b * b));
   var low = 0.0;
   var result = 0;
   for (var i = 0; i < 16; i++) {
     final t = i == 0 ? high : (low + high) / 2;
-    final l = cube(lightness + t * (.3963377774*a + .2158037573*b));
-    final m = cube(lightness - t * (.1055613458*a + .0638541728*b));
-    final s = cube(lightness - t * (.0894841775*a + 1.291485548*b));
-    final r = 4.0767416621*l - 3.3077115913*m + .2309699292*s;
-    final g = -1.2684380046*l + 2.6097574011*m - .3413193965*s;
-    final blue = -.0041960863*l - .7034186147*m + 1.707614701*s;
+    final l = cube(lightness + t * (.3963377774 * a + .2158037573 * b));
+    final m = cube(lightness - t * (.1055613458 * a + .0638541728 * b));
+    final s = cube(lightness - t * (.0894841775 * a + 1.291485548 * b));
+    final r = 4.0767416621 * l - 3.3077115913 * m + .2309699292 * s;
+    final g = -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s;
+    final blue = -.0041960863 * l - .7034186147 * m + 1.707614701 * s;
     if (r < 0 || r > 1 || g < 0 || g > 1 || blue < 0 || blue > 1) {
       high = t;
       continue;

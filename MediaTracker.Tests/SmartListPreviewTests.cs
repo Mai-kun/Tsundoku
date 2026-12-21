@@ -1,4 +1,5 @@
 using MediaTracker.Server.Domain.Entities;
+using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Features.Lists;
 using MediaTracker.Server.Infrastructure.Persistence;
 using Xunit;
@@ -7,6 +8,33 @@ namespace MediaTracker.Tests;
 
 public sealed class SmartListPreviewTests
 {
+    [Fact]
+    public async Task PreviewMatchesSavedMembershipWhenOnlyObjectConflictsAreHidden()
+    {
+        await using var db = MediaFixtures.CreateDatabase("Data Source=:memory:");
+        var service = new ListsService(db);
+        var pending = new Movie { Title = "B", CoverUrl = "pending", SyncStatus = SyncStatus.NeedsReview, PendingMatchesJson = "[]" };
+        var regular = new Movie { Title = "C", CoverUrl = "regular" };
+        await db.SeedMediaAsync(
+            new Movie { Title = "A", CoverUrl = "conflict", SyncStatus = SyncStatus.NeedsReview, PendingMatchesJson = "{}" },
+            pending, regular);
+
+        const string rules = """{"categories":["movie"],"sortBy":"title","sortOrder":"asc"}""";
+        var query = SmartListEvaluator.ParseQuery(rules)!;
+        var preview = await service.PreviewAsync(query, default);
+        var id = await service.CreateAsync(new("Films", null, null, null, rules), default);
+        var summary = Assert.Single(await service.GetListsAsync(default));
+        var saved = await service.GetListDetailAsync(id, default);
+        Assert.NotNull(saved);
+        Assert.Equal(new[] { pending.Id, regular.Id }, saved.Items.Select(item => item.Id));
+        Assert.NotNull(preview);
+        Assert.Equal(saved.Items.Count, preview.ItemsCount);
+        Assert.Equal(summary.PreviewCovers, preview.PreviewCovers);
+
+        var first = await service.PreviewAsync(query with { Limit = 1 }, default);
+        Assert.Equal("pending", Assert.Single(first!.PreviewCovers));
+    }
+
     [Fact]
     public async Task PreviewMatchesSavedRulesAcrossBatchesIncludingTiesLimitsAndHiddenCovers()
     {

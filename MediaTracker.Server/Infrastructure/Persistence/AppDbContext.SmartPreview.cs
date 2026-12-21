@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using MediaTracker.Server.Domain.Entities;
+using MediaTracker.Server.Domain.Enums;
 
 namespace MediaTracker.Server.Infrastructure.Persistence;
 
@@ -16,7 +17,8 @@ public sealed partial class AppDbContext
         var episodes = includeEpisodeCounts
             ? ", (SELECT SUM(s.TotalEpisodes) FROM TvSeasons s WHERE s.TvShowId = m.Id) AS EpisodeCount"
             : "";
-        command.CommandText = $"SELECT {ListMediaItemColumns}{episodes} FROM MediaItems m";
+        command.CommandText = $"SELECT {ListMediaItemColumns}{episodes} FROM MediaItems m WHERE {VisibleMediaPredicate}";
+        command.Parameters.AddWithValue("@needsReview", (int)SyncStatus.NeedsReview);
         using var reader = await command.ExecuteReaderAsync(ct);
         var ordinals = new MediaItemOrdinals(reader, includeDetailBlobs: false);
         var episodeOrdinal = includeEpisodeCounts ? reader.GetOrdinal("EpisodeCount") : -1;

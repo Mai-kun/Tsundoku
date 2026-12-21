@@ -62,6 +62,39 @@ Future<void> _pump(WidgetTester tester, _StatsApi api, Locale locale) async {
 }
 
 void main() {
+  testWidgets('wide repeat counts and lifetime activity reflow on resize', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final api = _StatsApi();
+    final labels = translationsFor(Locale.en).cycleStats;
+    await _pump(tester, api, Locale.en);
+    await tester.tap(find.text(labels.title));
+    api.first.complete({
+      'completedWorks': 4,
+      'completedCycles': 6,
+      'repeatedCompletions': 2,
+      'lifetimePages': 503,
+    });
+    await tester.pumpAndSettle();
+    final value = tester.getRect(find.text('6'));
+    expect(
+      tester.getRect(find.text(labels.activity)).left,
+      greaterThan(value.right),
+    );
+    expect(tester.getRect(find.text('2')).right, value.right);
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.text(labels.activity)).top,
+      greaterThan(tester.getRect(find.text(labels.help)).bottom),
+    );
+    expect(api.requests, hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('summary loads on demand and keeps data from the selected year', (
     tester,
   ) async {
@@ -117,6 +150,10 @@ void main() {
     expect(api.requests, hasLength(2));
     expect(find.text('991'), findsNothing);
     expect(find.text('503'), findsOneWidget);
+    expect(
+      tester.getRect(find.text(t.cycleStats.activity)).top,
+      greaterThan(tester.getRect(find.text(t.cycleStats.help)).bottom),
+    );
     expect(tester.takeException(), isNull);
   });
 }

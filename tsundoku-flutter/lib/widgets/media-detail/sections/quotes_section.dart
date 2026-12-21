@@ -81,7 +81,7 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
     }
     await ref
         .read(apiClientProvider)
-        .updateMedia(widget.media.id, UpdateMediaPayload(quotesJson: json));
+        .updateMedia(widget.media.id, UpdateMediaPayload(quotesJson: json), cycleToken: widget.media.cycleToken);
   }
 
   Future<void> _handleSave(String text, String? position) async {

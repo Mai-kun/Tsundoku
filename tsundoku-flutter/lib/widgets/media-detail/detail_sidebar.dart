@@ -54,7 +54,7 @@ const Color _kSlate200 = Color(0xFFE2E8F0);
 const Color _kSlate300 = Color(0xFFCBD5E1);
 
 /// Rare actions behind the compact "…" menu.
-enum _MoreAction { covers, lists, relink, activity }
+enum _MoreAction { covers, lists, relink, activity, cycles }
 
 class DetailSidebar extends ConsumerStatefulWidget {
   final MediaDetail media;
@@ -84,6 +84,7 @@ class DetailSidebar extends ConsumerStatefulWidget {
   final bool fillMissingBusy;
   final VoidCallback onFillMissing;
   final VoidCallback onRelink;
+  final VoidCallback? onCycles;
   final VoidCallback onStartEdit;
   final VoidCallback? onGroupTitles;
   final bool deleteBusy;
@@ -127,6 +128,7 @@ class DetailSidebar extends ConsumerStatefulWidget {
     required this.fillMissingBusy,
     required this.onFillMissing,
     required this.onRelink,
+    this.onCycles,
     required this.onStartEdit,
     this.onGroupTitles,
     required this.deleteBusy,
@@ -436,6 +438,8 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
         widget.onRelink();
       case _MoreAction.activity:
         setState(() => _isActivityOpen = true);
+      case _MoreAction.cycles:
+        widget.onCycles?.call();
     }
   }
 
@@ -1058,6 +1062,13 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       );
     }
 
+    if (media.cycleOrdinal > 1 && widget.onCycles != null) {
+      addRow(TextButton.icon(
+        onPressed: widget.onCycles,
+        icon: const Icon(LucideIcons.history),
+        label: Text(t.cycles.current(number: media.cycleOrdinal)),
+      ));
+    }
     // Skip the start date for movies, which track a single watch date.
     if (media.type != MediaType.movie) {
       addRow(
@@ -1245,6 +1256,8 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 PopoverOption(value: 'lists', label: t.views.listAddTo),
                 PopoverOption(value: 'relink', label: t.detail.changeSource),
                 PopoverOption(value: 'activity', label: t.detail.activity),
+                if (widget.onCycles != null)
+                  PopoverOption(value: 'cycles', label: t.cycles.heading),
               ],
               selected: '',
               onSelect: (value) => _runMoreAction(
@@ -1475,6 +1488,7 @@ class _DropReasonPill extends ConsumerWidget {
               .open(
                 DropPromptTarget(
                   id: media.id,
+                  cycleToken: media.cycleToken,
                   title: media.title,
                   type: media.type.wire,
                   isAnime: media.isAnime,

@@ -142,8 +142,14 @@ void main() {
       );
       expect(find.byType(MediaStatusBadge), findsNothing);
       expect(find.byIcon(LucideIcons.squareCheck), findsOneWidget);
+      final ring = find.byKey(const ValueKey('poster-selection-ring'));
+      expect(
+        tester.getBottomLeft(ring).dy,
+        lessThan(tester.getTopLeft(find.text('Тайтл m0')).dy),
+      );
       await tester.tap(find.byIcon(LucideIcons.squareCheck));
-      expect(toggled, ['m0']);
+      await tester.tap(find.text('Тайтл m1'));
+      expect(toggled, ['m0', 'm1']);
     },
   );
 

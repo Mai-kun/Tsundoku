@@ -339,7 +339,7 @@ void main() {
       // below the fold while the second page is still pending.
       await tester.ensureVisible(find.text('Book 0'));
       await tester.pump();
-      expect(find.text('Book 0').hitTestable(),findsOneWidget);
+      expect(find.text('Book 0').hitTestable(), findsOneWidget);
       await tester.tap(find.text('Book 0'));
       expect(opened, 'b0');
 

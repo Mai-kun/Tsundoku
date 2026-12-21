@@ -107,6 +107,7 @@ class MediaGrid extends ConsumerWidget {
     MediaItem item,
     Translations t,
     WidgetRef ref,
+    double caption,
   ) {
     final timeHint = _timeHint(ref, item, t);
     final key = ValueKey<String>(item.id);
@@ -135,6 +136,7 @@ class MediaGrid extends ConsumerWidget {
 
     if (toggle != null) {
       return _SelectableCard(
+        caption: caption,
         key: key,
         label: item.isGroup ? t.selectFlow.group(name: item.title) : item.title,
         selected: !item.isGroup && selectedIds.contains(item.id),
@@ -201,7 +203,7 @@ class MediaGrid extends ConsumerWidget {
     if (sections case final sections?) {
       // Keep the builder stable across scroll offsets, but replace it whenever
       // the parent supplies new callbacks, settings or localized labels.
-      Widget buildCard(MediaItem item) => _card(context, item, t, ref);
+      Widget buildCard(MediaItem item) => _card(context, item, t, ref, caption);
 
       slivers.add(
         SliverLayoutBuilder(
@@ -330,7 +332,7 @@ class MediaGrid extends ConsumerWidget {
     Map<String, int>? indexById;
 
     final cards = SliverChildBuilderDelegate(
-      (context, index) => _card(context, items[index], t, ref),
+      (context, index) => _card(context, items[index], t, ref, caption),
       childCount: items.length,
       addAutomaticKeepAlives: false,
       addRepaintBoundaries: true,
@@ -381,12 +383,14 @@ class _SelectableCard extends StatefulWidget {
     super.key,
     required this.label,
     required this.selected,
+    required this.caption,
     required this.onToggle,
     required this.child,
   });
 
   final String label;
   final bool selected;
+  final double caption;
   final VoidCallback? onToggle;
   final Widget child;
 
@@ -416,6 +420,22 @@ class _SelectableCardState extends State<_SelectableCard> {
           ExcludeSemantics(
             child: ExcludeFocus(child: IgnorePointer(child: widget.child)),
           ),
+          // Keep the focus stroke on the artwork. Captions and progress
+          // reach both edges of the tile and remain part of the tap target.
+          if (_focused || selected)
+            Positioned.fill(
+              bottom: widget.caption,
+              child: DecoratedBox(
+                key: const ValueKey('poster-selection-ring'),
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  border: Border.all(
+                    color: _focused ? th.roles.ring : th.roles.edge,
+                    width: _focused ? Workspace.tight : Workspace.focusWidth,
+                  ),
+                ),
+              ),
+            ),
           Material(
             color: enabled ? Colors.transparent : th.bgCanvas.withAlpha(144),
             borderRadius: radius,
@@ -428,17 +448,6 @@ class _SelectableCardState extends State<_SelectableCard> {
               child: Container(
                 padding: const EdgeInsets.all(Workspace.related),
                 alignment: Alignment.topLeft,
-                decoration: BoxDecoration(
-                  borderRadius: radius,
-                  border: _focused || selected
-                      ? Border.all(
-                          color: _focused ? th.roles.ring : th.roles.edge,
-                          width: _focused
-                              ? Workspace.tight
-                              : Workspace.focusWidth,
-                        )
-                      : null,
-                ),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: selected ? th.accent : th.bgSurface,

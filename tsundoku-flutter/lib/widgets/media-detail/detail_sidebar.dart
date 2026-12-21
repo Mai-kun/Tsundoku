@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/painting.dart' show MatrixUtils;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -19,7 +20,6 @@ import '../../features/lists/list_picker.dart';
 import '../../shared/api/api.dart';
 import '../../shared/api/jobs_client.dart';
 import '../../shared/i18n/index.dart';
-import '../../shared/theme/tsundoku_theme.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/index.dart';
 import '../../shared/ui/badge.dart';
@@ -32,6 +32,7 @@ import '../../shared/ui/tsundoku_scroll.dart';
 import '../../shared/ui/panel.dart';
 import '../../shared/ui/text_field.dart';
 import '../../shared/ui/tsundoku_image.dart';
+import '../../shared/ui/detail_artwork.dart';
 import '../../shared/ui/popover_menu.dart';
 import '../../shared/ui/toast.dart';
 import '../../shared/utils/ui_settings.dart';
@@ -40,20 +41,7 @@ import 'detail_characteristics_panel.dart';
 import 'detail_types.dart';
 import 'media_activity_modal.dart';
 
-const Color _kPanelRaised = Color(0xFF1A1E28); // --color-panel-raised
-const Color _kInfoSoft = Color(0xFF7DD3FC); // --color-info-soft
-const Color _kSuccessLine = Color(0xFF34D399); // --color-success-line
-const Color _kAccentSoft = Color(0xFFA5B4FC); // --color-accent-soft
-const Color _kAmber300 = Color(0xFFFCD34D);
-const Color _kAmber400 = Color(0xFFFBBF24);
-const Color _kAmber500 = Color(0xFFF59E0B);
-const Color _kRose300 = Color(0xFFFDA4AF);
-const Color _kRose400 = Color(0xFFFB7185);
-const Color _kRose500 = Color(0xFFF43F5E);
-const Color _kSlate200 = Color(0xFFE2E8F0);
-const Color _kSlate300 = Color(0xFFCBD5E1);
-
-/// Rare actions behind the compact "…" menu.
+/// Secondary commands remain reachable from the compact menu.
 enum _MoreAction { covers, lists, relink, activity, cycles }
 
 class DetailSidebar extends ConsumerStatefulWidget {
@@ -95,6 +83,7 @@ class DetailSidebar extends ConsumerStatefulWidget {
 
   /// Metadata enrichment is waiting for the poster.
   final bool syncing;
+  final DetailArtwork? detailArtwork;
 
   /// The item returned by the latest refresh or mutation.
   final void Function(MediaDetail media)? onAutoRefreshed;
@@ -102,6 +91,7 @@ class DetailSidebar extends ConsumerStatefulWidget {
 
   const DetailSidebar({
     super.key,
+    this.detailArtwork,
     required this.media,
     required this.statusOptions,
     required this.statusBusy,
@@ -160,7 +150,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
   bool _autoRefreshSettingsBusy = false;
 
   /// Use an overlay so the rating popover can receive taps above the rest of the sidebar.
-  final LayerLink _ratingLink = LayerLink();
   final OverlayPortalController _ratingPortal = OverlayPortalController();
 
   late HoldToDeleteController _deleteHold;
@@ -448,7 +437,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
 
-    final isLg = MediaQuery.sizeOf(context).width >= 1024;
+    final isLg = MediaQuery.sizeOf(context).width >= Workspace.desktop;
 
     return Stack(
       clipBehavior: Clip.none,
@@ -459,33 +448,33 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _buildPoster(t, th),
-              const SizedBox(height: 24), // space-y-6
+              const SizedBox(height: Workspace.group),
               _buildStatusRow(t, th),
               if (widget.statusError != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     errorMessage(widget.statusError!, ref.read(i18nProvider)),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: _kRose300,
-                    ), // text-xs rose-300
+                      color: th.dangerText,
+                    ),
                   ),
                 ),
               if (widget.media.status == MediaStatus.dropped) ...[
-                const SizedBox(height: 16), // space-y-6
+                const SizedBox(height: 16),
                 _DropReasonPill(media: widget.media),
               ],
               if (_savedSummary != null) ...[
-                const SizedBox(height: 24),
+                const SizedBox(height: Workspace.group),
                 _buildSavedDetailedCard(t, th),
               ],
-              const SizedBox(height: 24),
+              const SizedBox(height: Workspace.group),
               _buildHistoryPanel(t, th),
-              const SizedBox(height: 24),
+              const SizedBox(height: Workspace.group),
               _buildActionsPanel(t, th),
               if (widget.specRows case final rows?) ...[
-                const SizedBox(height: 24),
+                const SizedBox(height: Workspace.group),
                 DetailCharacteristicsPanel(
                   rows: rows,
                   genres: widget.media.genres ?? const [],
@@ -566,12 +555,12 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     Widget coverArea;
     if (widget.syncing && media.coverUrl == null) {
       coverArea = Container(
-        color: Colors.white.withAlpha(10), // bg-white/[0.04]
+        color: th.roles.track,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(LucideIcons.image, size: 32, color: th.textMuted),
-            const SizedBox(height: 8), // gap-2
+            const SizedBox(height: 8),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Text(
@@ -580,7 +569,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 style: TextStyle(
                   fontSize: 12,
                   color: th.textMuted,
-                ), // text-muted text-xs
+                ),
               ),
             ),
           ],
@@ -608,6 +597,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
           alignment: Alignment.topCenter, // object-top
           syncing: widget.syncing,
           reloadTrigger: _coverReloadVersion,
+          detailArtwork: widget.detailArtwork,
           semanticLabel: media.title, // alt
           errorWidget: const MediaCoverPlaceholder(),
           onRetryExhausted: () {
@@ -621,31 +611,13 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
 
     return AspectRatio(
       aspectRatio: 2 / 3,
-      child: _HoverBuilder(
-        builder: (context, hovered) => Container(
+      child: Container(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(
-              TsundokuPalette.radiusBox,
-            ), // rounded-xl
+            borderRadius: BorderRadius.circular(Workspace.panelRadius),
             border: Border.all(
-              color: Colors.white.withAlpha(15),
-            ), // border-white/[0.06]
-            color: th.bgSurface, // bg-panel-line
-            boxShadow: const [
-              // shadow-lg
-              BoxShadow(
-                color: Color(0x1A000000),
-                offset: Offset(0, 10),
-                blurRadius: 15,
-                spreadRadius: -3,
-              ),
-              BoxShadow(
-                color: Color(0x1A000000),
-                offset: Offset(0, 4),
-                blurRadius: 6,
-                spreadRadius: -4,
-              ),
-            ],
+              color: th.borderSubtle,
+            ),
+            color: th.bgSurface,
           ),
           clipBehavior: Clip.antiAlias,
           child: Stack(
@@ -653,84 +625,22 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
             children: [
               coverArea,
               Positioned(
-                top: 8,
-                right: 8,
-                child: AnimatedOpacity(
-                  opacity: hovered || _imgError || media.coverUrl == null
-                      ? 1
-                      : 0,
-                  duration: const Duration(milliseconds: 150),
-                  curve: Curves.easeOutCubic,
-                  child: _HoverBuilder(
-                    builder: (context, btnHovered) => GestureDetector(
-                      onTap: () => setState(() => _isCoverManagerOpen = true),
-                      child: Semantics(
-                        button: true,
-                        label: t.coversModal.openCovers,
-                        child: AnimatedScale(
-                          duration: const Duration(milliseconds: 140),
-                          curve: Curves.easeOutCubic,
-                          scale: btnHovered ? 1.03 : 1.0,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ), // px-2.5 py-1
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(
-                                8,
-                              ), // rounded-lg
-                              border: Border.all(
-                                color: btnHovered
-                                    ? TsundokuTheme.of(context).borderHover
-                                    : Colors.white.withAlpha(51), // white/20
-                              ),
-                              color: btnHovered
-                                  ? Colors.black.withAlpha(230) // bg-black/90
-                                  : Colors.black.withAlpha(179), // bg-black/70
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  LucideIcons.image,
-                                  size: 13,
-                                  color: Colors.white,
-                                ),
-                                const SizedBox(width: 6), // gap-1.5
-                                Text(
-                                  t.coversModal.openCovers,
-                                  style: const TextStyle(
-                                    fontSize: 12, // text-xs
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                if ((media.covers?.length ?? 0) > 1) ...[
-                                  const SizedBox(width: 6),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 1,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: _kAccentSoft.withAlpha(204),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: Text(
-                                      '${media.covers!.length}',
-                                      style: const TextStyle(
-                                        fontSize: 10, // text-[10px]
-                                        fontWeight: FontWeight.w700,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
+                top: Workspace.related,
+                right: Workspace.related,
+                left: Workspace.related,
+                child: Align(
+                  alignment: AlignmentDirectional.topEnd,
+                  child: Material(
+                    color: th.bgOverlay,
+                    borderRadius: BorderRadius.circular(Workspace.radius),
+                    child: TextButton.icon(
+                      onPressed: () => setState(() => _isCoverManagerOpen = true),
+                      icon: const Icon(LucideIcons.image, size: Workspace.iconSmall),
+                      label: Text(
+                        (media.covers?.length ?? 0) > 1
+                            ? '${t.coversModal.openCovers} (${media.covers!.length})'
+                            : t.coversModal.openCovers,
+                        textAlign: TextAlign.center,
                       ),
                     ),
                   ),
@@ -739,7 +649,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
             ],
           ),
         ),
-      ),
     );
   }
 
@@ -761,28 +670,17 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
             trigger: (context, ctx) => IgnorePointer(
               child: _HoverBuilder(
                 builder: (context, hovered) => AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  curve: Curves.easeOutCubic,
-                  height: 40, // size-lg h-10
-                  padding: const EdgeInsets.symmetric(horizontal: 14), // px-3.5
+                  duration: th.motion(Workspace.quick),
+                  curve: Workspace.curve,
+                  constraints: BoxConstraints(minHeight: th.target(context)),
+                  padding: const EdgeInsets.symmetric(horizontal: Workspace.field),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(
-                      TsundokuPalette.radiusField,
+                    borderRadius: BorderRadius.circular(Workspace.radius),
+                    border: Border.all(
+                      color: ctx.isOpen ? th.roles.ring : th.roles.input,
+                      width: ctx.isOpen ? Workspace.focusWidth : Workspace.hairline,
                     ),
-                    border: Border.all(color: th.borderSubtle),
-                    color: hovered
-                        ? const Color(0xFF1D2230)
-                        : const Color(0xFF151821),
-                    // has-[:popover-open]:ring-2 ring-accent-soft
-                    boxShadow: ctx.isOpen
-                        ? [
-                            BoxShadow(
-                              color: _kAccentSoft.withAlpha(115),
-                              blurRadius: 0,
-                              spreadRadius: 2,
-                            ),
-                          ]
-                        : const [],
+                    color: hovered ? th.bgHover : th.bgCard,
                   ),
                   child: Row(
                     children: [
@@ -800,10 +698,10 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                       ),
                       AnimatedRotation(
                         turns: ctx.isOpen ? 0.5 : 0,
-                        duration: const Duration(milliseconds: 200),
+                        duration: th.motion(Workspace.quick),
                         child: Icon(
                           LucideIcons.chevronDown,
-                          size: 15,
+                          size: Workspace.iconSmall,
                           color: th.textMuted,
                         ),
                       ),
@@ -814,7 +712,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
             ),
           ),
         ),
-        const SizedBox(width: 8), // gap-2
+        const SizedBox(width: 8),
         _buildRatingButton(t, th),
       ],
     );
@@ -824,87 +722,54 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     final score = widget.scoreValue;
     final hasScore = score != null && score > 0;
 
-    return CompositedTransformTarget(
-      link: _ratingLink,
+    final side = th.target(context);
+    return OverlayPortal.overlayChildLayoutBuilder(
+      controller: _ratingPortal,
+      overlayChildBuilder: (context, info) {
+        final size = info.overlaySize;
+        final anchor = MatrixUtils.transformRect(
+          info.childPaintTransform, Offset.zero & info.childSize,
+        );
+        final above = anchor.center.dy > size.height / 2;
+        final offset = above ? size.height - anchor.top : anchor.bottom;
+        final right = (size.width - anchor.right).clamp(
+          0.0, (size.width - 288).clamp(0.0, size.width),
+        );
+        final inset = (offset + Workspace.related).clamp(0.0,size.height);
+        return Align(
+          alignment: above ? Alignment.bottomRight : Alignment.topRight,
+          child: Padding(
+            padding: EdgeInsets.only(
+              right: right,
+              top: above ? Workspace.related : inset,
+              bottom: above ? inset : Workspace.related,
+            ),
+            child: MouseRegion(
+              onEnter: (_) => widget.onRatingOpen(),
+              onExit: (_) => widget.onRatingClose(),
+              child: _RatingPopover(state: this, th: th),
+            ),
+          ),
+        );
+      },
       child: MouseRegion(
         onEnter: (_) => widget.onRatingOpen(),
         onExit: (_) => widget.onRatingClose(),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            GestureDetector(
-              onTap: widget.onRatingOpen,
-              child: Semantics(
-                button: true,
-                // title/aria-label
-                label: hasScore
-                    ? t.detail.yourRatingWithScore(score: score)
-                    : t.detail.yourRating,
-                child: _HoverBuilder(
-                  builder: (context, hovered) => Container(
-                    width: 40, // h-10 w-10
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(
-                        TsundokuPalette.radiusField,
-                      ),
-                      border: Border.all(
-                        color: hasScore
-                            ? _kAmber400.withAlpha(102) // border-amber-400/40
-                            : Colors.white.withAlpha(21), // white/[0.08]
-                      ),
-                      color: hasScore
-                          ? _kAmber400.withAlpha(26) // bg-amber-400/10
-                          : (hovered
-                                ? const Color(
-                                    0xFF1D2230,
-                                  ) // hover:bg-panel-raised
-                                : const Color(0xFF151821)), // panel-line
-                    ),
-                    child: hasScore
-                        ? _ScorePop(
-                            key: ValueKey(score),
-                            child: Text(
-                              '$score',
-                              style: const TextStyle(
-                                fontSize: 17, // text-[17px]
-                                fontWeight: FontWeight.w900, // font-black
-                                color: _kAmber300,
-                                letterSpacing: -0.5, // tracking-tight
-                              ),
-                            ),
-                          )
-                        : Icon(
-                            LucideIcons.star,
-                            size: 18,
-                            color: Colors.white.withAlpha(204),
-                          ),
-                  ),
-                ),
-              ),
+        child: Semantics(
+          button: true,
+          label: hasScore
+              ? t.detail.yourRatingWithScore(score: score)
+              : t.detail.yourRating,
+          child: SizedBox(
+            width: side,
+            child: TsundokuButton(
+              iconOnly: true,
+              onPressed: widget.onRatingOpen,
+              child: hasScore
+                  ? Text('$score', style: Theme.of(context).textTheme.labelLarge?.copyWith(color: th.warning))
+                  : const Icon(LucideIcons.star, size: Workspace.icon),
             ),
-            OverlayPortal(
-              controller: _ratingPortal,
-              overlayChildBuilder: (context) => Align(
-                alignment: Alignment.topLeft,
-                child: CompositedTransformFollower(
-                  link: _ratingLink,
-                  targetAnchor: Alignment.bottomRight,
-                  followerAnchor: Alignment.topRight,
-                  offset: const Offset(0, 8), // mt-2
-                  showWhenUnlinked: false,
-                  child: MouseRegion(
-                    // Keep the rating popover open while the pointer moves between its trigger
-                    // and content.
-                    onEnter: (_) => widget.onRatingOpen(),
-                    onExit: (_) => widget.onRatingClose(),
-                    child: _RatingPopover(state: this, th: th),
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -926,14 +791,14 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
           padding: const EdgeInsets.all(12), // p-3
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(
-              TsundokuPalette.radiusBox,
-            ), // rounded-xl
+              Workspace.panelRadius,
+            ),
             border: Border.all(
               color: hovered
                   ? TsundokuTheme.of(context).borderHover
-                  : Colors.white.withAlpha(15), // /[0.06]
+                  : th.borderSubtle,
             ),
-            color: hovered ? _kPanelRaised : th.bgSurface, // panel-line
+            color: hovered ? th.bgElevated : th.bgSurface, // panel-line
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -944,78 +809,69 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                   Text(
                     t.detail.detailedScoreTitle,
                     style: TextStyle(
-                      fontSize: 12, // text-xs
+                      fontSize: 12,
                       fontWeight: FontWeight.w600, // font-semibold
-                      color: hovered ? Colors.white : _kSlate300,
+                      color: hovered ? th.textPrimary : th.textSecondary,
                     ),
                   ),
                   Text(
                     '★ ${savedSummary.exact.toStringAsFixed(1)}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: _kAmber400, // text-amber-400
+                      color: th.warning,
                     ),
                   ),
                 ],
               ),
               Padding(
-                padding: const EdgeInsets.only(top: 2), // pt-0.5
+                padding: const EdgeInsets.only(top: 2),
                 child: Column(
                   children: [
                     for (final axis in _axes)
                       if (savedMap[axis.key] != null)
                         Padding(
-                          padding: const EdgeInsets.only(top: 6), // space-y-1.5
+                          padding: const EdgeInsets.only(top: 6),
                           child: Row(
                             children: [
                               SizedBox(
-                                width: 96, // w-24
+                                width: 96,
                                 child: Text(
                                   axis.label(t),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 11, // text-[11px]
-                                    color: th.textMuted, // text-muted
+                                    fontSize: 11,
+                                    color: th.textMuted,
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 8), // gap-2
+                              const SizedBox(width: 8),
                               Expanded(
                                 child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(999),
+                                  borderRadius: BorderRadius.circular(Workspace.tight),
                                   child: Container(
-                                    height: 6, // h-1.5
-                                    color: Colors.white.withAlpha(20),
+                                    height: 6,
+                                    color: th.roles.track,
                                     child: FractionallySizedBox(
                                       alignment: Alignment.centerLeft,
                                       widthFactor: (savedMap[axis.key]! * 0.1)
                                           .clamp(0, 1),
-                                      child: Container(
-                                        decoration: BoxDecoration(
-                                          gradient: LinearGradient(
-                                            colors: [
-                                              _kAmber500.withAlpha(204),
-                                              _kAmber400,
-                                            ],
-                                          ),
-                                        ),
-                                      ),
+                                      child: ColoredBox(color: th.roles.progress),
                                     ),
                                   ),
                                 ),
                               ),
                               const SizedBox(width: 8),
                               SizedBox(
-                                width: 16, // w-4
+                                width: 16,
                                 child: Text(
                                   '${savedMap[axis.key]}',
                                   textAlign: TextAlign.right,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
-                                    color: _kSlate200,
+                                    color: th.textPrimary,
                                   ),
                                 ),
                               ),
@@ -1040,8 +896,8 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       if (!first && rows.isNotEmpty) {
         rows.add(
           Container(
-            height: 1,
-            color: Colors.white.withAlpha(15), // divide-white/[0.06]
+            height: Workspace.hairline,
+            color: th.borderSubtle,
           ),
         );
       }
@@ -1050,12 +906,12 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
 
     Widget dlRow({required Widget left, required Widget right}) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10), // py-2.5
+        padding: const EdgeInsets.symmetric(vertical: Workspace.related),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Flexible(child: left),
-            const SizedBox(width: 12), // gap-3
+            const SizedBox(width: 12),
             Flexible(child: right),
           ],
         ),
@@ -1081,10 +937,10 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
           ),
           right: Text(
             widget.formatDate(media.startedAt),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,
-              color: Colors.white,
+              color: th.textPrimary,
             ),
           ),
         ),
@@ -1099,10 +955,10 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
         ),
         right: Text(
           widget.formatDate(media.finishedAt),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w500,
-            color: Colors.white,
+            color: th.textPrimary,
           ),
         ),
       ),
@@ -1161,7 +1017,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     if (comboScope != null) {
       addRow(
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          padding: const EdgeInsets.symmetric(vertical: Workspace.related),
           child: Row(
             children: [
               Text(
@@ -1173,7 +1029,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 12, color: th.textMuted),
               ),
-              const SizedBox(width: 8), // gap-2
+              const SizedBox(width: 8),
               Expanded(
                 child: _VoiceCombo(state: this, t: t, th: th),
               ),
@@ -1186,7 +1042,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     if (media.type == MediaType.game) {
       addRow(
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          padding: const EdgeInsets.symmetric(vertical: Workspace.related),
           child: Row(
             children: [
               Text(
@@ -1212,15 +1068,10 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(bottom: 8), // mb-2
+          padding: const EdgeInsets.only(bottom: 8),
           child: Text(
-            t.detail.historyTitle.toUpperCase(),
-            style: const TextStyle(
-              fontSize: 12, // text-xs
-              fontWeight: FontWeight.w700, // font-bold
-              letterSpacing: 0.6, // tracking-wider
-              color: _kSlate200, // text-slate-200 uppercase tracking-wider
-            ),
+            t.detail.historyTitle,
+            style: Theme.of(context).textTheme.titleSmall,
           ),
         ),
         TsundokuPanel(
@@ -1242,13 +1093,8 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
           children: [
             Expanded(
               child: Text(
-                t.detail.actionsTitle.toUpperCase(),
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.6,
-                  color: _kSlate200,
-                ),
+                t.detail.actionsTitle,
+                style: Theme.of(context).textTheme.titleSmall,
               ),
             ),
             TsundokuPopoverMenu<String>(
@@ -1272,18 +1118,18 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
               trigger: (context, ctx) => IgnorePointer(
                 child: _HoverBuilder(
                   builder: (context, hovered) => Container(
-                    width: 28, // size-sm iconOnly
-                    height: 28,
+                    width: th.target(context),
+                    height: th.target(context),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(
-                        TsundokuPalette.radiusField,
+                        Workspace.radius,
                       ),
                       color: hovered ? th.bgHover : Colors.transparent,
                     ),
                     child: Icon(
                       LucideIcons.ellipsis,
-                      size: 15,
+                      size: Workspace.iconSmall,
                       color: ctx.isOpen ? th.textPrimary : th.textMuted,
                     ),
                   ),
@@ -1292,7 +1138,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
             ),
           ],
         ),
-        const SizedBox(height: 8), // mb-2
+        const SizedBox(height: 8),
         TsundokuPanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1300,7 +1146,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
               _ActionRow(
                 th: th,
                 icon: LucideIcons.refreshCw,
-                iconColor: _kSuccessLine,
+                iconColor: th.success,
                 spin: widget.refreshBusy,
                 label: t.detail.updateMetadata,
                 disabled: widget.refreshBusy,
@@ -1314,7 +1160,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                     style: TextStyle(
                       fontSize: 11,
                       color: th.textMuted,
-                    ), // text-[11px]
+                    ),
                   ),
                 ),
               if (widget.refreshError != null)
@@ -1322,17 +1168,17 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Text(
                     errorMessage(widget.refreshError!, ref.read(i18nProvider)),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: _kRose300,
-                    ), // text-xs rose-300
+                      color: th.dangerText,
+                    ),
                   ),
                 ),
               if (_isOngoing)
                 _ActionRow(
                   th: th,
                   icon: LucideIcons.refreshCw,
-                  iconColor: _kAccentSoft,
+                  iconColor: th.accentSoft,
                   spin: _autoRefreshBusy,
                   label: _autoRefreshBusy
                       ? t.views.calendarChecking
@@ -1358,7 +1204,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
               _ActionRow(
                 th: th,
                 icon: LucideIcons.sparkles,
-                iconColor: _kAccentSoft,
+                iconColor: th.accentSoft,
                 pulse: widget.fillMissingBusy,
                 label: widget.fillMissingBusy
                     ? t.detail.fillMissingRunning
@@ -1369,7 +1215,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
               _ActionRow(
                 th: th,
                 icon: LucideIcons.pencil,
-                iconColor: _kInfoSoft,
+                iconColor: th.roles.info,
                 label: t.detailModal.edit,
                 onTap: widget.onStartEdit,
               ),
@@ -1377,7 +1223,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 _ActionRow(
                   th: th,
                   icon: LucideIcons.layers,
-                  iconColor: _kAccentSoft,
+                  iconColor: th.accentSoft,
                   label: t.franchiseNavigation.manualGrouping,
                   onTap: groupTitles,
                 ),
@@ -1395,10 +1241,10 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Text(
                     errorMessage(widget.deleteError!, ref.read(i18nProvider)),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: _kRose300,
-                    ), // text-xs rose-300
+                      color: th.dangerText,
+                    ),
                   ),
                 ),
             ],
@@ -1432,45 +1278,6 @@ class _HoverBuilderState extends State<_HoverBuilder> {
   }
 }
 
-class _ScorePop extends StatefulWidget {
-  final Widget child;
-
-  const _ScorePop({super.key, required this.child});
-
-  @override
-  State<_ScorePop> createState() => _ScorePopState();
-}
-
-class _ScorePopState extends State<_ScorePop>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _scale;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 160),
-    );
-    _scale = Tween<double>(begin: 1.3, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: const Cubic(0.16, 1, 0.3, 1)),
-    );
-    _controller.forward();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ScaleTransition(scale: _scale, child: widget.child);
-  }
-}
-
 class _DropReasonPill extends ConsumerWidget {
   final MediaDetail media;
 
@@ -1479,6 +1286,7 @@ class _DropReasonPill extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
+    final th = TsundokuTheme.of(context);
     final reason = media.dropReason ?? 'unspecified';
     final label = getDropReasonLabel(reason, t);
 
@@ -1500,27 +1308,21 @@ class _DropReasonPill extends ConsumerWidget {
               );
         },
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          curve: Curves.easeOutCubic,
+          duration: th.motion(Workspace.quick),
+          curve: Workspace.curve,
           padding: const EdgeInsets.symmetric(
             horizontal: 12,
             vertical: 8,
-          ), // px-3 py-2
+          ),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8), // rounded-lg
-            border: Border.all(
-              color: hovered
-                  ? _kRose500.withAlpha(102) // hover:rose-500/40
-                  : _kRose500.withAlpha(64), // rose-500/25
-            ),
-            color: hovered
-                ? _kRose500.withAlpha(51) // hover:rose-500/20
-                : _kRose500.withAlpha(26), // rose-500/10
+            borderRadius: BorderRadius.circular(Workspace.radius),
+            border: Border.all(color: hovered ? th.danger : th.borderSubtle),
+            color: hovered ? th.roles.selected : th.bgCard,
           ),
           child: Row(
             children: [
-              Icon(LucideIcons.ban, size: 13, color: _kRose400),
-              const SizedBox(width: 6), // gap-1.5
+              Icon(LucideIcons.ban, size: Workspace.iconSmall, color: th.dangerText),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text.rich(
                   TextSpan(
@@ -1530,15 +1332,15 @@ class _DropReasonPill extends ConsumerWidget {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
-                          color: _kRose400.withAlpha(204), // rose-400/80
+                          color: th.dangerText,
                         ),
                       ),
                       TextSpan(
                         text: label,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
-                          color: _kRose300,
+                          color: th.dangerText,
                         ),
                       ),
                       if (media.dropNotes != null &&
@@ -1546,8 +1348,8 @@ class _DropReasonPill extends ConsumerWidget {
                         TextSpan(
                           text: ' (${media.dropNotes})',
                           style: TextStyle(
-                            fontSize: 11, // text-[11px]
-                            color: _kRose300.withAlpha(153), // rose-300/60
+                            fontSize: 11,
+                            color: th.dangerText,
                           ),
                         ),
                     ],
@@ -1559,7 +1361,7 @@ class _DropReasonPill extends ConsumerWidget {
               Icon(
                 LucideIcons.pencil,
                 size: 12,
-                color: hovered ? _kRose400 : Colors.transparent,
+                color: hovered ? th.dangerText : Colors.transparent,
               ),
             ],
           ),
@@ -1588,41 +1390,34 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
     final score = st.widget.scoreValue;
     final savedSummary = st._savedSummary;
     final draftSummary = st._draftSummary;
-    final width = st._detailedExpanded ? 288.0 : 192.0; // w-48 / w-72
+    final width = st._detailedExpanded || th.target(context) >= 40 ? 288.0 : 240.0;
 
     return Container(
       width: width,
-      padding: const EdgeInsets.all(12), // p-3
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .55),
+      padding: const EdgeInsets.all(Workspace.field),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12), // rounded-xl
+        borderRadius: BorderRadius.circular(Workspace.panelRadius),
         border: Border.all(
-          color: Colors.white.withAlpha(31),
-        ), // border-white/[0.12]
-        color: th.bgOverlay, // bg-overlay
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0xE6000000), // shadow-black/90
-            offset: Offset(0, 25),
-            blurRadius: 50,
-            spreadRadius: -12,
-          ),
-        ],
+          color: th.borderSubtle,
+        ),
+        color: th.bgOverlay,
       ),
-      child: Column(
+      child: TsundokuSmoothScrollView(child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.only(bottom: 8), // mb-2
+            padding: const EdgeInsets.only(bottom: 8),
             child: Text.rich(
               TextSpan(
                 children: [
                   if (score != null)
                     TextSpan(
                       text: '$score ',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: _kAmber300,
+                        color: th.warning,
                       ),
                     ),
                   TextSpan(
@@ -1635,46 +1430,42 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
                 ],
               ),
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: _kSlate300,
+                color: th.textSecondary,
               ),
             ),
           ),
           Wrap(
-            spacing: 6, // gap-1.5
-            runSpacing: 6,
+            spacing: Workspace.related,
+            runSpacing: Workspace.related,
             children: [
               for (var index = 0; index < 10; index++)
                 _ScoreButton(state: st, th: th, value: index + 1),
             ],
           ),
           Padding(
-            padding: const EdgeInsets.only(top: 10), // mt-2.5
+            padding: const EdgeInsets.only(top: Workspace.related),
             child: Container(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 border: Border(
-                  top: BorderSide(color: Color(0x14FFFFFF)),
-                ), // /[0.08]
+                  top: BorderSide(color: th.borderSubtle),
+                ),
               ),
-              padding: const EdgeInsets.only(top: 8), // pt-2
-              child: GestureDetector(
-                onTap: () => st.sidebarSetState(
+              padding: const EdgeInsets.only(top: 8),
+              child: TsundokuButton(
+                variant: ButtonVariant.ghost,
+                onPressed: () => st.sidebarSetState(
                   () => st._detailedExpanded = !st._detailedExpanded,
                 ),
                 child: Row(
                   children: [
-                    Text(
+                    Expanded(child: Text(
                       t.detail.byCriteria,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: th.textPrimary,
-                      ),
-                    ),
+                    )),
                     if (savedSummary != null) ...[
-                      const SizedBox(width: 6), // gap-1.5
+                      const SizedBox(width: 6),
                       TsundokuBadge(
                         tone: BadgeTone.warning,
                         size: BadgeSize.xs,
@@ -1686,13 +1477,13 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
                         ),
                       ),
                     ],
-                    const Spacer(),
+                    const SizedBox(width: Workspace.related),
                     AnimatedRotation(
                       turns: st._detailedExpanded ? 0.5 : 0,
-                      duration: const Duration(milliseconds: 200),
+                      duration: th.motion(Workspace.quick),
                       child: Icon(
                         LucideIcons.chevronDown,
-                        size: 14,
+                        size: Workspace.iconSmall,
                         color: th.textMuted,
                       ),
                     ),
@@ -1705,10 +1496,10 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Container(
-                decoration: const BoxDecoration(
-                  border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: th.borderSubtle)),
                 ),
-                padding: const EdgeInsets.only(top: 10), // pt-2.5
+                padding: const EdgeInsets.only(top: Workspace.related),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1718,9 +1509,9 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
                         child: Container(
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             border: Border(
-                              top: BorderSide(color: Color(0x14FFFFFF)),
+                              top: BorderSide(color: th.borderSubtle),
                             ),
                           ),
                           padding: const EdgeInsets.only(top: 8),
@@ -1732,116 +1523,45 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
                                 children: [
                                   Text(
                                     t.detail.detailedAverageLabel,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                      color: _kSlate300,
+                                      color: th.textSecondary,
                                     ),
                                   ),
                                   Text(
                                     '★ ${draftSummary.exact.toStringAsFixed(1)}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
-                                      color: _kAmber300,
+                                      color: th.warning,
                                     ),
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 6), // gap-1.5
-                              _HoverBuilder(
-                                builder: (context, hovered) => GestureDetector(
-                                  onTap: () async {
-                                    final json = serializeDetailedScore(
-                                      st._detailedDraft,
-                                    );
-                                    if (st.widget.onSaveDetailedScore != null) {
-                                      await st.widget.onSaveDetailedScore!(
-                                        json,
-                                        draftSummary.rounded,
-                                      );
-                                    } else {
-                                      await st.widget.onSetScore(
-                                        draftSummary.rounded,
-                                      );
-                                    }
-                                    st.widget.onRatingHide();
-                                  },
-                                  child: Container(
-                                    width: double.infinity,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 6,
-                                    ), // px-3 py-1.5
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(8),
-                                      color: hovered
-                                          ? _kAmber400.withAlpha(
-                                              77,
-                                            ) // hover:amber-400/30
-                                          : _kAmber400.withAlpha(
-                                              51,
-                                            ), // bg-amber-400/20
-                                    ),
-                                    child: Text(
-                                      t.detail.saveDetailedScore(
-                                        score: draftSummary.rounded,
-                                      ),
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                        fontSize: 12, // text-xs
-                                        fontWeight: FontWeight.w700,
-                                        color: _kAmber300,
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                              const SizedBox(height: 6),
+                              TsundokuButton(
+                                variant: ButtonVariant.primary,
+                                onPressed: () async {
+                                  final json = serializeDetailedScore(st._detailedDraft);
+                                  if (st.widget.onSaveDetailedScore != null) {
+                                    await st.widget.onSaveDetailedScore!(json,draftSummary.rounded);
+                                  } else {
+                                    await st.widget.onSetScore(draftSummary.rounded);
+                                  }
+                                  if (st.mounted) st.widget.onRatingHide();
+                                },
+                                child: Text(t.detail.saveDetailedScore(score: draftSummary.rounded), textAlign: TextAlign.center),
                               ),
                               if (st.widget.onSaveDetailedScore != null &&
-                                  (score == null ||
-                                      score != draftSummary.rounded))
-                                _HoverBuilder(
-                                  builder: (context, hovered) =>
-                                      GestureDetector(
-                                        onTap: () async {
-                                          final json = serializeDetailedScore(
-                                            st._detailedDraft,
-                                          );
-                                          await st.widget.onSaveDetailedScore!(
-                                            json,
-                                          );
-                                          st.widget.onRatingHide();
-                                        },
-                                        child: Container(
-                                          width: double.infinity,
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 4,
-                                          ), // px-2 py-1
-                                          decoration: BoxDecoration(
-                                            borderRadius: BorderRadius.circular(
-                                              8,
-                                            ),
-                                            color: hovered
-                                                ? Colors.white.withAlpha(
-                                                    26,
-                                                  ) // white/10
-                                                : Colors.white.withAlpha(
-                                                    13,
-                                                  ), // white/5
-                                          ),
-                                          child: Text(
-                                            t.detail.saveCriteriaOnly,
-                                            textAlign: TextAlign.center,
-                                            style: TextStyle(
-                                              fontSize: 11, // text-[11px]
-                                              color: hovered
-                                                  ? Colors.white
-                                                  : _kSlate300,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
+                                  (score == null || score != draftSummary.rounded))
+                                TsundokuButton(
+                                  onPressed: () async {
+                                    final json = serializeDetailedScore(st._detailedDraft);
+                                    await st.widget.onSaveDetailedScore!(json);
+                                    if (st.mounted) st.widget.onRatingHide();
+                                  },
+                                  child: Text(t.detail.saveCriteriaOnly, textAlign: TextAlign.center),
                                 ),
                             ],
                           ),
@@ -1854,14 +1574,15 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
           // Clear rating.
           if (score != null || savedSummary != null)
             Padding(
-              padding: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.only(top: Workspace.related),
               child: Container(
-                decoration: const BoxDecoration(
-                  border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: th.borderSubtle)),
                 ),
                 padding: const EdgeInsets.only(top: 8),
-                child: GestureDetector(
-                  onTap: () {
+                child: TsundokuButton(
+                  variant: ButtonVariant.ghost,
+                  onPressed: () {
                     st.widget.onClearScore();
                     st.sidebarSetState(
                       () => st._detailedDraft = <String, int>{},
@@ -1871,17 +1592,17 @@ class _RatingPopoverState extends ConsumerState<_RatingPopover> {
                   child: Text(
                     t.detail.clearRating,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 12, // text-xs
+                    style: TextStyle(
+                      fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: _kRose400,
+                      color: th.dangerText,
                     ),
                   ),
                 ),
               ),
             ),
         ],
-      ),
+      )),
     );
   }
 }
@@ -1900,39 +1621,17 @@ class _ScoreButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final selected = value == state.widget.scoreValue;
-    return _HoverBuilder(
-      builder: (context, hovered) => GestureDetector(
-        onTap: () {
+    return Semantics(
+      selected: selected,
+      child: SizedBox(width: th.target(context),child: TsundokuButton(
+        variant: selected ? ButtonVariant.primary : ButtonVariant.secondary,
+        size: ButtonSize.icon,
+        onPressed: () {
           unawaited(state.widget.onSetScore(value));
           state.widget.onRatingHide();
         },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          curve: Curves.easeOutCubic,
-          width: 28, // h-7 w-7
-          height: 28,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(6), // rounded-md
-            color: selected
-                ? th
-                      .chartBlue // bg-chart-blue
-                : (hovered
-                      ? th.bgHover
-                      : Colors.white.withAlpha(13)), // bg-white/5
-          ),
-          child: Text(
-            '$value',
-            style: TextStyle(
-              fontSize: 12, // text-xs
-              fontWeight: FontWeight.w700, // font-bold
-              color: selected
-                  ? Colors.white
-                  : (hovered ? Colors.white : _kSlate300),
-            ),
-          ),
-        ),
-      ),
+        child: Text('$value'),
+      )),
     );
   }
 }
@@ -1954,7 +1653,7 @@ class _AxisSlider extends StatelessWidget {
     final t = state.readT();
     final label = axis.label(t);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10), // space-y-2.5
+      padding: const EdgeInsets.only(bottom: Workspace.related),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1965,10 +1664,10 @@ class _AxisSlider extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12, // text-xs
+                  style: TextStyle(
+                    fontSize: 12,
                     fontWeight: FontWeight.w500,
-                    color: _kSlate300,
+                    color: th.textSecondary,
                   ),
                 ),
               ),
@@ -1978,7 +1677,7 @@ class _AxisSlider extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: val != null ? _kAmber300 : th.textMuted,
+                  color: val != null ? th.warning : th.textMuted,
                 ),
               ),
               if (val != null)
@@ -1996,7 +1695,7 @@ class _AxisSlider extends StatelessWidget {
                       child: Text(
                         '✕',
                         style: TextStyle(
-                          fontSize: 10, // text-[10px]
+                          fontSize: 10,
                           color: th.textMuted,
                         ),
                       ),
@@ -2008,12 +1707,12 @@ class _AxisSlider extends StatelessWidget {
           // range 1..10: track h-1.5 white/10, thumb amber.
           SliderTheme(
             data: SliderTheme.of(context).copyWith(
-              trackHeight: 6, // h-1.5
+              trackHeight: 6,
               activeTrackColor: val == null
-                  ? Colors.white.withAlpha(10)
-                  : _kAmber400,
-              inactiveTrackColor: Colors.white.withAlpha(10),
-              thumbColor: _kAmber400,
+                  ? th.roles.track
+                  : th.warning,
+              inactiveTrackColor: th.roles.track,
+              thumbColor: th.warning,
               overlayColor: Colors.transparent,
               trackShape: const RoundedRectSliderTrackShape(),
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
@@ -2146,6 +1845,7 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
   @override
   Widget build(BuildContext context) {
     final widget = this.widget;
+    final th = widget.th;
     final state = widget.state;
     final t = widget.t;
     final comboLabel =
@@ -2179,20 +1879,19 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
               groupId: _tapGroupId,
               onTapOutside: (_) => _closeMenu(),
               child: Material(
-                color: const Color(0xFF151922),
-                elevation: 12,
-                shadowColor: const Color(0x80000000),
+                color: th.bgOverlay,
+                elevation: 2,
                 borderOnForeground: true,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(
-                    TsundokuPalette.radiusSelector,
+                    Workspace.radius,
                   ),
-                  side: const BorderSide(color: Color(0x14FFFFFF)),
+                  side: BorderSide(color: th.borderSubtle),
                 ),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
                     minWidth: menuWidth,
-                    maxWidth: 240,
+                    maxWidth: menuWidth > 240 ? menuWidth : 240,
                     maxHeight: 256,
                   ),
                   child: TsundokuSmoothScrollView(
@@ -2205,7 +1904,7 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
                           Material(
                             color: Colors.transparent,
                             child: InkWell(
-                              borderRadius: BorderRadius.circular(6),
+                              borderRadius: BorderRadius.circular(Workspace.radius),
                               hoverColor: Theme.of(context).hoverColor,
                               onTap: () {
                                 state._commitComboValue(value);
@@ -2261,7 +1960,7 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
               },
               textAlign: TextAlign.right,
               placeholder: t.detail.watchedOnPlaceholder,
-              style: const TextStyle(fontSize: 12, color: Colors.white),
+              style: TextStyle(fontSize: 12, color: th.textPrimary),
               contentPadding: const EdgeInsets.only(left: 12, right: 4),
               suffix: Semantics(
                 button: true,
@@ -2275,13 +1974,13 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
                     child: Center(
                       child: AnimatedRotation(
                         turns: _isOpen ? 0.5 : 0,
-                        duration: const Duration(milliseconds: 200),
+                        duration: th.motion(Workspace.quick),
                         child: Icon(
                           LucideIcons.chevronDown,
-                          size: 13,
+                          size: Workspace.iconSmall,
                           color: _isOpen
-                              ? Colors.white
-                              : Colors.white.withAlpha(153),
+                              ? th.textPrimary
+                              : th.textMuted,
                         ),
                       ),
                     ),
@@ -2434,10 +2133,10 @@ class _ActionRow extends StatelessWidget {
           children: [
             AnimatedRotation(
               turns: spin ? 1 : 0,
-              duration: spin ? const Duration(seconds: 1) : Duration.zero,
-              child: Icon(icon, size: 14, color: iconColor),
+              duration: spin ? th.motion(Workspace.settle) : Duration.zero,
+              child: Icon(icon, size: Workspace.iconSmall, color: iconColor),
             ),
-            const SizedBox(width: 8), // gap-2
+            const SizedBox(width: 8),
             Flexible(
               child: Text(
                 label,
@@ -2513,7 +2212,7 @@ class _HoldDeleteButton extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Row(
                     children: [
-                      Icon(LucideIcons.trash2, size: 14, color: _kRose400),
+                      Icon(LucideIcons.trash2, size: Workspace.iconSmall, color: th.dangerText),
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
@@ -2523,7 +2222,7 @@ class _HoldDeleteButton extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
-                            color: th.dangerText, // text-danger-text
+                            color: th.dangerText,
                           ),
                         ),
                       ),
@@ -2585,13 +2284,13 @@ class _ComboOptionRow extends StatelessWidget {
               alignment: Alignment.center,
               child: Icon(
                 LucideIcons.star,
-                size: 13,
-                color: isFavorite ? _kAmber300 : th.textMuted,
+                size: Workspace.iconSmall,
+                color: isFavorite ? th.warning : th.textMuted,
               ),
             ),
           ),
         ),
-        if (isSelected) Icon(LucideIcons.check, size: 14, color: th.accentSoft),
+        if (isSelected) Icon(LucideIcons.check, size: Workspace.iconSmall, color: th.accentSoft),
       ],
     );
   }

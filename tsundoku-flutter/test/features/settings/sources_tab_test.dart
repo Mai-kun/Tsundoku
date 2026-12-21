@@ -504,18 +504,16 @@ void main() {
               matching: find.byType(Row),
             )
             .at(1),
-        matching: find.byWidgetPredicate(
-          (widget) => widget is Semantics && widget.properties.toggled != null,
-        ),
+        matching: find.byType(Switch),
       );
       expect(
-        tester.widget<Semantics>(databaseSwitch).properties.toggled,
+        tester.widget<Switch>(databaseSwitch).value,
         isFalse,
       );
       await tester.tap(databaseSwitch);
       await tester.pump();
       expect(
-        tester.widget<Semantics>(databaseSwitch).properties.toggled,
+        tester.widget<Switch>(databaseSwitch).value,
         isTrue,
       );
       response.complete(
@@ -529,7 +527,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(
-        tester.widget<Semantics>(databaseSwitch).properties.toggled,
+        tester.widget<Switch>(databaseSwitch).value,
         isTrue,
       );
       expect(
@@ -602,15 +600,13 @@ void main() {
 
       final sourceSwitch = find.descendant(
         of: find.byKey(const ValueKey('anilist')),
-        matching: find.byWidgetPredicate(
-          (widget) => widget is Semantics && widget.properties.toggled != null,
-        ),
+        matching: find.byType(Switch),
       );
-      expect(tester.widget<Semantics>(sourceSwitch).properties.toggled, isTrue);
+      expect(tester.widget<Switch>(sourceSwitch).value, isTrue);
       await tester.tap(sourceSwitch);
       await tester.pump();
       expect(
-        tester.widget<Semantics>(sourceSwitch).properties.toggled,
+        tester.widget<Switch>(sourceSwitch).value,
         isFalse,
       );
 
@@ -624,7 +620,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(tester.widget<Semantics>(sourceSwitch).properties.toggled, isTrue);
+      expect(tester.widget<Switch>(sourceSwitch).value, isTrue);
     },
   );
 

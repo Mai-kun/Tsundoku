@@ -406,7 +406,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Divider(color: Color(0x14FFFFFF), height: 32),
+        Divider(color: theme.borderSubtle, height: 32),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -418,7 +418,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(LucideIcons.fileText, size: 15, color: theme.accent),
+                    Icon(LucideIcons.fileText, size: Workspace.iconSmall, color: theme.accentSoft),
                     const SizedBox(width: 8),
                     Text(
                       u.changelogTitle,
@@ -437,16 +437,16 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: theme.accent.withAlpha(28),
+                      color: theme.roles.subtle,
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: theme.accent.withAlpha(75)),
+                      border: Border.all(color: theme.borderSubtle),
                     ),
                     child: Text(
                       (releaseTitle != null && releaseTitle.isNotEmpty)
                           ? releaseTitle
                           : featured.tagName,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: theme.accentSoft,
                         fontFeatures: const [FontFeature.tabularFigures()],
@@ -460,14 +460,14 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withAlpha(10),
+                      color: theme.bgHover,
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: Colors.white.withAlpha(20)),
+                      border: Border.all(color: theme.borderSubtle),
                     ),
                     child: Text(
                       u.changelogPublishedAt(date: publishedFormatted),
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         color: theme.textMuted,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
@@ -492,7 +492,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                 const SizedBox(height: 4),
                 Text(
                   missingNotes,
-                  style: TextStyle(fontSize: 11, color: theme.textMuted),
+                  style: TextStyle(fontSize: 12, color: theme.textMuted),
                 ),
               ] else ...[
                 const SizedBox(height: 12),
@@ -500,9 +500,9 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: Colors.black.withAlpha(45),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.white.withAlpha(15)),
+                    color: theme.bgHover,
+                    borderRadius: BorderRadius.circular(Workspace.radius),
+                    border: Border.all(color: theme.borderSubtle),
                   ),
                   child: _ChangelogMarkdownView(
                     markdown: split.body,
@@ -511,7 +511,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                 ),
               ],
               if (compareUrl != null) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: Workspace.related),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: _buildCompareLink(
@@ -525,13 +525,13 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
           ],
         ),
         if (historyItems.isNotEmpty) ...[
-          const Divider(color: Color(0x14FFFFFF), height: 32),
+          Divider(color: theme.borderSubtle, height: 32),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Icon(LucideIcons.history, size: 15, color: theme.accent),
+                  Icon(LucideIcons.history, size: Workspace.iconSmall, color: theme.accentSoft),
                   const SizedBox(width: 8),
                   Text(
                     u.changelogHistoryTitle,
@@ -545,7 +545,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
               ),
               const SizedBox(height: 12),
               for (var i = 0; i < historyItems.length; i++) ...[
-                if (i > 0) const SizedBox(height: 10),
+                if (i > 0) const SizedBox(height: Workspace.related),
                 _ReleaseHistoryItemCard(
                   key: ValueKey(historyItems[i].tag),
                   entry: historyItems[i],
@@ -661,10 +661,10 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                                         current: update.currentVersion,
                                         latest: update.latestVersion ?? '',
                                       ),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
-                                        color: Color(0xFF34D399),
+                                        color: theme.success,
                                       ),
                                     ),
                                     if (update.assetSizeBytes != null &&
@@ -689,10 +689,10 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                                         current: update.currentVersion,
                                         latest: update.latestVersion ?? '',
                                       ),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
-                                        color: Color(0xFFFBBF24),
+                                        color: theme.warning,
                                       ),
                                     ),
                                     const SizedBox(height: 4),
@@ -701,10 +701,10 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                                         t,
                                         update.selfUpdateUnavailableReason,
                                       ),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
-                                        color: Color(0xFFF87171),
+                                        color: theme.danger,
                                       ),
                                     ),
                                   ] else
@@ -744,17 +744,6 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                       ),
                       const SizedBox(width: 16),
                       OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: theme.textSecondary,
-                          side: BorderSide(color: theme.borderSubtle),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
                         onPressed: (_isChecking || _isApplying)
                             ? null
                             : _handleCheckUpdate,
@@ -766,7 +755,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                                   strokeWidth: 2,
                                 ),
                               )
-                            : const Icon(LucideIcons.refreshCw, size: 13),
+                            : const Icon(LucideIcons.refreshCw, size: Workspace.iconSmall),
                         label: Text(
                           u.checkButton,
                           style: const TextStyle(fontSize: 12),
@@ -792,30 +781,19 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: theme.accent,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 12,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
                           onPressed: _isApplying || _isChecking
                               ? null
                               : _handleApplyUpdate,
                           icon: _isApplying
-                              ? const SizedBox(
+                              ? SizedBox(
                                   width: 14,
                                   height: 14,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    color: Colors.white,
+                                    color: theme.roles.onAccent,
                                   ),
                                 )
-                              : const Icon(LucideIcons.download, size: 14),
+                              : const Icon(LucideIcons.download, size: Workspace.iconSmall),
                           label: Text(
                             u.installButton,
                             style: const TextStyle(
@@ -829,17 +807,6 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                           LinkContextArea(
                             url: update.releaseUrl,
                             child: OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: theme.textSecondary,
-                                side: BorderSide(color: theme.borderSubtle),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 12,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                              ),
                               onPressed: _isApplying
                                   ? null
                                   : () => platformService.openExternalUrl(
@@ -847,7 +814,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                                     ),
                               icon: const Icon(
                                 LucideIcons.externalLink,
-                                size: 14,
+                                size: Workspace.iconSmall,
                               ),
                               label: Text(
                                 u.openOnGithub,
@@ -865,8 +832,8 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                           width: double.infinity,
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: Colors.black.withAlpha(40),
-                            borderRadius: BorderRadius.circular(8),
+                            color: theme.bgHover,
+                            borderRadius: BorderRadius.circular(Workspace.radius),
                             border: Border.all(color: theme.borderSubtle),
                           ),
                           child: Column(
@@ -914,7 +881,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                                 child: progress == null
                                     ? LinearProgressIndicator(
                                         minHeight: 6,
-                                        color: theme.accent,
+                                        color: theme.accentSoft,
                                         backgroundColor: theme.bgElevated,
                                       )
                                     : TweenAnimationBuilder<double>(
@@ -931,7 +898,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                                             LinearProgressIndicator(
                                               value: value,
                                               minHeight: 6,
-                                              color: theme.accent,
+                                              color: theme.accentSoft,
                                               backgroundColor: theme.bgElevated,
                                             ),
                                       ),
@@ -942,53 +909,40 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                       ),
                     ],
                     if (_applyError != null) ...[
-                      const SizedBox(height: 14),
+                      const SizedBox(height: Workspace.field),
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF87171).withAlpha(20),
-                          borderRadius: BorderRadius.circular(8),
+                          color: theme.roles.subtle,
+                          borderRadius: BorderRadius.circular(Workspace.radius),
                           border: Border.all(
-                            color: const Color(0xFFF87171).withAlpha(90),
+                            color: theme.borderSubtle,
                           ),
                         ),
                         child: Row(
                           children: [
-                            const Icon(
+                            Icon(
                               LucideIcons.circleAlert,
                               size: 16,
-                              color: Color(0xFFF87171),
+                              color: theme.danger,
                             ),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: Workspace.related),
                             Expanded(
                               child: Text(
                                 _applyError!,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
-                                  color: Color(0xFFF87171),
+                                  color: theme.danger,
                                 ),
                               ),
                             ),
                             const SizedBox(width: 12),
                             OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: const Color(0xFFF87171),
-                                side: BorderSide(
-                                  color: const Color(0xFFF87171).withAlpha(120),
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                              ),
                               onPressed: _isApplying || _isChecking
                                   ? null
                                   : _handleApplyUpdate,
-                              icon: const Icon(LucideIcons.rotateCcw, size: 13),
+                              icon: const Icon(LucideIcons.rotateCcw, size: Workspace.iconSmall),
                               label: Text(
                                 u.retryButton,
                                 style: const TextStyle(fontSize: 12),
@@ -1006,20 +960,9 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                     LinkContextArea(
                       url: update.releaseUrl,
                       child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: theme.accent,
-                          side: BorderSide(color: theme.accent.withAlpha(100)),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 10,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
                         onPressed: () =>
                             platformService.openExternalUrl(update.releaseUrl!),
-                        icon: const Icon(LucideIcons.externalLink, size: 14),
+                        icon: const Icon(LucideIcons.externalLink, size: Workspace.iconSmall),
                         label: Text(u.openOnGithub),
                       ),
                     ),
@@ -1057,7 +1000,7 @@ class _ChangelogMarkdownView extends StatelessWidget {
       final line = rawLine.trimRight();
       if (line.trim().isEmpty) {
         if (children.isNotEmpty) {
-          children.add(const SizedBox(height: 6));
+          children.add(const SizedBox(height: Workspace.related));
         }
         continue;
       }
@@ -1258,14 +1201,8 @@ Widget _buildCompareLink(TsundokuTheme theme, String label, String url) {
   return LinkContextArea(
     url: url,
     child: OutlinedButton.icon(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: theme.textSecondary,
-        side: BorderSide(color: theme.borderSubtle),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-      ),
       onPressed: () => platformService.openExternalUrl(url),
-      icon: const Icon(LucideIcons.gitCompare, size: 13),
+      icon: const Icon(LucideIcons.gitCompare, size: Workspace.iconSmall),
       label: Text(label, style: const TextStyle(fontSize: 12)),
     ),
   );
@@ -1309,16 +1246,16 @@ class _ReleaseHistoryItemCardState extends State<_ReleaseHistoryItemCard> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.black.withAlpha(35),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.white.withAlpha(15)),
+        color: theme.bgHover,
+        borderRadius: BorderRadius.circular(Workspace.radius),
+        border: Border.all(color: theme.borderSubtle),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           InkWell(
             onTap: () => setState(() => _expanded = !_expanded),
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(Workspace.radius),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               child: Row(
@@ -1329,14 +1266,14 @@ class _ReleaseHistoryItemCardState extends State<_ReleaseHistoryItemCard> {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: theme.accent.withAlpha(24),
+                      color: theme.roles.subtle,
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: theme.accent.withAlpha(65)),
+                      border: Border.all(color: theme.borderSubtle),
                     ),
                     child: Text(
                       entry.tag,
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: theme.accentSoft,
                         fontFeatures: const [FontFeature.tabularFigures()],
@@ -1344,11 +1281,11 @@ class _ReleaseHistoryItemCardState extends State<_ReleaseHistoryItemCard> {
                     ),
                   ),
                   if (entry.date.isNotEmpty) ...[
-                    const SizedBox(width: 10),
+                    const SizedBox(width: Workspace.related),
                     Text(
                       entry.date,
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
                         color: theme.textMuted,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
@@ -1361,7 +1298,7 @@ class _ReleaseHistoryItemCardState extends State<_ReleaseHistoryItemCard> {
                       child: IconButton(
                         icon: Icon(
                           LucideIcons.externalLink,
-                          size: 13,
+                          size: Workspace.iconSmall,
                           color: theme.textMuted,
                         ),
                         padding: EdgeInsets.zero,
@@ -1377,7 +1314,7 @@ class _ReleaseHistoryItemCardState extends State<_ReleaseHistoryItemCard> {
                     _expanded
                         ? LucideIcons.chevronDown
                         : LucideIcons.chevronRight,
-                    size: 15,
+                    size: Workspace.iconSmall,
                     color: theme.textMuted,
                   ),
                 ],
@@ -1385,7 +1322,7 @@ class _ReleaseHistoryItemCardState extends State<_ReleaseHistoryItemCard> {
             ),
           ),
           if (_expanded) ...[
-            Divider(color: Colors.white.withAlpha(14), height: 1),
+            Divider(color: theme.borderSubtle, height: 1),
             Padding(
               padding: const EdgeInsets.all(14),
               child: Column(
@@ -1394,12 +1331,12 @@ class _ReleaseHistoryItemCardState extends State<_ReleaseHistoryItemCard> {
                   if (entry.notes.isEmpty)
                     Text(
                       widget.missingNotes,
-                      style: TextStyle(fontSize: 11, color: theme.textMuted),
+                      style: TextStyle(fontSize: 12, color: theme.textMuted),
                     )
                   else
                     _ChangelogMarkdownView(markdown: entry.notes, theme: theme),
                   if (compareUrl != null) ...[
-                    const SizedBox(height: 10),
+                    const SizedBox(height: Workspace.related),
                     _buildCompareLink(theme, widget.compareLabel, compareUrl),
                   ],
                 ],

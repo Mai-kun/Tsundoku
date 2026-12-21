@@ -382,20 +382,17 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                       onSubmitted: (_) => submit(),
                       obscureText: obscureToken,
                       placeholder: t.serverConnect.tokenPlaceholder,
-                      suffix: GestureDetector(
-                        onTap: isSubmitting
+                      suffix: IconButton(
+                        tooltip:obscureToken?t.appearance.showSecret:t.appearance.hideSecret,
+                        onPressed: isSubmitting
                             ? null
                             : () => setDialogState(
                                 () => obscureToken = !obscureToken,
                               ),
-                        child: Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: Icon(
+                        icon: Icon(
                             obscureToken ? LucideIcons.eye : LucideIcons.eyeOff,
-                            size: 16,
-                            color: theme.textMuted,
+                            size: Workspace.iconSmall,
                           ),
-                        ),
                       ),
                     ),
                     if (errorMsg != null) ...[

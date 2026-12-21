@@ -1,0 +1,113 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/api/server_session.dart';
+import 'package:tsundoku_flutter/shared/i18n/index.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
+import 'package:tsundoku_flutter/widgets/stats/cycle_stats_panel.dart';
+
+class _StatsApi extends TsundokuApi {
+  _StatsApi() : super(Dio());
+
+  final requests = <Map<String, dynamic>>[];
+  final first = Completer<Map<String, dynamic>>();
+
+  @override
+  Future<T> requestJson<T>(
+    String path, {
+    String method = 'GET',
+    Object? body,
+    Map<String, dynamic>? query,
+    T Function(Object? json)? parse,
+    CancelToken? cancelToken,
+    String? contentType,
+    Duration? sendTimeout,
+    Duration? receiveTimeout,
+    bool trackActivity = true,
+  }) async {
+    expect(path, '/api/media/cycle-stats');
+    requests.add(query!);
+    if (requests.length == 1) return (await first.future) as T;
+    return <String, dynamic>{
+      'completedWorks': 4,
+      'completedCycles': 6,
+      'repeatedCompletions': 2,
+      'droppedCycles': 0,
+      'undatedCompletions': 1,
+      'lifetimePages': 503,
+    } as T;
+  }
+}
+
+Future<void> _pump(WidgetTester tester, _StatsApi api, Locale locale) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        apiClientProvider.overrideWithValue(api),
+        i18nProvider.overrideWith(() => I18nController(locale)),
+        tProvider.overrideWithValue(translationsFor(locale)),
+      ],
+      child: MaterialApp(
+        theme: buildTsundokuTheme(),
+        home: const Scaffold(
+          body: SingleChildScrollView(child: CycleStatsPanel(refreshKey: 0)),
+        ),
+      ),
+    ),
+  );
+}
+
+void main() {
+  testWidgets('summary loads on demand and keeps data from the selected year', (tester) async {
+    final api = _StatsApi();
+    final t = translationsFor(Locale.en);
+    await _pump(tester, api, Locale.en);
+    expect(api.requests, isEmpty);
+    await tester.tap(find.text(t.cycleStats.title));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(api.requests.single, isEmpty);
+    await tester.tap(find.text(t.cycleStats.year));
+    await tester.pumpAndSettle();
+    expect(api.requests.last, {'year': DateTime.now().year});
+    expect(find.text('4'), findsOneWidget);
+    expect(find.text('6'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text(t.cycleStats.steam), findsNothing);
+    api.first.complete({'completedCycles': 222});
+    await tester.pumpAndSettle();
+    expect(find.text('222'), findsNothing);
+    await tester.tap(find.byTooltip(t.cycleStats.previous));
+    await tester.pumpAndSettle();
+    expect(api.requests.last, {'year': DateTime.now().year - 1});
+  });
+
+  testWidgets('narrow Russian controls survive a profile switch during load', (tester) async {
+    tester.view.physicalSize = const Size(320, 700);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final api = _StatsApi();
+    final t = translationsFor(Locale.ru);
+    await _pump(tester, api, Locale.ru);
+    await tester.tap(find.text(t.cycleStats.title));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    final container = ProviderScope.containerOf(tester.element(find.byType(CycleStatsPanel)), listen: false);
+    container.read(serverSessionProvider.notifier).activate(
+      (profileId: 'other', url: 'https://other.invalid', token: null),
+    );
+    await tester.pumpAndSettle();
+    api.first.complete({'manualGameHours': 991});
+    await tester.pumpAndSettle();
+    expect(api.requests, hasLength(2));
+    expect(find.text('991'), findsNothing);
+    expect(find.text('503'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

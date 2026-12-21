@@ -3,6 +3,7 @@ using MediaTracker.Server.Features.External.GetExternalRelations;
 using MediaTracker.Server.Features.External.RefreshMetadata;
 using MediaTracker.Server.Features.Media.MediaContract;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
+using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.Persistence;
 
 namespace MediaTracker.Server.Features.Media.GetRecommendations;
@@ -44,32 +45,67 @@ public sealed class GetRecommendationsHandler(
         }
 
         var now = DateTime.UtcNow;
+        var type = AggregatorTypes.Resolve(item);
 
         // The whole point of the cache: a copy younger than the lifetime is authoritative, so the
         // provider is not asked again. ForceRefresh is the "reload" button on the panel.
         if (!command.ForceRefresh && item.HasFreshRecommendations(now))
         {
-            return Result<IReadOnlyList<ExternalRecommendationDto>>.Success(
-                MediaJsonCache.Deserialize<ExternalRecommendationDto>(item.RecommendationsJson));
+            var cached = MediaJsonCache.Deserialize<ExternalRecommendationDto>(item.RecommendationsJson);
+            if (MatchesSource(cached, type, command.Source))
+            {
+                return Result<IReadOnlyList<ExternalRecommendationDto>>.Success(cached);
+            }
+        }
+
+        var offline = await AppSettingStore.ReadAsync(db, AppSettingStore.OfflineModeKey, ct);
+        if (string.Equals(offline, "true", StringComparison.OrdinalIgnoreCase))
+        {
+            return Result<IReadOnlyList<ExternalRecommendationDto>>.Failure(
+                Error.Unavailable("Recommendations cannot be fetched in offline mode."));
         }
 
         var fetched = await relations.HandleAsync(
-            new GetExternalRelationsQuery(AggregatorTypes.Resolve(item), item.ExternalId, item.Title,
+            new GetExternalRelationsQuery(type, item.ExternalId, item.Title,
                 command.Source, "recommendations")
-            { LibraryItem = item }, ct);
+            { LibraryItem = item, ForceRefresh = command.ForceRefresh }, ct);
         if (!fetched.TryGetValue(out var found))
         {
             return Result<IReadOnlyList<ExternalRecommendationDto>>.Failure(fetched.Error!);
         }
 
-        IReadOnlyList<ExternalRecommendationDto> recommendations = [.. found.Select(ToRecommendation)];
+        var recommendations = found.Select(ToRecommendation).ToList();
 
         // An empty result is stored too. Without the timestamp it would leave the row looking never
         // fetched, and every later open would re-ask a source that has nothing to give.
-        item.CacheRecommendations(MediaJsonCache.Serialize(recommendations), now);
-        await db.UpdateMediaItemAsync(item, ct);
+        if (!await db.TryCacheRecommendationsAsync(item, MediaJsonCache.Serialize(recommendations), now, ct))
+        {
+            return Result<IReadOnlyList<ExternalRecommendationDto>>.Failure(
+                Error.Conflict("The media item or recommendations changed during the request."));
+        }
 
         return Result<IReadOnlyList<ExternalRecommendationDto>>.Success(recommendations);
+    }
+
+    private static bool MatchesSource(IReadOnlyList<ExternalRecommendationDto> cached, string type, string? source)
+    {
+        if (string.IsNullOrWhiteSpace(source))
+        {
+            return true;
+        }
+
+        var requested = MediaMerger.NormalizeSourceKey(source);
+        if (requested == "steam" && type == "game")
+        {
+            requested = "rawg";
+        }
+
+        // Empty legacy lists have no provider marker. Linked novels also support
+        // AniList on explicit request, without a default relation source.
+        var supported = type == "book" ? "anilist" : GetExternalRelationsHandler.DefaultSource(type);
+        return requested == supported
+            && cached.All(row => !string.IsNullOrWhiteSpace(row.Source)
+                && MediaMerger.NormalizeSourceKey(row.Source) == requested);
     }
 
     private static ExternalRecommendationDto ToRecommendation(ExternalRelationDto relation) =>

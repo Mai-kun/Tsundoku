@@ -139,7 +139,8 @@ public sealed class GetExternalRelationsHandler(
     }
 
     private static Result<IReadOnlyList<ExternalRelationDto>> Unconfirmed(GetExternalRelationsQuery query, string source) =>
-        query.IsBackgroundScan || query.ForceRefresh
+        query.IsBackgroundScan || query.ForceRefresh ||
+            string.Equals(query.Kind, "recommendations", StringComparison.OrdinalIgnoreCase)
             ? Result<IReadOnlyList<ExternalRelationDto>>.Failure(Error.NotFound($"No matching title could be checked in {source}."))
             : Result<IReadOnlyList<ExternalRelationDto>>.Success([]);
 
@@ -228,7 +229,8 @@ public sealed class GetExternalRelationsHandler(
         if (source == "rawg" && type == "game")
         {
             var games = wantsRecommendations
-                ? await gameService.GetRecommendationsAsync(externalId, title, null, null, ct)
+                ? await gameService.GetRecommendationsAsync(
+                    externalId, title, null, null, ct, requireConfirmed: true, releaseYear)
                 : await gameService.GetRelatedAsync(externalId, title, null, null, ct, releaseYear);
             if (games is null)
             {
@@ -316,7 +318,7 @@ public sealed class GetExternalRelationsHandler(
         var value => value,
     };
 
-    private static string DefaultSource(string type) => type switch
+    internal static string DefaultSource(string type) => type switch
     {
         "anime" or "manga" => "anilist",
         "movie" or "tvshow" => "tmdb",

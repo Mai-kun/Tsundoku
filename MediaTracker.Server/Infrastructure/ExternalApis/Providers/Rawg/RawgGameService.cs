@@ -152,11 +152,17 @@ public sealed partial class RawgGameService(
         string? title,
         string? externalSource,
         string? externalId,
-        CancellationToken ct
+        CancellationToken ct,
+        bool requireConfirmed = false,
+        int? releaseYear = null
     )
     {
         if (string.IsNullOrWhiteSpace(options.Value.RawgApiKey))
         {
+            if (requireConfirmed)
+            {
+                throw new SourceUnavailableException("rawg", "No key configured.");
+            }
             return [];
         }
 
@@ -167,10 +173,16 @@ public sealed partial class RawgGameService(
                 title,
                 externalSource,
                 externalId,
-                ct
+                ct,
+                requireExactTitle: requireConfirmed,
+                releaseYear
             );
             if (rawgGameId is null)
             {
+                if (requireConfirmed)
+                {
+                    throw new SourceUnavailableException("rawg", "No matching game.");
+                }
                 logger.LogWarning(
                     "RAWG recommendations: could not resolve a game id for '{Title}'",
                     title
@@ -182,7 +194,11 @@ public sealed partial class RawgGameService(
             // Ceiling: same-genre, popularity-ordered.
             // Note: RAWG /games/{id}/suggested (their CV-based "similar games") answers 401 on the
             // free plan — it is a paid Business feature. Revisit if the account is upgraded.
-            var detail = await GetAsync<RawgDetailRoot>($"{RawgApiUrl}/games/{rawgGameId}", ct);
+            var detail = await GetAsync<RawgDetailRoot>($"{RawgApiUrl}/games/{Uri.EscapeDataString(rawgGameId)}", ct);
+            if (requireConfirmed && detail?.Genres is null)
+            {
+                throw new SourceUnavailableException("rawg", "Invalid game response.");
+            }
             var genreIds = detail?.Genres?.Select(g => g.Id).Where(id => id > 0).ToList() ?? [];
             if (genreIds.Count == 0)
             {
@@ -194,6 +210,10 @@ public sealed partial class RawgGameService(
             var url =
                 $"{RawgApiUrl}/games?genres={genresParam}&exclude={Uri.EscapeDataString(rawgGameId)}&ordering=-rating&page_size=12";
             var similar = await GetAsync<RawgSearchRoot>(url, ct);
+            if (requireConfirmed && similar?.Results is null)
+            {
+                throw new SourceUnavailableException("rawg", "Invalid recommendations response.");
+            }
 
             return similar?.Results is { Count: > 0 } matches
                 ? [.. matches.Where(g => !string.IsNullOrWhiteSpace(g.Name)).Select(ToRelatedItem)]
@@ -203,7 +223,7 @@ public sealed partial class RawgGameService(
         {
             throw;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!requireConfirmed)
         {
             logger.LogWarning(ex, "RAWG recommendations failed for '{Title}'", title);
             return [];

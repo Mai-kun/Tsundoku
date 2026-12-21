@@ -53,8 +53,7 @@ Future<bool> confirmProgressReset(
   MediaItem item,
   MediaStatus next,
 ) async {
-  if (item.status != MediaStatus.completed ||
-      next == MediaStatus.completed ||
+  if (!item.resetsProgressOnStatusChange(next) ||
       item.type == MediaType.movie) {
     return true;
   }
@@ -108,19 +107,17 @@ CardStatusState createCardStatus(CardStatusOptions options) {
 
     final prevItem = item;
     final prevStatus = item.status;
-    final leavesCompleted =
-        prevStatus == MediaStatus.completed &&
-        newStatus != MediaStatus.completed;
-    if (leavesCompleted && item.type != MediaType.movie) {
+    final resetsProgress = item.resetsProgressOnStatusChange(newStatus);
+    if (resetsProgress && item.type != MediaType.movie) {
       final confirmed = await confirmProgressReset(ref, item, newStatus);
       if (!confirmed || !ownsItem()) return;
     }
-    final progressBeforeReset = leavesCompleted ? readCardProgress(item) : null;
+    final progressBeforeReset = resetsProgress ? readCardProgress(item) : null;
     var current = item.copyWithFields(status: newStatus);
     if (newStatus != MediaStatus.dropped) {
       current = current.clearDropReasons();
     }
-    if (leavesCompleted) {
+    if (resetsProgress) {
       // Rule 2: leaving Completed is the only status change that resets
       // progress.
       current = writeCardProgress(current, 0);

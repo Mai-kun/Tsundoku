@@ -164,6 +164,7 @@ void main() {
     await tester.pumpWidget(_buildTestSubject());
     await tester.pumpAndSettle();
 
+    final labelOffsets = <double>{};
     for (final section in [
       'Общие',
       'Источники и поиск',
@@ -171,8 +172,14 @@ void main() {
       'Серверы и доступ',
       'Приложение',
     ]) {
-      expect(find.text(section), findsWidgets);
+      final label = find.descendant(
+        of: find.byType(TextButton),
+        matching: find.text(section),
+      );
+      expect(label, findsOneWidget);
+      labelOffsets.add(tester.getTopLeft(label).dx);
     }
+    expect(labelOffsets, hasLength(1));
     expect(find.text('Провайдеры'), findsOneWidget);
     expect(find.text('Сеть и офлайн-базы'), findsOneWidget);
 

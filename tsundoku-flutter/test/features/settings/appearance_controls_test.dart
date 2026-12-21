@@ -111,6 +111,20 @@ void main() {
     expect(index.match('палитра контраст'), contains(SettingsTab.appearance));
   });
 
+  testWidgets('flavor options keep the palette grid anchored', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1080, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final recorder = await _mount(tester);
+    final palette = find.byKey(const ValueKey('appearance-catppuccin'));
+    final anchor = tester.getTopLeft(palette);
+    await tester.tap(palette);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(palette), anchor);
+    final flavor = _container(tester).read(app.tProvider).appearance.darkFlavor;
+    expect(tester.getTopLeft(find.text(flavor)).dy, greaterThan(anchor.dy));
+    expect(recorder.attempts, 0);
+  });
+
   testWidgets(
     'draft, invalid input and cancel never persist, valid apply writes once',
     (tester) async {

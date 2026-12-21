@@ -615,7 +615,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
             constraints: const BoxConstraints(minHeight: 288),
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: tokens.roles.error.withAlpha(13),
+              color: tokens.roles.subtle,
               borderRadius: BorderRadius.circular(Workspace.radius),
             ),
             child: Center(
@@ -903,7 +903,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: tokens.roles.warning.withAlpha(26),
+                        color: tokens.roles.card,
                         borderRadius: BorderRadius.circular(Workspace.radius),
                         border: Border.all(
                           color: tokens.roles.warning.withAlpha(51),
@@ -1248,7 +1248,7 @@ class _HistoryViewState extends ConsumerState<HistoryView>
         constraints: const BoxConstraints(minHeight: 288),
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: tokens.roles.error.withAlpha(13),
+          color: tokens.roles.subtle,
           borderRadius: BorderRadius.circular(Workspace.radius),
         ),
         child: Center(

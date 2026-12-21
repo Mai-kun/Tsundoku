@@ -335,7 +335,7 @@ class _GoalsViewState extends ConsumerState<GoalsView>
     return Container(
       padding: const EdgeInsets.all(Workspace.inset),
       decoration: BoxDecoration(
-        color: TsundokuTheme.of(context).roles.error.withAlpha(26),
+        color: TsundokuTheme.of(context).roles.subtle,
         borderRadius: BorderRadius.circular(Workspace.radius),
         border: Border.all(
           color: TsundokuTheme.of(context).roles.error.withAlpha(64),

@@ -572,7 +572,7 @@ class _CreateGoalModalState extends ConsumerState<CreateGoalModal>
                       child: Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: tokens.roles.error.withAlpha(26),
+                          color: tokens.roles.subtle,
                           borderRadius: BorderRadius.circular(Workspace.radius),
                           border: Border.all(
                             color: tokens.roles.error.withAlpha(64),

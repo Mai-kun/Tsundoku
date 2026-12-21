@@ -612,7 +612,7 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8), // rounded-lg
                 border: Border.all(color: th.success.withAlpha(51)),
-                color: th.success.withAlpha(26),
+                color: th.bgCard,
               ),
               child: Text(
                 t.mediaDetailUi.fillMissing.allFilled,
@@ -673,7 +673,7 @@ class _PreviewRow extends StatelessWidget {
         border: Border.all(
           color: hasValue ? th.success.withAlpha(64) : th.borderSubtle,
         ),
-        color: hasValue ? th.success.withAlpha(26) : th.bgHover,
+        color: hasValue ? th.bgCard : th.bgHover,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -705,10 +705,7 @@ class _PreviewRow extends StatelessWidget {
                           ),
                           TextSpan(
                             text: ' — $value',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: th.success.withAlpha(204),
-                            ),
+                            style: TextStyle(fontSize: 12, color: th.success),
                           ),
                         ],
                       ),
@@ -760,7 +757,7 @@ class _PreviewRow extends StatelessWidget {
               ), // px-1.5 py-0.5
               decoration: BoxDecoration(
                 border: Border.all(color: th.success.withAlpha(77)),
-                color: th.success.withAlpha(51),
+                color: th.bgCard,
                 borderRadius: BorderRadius.circular(4), // rounded
               ),
               child: Text(

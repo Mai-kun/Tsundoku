@@ -971,11 +971,9 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                                         vertical: 2,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: tokens.roles.warning.withAlpha(
-                                          38,
-                                        ),
+                                        color: tokens.roles.card,
                                         borderRadius: BorderRadius.circular(
-                                          999,
+                                          Workspace.radius,
                                         ),
                                         border: Border.all(
                                           color: tokens.roles.warning.withAlpha(
@@ -1861,9 +1859,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: item.kind == CalendarEventKind.airDate
-                    ? tokens.roles.success.withAlpha(26)
-                    : tokens.roles.warning.withAlpha(26),
+                color: tokens.roles.card,
                 borderRadius: BorderRadius.circular(Workspace.radius),
                 border: Border.all(
                   color: item.kind == CalendarEventKind.airDate
@@ -2053,7 +2049,7 @@ class _CalendarViewState extends ConsumerState<CalendarView>
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: tokens.roles.error.withAlpha(13),
+        color: tokens.roles.subtle,
         borderRadius: BorderRadius.circular(Workspace.panelRadius),
       ),
       child: Center(

@@ -26,35 +26,30 @@ enum BadgeSize { xs, sm }
         text: th.textSecondary,
       );
     case BadgeTone.accent:
-      // border-accent-bright/30 bg-accent-bright/15 text-accent-soft
       return (
         border: th.accentBright.withValues(alpha: 0.3),
-        background: th.accentBright.withValues(alpha: 0.15),
+        background: th.roles.selected,
         text: th.accentSoft,
       );
     case BadgeTone.info:
-      // border-info-line/30 bg-info-line/10 text-info-soft
       return (
         border: th.roles.info.withValues(alpha: 0.3),
         background: th.bgCard,
         text: th.roles.info,
       );
     case BadgeTone.success:
-      // border-success-line/30 bg-success-line/10 text-success-soft
       return (
         border: th.success.withValues(alpha: 0.3),
         background: th.bgCard,
         text: th.success,
       );
     case BadgeTone.warning:
-      // border-warning-line/30 bg-warning-line/10 text-warning-text
       return (
         border: th.warning.withValues(alpha: 0.3),
         background: th.bgCard,
         text: th.warningText,
       );
     case BadgeTone.danger:
-      // border-danger/30 bg-danger-soft text-danger-text
       return (
         border: th.danger.withValues(alpha: 0.3),
         background: th.dangerSoft,

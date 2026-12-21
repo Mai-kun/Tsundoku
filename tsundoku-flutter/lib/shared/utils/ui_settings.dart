@@ -16,6 +16,7 @@ import '../api/server_session.dart';
 import '../i18n/generated/legacy_shared.g.dart' as legacy;
 import '../i18n/index.dart' as app_i18n;
 import '../search/search_commands.dart';
+import '../theme/visual_preferences.dart';
 import '../types/enums.dart';
 import '../ui/toast.dart';
 import '../../views/category_model.dart';
@@ -27,6 +28,7 @@ export 'jsonc.dart' show parseJsonc, stripJsoncSyntax;
 export 'window_geometry.dart' show WindowGeometry, clampWindowGeometry;
 
 const String _prefix = 'tsundoku_';
+const String _visualKey = 'tsundoku_visual_preferences';
 const Set<String> _detailViews = <String>{'detail', 'seasons'};
 
 const String _bookPageMinutesKey = 'tsundoku_reading_book_page_minutes';
@@ -328,7 +330,10 @@ class UiSettingsState {
   Map<String, String> get searchAliases =>
       _searchAliases ?? defaultSearchAliases;
 
-  /// Color theme id (`ThemeId = "obsidian"`).
+  final VisualPreferences visualPreferences;
+  final bool visualReplacementRequired;
+
+  /// Legacy server compatibility field, independent of device appearance.
   final String theme;
 
   /// Import presets by provider.
@@ -363,6 +368,8 @@ class UiSettingsState {
     this.quotesNotesRatio = 0.5,
     this._searchAliases,
     this.autoExternalSearch = true,
+    this.visualPreferences = const VisualPreferences(),
+    this.visualReplacementRequired = false,
     this.theme = 'obsidian',
     this.importPresets = const <String, ImportPreset>{},
     this.paceByKind = const <String, int>{},
@@ -390,6 +397,8 @@ class UiSettingsState {
     double? quotesNotesRatio,
     Map<String, String>? searchAliases,
     bool? autoExternalSearch,
+    VisualPreferences? visualPreferences,
+    bool? visualReplacementRequired,
     String? theme,
     Map<String, ImportPreset>? importPresets,
     Map<String, int>? paceByKind,
@@ -415,6 +424,9 @@ class UiSettingsState {
     quotesNotesRatio: quotesNotesRatio ?? this.quotesNotesRatio,
     searchAliases: searchAliases ?? this.searchAliases,
     autoExternalSearch: autoExternalSearch ?? this.autoExternalSearch,
+    visualPreferences: visualPreferences ?? this.visualPreferences,
+    visualReplacementRequired:
+        visualReplacementRequired ?? this.visualReplacementRequired,
     theme: theme ?? this.theme,
     importPresets: importPresets ?? this.importPresets,
     paceByKind: paceByKind ?? this.paceByKind,
@@ -447,6 +459,7 @@ class UiSettingsController extends Notifier<UiSettingsState> {
   UiSettingsState? _deviceSettings;
   bool _localServer = true;
   Future<void>? _deviceWrite;
+  VisualPreferenceRecord? _confirmedVisual;
   final _deviceEdits = <String, Object>{};
   bool _applyingLocale = false;
 
@@ -544,6 +557,8 @@ class UiSettingsController extends Notifier<UiSettingsState> {
                     statusFilter: state.statusFilter,
                     statsScope: state.statsScope,
                     onCloseAction: state.onCloseAction,
+                    visualPreferences: state.visualPreferences,
+                    visualReplacementRequired: state.visualReplacementRequired,
                     isLoaded: state.isLoaded,
                   ),
         };
@@ -553,13 +568,64 @@ class UiSettingsController extends Notifier<UiSettingsState> {
       }
     }
 
+    return _enqueueDeviceWrite(write);
+  }
+
+  Future<void> _enqueueDeviceWrite(Future<void> Function() write) {
     final previous = _deviceWrite;
     final next = previous == null ? write() : previous.then((_) => write());
-    _deviceWrite = next;
+    // The caller must see a rejected Apply. Later writes and exit/backup
+    // drains still need a successful queue tail to wait on.
+    final tail = next.then<void>((_) {}, onError: (Object _) {});
+    _deviceWrite = tail;
     return next.whenComplete(() {
-      if (identical(_deviceWrite, next)) _deviceWrite = null;
+      if (identical(_deviceWrite, tail)) _deviceWrite = null;
     });
   }
+
+  VisualPreferenceRecord _readVisual(SharedPreferences prefs) {
+    try {
+      return VisualPreferenceRecord.decode(prefs.getString(_visualKey));
+    } on TypeError {
+      // A newer client may change the type of the stored value.
+      return const VisualPreferenceRecord.unsupported();
+    }
+  }
+
+  /// Preview is owned by the picker. Publish only acknowledged device writes,
+  /// including those finishing after a profile change.
+  Future<void> saveVisualPreferences(
+    VisualPreferences value, {
+    bool replaceUnsupported = false,
+    bool reset = false,
+  }) => _enqueueDeviceWrite(() async {
+    final prefs = await _prefs();
+    final confirmed = _confirmedVisual ??= _readVisual(prefs);
+    final raw = confirmed.encode(
+      value,
+      replaceUnsupported: replaceUnsupported,
+      reset: reset,
+    );
+    try {
+      if (!await prefs.setString(_visualKey, raw)) {
+        throw StateError('Appearance write rejected');
+      }
+    } catch (_) {
+      try {
+        await prefs.reload();
+      } catch (_) {
+        // Never promote the optimistic SharedPreferences cache on failure.
+      }
+      rethrow;
+    }
+    final saved = VisualPreferenceRecord.decode(raw);
+    _confirmedVisual = saved;
+    if (!ref.mounted) return;
+    state = state.copyWith(
+      visualPreferences: saved.value,
+      visualReplacementRequired: false,
+    );
+  });
 
   PeopleSizeMap _readStoredMap(
     SharedPreferences prefs,
@@ -616,7 +682,10 @@ class UiSettingsController extends Notifier<UiSettingsState> {
   static const _groupModes = {'status', 'type', 'franchise', 'all'};
 
   UiSettingsState _readStateFromPrefs(SharedPreferences prefs) {
+    final visual = _confirmedVisual ??= _readVisual(prefs);
     final device = UiSettingsState(
+      visualPreferences: visual.value,
+      visualReplacementRequired: visual.replacementRequired,
       lastView: _read<String>(prefs, 'last_view', 'home'),
       statusFilter: _read<String>(prefs, 'status_filter', 'all'),
       statsScope: prefs.getString('stats_scope') == 'all' ? 'all' : 'completed',
@@ -912,7 +981,6 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     state = state.copyWith(theme: theme);
     _writeUnifiedAppearance(theme: theme);
     await _persist('${_prefix}theme', theme);
-    // AppShell applies the theme from the settings state.
   }
 
   /// Updates unified settings, saved preferences, and the active locale.
@@ -1197,6 +1265,8 @@ class UiSettingsController extends Notifier<UiSettingsState> {
     _queuedPatches.clear();
     _restoreLocale(null, reset: true);
     state = UiSettingsState(
+      visualPreferences: state.visualPreferences,
+      visualReplacementRequired: state.visualReplacementRequired,
       lastView: state.lastView,
       statusFilter: state.statusFilter,
       statsScope: state.statsScope,

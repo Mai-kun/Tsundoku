@@ -4,11 +4,14 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show Color, ThemeMode;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
+import 'package:tsundoku_flutter/shared/theme/visual_preferences.dart';
 import 'package:tsundoku_flutter/shared/ui/toast.dart';
+import 'package:tsundoku_flutter/shared/utils/settings_jsonc_file_types.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 
 class _Preferences implements SharedPreferences {
@@ -17,6 +20,7 @@ class _Preferences implements SharedPreferences {
   final calls = <String>[];
   final first = Completer<void>();
   Completer<bool>? barrier;
+  bool rejectReload = false;
 
   @override
   String? getString(String key) => cache[key];
@@ -26,6 +30,7 @@ class _Preferences implements SharedPreferences {
 
   @override
   Future<void> reload() async {
+    if (rejectReload) throw StateError('offline');
     cache
       ..clear()
       ..addAll(committed);
@@ -47,13 +52,34 @@ class _Preferences implements SharedPreferences {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _Mirror implements SettingsJsoncFileStore {
+  final writes = <String>[];
+
+  @override
+  String get path => 'synthetic';
+
+  @override
+  Future<String?> read() async => null;
+
+  @override
+  Future<bool> write(String content) async {
+    writes.add(content);
+    return true;
+  }
+}
+
 class _Api extends TsundokuApi {
   _Api() : super(Dio(BaseOptions(baseUrl: 'https://test.invalid')));
   Map<String, dynamic>? snapshot;
   final patches = <Map<String, dynamic>>[];
+  Completer<Map<String, dynamic>>? response;
 
   @override
-  Future<Map<String, dynamic>?> getUnifiedSettings() async => snapshot;
+  Future<Map<String, dynamic>?> getUnifiedSettings() async {
+    final pending = response;
+    if (pending != null) return pending.future;
+    return snapshot;
+  }
 
   @override
   Future<ReadingSettings> getReadingSettings() async =>
@@ -75,12 +101,12 @@ class _Api extends TsundokuApi {
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  ProviderContainer start(SharedPreferences prefs, _Api api) =>
+  ProviderContainer start(SharedPreferences prefs, _Api api, [_Mirror? mirror]) =>
       ProviderContainer.test(
         overrides: [
           apiClientProvider.overrideWithValue(api),
           uiSettingsProvider.overrideWith(
-            () => UiSettingsController(prefs, null, const Duration(days: 1)),
+            () => UiSettingsController(prefs, mirror ?? _Mirror(), const Duration(days: 1)),
           ),
         ],
       );
@@ -92,6 +118,199 @@ void main() {
       token: null,
     ));
   }
+
+  const key = 'tsundoku_visual_preferences';
+  const defaults = VisualPreferences();
+  const custom = VisualPreferences(
+    brightness: ThemeMode.system,
+    palette: PaletteFamily.catppuccin,
+    flavor: CatFlavor.frappe,
+    accentSource: AccentSource.custom,
+    customAccent: Color(0xFF473BB8),
+    surface: SurfaceTreatment.deepBlack,
+    density: InterfaceDensity.comfortable,
+    motion: MotionPreference.reduced,
+    artwork: true,
+  );
+
+  test('legacy theme is untouched, explicit device choices survive restart', () async {
+    final prefs = _Preferences();
+    prefs.committed['tsundoku_theme'] = '"obsidian"';
+    prefs.committed['tsundoku_last_view'] = '"history"';
+    await prefs.reload();
+    final api = _Api();
+    final container = start(prefs, api);
+    expect(container.read(uiSettingsProvider).visualPreferences, defaults);
+    expect(prefs.calls, isEmpty);
+    final ctrl = container.read(uiSettingsProvider.notifier);
+    await ctrl.saveVisualPreferences(custom);
+    expect(prefs.calls, hasLength(1));
+    expect(jsonDecode(prefs.committed[key]!), {
+      'version': 1,
+      'brightness': 'system',
+      'palette': 'catppuccin',
+      'flavor': 'frappe',
+      'accentSource': 'custom',
+      'customAccent': '#473BB8',
+      'surface': 'deepBlack',
+      'density': 'comfortable',
+      'motion': 'reduced',
+      'artwork': true,
+    });
+    final system = custom.copyWith(accentSource: AccentSource.system);
+    await ctrl.saveVisualPreferences(system);
+    await prefs.reload();
+    final restarted = start(prefs, api);
+    activate(restarted, 'remote');
+    final state = restarted.read(uiSettingsProvider);
+    expect(state.visualPreferences, system);
+    expect(state.visualPreferences.hashCode, system.hashCode);
+    expect(state.visualPreferences.customHex, '#473BB8');
+    await restarted.read(uiSettingsProvider.notifier).saveVisualPreferences(
+      defaults,
+      reset: true,
+    );
+    expect(restarted.read(uiSettingsProvider).visualPreferences, defaults);
+    expect(restarted.read(uiSettingsProvider).lastView, 'history');
+    expect(prefs.committed['tsundoku_theme'], '"obsidian"');
+    expect(prefs.committed['tsundoku_last_view'], '"history"');
+    expect(api.patches, isEmpty);
+  });
+
+  test('v1 fallback is per field and retains forward-compatible IDs', () async {
+    final prefs = _Preferences();
+    prefs.cache[key] = jsonEncode({
+      'version': 1,
+      'accentSource': 'custom',
+      'customAccent': '#ffgg00',
+      'palette': 'unknown',
+      'brightness': 'light',
+      'surface': 1,
+      'density': 'standard',
+      'extra': {'variant': 5},
+    });
+    final container = start(prefs, _Api());
+    final state = container.read(uiSettingsProvider);
+    final expected = defaults.copyWith(
+      brightness: ThemeMode.light,
+      density: InterfaceDensity.standard,
+    );
+    expect(state.visualPreferences, expected);
+    expect(state.visualReplacementRequired, isFalse);
+    expect(prefs.calls, isEmpty);
+    final ctrl = container.read(uiSettingsProvider.notifier);
+    await ctrl.saveVisualPreferences(expected.copyWith(artwork: true));
+    final saved = jsonDecode(prefs.committed[key]!);
+    expect(saved['palette'], 'unknown');
+    expect(saved['extra'], {'variant': 5});
+    expect(saved['accentSource'], 'palette');
+    await ctrl.saveVisualPreferences(defaults, reset: true);
+    expect(jsonDecode(prefs.committed[key]!)['palette'], 'graphite');
+  });
+
+  test('only explicit confirmation replaces unsupported device records', () async {
+    for (final raw in ['{"version":2}', '{', '[]', '{}', 7]) {
+      SharedPreferences.setMockInitialValues({key: raw});
+      final prefs = await SharedPreferences.getInstance();
+      final container = start(prefs, _Api());
+      final ctrl = container.read(uiSettingsProvider.notifier);
+      expect(container.read(uiSettingsProvider).visualReplacementRequired, isTrue);
+      expect(container.read(uiSettingsProvider).visualPreferences, defaults);
+      await expectLater(ctrl.saveVisualPreferences(custom), throwsStateError);
+      expect(prefs.get(key), raw);
+      await ctrl.saveVisualPreferences(custom, replaceUnsupported: true);
+      expect(container.read(uiSettingsProvider).visualReplacementRequired, isFalse);
+      expect(container.read(uiSettingsProvider).visualPreferences, custom);
+    }
+  });
+
+  test('only opaque RGB hex is valid for an explicit custom choice', () async {
+    for (final raw in [null, 3, 'fff', '#fff', '#aabbccdd', ' 000000', '#0022XX']) {
+      expect(VisualPreferences.parseHex(raw), isNull);
+    }
+    expect(VisualPreferences.parseHex('#473bb8'), custom.customAccent);
+    expect(VisualPreferences.parseHex('#000000'), const Color(0xFF000000));
+    final prefs = _Preferences();
+    final ctrl = start(prefs, _Api()).read(uiSettingsProvider.notifier);
+    final invalid = custom.copyWith(customAccent: const Color(0x77000000));
+    await expectLater(ctrl.saveVisualPreferences(invalid), throwsStateError);
+    expect(prefs.calls, isEmpty);
+  });
+
+  test('rejected Apply leaves later writes and the pending drain intact', () async {
+    final barrier = Completer<bool>();
+    final prefs = _Preferences()..barrier = barrier;
+    final api = _Api();
+    final container = start(prefs, api);
+    final ctrl = container.read(uiSettingsProvider.notifier);
+    final earlier = expectLater(ctrl.saveVisualPreferences(custom), throwsStateError);
+    await prefs.first.future;
+    final later = ctrl.saveVisualPreferences(defaults.copyWith(artwork: true));
+    final filter = ctrl.setStatusFilter('2');
+    var exited = false;
+    final exit = ctrl.flushPendingWrites().then((_) => exited = true);
+    await Future<void>.value();
+    expect(exited, isFalse);
+    expect(prefs.calls, hasLength(1));
+    expect(container.read(uiSettingsProvider).visualPreferences, defaults);
+    barrier.complete(false);
+    await Future.wait([earlier, later, filter, exit]);
+    expect(exited, isTrue);
+    expect(prefs.calls, hasLength(3));
+    expect(container.read(uiSettingsProvider).visualPreferences, defaults.copyWith(artwork: true));
+    expect(prefs.committed['tsundoku_status_filter'], '"2"');
+    expect(api.patches, isEmpty);
+  });
+
+  test('failed reload cannot promote optimistic appearance across profiles', () async {
+    final prefs = _Preferences();
+    final container = start(prefs, _Api());
+    final ctrl = container.read(uiSettingsProvider.notifier);
+    await ctrl.saveVisualPreferences(custom);
+    prefs.rejectReload = true;
+    prefs.barrier = Completer<bool>()..complete(false);
+    await expectLater(ctrl.saveVisualPreferences(defaults), throwsStateError);
+    expect(prefs.cache[key], isNot(prefs.committed[key]));
+    ctrl.resetUnified();
+    activate(container, 'other');
+    await ctrl.loadPersisted(localServer: false);
+    expect(container.read(uiSettingsProvider).visualPreferences, custom);
+  });
+
+  test('delayed server snapshots cannot affect device appearance or copy it to a mirror', () async {
+    final prefs = _Preferences();
+    final api = _Api();
+    final mirror = _Mirror();
+    final container = start(prefs, api, mirror);
+    activate(container, 'a');
+    final ctrl = container.read(uiSettingsProvider.notifier);
+    final delayed = Completer<Map<String, dynamic>>();
+    api.response = delayed;
+    final stale = ctrl.loadUnified();
+    ctrl.resetUnified();
+    activate(container, 'b');
+    api.response = null;
+    api.snapshot = {'appearance': {'theme': 'obsidian'}};
+    await ctrl.loadPersisted(localServer: false);
+    final before = mirror.writes.length;
+    await ctrl.saveVisualPreferences(custom);
+    await ctrl.flushPendingWrites();
+    expect(mirror.writes, hasLength(before));
+    delayed.complete({'appearance': {'theme': 'obsidian'}});
+    await stale;
+    expect(container.read(uiSettingsProvider).visualPreferences, custom);
+    ctrl.resetUnified();
+    expect(container.read(uiSettingsProvider).visualPreferences, custom);
+    activate(container, 'a');
+    await ctrl.loadPersisted(localServer: false);
+    expect(container.read(uiSettingsProvider).visualPreferences, custom);
+    expect(api.patches, isEmpty);
+    expect(mirror.writes, isNotEmpty);
+    for (final content in mirror.writes) {
+      expect(content, isNot(contains('catppuccin')));
+      expect(content, isNot(contains('#473BB8')));
+    }
+  });
 
   test(
     'device writes run in order and survive a new provider container',

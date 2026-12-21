@@ -438,6 +438,18 @@ class SettingsViewState extends ConsumerState<SettingsView>
                     constraints.maxWidth <
                     MediaQuery.textScalerOf(context).scale(14) * 31;
                 final search = _buildHeaderSearch(t, theme);
+                // Embedded pages already have the shell's route heading.
+                if (close == null) {
+                  return Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: stackSearch ? double.infinity : 340,
+                      ),
+                      child: search,
+                    ),
+                  );
+                }
                 if (stackSearch) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -446,7 +458,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
                       Row(
                         children: [
                           Expanded(child: title),
-                          ?close,
+                          close,
                         ],
                       ),
                       search,
@@ -466,7 +478,7 @@ class SettingsViewState extends ConsumerState<SettingsView>
                         ),
                       ),
                     ),
-                    ?close,
+                    close,
                   ],
                 );
               },

@@ -32,6 +32,7 @@ import '../../shared/ui/tsundoku_scroll.dart';
 import '../../shared/ui/panel.dart';
 import '../../shared/ui/text_field.dart';
 import '../../shared/ui/tsundoku_image.dart';
+import '../../shared/ui/detail_artwork.dart';
 import '../../shared/ui/popover_menu.dart';
 import '../../shared/ui/toast.dart';
 import '../../shared/utils/ui_settings.dart';
@@ -95,6 +96,7 @@ class DetailSidebar extends ConsumerStatefulWidget {
 
   /// Metadata enrichment is waiting for the poster.
   final bool syncing;
+  final DetailArtwork? detailArtwork;
 
   /// The item returned by the latest refresh or mutation.
   final void Function(MediaDetail media)? onAutoRefreshed;
@@ -102,6 +104,7 @@ class DetailSidebar extends ConsumerStatefulWidget {
 
   const DetailSidebar({
     super.key,
+    this.detailArtwork,
     required this.media,
     required this.statusOptions,
     required this.statusBusy,
@@ -608,6 +611,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
           alignment: Alignment.topCenter, // object-top
           syncing: widget.syncing,
           reloadTrigger: _coverReloadVersion,
+          detailArtwork: widget.detailArtwork,
           semanticLabel: media.title, // alt
           errorWidget: const MediaCoverPlaceholder(),
           onRetryExhausted: () {

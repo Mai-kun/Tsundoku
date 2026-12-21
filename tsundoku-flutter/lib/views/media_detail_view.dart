@@ -32,6 +32,7 @@ import '../shared/types/models.dart';
 import '../shared/theme/tsundoku_theme.dart';
 import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/ui/modal.dart';
+import '../shared/ui/detail_artwork.dart';
 import '../shared/ui/toast.dart';
 import '../shared/ui/tsundoku_image.dart';
 import '../shared/ui/tsundoku_scroll.dart';
@@ -544,6 +545,10 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
   String? _trackedMediaId;
   bool _hasCachedMedia = false;
   bool _hasInitialItemFallback = false;
+  DetailArtwork? _artwork;
+  (String, String?)? _cover;
+  (ThemeData, Color, ThemeData)? _localTheme;
+  bool _visible = false;
   bool _didSyncInitialMedia = false;
 
   late SubTab _activeSubTab = widget.initialSubTab;
@@ -927,6 +932,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
 
   @override
   void dispose() {
+    _artwork?.dispose();
     _unlistenSeriesProgress?.call();
     unawaited(_progressDebounce.flush());
     _ratingCloseTimer?.cancel();
@@ -3979,6 +3985,48 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
   // Build.
   // ------------------------------------------------------------------
 
+  ThemeData _coverTheme(TsundokuTheme th, MediaDetail? item) {
+    final base = Theme.of(context);
+    final eligible = th.preferences.artwork && item != null &&
+        item.id == widget.mediaId && !_hasInitialItemFallback &&
+        !item.isCoverBlurred && !isPlaceholderImageUrl(item.coverUrl) &&
+        isCurrentServerData && !_isSyncing;
+    final key = eligible ? (item.id, item.coverUrl) : null;
+    if (key != _cover) {
+      _artwork?.dispose();
+      _artwork = null;
+      _cover = key;
+      _localTheme = null;
+    }
+    if (key == null) return base;
+    final visible = TickerMode.of(context) && ModalRoute.isCurrentOf(context) != false &&
+        _previewRelatedItem == null && !_relinkOpen;
+    if (_visible && !visible) _artwork?.suspend();
+    _visible = visible;
+    // The parent is keyed by server data revision, including epoch changes
+    // and restores. Check it again before accepting asynchronous readback.
+    final observer = _artwork ??= DetailArtwork(
+      current: () => isCurrentServerData && _visible &&
+          _media?.id == widget.mediaId && _media?.isCoverBlurred == false &&
+          _media?.coverUrl == _cover?.$2 && !_isSyncing,
+      rebuild: () => setState(() {}),
+    );
+    final seed = observer.color;
+    if (seed == null) {
+      _localTheme = null;
+      return base;
+    }
+    final cached = _localTheme;
+    if (cached != null && identical(base, cached.$1) && cached.$2 == seed) return cached.$3;
+    final local = base.copyWith(extensions: [
+      for (final extension in base.extensions.values)
+        if (extension is! TsundokuTheme) extension,
+      th.withArtwork(seed),
+    ]);
+    _localTheme = (base, seed, local);
+    return local;
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
@@ -3986,6 +4034,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     ref.watch(jobsClientProvider);
     final media = _media;
     final isLoading = _isLoading;
+    final detailTheme = _coverTheme(th, media);
 
     ref.listen<JobsState>(jobsClientProvider, _observeJobs);
 
@@ -4005,7 +4054,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       ),
       _ => (
         _buildSidebar(media, t),
-        _RightColumn(state: this, t: t, th: th, media: media),
+        Theme(data: detailTheme, child: _RightColumn(state: this, t: t, th: th, media: media)),
       ),
     };
 
@@ -4111,6 +4160,7 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
 
   Widget _buildSidebar(MediaDetail media, Translations t) => DetailSidebar(
     media: media,
+    detailArtwork: _artwork,
     statusOptions: const [
       MediaStatus.planned,
       MediaStatus.inProgress,
@@ -4393,7 +4443,12 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         DetailHeroColumns(
-          primary: detail_header.DetailHeader(
+          primary: DecoratedBox(
+            decoration: BoxDecoration(
+              color: th.roles.header,
+              borderRadius: BorderRadius.circular(Workspace.panelRadius),
+            ),
+            child: Padding(padding: EdgeInsets.all(th.padding), child: detail_header.DetailHeader(
             key: ValueKey(('detail-header', media.id)),
             title: media.title,
             originalTitle: null,
@@ -4411,7 +4466,7 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
             translatedSynopsis: st._translatedSynopsis,
             translatingSynopsis: st._translatingSynopsis,
             onToggleTranslate: () => unawaited(st._toggleTranslateSynopsis()),
-          ),
+          ))),
           characteristics: DetailCharacteristicsPanel(
             key: ValueKey(media.id),
             rows: specRows(

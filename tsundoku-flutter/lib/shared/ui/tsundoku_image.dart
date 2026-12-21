@@ -12,6 +12,8 @@ import '../../entities/media/model/cover_url.dart';
 import '../api/api.dart';
 import '../api/jobs_client.dart';
 import '../i18n/index.dart';
+import '../theme/tsundoku_tokens.dart';
+import 'detail_artwork.dart';
 
 /// Backoff delays for retrying transient image load errors (e.g. cover file
 /// still being written to disk right after adding an item from AniList).
@@ -319,6 +321,7 @@ class TsundokuImage extends ConsumerStatefulWidget {
   final bool syncing;
   final int reloadTrigger;
   final VoidCallback? onRetryExhausted;
+  final DetailArtwork? detailArtwork;
 
   const TsundokuImage({
     super.key,
@@ -339,6 +342,7 @@ class TsundokuImage extends ConsumerStatefulWidget {
     this.syncing = false,
     this.reloadTrigger = 0,
     this.onRetryExhausted,
+    this.detailArtwork,
   });
 
   @override
@@ -371,12 +375,13 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
   Widget _defaultFallback(BuildContext context) {
     if (widget.errorWidget != null) return widget.errorWidget!;
     if (widget.placeholder != null) return widget.placeholder!;
+    final th = TsundokuTheme.of(context);
     return Container(
       width: widget.width,
       height: widget.height,
-      color: const Color(0xFF151821),
-      child: const Center(
-        child: Icon(LucideIcons.image, size: 24, color: Color(0xFF64748B)),
+      color: th.roles.subdued,
+      child: Center(
+        child: Icon(LucideIcons.image, size: Workspace.iconLarge, color: th.textMuted),
       ),
     );
   }
@@ -387,6 +392,7 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
   }
 
   void _triggerReload() {
+    widget.detailArtwork?.invalidate();
     _cancelRetryTimer();
     final baseUrl = _lastBaseResolvedUrl;
     final reqUrl = _lastRequestUrl;
@@ -449,6 +455,7 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
     final oldSrc = oldWidget.src ?? oldWidget.imageUrl;
     final newSrc = widget.src ?? widget.imageUrl;
     if (oldSrc != newSrc || oldWidget.forceRefresh != widget.forceRefresh) {
+      oldWidget.detailArtwork?.invalidate();
       _cancelRetryTimer();
       _retryAttempt = 0;
       _hasError = false;
@@ -508,6 +515,10 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
       retryAttempt: _retryAttempt,
       reloadEpoch: _reloadEpoch,
     );
+    if (widget.detailArtwork != null &&
+        (_lastRequestUrl != requestUrl || !mapEquals(_lastHeaders, headers))) {
+      widget.detailArtwork!.invalidate();
+    }
     _lastBaseResolvedUrl = resolvedUrl;
     _lastRequestUrl = requestUrl;
     _lastCacheWidth = cw;
@@ -527,11 +538,15 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
       semanticLabel: widget.semanticLabel,
       gaplessPlayback: true,
       frameBuilder: (ctx, child, frame, wasSynchronouslyLoaded) {
+        if (!widget.blurred && !widget.syncing) {
+          widget.detailArtwork?.observe(child, frame);
+        }
         if (wasSynchronouslyLoaded) return child;
         return AnimatedOpacity(
           opacity: frame == null ? 0.0 : 1.0,
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
+          duration: MediaQuery.maybeDisableAnimationsOf(ctx) == true
+              ? Duration.zero : Workspace.settle,
+          curve: Workspace.curve,
           child: child,
         );
       },
@@ -545,7 +560,8 @@ class _TsundokuImageState extends ConsumerState<TsundokuImage> {
       },
       errorBuilder: (ctx, err, st) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
+          if (mounted && _lastRequestUrl == requestUrl && mapEquals(_lastHeaders,headers)) {
+            widget.detailArtwork?.invalidate();
             _handleImageError(resolvedUrl, requestUrl, cw);
           }
         });
@@ -578,23 +594,10 @@ class _TsundokuImageSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: 0.4, end: 1.0),
-      duration: const Duration(milliseconds: 600),
-      curve: Curves.easeOut,
-      builder: (context, value, _) {
-        final alpha = (18 + (value * 16)).round();
-        return Container(
-          width: width,
-          height: height,
-          color: Color.fromARGB(
-            255,
-            21 + (alpha ~/ 3),
-            24 + (alpha ~/ 3),
-            33 + alpha,
-          ),
-        );
-      },
+    return Container(
+      width: width,
+      height: height,
+      color: TsundokuTheme.of(context).roles.subdued,
     );
   }
 }

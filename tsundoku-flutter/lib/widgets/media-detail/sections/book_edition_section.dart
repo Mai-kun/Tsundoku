@@ -174,8 +174,9 @@ class _BookEditionSectionState extends ConsumerState<BookEditionSection> {
                             ],
                           ),
                           Tooltip(
-                            message: edition.copyIsbn,
-                            excludeFromSemantics: true,
+                            message: _copied
+                                ? edition.isbnCopied
+                                : edition.copyIsbn,
                             child: TextButton.icon(
                               onPressed: _copyIsbn,
                               icon: Icon(
@@ -185,9 +186,6 @@ class _BookEditionSectionState extends ConsumerState<BookEditionSection> {
                               ),
                               label: Text(
                                 _copied ? edition.copied : edition.copy,
-                                semanticsLabel: _copied
-                                    ? edition.isbnCopied
-                                    : edition.copyIsbn,
                               ),
                             ),
                           ),

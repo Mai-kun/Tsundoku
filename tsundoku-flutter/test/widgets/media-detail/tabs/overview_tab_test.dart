@@ -166,10 +166,8 @@ void main() {
     );
 
     expect(find.text('Хронометраж и статус'), findsOneWidget);
-    expect(
-      find.text('136 мин.'),
-      findsNWidgets(2),
-    ); // status-секция + quick-facts
+    // The title summary owns quick facts outside this tab.
+    expect(find.text('136 мин.'), findsOneWidget);
   });
 
   testWidgets('tvshow с support: Серии + «В вашей коллекции» нет без автора', (

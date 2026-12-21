@@ -170,6 +170,50 @@ void main() {
     return container;
   }
 
+  testWidgets('detail actions open repeat history for this work', (tester) async {
+    final reads = <String>[];
+    final container = await pumpView(
+      tester,
+      handler: (request) {
+        switch (request.uri.path) {
+          case '/api/media/m1':
+            return jsonBody(mediaPayload({'status': 2}));
+          case '/api/media/m1/cycles':
+            reads.add(request.uri.path);
+            return jsonBody({
+              'current': {
+                'id': 'first',
+                'ordinal': 1,
+                'status': 2,
+                'progress': {'mediaType': 'Manga', 'currentChapter': 100},
+              },
+              'history': [],
+              'total': 0,
+              'completedCount': 1,
+              'revision': 0,
+            });
+          default:
+            return jsonBody([]);
+        }
+      },
+    );
+    final t = container.read(tProvider);
+    final menu = tester.widget<TsundokuPopoverMenu<String>>(
+      find.byWidgetPredicate((w) =>
+        w is TsundokuPopoverMenu<String> && w.id == 'detail-actions-more-m1'),
+    );
+    expect(menu.options.any((option) => option.label == t.cycles.heading), isTrue);
+    expect(reads, isEmpty);
+    menu.onSelect('cycles');
+    await tester.pumpAndSettle();
+    expect(find.text(t.cycles.read), findsOneWidget);
+    expect(reads, ['/api/media/m1/cycles']);
+    await tester.tap(find.byTooltip(t.common.close).last);
+    await tester.pumpAndSettle();
+    expect(find.text(t.cycles.read), findsNothing);
+    await flushTimers(tester);
+  });
+
   const recSource = {
     'id': 'anilist',
     'name': 'AniList',

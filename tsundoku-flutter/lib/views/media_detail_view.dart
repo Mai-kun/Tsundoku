@@ -13,6 +13,7 @@ import '../entities/media/model/cover_url.dart';
 import '../entities/media/model/progress_rules.dart';
 import '../entities/media/model/series_step.dart';
 import '../features/change-status/status_controller.dart';
+import '../features/cycles/cycle_history.dart';
 import '../features/drop-reason/drop_reason_prompt.dart';
 import '../features/franchises/franchise_dialogs.dart';
 import '../features/prefetch-details/media_detail_prefetch.dart';
@@ -2237,6 +2238,44 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
 
   // Status, rating, watched date and platform updates.
 
+  bool _cyclesOpen = false;
+
+  Future<void> _openCycles(MediaDetail media) async {
+    if (_cyclesOpen || !_isCurrentSeries(media.id)) return;
+    _cyclesOpen = true;
+    try {
+      // Cards and detail can both queue a write for this work. Read the
+      // committed snapshot before asking to archive the current cycle.
+      await flushPendingProgressWrites();
+      await _recordWrite;
+      if (!mounted || !_isCurrentSeries(media.id) ||
+          _media?.cycleToken != media.cycleToken) return;
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => CycleHistoryDialog(
+          mediaId: media.id,
+          title: media.title,
+          type: media.type,
+          cycleToken: media.cycleToken,
+          onChanged: () {
+            if (!isCurrentServerData) return;
+            ref.read(mediaDetailCacheProvider).invalidate(media.id);
+            clearOptimisticProgress(_container, media.id, cycleToken: media.cycleToken);
+            if (widget.mediaId == media.id) {
+              _promotedProgressMediaId = null;
+              _watchedOnDirty = false;
+              unawaited(_load(media.id, ++_requestSequence, true));
+            }
+            widget.onUpdate();
+          },
+        ),
+      );
+    } finally {
+      _cyclesOpen = false;
+    }
+  }
+
   Future<void> _changeStatus(MediaStatus value) async {
     final target = _media;
     if (target == null || _statusBusy) return;
@@ -3969,6 +4008,9 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     fillMissingBusy: _fillMissingBusy,
     onFillMissing: () => setState(() => _fillMissingOpen = true),
     onRelink: () => setState(() => _relinkOpen = true),
+    onCycles: _statusBusy || _episodeBusy.isNotEmpty
+        ? null
+        : () => unawaited(_openCycles(media)),
     onStartEdit: _startEdit,
     onGroupTitles: media.franchiseId == null && widget.onGroupCreated != null
         ? () async {

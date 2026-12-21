@@ -1056,9 +1056,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   decoration: BoxDecoration(
                     color: theme.bgHover,
                     borderRadius: BorderRadius.circular(Workspace.radius),
-                    border: Border.all(
-                      color: theme.borderSubtle,
-                    ),
+                    border: Border.all(color: theme.borderSubtle),
                   ),
                   child: Row(
                     children: [
@@ -1071,10 +1069,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                       Expanded(
                         child: Text(
                           _error!,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: theme.danger,
-                          ),
+                          style: TextStyle(fontSize: 12, color: theme.danger),
                         ),
                       ),
                     ],
@@ -1152,26 +1147,25 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             children: [
               Icon(LucideIcons.checkCircle2, color: theme.success),
               const SizedBox(width: Workspace.related),
-              Expanded(child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t.importModal.success,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: theme.success,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t.importModal.success,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: theme.success,
+                      ),
                     ),
-                  ),
-                  Text(
-                    _provider.labelFor(t),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.success,
+                    Text(
+                      _provider.labelFor(t),
+                      style: TextStyle(fontSize: 12, color: theme.success),
                     ),
-                  ),
-                ],
-              )),
+                  ],
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 20),
@@ -1207,7 +1201,11 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             TextButton.icon(
               onPressed: () => setState(() => _activeResultTab = 'skipped'),
               icon: const Icon(LucideIcons.chevronDown),
-              label: Text(t.importModal.skippedDuplicatesWithCount(count: res.skippedTitles!.length)),
+              label: Text(
+                t.importModal.skippedDuplicatesWithCount(
+                  count: res.skippedTitles!.length,
+                ),
+              ),
             ),
           ],
           const SizedBox(height: 24),
@@ -1328,7 +1326,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           : ListView.separated(
               shrinkWrap: true,
               itemCount: filtered.length,
-              separatorBuilder: (_, _) => const SizedBox(height: Workspace.related),
+              separatorBuilder: (_, _) =>
+                  const SizedBox(height: Workspace.related),
               itemBuilder: (context, index) =>
                   _buildResultItemRow(filtered[index], t, theme),
             ),
@@ -1379,7 +1378,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         .labelFor(PreviewMediaKind.fromItemType(item.type), t);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: Workspace.related, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: Workspace.related,
+        vertical: 8,
+      ),
       decoration: BoxDecoration(
         color: theme.bgCard,
         borderRadius: BorderRadius.circular(Workspace.radius),
@@ -1436,9 +1438,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12,
-                      color: isClarify
-                          ? theme.warningText
-                          : theme.textMuted,
+                      color: isClarify ? theme.warningText : theme.textMuted,
                     ),
                   ),
                 ],
@@ -1517,15 +1517,14 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         decoration: BoxDecoration(
           color: active ? theme.bgActive : theme.bgCard,
           borderRadius: BorderRadius.circular(Workspace.radius),
-          border: Border.all(color: active ? theme.roles.ring : theme.borderSubtle),
+          border: Border.all(
+            color: active ? theme.roles.ring : theme.borderSubtle,
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              label,
-              style: TextStyle(fontSize: 12, color: theme.textMuted),
-            ),
+            Text(label, style: TextStyle(fontSize: 12, color: theme.textMuted)),
             const SizedBox(height: 4),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1583,13 +1582,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   }
 
   Widget _buildProviderSelector(TsundokuTheme theme, Translations t) {
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionHeader(
-          title: t.importModal.source,
-        ),
+        _buildSectionHeader(title: t.importModal.source),
         const SizedBox(height: Workspace.related),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -1630,10 +1626,18 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                           vertical: Workspace.related,
                         ),
                         decoration: BoxDecoration(
-                          color: isSelected ? theme.bgActive : hovered ? theme.bgHover : theme.bgCard,
+                          color: isSelected
+                              ? theme.bgActive
+                              : hovered
+                              ? theme.bgHover
+                              : theme.bgCard,
                           borderRadius: BorderRadius.circular(Workspace.radius),
                           border: Border.all(
-                            color: isSelected ? theme.roles.ring : hovered ? theme.borderStrong : theme.borderSubtle,
+                            color: isSelected
+                                ? theme.roles.ring
+                                : hovered
+                                ? theme.borderStrong
+                                : theme.borderSubtle,
                           ),
                         ),
                         child: Row(
@@ -1643,7 +1647,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                               child: Center(
                                 child: Text(
                                   p.iconText,
-                                  style: Theme.of(context).textTheme.labelMedium?.copyWith(color: pTheme.text),
+                                  style: Theme.of(context).textTheme.labelMedium
+                                      ?.copyWith(color: pTheme.text),
                                 ),
                               ),
                             ),
@@ -1723,13 +1728,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   }
 
   Widget _buildAniListBody(Translations t, TsundokuTheme theme) {
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionHeader(
-          title: t.importModal.anilistProfileTab,
-        ),
+        _buildSectionHeader(title: t.importModal.anilistProfileTab),
         const SizedBox(height: Workspace.related),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1765,40 +1767,38 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionHeader(
-          title: t.importModal.fileLabel,
-        ),
+        _buildSectionHeader(title: t.importModal.fileLabel),
         const SizedBox(height: Workspace.related),
         Wrap(
           spacing: Workspace.related,
           runSpacing: Workspace.related,
           children: [
-              ChoiceChip(
-                label: Text(t.importModal.steamProfileTab),
-                selected: _steamMode == 'profile',
-                onSelected: (_) {
-                  if (_steamMode == 'profile' || _busy) return;
-                  setState(() {
-                    _steamMode = 'profile';
-                    _fileSelectionRevision++;
-                  });
-                  _loadProviderDetails();
-                  _persistPreset();
-                },
-              ),
+            ChoiceChip(
+              label: Text(t.importModal.steamProfileTab),
+              selected: _steamMode == 'profile',
+              onSelected: (_) {
+                if (_steamMode == 'profile' || _busy) return;
+                setState(() {
+                  _steamMode = 'profile';
+                  _fileSelectionRevision++;
+                });
+                _loadProviderDetails();
+                _persistPreset();
+              },
+            ),
 
-              ChoiceChip(
-                label: Text(t.importModal.steamFileTab),
-                selected: _steamMode == 'file',
-                onSelected: (_) {
-                  if (_steamMode == 'file' || _busy) return;
-                  setState(() {
-                    _steamMode = 'file';
-                    _fileSelectionRevision++;
-                  });
-                  _persistPreset();
-                },
-              ),
+            ChoiceChip(
+              label: Text(t.importModal.steamFileTab),
+              selected: _steamMode == 'file',
+              onSelected: (_) {
+                if (_steamMode == 'file' || _busy) return;
+                setState(() {
+                  _steamMode = 'file';
+                  _fileSelectionRevision++;
+                });
+                _persistPreset();
+              },
+            ),
           ],
         ),
         const SizedBox(height: 12),
@@ -1887,10 +1887,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                     const SizedBox(width: Workspace.related),
                     Text(
                       t.importModal.steamKeyConfigured,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.success,
-                      ),
+                      style: TextStyle(fontSize: 12, color: theme.success),
                     ),
                   ],
                 ),
@@ -1959,9 +1956,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionHeader(
-          title: t.importModal.fileLabel,
-        ),
+        _buildSectionHeader(title: t.importModal.fileLabel),
         const SizedBox(height: Workspace.related),
 
         // 1. Mode switcher: Collector vs File
@@ -2045,7 +2040,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
             LayoutBuilder(
               builder: (context, constraints) {
                 final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-                final cols = (constraints.maxWidth / (200 * scale)).floor().clamp(1, 3).toInt();
+                final cols = (constraints.maxWidth / (200 * scale))
+                    .floor()
+                    .clamp(1, 3)
+                    .toInt();
                 return GridView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -2175,7 +2173,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(LucideIcons.refreshCw, size: Workspace.iconSmall),
+                          const Icon(
+                            LucideIcons.refreshCw,
+                            size: Workspace.iconSmall,
+                          ),
                           const SizedBox(width: Workspace.related),
                           Text(authCopy.refreshSession),
                         ],
@@ -2259,7 +2260,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(LucideIcons.refreshCw, size: Workspace.iconSmall),
+                      const Icon(
+                        LucideIcons.refreshCw,
+                        size: Workspace.iconSmall,
+                      ),
                       const SizedBox(width: Workspace.related),
                       Text(authCopy.detectFromBrowser),
                     ],
@@ -2328,9 +2332,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           ),
           const SizedBox(height: 12),
         ],
-        _buildSectionHeader(
-          title: t.importModal.fileLabel,
-        ),
+        _buildSectionHeader(title: t.importModal.fileLabel),
         const SizedBox(height: Workspace.related),
         _buildFileDropArea(
           hint: t.importModal.formats(formats: _fileAccept),
@@ -2454,10 +2456,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: theme.bgHover,
-                            borderRadius: BorderRadius.circular(Workspace.radius),
-                            border: Border.all(
-                              color: theme.borderSubtle,
+                            borderRadius: BorderRadius.circular(
+                              Workspace.radius,
                             ),
+                            border: Border.all(color: theme.borderSubtle),
                           ),
                           child: Text(
                             _templateJson,
@@ -2503,10 +2505,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                           padding: const EdgeInsets.all(Workspace.related),
                           decoration: BoxDecoration(
                             color: theme.bgHover,
-                            borderRadius: BorderRadius.circular(Workspace.radius),
-                            border: Border.all(
-                              color: theme.borderSubtle,
+                            borderRadius: BorderRadius.circular(
+                              Workspace.radius,
                             ),
+                            border: Border.all(color: theme.borderSubtle),
                           ),
                           child: Text(
                             _templateCsv,
@@ -2540,9 +2542,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
 
     final borderColor = _dragging
         ? st.accent
-        : (hasFile
-              ? theme.success
-              : theme.borderSubtle);
+        : (hasFile ? theme.success : theme.borderSubtle);
 
     final bgColor = _dragging ? st.surface : theme.bgCard;
 
@@ -2658,11 +2658,13 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   }
 
   Widget _buildCommonOptions(Translations t, TsundokuTheme theme) {
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(t.importModal.optionsTitle, style: Theme.of(context).textTheme.titleSmall),
+        Text(
+          t.importModal.optionsTitle,
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
         const SizedBox(height: 12),
         _buildCheckboxRow(
           label: t.importModal.skipDuplicates,
@@ -2804,11 +2806,11 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     return Align(
       alignment: AlignmentDirectional.centerEnd,
       child: TsundokuButton(
-            variant: ButtonVariant.primary,
-            size: ButtonSize.md,
-            loading: _busy,
-            onPressed: _busy ? null : _runImport,
-            child: Text(_busy ? t.importModal.importing : t.importModal.start),
+        variant: ButtonVariant.primary,
+        size: ButtonSize.md,
+        loading: _busy,
+        onPressed: _busy ? null : _runImport,
+        child: Text(_busy ? t.importModal.importing : t.importModal.start),
       ),
     );
   }
@@ -2817,7 +2819,6 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     required String label,
     required bool value,
     required ValueChanged<bool?> onChanged,
-
   }) {
     return CheckboxListTile(
       value: value,

@@ -343,46 +343,51 @@ Future<void> _pumpSubject(
 }
 
 void main() {
-  testWidgets('large-text narrow import retains a reachable commit action', (tester) async {
+  testWidgets('large-text narrow import retains a reachable commit action', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(320, 720);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     var commits = 0;
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp(
-        theme: buildTsundokuTheme(),
-        home: Scaffold(
-          body: MediaQuery(
-            data: const MediaQueryData(
-              size: Size(320, 720),
-              textScaler: TextScaler.linear(2),
-            ),
-            child: ImportPreviewModal(
-              isOpen: true,
-              preview: const ImportPreviewResponseDto(
-                provider: 'anixart',
-                totalCount: 1,
-                newCount: 1,
-                existingCount: 0,
-                items: [
-                  ParsedMediaItemDto(
-                    title: 'The long way home',
-                    type: 'anime',
-                    status: 2,
-                    previewId: 'item',
-                  ),
-                ],
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Scaffold(
+            body: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(320, 720),
+                textScaler: TextScaler.linear(2),
               ),
-              onClose: () {},
-              onConfirmCommit: (items, {totalPreviewCount, skippedItems}) async {
-                expect(items.single.previewId, 'item');
-                commits++;
-              },
+              child: ImportPreviewModal(
+                isOpen: true,
+                preview: const ImportPreviewResponseDto(
+                  provider: 'anixart',
+                  totalCount: 1,
+                  newCount: 1,
+                  existingCount: 0,
+                  items: [
+                    ParsedMediaItemDto(
+                      title: 'The long way home',
+                      type: 'anime',
+                      status: 2,
+                      previewId: 'item',
+                    ),
+                  ],
+                ),
+                onClose: () {},
+                onConfirmCommit:
+                    (items, {totalPreviewCount, skippedItems}) async {
+                      expect(items.single.previewId, 'item');
+                      commits++;
+                    },
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
     final action = find.descendant(
       of: find.byType(ImportPreviewModal),
@@ -943,16 +948,9 @@ void main() {
       expect(find.text('Сайт: AnimeLib'), findsOneWidget);
 
       // Clear site filter via chip and search within preview modal
+      final siteChip = find.widgetWithText(InputChip, 'Сайт: AnimeLib');
       await tester.tap(
-        find.descendant(
-          of: find
-              .ancestor(
-                of: find.text('Сайт: AnimeLib'),
-                matching: find.byType(Container),
-              )
-              .first,
-          matching: find.byIcon(Icons.close),
-        ),
+        find.descendant(of: siteChip, matching: find.byIcon(Icons.clear)),
       );
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -1105,8 +1103,8 @@ void main() {
       await tester.tap(find.text('Начать импорт'));
       await tester.pumpAndSettle();
 
-      // Yellow exclamation mark is shown on the Monster card and filter dropdown trigger
-      expect(find.text('!'), findsWidgets);
+      // Both duplicate indicators use the semantic warning mark.
+      expect(find.byIcon(Icons.error_outline), findsWidgets);
 
       // Filter dropdown: Все / Только новые / Уже в медиатеке / Требует уточнения
       await tester.tap(find.text('Все'));

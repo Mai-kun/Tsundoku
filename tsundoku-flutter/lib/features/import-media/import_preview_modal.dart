@@ -174,7 +174,6 @@ class _PreviewEntry {
     required this.key,
     required this.item,
     required this.groupName,
-
   });
 
   bool get isExisting =>
@@ -362,11 +361,7 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
       }
       final groupName = _groupNameFor(item);
 
-      final entry = _PreviewEntry(
-        key: key,
-        item: item,
-        groupName: groupName,
-      );
+      final entry = _PreviewEntry(key: key, item: item, groupName: groupName);
       nextEntries.add(entry);
       byGroup.putIfAbsent(groupName, () => <_PreviewEntry>[]).add(entry);
       _groupCounts[groupName] = (_groupCounts[groupName] ?? 0) + 1;
@@ -788,7 +783,9 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
     final p = t.importModal.preview;
     final vp = MediaQuery.sizeOf(context);
     // Stack the controls and keep both lazy lists bounded on short or scaled displays.
-    final wide = vp.width >= Workspace.desktop && vp.height >= 720 &&
+    final wide =
+        vp.width >= Workspace.desktop &&
+        vp.height >= 720 &&
         MediaQuery.textScalerOf(context).scale(14) <= 15;
     final modalHeight = math.max(280.0, math.min(820.0, vp.height * 0.86 - 32));
     if (_showFileReport && preview != null) {
@@ -819,62 +816,59 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
       imageHeaders: imageHeaders,
     );
     final layout = Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _Header(
-                      foundCount: preview.totalCount,
-                      selectedCount: _selectedKeys.length,
-                      existingCount: existingCount,
-                      committing: _committing,
-                      onClose: widget.onClose,
-                    ),
-                    _Toolbar(
-                      searchController: _searchController,
-                      searchQuery: _searchQuery,
-                      totalCount: _entries.length,
-                      probableCount: probableCount,
-                      siteCounts: _siteCounts,
-                      selectedSite: _selectedSite,
-                      newFilter: _newFilter,
-                      onSearchChanged: (val) =>
-                          setState(() => _searchQuery = val),
-                      onClearSearch: () {
-                        _searchController.clear();
-                        setState(() => _searchQuery = '');
-                      },
-                      onSiteChanged: (val) =>
-                          setState(() => _selectedSite = val),
-                      onNewFilterChanged: (val) =>
-                          setState(() => _newFilter = val),
-                    ),
-                    Divider(height: 1, thickness: 1, color: th.borderSubtle),
-                    if (wide)
-                      Expanded(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            SizedBox(width: 340, child: _buildSidePanel(t)),
-                            VerticalDivider(width: 1, color: th.borderSubtle),
-                            Expanded(child: items),
-                          ],
-                        ),
-                      )
-                    else ...[
-                      SizedBox(height: modalHeight * .42, child: _buildSidePanel(t)),
-                      Divider(height: 1, color: th.borderSubtle),
-                      items,
-                    ],
-                    Divider(height: 1, thickness: 1, color: th.borderSubtle),
-                    _Footer(
-                      selectedCount: _selectedKeys.length,
-                      selectedBySite: _selectedBySite,
-                      committing: _committing,
-                      error: _error,
-                      onCancel: widget.onClose,
-                      onImport: _handleCommit,
-                    ),
-                  ],
-                );
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Header(
+          foundCount: preview.totalCount,
+          selectedCount: _selectedKeys.length,
+          existingCount: existingCount,
+          committing: _committing,
+          onClose: widget.onClose,
+        ),
+        _Toolbar(
+          searchController: _searchController,
+          searchQuery: _searchQuery,
+          totalCount: _entries.length,
+          probableCount: probableCount,
+          siteCounts: _siteCounts,
+          selectedSite: _selectedSite,
+          newFilter: _newFilter,
+          onSearchChanged: (val) => setState(() => _searchQuery = val),
+          onClearSearch: () {
+            _searchController.clear();
+            setState(() => _searchQuery = '');
+          },
+          onSiteChanged: (val) => setState(() => _selectedSite = val),
+          onNewFilterChanged: (val) => setState(() => _newFilter = val),
+        ),
+        Divider(height: 1, thickness: 1, color: th.borderSubtle),
+        if (wide)
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(width: 340, child: _buildSidePanel(t)),
+                VerticalDivider(width: 1, color: th.borderSubtle),
+                Expanded(child: items),
+              ],
+            ),
+          )
+        else ...[
+          SizedBox(height: modalHeight * .42, child: _buildSidePanel(t)),
+          Divider(height: 1, color: th.borderSubtle),
+          items,
+        ],
+        Divider(height: 1, thickness: 1, color: th.borderSubtle),
+        _Footer(
+          selectedCount: _selectedKeys.length,
+          selectedBySite: _selectedBySite,
+          committing: _committing,
+          error: _error,
+          onCancel: widget.onClose,
+          onImport: _handleCommit,
+        ),
+      ],
+    );
     return OverlayPortal(
       controller: _lightboxPortal,
       overlayChildBuilder: (_) => _CoverLightboxOverlay(
@@ -889,14 +883,11 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
         onClose: widget.onClose,
         contentPadding: EdgeInsets.zero,
         child: Container(
-                constraints: BoxConstraints(
-                  maxWidth: 1180,
-                  maxHeight: modalHeight,
-                ),
-                height: modalHeight,
+          constraints: BoxConstraints(maxWidth: 1180, maxHeight: modalHeight),
+          height: modalHeight,
 
-                child: wide ? layout : SingleChildScrollView(child: layout),
-              ),
+          child: wide ? layout : SingleChildScrollView(child: layout),
+        ),
       ),
     );
   }
@@ -1042,88 +1033,87 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
           (e.item.matchedLibraryTitle?.trim().isNotEmpty ?? false),
     );
     final results = visible.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: Workspace.inset,
-                      vertical: 40,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          p.nothingFound,
-                          style: TextStyle(fontSize: 15, color: th.textMuted),
-                        ),
-                        const SizedBox(height: Workspace.related),
-                        FilledButton(
-
-                          onPressed: _resetFilters,
-                          child: Text(p.clearFilters),
-                        ),
-                      ],
-                    ),
+        ? Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: Workspace.inset,
+                vertical: 40,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    p.nothingFound,
+                    style: TextStyle(fontSize: 15, color: th.textMuted),
                   ),
-                )
-              : ScrollbarTheme(
-                  data: ScrollbarTheme.of(context).copyWith(
-                    thickness: const WidgetStatePropertyAll(
-                      TsundokuPalette.scrollbarWidth,
-                    ),
-                    radius: const Radius.circular(999),
+                  const SizedBox(height: Workspace.related),
+                  FilledButton(
+                    onPressed: _resetFilters,
+                    child: Text(p.clearFilters),
                   ),
-                  child: Scrollbar(
-                    controller: _listScrollController,
-                    thumbVisibility: true,
-                    child: ListView.builder(
-                      controller: _listScrollController,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: Workspace.related,
-                        vertical: Workspace.related,
-                      ),
-                      itemExtent: hasComparisonBoxes || !wide ? null : 84.0,
-                      scrollCacheExtent: const ScrollCacheExtent.pixels(600),
-                      addAutomaticKeepAlives: false,
-                      itemCount: visible.length,
-                      itemBuilder: (_, index) {
-                        final entry = visible[index];
-                        final target =
-                            _mapping[entry.groupName] ?? TargetStatus.planned;
-                        final rawCover = entry.item.coverUrl?.trim() ?? '';
-                        final resolvedCover = rawCover.isEmpty
-                            ? ''
-                            : resolveTsundokuImageUrl(rawCover, baseUrl);
-                        return _ItemRow(
-                          entry: entry,
-                          checked: _selectedKeys.contains(entry.key),
-                          target: target,
-                          wide: wide,
-                          resolvedCoverUrl: resolvedCover,
-                          imageHeaders: imageHeaders,
-                          fallbackIcon: _iconForType(entry.item.type),
-                          resolutionAction: _resolutionActions[entry.key],
-                          translations: translations,
-                          previewTranslations: previewTranslations,
-                          onToggle: () => _toggleEntry(entry.key),
-                          onPreviewCover: resolvedCover.isNotEmpty
-                              ? () => _openCoverLightbox(
-                                  rawCover,
-                                  entry.item.title,
-                                )
-                              : null,
-                          onSelectAction: (action) =>
-                              _setResolutionAction(entry.key, action),
-                        );
-                      },
-                    ),
-                  ),
-                );
+                ],
+              ),
+            ),
+          )
+        : ScrollbarTheme(
+            data: ScrollbarTheme.of(context).copyWith(
+              thickness: const WidgetStatePropertyAll(
+                TsundokuPalette.scrollbarWidth,
+              ),
+              radius: const Radius.circular(999),
+            ),
+            child: Scrollbar(
+              controller: _listScrollController,
+              thumbVisibility: true,
+              child: ListView.builder(
+                controller: _listScrollController,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Workspace.related,
+                  vertical: Workspace.related,
+                ),
+                itemExtent: hasComparisonBoxes || !wide ? null : 84.0,
+                scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+                addAutomaticKeepAlives: false,
+                itemCount: visible.length,
+                itemBuilder: (_, index) {
+                  final entry = visible[index];
+                  final target =
+                      _mapping[entry.groupName] ?? TargetStatus.planned;
+                  final rawCover = entry.item.coverUrl?.trim() ?? '';
+                  final resolvedCover = rawCover.isEmpty
+                      ? ''
+                      : resolveTsundokuImageUrl(rawCover, baseUrl);
+                  return _ItemRow(
+                    entry: entry,
+                    checked: _selectedKeys.contains(entry.key),
+                    target: target,
+                    wide: wide,
+                    resolvedCoverUrl: resolvedCover,
+                    imageHeaders: imageHeaders,
+                    fallbackIcon: _iconForType(entry.item.type),
+                    resolutionAction: _resolutionActions[entry.key],
+                    translations: translations,
+                    previewTranslations: previewTranslations,
+                    onToggle: () => _toggleEntry(entry.key),
+                    onPreviewCover: resolvedCover.isNotEmpty
+                        ? () => _openCoverLightbox(rawCover, entry.item.title)
+                        : null,
+                    onSelectAction: (action) =>
+                        _setResolutionAction(entry.key, action),
+                  );
+                },
+              ),
+            ),
+          );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: Workspace.related),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: Workspace.related,
+          ),
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: th.borderSubtle)),
           ),
@@ -1291,10 +1281,7 @@ class _Header extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  p.title,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
+                Text(p.title, style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 2),
                 Text(
                   p.importInstructions,
@@ -1415,7 +1402,8 @@ class _Toolbar extends ConsumerWidget {
               prefixIcon: const Icon(Icons.search),
               suffixIcon: searchQuery.isNotEmpty
                   ? IconButton(
-                      tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
+                      tooltip: MaterialLocalizations.of(context)
+                          .deleteButtonTooltip,
                       icon: const Icon(Icons.close),
                       onPressed: onClearSearch,
                     )
@@ -1573,7 +1561,10 @@ class _GroupCard extends StatelessWidget {
                 ],
               ),
               Padding(
-                padding: const EdgeInsets.only(left: Workspace.section, top: Workspace.related),
+                padding: const EdgeInsets.only(
+                  left: Workspace.section,
+                  top: Workspace.related,
+                ),
                 child: Row(
                   children: [
                     Text(
@@ -1726,16 +1717,18 @@ class _ItemRow extends StatelessWidget {
       child: Stack(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(Workspace.related, Workspace.related, isProbable ? Workspace.section : Workspace.related, Workspace.related),
+            padding: EdgeInsets.fromLTRB(
+              Workspace.related,
+              Workspace.related,
+              isProbable ? Workspace.section : Workspace.related,
+              Workspace.related,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Checkbox(
-                      value: checked,
-                      onChanged: (_) => onToggle(),
-                    ),
+                    Checkbox(value: checked, onChanged: (_) => onToggle()),
                     const SizedBox(width: Workspace.related),
                     coverWidget,
                     const SizedBox(width: Workspace.related),
@@ -1774,10 +1767,7 @@ class _ItemRow extends StatelessWidget {
                                         as String,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: th.success,
-                              ),
+                              style: TextStyle(fontSize: 12, color: th.success),
                             ),
                           if (isProbable)
                             Text(
@@ -1813,9 +1803,8 @@ class _ItemRow extends StatelessWidget {
                           PreviewMediaKind.fromItemType(item.type),
                           translations,
                         ),
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: target.color(th),
-                        ),
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(color: target.color(th)),
                       ),
                     ],
                   ],
@@ -1861,14 +1850,27 @@ class _ItemRow extends StatelessWidget {
                           runSpacing: Workspace.related,
                           children: [
                             for (final (action, label) in [
-                              ('Clarify', previewTranslations.actionClarify as String),
-                              ('Merge', previewTranslations.actionMerge as String),
-                              ('CreateNew', previewTranslations.actionCreateNew as String),
-                              ('Skip', previewTranslations.actionSkip as String),
+                              (
+                                'Clarify',
+                                previewTranslations.actionClarify as String,
+                              ),
+                              (
+                                'Merge',
+                                previewTranslations.actionMerge as String,
+                              ),
+                              (
+                                'CreateNew',
+                                previewTranslations.actionCreateNew as String,
+                              ),
+                              (
+                                'Skip',
+                                previewTranslations.actionSkip as String,
+                              ),
                             ])
                               ChoiceChip(
                                 label: Text(label),
-                                selected: (resolutionAction ?? 'Clarify') == action,
+                                selected:
+                                    (resolutionAction ?? 'Clarify') == action,
                                 onSelected: (_) => onSelectAction(action),
                               ),
                           ],
@@ -1922,25 +1924,25 @@ class _ComparisonLine extends StatelessWidget {
             color: th.textMuted,
           ),
         ),
-          Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: title,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: titleColor,
-                  ),
+        Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: title,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: titleColor,
                 ),
-                if (details.isNotEmpty)
-                  TextSpan(
-                    text: ' ($details)',
-                    style: TextStyle(fontSize: 12, color: th.textMuted),
-                  ),
-              ],
-            ),
+              ),
+              if (details.isNotEmpty)
+                TextSpan(
+                  text: ' ($details)',
+                  style: TextStyle(fontSize: 12, color: th.textMuted),
+                ),
+            ],
           ),
+        ),
       ],
     );
   }
@@ -1972,7 +1974,10 @@ class _Footer extends ConsumerWidget {
         .join(', ');
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Workspace.inset, vertical: 12),
+      padding: const EdgeInsets.symmetric(
+        horizontal: Workspace.inset,
+        vertical: 12,
+      ),
       child: committing
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2018,7 +2023,9 @@ class _Footer extends ConsumerWidget {
                               ? p.selectGroupsOrTitles
                               : breakdown),
                       maxLines: error == null ? 2 : null,
-                      overflow: error == null ? TextOverflow.ellipsis : TextOverflow.visible,
+                      overflow: error == null
+                          ? TextOverflow.ellipsis
+                          : TextOverflow.visible,
                       style: TextStyle(
                         fontSize: 13,
                         color: error != null ? th.danger : th.textMuted,
@@ -2028,13 +2035,11 @@ class _Footer extends ConsumerWidget {
                 );
 
                 final cancelBtn = OutlinedButton(
-
                   onPressed: onCancel,
                   child: Text(p.cancel),
                 );
 
                 final importBtn = FilledButton(
-
                   onPressed: selectedCount == 0 ? null : onImport,
                   child: Text(
                     p.importCountButton(count: selectedCount),
@@ -2045,7 +2050,8 @@ class _Footer extends ConsumerWidget {
                   ),
                 );
 
-                if (constraints.maxWidth >= 560 && MediaQuery.textScalerOf(context).scale(14) <= 18) {
+                if (constraints.maxWidth >= 560 &&
+                    MediaQuery.textScalerOf(context).scale(14) <= 18) {
                   return Row(
                     children: [
                       Expanded(child: summary),
@@ -2142,16 +2148,23 @@ class _CustomSelect<T> extends StatelessWidget {
                 ),
               ),
             ),
-            if (trailing != null) ...[const SizedBox(width: Workspace.related), trailing],
+            if (trailing != null) ...[
+              const SizedBox(width: Workspace.related),
+              trailing,
+            ],
             if (ctx.selected) ...[
               const SizedBox(width: Workspace.related),
-              Icon(Icons.check, size: Workspace.iconSmall, color: th.accentSoft),
+              Icon(
+                Icons.check,
+                size: Workspace.iconSmall,
+                color: th.accentSoft,
+              ),
             ],
           ],
         );
       },
       trigger: (context, ctx) => Container(
-          constraints: BoxConstraints(minHeight: th.target(context)),
+        constraints: BoxConstraints(minHeight: th.target(context)),
         padding: const EdgeInsets.symmetric(horizontal: Workspace.related),
         decoration: BoxDecoration(
           color: th.bgSurface,
@@ -2401,13 +2414,17 @@ class _CoverLightboxOverlay extends ConsumerWidget {
                           Flexible(
                             child: DecoratedBox(
                               decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(Workspace.radius),
+                                borderRadius: BorderRadius.circular(
+                                  Workspace.radius,
+                                ),
                                 border: Border.all(
                                   color: Colors.white.withAlpha(51),
                                 ),
                               ),
                               child: ClipRRect(
-                                borderRadius: BorderRadius.circular(Workspace.radius),
+                                borderRadius: BorderRadius.circular(
+                                  Workspace.radius,
+                                ),
                                 child: TsundokuImage(
                                   imageUrl: targetUrl,
                                   fit: BoxFit.contain,

@@ -8,7 +8,7 @@ import 'package:tsundoku_flutter/widgets/media-card/poster_card_surface.dart';
 void main() {
   for (final scale in [1.25, 1.5]) {
     testWidgets(
-      'keeps bright artwork out of rounded bottom corners at ${scale}x',
+      'keeps the bottom of bright artwork intact and the separate caption clear at ${scale}x',
       (tester) async {
         const frame = ValueKey('poster-surface-frame');
         await tester.pumpWidget(
@@ -22,7 +22,7 @@ void main() {
                   child: PosterCardSurface(
                     borderRadius: BorderRadius.all(Radius.circular(12)),
                     poster: ColoredBox(color: Colors.white),
-                    footer: SizedBox(height: 42),
+                    footer: SizedBox(height: 42, child:ColoredBox(color:Colors.black)),
                   ),
                 ),
               ),
@@ -33,6 +33,10 @@ void main() {
         final boundary = tester.renderObject<RenderRepaintBoundary>(
           find.byKey(frame),
         );
+        final cover = tester.getRect(find.descendant(
+          of:find.byType(PosterCardSurface),matching:find.byType(ClipRRect),
+        ));
+        final origin = tester.getTopLeft(find.byKey(frame));
         await tester.runAsync(() async {
           final image = await boundary.toImage(pixelRatio: scale);
           try {
@@ -41,30 +45,14 @@ void main() {
             ))!;
             int red(int x, int y) => pixels.getUint8(4 * (y * image.width + x));
             final center = image.width ~/ 2;
+            final bottom = ((cover.bottom - origin.dy) * scale).floor();
             expect(red(center, (10 * scale).round()), 255);
-            expect(
-              red(center, (72 * scale).round()),
-              inInclusiveRange(240, 255),
-            );
-            expect(
-              red(center, (107 * scale).round()),
-              inInclusiveRange(130, 155),
-            );
-            expect(
-              red(center, (142 * scale).round()),
-              inInclusiveRange(31, 40),
-            );
-            for (
-              var y = image.height - (12 * scale).ceil();
-              y < image.height;
-              y++
-            ) {
+            expect(red(center, bottom - 2), 255);
+            expect(red(0,bottom - 2),0);
+            expect(red(image.width-1,bottom - 2),0);
+            for (var y = bottom + 2; y < image.height; y++) {
               for (var x = 0; x < image.width; x++) {
-                expect(
-                  red(x, y),
-                  lessThanOrEqualTo(red(center, y) + 8),
-                  reason: 'Pixel ($x, $y)',
-                );
+                expect(red(x,y),0,reason:'Artwork leaked into the caption at ($x,$y)');
               }
             }
           } finally {

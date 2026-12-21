@@ -1,6 +1,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -13,13 +14,14 @@ import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/enums.dart' show MediaStatus;
 import '../../shared/types/models.dart';
 import '../../shared/utils/ui_settings.dart';
+import '../media-card/card_title_block.dart';
 import '../media-card/card_types.dart';
 import '../media-card/media_card.dart';
 import 'animated_media_grid.dart';
 
 int columnsForWidth(double viewportWidth) {
   if (viewportWidth < 640) return 2;
-  if (viewportWidth < 1024) return 3;
+  if (viewportWidth < Workspace.desktop) return 3;
   if (viewportWidth < 1280) return 4;
   if (viewportWidth < 1536) return 5;
   return 6;
@@ -100,7 +102,7 @@ class MediaGrid extends ConsumerWidget {
     );
   }
 
-  Widget _card(MediaItem item, Translations t, Locale locale, WidgetRef ref) {
+  Widget _card(BuildContext context, MediaItem item, Translations t, WidgetRef ref) {
     final timeHint = _timeHint(ref, item, t);
     final key = ValueKey<String>(item.id);
 
@@ -114,6 +116,7 @@ class MediaGrid extends ConsumerWidget {
         timeHint: timeHint,
         showProgress: showProgress,
         deferHover: true,
+        selecting: toggle != null,
         onOpen: onOpen,
         onProgress: onProgress,
         onProgressCommitted: onProgressCommitted,
@@ -139,15 +142,20 @@ class MediaGrid extends ConsumerWidget {
 
     return Stack(
       key: key,
-      clipBehavior: Clip.none,
+      fit: StackFit.expand,
       children: [
         card,
         Positioned(
-          top: 8, // top-2
-          right: 8, // right-2
-          child: _RemoveFromListButton(
-            semanticLabel: t.views.listRemoveItem,
-            onPressed: () => unawaited(remove(item)),
+          bottom: cardCaptionHeight(context, progress: showProgress) + Workspace.related,
+          right: Workspace.related,
+          child: Material(
+            color: TsundokuTheme.of(context).bgCard,
+            borderRadius: BorderRadius.circular(Workspace.radius),
+            child: IconButton(
+              tooltip: t.views.listRemoveItem,
+              icon: Icon(LucideIcons.x, color: TsundokuTheme.of(context).danger),
+              onPressed: () => unawaited(remove(item)),
+            ),
           ),
         ),
       ],
@@ -160,17 +168,31 @@ class MediaGrid extends ConsumerWidget {
     final locale = ref.watch(i18nProvider);
 
     final slivers = <Widget>[];
-    final columnsCount = columnsForWidth(MediaQuery.sizeOf(context).width);
+    final th = TsundokuTheme.of(context);
+    final gap = th.padding;
+    final caption = cardCaptionHeight(context, progress: showProgress);
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final heading = math.max(th.rowHeight, Workspace.section * scale);
+    // Keep the user's column cap. A narrow panel or larger system text
+    // can require fewer columns even on a wide host display.
+    final requested = columnsForWidth(MediaQuery.sizeOf(context).width);
+    int columns(double width) {
+      final minimum = (Workspace.touch * 3 - Workspace.related) * math.max(1.0,scale);
+      return math.max(1,math.min(requested,((width + gap) / (minimum + gap)).floor()));
+    }
     if (sections case final sections?) {
       // Keep the builder stable across scroll offsets, but replace it whenever
       // the parent supplies new callbacks, settings or localized labels.
-      Widget buildCard(MediaItem item) => _card(item, t, locale, ref);
+      Widget buildCard(MediaItem item) => _card(context,item, t, ref);
 
       slivers.add(
         SliverLayoutBuilder(
           builder: (context, constraints) => AnimatedMediaGrid(
             sections: sections,
-            columns: columnsCount,
+            columns: columns(constraints.crossAxisExtent),
+            gap:gap,
+            captionHeight:caption,
+            headingHeight:heading,
             width: constraints.crossAxisExtent,
             windowStart: constraints.scrollOffset + constraints.cacheOrigin,
             windowEnd:
@@ -210,13 +232,7 @@ class MediaGrid extends ConsumerWidget {
       slivers.add(
         SliverToBoxAdapter(
           child: Container(
-            margin: const EdgeInsets.only(top: 16, bottom: 16),
-            constraints: const BoxConstraints(minHeight: 288), // min-h-72
-            decoration: BoxDecoration(
-              color: const Color(0x0DF43F5E), // bg-rose-400/5
-              borderRadius: BorderRadius.circular(8), // rounded-lg
-            ),
-            padding: const EdgeInsets.all(24), // p-6
+            padding: EdgeInsets.all(th.padding),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
@@ -226,16 +242,13 @@ class MediaGrid extends ConsumerWidget {
                   // role="alert"
                   errorMessage(error!, locale),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 14, // text-sm
-                    color: Color(0xFFFECDD3), // text-rose-200
-                  ),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: th.roles.error),
                 ),
-                const SizedBox(height: 12), // gap-3
+                SizedBox(height: th.gap),
                 Center(
                   child: FilledButton.icon(
                     onPressed: onRetry,
-                    icon: const Icon(LucideIcons.rotateCw, size: 15),
+                    icon: const Icon(LucideIcons.rotateCw, size: Workspace.iconSmall),
                     label: Text(t.common.retry),
                   ),
                 ),
@@ -259,47 +272,24 @@ class MediaGrid extends ConsumerWidget {
       slivers.add(
         SliverToBoxAdapter(
           child: Container(
-            constraints: const BoxConstraints(minHeight: 288), // min-h-72
-            decoration: BoxDecoration(
-              color: TsundokuTheme.of(context).bgSurface, // bg-surface
-              borderRadius: BorderRadius.circular(8), // rounded-lg
-            ),
-            padding: const EdgeInsets.all(24), // p-6
+            padding: EdgeInsets.all(th.padding),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Container(
-                  width: 48, // h-12 w-12
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: TsundokuTheme.of(context).bgCard, // bg-card
-                    borderRadius: BorderRadius.circular(8), // rounded-lg
-                  ),
-                  child: Icon(
-                    LucideIcons.inbox, // Inbox size={22}
-                    size: 22,
-                    color: Colors.white.withAlpha(120), // text-muted
-                  ),
-                ),
-                const SizedBox(height: 12), // gap-3
+                Icon(LucideIcons.inbox, size:Workspace.iconLarge,color:th.textMuted),
+                SizedBox(height: th.gap),
                 Text(
                   t.library.emptyTitle,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600, // font-semibold
-                    color: TsundokuTheme.of(context).textPrimary, // text-ink
-                  ),
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-                const SizedBox(height: 4), // mt-1
+                const SizedBox(height: Workspace.tight),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 384), // max-w-sm
                   child: Text(
                     t.library.emptyHint,
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 14, // text-sm
-                      color: Colors.white.withAlpha(120), // text-muted
-                    ),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(color:th.textMuted),
                   ),
                 ),
               ],
@@ -312,16 +302,8 @@ class MediaGrid extends ConsumerWidget {
 
     Map<String, int>? indexById;
 
-    slivers.add(
-      SliverGrid(
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: columnsCount,
-          crossAxisSpacing: rowGap,
-          mainAxisSpacing: rowGap,
-          childAspectRatio: 2 / 3,
-        ),
-        delegate: SliverChildBuilderDelegate(
-          (context, index) => _card(items[index], t, locale, ref),
+    final cards = SliverChildBuilderDelegate(
+          (context, index) => _card(context,items[index], t, ref),
           childCount: items.length,
           addAutomaticKeepAlives: false,
           addRepaintBoundaries: true,
@@ -333,9 +315,29 @@ class MediaGrid extends ConsumerWidget {
             };
             return indexById![key.value];
           },
-        ),
-      ),
-    );
+        );
+
+    // A scroll offset change alone must not replace the child delegate.
+    double? lastWidth;
+    SliverGrid? grid;
+    slivers.add(SliverLayoutBuilder(builder: (_,constraints){
+      final width = constraints.crossAxisExtent;
+      if (width != lastWidth) {
+        lastWidth = width;
+        final count = columns(width);
+        final cardWidth = (width - (count - 1) * gap) / count;
+        grid = SliverGrid(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: count,
+            crossAxisSpacing: gap,
+            mainAxisSpacing: gap,
+            mainAxisExtent: cardWidth * 1.5 + caption,
+          ),
+          delegate: cards,
+        );
+      }
+      return grid!;
+    }));
 
     return SliverMainAxisGroup(slivers: slivers);
   }
@@ -343,7 +345,7 @@ class MediaGrid extends ConsumerWidget {
 
 /// In selection mode the entire card is one checkbox. Keep card menus,
 /// progress controls and detail links out of focus traversal as well.
-class _SelectableCard extends StatelessWidget {
+class _SelectableCard extends StatefulWidget {
   const _SelectableCard({
     super.key,
     required this.label,
@@ -358,21 +360,30 @@ class _SelectableCard extends StatelessWidget {
   final Widget child;
 
   @override
+  State<_SelectableCard> createState() => _SelectableCardState();
+}
+
+class _SelectableCardState extends State<_SelectableCard> {
+  bool _focused = false;
+
+  @override
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
+    final onToggle = widget.onToggle;
+    final selected = widget.selected;
     final enabled = onToggle != null;
-    final radius = BorderRadius.circular(12);
+    final radius = BorderRadius.circular(Workspace.radius);
     return Semantics(
       container: true,
       enabled: enabled,
       checked: enabled ? selected : null,
-      label: label,
+      label: widget.label,
       onTap: onToggle,
       child: Stack(
         fit: StackFit.expand,
         children: [
           ExcludeSemantics(
-            child: ExcludeFocus(child: IgnorePointer(child: child)),
+            child: ExcludeFocus(child: IgnorePointer(child: widget.child)),
           ),
           Material(
             color: enabled ? Colors.transparent : th.bgCanvas.withAlpha(144),
@@ -380,32 +391,33 @@ class _SelectableCard extends StatelessWidget {
             child: InkWell(
               excludeFromSemantics: true,
               borderRadius: radius,
-              focusColor: th.accentSoft.withAlpha(90),
+              onFocusChange:(value)=>setState(()=>_focused=value),
+              focusColor: Colors.transparent,
               onTap: onToggle,
               child: Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(Workspace.related),
                 alignment: Alignment.topLeft,
                 decoration: BoxDecoration(
                   borderRadius: radius,
-                  border: selected
-                      ? Border.all(color: th.accentSoft, width: 3)
+                  border: _focused || selected
+                      ? Border.all(color: _focused ? th.roles.ring : th.roles.edge, width: _focused ? Workspace.tight : Workspace.focusWidth)
                       : null,
                 ),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: selected ? th.accent : th.bgSurface,
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(Workspace.radius),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.all(6),
+                    padding: const EdgeInsets.all(Workspace.related),
                     child: Icon(
                       !enabled
                           ? LucideIcons.lock
                           : selected
                           ? LucideIcons.squareCheck
                           : LucideIcons.square,
-                      size: 20,
-                      color: th.textPrimary,
+                      size: Workspace.icon,
+                      color: selected ? th.roles.onAccent : th.textPrimary,
                     ),
                   ),
                 ),
@@ -413,52 +425,6 @@ class _SelectableCard extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _RemoveFromListButton extends StatefulWidget {
-  final String semanticLabel;
-  final VoidCallback onPressed;
-
-  const _RemoveFromListButton({
-    required this.semanticLabel,
-    required this.onPressed,
-  });
-
-  @override
-  State<_RemoveFromListButton> createState() => _RemoveFromListButtonState();
-}
-
-class _RemoveFromListButtonState extends State<_RemoveFromListButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: Tooltip(
-        message: widget.semanticLabel, // title + aria-label
-        child: GestureDetector(
-          onTap: widget.onPressed,
-          child: Container(
-            width: 32, // h-8 w-8
-            height: 32,
-            padding: const EdgeInsets.all(8.5),
-            decoration: BoxDecoration(
-              color: _hovered
-                  ? const Color(0xFFF43F5E) // hover:bg-rose-500
-                  : const Color(0xBF000000), // bg-black/75
-              borderRadius: BorderRadius.circular(8), // rounded-lg
-              border: Border.all(
-                color: Colors.white.withAlpha(26),
-              ), // border-white/10
-            ),
-            child: const Icon(LucideIcons.x, size: 15, color: Colors.white),
-          ),
-        ),
       ),
     );
   }

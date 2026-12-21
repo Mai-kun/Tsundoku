@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/types/models.dart';
-
-const double rowGap = 16;
 
 typedef MediaGridSection = ({Key? key, Widget? heading, List<MediaItem> items});
 
@@ -14,6 +13,9 @@ class AnimatedMediaGrid extends StatefulWidget {
     required this.sections,
     required this.columns,
     required this.width,
+    required this.captionHeight,
+    required this.headingHeight,
+    required this.gap,
     required this.windowStart,
     required this.windowEnd,
     required this.cardBuilder,
@@ -22,6 +24,9 @@ class AnimatedMediaGrid extends StatefulWidget {
   final List<MediaGridSection> sections;
   final int columns;
   final double width;
+  final double captionHeight;
+  final double headingHeight;
+  final double gap;
   final double windowStart;
   final double windowEnd;
   final Widget Function(MediaItem) cardBuilder;
@@ -34,7 +39,7 @@ class _AnimatedMediaGridState extends State<AnimatedMediaGrid>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 180),
+    duration: Workspace.settle,
     value: 1,
   );
   late _GridLayout _layout = _GridLayout(widget);
@@ -42,7 +47,7 @@ class _AnimatedMediaGridState extends State<AnimatedMediaGrid>
   Map<Key, _GridTile> _interrupted = const {};
   double _previousHeight = 0;
 
-  double get _progress => Curves.easeOutCubic.transform(_controller.value);
+  double get _progress => Workspace.curve.transform(_controller.value);
 
   @override
   void initState() {
@@ -61,7 +66,10 @@ class _AnimatedMediaGridState extends State<AnimatedMediaGrid>
   void didUpdateWidget(AnimatedMediaGrid oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.columns != oldWidget.columns ||
-        widget.width != oldWidget.width) {
+        widget.width != oldWidget.width ||
+        widget.captionHeight != oldWidget.captionHeight ||
+        widget.headingHeight != oldWidget.headingHeight ||
+        widget.gap != oldWidget.gap) {
       _layout = _GridLayout(widget);
       _previous = null;
       _interrupted = const {};
@@ -233,21 +241,22 @@ class _GridLayout {
   _GridLayout(AnimatedMediaGrid grid) {
     final width = grid.width;
     final columns = grid.columns;
+    final rowGap = grid.gap;
     final cardWidth = (width - (columns - 1) * rowGap) / columns;
-    final cardHeight = cardWidth * 1.5;
+    final cardHeight = cardWidth * 1.5 + grid.captionHeight;
 
     for (final section in grid.sections) {
       if (section.items.isEmpty) continue;
-      if (height > 0) height += 32;
+      if (height > 0) height += Workspace.section;
       if (section.heading case final heading?) {
         tiles.add(
           _GridTile(
             section.key!,
-            Rect.fromLTWH(0, height, width, 36),
+            Rect.fromLTWH(0, height, width, grid.headingHeight),
             heading: heading,
           ),
         );
-        height += 36 + rowGap;
+        height += grid.headingHeight + rowGap;
       }
       for (var i = 0; i < section.items.length; i++) {
         final item = section.items[i];

@@ -52,11 +52,16 @@ class _MovieCardState extends ConsumerState<MovieCard> {
       changeStatus(delta > 0 ? MediaStatus.completed : MediaStatus.planned);
     }
 
+    final value = watched ? 1 : 0;
+    final progressText = watched ? '1 / 1' : '0 / 1';
     return BaseCard(
       props: widget.props,
+      progress: widget.props.showProgress
+          ? (label:progressText, current:value, total:1)
+          : null,
       hoverBuilder: widget.props.showProgress
           ? () => CardProgressControls(
-              text: watched ? '1 / 1' : '0 / 1',
+              text: progressText,
               onStep: toggleWatched,
               decrementDisabled: !watched,
               incrementDisabled: watched,

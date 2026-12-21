@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../shared/theme/tsundoku_theme.dart';
+import '../../shared/theme/tsundoku_tokens.dart';
 
+/// The cover and caption are separate layers. Only the artwork is clipped.
+/// Both work and franchise tiles reserve the same caption space in a row.
 class PosterCardSurface extends StatelessWidget {
   const PosterCardSurface({
     super.key,
@@ -9,56 +11,46 @@ class PosterCardSurface extends StatelessWidget {
     required this.poster,
     required this.footer,
     this.foreground,
+    this.focused = false,
+    this.hovered = false,
   });
 
   final BorderRadius borderRadius;
   final Widget poster;
   final Widget footer;
   final Widget? foreground;
-
-  static final _scrim = BoxDecoration(
-    gradient: LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      stops: const [.48, .60, .74, .88, 1],
-      colors: [
-        for (final alpha in const [0.0, .15, .48, .82, .94])
-          TsundokuPalette.posterSurface.withValues(alpha: alpha),
-      ],
-    ),
-  );
+  final bool focused;
+  final bool hovered;
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: borderRadius,
-      clipBehavior: Clip.antiAliasWithSaveLayer,
-      child: ColoredBox(
-        color: TsundokuPalette.posterSurface,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned.fill(child: poster),
-            Positioned(
-              top: 0,
-              left: -1,
-              right: -1,
-              bottom: -1,
-              child: IgnorePointer(child: DecoratedBox(decoration: _scrim)),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                child: footer,
+    final theme = TsundokuTheme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: Container(
+            foregroundDecoration: focused || hovered
+                ? BoxDecoration(
+                    borderRadius: borderRadius,
+                    border: Border.all(
+                      color: focused ? theme.roles.ring : theme.roles.input,
+                      width: focused ? Workspace.focusWidth : Workspace.hairline,
+                    ),
+                  )
+                : null,
+            child: ClipRRect(
+              borderRadius: borderRadius,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [poster, ?foreground],
               ),
             ),
-            ?foreground,
-          ],
+          ),
         ),
-      ),
+        SizedBox(height: theme.gap),
+        footer,
+      ],
     );
   }
 }

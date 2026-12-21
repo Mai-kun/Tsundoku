@@ -3,6 +3,74 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import '../../entities/media/model/media_labels.dart';
+import '../../shared/theme/tsundoku_tokens.dart';
+
+/// Reserve a two-line title, one line of attribution, and an optional meter.
+/// Size the grid once from its real type scale, never by measuring every item.
+double cardCaptionHeight(BuildContext context, {required bool progress}) {
+  final scaler = MediaQuery.textScalerOf(context);
+  final type = Theme.of(context).textTheme;
+  final title = scaler.scale(type.titleSmall!.fontSize!) * 1.25;
+  final body = (scaler.scale(type.bodySmall!.fontSize!) * 1.4).ceilToDouble();
+  return TsundokuTheme.of(context).gap + title * 2 + Workspace.micro + body +
+      (progress ? Workspace.related + Workspace.tight * 2 + body : 0);
+}
+
+/// An absent total means unbounded progress, never a false 0% or completion.
+typedef ProgressCaption = ({String label, int current, int? total});
+
+class CardProgressReadout extends StatelessWidget {
+  final ProgressCaption progress;
+  const CardProgressReadout(this.progress, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final roles = TsundokuTheme.of(context).roles;
+    final total = progress.total;
+    final known = total != null && total > 0;
+    final fraction = known ? (progress.current / total).clamp(0.0,1.0).toDouble() : null;
+    final style = Theme.of(context).textTheme.bodySmall!.copyWith(
+      color:roles.muted,
+      height:1.4,
+      fontFeatures:const [FontFeature.tabularFigures()],
+    );
+    return Padding(
+      padding:const EdgeInsets.only(top: Workspace.related),
+      child:Column(
+        crossAxisAlignment:CrossAxisAlignment.stretch,
+        children:[
+          SizedBox(
+            height:Workspace.tight,
+            child: fraction == null ? null : ExcludeSemantics(
+              child:LinearProgressIndicator(
+                value:fraction,
+                backgroundColor:roles.track,
+                color:roles.progress,
+                borderRadius:BorderRadius.circular(Workspace.micro),
+              ),
+            ),
+          ),
+          const SizedBox(height:Workspace.tight),
+          Row(children:[
+            Expanded(
+              child:RichText(
+                text:TextSpan(text:progress.label,style:style),
+                textScaler:MediaQuery.textScalerOf(context),
+                overflow:TextOverflow.ellipsis,
+                maxLines:1,
+              ),
+            ),
+            if(known)
+              Padding(
+                padding:const EdgeInsets.only(left:Workspace.tight),
+                child:Text('${(progress.current * 100 ~/ total).clamp(0,100)}%',maxLines:1,style:style.copyWith(fontWeight:FontWeight.w600)),
+              ),
+          ]),
+        ],
+      ),
+    );
+  }
+}
 
 class CardTitleBlock extends StatelessWidget {
   final String title;
@@ -22,16 +90,11 @@ class CardTitleBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const titleStyle = TextStyle(
-      fontFamily: 'Inter',
-      fontFeatures: [FontFeature.tabularFigures()],
-      fontSize: 14,
+    final type = Theme.of(context).textTheme;
+    final th = TsundokuTheme.of(context);
+    final titleStyle = type.titleSmall!.copyWith(
       height: 1.25,
-      fontWeight: FontWeight.w600,
-      color: Colors.white,
-      shadows: [
-        Shadow(color: Color(0x0D000000), offset: Offset(0, 1), blurRadius: 1),
-      ],
+      color: th.textPrimary,
     );
     final titleText = Text(
       title,
@@ -45,7 +108,7 @@ class CardTitleBlock extends StatelessWidget {
       ),
     );
     final tooltipMessage = titleTooltip(title);
-    final titleHeight = MediaQuery.textScalerOf(context).scale(14) * 1.25 * 2;
+    final titleHeight = MediaQuery.textScalerOf(context).scale(titleStyle.fontSize!) * 1.25 * 2;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -61,20 +124,18 @@ class CardTitleBlock extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.only(top: 2),
+          padding: const EdgeInsets.only(top: Workspace.micro),
           child: Row(
-            spacing: 4,
+            spacing: Workspace.tight,
             children: [
               Expanded(
                 child: Text(
                   subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                    fontSize: 12,
-                    color: Colors.white.withAlpha(153),
+                  style: type.bodySmall!.copyWith(
+                    height:1.4,
+                    color: th.textMuted,
                   ),
                 ),
               ),

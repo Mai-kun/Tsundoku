@@ -37,14 +37,19 @@ public abstract class MetadataProviderBase : IMetadataProvider
 
     // A best-effort lookup used only when resolving details can still yield no match.
     // Interactive searches must let the aggregator distinguish failure from zero hits.
-    protected async Task<IReadOnlyList<ExternalMediaDto>> SearchForDetailsAsync(string title, CancellationToken ct)
+    protected async Task<IReadOnlyList<ExternalMediaDto>> SearchForDetailsAsync(
+        string title, CancellationToken ct, bool ignoreTransportErrors = true)
     {
         try
         {
             return await SearchAsync(title, ct);
         }
-        catch (Exception ex) when (!ct.IsCancellationRequested &&
-            ex is HttpRequestException or System.Text.Json.JsonException or OperationCanceledException)
+        catch (System.Text.Json.JsonException) when (!ct.IsCancellationRequested)
+        {
+            return [];
+        }
+        catch (Exception ex) when (ignoreTransportErrors && !ct.IsCancellationRequested &&
+            ex is HttpRequestException or OperationCanceledException)
         {
             return [];
         }

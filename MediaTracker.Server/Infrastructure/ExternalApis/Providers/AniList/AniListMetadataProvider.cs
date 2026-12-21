@@ -31,26 +31,12 @@ public sealed partial class AniListMetadataProvider(
 
     public override async Task<IReadOnlyList<ExternalMediaDto>> SearchAsync(string query, CancellationToken ct)
     {
-        var client = httpClientFactory.CreateClient(Id);
         var isBook = mediaType == "book";
-        var graphQlType = isBook || mediaType == "manga" ? "MANGA" : "ANIME";
-        var payload = new AniListGraphQlPayload(
+        var data = await QueryAsync<AniListSearchResponse, AniListData>(
             AniListGraphQlQueries.GraphQLSearchQuery,
-            new AniListVariables(graphQlType, isBook ? "NOVEL" : null, Search: query));
-
-        using var response = await client.PostAsJsonAsync(
-            "", payload, AppJsonSerializerContext.Default.AniListGraphQlPayload, ct);
-        if (IsRateLimited(response))
-        {
-            throw new HttpRequestException("AniList rate limited", null, HttpStatusCode.TooManyRequests);
-        }
-        response.EnsureSuccessStatusCode();
-
-        var result = await response.Content.ReadFromJsonAsync(AppJsonSerializerContext.Default.AniListSearchResponse, ct);
-        if (result?.Data?.Page?.Media is not { Count: > 0 } mediaList)
-        {
-            return [];
-        }
+            new AniListVariables(GraphQlType, isBook ? "NOVEL" : null, Search: query),
+            ct);
+        var mediaList = data?.Page?.Media ?? throw new JsonException("AniList search requires a media array.");
 
         var dtoList = new List<ExternalMediaDto>();
         foreach (var item in mediaList)
@@ -84,20 +70,10 @@ public sealed partial class AniListMetadataProvider(
 
         try
         {
-            var payload = new AniListGraphQlPayload(
+            var data = await QueryAsync<AniListCreatorSearchResponse, AniListCreatorData>(
                 mediaType == "anime" ? AniListGraphQlQueries.GraphQLStudioSearchQuery : AniListGraphQlQueries.GraphQLStaffSearchQuery,
-                new AniListVariables(mediaType == "anime" ? "ANIME" : "MANGA", Search: clean));
-
-            using var response = await httpClientFactory.CreateClient(Id).PostAsJsonAsync(
-                "", payload, AppJsonSerializerContext.Default.AniListGraphQlPayload, ct);
-            if (IsRateLimited(response))
-            {
-                // The filtered-search fallback below then returns nothing instead of throwing.
-                return [];
-            }
-            response.EnsureSuccessStatusCode();
-
-            var data = (await response.Content.ReadFromJsonAsync(AppJsonSerializerContext.Default.AniListCreatorSearchResponse, ct))?.Data;
+                new AniListVariables(GraphQlType, Search: clean),
+                ct);
             var isAnime = mediaType == "anime";
             var nodes = isAnime ? data?.Studio?.Media?.Nodes : data?.Staff?.StaffMedia?.Nodes;
 
@@ -120,7 +96,7 @@ public sealed partial class AniListMetadataProvider(
                 return works;
             }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException && !ExternalApiRetry.IsRateLimited(ex))
         {
             // Fall through to the filtered search below.
         }
@@ -188,7 +164,7 @@ public sealed partial class AniListMetadataProvider(
 
         if (!string.IsNullOrWhiteSpace(title))
         {
-            var searchResults = await SearchAsync(title, ct);
+            var searchResults = await SearchForDetailsAsync(title, ct, ignoreTransportErrors: false);
             return searchResults.Count > 0 ? searchResults[0] : null;
         }
 
@@ -212,7 +188,7 @@ public sealed partial class AniListMetadataProvider(
         var data = await QueryAsync<AniListRelationsResponse, AniListRelationsData>(
                 AniListGraphQlQueries.GraphQLRelationsQuery,
                 LookupVariables(externalId, externalIdIsMal, title),
-                ct);
+                ct, allowNotFound: true);
         if (data?.Media is not { } media) return null;
         var edges = media.Relations?.Edges ?? [];
 
@@ -247,7 +223,8 @@ public sealed partial class AniListMetadataProvider(
                 AniListGraphQlQueries.GraphQLRecommendationsQuery,
                 LookupVariables(externalId, externalIdIsMal, title),
                 ct);
-        var nodes = data?.Media?.Recommendations?.Nodes ?? [];
+        var nodes = data?.Media?.Recommendations?.Nodes
+            ?? throw new JsonException("AniList recommendations require a nodes array.");
 
         return
         [
@@ -267,10 +244,7 @@ public sealed partial class AniListMetadataProvider(
     private string GraphQlType => mediaType == "anime" ? "ANIME" : "MANGA";
 
     /// <summary>
-    /// True when AniList answered 429: logs the hit, feeds the rate-limit panel
-    /// (<see cref="RateLimitTracker.RecordRateLimitExceeded"/>) and lets the caller degrade to an
-    /// empty result instead of escaping as <c>SourceUnavailableException</c>. The per-minute
-    /// bucket resets quickly, so nothing long-lived is lost.
+    /// Record a 429 for the rate-limit panel before the request failure reaches the caller.
     /// </summary>
     private bool IsRateLimited(HttpResponseMessage response)
     {
@@ -309,13 +283,14 @@ public sealed partial class AniListMetadataProvider(
     private async Task<TData?> QueryAsync<TResponse, TData>(
         string query,
         AniListVariables variables,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool allowNotFound = false)
         where TResponse : class, IAniListEnvelope<TData>
         where TData : class
     {
         using var response = await httpClientFactory.CreateClient(Id).PostAsJsonAsync(
             "", new AniListGraphQlPayload(query, variables), AppJsonSerializerContext.Default.AniListGraphQlPayload, ct);
-        if (response.StatusCode == HttpStatusCode.NotFound)
+        if (allowNotFound && response.StatusCode == HttpStatusCode.NotFound)
         {
             return null;
         }
@@ -323,15 +298,28 @@ public sealed partial class AniListMetadataProvider(
         IsRateLimited(response);
         response.EnsureSuccessStatusCode();
         var envelope = await response.Content.ReadFromJsonAsync(AppJsonSerializerContext.GetTypeInfo<TResponse>(), ct);
-        if (envelope?.Errors is { ValueKind: JsonValueKind.Array } errors
-            && errors.EnumerateArray().Any(error =>
-                error.ValueKind != JsonValueKind.Object
-                || !error.TryGetProperty("status", out var status)
-                || status.ValueKind != JsonValueKind.Number
-                || !status.TryGetInt32(out var code)
-                || code != 404))
+        if (envelope?.Errors is { } errors)
         {
-            throw new HttpRequestException("AniList rejected the GraphQL relation query.");
+            if (errors.ValueKind != JsonValueKind.Array)
+            {
+                throw new JsonException("AniList returned an invalid errors field.");
+            }
+
+            foreach (var error in errors.EnumerateArray())
+            {
+                if (error.ValueKind == JsonValueKind.Object
+                    && error.TryGetProperty("status", out var status)
+                    && status.ValueKind == JsonValueKind.Number
+                    && status.TryGetInt32(out var code))
+                {
+                    if (code == 404 && allowNotFound) continue;
+                    if (code == 429)
+                    {
+                        throw new HttpRequestException("AniList rate limited", null, HttpStatusCode.TooManyRequests);
+                    }
+                }
+                throw new HttpRequestException("AniList rejected the GraphQL query.");
+            }
         }
 
         return envelope?.Data;

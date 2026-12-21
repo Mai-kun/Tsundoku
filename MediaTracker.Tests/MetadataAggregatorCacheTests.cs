@@ -1,15 +1,19 @@
 using System.Collections.Frozen;
 using System.Net.Http.Json;
 using FluentAssertions;
+using MediaTracker.Server.Features.External.GetExternalRelations;
 using MediaTracker.Server.Infrastructure.ExternalApis.Abstractions;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
+using MediaTracker.Server.Infrastructure.ExternalApis.Providers.AniList;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.Kinopoisk;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.LiveLib;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.MangaDex;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.MangaUpdates;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.OpenLibrary;
+using MediaTracker.Server.Infrastructure.ExternalApis.Providers.Rawg;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.Simkl;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.SocialLib;
+using MediaTracker.Server.Infrastructure.ExternalApis.Providers.Tmdb;
 using MediaTracker.Server.Infrastructure.Persistence;
 using MediaTracker.Server.Infrastructure.Storage;
 using Microsoft.AspNetCore.TestHost;
@@ -160,6 +164,14 @@ public sealed class MetadataAggregatorCacheTests : IDisposable
                 "timeout" => throw new TaskCanceledException("private upstream timeout"),
                 "html" => Task.FromResult(new HttpResponseMessage { Content = new StringContent("<html>challenge</html>") }),
                 "challenge" => Task.FromResult(new HttpResponseMessage { Content = new StringContent("Доступ ограничен") }),
+                "graphql" => Task.FromResult(new HttpResponseMessage
+                {
+                    Content = new StringContent("""{"errors":[{"message":"private response"}],"data":{"Page":{"media":[]}}}"""),
+                }),
+                "graphql429" => Task.FromResult(new HttpResponseMessage
+                {
+                    Content = new StringContent("""{"errors":[{"status":429}]}"""),
+                }),
                 "invalid" => Task.FromResult(new HttpResponseMessage { Content = new StringContent("{}") }),
                 _ => Task.FromResult(new HttpResponseMessage((System.Net.HttpStatusCode)int.Parse(failure))
                 {
@@ -206,6 +218,10 @@ public sealed class MetadataAggregatorCacheTests : IDisposable
     }
 
     [Theory]
+    [InlineData("anilist", "graphql", "{\"data\":{\"Page\":{\"media\":[]}}}", 1)]
+    [InlineData("anilist", "invalid", "{\"data\":{\"Page\":{\"media\":[]}}}", 1)]
+    [InlineData("tmdb", "invalid", "{\"results\":[]}", 1)]
+    [InlineData("rawg", "invalid", "{\"results\":[]}", 1)]
     [InlineData("livelib", "challenge", "<html>no matches</html>", 1)]
     [InlineData("livelib", "503", "<html>no matches</html>", 1)]
     [InlineData("simkl", "403", "[]", 1)]
@@ -216,9 +232,18 @@ public sealed class MetadataAggregatorCacheTests : IDisposable
     public async Task ExplicitProviderSearch_ReportsOnlyExhaustedSearches(string id, string failure, string empty, int failedCalls)
     {
         using var replies = new SearchReplies(failure, empty, failedCalls);
-        var options = Options.Create(new ExternalApiOptions { KinopoiskApiKey = "fixture", SimklApiKey = "fixture" });
+        var options = Options.Create(new ExternalApiOptions
+        {
+            KinopoiskApiKey = "fixture",
+            SimklApiKey = "fixture",
+            TmdbApiKey = "fixture",
+            RawgApiKey = "fixture",
+        });
         IMetadataProvider upstream = id switch
         {
+            "anilist" => new AniListMetadataProvider(replies),
+            "tmdb" => new TmdbMetadataProvider(replies, options, NullLogger<TmdbMetadataProvider>.Instance, "movie"),
+            "rawg" => new RawgMetadataProvider(replies, options, NullLogger<RawgMetadataProvider>.Instance),
             "livelib" => new LiveLibMetadataProvider(replies),
             "kinopoisk" => new KinopoiskMetadataProvider(replies, options),
             "simkl" => new SimklMetadataProvider(replies, options),
@@ -238,6 +263,49 @@ public sealed class MetadataAggregatorCacheTests : IDisposable
         Assert.Empty(await Search());
         Assert.Empty(failures);
         Assert.Equal(failedCalls + 1, replies.Calls);
+    }
+
+    [Theory]
+    [InlineData("invalid")]
+    [InlineData("404")]
+    public async Task AniListRecommendations_RequireConfirmedNodesBeforeCaching(string failure)
+    {
+        using var replies = new SearchReplies(failure, """{"data":{"Media":{"recommendations":{"nodes":[]}}}}""");
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var resolver = new FakeResolver(new AniListMetadataProvider(replies));
+        var handler = new GetExternalRelationsHandler(null!, null!, resolver, cache, null!);
+        var query = new GetExternalRelationsQuery("anime", "42", null, "anilist", "recommendations", ExternalSource: "anilist");
+        Assert.True((await handler.HandleAsync(query, default)).IsFailure);
+        Assert.True((await handler.HandleAsync(query, default)).IsSuccess);
+        Assert.True((await handler.HandleAsync(query, default)).IsSuccess);
+        Assert.Equal(2, replies.Calls);
+    }
+
+    [Theory]
+    [InlineData("429")]
+    [InlineData("graphql429")]
+    public async Task AniListCreatorSearch_ReportsRateLimitWithoutAnotherRequest(string failure)
+    {
+        using var replies = new SearchReplies(failure, """{"data":{"Page":{"media":[]}}}""");
+        var provider = new AniListMetadataProvider(replies);
+        var aggregator = CreateAggregator(new FakePriorityService(provider.Id), provider);
+        List<string> failures = [];
+        await Assert.ThrowsAsync<SourceUnavailableException>(() =>
+            aggregator.SearchSourceAsync("anime", "fixture", provider.Id, default, byCreator: true, reportFailure: failures.Add));
+        Assert.Equal(provider.Id, Assert.Single(failures));
+        Assert.Equal(1, replies.Calls);
+    }
+
+    [Fact]
+    public async Task AniListDetailFallback_AllowsMissingMediaButPropagatesRateLimits()
+    {
+        using var invalid = new SearchReplies("invalid", "");
+        Assert.Null(await new AniListMetadataProvider(invalid).GetDetailsAsync("", "fixture", default));
+
+        using var limited = new SearchReplies("429", "");
+        var provider = new AniListMetadataProvider(limited);
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => provider.GetDetailsAsync("", "fixture", default));
+        Assert.True(ExternalApiRetry.IsRateLimited(error));
     }
 
     [Fact]

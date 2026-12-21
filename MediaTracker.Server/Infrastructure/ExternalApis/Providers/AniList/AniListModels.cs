@@ -10,13 +10,15 @@ internal interface IAniListEnvelope<TData>
     JsonElement? Errors { get; }
 }
 
-internal sealed record AniListSearchResponse(AniListData? Data);
+internal sealed record AniListSearchResponse(AniListData? Data, JsonElement? Errors = null)
+    : IAniListEnvelope<AniListData>;
 internal sealed record AniListDetailResponse(AniListDetailData? Data);
 internal sealed record AniListDetailData(AniListMedia? Media);
 internal sealed record AniListData(AniListPage? Page);
 internal sealed record AniListPage(List<AniListMedia>? Media);
 
-internal sealed record AniListCreatorSearchResponse(AniListCreatorData? Data);
+internal sealed record AniListCreatorSearchResponse(AniListCreatorData? Data, JsonElement? Errors = null)
+    : IAniListEnvelope<AniListCreatorData>;
 internal sealed record AniListCreatorData(AniListStudioPayload? Studio, AniListStaffPayload? Staff);
 internal sealed record AniListStudioPayload(string? Name, AniListCreatorMediaConnection? Media);
 internal sealed record AniListStaffPayload(AniListName? Name, AniListCreatorMediaConnection? StaffMedia);

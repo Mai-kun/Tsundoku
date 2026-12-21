@@ -86,28 +86,11 @@ public sealed class TmdbMetadataProvider(
         var isMovie = mediaType == "movie";
         var searchPath = isMovie ? "search/movie" : "search/tv";
 
-        try
-        {
-            var result = await client.GetFromJsonAsync($"{searchPath}?query={Uri.EscapeDataString(query)}&api_key={Uri.EscapeDataString(apiKey)}", AppJsonSerializerContext.Default.TmdbResponse, ct);
-
-            if (result?.Results is not { Count: > 0 } results)
-            {
-                return [];
-            }
-
-            return [.. results
-                .Where(item => isMovie ? item.Title is not null : item.Name is not null)
-                .Select(MapItem)];
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Failed to search TMDB for {Query}", query);
-            throw;
-        }
+        var result = await client.GetFromJsonAsync($"{searchPath}?query={Uri.EscapeDataString(query)}&api_key={Uri.EscapeDataString(apiKey)}", AppJsonSerializerContext.Default.TmdbResponse, ct);
+        var results = result?.Results ?? throw new System.Text.Json.JsonException("TMDB search requires a results array.");
+        return [.. results
+            .Where(item => isMovie ? item.Title is not null : item.Name is not null)
+            .Select(MapItem)];
     }
 
     public override async Task<ExternalMediaDto?> GetDetailsAsync(string externalId, string title, CancellationToken ct)
@@ -141,7 +124,7 @@ public sealed class TmdbMetadataProvider(
             }
         }
 
-        var searchResults = await SearchAsync(title, ct);
+        var searchResults = await SearchForDetailsAsync(title, ct, ignoreTransportErrors: false);
         return searchResults.Count > 0 ? searchResults[0] : null;
     }
 

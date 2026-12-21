@@ -83,6 +83,8 @@ class MonthlyActivityChart extends ConsumerWidget {
                   completions.length *
                   MediaQuery.textScalerOf(context).scale(52);
               final chartWidth = measuredWidth < 340 ? 340.0 : measuredWidth;
+              final maxBarWidth = MediaQuery.textScalerOf(context)
+                  .scale(Workspace.spacious);
               Widget chart = Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -101,9 +103,19 @@ class MonthlyActivityChart extends ConsumerWidget {
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 4,
                               ),
-                              child: _MonthColumn(
-                                item: c,
-                                maxCount: maxEffective,
+                              // A sparse response must not stretch a single
+                              // month into a panel-wide block of color.
+                              child: Align(
+                                alignment: Alignment.bottomCenter,
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth: maxBarWidth,
+                                  ),
+                                  child: _MonthColumn(
+                                    item: c,
+                                    maxCount: maxEffective,
+                                  ),
+                                ),
                               ),
                             ),
                           ),

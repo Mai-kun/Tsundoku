@@ -175,7 +175,7 @@ class TimeDistributionDonut extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(width: Workspace.tight),
-                      Flexible(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
@@ -267,11 +267,21 @@ class TimeDistributionDonut extends ConsumerWidget {
 
       if (isSm) {
         return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             donutWidget,
-            const SizedBox(width: 24),
-            Expanded(child: buildCardsGrid()),
+            const SizedBox(width: Workspace.group),
+            // Bound the reading distance between the category and its totals
+            // when the chart has the whole row to itself.
+            Flexible(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.textScalerOf(context).scale(440),
+                ),
+                child: buildCardsGrid(),
+              ),
+            ),
           ],
         );
       } else {

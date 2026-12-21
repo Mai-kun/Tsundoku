@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/widgets/stats/monthly_activity_chart.dart';
 
 Future<void> pumpChart(WidgetTester tester, {double width = 800}) async {
@@ -31,6 +32,18 @@ Future<void> pumpChart(WidgetTester tester, {double width = 800}) async {
 }
 
 void main() {
+  testWidgets('sparse months retain compact bars and centered labels', (
+    tester,
+  ) async {
+    await pumpChart(tester);
+    final bar = find.byType(FractionallySizedBox).first;
+    expect(tester.getSize(bar).width, lessThanOrEqualTo(Workspace.spacious));
+    expect(
+      tester.getCenter(bar).dx,
+      closeTo(tester.getCenter(find.text('янв.')).dx, 1),
+    );
+  });
+
   testWidgets('шапка: иконка, тайтл, бейдж-итог', (tester) async {
     await pumpChart(tester);
     expect(find.text('Активность за 12 месяцев'), findsOneWidget);

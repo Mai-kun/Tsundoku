@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/server_session.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/linked_sources_section.dart';
 
@@ -50,10 +51,12 @@ void main() {
 
   Future<ProviderContainer> pumpSources(
     WidgetTester tester, {
+    double width = 1440,
+    double scale = 1,
     required Map<String, FutureOr<ResponseBody> Function(RequestOptions)>
     handlers,
   }) async {
-    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.physicalSize = Size(width, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
@@ -72,6 +75,11 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
+          theme: buildTsundokuTheme(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
           home: Material(
             child: SingleChildScrollView(
               child: LinkedSourcesSection(
@@ -93,6 +101,25 @@ void main() {
     await tester.pumpAndSettle();
     return container;
   }
+
+  testWidgets('source actions wrap and remain reachable at 320 dp', (tester) async {
+    await pumpSources(tester, width: 320, scale: 2, handlers: {
+      '/linked-sources': (_) => jsonBody([
+        {'source':'anilist', 'externalId':'42', 'providedFields':['title', 'cover']},
+      ]),
+    });
+    for(final icon in [LucideIcons.plus, LucideIcons.externalLink, LucideIcons.crown, LucideIcons.pencil, LucideIcons.trash2]) {
+      final action = find.widgetWithIcon(IconButton, icon);
+      expect(tester.getSize(action).shortestSide, greaterThanOrEqualTo(48));
+    }
+    await tester.tap(find.byIcon(LucideIcons.chevronDown));
+    await tester.pumpAndSettle();
+    expect(find.text('cover'), findsOneWidget);
+    await tester.tap(find.byIcon(LucideIcons.plus));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('an old profile cannot populate a pending legacy fallback', (
     tester,
@@ -236,7 +263,7 @@ void main() {
     );
 
     // Открыть форму.
-    await tester.tap(find.bySemanticsLabel('Добавить'));
+    await tester.tap(find.byTooltip('Добавить'));
     await tester.pumpAndSettle();
 
     // Ввести ссылку mangadex в поле ID.

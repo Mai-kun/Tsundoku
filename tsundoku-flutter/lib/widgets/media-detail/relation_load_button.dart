@@ -135,11 +135,11 @@ class _RelationLoadButtonState extends ConsumerState<RelationLoadButton> {
                   height: 32, // h-8
                   padding: const EdgeInsets.symmetric(horizontal: 10), // px-2.5
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(6), // rounded-md
+                    borderRadius: BorderRadius.circular(Workspace.radius),
                     border: Border.all(
-                      color: Colors.white.withAlpha(21),
-                    ), // /[0.08]
-                    color: const Color(0xFF1C202B), // bg-[#1c202b]
+                      color: th.borderSubtle,
+                    ),
+                    color: th.bgSurface,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -148,28 +148,28 @@ class _RelationLoadButtonState extends ConsumerState<RelationLoadButton> {
                         LucideIcons.link2,
                         size: 13,
                         color: th.accentSoft,
-                      ), // accent-soft
+                      ),
                       const SizedBox(width: 8), // gap-2
                       Flexible(
                         child: Text(
                           relations.sourceValue(name: _selectedLabel(t)),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12, // text-xs
                             fontWeight: FontWeight.w600, // font-semibold
-                            color: Color(0xFFE2E8F0), // text-slate-200
+                            color: th.textPrimary,
                           ),
                         ),
                       ),
                       if (widget.loading) ...[
                         const SizedBox(width: 8),
-                        const SizedBox(
+                        SizedBox(
                           width: 13,
                           height: 13,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Color(0xFF10B981),
+                            color: th.success,
                           ),
                         ),
                       ],
@@ -177,7 +177,7 @@ class _RelationLoadButtonState extends ConsumerState<RelationLoadButton> {
                       Icon(
                         LucideIcons.chevronDown,
                         size: 13,
-                        color: const Color(0xFF94A3B8),
+                        color: th.textMuted,
                       ), // slate-400
                     ],
                   ),
@@ -194,7 +194,7 @@ class _RelationLoadButtonState extends ConsumerState<RelationLoadButton> {
             height: 32, // h-8
             padding: const EdgeInsets.symmetric(horizontal: 12), // px-3
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(6), // rounded-md
+              borderRadius: BorderRadius.circular(Workspace.radius),
               border: Border.all(
                 color: th.accent.withAlpha(102),
               ), // border-accent/40
@@ -204,12 +204,12 @@ class _RelationLoadButtonState extends ConsumerState<RelationLoadButton> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (widget.loading) ...[
-                  const SizedBox(
+                  SizedBox(
                     width: 13,
                     height: 13,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Color(0xFFA5B4FC),
+                      color: th.roles.link,
                     ),
                   ),
                   const SizedBox(width: 8), // gap-2
@@ -220,7 +220,7 @@ class _RelationLoadButtonState extends ConsumerState<RelationLoadButton> {
                     style: TextStyle(
                       fontSize: 12, // text-xs
                       fontWeight: FontWeight.w600, // font-semibold
-                      color: th.accentSoft, // text-accent-soft
+                      color: th.accentSoft,
                     ),
                   ),
                 ),

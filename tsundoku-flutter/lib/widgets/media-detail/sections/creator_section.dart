@@ -131,18 +131,11 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
     }
 
     return Container(
-      padding: const EdgeInsets.all(20), // p-5
+      padding: const EdgeInsets.all(Workspace.inset), // p-5
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12), // rounded-xl
-        border: Border.all(color: Colors.white.withAlpha(15)), // /[0.06]
+        border: Border.all(color: th.borderSubtle),
         color: th.bgSurface, // panel-line
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0D000000),
-            offset: Offset(0, 1),
-            blurRadius: 2,
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -187,7 +180,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                     child: Icon(
                       _creatorIcon(t),
                       size: 20,
-                      color: th.accentSoft, // text-accent-soft
+                      color: th.accentSoft,
                     ),
                   ),
                 const SizedBox(width: 12), // gap-3
@@ -210,10 +203,10 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                         widget.creatorName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 16, // text-base
                           fontWeight: FontWeight.w800, // font-extrabold
-                          color: Colors.white,
+                          color: th.textPrimary,
                         ),
                       ),
                     ],
@@ -235,16 +228,16 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                              color: const Color(0x4DFBBF24),
+                              color: th.warning,
                             ), // amber-400/30
-                            color: const Color(0x1AFBBF24), // amber-400/10
+                            color: th.bgActive, // amber-400/10
                           ),
                           child: Text(
                             '★ ${summary.averageScore!.toStringAsFixed(1)}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12, // text-xs
                               fontWeight: FontWeight.w900, // font-black
-                              color: Color(0xFFFCD34D), // text-amber-300
+                              color: th.warning,
                             ),
                           ),
                         ),
@@ -290,10 +283,10 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                     ),
                     Text(
                       '${summary.totalCount}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600, // font-semibold
-                        color: Colors.white,
+                        color: th.textPrimary,
                       ),
                     ),
                     Text(
@@ -302,10 +295,10 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                     ),
                     Text(
                       '${summary.completedCount}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: Colors.white,
+                        color: th.textPrimary,
                       ),
                     ),
                     Text(
@@ -322,9 +315,9 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                     width: double.infinity,
                     decoration: BoxDecoration(
                       border: Border.all(
-                        color: Colors.white.withAlpha(10),
-                      ), // border-white/[0.04]
-                      color: const Color(0xFF222836),
+                        color: th.borderSubtle,
+                      ),
+                      color: th.roles.track,
                     ),
                     child: FractionallySizedBox(
                       alignment: Alignment.centerLeft,
@@ -332,7 +325,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                       child: Container(
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(999),
-                          color: th.accent, // bg-accent
+                          color: th.roles.localProgress,
                         ),
                       ),
                     ),
@@ -345,17 +338,17 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
               height: 40, // h-10
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8),
-                color: Colors.white.withAlpha(8), // bg-white/[0.03]
+                color: th.bgHover,
               ),
             ),
           if (widget.staff.isNotEmpty) ...[
             const SizedBox(height: 14), // space-y-3.5
             Container(
               padding: const EdgeInsets.only(top: 12), // pt-3
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 border: Border(
-                  top: BorderSide(color: Color(0x0FFFFFFF)),
-                ), // /[0.06]
+                  top: BorderSide(color: th.borderSubtle),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -365,11 +358,11 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                       Expanded(
                         child: Text(
                           t.creator.staffHeading.toUpperCase(),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12, // text-xs
                             fontWeight: FontWeight.w700, // font-bold
                             letterSpacing: 0.6, // tracking-wider
-                            color: Color(0xFFCBD5E1), // text-slate-300
+                            color: th.textPrimary,
                           ),
                         ),
                       ),
@@ -449,11 +442,11 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
               children: [
                 Text(
                   t.creator.otherWorks.toUpperCase(),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.6,
-                    color: Color(0xFFCBD5E1),
+                    color: th.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 8), // space-y-2
@@ -512,8 +505,8 @@ class _StaffCard extends StatelessWidget {
       height: height,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(large ? 12 : 8),
-        color: Colors.white.withAlpha(13),
-        border: Border.all(color: Colors.white.withAlpha(26)),
+        color: th.bgHover,
+        border: Border.all(color: th.borderSubtle),
       ),
       child: Center(
         child: Icon(
@@ -550,7 +543,7 @@ class _StaffCard extends StatelessWidget {
                 height: height, // h-20 / size-10
                 decoration: BoxDecoration(
                   border: Border.all(
-                    color: Colors.white.withAlpha(26),
+                    color: TsundokuTheme.of(context).borderSubtle,
                   ), // ring-white/10
                 ),
                 child: TsundokuImage(
@@ -576,7 +569,7 @@ class _StaffCard extends StatelessWidget {
                   fontSize: large ? 14 : 12, // text-sm / text-xs
                   height: large ? 1.375 : null, // leading-snug
                   fontWeight: FontWeight.w700, // font-bold
-                  color: Colors.white,
+                  color: TsundokuTheme.of(context).textPrimary,
                 ),
               ),
               if (person.role != null && person.role!.isNotEmpty)
@@ -630,9 +623,9 @@ class _OtherWorkCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(8), // rounded-lg
                   border: Border.all(
-                    color: Colors.white.withAlpha(15),
-                  ), // /[0.06]
-                  color: Colors.black.withAlpha(51), // bg-black/20
+                    color: TsundokuTheme.of(context).borderSubtle,
+                  ),
+                  color: TsundokuTheme.of(context).bgHover, // bg-black/20
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: AspectRatio(
@@ -664,10 +657,10 @@ class _OtherWorkCard extends StatelessWidget {
                   item.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12, // text-xs
                     fontWeight: FontWeight.w500, // font-medium
-                    color: Colors.white,
+                    color: TsundokuTheme.of(context).textPrimary,
                   ),
                 ),
               ),
@@ -687,10 +680,10 @@ class _OtherWorkCard extends StatelessWidget {
                   if (item.score != null)
                     Text(
                       '★ ${item.score}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700, // font-bold
-                        color: Color(0xFFFCD34D), // text-amber-300
+                        color: TsundokuTheme.of(context).warning,
                       ),
                     ),
                 ],

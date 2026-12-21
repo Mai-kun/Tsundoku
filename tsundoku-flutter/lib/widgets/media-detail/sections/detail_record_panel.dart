@@ -35,9 +35,9 @@ class _DetailRecordPanelState extends State<DetailRecordPanel> {
     final theme = TsundokuTheme.of(context);
     final onEmptyTap = widget.onEmptyTap;
     final panel = AnimatedContainer(
-      duration: const Duration(milliseconds: 160),
-      curve: Curves.easeOutCubic,
-      padding: const EdgeInsets.all(14),
+      duration: theme.motion(Workspace.settle),
+      curve: Workspace.curve,
+      padding:EdgeInsets.all(theme.padding),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
@@ -49,12 +49,12 @@ class _DetailRecordPanelState extends State<DetailRecordPanel> {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 8,
+        spacing:Workspace.related,
         children: [
           ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 28),
+            constraints: const BoxConstraints(minHeight: Workspace.section),
             child: Row(
-              spacing: 6,
+              spacing:Workspace.related,
               children: [
                 Icon(
                   widget.icon,
@@ -83,7 +83,7 @@ class _DetailRecordPanelState extends State<DetailRecordPanel> {
                       color: widget.iconColor ?? theme.textMuted,
                     ),
                   ),
-                widget.action ?? const SizedBox(width: 28),
+                if(widget.action!=null) widget.action!,
               ],
             ),
           ),
@@ -111,7 +111,6 @@ class DetailRecordIconButton extends StatelessWidget {
     required this.tooltip,
     required this.icon,
     required this.onPressed,
-    this.backgroundColor,
     this.primary = false,
     this.loading = false,
   });
@@ -119,35 +118,17 @@ class DetailRecordIconButton extends StatelessWidget {
   final String tooltip;
   final IconData icon;
   final VoidCallback? onPressed;
-  final Color? backgroundColor;
   final bool primary;
   final bool loading;
 
   @override
   Widget build(BuildContext context) {
-    final theme = TsundokuTheme.of(context);
-    return IconButton(
-      tooltip: tooltip,
-      style: IconButton.styleFrom(
-        fixedSize: const Size.square(28),
-        minimumSize: Size.zero,
-        padding: EdgeInsets.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-        backgroundColor:
-            backgroundColor ?? (primary ? theme.accent : theme.bgElevated),
-        foregroundColor: primary ? theme.textPrimary : theme.textMuted,
-        disabledForegroundColor: theme.textMuted.withValues(alpha: .6),
-        splashFactory: NoSplash.splashFactory,
-      ),
-      onPressed: loading ? null : onPressed,
-      icon: loading
-          ? const SizedBox.square(
-              dimension: 14,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : Icon(icon, size: 15),
-    );
+    final glyph=loading
+      ? const SizedBox.square(dimension:Workspace.iconSmall,child:CircularProgressIndicator(strokeWidth:2))
+      : Icon(icon,size:Workspace.iconSmall);
+    return SizedBox.square(dimension:TsundokuTheme.of(context).target(context),child:primary?
+      IconButton.filled(tooltip:tooltip,onPressed:loading?null:onPressed,icon:glyph):
+      IconButton(tooltip:tooltip,onPressed:loading?null:onPressed,icon:glyph));
   }
 }
 
@@ -168,9 +149,9 @@ class DetailRecordEditorActions extends StatelessWidget {
   final bool saving;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisAlignment: MainAxisAlignment.end,
-    spacing: 6,
+  Widget build(BuildContext context) => Wrap(
+    alignment: WrapAlignment.end,runSpacing:Workspace.related,
+    spacing:Workspace.related,
     children: [
       DetailRecordIconButton(
         tooltip: cancelLabel,

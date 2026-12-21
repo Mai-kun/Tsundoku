@@ -19,11 +19,6 @@ import '../../shared/ui/text_field.dart';
 import '../../shared/ui/tsundoku_image.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
 
-const Color _kAccentSoft = Color(0xFFA5B4FC); // --color-accent-soft
-const Color _kInputBg = Color(0xFF1C202B); // bg-[#1c202b]
-const Color _kSlate300 = Color(0xFFCBD5E1);
-const Color _kRose200 = Color(0xFFFECDD3);
-const Color _kRose300 = Color(0xFFFDA4AF);
 
 /// Anime is its own search bucket; anything the aggregator does not know
 /// becomes "all".
@@ -315,16 +310,16 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
                   horizontal: 20,
                   vertical: 12,
                 ), // px-5 py-3
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   border: Border(
-                    top: BorderSide(color: Color(0x14FFFFFF)),
-                  ), // /[0.08]
+                    top: BorderSide(color: th.borderSubtle),
+                  ),
                 ),
                 child: Text(
                   errorMessage(_linkError!, ref.read(i18nProvider)),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: _kRose300,
+                    color: th.danger,
                   ), // text-xs text-rose-300
                 ),
               ),
@@ -339,12 +334,12 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
   Widget _buildHeader(TsundokuTheme th, Translations t) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0x14FFFFFF))), // /[0.08]
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: th.borderSubtle)),
       ),
       child: Row(
         children: [
-          Icon(LucideIcons.link2, size: 18, color: _kAccentSoft),
+          Icon(LucideIcons.link2, size: 18, color: th.roles.link),
           const SizedBox(width: 12), // gap-3
           Expanded(
             child: Column(
@@ -352,10 +347,10 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
               children: [
                 Text(
                   t.detail.changeSource,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14, // text-sm
                     fontWeight: FontWeight.w700, // font-bold
-                    color: Colors.white,
+                    color: th.textPrimary,
                   ),
                 ),
                 Text(
@@ -378,7 +373,7 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
               child: Container(
                 padding: const EdgeInsets.all(6), // p-1.5
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(6), // rounded-md
+                  borderRadius: BorderRadius.circular(Workspace.radius),
                   color: Colors.transparent,
                 ),
                 child: Icon(LucideIcons.x, size: 16, color: th.textMuted),
@@ -399,8 +394,8 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
   ) {
     return Container(
       padding: const EdgeInsets.all(16), // p-4
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0x14FFFFFF))), // /[0.08]
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: th.borderSubtle)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -409,20 +404,20 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
             controller: _searchController,
             focusNode: _inputFocus,
             height: 40,
-            backgroundColor: _kInputBg,
-            borderColor: Colors.white.withAlpha(21),
+            backgroundColor: th.bgSurface,
+            borderColor: th.borderSubtle,
             prefixIcon: Icon(
               LucideIcons.search,
               size: 15,
               color: th.textMuted,
             ), // text-muted
             suffix: _searching
-                ? const SizedBox(
+                ? SizedBox(
                     width: 15,
                     height: 15,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: _kAccentSoft,
+                      color: th.roles.link,
                     ),
                   )
                 : null,
@@ -431,9 +426,9 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
               _scheduleSearch();
             },
             onSubmitted: (_) => _scheduleSearch(),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
-              color: Colors.white,
+              color: th.textPrimary,
             ), // text-sm
             placeholder: t.mediaDetailUi.relink.titlePlaceholder,
             hintStyle: TextStyle(fontSize: 14, color: th.textMuted),
@@ -491,10 +486,10 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
                     const TextSpan(text: ': '),
                     TextSpan(
                       text: widget.currentSource,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: _kSlate300,
-                      ), // text-slate-300
+                        color: th.textPrimary,
+                      ),
                     ),
                   ],
                 ),
@@ -513,9 +508,9 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
         padding: const EdgeInsets.all(16), // p-4
         child: Text(
           errorMessage(_searchError!, ref.read(i18nProvider)),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
-            color: _kRose200,
+            color: th.danger,
           ), // text-sm text-rose-200
         ),
       );
@@ -599,8 +594,8 @@ class _ResultRow extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8), // rounded-lg
         border: Border.all(
-          color: Colors.white.withAlpha(15),
-        ), // border-white/[0.06]
+          color: th.borderSubtle,
+        ),
         color: th.bgSurface, // --color-panel-line = var(--bg-surface)
       ),
       child: Row(
@@ -609,8 +604,8 @@ class _ResultRow extends StatelessWidget {
             width: 40, // w-10
             height: 56, // h-14
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(6), // rounded-md
-              color: th.bgSurface, // bg-[var(--color-field)]
+              borderRadius: BorderRadius.circular(Workspace.radius),
+              color: th.bgSurface,
             ),
             clipBehavior: Clip.antiAlias,
             child: result.coverUrl != null
@@ -637,10 +632,10 @@ class _ResultRow extends StatelessWidget {
                   result.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis, // truncate
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14, // text-sm
                     fontWeight: FontWeight.w600, // font-semibold
-                    color: Colors.white,
+                    color: th.textPrimary,
                   ),
                 ),
                 Padding(
@@ -695,19 +690,19 @@ class _ResultRow extends StatelessWidget {
                   vertical: 6,
                 ), // px-3 py-1.5
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(6), // rounded-md
+                  borderRadius: BorderRadius.circular(Workspace.radius),
                   border: Border.all(
                     color: th.accent.withAlpha(102),
                   ), // accent/40
                   color: th.accent.withAlpha(26), // accent/10
                 ),
                 child: isLinking
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 13,
                         height: 13,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: _kAccentSoft,
+                          color: th.roles.link,
                         ),
                       )
                     : Text(
@@ -715,7 +710,7 @@ class _ResultRow extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12, // text-xs
                           fontWeight: FontWeight.w600, // font-semibold
-                          color: _kAccentSoft, // accent-soft
+                          color: th.roles.link,
                         ),
                       ),
               ),

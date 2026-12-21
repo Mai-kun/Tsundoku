@@ -88,7 +88,7 @@ void main() {
       onToggleAll: () {},
     );
 
-    expect(find.text('ВРЕМЯ В ИГРЕ'), findsOneWidget);
+    expect(find.text('Время в игре'), findsOneWidget);
     expect(find.text('42 часа'), findsOneWidget);
     expect(find.text('%'), findsNothing); // total 0 → кольца нет
 
@@ -135,7 +135,7 @@ void main() {
       onToggleAll: () => toggleAll += 1,
     );
 
-    expect(find.text('ДОСТИЖЕНИЯ · 1 / 30'), findsOneWidget);
+    expect(find.text('Достижения · 1 / 30'), findsOneWidget);
     expect(find.text('Отметить все'), findsOneWidget);
     expect(find.text('First Kill'), findsOneWidget);
     expect(find.text('Explorer'), findsOneWidget);
@@ -209,7 +209,7 @@ void main() {
     );
 
     expect(find.text('1 hour'), findsOneWidget);
-    expect(find.text('ACHIEVEMENTS · 61'), findsOneWidget);
+    expect(find.text('Achievements · 61'), findsOneWidget);
     expect(
       find.text('Search achievements by name and description...'),
       findsOneWidget,
@@ -242,7 +242,7 @@ void main() {
     );
 
     expect(find.textContaining('Достижения не загружены'), findsOneWidget);
-    expect(find.text('ДОСТИЖЕНИЯ · 0'), findsOneWidget);
+    expect(find.text('Достижения · 0'), findsOneWidget);
   });
 
   testWidgets('пагинация: 70 достижений → 2 страницы, чип страницы', (

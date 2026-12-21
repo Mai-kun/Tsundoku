@@ -14,9 +14,6 @@ import '../detail_formatters.dart';
 import '../detail_types.dart';
 import '../relation_load_button.dart';
 
-const Color _kOverlayStrong = Color(0xFF1E222D); // --color-overlay-strong
-const Color _kTrackAlt = Color(0xFF181B24); // --color-track-alt
-const Color _kShellGrey = Color(0xFF1C202B); // #1c202b
 
 class RelatedPanel extends ConsumerStatefulWidget {
   final MediaItem media;
@@ -80,20 +77,13 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
                   Text(
                     t.detail.relatedTitle.toUpperCase(),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14, // text-sm
                       fontWeight: FontWeight.w700, // font-bold
                       letterSpacing: 0.6, // tracking-wider
-                      color: Color(0xFFCBD5E1), // text-slate-300
+                      color: th.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -118,68 +108,11 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
                             widget.onLoadFrom(source, force: force),
                       ),
                     ),
-                ],
-              ),
-            ),
-            if (widget.related.isNotEmpty)
-              Container(
-                padding: const EdgeInsets.all(4), // p-1
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8), // rounded-lg
-                  border: Border.all(
-                    color: Colors.white.withAlpha(21),
-                  ), // /[0.08]
-                  color: _kTrackAlt, // color-track-alt
-                ),
-                child: Wrap(
-                  spacing: 4, // gap-1
-                  children: [
-                    for (final view in views)
-                      Tooltip(
-                        message: view.title,
-                        child: Semantics(
-                          button: true,
-                          label: view.title,
-                          selected: widget.viewMode == view.mode,
-                          child: GestureDetector(
-                            onTap: () => widget.onSelectViewMode(view.mode),
-                            child: Container(
-                              width: 32, // h-8 w-8
-                              height: 32,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(
-                                  6,
-                                ), // rounded-md
-                                color: widget.viewMode == view.mode
-                                    ? th
-                                          .accent // bg-accent
-                                    : Colors.transparent,
-                                boxShadow: widget.viewMode == view.mode
-                                    ? const [
-                                        BoxShadow(
-                                          color: Color(0x33000000),
-                                          offset: Offset(0, 1),
-                                          blurRadius: 2,
-                                        ),
-                                      ]
-                                    : null,
-                              ),
-                              child: Icon(
-                                view.icon,
-                                size: 17,
-                                color: widget.viewMode == view.mode
-                                    ? Colors.white
-                                    : _hoverIcon(context, view.mode),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-          ],
-        ),
+            if(widget.related.isNotEmpty) Wrap(spacing:Workspace.related,runSpacing:Workspace.related,children:[
+            for(final view in views)
+              IconButton.filledTonal(tooltip:view.title,isSelected:widget.viewMode==view.mode,
+                icon:Icon(view.icon),onPressed:()=>widget.onSelectViewMode(view.mode)),
+          ]),
         const SizedBox(height: 24), // space-y-6
         if (widget.loading)
           _loadingGrid(th)
@@ -200,21 +133,21 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
                       Container(
                         padding: const EdgeInsets.only(bottom: 10), // pb-2.5
                         margin: const EdgeInsets.only(bottom: 12), // space-y-3
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           border: Border(
-                            bottom: BorderSide(color: Color(0x14FFFFFF)),
-                          ), // /[0.08]
+                            bottom: BorderSide(color: th.borderSubtle),
+                          ),
                         ),
                         child: Row(
                           children: [
                             Flexible(
                               child: Text(
                                 group.title,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 18, // sm:text-lg
                                   fontWeight: FontWeight.w700, // font-bold
                                   letterSpacing: -0.25, // tracking-tight
-                                  color: Colors.white,
+                                  color: th.textPrimary,
                                 ),
                               ),
                             ),
@@ -226,7 +159,7 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
                               ), // px-2.5 py-0.5
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(999),
-                                color: Colors.white.withAlpha(26), // white/10
+                                color: th.bgHover,
                               ),
                               child: Text(
                                 '${group.items.length}',
@@ -265,10 +198,6 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
           _cardGrid(context, widget.related, th),
       ],
     );
-  }
-
-  Color? _hoverIcon(BuildContext context, RelatedViewMode mode) {
-    return const Color(0xFF94A3B8); // text-slate-400
   }
 
   Widget _responsiveGrid(
@@ -362,13 +291,13 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
   Widget _errorBlock(Translations t, TsundokuTheme th) {
     final locale = ref.read(i18nProvider);
     return Container(
-      padding: const EdgeInsets.all(20), // p-5
+      padding: const EdgeInsets.all(Workspace.inset), // p-5
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12), // rounded-xl
         border: Border.all(
-          color: const Color(0x33F87171),
-        ), // border-rose-400/20
-        color: _kShellGrey, // bg-[#1c202b]
+          color: th.danger,
+        ),
+        color: th.bgSurface,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -377,18 +306,14 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
             liveRegion: true, // role="alert"
             child: Text(
               errorMessage(widget.error!, locale),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14, // text-sm
-                color: Color(0xFFFECDD3), // text-rose-200
+                color: th.danger,
               ),
             ),
           ),
           const SizedBox(height: 12), // gap-3
-          _RetryButton(
-            label: t.mediaDetailUi.relations.retry,
-            th: th,
-            onTap: widget.onRetry,
-          ),
+          OutlinedButton(onPressed:widget.onRetry,child:Text(t.mediaDetailUi.relations.retry)),
         ],
       ),
     );
@@ -407,10 +332,10 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
           Text(
             t.detail.relatedEmpty,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14, // text-sm
               fontWeight: FontWeight.w500, // font-medium
-              color: Color(0xFFCBD5E1), // text-slate-300
+              color: th.textPrimary,
             ),
           ),
           const SizedBox(height: 4), // space-y-1
@@ -439,70 +364,6 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
   }
 }
 
-class _RetryButton extends StatefulWidget {
-  final String label;
-  final TsundokuTheme th;
-  final VoidCallback onTap;
-
-  const _RetryButton({
-    required this.label,
-    required this.th,
-    required this.onTap,
-  });
-
-  @override
-  State<_RetryButton> createState() => _RetryButtonState();
-}
-
-class _RetryButtonState extends State<_RetryButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 6,
-          ), // px-3 py-1.5
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(6), // rounded-md
-            border: Border.all(
-              color: widget.th.accent.withAlpha(102),
-            ), // accent/40
-            color: _hovered
-                ? widget.th.accent.withAlpha(51) // hover:accent/20
-                : widget.th.accent.withAlpha(26), // accent/10
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                LucideIcons.refreshCw,
-                size: 14,
-                color: _hovered ? Colors.white : widget.th.accentSoft,
-              ), // text-accent-soft
-              const SizedBox(width: 8), // gap-2
-              Text(
-                widget.label,
-                style: TextStyle(
-                  fontSize: 12, // text-xs
-                  fontWeight: FontWeight.w600, // font-semibold
-                  color: _hovered ? Colors.white : widget.th.accentSoft,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _RelatedCard extends ConsumerWidget {
   final RelatedEntry rel;
   final TsundokuTheme th;
@@ -524,8 +385,8 @@ class _RelatedCard extends ConsumerWidget {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12), // rounded-xl
-          border: Border.all(color: Colors.white.withAlpha(15)), // /[0.06]
-          color: _kOverlayStrong, // color-overlay-strong
+          border: Border.all(color: th.borderSubtle),
+          color: th.bgOverlay,
         ),
         child: AspectRatio(
           aspectRatio: 2 / 3, // aspect-[2/3]
@@ -567,18 +428,18 @@ class _RelatedCard extends ConsumerWidget {
                               height: 28,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: const Color(0xFF4A63C9), // score-bg
+                                color: th.accent, // score-bg
                                 border: Border.all(
-                                  color: Colors.white.withAlpha(51),
+                                  color: th.borderStrong,
                                 ),
                               ),
                               child: Center(
                                 child: Text(
                                   '${rel.localItem!.score}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12, // text-xs
                                     fontWeight: FontWeight.w900, // font-black
-                                    color: Colors.white,
+                                    color: th.roles.onAccent,
                                   ),
                                 ),
                               ),
@@ -591,23 +452,8 @@ class _RelatedCard extends ConsumerWidget {
               Align(
                 alignment: Alignment.bottomCenter,
                 child: Container(
-                  padding: const EdgeInsets.fromLTRB(
-                    12,
-                    48,
-                    12,
-                    12,
-                  ), // p-3 pt-12
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.bottomCenter,
-                      end: Alignment.topCenter,
-                      colors: [
-                        Color(0xF2000000), // from-black/95
-                        Color(0xD9000000), // via-black/85
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
+                  padding:const EdgeInsets.all(Workspace.related),
+                  color:th.bgSurface,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -616,14 +462,14 @@ class _RelatedCard extends ConsumerWidget {
                         rel.title,
                         maxLines: 2, // line-clamp-2
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14, // text-sm
                           height: 1.375, // leading-snug
                           fontWeight: FontWeight.w700, // font-bold
-                          color: Colors.white,
+                          color: th.textPrimary,
                         ),
                       ),
-                      const SizedBox(height: 6), // mt-1.5
+                      const SizedBox(height: Workspace.related), // mt-1.5
                       Row(
                         children: [
                           if (rel.relationType != null)
@@ -635,37 +481,35 @@ class _RelatedCard extends ConsumerWidget {
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(4),
                                 border: Border.all(
-                                  color: Colors.white.withAlpha(64),
+                                  color: th.textMuted,
                                 ), // border-accent/40
-                                color: Colors.white.withAlpha(
-                                  38,
-                                ), // bg-accent/25
+                                color: th.borderStrong, // bg-accent/25
                               ),
                               child: Text(
                                 rel.relationType!,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11, // text-[11px]
                                   fontWeight: FontWeight.w600, // font-semibold
-                                  color: Color(0xFFA5B4FC), // accent-soft
+                                  color: th.roles.link,
                                 ),
                               ),
                             )
                           else
                             Text(
                               formatMediaDisplayType(rel.type, rel.format, t),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11, // text-[11px]
-                                color: Color(0xFFCBD5E1), // text-slate-300
+                                color: th.textPrimary,
                               ),
                             ),
                           const Spacer(),
                           if (rel.year != null)
                             Text(
                               '${rel.year}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11, // text-[11px]
                                 fontWeight: FontWeight.w500, // font-medium
-                                color: Color(0xFFCBD5E1), // text-slate-300
+                                color: th.textPrimary,
                               ),
                             ),
                         ],
@@ -720,8 +564,8 @@ class _TimelineRow extends StatelessWidget {
                     ? th
                           .accent // border-accent
                     : hasLocal
-                    ? const Color(0xFF10B981) // border-emerald-500
-                    : Colors.white.withAlpha(36), // /[0.14]
+                    ? th.success
+                    : th.borderStrong,
               ),
               color: th.bgSurface, // color-field
             ),
@@ -730,23 +574,23 @@ class _TimelineRow extends StatelessWidget {
                   ? Container(
                       width: 8, // h-2 w-2
                       height: 8,
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Colors.white,
+                        color: th.textPrimary,
                       ),
                     )
                   : hasLocal
-                  ? const Icon(
+                  ? Icon(
                       LucideIcons.check,
                       size: 12,
-                      color: Color(0xFF34D399),
+                      color: th.success,
                     ) // emerald-400
                   : Container(
                       width: 6, // h-1.5 w-1.5
                       height: 6,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Colors.white.withAlpha(102), // /40
+                        color: th.textMuted,
                       ),
                     ),
             ),
@@ -762,7 +606,7 @@ class _TimelineRow extends StatelessWidget {
                   border: Border.all(
                     color: isCurrent
                         ? th.accent.withAlpha(153) // border-accent/60
-                        : Colors.white.withAlpha(15), // /[0.06]
+                        : th.borderSubtle,
                   ),
                   color: isCurrent
                       ? th.accent.withAlpha(26) // bg-accent/10
@@ -802,10 +646,10 @@ class _TimelineRow extends StatelessWidget {
                                       child:
                                           item.localItem!.status ==
                                               MediaStatus.completed
-                                          ? const Icon(
+                                          ? Icon(
                                               LucideIcons.check,
                                               size: 8,
-                                              color: Colors.white,
+                                              color: th.textPrimary,
                                             )
                                           : null,
                                     ),
@@ -837,16 +681,14 @@ class _TimelineRow extends StatelessWidget {
                                   ), // px-1.5 py-0.5
                                   decoration: BoxDecoration(
                                     borderRadius: BorderRadius.circular(4),
-                                    color: Colors.white.withAlpha(
-                                      26,
-                                    ), // white/10
+                                    color: th.bgHover,
                                   ),
                                   child: Text(
                                     '${item.year}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11, // text-[11px]
                                       fontWeight: FontWeight.w700, // font-bold
-                                      color: Color(0xFFA5B4FC), // accent-soft
+                                      color: th.roles.link,
                                     ),
                                   ),
                                 ),
@@ -860,14 +702,12 @@ class _TimelineRow extends StatelessWidget {
                                   color: isCurrent
                                       ? th
                                             .accent // bg-accent
-                                      : Colors.white.withAlpha(
-                                          13,
-                                        ), // bg-white/5
+                                      : th.bgHover,
                                   border: isCurrent
                                       ? null
                                       : Border.all(
-                                          color: Colors.white.withAlpha(21),
-                                        ), // /[0.08]
+                                          color: th.bgHover,
+                                        ),
                                 ),
                                 child: Text(
                                   item.relationType,
@@ -876,8 +716,8 @@ class _TimelineRow extends StatelessWidget {
                                     fontWeight:
                                         FontWeight.w600, // font-semibold
                                     color: isCurrent
-                                        ? Colors.white
-                                        : const Color(0xFFCBD5E1), // slate-300
+                                        ? th.roles.onAccent
+                                        : th.textPrimary, // slate-300
                                   ),
                                 ),
                               ),
@@ -901,8 +741,8 @@ class _TimelineRow extends StatelessWidget {
                                 fontWeight: FontWeight.w700, // font-bold
                                 color: isCurrent
                                     ? th
-                                          .accentSoft // text-accent-soft
-                                    : Colors.white,
+                                          .accentSoft
+                                    : th.textPrimary,
                               ),
                             ),
                           ),
@@ -922,16 +762,16 @@ class _TimelineRow extends StatelessWidget {
                                   999,
                                 ), // rounded-full
                                 border: Border.all(
-                                  color: Colors.white.withAlpha(51),
+                                  color: th.borderStrong,
                                 ),
-                                color: const Color(0xFF4A63C9), // score-bg
+                                color: th.accent, // score-bg
                               ),
                               child: Text(
                                 '${item.localItem!.score}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12, // text-xs
                                   fontWeight: FontWeight.w900, // font-black
-                                  color: Colors.white,
+                                  color: th.roles.onAccent,
                                 ),
                               ),
                             )
@@ -944,18 +784,18 @@ class _TimelineRow extends StatelessWidget {
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(
                                   6,
-                                ), // rounded-md
+                                ),
                                 border: Border.all(
-                                  color: Colors.white.withAlpha(21),
-                                ), // /[0.08]
-                                color: Colors.white.withAlpha(13), // /5
+                                  color: th.bgHover,
+                                ),
+                                color: th.bgHover,
                               ),
                               child: Text(
                                 t.detail.overviewBadge,
                                 style: TextStyle(
                                   fontSize: 12, // text-xs
                                   fontWeight: FontWeight.w500, // font-medium
-                                  color: const Color(0xFFCBD5E1), // slate-300
+                                  color: th.textPrimary, // slate-300
                                 ),
                               ),
                             )

@@ -394,13 +394,7 @@ class _GalleryTabState extends ConsumerState<GalleryTab>
                     ),
                   ),
                   const SizedBox(width: 8), // gap-2
-                  _UploadButton(
-                    uploading: _uploading,
-                    uploadLabel: t.detail.galleryUpload,
-                    uploadingLabel: t.detail.galleryUploading,
-                    th: th,
-                    onTap: _pickAndUpload,
-                  ),
+                  OutlinedButton(onPressed:_uploading?null:_pickAndUpload,child:Text(_uploading?t.detail.galleryUploading:t.detail.galleryUpload)),
                 ],
               ),
               const SizedBox(height: 16), // space-y-4
@@ -410,7 +404,7 @@ class _GalleryTabState extends ConsumerState<GalleryTab>
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(12), // rounded-xl
                     border: Border.all(
-                      color: Colors.white.withAlpha(26),
+                      color: th.borderSubtle,
                     ), // border-dashed white/10
                     color: th.bgSurface, // panel-line
                   ),
@@ -511,9 +505,9 @@ class _GalleryCardState extends State<_GalleryCard> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12), // rounded-xl
             border: Border.all(
-              color: Colors.white.withAlpha(15),
-            ), // border-white/[0.06]
-            color: Colors.black.withAlpha(51), // bg-black/20
+              color: TsundokuTheme.of(context).borderSubtle,
+            ),
+            color: widget.th.bgHover, // bg-black/20
           ),
           clipBehavior: Clip.antiAlias,
           child: Stack(
@@ -522,19 +516,14 @@ class _GalleryCardState extends State<_GalleryCard> {
               TsundokuImage(
                 imageUrl: entry.thumbUrl,
                 fit: BoxFit.cover,
-                errorWidget: Container(color: Colors.black.withAlpha(51)),
+                errorWidget: Container(color: widget.th.bgHover),
               ),
               Positioned(
                 top: 4,
                 right: 4,
                 child: Builder(
-                  builder: (context) => IconButton(
+                  builder: (context) => Material(color:widget.th.bgElevated,shape:const CircleBorder(),child:IconButton(
                     tooltip: widget.actionsLabel,
-                    style: IconButton.styleFrom(
-                      fixedSize: const Size.square(48),
-                      backgroundColor: widget.th.bgElevated,
-                      foregroundColor: widget.th.textPrimary,
-                    ),
                     icon: const Icon(LucideIcons.ellipsis, size: 20),
                     onPressed: widget.deletingId == entry.id
                         ? null
@@ -547,176 +536,16 @@ class _GalleryCardState extends State<_GalleryCard> {
                               ),
                             );
                           },
-                  ),
+                  )),
                 ),
               ),
               if (_cardHovered || widget.deletingId == entry.id)
                 Positioned(
                   top: 8,
                   left: 8,
-                  child: _DeleteOverlayButton(
-                    entryId: entry.id,
-                    deletingId: widget.deletingId,
-                    deleteConfirmLabel: widget.deleteConfirmLabel,
-                    cardHovered: _cardHovered,
-                    th: widget.th,
-                    onTap: widget.onDelete,
-                  ),
+                  child: Material(color:widget.th.bgElevated,shape:const CircleBorder(),child:IconButton(tooltip:widget.deleteConfirmLabel,onPressed:widget.deletingId==entry.id?null:widget.onDelete,icon:widget.deletingId==entry.id?const SizedBox.square(dimension:Workspace.iconSmall,child:CircularProgressIndicator(strokeWidth:2)):Icon(LucideIcons.trash2,color:widget.th.danger))),
                 ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _UploadButton extends StatefulWidget {
-  final bool uploading;
-  final String uploadLabel;
-  final String uploadingLabel;
-  final TsundokuTheme th;
-  final VoidCallback onTap;
-
-  const _UploadButton({
-    required this.uploading,
-    required this.uploadLabel,
-    required this.uploadingLabel,
-    required this.th,
-    required this.onTap,
-  });
-
-  @override
-  State<_UploadButton> createState() => _UploadButtonState();
-}
-
-class _UploadButtonState extends State<_UploadButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.uploading ? null : widget.onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 4,
-          ), // px-2.5 py-1
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8), // rounded-lg
-            border: Border.all(
-              color: _hovered
-                  ? const Color(0x806366F1) // hover:border-indigo-500/40
-                  : Colors.white.withAlpha(26), // border-white/10
-            ),
-            color: Colors.white.withAlpha(10), // bg-white/[0.04]
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (widget.uploading)
-                const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Color(0xFFCBD5E1),
-                  ),
-                )
-              else
-                const Icon(
-                  LucideIcons.upload,
-                  size: 14,
-                  color: Color(0xFFCBD5E1),
-                ), // text-slate-300
-              const SizedBox(width: 6), // gap-1.5
-              Text(
-                widget.uploading ? widget.uploadingLabel : widget.uploadLabel,
-                style: TextStyle(
-                  fontSize: 12, // text-xs
-                  fontWeight: FontWeight.w500, // font-medium
-                  color: _hovered
-                      ? Colors
-                            .white // hover:text-white
-                      : const Color(0xFFCBD5E1), // text-slate-300
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DeleteOverlayButton extends StatefulWidget {
-  final String entryId;
-  final String? deletingId;
-  final String deleteConfirmLabel;
-  final bool cardHovered;
-  final TsundokuTheme th;
-  final VoidCallback onTap;
-
-  const _DeleteOverlayButton({
-    required this.entryId,
-    required this.deletingId,
-    required this.deleteConfirmLabel,
-    required this.cardHovered,
-    required this.th,
-    required this.onTap,
-  });
-
-  @override
-  State<_DeleteOverlayButton> createState() => _DeleteOverlayButtonState();
-}
-
-class _DeleteOverlayButtonState extends State<_DeleteOverlayButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final busy = widget.deletingId == widget.entryId;
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOutCubic,
-          opacity: (widget.cardHovered || _hovered || busy)
-              ? 1.0
-              : 0.0, // group-hover
-          child: Container(
-            padding: const EdgeInsets.all(6), // p-1.5
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8), // rounded-lg
-              border: Border.all(
-                color: _hovered
-                    ? const Color(0x80EF4444) // hover:border-red-500/50
-                    : Colors.white.withAlpha(26), // border-white/10
-              ),
-              color: Colors.black.withAlpha(179), // bg-black/70
-            ),
-            child: busy
-                ? const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Color(0xFFE2E8F0),
-                    ),
-                  )
-                : Icon(
-                    LucideIcons.trash2,
-                    size: 14,
-                    color: _hovered
-                        ? const Color(0xFFF87171) // hover:text-red-400
-                        : const Color(0xFFE2E8F0), // text-slate-200
-                  ),
           ),
         ),
       ),

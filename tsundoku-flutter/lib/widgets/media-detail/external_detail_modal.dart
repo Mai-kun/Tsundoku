@@ -437,12 +437,12 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const SizedBox(
+                                  SizedBox(
                                     width: 16,
                                     height: 16,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: Color(0xFF94A3B8),
+                                      color: th.textMuted,
                                     ), // text-muted
                                   ),
                                   const SizedBox(width: 8), // gap-2
@@ -515,13 +515,7 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
                   Positioned(
                     top: 16, // top-4
                     right: 16, // right-4
-                    child: _CloseButton(
-                      semanticLabel: t.detail.previewModal.close,
-                      idleColor: th.textMuted,
-                      hoverColor: th.textPrimary, // hover:text-ink
-                      hoverBackground: th.bgElevated, // hover:bg-elevated
-                      onClose: widget.onClose,
-                    ),
+                    child: IconButton(tooltip:t.detail.previewModal.close,onPressed:widget.onClose,icon:const Icon(LucideIcons.x)),
                   ),
                 ],
               ),
@@ -535,9 +529,9 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
                   horizontal: 24,
                   vertical: 16,
                 ), // px-6 py-4
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   border: Border(
-                    top: BorderSide(color: Color(0x12FFFFFF)), // white/[0.07]
+                    top: BorderSide(color: th.borderSubtle),
                   ),
                 ),
                 child: Wrap(
@@ -564,23 +558,8 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12), // rounded-xl
-          border: Border.all(color: Colors.white.withAlpha(15)), // white/[0.06]
-          color: th.bgSurface, // bg-[var(--color-panel-line)]
-          boxShadow: const [
-            // shadow-lg: 0 10px 15px -3px rgb(0 0 0/0.1), 0 4px 6px -4px rgb(0 0 0/0.1)
-            BoxShadow(
-              color: Color(0x1A000000),
-              offset: Offset(0, 10),
-              blurRadius: 15,
-              spreadRadius: -3,
-            ),
-            BoxShadow(
-              color: Color(0x1A000000),
-              offset: Offset(0, 4),
-              blurRadius: 6,
-              spreadRadius: -4,
-            ),
-          ],
+          border: Border.all(color: th.borderSubtle),
+          color: th.bgSurface,
         ),
         clipBehavior: Clip.antiAlias,
         child: media.coverUrl != null && !_imgError
@@ -617,11 +596,11 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
           children: [
             Text(
               t.detail.detailsTitle.toUpperCase(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12, // text-xs
                 fontWeight: FontWeight.w700, // font-bold
                 letterSpacing: 0.6, // tracking-wider
-                color: Color(0xFFE2E8F0), // text-slate-200
+                color: th.textPrimary,
               ),
             ),
             const SizedBox(height: 8), // mb-2
@@ -631,16 +610,8 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
                 color: th.bgSurface, // bg-panel-line
                 borderRadius: BorderRadius.circular(12), // rounded-xl
                 border: Border.all(
-                  color: Colors.white.withAlpha(15),
-                ), // white/[0.06]
-                boxShadow: const [
-                  // .panel: 0 4px 12px rgb(0 0 0 / 0.35)
-                  BoxShadow(
-                    color: Color(0x59000000),
-                    offset: Offset(0, 4),
-                    blurRadius: 12,
-                  ),
-                ],
+                  color: th.borderSubtle,
+                ),
               ),
               child: _SpecRowsList(
                 rows: _specRows(media, widget.type, t, locale),
@@ -687,9 +658,9 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
               liveRegion: true, // role="alert"
               child: Text(
                 errorMessage(_loadError!, locale),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12, // text-xs
-                  color: Color(0xFFFDA4AF), // rose-300
+                  color: th.danger,
                 ),
               ),
             ),
@@ -797,10 +768,10 @@ class _SpecRowsList extends StatelessWidget {
               bottom: i == rows.length - 1 ? 0 : 10, // last:pb-0
             ),
             decoration: i > 0
-                ? const BoxDecoration(
+                ? BoxDecoration(
                     border: Border(
                       top: BorderSide(
-                        color: Color(0x0DFFFFFF),
+                        color: TsundokuTheme.of(context).borderSubtle,
                       ), // divide-white/5
                     ),
                   )
@@ -821,10 +792,10 @@ class _SpecRowsList extends StatelessWidget {
                   child: Text(
                     rows[i].value,
                     textAlign: TextAlign.right, // text-right
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12, // text-xs
                       fontWeight: FontWeight.w500, // font-medium
-                      color: Colors.white, // text-white
+                      color: TsundokuTheme.of(context).textPrimary,
                     ),
                   ),
                 ),
@@ -832,57 +803,6 @@ class _SpecRowsList extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-class _CloseButton extends StatefulWidget {
-  final String semanticLabel;
-  final Color idleColor;
-  final Color hoverColor;
-  final Color hoverBackground;
-  final VoidCallback onClose;
-
-  const _CloseButton({
-    required this.semanticLabel,
-    required this.idleColor,
-    required this.hoverColor,
-    required this.hoverBackground,
-    required this.onClose,
-  });
-
-  @override
-  State<_CloseButton> createState() => _CloseButtonState();
-}
-
-class _CloseButtonState extends State<_CloseButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: widget.semanticLabel, // aria-label common.close
-      child: MouseRegion(
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          onTap: widget.onClose,
-          child: Container(
-            width: 32, // h-8 w-8
-            height: 32,
-            decoration: BoxDecoration(
-              color: _hovered ? widget.hoverBackground : Colors.transparent,
-              borderRadius: BorderRadius.circular(8), // rounded-lg
-            ),
-            child: Icon(
-              LucideIcons.x, // X size={18}
-              size: 18,
-              color: _hovered ? widget.hoverColor : widget.idleColor,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

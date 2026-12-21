@@ -84,18 +84,11 @@ class _BookEditionSectionState extends ConsumerState<BookEditionSection> {
     ];
 
     return Container(
-      padding: const EdgeInsets.all(20), // p-5
+      padding: const EdgeInsets.all(Workspace.inset), // p-5
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12), // rounded-xl
-        border: Border.all(color: Colors.white.withAlpha(15)), // /[0.06]
+        border: Border.all(color: th.borderSubtle),
         color: th.bgSurface, // panel-line
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0D000000),
-            offset: Offset(0, 1),
-            blurRadius: 2,
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -106,15 +99,15 @@ class _BookEditionSectionState extends ConsumerState<BookEditionSection> {
                 LucideIcons.library,
                 size: 16,
                 color: th.accentSoft,
-              ), // text-accent-soft
+              ),
               const SizedBox(width: 8), // gap-2
               Text(
                 edition.heading.toUpperCase(),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12, // text-xs
                   fontWeight: FontWeight.w700, // font-bold
                   letterSpacing: 0.6, // tracking-wider
-                  color: Color(0xFFCBD5E1), // text-slate-300
+                  color: th.textPrimary,
                 ),
               ),
             ],
@@ -139,9 +132,9 @@ class _BookEditionSectionState extends ConsumerState<BookEditionSection> {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(8), // rounded-lg
                           border: Border.all(
-                            color: Colors.white.withAlpha(15),
-                          ), // /[0.06]
-                          color: Colors.black.withAlpha(38), // bg-black/15
+                            color: th.bgHover,
+                          ),
+                          color: TsundokuTheme.of(context).bgHover, // bg-black/15
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -157,10 +150,10 @@ class _BookEditionSectionState extends ConsumerState<BookEditionSection> {
                             const SizedBox(height: 2), // gap-0.5
                             Text(
                               row.value,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12, // text-xs
                                 fontWeight: FontWeight.w600, // font-semibold
-                                color: Colors.white,
+                                color: th.textPrimary,
                               ),
                             ),
                           ],
@@ -177,8 +170,8 @@ class _BookEditionSectionState extends ConsumerState<BookEditionSection> {
                         ), // px-3 py-2
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.white.withAlpha(15)),
-                          color: Colors.black.withAlpha(38),
+                          border: Border.all(color: th.borderSubtle),
+                          color: TsundokuTheme.of(context).bgHover,
                         ),
                         child: Row(
                           children: [
@@ -197,12 +190,12 @@ class _BookEditionSectionState extends ConsumerState<BookEditionSection> {
                                   const SizedBox(height: 2),
                                   Text(
                                     media.isbn!,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: 'monospace',
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
                                       letterSpacing: 0.6, // tracking-wide
-                                      color: Colors.white,
+                                      color: th.textPrimary,
                                     ),
                                   ),
                                 ],
@@ -266,48 +259,47 @@ class _CopyIsbnButtonState extends State<_CopyIsbnButton> {
                 vertical: 4,
               ), // px-2.5 py-1
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(6), // rounded-md
+                borderRadius: BorderRadius.circular(Workspace.radius),
                 border: Border.all(
-                  color: Colors.white.withAlpha(21),
-                ), // /[0.08]
+                  color: TsundokuTheme.of(context).borderSubtle,
+                ),
                 color: _hovered
                     ? Theme.of(context).hoverColor
-                    : Colors.white.withAlpha(10), // bg-white/[0.04]
+                    : TsundokuTheme.of(context).bgHover,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (widget.copied) ...[
-                    const Icon(
+                    Icon(
                       LucideIcons.check,
                       size: 13,
-                      color: Color(0xFF34D399),
-                    ), // text-emerald-400
-                    const SizedBox(width: 6), // gap-1.5
+                      color: TsundokuTheme.of(context).success,
+                    ),
+                    const SizedBox(width: Workspace.related), // gap-1.5
                     Text(
                       widget.t.mediaDetailUi.bookEdition.copied,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11, // text-[11px]
                         fontWeight: FontWeight.w500, // font-medium
-                        color: Color(0xFF34D399),
+                        color: TsundokuTheme.of(context).success,
                       ),
                     ),
                   ] else ...[
-                    const Icon(
+                    Icon(
                       LucideIcons.copy,
                       size: 13,
-                      color: Color(0xFF94A3B8),
-                    ), // text-slate-400
-                    const SizedBox(width: 6),
+                      color: TsundokuTheme.of(context).textMuted,
+                    ),
+                    const SizedBox(width: Workspace.related),
                     Text(
                       widget.t.mediaDetailUi.bookEdition.copy,
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
                         color: _hovered
-                            ? Colors
-                                  .white // hover:text-white
-                            : const Color(0xFFCBD5E1), // text-slate-300
+                            ? TsundokuTheme.of(context).textPrimary
+                            : TsundokuTheme.of(context).textPrimary,
                       ),
                     ),
                   ],

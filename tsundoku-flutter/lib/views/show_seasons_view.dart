@@ -13,11 +13,9 @@ import '../shared/api/server_session.dart';
 import '../shared/i18n/index.dart';
 import '../shared/types/index.dart';
 import '../shared/theme/tsundoku_tokens.dart';
-import '../shared/theme/tsundoku_theme.dart';
 import '../shared/ui/tsundoku_image.dart';
 import '../widgets/media-detail/season_row.dart';
 
-const Color _rose200 = Color(0xFFFECDD3);
 
 class ShowSeasonsView extends ConsumerStatefulWidget {
   final String mediaId;
@@ -117,12 +115,17 @@ class _ShowSeasonsViewState extends ConsumerState<ShowSeasonsView>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _BackButton(t: t, th: th, onBack: widget.onBack),
+            Align(alignment:AlignmentDirectional.centerStart,child:TextButton.icon(
+              onPressed:widget.onBack,icon:const Icon(LucideIcons.arrowLeft),label:Text(t.views.seasonsBack))),
             const SizedBox(height: 24), // space-y-6
             if (_loading)
               _Skeleton(th: th)
             else if (_loadError != null)
-              _ErrorBox(t: t, th: th, error: _loadError!, onRetry: _retry)
+              Padding(padding:const EdgeInsets.all(Workspace.group),child:Column(mainAxisSize:MainAxisSize.min,children:[
+                Text(errorMessage(_loadError!,t.locale),textAlign:TextAlign.center,style:TextStyle(color:th.danger)),
+                const SizedBox(height:Workspace.field),
+                OutlinedButton.icon(onPressed:_retry,icon:const Icon(LucideIcons.refreshCw),label:Text(t.common.retry)),
+              ]))
             else if (_show != null) ...[
               _ShowHeaderCard(t: t, th: th, show: _show!),
               const SizedBox(height: 24),
@@ -163,53 +166,6 @@ class TvShowDetail {
   List<TvSeason> get seasons => media.seasons ?? const <TvSeason>[];
 }
 
-class _BackButton extends ConsumerStatefulWidget {
-  final Translations t;
-  final TsundokuTheme th;
-  final VoidCallback onBack;
-
-  const _BackButton({required this.t, required this.th, required this.onBack});
-
-  @override
-  ConsumerState<_BackButton> createState() => _BackButtonState();
-}
-
-class _BackButtonState extends ConsumerState<_BackButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final th = widget.th;
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.onBack,
-        behavior: HitTestBehavior.opaque,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              LucideIcons.arrowLeft,
-              size: 16,
-              color: th.textSecondary,
-            ), // text-muted
-            const SizedBox(width: 8), // gap-2
-            Text(
-              widget.t.views.seasonsBack,
-              style: TextStyle(
-                fontSize: 14, // text-sm
-                fontWeight: FontWeight.w600, // font-semibold
-                color: _hovered ? th.textPrimary : th.textSecondary,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _Skeleton extends StatelessWidget {
   final TsundokuTheme th;
 
@@ -234,7 +190,7 @@ class _Skeleton extends StatelessWidget {
             height: 128, // h-32
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(
-                TsundokuPalette.radiusBox,
+                Workspace.panelRadius,
               ), // rounded-lg
               color: th.bgCard,
             ),
@@ -242,89 +198,6 @@ class _Skeleton extends StatelessWidget {
           if (i < 2) const SizedBox(height: 16),
         ],
       ],
-    );
-  }
-}
-
-class _ErrorBox extends ConsumerStatefulWidget {
-  final Translations t;
-  final TsundokuTheme th;
-  final Object error;
-  final VoidCallback onRetry;
-
-  const _ErrorBox({
-    required this.t,
-    required this.th,
-    required this.error,
-    required this.onRetry,
-  });
-
-  @override
-  ConsumerState<_ErrorBox> createState() => _ErrorBoxState();
-}
-
-class _ErrorBoxState extends ConsumerState<_ErrorBox> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final th = widget.th;
-    final t = widget.t;
-    return Container(
-      constraints: const BoxConstraints(minHeight: 288), // min-h-72
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(
-          TsundokuPalette.radiusBox,
-        ), // rounded-lg
-        color: const Color(0x0DFB7185), // bg-rose-400/5
-      ),
-      padding: const EdgeInsets.all(24), // p-6
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Text(
-            errorMessage(widget.error, t.locale),
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, color: _rose200), // rose-200
-          ),
-          const SizedBox(height: 12), // gap-3
-          MouseRegion(
-            onEnter: (_) => setState(() => _hovered = true),
-            onExit: (_) => setState(() => _hovered = false),
-            child: GestureDetector(
-              onTap: widget.onRetry,
-              behavior: HitTestBehavior.opaque,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ), // px-4 py-2
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(6), // rounded-md
-                  color: _hovered ? th.accentHover : th.accent,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(LucideIcons.refreshCw, size: 15, color: Colors.white),
-                    const SizedBox(width: 8), // gap-2
-                    Text(
-                      t.common.retry,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -345,13 +218,13 @@ class _ShowHeaderCard extends ConsumerWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(
-          TsundokuPalette.radiusBox,
+          Workspace.panelRadius,
         ), // rounded-lg
         color: th.bgSurface, // bg-surface
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.all(20), // p-5
+        padding: const EdgeInsets.all(Workspace.inset), // p-5
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
@@ -359,7 +232,7 @@ class _ShowHeaderCard extends ConsumerWidget {
               width: 80,
               height: 112,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(6), // rounded-md
+                borderRadius: BorderRadius.circular(Workspace.radius),
                 color: th.bgCard, // bg-card
               ),
               clipBehavior: Clip.antiAlias,
@@ -385,7 +258,7 @@ class _ShowHeaderCard extends ConsumerWidget {
                     style: TextStyle(
                       fontSize: 12, // text-xs
                       fontWeight: FontWeight.w600, // font-semibold
-                      color: th.accentSoft, // text-accent-soft
+                      color: th.accentSoft,
                       letterSpacing: 0.16 * 12, // tracking-[0.16em]
                     ),
                   ),
@@ -445,11 +318,11 @@ class _SeasonsSection extends StatelessWidget {
       children: [
         Text(
           t.views.seasonsOf(title: show.title),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 18, // text-lg
             fontWeight: FontWeight.w700, // font-bold
             letterSpacing: 0.025 * 18, // tracking-wide
-            color: Colors.white,
+            color: TsundokuTheme.of(context).textPrimary,
           ),
         ),
         const SizedBox(height: 12), // space-y-3
@@ -457,7 +330,7 @@ class _SeasonsSection extends StatelessWidget {
           Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(
-                TsundokuPalette.radiusBox,
+                Workspace.panelRadius,
               ), // rounded-lg
               color: th.bgSurface, // bg-surface
             ),

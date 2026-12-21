@@ -296,19 +296,12 @@ class _CastSectionState extends ConsumerState<CastSection> {
             supporting.any((e) => e.sub != null));
 
     return Container(
-      padding: const EdgeInsets.all(20), // p-5
+      padding: const EdgeInsets.all(Workspace.inset), // p-5
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12), // rounded-xl
-        border: Border.all(color: Colors.white.withAlpha(15)), // /[0.06]
+        border: Border.all(color: th.borderSubtle),
         color: th.bgSurface, // panel-line
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0D000000),
-            offset: Offset(0, 1),
-            blurRadius: 2,
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -318,11 +311,11 @@ class _CastSectionState extends ConsumerState<CastSection> {
               Expanded(
                 child: Text(
                   display.title.toUpperCase(),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12, // text-xs
                     fontWeight: FontWeight.w700, // font-bold
                     letterSpacing: 0.6, // tracking-wider
-                    color: Color(0xFFCBD5E1), // text-slate-300
+                    color: th.textPrimary,
                   ),
                 ),
               ),
@@ -335,7 +328,7 @@ class _CastSectionState extends ConsumerState<CastSection> {
                     () => _supportingCollapsed = !_supportingCollapsed,
                   ),
                 ),
-              const SizedBox(width: 6), // gap-1.5
+              const SizedBox(width: Workspace.related), // gap-1.5
               PeopleSizeToggle(category: _categoryKey, block: PeopleBlock.cast),
             ],
           ),
@@ -376,9 +369,7 @@ class _CastSectionState extends ConsumerState<CastSection> {
                       Divider(
                         height: 5,
                         thickness: 1,
-                        color: Colors.white.withAlpha(
-                          13,
-                        ), // divide-white/[0.05]
+                        color: th.bgHover, // divide-white/[0.05]
                       ),
                     _RowEntry(entry: overflowEntries[i], large: large, th: th),
                   ],
@@ -397,16 +388,14 @@ class _CastSectionState extends ConsumerState<CastSection> {
                                   Divider(
                                     height: 5,
                                     thickness: 1,
-                                    color: Colors.white.withAlpha(
-                                      13,
-                                    ), // border-t border-white/[0.05]
+                                    color: th.bgHover, // border-t border-white/[0.05]
                                   ),
                                 for (int i = 0; i < supporting.length; i++) ...[
                                   if (i > 0)
                                     Divider(
                                       height: 5,
                                       thickness: 1,
-                                      color: Colors.white.withAlpha(13),
+                                      color: th.bgHover,
                                     ),
                                   _RowEntry(
                                     entry: supporting[i],
@@ -535,7 +524,7 @@ class _CollapseChevronState extends State<_CollapseChevron> {
               width: 28, // size-7
               height: 28,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(6), // rounded-md
+                borderRadius: BorderRadius.circular(Workspace.radius),
               ),
               child: AnimatedRotation(
                 duration: const Duration(milliseconds: 180),
@@ -545,9 +534,8 @@ class _CollapseChevronState extends State<_CollapseChevron> {
                   LucideIcons.chevronUp,
                   size: 15,
                   color: _hovered
-                      ? Colors
-                            .white // hover:text-white
-                      : const Color(0xFFCBD5E1), // text-slate-300
+                      ? TsundokuTheme.of(context).textPrimary
+                      : TsundokuTheme.of(context).textPrimary,
                 ),
               ),
             ),
@@ -587,9 +575,9 @@ class _PortraitCard extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12), // rounded-xl
         border: Border.all(
-          color: Colors.white.withAlpha(15), // /[0.06]
+          color: TsundokuTheme.of(context).borderSubtle,
         ),
-        color: Colors.white.withAlpha(8), // bg-white/[0.03]
+        color: TsundokuTheme.of(context).bgHover,
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -648,7 +636,7 @@ class _PortraitCard extends StatelessWidget {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: const Color(0xFF12151C),
+                                color: TsundokuTheme.of(context).bgCanvas,
                                 width: 2,
                               ), // ring-[#12151c]
                             ),
@@ -674,7 +662,7 @@ class _PortraitCard extends StatelessWidget {
                           shape: BoxShape.circle,
                           color: th.bgSurface, // bg-surface
                           border: Border.all(
-                            color: const Color(0xFF12151C),
+                            color: TsundokuTheme.of(context).bgCanvas,
                             width: 2,
                           ),
                         ),
@@ -702,7 +690,7 @@ class _PortraitCard extends StatelessWidget {
                     fontSize: large ? 13 : 12, // sm:text-[13px] : text-xs
                     height: 1.375, // leading-snug
                     fontWeight: FontWeight.w700, // font-bold
-                    color: Colors.white,
+                    color: TsundokuTheme.of(context).textPrimary,
                   ),
                 ),
                 if (entry.sub != null)
@@ -741,7 +729,7 @@ class _RowEntry extends ConsumerWidget {
         height: height,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.white.withAlpha(26)),
+          border: Border.all(color: th.borderSubtle),
           color: th.bgSurface.withAlpha(153), // bg-surface/60
         ),
         child: Icon(LucideIcons.user, size: 15, color: th.textMuted),
@@ -773,7 +761,7 @@ class _RowEntry extends ConsumerWidget {
                   height: photoH,
                   decoration: BoxDecoration(
                     border: Border.all(
-                      color: Colors.white.withAlpha(26),
+                      color: TsundokuTheme.of(context).borderSubtle,
                     ), // ring-white/10
                   ),
                   child: TsundokuImage(
@@ -799,7 +787,7 @@ class _RowEntry extends ConsumerWidget {
                     fontSize: large ? 14 : 12, // text-sm : text-xs
                     height: 1.375, // leading-snug
                     fontWeight: FontWeight.w700, // font-bold
-                    color: Colors.white,
+                    color: TsundokuTheme.of(context).textPrimary,
                   ),
                 ),
                 if (entry.role != null)
@@ -826,7 +814,7 @@ class _RowEntry extends ConsumerWidget {
                         fontSize: large ? 14 : 12,
                         height: 1.375,
                         fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                        color: TsundokuTheme.of(context).textPrimary,
                       ),
                     ),
                     Text(
@@ -854,7 +842,7 @@ class _RowEntry extends ConsumerWidget {
                         width: photoW,
                         height: photoH,
                         decoration: BoxDecoration(
-                          border: Border.all(color: Colors.white.withAlpha(26)),
+                          border: Border.all(color: TsundokuTheme.of(context).borderSubtle),
                         ),
                         child: TsundokuImage(
                           src: entry.voicePhotoUrl,
@@ -888,15 +876,15 @@ class _RoleBadge extends StatelessWidget {
         vertical: 2,
       ), // px-1.5 py-0.5
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(6), // rounded-md
+        borderRadius: BorderRadius.circular(Workspace.radius),
         border: Border.all(
           color: isMain
-              ? const Color(0x666366F1) // border-indigo-500/40
-              : Colors.white.withAlpha(26), // border-white/10
+              ? TsundokuTheme.of(context).roles.link
+              : TsundokuTheme.of(context).borderSubtle,
         ),
         color: isMain
-            ? const Color(0x334F46E5)
-            : Colors.white.withAlpha(10), // bg-white/[0.04]
+            ? TsundokuTheme.of(context).bgActive
+            : TsundokuTheme.of(context).bgHover,
       ),
       child: Text(
         role,
@@ -904,8 +892,8 @@ class _RoleBadge extends StatelessWidget {
           fontSize: 10, // text-[10px]
           fontWeight: isMain ? FontWeight.w600 : FontWeight.w500,
           color: isMain
-              ? const Color(0xFFA5B4FC) // text-accent-soft
-              : const Color(0xFF94A3B8), // text-slate-400
+              ? TsundokuTheme.of(context).roles.link
+              : TsundokuTheme.of(context).textMuted,
         ),
       ),
     );

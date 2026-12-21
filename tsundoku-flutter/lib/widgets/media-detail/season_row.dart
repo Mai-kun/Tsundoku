@@ -118,7 +118,7 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
 
     final poster = Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(6), // rounded-md
+        borderRadius: BorderRadius.circular(Workspace.radius),
         color: th.bgCanvas, // bg-canvas
       ),
       clipBehavior: Clip.antiAlias,
@@ -155,7 +155,7 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
             fontSize: 10, // text-[10px]
             fontWeight: FontWeight.w700, // font-bold
             letterSpacing: 1.6, // tracking-[0.16em]
-            color: th.accentSoft, // text-accent-soft
+            color: th.accentSoft,
           ),
         ),
         Text(
@@ -197,7 +197,7 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
               ],
             ),
             if (season.totalEpisodes > 0) ...[
-              const SizedBox(height: 6), // space-y-1.5
+              const SizedBox(height: Workspace.related), // space-y-1.5
               ClipRRect(
                 borderRadius: BorderRadius.circular(999),
                 child: Container(
@@ -229,9 +229,9 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
               liveRegion: true, // role="alert"
               child: Text(
                 errorMessage(_mutationError!, locale),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12, // text-xs
-                  color: Color(0xFFFDA4AF), // text-rose-300
+                  color: th.danger,
                 ),
               ),
             ),
@@ -242,7 +242,7 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
     final controls = Container(
       height: 36, // h-9
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(6), // rounded-md
+        borderRadius: BorderRadius.circular(Workspace.radius),
         color: th.bgCanvas, // bg-canvas
       ),
       child: Row(

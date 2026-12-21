@@ -154,8 +154,8 @@ class QuickFactsSection extends ConsumerWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(8), // rounded-lg
                   border: Border.all(
-                    color: Colors.white.withAlpha(13),
-                  ), // border-white/5
+                    color: th.borderSubtle,
+                  ),
                   color: th.bgSurface.withAlpha(153), // bg-surface/60
                 ),
                 child: Text(

@@ -25,7 +25,6 @@ class PeopleSizeToggle extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
-    final th = TsundokuTheme.of(context);
     final settings = ref.watch(uiSettingsProvider);
 
     PeopleCardSize sizeFor(PeopleSizeMap map) =>
@@ -43,103 +42,15 @@ class PeopleSizeToggle extends ConsumerWidget {
       }
     }
 
-    return Container(
-      padding: const EdgeInsets.all(2), // p-0.5
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8), // rounded-lg
-        border: Border.all(color: Colors.white.withAlpha(21)), // /[0.08]
-        color: Colors.white.withAlpha(8), // bg-white/[0.03]
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _ToggleChip(
-            icon: LucideIcons.list,
-            tooltip: t.detail.compactViewTooltip,
-            active: !isLarge, // aria-pressed={!isLarge}
-            activeColor: th.accent,
-            th: th,
-            onTap: () => setSize(PeopleCardSize.compact),
-          ),
-          const SizedBox(width: 2), // gap-0.5
-          _ToggleChip(
-            icon: LucideIcons.layoutGrid,
-            tooltip: t.detail.largeViewTooltip,
-            active: isLarge,
-            activeColor: th.accent,
-            th: th,
-            onTap: () => setSize(PeopleCardSize.large),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ToggleChip extends StatefulWidget {
-  final IconData icon;
-  final String tooltip;
-  final bool active;
-  final Color activeColor;
-  final TsundokuTheme th;
-  final VoidCallback onTap;
-
-  const _ToggleChip({
-    required this.icon,
-    required this.tooltip,
-    required this.active,
-    required this.activeColor,
-    required this.th,
-    required this.onTap,
-  });
-
-  @override
-  State<_ToggleChip> createState() => _ToggleChipState();
-}
-
-class _ToggleChipState extends State<_ToggleChip> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: widget.tooltip,
-      child: Semantics(
-        button: true,
-        selected: widget.active, // aria-pressed
-        label: widget.tooltip, // aria-label
-        child: MouseRegion(
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() => _hovered = false),
-          child: GestureDetector(
-            onTap: widget.onTap,
-            child: Container(
-              width: 24, // size-6
-              height: 24,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(6), // rounded-md
-                color: widget.active
-                    ? widget
-                          .activeColor // bg-accent
-                    : _hovered
-                    ? widget.th.bgHover
-                    : Colors.transparent,
-              ),
-              child: Icon(
-                widget.icon,
-                size: 14,
-                color: widget.active
-                    ? Colors
-                          .white // text-white
-                    : _hovered
-                    ? Colors
-                          .white // hover:text-white
-                    : widget.th.textMuted, // text-muted
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+    return Row(mainAxisSize:MainAxisSize.min,children:[
+      for(final size in [PeopleCardSize.compact,PeopleCardSize.large])...[
+        if(size==PeopleCardSize.large)const SizedBox(width:Workspace.related),
+        IconButton.filledTonal(
+          tooltip:size==PeopleCardSize.large?t.detail.largeViewTooltip:t.detail.compactViewTooltip,
+          isSelected:isLarge==(size==PeopleCardSize.large),
+          onPressed:()=>setSize(size),
+          icon:Icon(size==PeopleCardSize.large?LucideIcons.layoutGrid:LucideIcons.list,size:Workspace.iconSmall)),
+      ],
+    ]);
   }
 }

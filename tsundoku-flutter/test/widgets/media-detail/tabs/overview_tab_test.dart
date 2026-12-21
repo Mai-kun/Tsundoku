@@ -160,7 +160,7 @@ void main() {
       support: null,
     );
 
-    expect(find.text('ХРОНОМЕТРАЖ И СТАТУС'), findsOneWidget);
+    expect(find.text('Хронометраж и статус'), findsOneWidget);
     expect(
       find.text('136 мин.'),
       findsNWidgets(2),

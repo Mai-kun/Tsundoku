@@ -326,18 +326,11 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection>
     final addable = _availableOptions;
 
     return Container(
-      padding: const EdgeInsets.all(20), // p-5
+      padding: const EdgeInsets.all(Workspace.inset), // p-5
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12), // rounded-xl
-        border: Border.all(color: Colors.white.withAlpha(15)), // /[0.06]
+        border: Border.all(color: th.borderSubtle),
         color: th.bgSurface, // panel-line
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0D000000),
-            offset: Offset(0, 1),
-            blurRadius: 2,
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -348,7 +341,7 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection>
                 LucideIcons.link2,
                 size: 16,
                 color: th.accentSoft,
-              ), // text-accent-soft
+              ),
               const SizedBox(width: 8), // gap-2
               Expanded(
                 child: Row(
@@ -356,11 +349,11 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection>
                     Flexible(
                       child: Text(
                         t.detail.linkedSourcesTitle.toUpperCase(),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12, // text-xs
                           fontWeight: FontWeight.w700, // font-bold
                           letterSpacing: 0.6, // tracking-wider
-                          color: Color(0xFFCBD5E1), // text-slate-300
+                          color: th.textPrimary,
                         ),
                       ),
                     ),
@@ -373,14 +366,14 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection>
                         ), // px-2 py-0.5
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(999),
-                          color: Colors.white.withAlpha(26), // bg-white/10
+                          color: th.bgHover,
                         ),
                         child: Text(
                           '${_sources.length}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 10, // text-[10px]
                             fontWeight: FontWeight.w700, // font-bold
-                            color: Color(0xFFCBD5E1), // text-slate-300
+                            color: th.textPrimary,
                           ),
                         ),
                       ),
@@ -416,7 +409,7 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection>
               height: 64, // h-16
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12), // rounded-xl
-                color: Colors.white.withAlpha(8), // bg-white/[0.03]
+                color: th.bgHover,
               ),
             )
           else if (_loadError != null)
@@ -529,8 +522,8 @@ class _AddSourceForm extends StatelessWidget {
       padding: const EdgeInsets.all(14), // p-3.5
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12), // rounded-xl
-        border: Border.all(color: Colors.white.withAlpha(13)), // white/5
-        color: Colors.white.withAlpha(5), // bg-white/[0.02]
+        border: Border.all(color: TsundokuTheme.of(context).borderSubtle),
+        color: TsundokuTheme.of(context).bgHover,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -542,10 +535,10 @@ class _AddSourceForm extends StatelessWidget {
               children: [
                 Text(
                   t.detail.linkedSourcesSourceLabel,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12, // text-xs
                     fontWeight: FontWeight.w500, // font-medium
-                    color: Colors.white,
+                    color: TsundokuTheme.of(context).textPrimary,
                   ),
                 ),
                 const SizedBox(height: 4), // space-y-1
@@ -577,59 +570,23 @@ class _AddSourceForm extends StatelessWidget {
               children: [
                 Text(
                   t.detail.linkedSourcesIdLabel,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
-                    color: Colors.white,
+                    color: TsundokuTheme.of(context).textPrimary,
                   ),
                 ),
                 const SizedBox(height: 4),
                 TsundokuTextField(
                   controller: idController,
-                  height: 36,
-                  onChanged: onIdChanged,
-                  style: TextStyle(
-                    fontSize: 12, // text-xs
-                    color: th.textPrimary, // text-ink
-                  ),
-                  placeholder: t.mediaDetailUi.linkedSourceIdExample,
-                  hintStyle: TextStyle(
-                    fontSize: 12,
-                    color: th.textMuted.withAlpha(153),
-                  ),
-                  backgroundColor: th.bgCanvas,
-                  borderColor: Colors.white.withAlpha(26),
-                  focusedBorderColor: th.accent,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                  onChanged:onIdChanged,
+                  placeholder:t.mediaDetailUi.linkedSourceIdExample,
                 ),
               ],
             ),
           ),
           const SizedBox(width: 8), // gap-2
-          GestureDetector(
-            onTap: canSubmit ? onSubmit : null,
-            child: Container(
-              height: 36, // h-9
-              padding: const EdgeInsets.symmetric(horizontal: 14), // px-3.5
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8), // rounded-lg
-                color: canSubmit
-                    ? th
-                          .accent // bg-accent
-                    : th.accent.withAlpha(128), // disabled:opacity-50
-              ),
-              child: Center(
-                child: Text(
-                  t.detail.linkedSourcesLink,
-                  style: const TextStyle(
-                    fontSize: 12, // text-xs
-                    fontWeight: FontWeight.w600, // font-semibold
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ),
-          ),
+          FilledButton(onPressed:canSubmit?onSubmit:null,child:Text(t.detail.linkedSourcesLink)),
         ],
       ),
     );
@@ -680,8 +637,8 @@ class _LinkedSourceRow extends StatelessWidget {
       ), // px-3 py-2
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8), // rounded-lg
-        border: Border.all(color: Colors.white.withAlpha(13)), // white/5
-        color: Colors.white.withAlpha(5), // bg-white/[0.02]
+        border: Border.all(color: TsundokuTheme.of(context).borderSubtle),
+        color: TsundokuTheme.of(context).bgHover,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -693,11 +650,11 @@ class _LinkedSourceRow extends StatelessWidget {
                   item.source,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14, // text-sm
                     fontWeight: FontWeight.w700, // font-bold
                     letterSpacing: -0.25, // tracking-tight
-                    color: Colors.white,
+                    color: TsundokuTheme.of(context).textPrimary,
                   ),
                 ),
               ),
@@ -743,13 +700,13 @@ class _LinkedSourceRow extends StatelessWidget {
                   if (item.isPrimary)
                     Tooltip(
                       message: t.detail.linkedSourcesPrimarySource,
-                      child: const SizedBox(
+                      child: SizedBox(
                         width: 28, // h-7 w-7
                         height: 28,
                         child: Icon(
                           LucideIcons.crown,
                           size: 15,
-                          color: Color(0xFFFBBF24),
+                          color: TsundokuTheme.of(context).warning,
                         ), // amber-400
                       ),
                     )
@@ -828,7 +785,7 @@ class _LinkedSourceRow extends StatelessWidget {
                                   ),
                               ],
                             ),
-                            const SizedBox(height: 6), // space-y-1.5
+                            const SizedBox(height: Workspace.related), // space-y-1.5
                             Wrap(
                               spacing: 4, // gap-1
                               runSpacing: 4,
@@ -840,11 +797,9 @@ class _LinkedSourceRow extends StatelessWidget {
                                   ), // mr-1
                                   child: Text(
                                     t.detail.linkedSourcesTakenLabel,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11, // text-[11px]
-                                      color: Color(
-                                        0xFF64748B,
-                                      ), // text-slate-500
+                                      color: TsundokuTheme.of(context).textMuted,
                                     ),
                                   ),
                                 ),
@@ -859,19 +814,15 @@ class _LinkedSourceRow extends StatelessWidget {
                                         4,
                                       ), // rounded
                                       border: Border.all(
-                                        color: Colors.white.withAlpha(13),
-                                      ), // border-white/5
-                                      color: Colors.white.withAlpha(
-                                        10,
-                                      ), // bg-white/[0.04]
+                                        color: TsundokuTheme.of(context).bgHover,
+                                      ),
+                                      color: TsundokuTheme.of(context).bgHover,
                                     ),
                                     child: Text(
                                       field,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 10, // text-[10px]
-                                        color: Color(
-                                          0xFFCBD5E1,
-                                        ), // text-slate-300
+                                        color: TsundokuTheme.of(context).textPrimary,
                                       ),
                                     ),
                                   ),
@@ -915,7 +866,7 @@ class _SourceLink extends StatelessWidget {
           style: TextStyle(
             fontSize: small ? 12 : 12, // text-xs
             fontWeight: FontWeight.w500, // font-medium
-            color: th.accentSoft, // text-accent-soft
+            color: th.accentSoft,
           ),
         ),
       ),
@@ -972,8 +923,8 @@ class _FieldsCountButton extends StatelessWidget {
         child: _SourceActionHover(
           builder: (context, hovered) {
             final color = hovered
-                ? Colors.white
-                : Colors.white.withValues(alpha: 0.55);
+                ? TsundokuTheme.of(context).textPrimary
+                : TsundokuTheme.of(context).textMuted;
             return GestureDetector(
               onTap: onTap,
               child: Padding(
@@ -1045,8 +996,8 @@ class _IconLinkButton extends StatelessWidget {
                   icon,
                   size: 14,
                   color: hovered
-                      ? Colors.white
-                      : Colors.white.withValues(alpha: 0.55),
+                      ? TsundokuTheme.of(context).textPrimary
+                      : TsundokuTheme.of(context).textMuted,
                 ),
               ),
             ),
@@ -1087,10 +1038,10 @@ class _CrownButton extends StatelessWidget {
                 LucideIcons.crown,
                 size: 15,
                 color: busy
-                    ? Colors.white.withValues(alpha: 0.25)
+                    ? TsundokuTheme.of(context).textMuted
                     : hovered
-                    ? Colors.white
-                    : Colors.white.withValues(alpha: 0.55),
+                    ? TsundokuTheme.of(context).textPrimary
+                    : TsundokuTheme.of(context).textMuted,
               ),
             ),
           ),
@@ -1133,9 +1084,9 @@ class _PlainIconButton extends StatelessWidget {
                 size: 14,
                 color: hovered
                     ? (danger
-                          ? const Color(0xFFF87171) // hover:text-rose-400
-                          : Colors.white) // hover:text-white
-                    : Colors.white.withValues(alpha: 0.55),
+                          ? TsundokuTheme.of(context).danger // hover:text-rose-400
+                          : TsundokuTheme.of(context).textPrimary)
+                    : TsundokuTheme.of(context).textMuted,
               ),
             ),
           ),

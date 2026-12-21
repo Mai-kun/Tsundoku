@@ -425,6 +425,7 @@ class _RatingBadgeWidgetState extends State<_RatingBadgeWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final th = TsundokuTheme.of(context);
     final rating = widget.rating;
     final hasVotes = (rating.votes ?? 0) > 0;
     final hasScore = rating.score != null && rating.score! > 0;
@@ -440,20 +441,12 @@ class _RatingBadgeWidgetState extends State<_RatingBadgeWidget> {
         label:
             '${rating.source}: $scoreText${hasVotes ? ' (${rating.votes})' : ''}',
         child: Container(
-          height: 36, // h-9
+          constraints: const BoxConstraints(minHeight: 36),
           padding: const EdgeInsets.symmetric(horizontal: 12), // px-3
           decoration: BoxDecoration(
-            color: widget.colors.background,
+            color: th.bgHover,
             borderRadius: BorderRadius.circular(8), // rounded-lg
             border: Border.all(color: widget.colors.border),
-            boxShadow: const [
-              // shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05)
-              BoxShadow(
-                color: Color(0x0D000000),
-                offset: Offset(0, 1),
-                blurRadius: 2,
-              ),
-            ],
           ),
           clipBehavior: Clip.antiAlias,
           child: Stack(
@@ -469,29 +462,32 @@ class _RatingBadgeWidgetState extends State<_RatingBadgeWidget> {
                       ? const Offset(0, -1 / 6) // -translate-y-1.5 @ h-9
                       : Offset.zero,
                   child: SizedBox(
-                    height: 36,
+                    height: math.max(
+                      36,
+                      MediaQuery.textScalerOf(context).scale(14) * 1.5 + 8,
+                    ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (src.contains('anilist')) ...[
                           _AniListMark(color: widget.colors.text),
-                          const SizedBox(width: 6), // gap-1.5
+                          const SizedBox(width: Workspace.tight),
                         ],
                         if (!known) ...[
                           Icon(
                             LucideIcons.star,
                             size: 13,
-                            color: widget.colors.text,
+                            color: th.textPrimary,
                           ),
-                          const SizedBox(width: 6), // gap-1.5
+                          const SizedBox(width: Workspace.tight),
                         ],
                         Text(
                           label.toUpperCase(),
                           style: TextStyle(
                             fontSize: 11, // text-[11px]
-                            fontWeight: FontWeight.w900, // font-black
+                            fontWeight: FontWeight.w600,
                             letterSpacing: 0.66, // tracking-wider
-                            color: widget.colors.text,
+                            color: th.textPrimary,
                           ),
                         ),
                         const SizedBox(width: 8), // gap-2
@@ -500,12 +496,9 @@ class _RatingBadgeWidgetState extends State<_RatingBadgeWidget> {
                           style: TextStyle(
                             fontSize: 14, // text-sm
                             fontWeight: hasScore
-                                ? FontWeight
-                                      .w800 // font-extrabold
-                                : FontWeight.w500, // font-medium
-                            color: hasScore
-                                ? Colors.white
-                                : Colors.white.withAlpha(102), // text-white/40
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: hasScore ? th.textPrimary : th.textMuted,
                             fontFeatures: [FontFeature.tabularFigures()],
                           ),
                         ),
@@ -527,7 +520,10 @@ class _RatingBadgeWidgetState extends State<_RatingBadgeWidget> {
                       curve: Curves.easeOutCubic,
                       offset: _hovered ? Offset.zero : const Offset(0, 1),
                       child: SizedBox(
-                        height: 36,
+                        height: math.max(
+                          36,
+                          MediaQuery.textScalerOf(context).scale(14) * 1.5 + 8,
+                        ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           mainAxisSize: MainAxisSize.max,
@@ -535,15 +531,15 @@ class _RatingBadgeWidgetState extends State<_RatingBadgeWidget> {
                             Icon(
                               LucideIcons.users,
                               size: 11,
-                              color: Colors.white,
+                              color: th.textPrimary,
                             ),
                             const SizedBox(width: 4), // gap-1
                             Text(
                               formatVotes(rating.votes ?? 0),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11, // text-[11px]
                                 fontWeight: FontWeight.w600, // font-semibold
-                                color: Colors.white,
+                                color: th.textPrimary,
                                 fontFeatures: [FontFeature.tabularFigures()],
                               ),
                             ),

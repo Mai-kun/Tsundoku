@@ -643,14 +643,14 @@ class _ResultRow extends StatelessWidget {
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(4), // rounded
                             border: Border.all(color: badge.border),
-                            color: badge.background,
+                            color: th.bgHover,
                           ),
                           child: Text(
                             result.externalSource!,
                             style: TextStyle(
                               fontSize: 10, // text-[10px]
                               fontWeight: FontWeight.w600, // font-semibold
-                              color: badge.text,
+                              color: th.textPrimary,
                             ),
                           ),
                         ),

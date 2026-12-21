@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
+import 'package:tsundoku_flutter/shared/theme/visual_preferences.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_header.dart';
 
 /// Тесты `DetailHeader.svelte`: заголовок/оригинал, рейтинги (score
@@ -17,11 +19,12 @@ void main() {
       RatingBadge(source: 'Shikimori', score: null, votes: null),
     ],
     String? synopsis,
+    TsundokuTheme? tokens,
   }) async {
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
-          theme: buildTsundokuTheme(),
+          theme: buildTsundokuTheme(tokens: tokens),
           home: Material(
             child: SingleChildScrollView(
               child: DetailHeader(
@@ -60,6 +63,22 @@ void main() {
     expect(find.text('8.6'), findsOneWidget);
     expect(find.text('SHIKIMORI'), findsOneWidget);
     expect(find.text('—'), findsOneWidget); // score null → прочерк
+  });
+
+  testWidgets('light score and vote ink remain readable on the badge', (
+    tester,
+  ) async {
+    final theme = TsundokuTheme.resolve(
+      const VisualPreferences(),
+      Brightness.light,
+    );
+    await pumpHeader(tester, tokens: theme);
+    for (final value in ['ANILIST', '8.6', '1.3k', '—']) {
+      final label = tester.widget<Text>(find.text(value));
+      final a = label.style!.color!.computeLuminance() + .05;
+      final b = theme.bgHover.computeLuminance() + .05;
+      expect(b / a, greaterThanOrEqualTo(4.5));
+    }
   });
 
   testWidgets('формат голосов: 1317 → 1.3k (formatVotes)', (tester) async {

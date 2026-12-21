@@ -130,16 +130,7 @@ class _SeasonRowState extends ConsumerState<SeasonRow> {
               height: double.infinity,
             )
           : Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    th.bgSurface, // from-panel
-                    th.bgElevated, // to-elevated
-                  ],
-                ),
-              ),
+              color: th.bgSurface,
               child: Center(
                 child: Icon(LucideIcons.image, size: 24, color: th.textMuted),
               ),

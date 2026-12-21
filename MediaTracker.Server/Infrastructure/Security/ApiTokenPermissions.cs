@@ -167,6 +167,21 @@ public static class ApiEndpointScopes
                 denialReason = "Token lacks 'canWrite' permission for write requests.";
                 return false;
             }
+
+            var route = path.TrimEnd('/');
+            var cycle = route.StartsWith("/api/media/", StringComparison.OrdinalIgnoreCase)
+                && route.Split('/') is ["", _, _, _, var resource, ..]
+                && resource.Equals("cycles", StringComparison.OrdinalIgnoreCase);
+            if (!token.CanRead && (cycle || route.Equals("/api/goals/preview", StringComparison.OrdinalIgnoreCase)))
+            {
+                denialReason = "Token lacks 'canRead' permission for this response.";
+                return false;
+            }
+            if (cycle && !token.CanDelete && route.EndsWith("/remove", StringComparison.OrdinalIgnoreCase))
+            {
+                denialReason = "Token lacks 'canDelete' permission to remove a repeat.";
+                return false;
+            }
         }
         else if (HttpMethods.IsDelete(httpMethod))
         {

@@ -20,7 +20,7 @@ class ImageLightbox extends ConsumerWidget {
     final state = ref.watch(lightboxProvider);
     final url = state.url;
     final vp = MediaQuery.sizeOf(context);
-    final theme=TsundokuTheme.of(context);
+    final theme = TsundokuTheme.of(context);
 
     final Widget content = url == null
         ? const SizedBox.shrink(key: ValueKey('lightbox-closed'))
@@ -37,7 +37,7 @@ class ImageLightbox extends ConsumerWidget {
                 behavior: HitTestBehavior.opaque,
                 child: Container(
                   // Keep artwork on a neutral dark surround even in light mode.
-                  color: Colors.black.withValues(alpha:.85),
+                  color: Colors.black.withValues(alpha: .85),
                   alignment: Alignment.center,
                   padding: const EdgeInsets.all(Workspace.inset),
                   child: Stack(
@@ -53,27 +53,37 @@ class ImageLightbox extends ConsumerWidget {
                             children: [
                               Flexible(
                                 child: ClipRRect(
-                                  borderRadius:BorderRadius.circular(Workspace.radius),
-                                  child:GestureDetector(
-                                    onTap:(){},
-                                    child:TsundokuImage(
-                                      imageUrl:url,
-                                      fit:BoxFit.contain,
-                                      fullSize:true,
-                                      errorWidget:const SizedBox(width:200,height:200),
+                                  borderRadius: BorderRadius.circular(
+                                    Workspace.radius,
+                                  ),
+                                  child: GestureDetector(
+                                    onTap: () {},
+                                    child: TsundokuImage(
+                                      imageUrl: url,
+                                      fit: BoxFit.contain,
+                                      fullSize: true,
+                                      errorWidget: const SizedBox(
+                                        width: 200,
+                                        height: 200,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                               if (state.caption != null)
                                 Padding(
-                                  padding: const EdgeInsets.only(top: Workspace.field),
-                                  child:Text(
+                                  padding: const EdgeInsets.only(
+                                    top: Workspace.field,
+                                  ),
+                                  child: Text(
                                     state.caption!,
-                                    textAlign:TextAlign.center,
-                                    maxLines:2,
-                                    overflow:TextOverflow.ellipsis,
-                                    style:Theme.of(context).textTheme.bodyMedium?.copyWith(color:Colors.white),
+                                    textAlign: TextAlign.center,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(color: Colors.white),
                                   ),
                                 ),
                             ],
@@ -84,14 +94,17 @@ class ImageLightbox extends ConsumerWidget {
                       Positioned(
                         top: 0,
                         right: 0,
-                        child:Material(
-                          color:theme.bgOverlay,
-                          animationDuration:Duration.zero,
-                          borderRadius:BorderRadius.circular(Workspace.radius),
-                          child:IconButton(
-                            onPressed:()=>_close(ref),
-                            icon:const Icon(Icons.close,size:Workspace.iconLarge),
-                            tooltip:ref.watch(tProvider).common.close,
+                        child: Material(
+                          color: theme.bgOverlay,
+                          animationDuration: Duration.zero,
+                          borderRadius: BorderRadius.circular(Workspace.radius),
+                          child: IconButton(
+                            onPressed: () => _close(ref),
+                            icon: const Icon(
+                              Icons.close,
+                              size: Workspace.iconLarge,
+                            ),
+                            tooltip: ref.watch(tProvider).common.close,
                           ),
                         ),
                       ),
@@ -104,7 +117,7 @@ class ImageLightbox extends ConsumerWidget {
 
     return AnimatedSwitcher(
       duration: theme.motion(Workspace.settle),
-      switchInCurve:Workspace.curve,
+      switchInCurve: Workspace.curve,
       switchOutCurve: Curves.easeInCubic,
       child: content,
     );

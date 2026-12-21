@@ -331,8 +331,9 @@ class _NavItemState extends State<_NavItem> {
       if (scrollable == null) return;
       final position = scrollable.position;
       final child = context.findRenderObject();
-      if (child == null || !child.attached || !position.hasContentDimensions)
+      if (child == null || !child.attached || !position.hasContentDimensions) {
         return;
+      }
       position.ensureVisible(
         child,
         alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,

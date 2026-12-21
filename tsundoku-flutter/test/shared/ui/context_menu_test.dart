@@ -180,25 +180,34 @@ void main() {
     expect(container.read(contextMenuStoreProvider).isOpen, isFalse);
   });
 
-  testWidgets('a short keyboard activation never confirms hold-to-delete', (tester) async {
+  testWidgets('a short keyboard activation never confirms hold-to-delete', (
+    tester,
+  ) async {
     var deleted = false;
-    await pumpMenu(tester,items:[
-      MenuItem(id:'del',label:'Delete',kind:'danger',holdToDelete:true,action:()=>deleted=true),
-    ]);
+    await pumpMenu(
+      tester,
+      items: [
+        MenuItem(
+          id: 'del',
+          label: 'Delete',
+          kind: 'danger',
+          holdToDelete: true,
+          action: () => deleted = true,
+        ),
+      ],
+    );
     Focus.of(tester.element(find.text('Delete'))).requestFocus();
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pump();
-    expect(find.text('Удерживайте 1 сек'),findsOneWidget);
-    expect(deleted,isFalse);
+    expect(find.text('Удерживайте 1 сек'), findsOneWidget);
+    expect(deleted, isFalse);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(deleted,isFalse);
+    expect(deleted, isFalse);
   });
 
-  testWidgets('disabled item: тап не вызывает action', (
-    tester,
-  ) async {
+  testWidgets('disabled item: тап не вызывает action', (tester) async {
     var called = 0;
     await pumpMenu(
       tester,
@@ -377,7 +386,8 @@ void main() {
           (w) =>
               w is Container &&
               w.decoration is BoxDecoration &&
-              (w.decoration! as BoxDecoration).color == TsundokuTheme.obsidian.bgOverlay,
+              (w.decoration! as BoxDecoration).color ==
+                  TsundokuTheme.obsidian.bgOverlay,
         ),
       );
       expect(menuContainer, isNotEmpty);

@@ -102,8 +102,9 @@ class _CloseAppModalState extends ConsumerState<CloseAppModal> {
             RadioGroup<_CloseChoice>(
               groupValue: _choice,
               onChanged: (value) {
-                if (value != null && !_isApplying)
+                if (value != null && !_isApplying) {
                   setState(() => _choice = value);
+                }
               },
               child: Column(
                 children: [

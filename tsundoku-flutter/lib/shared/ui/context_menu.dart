@@ -60,11 +60,11 @@ class _ContextMenuState extends ConsumerState<ContextMenu>
 
   late final AnimationController _animController = AnimationController(
     vsync: this,
-    duration:Workspace.quick,
+    duration: Workspace.quick,
   );
   late final Animation<double> _fadeAnim = CurvedAnimation(
     parent: _animController,
-    curve:Workspace.curve,
+    curve: Workspace.curve,
   );
   late final Animation<double> _scaleAnim = Tween<double>(
     begin: 0.95,
@@ -405,7 +405,7 @@ class _MenuPanel extends StatelessWidget {
     const double minWidth = 248.0;
     const double maxWidth = 340.0;
     const double horizontalChrome =
-        2*(Workspace.tight + Workspace.field + Workspace.hairline);
+        2 * (Workspace.tight + Workspace.field + Workspace.hairline);
     const double buffer = Workspace.related;
 
     final direction = Directionality.of(context);
@@ -423,8 +423,12 @@ class _MenuPanel extends StatelessWidget {
         textDirection: direction,
         textScaler: scaler,
       )..layout();
-      final iconSpace = item.icon != null ? Workspace.iconSmall + Workspace.related : 0.0;
-      final chevronSpace = (item.children?.isNotEmpty ?? false) ? Workspace.iconSmall : 0.0;
+      final iconSpace = item.icon != null
+          ? Workspace.iconSmall + Workspace.related
+          : 0.0;
+      final chevronSpace = (item.children?.isNotEmpty ?? false)
+          ? Workspace.iconSmall
+          : 0.0;
       final needed =
           painter.width + iconSpace + chevronSpace + horizontalChrome + buffer;
       painter.dispose();
@@ -462,8 +466,8 @@ class _MenuPanel extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.all(Workspace.tight),
                 child: Wrap(
-                  spacing:Workspace.related,
-                  runSpacing:Workspace.related,
+                  spacing: Workspace.related,
+                  runSpacing: Workspace.related,
                   children: [
                     for (final item in items.where(
                       (item) => item.kind == 'choice',
@@ -485,12 +489,14 @@ class _MenuPanel extends StatelessWidget {
 
   Widget _buildChoice(BuildContext context, MenuItem item) {
     return ChoiceChip(
-        selected: item.selected,
-        label:Text(item.label ?? ''),
-        onSelected: item.disabled ? null : (_) {
-          item.action?.call();
-          onClose();
-        },
+      selected: item.selected,
+      label: Text(item.label ?? ''),
+      onSelected: item.disabled
+          ? null
+          : (_) {
+              item.action?.call();
+              onClose();
+            },
     );
   }
 
@@ -550,7 +556,10 @@ class _Separator extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       height: 1,
-      margin: const EdgeInsets.symmetric(horizontal:Workspace.related, vertical: Workspace.tight),
+      margin: const EdgeInsets.symmetric(
+        horizontal: Workspace.related,
+        vertical: Workspace.tight,
+      ),
       color: TsundokuTheme.of(context).borderSubtle,
     );
   }
@@ -579,24 +588,24 @@ class _MenuItemButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = TsundokuTheme.of(context);
     return Semantics(
-      button:true,
+      button: true,
       enabled: !disabled,
       expanded: showChevron ? active : null,
       child: Material(
         color: active ? theme.roles.selected : Colors.transparent,
         animationDuration: Duration.zero,
-        borderRadius:BorderRadius.circular(Workspace.radius),
-        child:InkWell(
-          onTap:disabled ? null:onTap,
-          hoverColor:theme.bgHover,
-          splashFactory:NoSplash.splashFactory,
-          borderRadius:BorderRadius.circular(Workspace.radius),
-          child:_MenuRowContent(
-            label:label,
-            icon:icon,
-            danger:danger,
-            disabled:disabled,
-            showChevron:showChevron,
+        borderRadius: BorderRadius.circular(Workspace.radius),
+        child: InkWell(
+          onTap: disabled ? null : onTap,
+          hoverColor: theme.bgHover,
+          splashFactory: NoSplash.splashFactory,
+          borderRadius: BorderRadius.circular(Workspace.radius),
+          child: _MenuRowContent(
+            label: label,
+            icon: icon,
+            danger: danger,
+            disabled: disabled,
+            showChevron: showChevron,
           ),
         ),
       ),
@@ -613,27 +622,56 @@ class _MenuRowContent extends StatelessWidget {
   final bool disabled;
   final bool showChevron;
 
-  const _MenuRowContent({required this.label, required this.icon,
-    required this.danger, required this.disabled, this.showChevron = false});
+  const _MenuRowContent({
+    required this.label,
+    required this.icon,
+    required this.danger,
+    required this.disabled,
+    this.showChevron = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = TsundokuTheme.of(context);
-    final color = disabled ? theme.textMuted : danger ? theme.dangerText : theme.textPrimary;
+    final color = disabled
+        ? theme.textMuted
+        : danger
+        ? theme.dangerText
+        : theme.textPrimary;
     return Container(
-      constraints:BoxConstraints(minHeight:math.max(theme.target(context),theme.rowHeight)),
-      padding: const EdgeInsets.symmetric(vertical:Workspace.tight,horizontal:Workspace.field),
-      alignment:AlignmentDirectional.centerStart,
-      child:Row(children:[
-        if(icon != null)...[
-          Icon(icon,size:Workspace.iconSmall,color:danger ? color:theme.textMuted),
-          const SizedBox(width:Workspace.related),
+      constraints: BoxConstraints(
+        minHeight: math.max(theme.target(context), theme.rowHeight),
+      ),
+      padding: const EdgeInsets.symmetric(
+        vertical: Workspace.tight,
+        horizontal: Workspace.field,
+      ),
+      alignment: AlignmentDirectional.centerStart,
+      child: Row(
+        children: [
+          if (icon != null) ...[
+            Icon(
+              icon,
+              size: Workspace.iconSmall,
+              color: danger ? color : theme.textMuted,
+            ),
+            const SizedBox(width: Workspace.related),
+          ],
+          Expanded(
+            child: _EllipsisTooltipText(
+              label: label,
+              style: Theme.of(context).textTheme.labelMedium!
+                  .copyWith(color: color),
+            ),
+          ),
+          if (showChevron)
+            Icon(
+              Icons.chevron_right,
+              size: Workspace.iconSmall,
+              color: theme.textMuted,
+            ),
         ],
-        Expanded(child:_EllipsisTooltipText(
-          label:label, style:Theme.of(context).textTheme.labelMedium!.copyWith(color:color),
-        )),
-        if(showChevron) Icon(Icons.chevron_right,size:Workspace.iconSmall,color:theme.textMuted),
-      ]),
+      ),
     );
   }
 }
@@ -674,9 +712,9 @@ class _HoldToDeleteMenuItem extends StatelessWidget {
         : item.label ?? '';
     final theme = TsundokuTheme.of(context);
     return Semantics(
-      enabled:!item.disabled,
-      button:true,
-      hint:hintLabel,
+      enabled: !item.disabled,
+      button: true,
+      hint: hintLabel,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(Workspace.radius),
         child: Stack(
@@ -688,7 +726,7 @@ class _HoldToDeleteMenuItem extends StatelessWidget {
                 child: FractionallySizedBox(
                   alignment: Alignment.centerLeft,
                   widthFactor: (isHeld ? progress : 0.0).clamp(0.0, 1.0),
-                  child: Container(color: theme.danger.withValues(alpha:.18)),
+                  child: Container(color: theme.danger.withValues(alpha: .18)),
                 ),
               ),
             ),
@@ -703,29 +741,40 @@ class _HoldToDeleteMenuItem extends StatelessWidget {
                 onPointerUp: item.disabled ? null : (_) => onHoldRelease(),
                 onPointerCancel: item.disabled ? null : (_) => onHoldRelease(),
                 child: Focus(
-                  canRequestFocus:!item.disabled,
-                  onFocusChange:(focused) {
-                    if(!focused && isHeld) onHoldRelease();
+                  canRequestFocus: !item.disabled,
+                  onFocusChange: (focused) {
+                    if (!focused && isHeld) onHoldRelease();
                   },
-                  onKeyEvent:(_,event) {
-                    if(item.disabled || (event.logicalKey!=LogicalKeyboardKey.enter &&
-                        event.logicalKey!=LogicalKeyboardKey.space)) {
+                  onKeyEvent: (_, event) {
+                    if (item.disabled ||
+                        (event.logicalKey != LogicalKeyboardKey.enter &&
+                            event.logicalKey != LogicalKeyboardKey.space)) {
                       return KeyEventResult.ignored;
                     }
-                    if(event is KeyDownEvent) onHoldStart();
-                    if(event is KeyUpEvent) onHoldRelease();
+                    if (event is KeyDownEvent) onHoldStart();
+                    if (event is KeyUpEvent) onHoldRelease();
                     return KeyEventResult.handled;
                   },
-                  child: Builder(builder:(context)=>DecoratedBox(
-                    position:DecorationPosition.foreground,
-                    decoration:BoxDecoration(
-                      borderRadius:BorderRadius.circular(Workspace.radius),
-                      border: Focus.of(context).hasPrimaryFocus ? Border.all(color:theme.roles.ring,width:Workspace.focusWidth) : null,
+                  child: Builder(
+                    builder: (context) => DecoratedBox(
+                      position: DecorationPosition.foreground,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(Workspace.radius),
+                        border: Focus.of(context).hasPrimaryFocus
+                            ? Border.all(
+                                color: theme.roles.ring,
+                                width: Workspace.focusWidth,
+                              )
+                            : null,
+                      ),
+                      child: _MenuRowContent(
+                        icon: icon,
+                        label: label,
+                        danger: isDanger,
+                        disabled: item.disabled,
+                      ),
                     ),
-                    child: _MenuRowContent(
-                      icon:icon,label:label,danger:isDanger,disabled:item.disabled,
-                    ),
-                  )),
+                  ),
                 ),
               ),
             ),
@@ -745,8 +794,8 @@ class _EllipsisTooltipText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if(MediaQuery.textScalerOf(context).scale(14)>18) {
-      return Text(label,style:style);
+    if (MediaQuery.textScalerOf(context).scale(14) > 18) {
+      return Text(label, style: style);
     }
     final textWidget = Text(
       label,

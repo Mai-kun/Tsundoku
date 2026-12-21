@@ -25,6 +25,47 @@ void main() {
 
   String relativePath(File file) => file.path.replaceAll('\\', '/');
 
+  test('workspace controls share Material styles and semantic colors', () {
+    // Narrow to migrated controls. Saved list swatches, provider identities,
+    // media art, native surfaces and chart geometry have separate owners.
+    final scopes = [
+      'lib/shared/ui/',
+      'lib/widgets/media-card/',
+      'lib/widgets/media-grid/',
+      'lib/widgets/layout/header.dart',
+      'lib/widgets/layout/sidebar.dart',
+      'lib/features/filter-and-sort/',
+      'lib/features/settings/tabs/appearance',
+    ];
+    final errors = <String>[];
+    final brand = RegExp(
+      r'\b(?:Color\(0x[0-9a-f]{2}(?:473bb8|6b58eb|8b7cf6|4338ca|4f46e5)\)|Colors\.(?:indigo|deepPurple|purple)\b)',
+      caseSensitive: false,
+    );
+    final styledAction = RegExp(
+      r'\b(?:Filled|Outlined|Elevated|Text)Button\s*\.\s*styleFrom\s*\(',
+    );
+    for (final entity in Directory('lib').listSync(recursive: true)) {
+      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      final path = relativePath(entity);
+      if (path.contains('/generated/')) continue;
+      final code = entity.readAsStringSync().replaceAll(
+        RegExp(r'//[^\n]*'),
+        '',
+      );
+      if (path != 'lib/shared/theme/tsundoku_theme.dart' &&
+          RegExp(r'\bThemeData\s*\(').hasMatch(code)) {
+        errors.add('$path creates a second application theme');
+      }
+      if (!scopes.any(path.startsWith)) continue;
+      if (brand.hasMatch(code)) errors.add('$path embeds a legacy accent');
+      if (styledAction.hasMatch(code)) {
+        errors.add('$path overrides a standard action');
+      }
+    }
+    expect(errors, isEmpty);
+  });
+
   List<String> scanForPatterns(
     List<File> files,
     List<(String label, RegExp pattern)> checks,

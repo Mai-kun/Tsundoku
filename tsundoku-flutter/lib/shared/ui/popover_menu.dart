@@ -180,7 +180,7 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
   }
 
   @override
-  void didChangeDependencies(){
+  void didChangeDependencies() {
     super.didChangeDependencies();
     if (_isOpen && TsundokuTheme.of(context).reducedMotion) {
       _animController.value = 1;
@@ -240,7 +240,9 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
     PopoverCoordinator.instance.unregister(_hide);
     if (!mounted) return;
     if (_isOpen || _portalController.isShowing) {
-      if (!_openedByHover && _menuFocus.hasFocus && _triggerFocus.canRequestFocus &&
+      if (!_openedByHover &&
+          _menuFocus.hasFocus &&
+          _triggerFocus.canRequestFocus &&
           ModalRoute.of(context)?.isCurrent != false) {
         _triggerFocus.requestFocus();
       }
@@ -298,16 +300,22 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
     final theme = TsundokuTheme.of(context);
     final trigger = Semantics(
       key: _triggerKey,
-      button: true, expanded:_isOpen, enabled:widget.enabled,
-      label: widget.label, excludeSemantics:true,
-      focused: _focused, focusable:widget.enabled,
+      button: true,
+      expanded: _isOpen,
+      enabled: widget.enabled,
+      label: widget.label,
+      excludeSemantics: true,
+      focused: _focused,
+      focusable: widget.enabled,
       onTap: widget.enabled ? _toggle : null,
       child: MouseRegion(
         cursor: widget.enabled ? SystemMouseCursors.click : MouseCursor.defer,
-        onEnter: widget.openOnHover && widget.enabled ? (_) {
-          _cancelPendingClose();
-          if (!_isOpen) _show(hover:true);
-        } : null,
+        onEnter: widget.openOnHover && widget.enabled
+            ? (_) {
+                _cancelPendingClose();
+                if (!_isOpen) _show(hover: true);
+              }
+            : null,
         onExit: widget.openOnHover ? (_) => _scheduleClose() : null,
         child: Material(
           type: MaterialType.transparency,
@@ -321,9 +329,16 @@ class _TsundokuPopoverMenuState<T> extends State<TsundokuPopoverMenu<T>>
               position: DecorationPosition.foreground,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(Workspace.radius),
-                border: _focused ? Border.all(color:theme.roles.ring,width:Workspace.focusWidth) : null,
+                border: _focused
+                    ? Border.all(
+                        color: theme.roles.ring,
+                        width: Workspace.focusWidth,
+                      )
+                    : null,
               ),
-              child: ExcludeFocus(child:widget.trigger(context, triggerContext)),
+              child: ExcludeFocus(
+                child: widget.trigger(context, triggerContext),
+              ),
             ),
           ),
         ),
@@ -467,40 +482,58 @@ class _MenuOptionButton<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
     final content = optionBuilder?.call(
-      context, PopoverOptionContext<T>(option:option,selected:selected),
+      context,
+      PopoverOptionContext<T>(option: option, selected: selected),
     );
     final ink = selected ? th.roles.link : th.textPrimary;
     return Semantics(
-      selected: selected,button:true,
+      selected: selected,
+      button: true,
       child: Material(
         color: selected ? th.roles.selected : Colors.transparent,
         animationDuration: Duration.zero,
-        borderRadius:BorderRadius.circular(Workspace.radius),
+        borderRadius: BorderRadius.circular(Workspace.radius),
         child: InkWell(
           onTap: () => onSelect(option.value),
           borderRadius: BorderRadius.circular(Workspace.radius),
           hoverColor: th.bgHover,
           child: Container(
-            constraints:BoxConstraints(minHeight:th.target(context).clamp(th.rowHeight,double.infinity)),
-            padding: const EdgeInsets.symmetric(horizontal:Workspace.field,vertical:Workspace.tight),
-            child: content ?? Row(
-              children: [
-                if (option.leading != null) ...[
-                  Icon(option.leading,size:Workspace.iconSmall,color:ink),
-                  const SizedBox(width:Workspace.related),
-                ],
-                Expanded(
-                  child: Text(
-                    option.label,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight:selected ? FontWeight.w600:FontWeight.w400,
-                      color:ink,
-                    ),
-                  ),
-                ),
-                if(selected) Icon(Icons.check,size:Workspace.iconSmall,color:ink),
-              ],
+            constraints: BoxConstraints(
+              minHeight: th
+                  .target(context)
+                  .clamp(th.rowHeight, double.infinity),
             ),
+            padding: const EdgeInsets.symmetric(
+              horizontal: Workspace.field,
+              vertical: Workspace.tight,
+            ),
+            child:
+                content ??
+                Row(
+                  children: [
+                    if (option.leading != null) ...[
+                      Icon(
+                        option.leading,
+                        size: Workspace.iconSmall,
+                        color: ink,
+                      ),
+                      const SizedBox(width: Workspace.related),
+                    ],
+                    Expanded(
+                      child: Text(
+                        option.label,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: selected
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                          color: ink,
+                        ),
+                      ),
+                    ),
+                    if (selected)
+                      Icon(Icons.check, size: Workspace.iconSmall, color: ink),
+                  ],
+                ),
           ),
         ),
       ),
@@ -549,35 +582,47 @@ class TsundokuSelect<T> extends StatelessWidget {
     final th = TsundokuTheme.of(context);
     final minHeight = th.target(context);
     return TsundokuPopoverMenu<T>(
-      id:id,
-      enabled:!disabled,
-      options:options,
-      selected:value,
-      onSelect:onChange,
-      label:label == null || label==selectedLabel ? selectedLabel : '$label, $selectedLabel',
-      matchTriggerWidth:matchTriggerWidth,
-      trigger:(context,ctx)=>Container(
-        width:width,
-        constraints:BoxConstraints(minHeight: (height ?? minHeight).clamp(minHeight,double.infinity)),
-        padding:const EdgeInsets.symmetric(horizontal:Workspace.field,vertical:Workspace.tight),
-        decoration:BoxDecoration(
-          color:disabled ? th.roles.subdued:th.bgCard,
-          borderRadius:BorderRadius.circular(Workspace.radius),
-          border:Border.all(color:disabled ? th.borderSubtle:ctx.isOpen ? th.roles.ring:th.roles.input),
+      id: id,
+      enabled: !disabled,
+      options: options,
+      selected: value,
+      onSelect: onChange,
+      label: label == null || label == selectedLabel
+          ? selectedLabel
+          : '$label, $selectedLabel',
+      matchTriggerWidth: matchTriggerWidth,
+      trigger: (context, ctx) => Container(
+        width: width,
+        constraints: BoxConstraints(
+          minHeight: (height ?? minHeight).clamp(minHeight, double.infinity),
+        ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Workspace.field,
+          vertical: Workspace.tight,
+        ),
+        decoration: BoxDecoration(
+          color: disabled ? th.roles.subdued : th.bgCard,
+          borderRadius: BorderRadius.circular(Workspace.radius),
+          border: Border.all(
+            color: disabled
+                ? th.borderSubtle
+                : ctx.isOpen
+                ? th.roles.ring
+                : th.roles.input,
+          ),
         ),
         child: Row(
-          children:[
+          children: [
             Expanded(
-              child:Text(
+              child: Text(
                 selectedLabel,
-                maxLines:2,
-                overflow:TextOverflow.ellipsis,
-                style:Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color:disabled ? th.textMuted:th.textPrimary,
-                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: disabled ? th.textMuted : th.textPrimary),
               ),
             ),
-            Icon(Icons.expand_more,size:Workspace.icon,color:th.textMuted),
+            Icon(Icons.expand_more, size: Workspace.icon, color: th.textMuted),
           ],
         ),
       ),

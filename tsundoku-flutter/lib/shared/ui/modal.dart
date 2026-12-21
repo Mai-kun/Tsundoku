@@ -165,11 +165,11 @@ class _TsundokuModalState extends State<TsundokuModal>
     super.initState();
     _animController = AnimationController(
       vsync: this,
-      duration:Workspace.settle,
+      duration: Workspace.settle,
     );
     _fadeAnim = CurvedAnimation(
       parent: _animController,
-      curve:Workspace.curve,
+      curve: Workspace.curve,
     );
     _scaleAnim = Tween<double>(begin: 0.95, end: 1.0).animate(_fadeAnim);
     if (widget.isOpen) {
@@ -224,7 +224,8 @@ class _TsundokuModalState extends State<TsundokuModal>
                 child: ModalBarrier(
                   dismissible: widget.closable,
                   onDismiss: widget.onClose,
-                  color:Theme.of(context).colorScheme.scrim.withValues(alpha:.56),
+                  color: Theme.of(context).colorScheme.scrim
+                      .withValues(alpha: .56),
                 ),
               ),
               Center(
@@ -233,15 +234,17 @@ class _TsundokuModalState extends State<TsundokuModal>
                   child: ScaleTransition(
                     scale: _scaleAnim,
                     child: Padding(
-                      padding:const EdgeInsets.all(Workspace.inset),
+                      padding: const EdgeInsets.all(Workspace.inset),
                       child: Material(
-                        color:theme.bgOverlay,
-                        animationDuration:Duration.zero,
-                        surfaceTintColor:Colors.transparent,
-                        elevation:3,
-                        shape:RoundedRectangleBorder(
-                          borderRadius:BorderRadius.circular(Workspace.panelRadius),
-                          side:BorderSide(color:theme.borderSubtle),
+                        color: theme.bgOverlay,
+                        animationDuration: Duration.zero,
+                        surfaceTintColor: Colors.transparent,
+                        elevation: 3,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            Workspace.panelRadius,
+                          ),
+                          side: BorderSide(color: theme.borderSubtle),
                         ),
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
@@ -261,8 +264,14 @@ class _TsundokuModalState extends State<TsundokuModal>
                           child: Padding(
                             padding:
                                 widget.contentPadding ??
-                                EdgeInsets.all(vp.width < Workspace.desktop
-                                    ? Workspace.inset : theme.padding.clamp(Workspace.inset,Workspace.group)),
+                                EdgeInsets.all(
+                                  vp.width < Workspace.desktop
+                                      ? Workspace.inset
+                                      : theme.padding.clamp(
+                                          Workspace.inset,
+                                          Workspace.group,
+                                        ),
+                                ),
                             child: geometry.stretchColumn
                                 ? Column(
                                     mainAxisSize: MainAxisSize.min,

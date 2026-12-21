@@ -318,7 +318,7 @@ void main() {
   });
 
   testWidgets(
-    'TsundokuButton loading swap, disabled opacity, and holdProgress, plus TsundokuTextField hover & placeholder',
+    'TsundokuButton loading swap, disabled semantics, and holdProgress, plus TsundokuTextField hover & placeholder',
     (tester) async {
       final ctrl = TextEditingController();
       addTearDown(ctrl.dispose);
@@ -349,10 +349,12 @@ void main() {
 
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       expect(find.byType(AnimatedFractionallySizedBox), findsOneWidget);
-      final opacity = tester.widget<AnimatedOpacity>(
-        find.byType(AnimatedOpacity).first,
+      final action = find.descendant(
+        of: find.byType(TsundokuButton),
+        matching: find.byType(InkWell),
       );
-      expect(opacity.opacity, 0.5);
+      expect(tester.widget<InkWell>(action).onTap, isNull);
+      expect(tester.widget<InkWell>(action).canRequestFocus, isFalse);
 
       expect(find.text('Search titles...'), findsOneWidget);
       final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);

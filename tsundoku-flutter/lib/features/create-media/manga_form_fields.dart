@@ -37,49 +37,30 @@ class MangaFormFields extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: TsundokuFormField(
+        MediaFieldPair(TsundokuFormField(
                 label: t.createModal.fields.author,
                 child: CreateTextField(
                   value: author,
                   hint: t.createModal.placeholders.author,
                   onChange: (v) => onAuthorChange?.call(v),
                 ),
-              ),
-            ),
-            const SizedBox(width: 16), // gap-4
-            Expanded(
-              child: TsundokuFormField(
+              ),TsundokuFormField(
                 label: t.createModal.fields.totalChapters,
                 child: CreateTextField(
                   value: totalChapters,
                   number: true,
                   onChange: (v) => onTotalChaptersChange?.call(v),
                 ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: TsundokuFormField(
+              ),),
+        const SizedBox(height: 12),
+        MediaFieldPair(TsundokuFormField(
                 label: t.createModal.fields.currentVolume,
                 child: CreateTextField(
                   value: currentVolume,
                   number: true,
                   onChange: (v) => onCurrentVolumeChange?.call(v),
                 ),
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: TsundokuFormField(
+              ),TsundokuFormField(
                 label: t.detail.tabVolumes,
                 child: CreateTextField(
                   value: totalVolumes,
@@ -87,10 +68,7 @@ class MangaFormFields extends ConsumerWidget {
                   hint: '1',
                   onChange: (v) => onTotalVolumesChange?.call(v),
                 ),
-              ),
-            ),
-          ],
-        ),
+              ),),
       ],
     );
   }

@@ -50,7 +50,7 @@ void main() {
   ) async {
     String? changed;
     await pumpModule(tester, notes: '', onNotesChange: (v) => changed = v);
-    expect(find.text('ЗАМЕТКИ'), findsOneWidget);
+    expect(find.text('Заметки'), findsOneWidget);
     expect(find.byIcon(LucideIcons.fileText), findsOneWidget);
     expect(find.byType(ModuleCard), findsOneWidget);
 

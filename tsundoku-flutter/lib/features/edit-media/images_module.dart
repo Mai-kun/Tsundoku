@@ -289,15 +289,7 @@ class _ImagesModuleState extends ConsumerState<ImagesModule> {
               maxLines: 2,
               minLines: 2,
               onChanged: (_) => setState(() {}),
-              style: createFieldTextStyle(th),
               decoration: InputDecoration(
-                isDense: true,
-                filled: true,
-                fillColor: th.bgSurface, // bg-field
-                contentPadding: const EdgeInsets.all(10), // p-2.5
-                border: createFieldBorder(th),
-                enabledBorder: createFieldBorder(th),
-                focusedBorder: createFieldBorder(th, focused: true),
                 hintText: t.createModal.imagesModule.multiUrlsPlaceholder,
                 hintStyle: TextStyle(color: th.textMuted),
               ),

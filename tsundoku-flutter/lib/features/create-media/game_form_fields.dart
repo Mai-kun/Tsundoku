@@ -27,33 +27,21 @@ class GameFormFields extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // grid gap-4 sm:grid-cols-2
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: TsundokuFormField(
+        MediaFieldPair(TsundokuFormField(
                 label: t.createModal.fields.platform,
                 child: CreateTextField(
                   value: platform,
                   hint: t.createModal.placeholders.platform,
                   onChange: (v) => onPlatformChange?.call(v),
                 ),
-              ),
-            ),
-            const SizedBox(width: 16), // gap-4
-            Expanded(
-              child: TsundokuFormField(
+              ),TsundokuFormField(
                 label: t.createModal.fields.hoursPlayed,
                 child: CreateTextField(
                   value: hoursPlayed,
                   number: true,
                   onChange: (v) => onHoursPlayedChange?.call(v),
                 ),
-              ),
-            ),
-          ],
-        ),
+              ),),
       ],
     );
   }

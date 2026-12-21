@@ -20,60 +20,32 @@ class TsundokuFormField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final th = TsundokuTheme.of(context);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6), // space-y-1.5
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 14, // text-sm
-              fontWeight: FontWeight.w500,
-              color: th.textPrimary, // text-ink
-            ),
-          ),
-        ),
-        child,
-      ],
+      crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize: MainAxisSize.min,
+      spacing: Workspace.tight,
+      children:[Text(label,style:Theme.of(context).textTheme.labelLarge),child],
     );
   }
 }
 
-OutlineInputBorder createFieldBorder(
-  TsundokuTheme th, {
-  bool focused = false,
-}) => OutlineInputBorder(
-  borderRadius: BorderRadius.circular(8),
-  borderSide: BorderSide(
-    color: focused
-        ? th.accent.withAlpha(153)
-        : Colors.white.withAlpha(26), // border-white/10
-    width: 1,
-  ),
-);
+/// Keep each field mounted when the pair reflows, preserving focus and IME state.
+class MediaFieldPair extends StatelessWidget {
+  final Widget first;
+  final Widget? second;
+  const MediaFieldPair(this.first,this.second,{super.key});
 
-/// Shared input decoration for create and edit forms.
-InputDecoration createFieldDecoration(
-  TsundokuTheme th, {
-  String? hint,
-  bool dense = false,
-}) => InputDecoration(
-  isDense: dense,
-  filled: true,
-  fillColor: th.bgSurface, // bg-field
-  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-  border: createFieldBorder(th),
-  enabledBorder: createFieldBorder(th),
-  focusedBorder: createFieldBorder(th, focused: true),
-  hintText: hint,
-  hintStyle: TextStyle(color: th.textMuted), // placeholder:text-muted
-);
-
-TextStyle createFieldTextStyle(TsundokuTheme th) =>
-    TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: th.textPrimary);
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder:(context, bounds){
+      final wide=bounds.maxWidth >= 24*MediaQuery.textScalerOf(context).scale(14);
+      final width=wide?(bounds.maxWidth-Workspace.field)/2:bounds.maxWidth;
+      return Wrap(spacing:Workspace.field,runSpacing:Workspace.field,children:[
+        SizedBox(width:width,child:first),
+        if(second!=null) SizedBox(width:width,child:second),
+      ]);
+    },
+  );
+}
 
 /// Limit numeric inputs to nonnegative integers.
 TextInputFormatter createNumberFormatter() =>
@@ -86,6 +58,8 @@ class CreateTextField extends StatefulWidget {
   final String? hint;
   final bool number;
   final TextInputType? keyboardType;
+  final FocusNode? focusNode;
+  final List<TextInputFormatter>? inputFormatters;
 
   const CreateTextField({
     super.key,
@@ -94,6 +68,8 @@ class CreateTextField extends StatefulWidget {
     this.hint,
     this.number = false,
     this.keyboardType,
+    this.focusNode,
+    this.inputFormatters,
   });
 
   @override
@@ -133,7 +109,8 @@ class _CreateTextFieldState extends State<CreateTextField> {
       onChanged: widget.onChange,
       keyboardType:
           widget.keyboardType ?? (widget.number ? TextInputType.number : null),
-      inputFormatters: widget.number ? [createNumberFormatter()] : null,
+      focusNode: widget.focusNode,
+      inputFormatters: widget.inputFormatters ?? (widget.number ? [createNumberFormatter()] : null),
       placeholder: widget.hint,
     );
   }

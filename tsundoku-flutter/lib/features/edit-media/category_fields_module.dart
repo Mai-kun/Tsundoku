@@ -6,7 +6,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:tsundoku_flutter/features/create-media/book_form_fields.dart';
-import 'package:tsundoku_flutter/features/create-media/form_field.dart';
 import 'package:tsundoku_flutter/features/create-media/game_form_fields.dart';
 import 'package:tsundoku_flutter/features/create-media/manga_form_fields.dart';
 import 'package:tsundoku_flutter/features/create-media/movie_form_fields.dart';
@@ -14,7 +13,6 @@ import 'package:tsundoku_flutter/features/create-media/tvshow_form_fields.dart';
 import 'package:tsundoku_flutter/features/edit-media/module_card.dart';
 import 'package:tsundoku_flutter/features/edit-media/module_types.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
-import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 
 class CategoryFieldsModule extends ConsumerWidget {
   final bool flat;
@@ -97,14 +95,13 @@ class CategoryFieldsModule extends ConsumerWidget {
               onStudioChange: (v) => on?.call(category.copyWith(studio: v)),
               onIsAnimeChange: (v) => on?.call(category.copyWith(isAnime: v)),
             )
-          else if (type == 'tvshow' && isEditing)
-            _TvShowEditingFields(category: category, onCategoryChange: on)
           else
             TvShowFormFields(
               studio: category.studio,
               network: category.network,
               isAnime: category.isAnime,
               seasons: category.seasons,
+              readOnlySeasons: type == 'tvshow' && isEditing,
               onStudioChange: (v) => on?.call(category.copyWith(studio: v)),
               onNetworkChange: (v) => on?.call(category.copyWith(network: v)),
               onIsAnimeChange: (v) => on?.call(category.copyWith(isAnime: v)),
@@ -112,160 +109,6 @@ class CategoryFieldsModule extends ConsumerWidget {
             ),
         ],
       ),
-    );
-  }
-}
-
-/// The media update API accepts TV metadata; season changes are saved separately.
-class _TvShowEditingFields extends ConsumerWidget {
-  final CategoryDraft category;
-  final void Function(CategoryDraft next)? onCategoryChange;
-
-  const _TvShowEditingFields({
-    required this.category,
-    required this.onCategoryChange,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(tProvider);
-    final th = TsundokuTheme.of(context);
-    final on = onCategoryChange;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: TsundokuFormField(
-                label: t.createModal.fields.studio,
-                child: CreateTextField(
-                  value: category.studio,
-                  hint: t.createModal.placeholders.studio,
-                  onChange: (v) => on?.call(category.copyWith(studio: v)),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12), // gap-3
-            Expanded(
-              child: TsundokuFormField(
-                label: t.createModal.fields.network,
-                child: CreateTextField(
-                  value: category.network,
-                  hint: t.createModal.placeholders.network,
-                  onChange: (v) => on?.call(category.copyWith(network: v)),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => on?.call(category.copyWith(isAnime: !category.isAnime)),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 16,
-                height: 16,
-                child: Checkbox(
-                  value: category.isAnime,
-                  onChanged: (v) =>
-                      on?.call(category.copyWith(isAnime: v ?? false)),
-                  activeColor: th.accent,
-                ),
-              ),
-              const SizedBox(width: 8), // gap-2
-              Text(
-                t.createModal.fields.isAnime,
-                style: TextStyle(fontSize: 14, color: th.textMuted),
-              ),
-            ],
-          ),
-        ),
-        if (category.seasons.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12), // p-3
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12), // rounded-xl
-              border: Border.all(
-                color: Colors.white.withAlpha(26),
-              ), // border-white/10
-              color: th.bgSurface.withAlpha(128), // bg-field/50
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  t.navigation.seasons,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: th.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 8), // space-y-2
-                for (final season in category.seasons) ...[
-                  () {
-                    final seasonNum =
-                        int.tryParse(season.seasonNumber.trim()) ?? 0;
-                    final epCount =
-                        int.tryParse(season.totalEpisodes.trim()) ?? 0;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              season.title.isEmpty
-                                  ? t.createModal.seasonNumber(
-                                      number: seasonNum,
-                                    )
-                                  : t.createModal.seasonNumberWithTitle(
-                                      number: seasonNum,
-                                      title: season.title,
-                                    ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                color: Color(0xFFCBD5E1), // text-slate-300
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12), // gap-3
-                          Text(
-                            t.createModal.episodesCountLabel(count: epCount),
-                            style: TextStyle(
-                              fontSize: 12, // text-xs
-                              color: th.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }(),
-                ],
-                const SizedBox(height: 4),
-                Text(
-                  t.createModal.seasonsReadonly,
-                  style: TextStyle(
-                    fontSize: 12, // text-xs
-                    color: th.textMuted.withAlpha(178), // text-muted/70
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ],
     );
   }
 }

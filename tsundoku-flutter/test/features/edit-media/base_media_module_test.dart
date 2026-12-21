@@ -42,7 +42,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.byType(ModuleCard), findsOneWidget);
     expect(find.byIcon(LucideIcons.layers), findsOneWidget);
-    expect(find.text('БАЗОВЫЕ ДАННЫЕ'), findsOneWidget);
+    expect(find.text('Базовые данные'), findsOneWidget);
     expect(find.text('Тип'), findsOneWidget);
     expect(find.text('Название'), findsOneWidget);
     expect(find.text('Оценка'), findsOneWidget);
@@ -216,9 +216,12 @@ void main() {
     // Даты: открывается DatePickerDialog при тапе по календарю.
     final datePickers = find.byIcon(LucideIcons.calendar);
     expect(datePickers, findsNWidgets(2));
+    final accent=Theme.of(tester.element(datePickers.first)).colorScheme.primary;
     await tester.tap(datePickers.first);
     await tester.pumpAndSettle();
     expect(find.byType(DatePickerDialog), findsOneWidget);
+    expect(Theme.of(tester.element(find.byType(DatePickerDialog))).colorScheme.primary,
+           accent);
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(started, isNotNull);

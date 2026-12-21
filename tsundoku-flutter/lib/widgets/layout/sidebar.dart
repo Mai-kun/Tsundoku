@@ -251,8 +251,9 @@ class _SidebarState extends ConsumerState<Sidebar> {
             if (!_toolsOpen) return const SizedBox.shrink();
             final railBox =
                 _railKey.currentContext?.findRenderObject() as RenderBox?;
-            if (railBox == null || !railBox.hasSize)
+            if (railBox == null || !railBox.hasSize) {
               return const SizedBox.shrink();
+            }
             final railTop = railBox.localToGlobal(Offset.zero).dy;
             final screen = MediaQuery.of(overlayContext);
             return Positioned(

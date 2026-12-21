@@ -37,7 +37,7 @@ public sealed class MediaRelationCheckPersistenceTests
         await db.EnsureSchemaAsync();
 
         command.CommandText = "PRAGMA user_version;";
-        Assert.Equal(9, Convert.ToInt32(await command.ExecuteScalarAsync()));
+        Assert.Equal(SqliteSchemaInitializer.CurrentSchemaVersion, Convert.ToInt32(await command.ExecuteScalarAsync()));
         var migrated = Assert.IsType<Book>(await db.LoadMediaItemAsync(book.Id));
         Assert.Null(migrated.RelationsCheckedAt);
         Assert.Equal(book.RelatedMediaJson, migrated.RelatedMediaJson);

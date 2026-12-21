@@ -9,7 +9,7 @@ namespace MediaTracker.Server.Infrastructure.Persistence;
 internal sealed class UnsupportedSqliteSchemaVersionException(string message) : InvalidOperationException(message);
 
 /// <summary>Configures SQLite connections and upgrades the library at startup.</summary>
-public static class SqliteSchemaInitializer
+public static partial class SqliteSchemaInitializer
 {
     /// <summary>
     /// Schema revision stored in <c>PRAGMA user_version</c>. MUST be bumped whenever
@@ -24,8 +24,9 @@ public static class SqliteSchemaInitializer
     /// v7: per-item cover blur overrides and Steam last-played timestamps.
     /// v8: remove scheduled update checks left on game rows.
     /// v9: per-item scheduled update check override.
+    /// v10: consumption-cycle history and concurrency guards.
     /// </summary>
-    internal const int CurrentSchemaVersion = 9;
+    internal const int CurrentSchemaVersion = 10;
 
     /// <summary>Initialize an already-open standalone database, including staged backups.</summary>
     public static Task InitializeAsync(DbConnection connection, CancellationToken ct = default,
@@ -54,8 +55,16 @@ public static class SqliteSchemaInitializer
     }
 
     internal static async Task InitializeSchemaAsync(DbConnection connection, int previousVersion,
-        CancellationToken ct, bool applyJournalMode = true)
+        CancellationToken ct, bool applyJournalMode = true, bool packageTrial = false)
     {
+        // Trial rollback restores the old executable only. Even initializing a new file
+        // would leave a database the previous executable might refuse to open.
+        if (packageTrial && previousVersion != CurrentSchemaVersion)
+        {
+            throw new UnsupportedSqliteSchemaVersionException(
+                "A package trial cannot upgrade the library. Perform a manual upgrade with a verified backup.");
+        }
+
         if (applyJournalMode)
         {
             using var journal = connection.CreateCommand();
@@ -78,11 +87,9 @@ public static class SqliteSchemaInitializer
 
         await MigrateAsync(connection, previousVersion, ct);
 
-        // Stamped only after the DDL and migrations succeeded. A failure leaves the prior stamp
-        // so the next start retries the migration.
-        using var versionCmd = connection.CreateCommand();
-        versionCmd.CommandText = $"PRAGMA user_version = {CurrentSchemaVersion};";
-        await versionCmd.ExecuteNonQueryAsync(ct);
+        // Earlier migrations retain their own retry and VACUUM boundaries. The new
+        // cycle schema and final stamp commit as one unit after those steps succeed.
+        await MigrateCyclesAndStampAsync(connection, ct);
     }
 
     internal static int ReadSupportedSchemaVersion(DbConnection connection)

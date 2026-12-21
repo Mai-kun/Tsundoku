@@ -136,7 +136,7 @@ public class ReleaseStatusRulesTests
         migrated.NextAutoRefreshAt.Should().Be(date);
 
         command.CommandText = "PRAGMA user_version;";
-        Assert.Equal(9L, await command.ExecuteScalarAsync());
+        Assert.Equal((long)SqliteSchemaInitializer.CurrentSchemaVersion, await command.ExecuteScalarAsync());
     }
 
     [Fact]

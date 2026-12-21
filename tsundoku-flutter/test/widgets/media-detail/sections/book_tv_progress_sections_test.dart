@@ -69,7 +69,7 @@ void main() {
       percent: 12.5,
     );
 
-    expect(find.text('СТРАНИЦЫ'), findsOneWidget);
+    expect(find.text('Страницы'), findsOneWidget);
     expect(
       find.text('13%'),
       findsOneWidget,
@@ -89,7 +89,7 @@ void main() {
       percent: 13.6,
     );
 
-    expect(find.text('ГЛАВЫ'), findsOneWidget);
+    expect(find.text('Главы'), findsOneWidget);
     expect(find.textContaining('/ 88'), findsOneWidget);
     // Новелльный темп [1,2,3,5] → чип 50 отсутствует.
     expect(find.text('50'), findsNothing);
@@ -202,7 +202,7 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('сериал: label «СЕРИИ», 16% кольцо, tooltip по сезонам', (
+    testWidgets('сериал: label «Серии», 16% кольцо, tooltip по сезонам', (
       tester,
     ) async {
       await pumpTv(
@@ -235,7 +235,7 @@ void main() {
         percent: 16,
       );
 
-      expect(find.text('СЕРИИ'), findsOneWidget);
+      expect(find.text('Серии'), findsOneWidget);
       expect(find.text('16%'), findsOneWidget);
       expect(find.textContaining('/ 500'), findsOneWidget);
     });

@@ -62,7 +62,7 @@ void main() {
       onStep: (d) => stepped = d,
     );
 
-    expect(find.text('ГЛАВЫ'), findsOneWidget);
+    expect(find.text('Главы'), findsOneWidget);
     expect(find.text('Начать'), findsOneWidget);
     expect(find.text('Отметьте первый шаг'), findsOneWidget);
 
@@ -119,6 +119,6 @@ void main() {
     await pumpStepper(tester, value: 3, total: 20, percent: 15);
 
     // minsPerUnit = null → блока времени «Осталось» нет.
-    expect(find.textContaining('ОСТАЛОСЬ'), findsNothing);
+    expect(find.textContaining('Осталось'), findsNothing);
   });
 }

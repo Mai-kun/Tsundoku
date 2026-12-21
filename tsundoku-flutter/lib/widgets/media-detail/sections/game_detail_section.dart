@@ -154,7 +154,6 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
         ProgressCard(
           label: widget.progressLabel,
           unitShort: t.progress.unitShortH,
-          accent: ProgressAccent.theme,
           value: widget.progressValue,
           counterText: t.detail.factsHours(
             count: widget.progressValue,

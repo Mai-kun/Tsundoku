@@ -33,7 +33,6 @@ class ProgressStepper extends ConsumerWidget {
     return ProgressCard(
       label: progress.label,
       unitShort: '',
-      accent: ProgressAccent.theme,
       value: value,
       total: total,
       percent: percent,

@@ -139,6 +139,38 @@ void main() {
     expect(navigated, isEmpty);
   });
 
+  testWidgets('F01a Back closes mobile Tools without navigation', (
+    tester,
+  ) async {
+    await pumpSidebar(tester, activeView: 'home', size: const Size(500, 900));
+    await tester.tap(find.byIcon(LucideIcons.menu));
+    await tester.pumpAndSettle();
+    expect(find.text('ИНСТРУМЕНТЫ'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('ИНСТРУМЕНТЫ'), findsNothing);
+    expect(navigated, isEmpty);
+    final context = tester.element(find.byType(Sidebar));
+    expect(ModalRoute.of(context)!.popDisposition, RoutePopDisposition.bubble);
+  });
+
+  testWidgets('F01a switching to desktop releases the Tools Back handler', (
+    tester,
+  ) async {
+    await pumpSidebar(tester, activeView: 'home', size: const Size(500, 900));
+    await tester.tap(find.byIcon(LucideIcons.menu));
+    await tester.pumpAndSettle();
+    final context = tester.element(find.byType(Sidebar));
+    final route = ModalRoute.of(context)!;
+    expect(route.popDisposition, RoutePopDisposition.pop);
+    tester.view.physicalSize = const Size(1440, 900);
+    await tester.pumpAndSettle();
+    expect(route.popDisposition, RoutePopDisposition.bubble);
+    tester.view.physicalSize = const Size(500, 900);
+    await tester.pumpAndSettle();
+    expect(find.text('ИНСТРУМЕНТЫ'), findsNothing);
+  });
+
   testWidgets('мобайл (500px): рельса иконок, tools-поповер по Menu', (
     tester,
   ) async {

@@ -240,6 +240,18 @@ void main() {
     expect(recorder['status'], MediaStatus.completed);
   });
 
+  testWidgets('F01a Back dismisses rating without selecting a score', (
+    tester,
+  ) async {
+    await pumpSidebar(tester, media: media({}), ratingOpen: true);
+    expect(find.text('Оценить'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(recorder['ratingHidden'], isTrue);
+    expect(recorder['score'], isNull);
+    expect(find.text('Оценить'), findsNothing);
+  });
+
   testWidgets('рейтинг: сетка 1..10 → onSetScore(7) + hide', (tester) async {
     await pumpSidebar(tester, media: media({}), ratingOpen: true);
 

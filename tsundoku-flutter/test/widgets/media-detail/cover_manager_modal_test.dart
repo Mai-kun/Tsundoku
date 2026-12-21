@@ -145,7 +145,7 @@ void main() {
     expect(find.text('2'), findsOneWidget); // счётчик
     expect(find.text('Активная'), findsOneWidget); // c1 активная
     expect(find.byIcon(LucideIcons.trash2), findsNWidgets(2));
-    // Бейдж источника рендерится по hover — но в дереве всегда (opacity).
+    // Источник виден и без наведения.
     expect(find.text('AniList'), findsOneWidget);
 
     await tester.pump(const Duration(milliseconds: 180));
@@ -153,7 +153,7 @@ void main() {
     final closeButton = find.ancestor(
       of: closeIcon,
       matching: find.byWidgetPredicate(
-        (w) => w is Container && w.child is Icon,
+        (w) => w is IconButton,
       ),
     );
     final header = find.ancestor(

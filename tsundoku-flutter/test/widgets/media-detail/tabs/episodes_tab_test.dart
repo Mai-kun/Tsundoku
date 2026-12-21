@@ -99,7 +99,7 @@ void main() {
       percent: 33.3,
     );
 
-    expect(find.text('СЕЗОН 1'), findsOneWidget);
+    expect(find.text('Сезон 1'), findsOneWidget);
     expect(
       find.textContaining('4  / 12'),
       findsOneWidget,

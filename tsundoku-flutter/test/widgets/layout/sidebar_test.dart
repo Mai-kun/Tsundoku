@@ -1,10 +1,14 @@
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/rendering.dart' show RendererBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/shared/api/navigation_categories.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
+import 'package:tsundoku_flutter/shared/theme/visual_preferences.dart';
 import 'package:tsundoku_flutter/widgets/layout/sidebar.dart';
 
 /// Widget-тесты `Sidebar.svelte`: десктоп-колонка/мобильная рельса по ширине
@@ -101,8 +105,7 @@ void main() {
     expect(find.text('Книги'), findsOneWidget);
     expect(find.text('Статистика'), findsOneWidget);
     expect(find.text('Настройки'), findsOneWidget);
-    // Инструменты-лейбл uppercase.
-    expect(find.text('ИНСТРУМЕНТЫ'), findsOneWidget);
+    expect(find.text('Инструменты'), findsOneWidget);
     expect(find.byType(Tooltip), findsNothing);
   });
 
@@ -145,10 +148,10 @@ void main() {
     await pumpSidebar(tester, activeView: 'home', size: const Size(500, 900));
     await tester.tap(find.byIcon(LucideIcons.menu));
     await tester.pumpAndSettle();
-    expect(find.text('ИНСТРУМЕНТЫ'), findsOneWidget);
+    expect(find.text('Инструменты'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('ИНСТРУМЕНТЫ'), findsNothing);
+    expect(find.text('Инструменты'), findsNothing);
     expect(navigated, isEmpty);
     final context = tester.element(find.byType(Sidebar));
     expect(ModalRoute.of(context)!.popDisposition, RoutePopDisposition.bubble);
@@ -168,7 +171,7 @@ void main() {
     expect(route.popDisposition, RoutePopDisposition.bubble);
     tester.view.physicalSize = const Size(500, 900);
     await tester.pumpAndSettle();
-    expect(find.text('ИНСТРУМЕНТЫ'), findsNothing);
+    expect(find.text('Инструменты'), findsNothing);
   });
 
   testWidgets('мобайл (500px): рельса иконок, tools-поповер по Menu', (
@@ -184,14 +187,14 @@ void main() {
     await tester.tap(find.byIcon(LucideIcons.menu));
     await tester.pumpAndSettle();
     // Поповер инструментов открылся.
-    expect(find.text('ИНСТРУМЕНТЫ'), findsOneWidget);
+    expect(find.text('Инструменты'), findsOneWidget);
     expect(find.text('Статистика'), findsOneWidget);
 
     // Клик по «История» — навигация и закрытие поповера.
     await tester.tap(find.text('История'));
     await tester.pumpAndSettle();
     expect(navigated, ['history']);
-    expect(find.text('ИНСТРУМЕНТЫ'), findsNothing);
+    expect(find.text('Инструменты'), findsNothing);
   });
 
   testWidgets('вынесенные категории рендерятся после родителя', (tester) async {
@@ -211,7 +214,7 @@ void main() {
   });
 
   testWidgets(
-    'десктоп: скользящий индикатор переезжает к нижним пунктам и при ресайзе, нет InkWell',
+    'active route owns its marker on navigation, resize and keyboard focus',
     (tester) async {
       String current = 'home';
       late StateSetter outerSetState;
@@ -248,31 +251,50 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Никаких InkWell/Material-фокуса в пунктах сайдбара.
-      expect(find.byType(InkWell), findsNothing);
-
-      final initialPos = tester.widget<AnimatedPositioned>(
-        find.byType(AnimatedPositioned).first,
-      );
-      final homeTop = initialPos.top!;
-
-      // Переключаемся на нижний пункт «Настройки».
+      final marker=find.byKey(const ValueKey('navigation-marker'));
+      final homeTop = tester.getCenter(marker).dy;
+      expect(homeTop,tester.getCenter(find.text('Главная')).dy);
       outerSetState(() => current = 'settings');
       await tester.pumpAndSettle();
-
-      final settingsPos = tester.widget<AnimatedPositioned>(
-        find.byType(AnimatedPositioned).first,
-      );
-      expect(settingsPos.top!, greaterThan(homeTop));
-
-      // При изменении высоты окна (Spacer сжимается) плашка пересчитывает top.
-      tester.view.physicalSize = const Size(1440, 800);
+      expect(tester.getCenter(marker).dy,greaterThan(homeTop));
+      tester.view.physicalSize = const Size(1440, 480);
       await tester.pumpAndSettle();
-
-      final resizedPos = tester.widget<AnimatedPositioned>(
-        find.byType(AnimatedPositioned).first,
-      );
-      expect(resizedPos.top!, lessThan(settingsPos.top!));
+      expect(tester.getCenter(marker).dy,tester.getCenter(find.text('Настройки')).dy);
+      expect(tester.getCenter(marker).dy,lessThan(480));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(current,'home');
     },
   );
+
+  testWidgets('320px rail reveals active promoted category, keeping Tools reachable', (tester) async {
+    await pumpSidebar(tester,activeView:'comics',size:const Size(320,640));
+    expect(tester.takeException(),isNull);
+    final category = find.byKey(const ValueKey('comics'));
+    expect(tester.getSize(category).width, greaterThanOrEqualTo(48));
+    expect(tester.getSize(category).height, greaterThanOrEqualTo(48));
+    expect(tester.getRect(category).right,lessThanOrEqualTo(tester.getRect(find.byIcon(LucideIcons.menu)).left));
+    await tester.tap(category);
+    expect(navigated,['comics']);
+  });
+
+  testWidgets('LogisticOne uses independent navigation inks on light surfaces', (tester) async {
+    final theme=TsundokuTheme.resolve(const VisualPreferences(
+      brightness:ThemeMode.light, palette:PaletteFamily.logisticOne,surface:SurfaceTreatment.tinted,
+    ),Brightness.light);
+    tester.view.physicalSize=const Size(1440,900);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(UncontrolledProviderScope(container:container,child:MaterialApp(
+      theme:buildTsundokuTheme(tokens:theme),
+      home:Scaffold(body:SizedBox(width:240,child:Sidebar(activeView:'home',onNavigate:navigated.add,onCreate:(){}))),
+    )));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.text('Главная')).style?.color, theme.roles.sideInk);
+    expect(tester.widget<Text>(find.text('Книги')).style?.color, theme.roles.sideText);
+    expect(tester.widget<Material>(find.ancestor(of:find.text('Главная'),matching:find.byType(Material)).first).color,theme.roles.sidePick);
+  });
 }

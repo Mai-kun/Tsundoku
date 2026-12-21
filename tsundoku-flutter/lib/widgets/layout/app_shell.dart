@@ -8,7 +8,7 @@ import '../../features/lists/list_picker.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/ui/context_menu_controller.dart';
 
-const double kTsundokuLgBreakpoint = 1024;
+const double kTsundokuLgBreakpoint = Workspace.desktop;
 
 class AppShell extends ConsumerStatefulWidget {
   final Widget sidebar;
@@ -51,16 +51,15 @@ class AppShellState extends ConsumerState<AppShell> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // header: bg-surface h-14 border-b border-white/[0.07] z-20.
           Container(
             key: const Key('appshell-header'), // data-widget="header"
-            height: 56, // h-14
+            constraints: const BoxConstraints(minHeight: 56),
             decoration: BoxDecoration(
-              color: th.bgSurface, // bg-surface
+              color: th.bgCanvas,
               border: Border(
                 bottom: BorderSide(
-                  color: Colors.white.withAlpha(18),
-                ), // white/[0.07]
+                  color: th.borderSubtle,
+                ),
               ),
             ),
             child: widget.header,
@@ -75,17 +74,16 @@ class AppShellState extends ConsumerState<AppShell> {
       shell = Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // aside: lg:w-60 lg:border-r lg:px-3 lg:py-5.
           Container(
             key: const Key('appshell-sidebar'), // data-widget="sidebar"
             width: 240, // lg:w-60
-            padding: const EdgeInsets.fromLTRB(12, 20, 12, 12),
+            padding: const EdgeInsets.all(Workspace.field),
             decoration: BoxDecoration(
-              color: th.bgSurface, // bg-surface
+              color: th.roles.side,
               border: Border(
                 right: BorderSide(
-                  color: Colors.white.withAlpha(18),
-                ), // border-r white/[0.07]
+                  color: th.borderSubtle,
+                ),
               ),
             ),
             child: widget.sidebar,
@@ -100,11 +98,12 @@ class AppShellState extends ConsumerState<AppShell> {
           Expanded(child: mainArea),
           Container(
             key: const Key('appshell-sidebar'), // data-widget="sidebar"
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            constraints: const BoxConstraints(minHeight: Workspace.touch + 2 * Workspace.tight + Workspace.hairline),
+            padding: const EdgeInsets.symmetric(horizontal: Workspace.related, vertical: Workspace.tight),
             decoration: BoxDecoration(
-              color: th.bgSurface,
+              color: th.roles.side,
               border: Border(
-                top: BorderSide(color: Colors.white.withAlpha(18)),
+                top: BorderSide(color: th.borderSubtle),
               ),
             ),
             child: widget.sidebar,
@@ -117,7 +116,7 @@ class AppShellState extends ConsumerState<AppShell> {
       color: th.bgCanvas,
       child: Stack(
         children: [
-          Positioned.fill(child: shell),
+          Positioned.fill(child: SafeArea(child: shell)),
           if (listPickerMediaId != null)
             ListPicker(
               key: _listPickerKey,

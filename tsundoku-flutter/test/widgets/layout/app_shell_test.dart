@@ -76,7 +76,7 @@ void main() {
             sidebar: const SizedBox(
               key: Key('sidebar'),
               width: 200,
-              height: 40,
+              height: 48,
             ),
             header: const SizedBox(key: Key('header')),
             body: const SizedBox(key: Key('content')),
@@ -105,7 +105,7 @@ void main() {
     await pumpShell(tester, size: const Size(500, 900));
     final sidebar = tester.getRect(find.byKey(const Key('appshell-sidebar')));
     expect(sidebar.bottom, 900); // fixed bottom-0
-    expect(sidebar.height, 57); // py-2(16) + рельса h-10(40) + border-t(1)
+    expect(sidebar.height, 57); // 2×4 + рельса (48) + border-t(1)
     final header = tester.getRect(find.byKey(const Key('appshell-header')));
     expect(header.top, 0);
     expect(header.height, 56);

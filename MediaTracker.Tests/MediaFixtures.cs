@@ -28,6 +28,13 @@ internal static class MediaFixtures
         await command.ExecuteNonQueryAsync();
     }
 
+    internal static async Task<object?> FixtureScalarAsync(this AppDbContext db, string sql)
+    {
+        using var command = db.Connection.CreateCommand();
+        command.CommandText = sql;
+        return await command.ExecuteScalarAsync();
+    }
+
     internal static async Task SeedMediaAsync(this AppDbContext db, params MediaItem[] items)
     {
         foreach (var item in items)

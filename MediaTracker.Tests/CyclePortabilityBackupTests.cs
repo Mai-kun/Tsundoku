@@ -1,7 +1,6 @@
 using System.IO.Compression;
 using System.Net;
 using System.Text.Json;
-using Dapper;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Features.Media.Cycles;
@@ -87,12 +86,13 @@ public sealed class CyclePortabilityBackupTests
             var page = Assert.IsType<CyclePage>(result.Value);
             Assert.Equal(5, Assert.Single(page.Current.Progress.Seasons).CurrentEpisode);
             Assert.Equal(12, Assert.Single(Assert.Single(page.History).Progress.Seasons).CurrentEpisode);
-            var events = await db.Connection.QueryAsync<string>("""
-                SELECT json_array(Id, MediaId, CycleId, Type, OldValue, NewValue, CreatedAt) FROM Events ORDER BY Id
+            var events = await db.FixtureScalarAsync("""
+                SELECT json_group_array(json_array(Id, MediaId, CycleId, Type, OldValue, NewValue, CreatedAt) ORDER BY Id) FROM Events
                 """);
-            Assert.Equal(1, await db.Connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Events WHERE CycleId IS NULL"));
-            Assert.True(await db.Connection.ExecuteScalarAsync<int>(
-                "SELECT COUNT(*) FROM Events WHERE CycleId = @current", new { current = page.Current.Id.ToString().ToUpperInvariant() }) > 0);
+            Assert.Equal(1L, await db.FixtureScalarAsync("SELECT COUNT(*) FROM Events WHERE CycleId IS NULL"));
+            Assert.Equal(1L, await db.FixtureScalarAsync("SELECT COUNT(DISTINCT CycleId) FROM Events"));
+            Assert.Equal(page.Current.Id.ToString().ToUpperInvariant(),
+                await db.FixtureScalarAsync("SELECT DISTINCT CycleId FROM Events WHERE CycleId IS NOT NULL"));
             await CheckIntegrityAsync(db);
             return JsonSerializer.Serialize(new { page, events });
         }
@@ -145,7 +145,8 @@ public sealed class CyclePortabilityBackupTests
         Assert.True(await journal.InstallPendingAsync(NullLogger.Instance));
         await using (var db = Open(paths))
         {
-            Assert.Equal(10, await db.Connection.ExecuteScalarAsync<int>("PRAGMA user_version"));
+            await db.Connection.OpenAsync();
+            Assert.Equal(10L, await db.FixtureScalarAsync("PRAGMA user_version"));
             var result = await new CycleService(db, cache).ReadAsync(book.Id, 0, 20, default);
             var page = Assert.IsType<CyclePage>(result.Value);
             Assert.Equal(book.Id, page.Current.Id);
@@ -155,7 +156,8 @@ public sealed class CyclePortabilityBackupTests
             Assert.Null(page.Token);
             Assert.Equal(1, page.CompletedCount);
             Assert.Empty(page.History);
-            Assert.Null(Assert.Single(await db.Connection.QueryAsync<string?>("SELECT CycleId FROM Events")));
+            Assert.Equal(1L, await db.FixtureScalarAsync("SELECT COUNT(*) FROM Events"));
+            Assert.Equal(DBNull.Value, await db.FixtureScalarAsync("SELECT CycleId FROM Events"));
             await CheckIntegrityAsync(db);
         }
         journal.Commit();
@@ -176,7 +178,7 @@ public sealed class CyclePortabilityBackupTests
 
     private static async Task CheckIntegrityAsync(AppDbContext db)
     {
-        Assert.Equal("ok", await db.Connection.QuerySingleAsync<string>("PRAGMA integrity_check"));
-        Assert.Null(await db.Connection.ExecuteScalarAsync("PRAGMA foreign_key_check"));
+        Assert.Equal("ok", await db.FixtureScalarAsync("PRAGMA integrity_check"));
+        Assert.Null(await db.FixtureScalarAsync("PRAGMA foreign_key_check"));
     }
 }

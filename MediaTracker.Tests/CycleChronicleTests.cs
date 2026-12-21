@@ -1,4 +1,3 @@
-using Dapper;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Features.Media.Cycles;
 using Microsoft.Extensions.Caching.Memory;
@@ -61,7 +60,7 @@ public sealed class CycleChronicleTests
         var only = Assert.Single((await service.ReadAsync(0, 10, default)).Value!.Rows);
         Assert.Equal(book.Id, only.Id);
         Assert.Null(only.FinishedAt);
-        await db.Connection.ExecuteAsync("UPDATE MediaItems SET SyncStatus = 3, PendingMatchesJson = '{}'");
+        await db.ExecuteFixtureSqlAsync("UPDATE MediaItems SET SyncStatus = 3, PendingMatchesJson = '{}'");
         Assert.Empty((await service.ReadAsync(0, 10, default)).Value!.Rows);
     }
 }

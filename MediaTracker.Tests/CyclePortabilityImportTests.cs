@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Dapper;
 using MediaTracker.Server.Common.Endpoints;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Features.Media.Cycles;
@@ -92,7 +91,7 @@ public sealed class CyclePortabilityImportTests
         }
 
         var before = JsonSerializer.Serialize(await ReadAsync());
-        var events = await db.Connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Events");
+        var events = await db.FixtureScalarAsync("SELECT COUNT(*) FROM Events");
         var handler = new ImportMediaHandler(db, null!, new ConfigurationBuilder().Build(), Options.Create(new ExternalApiOptions()));
         foreach (var action in new[] { DuplicateResolutionActions.Skip, DuplicateResolutionActions.Merge, DuplicateResolutionActions.Merge })
         {
@@ -118,7 +117,7 @@ public sealed class CyclePortabilityImportTests
             Assert.Equal(MediaStatus.InProgress, stored.Status);
             Assert.Equal(5, LibraryExportMapper.ToExportDto(stored).Progress);
             Assert.Equal(before, JsonSerializer.Serialize(await ReadAsync()));
-            Assert.Equal(events, await db.Connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Events"));
+            Assert.Equal(events, await db.FixtureScalarAsync("SELECT COUNT(*) FROM Events"));
         }
 
         async Task<CyclePage> ReadAsync() =>

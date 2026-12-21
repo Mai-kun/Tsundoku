@@ -1,4 +1,3 @@
-using Dapper;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Features.Media.Cycles;
 using MediaTracker.Server.Features.Media.UpdateMedia;
@@ -55,7 +54,7 @@ public sealed class CycleWriteFenceTests
         var game = new VideoGame { Title = "Game", Platform = "PC", ImportSource = source, HoursPlayed = 86 };
         game.ChangeStatus(MediaStatus.Completed);
         await db.InsertMediaItemAsync(game);
-        await db.Connection.ExecuteAsync("UPDATE MediaItems SET CycleId = 'c', CycleToken = 'play'");
+        await db.ExecuteFixtureSqlAsync("UPDATE MediaItems SET CycleId = 'c', CycleToken = 'play'");
         var status = new UpdateStatusHandler(db, new UpdateStatusRequestValidator(), cache);
         Assert.True((await status.HandleAsync(new(game.Id, MediaStatus.InProgress, CycleToken: "play"), default)).IsSuccess);
         Assert.Equal(expected, Assert.IsType<VideoGame>(await db.LoadMediaItemAsync(game.Id)).HoursPlayed);
@@ -73,11 +72,11 @@ public sealed class CycleWriteFenceTests
         var edit = new UpdateMediaHandler(db, new UpdateMediaRequestValidator(), cache);
         Assert.True((await progress.HandleAsync(new(book.Id, 10), default)).IsSuccess);
         var delayed = (await db.LoadMediaItemAsync(book.Id))!;
-        await db.Connection.ExecuteAsync(
+        await db.ExecuteFixtureSqlAsync(
             "UPDATE MediaItems SET CycleId = 'c', CycleToken = 'first', CurrentPage = 0");
         Assert.True((await progress.HandleAsync(new(book.Id, 11), default)).IsFailure);
         Assert.True((await progress.HandleAsync(new(book.Id, 12, CycleToken: "first"), default)).IsSuccess);
-        await db.Connection.ExecuteAsync("UPDATE MediaItems SET CycleToken = 'second'");
+        await db.ExecuteFixtureSqlAsync("UPDATE MediaItems SET CycleToken = 'second'");
         Assert.True((await status.HandleAsync(new(book.Id, MediaStatus.Completed, CycleToken: "first"), default)).IsFailure);
         Assert.True((await progress.HandleAsync(new(book.Id, 0, CycleToken: "first"), default)).IsFailure);
         Assert.True((await edit.HandleAsync(new(book.Id, new() { CurrentPage = 99 }), default)).IsFailure);
@@ -101,7 +100,7 @@ public sealed class CycleWriteFenceTests
         await db.InsertMediaItemAsync(show);
         var season = new TvSeason { Title = "Season", TvShowId = show.Id, SeasonNumber = 1, TotalEpisodes = 15 };
         await db.InsertTvSeasonAsync(season);
-        await db.Connection.ExecuteAsync("UPDATE MediaItems SET CycleId = 'c', CycleToken = 'first'");
+        await db.ExecuteFixtureSqlAsync("UPDATE MediaItems SET CycleId = 'c', CycleToken = 'first'");
         var handler = new UpdateSeasonProgressHandler(db, new UpdateSeasonProgressRequestValidator(), cache);
         Assert.True((await handler.HandleAsync(new(season.Id, 10, "first"), default)).IsSuccess);
         Assert.True((await handler.HandleAsync(new(season.Id, 5, "first"), default)).IsSuccess);

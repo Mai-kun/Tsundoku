@@ -180,7 +180,23 @@ void main() {
     expect(container.read(contextMenuStoreProvider).isOpen, isFalse);
   });
 
-  testWidgets('disabled item: opacity 0.4, тап не вызывает action', (
+  testWidgets('a short keyboard activation never confirms hold-to-delete', (tester) async {
+    var deleted = false;
+    await pumpMenu(tester,items:[
+      MenuItem(id:'del',label:'Delete',kind:'danger',holdToDelete:true,action:()=>deleted=true),
+    ]);
+    Focus.of(tester.element(find.text('Delete'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(find.text('Удерживайте 1 сек'),findsOneWidget);
+    expect(deleted,isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(deleted,isFalse);
+  });
+
+  testWidgets('disabled item: тап не вызывает action', (
     tester,
   ) async {
     var called = 0;
@@ -361,7 +377,7 @@ void main() {
           (w) =>
               w is Container &&
               w.decoration is BoxDecoration &&
-              (w.decoration! as BoxDecoration).color == const Color(0xFF181B24),
+              (w.decoration! as BoxDecoration).color == TsundokuTheme.obsidian.bgOverlay,
         ),
       );
       expect(menuContainer, isNotEmpty);

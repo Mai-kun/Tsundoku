@@ -95,7 +95,8 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
             .paceFor(widget.paceKind!, widget.paceDefault);
 
   bool _isEditing = false;
-  bool _isDragging = false;
+  Offset _dragOrigin = Offset.zero;
+  bool _scrubbing = false;
 
   double get _pct => math.min(100, math.max(0, widget.percent));
   bool get _isCompleted => widget.total > 0 && widget.value >= widget.total;
@@ -359,30 +360,37 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final barWidth = constraints.maxWidth;
-                  return Listener(
+                  // Let a vertical scroll win before writing any progress.
+                  void seek(Offset position) {
+                    _applyValue(_valueFromPointer(barWidth, position.dx));
+                  }
+
+                  final enabled = widget.total > 0;
+                  return GestureDetector(
                     key: const ValueKey('progress-bar'),
                     behavior: HitTestBehavior.opaque,
-                    onPointerDown: (event) {
-                      if (widget.total <= 0) return;
-                      setState(() => _isDragging = true);
-                      _applyValue(
-                        _valueFromPointer(
-                          barWidth,
-                          (event.localPosition).dx.clamp(0.0, barWidth),
-                        ),
-                      );
-                    },
-                    onPointerMove: (event) {
-                      if (!_isDragging || widget.total <= 0) return;
-                      _applyValue(
-                        _valueFromPointer(
-                          barWidth,
-                          (event.localPosition).dx.clamp(0.0, barWidth),
-                        ),
-                      );
-                    },
-                    onPointerUp: (_) => _isDragging = false,
-                    onPointerCancel: (_) => _isDragging = false,
+                    excludeFromSemantics: true,
+                    onTapUp: enabled
+                        ? (details) => seek(details.localPosition)
+                        : null,
+                    onHorizontalDragDown: enabled
+                        ? (details) => _dragOrigin = details.localPosition
+                        : null,
+                    onHorizontalDragStart: enabled
+                        ? (details) {
+                            // Without a scrollable ancestor, the horizontal
+                            // recognizer can win when a vertical move cancels
+                            // the tap. Require actual horizontal intent.
+                            final delta = details.localPosition - _dragOrigin;
+                            _scrubbing = delta.dx.abs() > delta.dy.abs();
+                            if (_scrubbing) seek(details.localPosition);
+                          }
+                        : null,
+                    onHorizontalDragUpdate: enabled
+                        ? (details) {
+                            if (_scrubbing) seek(details.localPosition);
+                          }
+                        : null,
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
                         minHeight: th.target(context),

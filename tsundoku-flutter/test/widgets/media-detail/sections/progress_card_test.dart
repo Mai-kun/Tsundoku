@@ -177,6 +177,35 @@ void main() {
     expect(find.byType(TextField), findsNothing);
   });
 
+  testWidgets(
+    'scroll and cancel leave progress untouched, horizontal drag scrubs',
+    (tester) async {
+      final changes = <int>[];
+      await pumpCard(
+        tester,
+        value: 0,
+        total: 10,
+        percent: 0,
+        onCounterChange: changes.add,
+      );
+      final bar = tester.getRect(find.byKey(const ValueKey('progress-bar')));
+      await tester.dragFrom(bar.center, const Offset(0, -120));
+      await tester.pumpAndSettle();
+      expect(changes, isEmpty);
+      await tester.dragFrom(bar.center, const Offset(5, -120));
+      await tester.pumpAndSettle();
+      expect(changes, isEmpty);
+      final cancelled = await tester.startGesture(bar.center);
+      await cancelled.cancel();
+      await tester.pumpAndSettle();
+      expect(changes, isEmpty);
+      await tester.dragFrom(bar.center, Offset(bar.width * .3, 0));
+      await tester.pumpAndSettle();
+      expect(changes.last, 8);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
   testWidgets('тап по бару: позиция → значение (onCounterChange)', (
     tester,
   ) async {

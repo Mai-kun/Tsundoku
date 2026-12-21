@@ -136,23 +136,18 @@ mixin CardPresentationActions<T extends ConsumerStatefulWidget>
           excluding: !hovered,
           child: AnimatedOpacity(
             opacity: hovered ? 1 : 0,
-            duration: const Duration(milliseconds: 150),
-            curve: Curves.easeOutCubic,
-            child: IconButton(
-              tooltip: t.contextMenu.showCover,
-              icon: const Icon(LucideIcons.eyeOff, size: 15),
-              style: IconButton.styleFrom(
-                fixedSize: const Size.square(28),
-                minimumSize: Size.zero,
-                padding: EdgeInsets.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                backgroundColor: theme.bgCanvas.withValues(alpha: .78),
-                foregroundColor: theme.textPrimary,
-                splashFactory: NoSplash.splashFactory,
-              ),
+            duration: theme.motion(Workspace.quick),
+            curve: Workspace.curve,
+            child: Material(
+              color:theme.bgCard,
+              borderRadius:BorderRadius.circular(Workspace.radius),
+              child: IconButton(
+                tooltip: t.contextMenu.showCover,
+                icon: const Icon(LucideIcons.eyeOff, size: Workspace.icon),
               onPressed: _savingPresentation
                   ? null
                   : () => unawaited(_setCoverBlur(item, targetId, false)),
+            ),
             ),
           ),
         ),

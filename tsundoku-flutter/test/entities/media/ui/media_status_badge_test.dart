@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -29,6 +30,18 @@ void main() {
     await tester.pump();
   }
 
+  testWidgets('the deferred trigger supports keyboard entry and exposes its current status', (tester) async {
+    await pump(tester);
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
+    expect(find.bySemanticsLabel('В планах'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('Завершено'), findsOneWidget);
+  });
+
   testWidgets('planned → Bookmark 20px на триггере', (tester) async {
     await pump(tester);
     final icon = tester.widget<Icon>(find.byIcon(LucideIcons.bookmark));
@@ -40,10 +53,10 @@ void main() {
     expect(find.byIcon(LucideIcons.x), findsOneWidget);
   });
 
-  testWidgets('completed → Check 21px', (tester) async {
+  testWidgets('completed → Check 20px', (tester) async {
     await pump(tester, status: MediaStatus.completed);
     final icon = tester.widget<Icon>(find.byIcon(LucideIcons.check));
-    expect(icon.size, 21);
+    expect(icon.size, 20);
   });
 
   testWidgets('тап → поповер с 5 опциями в порядке statusOptions (ru)', (

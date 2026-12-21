@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../model/media_labels.dart';
 import '../../../shared/i18n/index.dart';
+import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/enums.dart';
 import '../../../shared/ui/popover_menu.dart';
 
@@ -18,7 +19,7 @@ const List<MediaStatus> _statusOptions = <MediaStatus>[
   MediaStatus.dropped,
 ];
 
-class MediaStatusBadge extends StatefulWidget {
+class MediaStatusBadge extends ConsumerStatefulWidget {
   final String id;
   final MediaStatus status;
   final void Function(MediaStatus status) onSelect;
@@ -31,10 +32,10 @@ class MediaStatusBadge extends StatefulWidget {
   });
 
   @override
-  State<MediaStatusBadge> createState() => _MediaStatusBadgeState();
+  ConsumerState<MediaStatusBadge> createState() => _MediaStatusBadgeState();
 }
 
-class _MediaStatusBadgeState extends State<MediaStatusBadge> {
+class _MediaStatusBadgeState extends ConsumerState<MediaStatusBadge> {
   // Defer TsundokuPopoverMenu (OverlayPortal + GlobalKey + AnimationController)
   // until the badge is tapped so scrolling grids stay lightweight.
   bool _menuActivated = false;
@@ -42,10 +43,17 @@ class _MediaStatusBadgeState extends State<MediaStatusBadge> {
   @override
   Widget build(BuildContext context) {
     if (!_menuActivated) {
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => setState(() => _menuActivated = true),
-        child: _StatusTrigger(status: widget.status, isOpen: false),
+      return Semantics(
+        label:statusLabel(widget.status, ref.watch(tProvider)),
+        button:true,
+        child:Material(
+          type:MaterialType.transparency,
+          child:InkWell(
+            onTap: () => setState(() => _menuActivated = true),
+            borderRadius:BorderRadius.circular(Workspace.radius),
+            child: _StatusTrigger(status: widget.status, isOpen: false),
+          ),
+        ),
       );
     }
     return _MediaStatusPopover(
@@ -133,15 +141,14 @@ class _StatusTriggerState extends State<_StatusTrigger> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = statusBadgeClasses(widget.status);
-    final isOpen = widget.isOpen;
-
-    final (IconData icon, double size) = switch (widget.status) {
-      MediaStatus.planned => (LucideIcons.bookmark, 20),
-      MediaStatus.inProgress => (LucideIcons.play, 20),
-      MediaStatus.completed => (LucideIcons.check, 21),
-      MediaStatus.onHold => (LucideIcons.pause, 21),
-      MediaStatus.dropped => (LucideIcons.x, 20),
+    final th = TsundokuTheme.of(context);
+    final roles = th.roles;
+    final (icon, ink) = switch (widget.status) {
+      MediaStatus.planned => (LucideIcons.bookmark, roles.text),
+      MediaStatus.inProgress => (LucideIcons.play, roles.info),
+      MediaStatus.completed => (LucideIcons.check, roles.success),
+      MediaStatus.onHold => (LucideIcons.pause, roles.warning),
+      MediaStatus.dropped => (LucideIcons.x, roles.error),
     };
 
     return MouseRegion(
@@ -150,42 +157,23 @@ class _StatusTriggerState extends State<_StatusTrigger> {
         if (!_hovered) _setHovered(true);
       },
       onExit: (_) => _setHovered(false),
-      child: Container(
-        width: 37.28, // h-[2.33rem] w-[2.33rem] @ 16px/rem
-        height: 37.28,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: _hovered
-              ? Color.alphaBlend(
-                  Theme.of(context).hoverColor,
-                  colors.background,
-                )
-              : colors.background,
-          shape: BoxShape.circle,
-          border: Border.all(color: colors.border),
-          boxShadow: [
-            // The outline is visible only while the menu is open.
-            if (isOpen)
-              const BoxShadow(
-                color: Color(0xB3818CF8), // indigo-400/70 (#818cf8)
-                spreadRadius: 2,
-              ),
-            // shadow-md: 0 4px 6px -1px rgb(0 0 0/0.1), 0 2px 4px -2px rgb(0 0 0/0.1)
-            const BoxShadow(
-              color: Color(0x1A000000),
-              offset: Offset(0, 4),
-              blurRadius: 6,
-              spreadRadius: -1,
+      child: SizedBox.square(
+        dimension: th.target(context),
+        child:Center(
+          child:Container(
+            width:Workspace.section,
+            height:Workspace.section,
+            alignment:Alignment.center,
+            decoration:BoxDecoration(
+              color: _hovered || widget.isOpen ? roles.selected : roles.card,
+              borderRadius: BorderRadius.circular(Workspace.radius),
+              border: widget.isOpen || (Focus.maybeOf(context)?.hasFocus ?? false)
+                ? Border.all(color: roles.ring, width:Workspace.focusWidth)
+                : Border.all(color: roles.input),
             ),
-            const BoxShadow(
-              color: Color(0x1A000000),
-              offset: Offset(0, 2),
-              blurRadius: 4,
-              spreadRadius: -2,
-            ),
-          ],
+            child:Icon(icon,size:Workspace.icon,color:ink),
+          ),
         ),
-        child: Icon(icon, size: size, color: colors.text),
       ),
     );
   }

@@ -103,8 +103,10 @@ class _MediaPosterState extends ConsumerState<MediaPoster> {
     });
 
     final src = widget.src;
+    final th = TsundokuTheme.of(context);
     final showImage = src != null && src.startsWith('/') && !_imgError;
 
+    final reviewLabel = widget.needsReview ? ref.watch(tProvider).backgroundJobs.refineBadge : '';
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -133,133 +135,62 @@ class _MediaPosterState extends ConsumerState<MediaPoster> {
         if (widget.syncing)
           Positioned.fill(
             child: ColoredBox(
-              color: const Color(0xCC000000), // bg-black/80
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const SizedBox(
-                    width: 22, // LoaderCircle size={22}
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Color(0xE6FFFFFF), // text-white/90
-                    ),
-                  ),
-                  const SizedBox(height: 8), // gap-2
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ), // px-2 py-0.5
-                    decoration: BoxDecoration(
-                      color: const Color(0x99000000), // bg-black/60
-                      borderRadius: BorderRadius.circular(999), // rounded-full
-                    ),
-                    child: Consumer(
-                      builder: (context, ref, _) => Text(
+              color: th.bgCanvas.withValues(alpha:.94),
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if(!th.reducedMotion && !MediaQuery.disableAnimationsOf(context))
+                      const SizedBox.square(
+                        dimension:Workspace.icon,
+                        child: CircularProgressIndicator(strokeWidth:Workspace.focusWidth),
+                      ),
+                    const SizedBox(height:Workspace.related),
+                    Flexible(
+                      child: Text(
                         ref.watch(tProvider).activity.syncing,
-                        style: const TextStyle(
-                          fontSize: 10, // text-[10px]
-                          fontWeight: FontWeight.w600, // font-semibold
-                          letterSpacing: 0.25, // tracking-wide @ 10px
-                          color: Color(0xE6FFFFFF), // text-white/90
-                        ),
+                        textAlign:TextAlign.center,
+                        overflow:TextOverflow.ellipsis,
+                        maxLines:2,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(color:th.textPrimary),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ),
-
-        // Keep the review action above the title and author.
-        if (widget.needsReview)
-          Positioned(
-            top: widget.actions != null ? 44 : 8,
-            right: 8,
-            child: _NeedsReviewButton(
-              onPressed: () {
-                ref
-                    .read(jobsClientProvider.notifier)
-                    .openModal(JobsModalTab.review);
-              },
             ),
           ),
 
         if (widget.badges case final badges?)
-          Positioned(top: 10, left: 10, child: badges),
+          Positioned(top:Workspace.tight, left:Workspace.tight, child:badges),
         if (widget.actions case final actions?)
-          Positioned(top: 8, right: 8, child: actions),
+          Positioned(top:Workspace.tight, right:Workspace.tight, child:actions),
+        if (widget.needsReview)
+          LayoutBuilder(builder:(context,constraints) {
+            final narrow = constraints.maxWidth < 240 ||
+                MediaQuery.textScalerOf(context).scale(14) > Workspace.icon;
+            final lower = widget.actions != null || (narrow && widget.badges != null);
+
+            return Align(
+              alignment:Alignment.topRight,
+              child:Padding(
+                padding: EdgeInsets.only(
+                  top:lower ? th.target(context) + Workspace.related : Workspace.tight,
+                  right:Workspace.tight,
+                ),
+                child:Material(
+                  color:th.bgCard,
+                  borderRadius:BorderRadius.circular(Workspace.radius),
+                  child:TextButton.icon(
+                    onPressed: () => ref.read(jobsClientProvider.notifier).openModal(JobsModalTab.review),
+                    icon:Icon(LucideIcons.triangleAlert,size:Workspace.iconSmall,color:th.roles.warning),
+                    label:Text(reviewLabel,maxLines:1,overflow:TextOverflow.ellipsis),
+                  ),
+                ),
+              ),
+            );
+          }),
       ],
-    );
-  }
-}
-
-/// A review action that handles taps without opening the whole card.
-class _NeedsReviewButton extends StatefulWidget {
-  final VoidCallback onPressed;
-
-  const _NeedsReviewButton({required this.onPressed});
-
-  @override
-  State<_NeedsReviewButton> createState() => _NeedsReviewButtonState();
-}
-
-class _NeedsReviewButtonState extends State<_NeedsReviewButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Consumer(
-      builder: (context, ref, _) {
-        final label = ref.watch(tProvider).backgroundJobs.refineBadge;
-        return MouseRegion(
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() => _hovered = false),
-          child: GestureDetector(
-            onTap: widget.onPressed,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: _hovered
-                    ? const Color(0xFF3B2B12)
-                    : const Color(0xFF2A1F0D),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: const Color(0xFFF59E0B)),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x33000000),
-                    offset: Offset(0, 4),
-                    blurRadius: 8,
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    LucideIcons.triangleAlert,
-                    size: 12,
-                    color: Color(0xFFFBBF24),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFFFDE68A),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }

@@ -119,6 +119,7 @@ void main() {
     await pumpStepper(tester, value: 3, total: 20, percent: 15);
 
     // minsPerUnit = null → блока времени «Осталось» нет.
-    expect(find.textContaining('Осталось'), findsNothing);
+    expect(find.text('Осталось 17 из 20'), findsOneWidget);
+    expect(find.text('Осталось'), findsNothing);
   });
 }

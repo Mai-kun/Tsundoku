@@ -14,7 +14,6 @@ import '../detail_formatters.dart';
 import '../detail_types.dart';
 import '../relation_load_button.dart';
 
-
 class RelatedPanel extends ConsumerStatefulWidget {
   final MediaItem media;
   final List<RelatedEntry> related;
@@ -77,42 +76,51 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-                  Text(
-                    t.detail.relatedTitle.toUpperCase(),
-                    style: TextStyle(
-                      fontSize: 14, // text-sm
-                      fontWeight: FontWeight.w700, // font-bold
-                      letterSpacing: 0.6, // tracking-wider
-                      color: th.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    t.detail.relatedSubtitle,
-                    style: TextStyle(
-                      fontSize: 12, // text-xs
-                      color: th.textMuted, // text-muted
-                    ),
-                  ),
-                  if (widget.related.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12), // mt-3
-                      child: RelationLoadButton(
-                        media: widget.media,
-                        loading: widget.loading,
-                        kind: 'related',
-                        currentSource: widget.media is MediaDetail
-                            ? (widget.media as MediaDetail).relatedSource
-                            : null,
-                        onLoad: (source, {force = false}) =>
-                            widget.onLoadFrom(source, force: force),
-                      ),
-                    ),
-            if(widget.related.isNotEmpty) Wrap(spacing:Workspace.related,runSpacing:Workspace.related,children:[
-            for(final view in views)
-              IconButton.filledTonal(tooltip:view.title,isSelected:widget.viewMode==view.mode,
-                icon:Icon(view.icon),onPressed:()=>widget.onSelectViewMode(view.mode)),
-          ]),
+        Text(
+          t.detail.relatedTitle.toUpperCase(),
+          style: TextStyle(
+            fontSize: 14, // text-sm
+            fontWeight: FontWeight.w700, // font-bold
+            letterSpacing: 0.6, // tracking-wider
+            color: th.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          t.detail.relatedSubtitle,
+          style: TextStyle(
+            fontSize: 12, // text-xs
+            color: th.textMuted, // text-muted
+          ),
+        ),
+        if (widget.related.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 12), // mt-3
+            child: RelationLoadButton(
+              media: widget.media,
+              loading: widget.loading,
+              kind: 'related',
+              currentSource: widget.media is MediaDetail
+                  ? (widget.media as MediaDetail).relatedSource
+                  : null,
+              onLoad: (source, {force = false}) =>
+                  widget.onLoadFrom(source, force: force),
+            ),
+          ),
+        if (widget.related.isNotEmpty)
+          Wrap(
+            spacing: Workspace.related,
+            runSpacing: Workspace.related,
+            children: [
+              for (final view in views)
+                IconButton.filledTonal(
+                  tooltip: view.title,
+                  isSelected: widget.viewMode == view.mode,
+                  icon: Icon(view.icon),
+                  onPressed: () => widget.onSelectViewMode(view.mode),
+                ),
+            ],
+          ),
         const SizedBox(height: 24), // space-y-6
         if (widget.loading)
           _loadingGrid(th)
@@ -294,9 +302,7 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
       padding: const EdgeInsets.all(Workspace.inset), // p-5
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12), // rounded-xl
-        border: Border.all(
-          color: th.danger,
-        ),
+        border: Border.all(color: th.danger),
         color: th.bgSurface,
       ),
       child: Column(
@@ -313,7 +319,10 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
             ),
           ),
           const SizedBox(height: 12), // gap-3
-          OutlinedButton(onPressed:widget.onRetry,child:Text(t.mediaDetailUi.relations.retry)),
+          OutlinedButton(
+            onPressed: widget.onRetry,
+            child: Text(t.mediaDetailUi.relations.retry),
+          ),
         ],
       ),
     );
@@ -429,9 +438,7 @@ class _RelatedCard extends ConsumerWidget {
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 color: th.accent, // score-bg
-                                border: Border.all(
-                                  color: th.borderStrong,
-                                ),
+                                border: Border.all(color: th.borderStrong),
                               ),
                               child: Center(
                                 child: Text(
@@ -452,8 +459,8 @@ class _RelatedCard extends ConsumerWidget {
               Align(
                 alignment: Alignment.bottomCenter,
                 child: Container(
-                  padding:const EdgeInsets.all(Workspace.related),
-                  color:th.bgSurface,
+                  padding: const EdgeInsets.all(Workspace.related),
+                  color: th.bgSurface,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -705,9 +712,7 @@ class _TimelineRow extends StatelessWidget {
                                       : th.bgHover,
                                   border: isCurrent
                                       ? null
-                                      : Border.all(
-                                          color: th.bgHover,
-                                        ),
+                                      : Border.all(color: th.bgHover),
                                 ),
                                 child: Text(
                                   item.relationType,
@@ -740,8 +745,7 @@ class _TimelineRow extends StatelessWidget {
                                 fontSize: 14, // text-sm
                                 fontWeight: FontWeight.w700, // font-bold
                                 color: isCurrent
-                                    ? th
-                                          .accentSoft
+                                    ? th.accentSoft
                                     : th.textPrimary,
                               ),
                             ),
@@ -761,9 +765,7 @@ class _TimelineRow extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(
                                   999,
                                 ), // rounded-full
-                                border: Border.all(
-                                  color: th.borderStrong,
-                                ),
+                                border: Border.all(color: th.borderStrong),
                                 color: th.accent, // score-bg
                               ),
                               child: Text(
@@ -782,12 +784,8 @@ class _TimelineRow extends StatelessWidget {
                                 vertical: 4,
                               ), // px-2.5 py-1
                               decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(
-                                  6,
-                                ),
-                                border: Border.all(
-                                  color: th.bgHover,
-                                ),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: th.bgHover),
                                 color: th.bgHover,
                               ),
                               child: Text(

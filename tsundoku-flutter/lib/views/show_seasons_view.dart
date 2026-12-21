@@ -16,7 +16,6 @@ import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/ui/tsundoku_image.dart';
 import '../widgets/media-detail/season_row.dart';
 
-
 class ShowSeasonsView extends ConsumerStatefulWidget {
   final String mediaId;
   final int refreshKey;
@@ -115,17 +114,37 @@ class _ShowSeasonsViewState extends ConsumerState<ShowSeasonsView>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Align(alignment:AlignmentDirectional.centerStart,child:TextButton.icon(
-              onPressed:widget.onBack,icon:const Icon(LucideIcons.arrowLeft),label:Text(t.views.seasonsBack))),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: widget.onBack,
+                icon: const Icon(LucideIcons.arrowLeft),
+                label: Text(t.views.seasonsBack),
+              ),
+            ),
             const SizedBox(height: 24), // space-y-6
             if (_loading)
               _Skeleton(th: th)
             else if (_loadError != null)
-              Padding(padding:const EdgeInsets.all(Workspace.group),child:Column(mainAxisSize:MainAxisSize.min,children:[
-                Text(errorMessage(_loadError!,t.locale),textAlign:TextAlign.center,style:TextStyle(color:th.danger)),
-                const SizedBox(height:Workspace.field),
-                OutlinedButton.icon(onPressed:_retry,icon:const Icon(LucideIcons.refreshCw),label:Text(t.common.retry)),
-              ]))
+              Padding(
+                padding: const EdgeInsets.all(Workspace.group),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      errorMessage(_loadError!, t.locale),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: th.danger),
+                    ),
+                    const SizedBox(height: Workspace.field),
+                    OutlinedButton.icon(
+                      onPressed: _retry,
+                      icon: const Icon(LucideIcons.refreshCw),
+                      label: Text(t.common.retry),
+                    ),
+                  ],
+                ),
+              )
             else if (_show != null) ...[
               _ShowHeaderCard(t: t, th: th, show: _show!),
               const SizedBox(height: 24),

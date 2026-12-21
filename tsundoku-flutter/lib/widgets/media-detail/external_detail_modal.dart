@@ -515,7 +515,11 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
                   Positioned(
                     top: 16, // top-4
                     right: 16, // right-4
-                    child: IconButton(tooltip:t.detail.previewModal.close,onPressed:widget.onClose,icon:const Icon(LucideIcons.x)),
+                    child: IconButton(
+                      tooltip: t.detail.previewModal.close,
+                      onPressed: widget.onClose,
+                      icon: const Icon(LucideIcons.x),
+                    ),
                   ),
                 ],
               ),
@@ -530,9 +534,7 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
                   vertical: 16,
                 ), // px-6 py-4
                 decoration: BoxDecoration(
-                  border: Border(
-                    top: BorderSide(color: th.borderSubtle),
-                  ),
+                  border: Border(top: BorderSide(color: th.borderSubtle)),
                 ),
                 child: Wrap(
                   spacing: 8, // gap-2
@@ -609,9 +611,7 @@ class _ExternalDetailModalState extends ConsumerState<ExternalDetailModal> {
               decoration: BoxDecoration(
                 color: th.bgSurface, // bg-panel-line
                 borderRadius: BorderRadius.circular(12), // rounded-xl
-                border: Border.all(
-                  color: th.borderSubtle,
-                ),
+                border: Border.all(color: th.borderSubtle),
               ),
               child: _SpecRowsList(
                 rows: _specRows(media, widget.type, t, locale),

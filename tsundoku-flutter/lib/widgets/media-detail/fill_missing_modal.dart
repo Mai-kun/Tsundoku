@@ -17,7 +17,6 @@ import '../../shared/ui/modal.dart';
 import '../../shared/ui/popover_menu.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
 
-
 class _EmptyFieldCheck {
   final String id;
   final String label;
@@ -460,9 +459,7 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
             width: double.infinity,
             padding: const EdgeInsets.all(Workspace.inset), // p-5
             decoration: BoxDecoration(
-              border: Border(
-                top: BorderSide(color: th.borderSubtle),
-              ),
+              border: Border(top: BorderSide(color: th.borderSubtle)),
             ),
             child: Row(
               children: [
@@ -516,11 +513,27 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
 
           Padding(
             padding: const EdgeInsets.all(Workspace.inset),
-            child:Wrap(alignment:WrapAlignment.end,spacing:Workspace.related,runSpacing:Workspace.related,children:[
-              TextButton(onPressed:widget.busy?null:widget.onClose,child:Text(t.detail.fillMissingCancel)),
-              FilledButton(onPressed:widget.busy||options.isEmpty?null:()=>widget.onFill(selectedValue),
-                child:Text(widget.busy?t.detail.fillMissingRunning:t.detail.fillMissing)),
-            ]),
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: Workspace.related,
+              runSpacing: Workspace.related,
+              children: [
+                TextButton(
+                  onPressed: widget.busy ? null : widget.onClose,
+                  child: Text(t.detail.fillMissingCancel),
+                ),
+                FilledButton(
+                  onPressed: widget.busy || options.isEmpty
+                      ? null
+                      : () => widget.onFill(selectedValue),
+                  child: Text(
+                    widget.busy
+                        ? t.detail.fillMissingRunning
+                        : t.detail.fillMissing,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -598,17 +611,12 @@ class _FillMissingModalState extends ConsumerState<FillMissingModal> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8), // rounded-lg
-                border: Border.all(
-                  color: th.success.withAlpha(51),
-                ),
+                border: Border.all(color: th.success.withAlpha(51)),
                 color: th.success.withAlpha(26),
               ),
               child: Text(
                 t.mediaDetailUi.fillMissing.allFilled,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: th.success,
-                ),
+                style: TextStyle(fontSize: 12, color: th.success),
               ),
             )
           else ...[
@@ -653,7 +661,7 @@ class _PreviewRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final th=TsundokuTheme.of(context);
+    final th = TsundokuTheme.of(context);
     final hasValue = value != null;
     return Container(
       padding: const EdgeInsets.symmetric(
@@ -663,13 +671,9 @@ class _PreviewRow extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8), // rounded-lg
         border: Border.all(
-          color: hasValue
-              ? th.success.withAlpha(64)
-              : th.borderSubtle,
+          color: hasValue ? th.success.withAlpha(64) : th.borderSubtle,
         ),
-        color: hasValue
-            ? th.success.withAlpha(26)
-            : th.bgHover,
+        color: hasValue ? th.success.withAlpha(26) : th.bgHover,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -703,9 +707,7 @@ class _PreviewRow extends StatelessWidget {
                             text: ' — $value',
                             style: TextStyle(
                               fontSize: 12,
-                              color: th.success.withAlpha(
-                                204,
-                              ),
+                              color: th.success.withAlpha(204),
                             ),
                           ),
                         ],
@@ -717,10 +719,7 @@ class _PreviewRow extends StatelessWidget {
                 ] else ...[
                   Text(
                     '—',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: th.textMuted,
-                    ),
+                    style: TextStyle(fontSize: 12, color: th.textMuted),
                   ),
                   const SizedBox(width: 8), // gap-2
                   Flexible(
@@ -739,8 +738,7 @@ class _PreviewRow extends StatelessWidget {
                                 ' — ${t.mediaDetailUi.fillMissing.noSourceData}',
                             style: TextStyle(
                               fontSize: 11, // text-[11px]
-                              color: th
-                                  .textMuted, // text-muted
+                              color: th.textMuted, // text-muted
                             ),
                           ),
                         ],
@@ -761,9 +759,7 @@ class _PreviewRow extends StatelessWidget {
                 vertical: 2,
               ), // px-1.5 py-0.5
               decoration: BoxDecoration(
-                border: Border.all(
-                  color: th.success.withAlpha(77),
-                ),
+                border: Border.all(color: th.success.withAlpha(77)),
                 color: th.success.withAlpha(51),
                 borderRadius: BorderRadius.circular(4), // rounded
               ),

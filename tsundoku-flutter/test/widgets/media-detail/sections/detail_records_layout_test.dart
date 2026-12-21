@@ -24,7 +24,7 @@ void main() {
   Future<ProviderContainer> pumpRecords(
     WidgetTester tester, {
     double width = 600,
-    TargetPlatform platform=TargetPlatform.windows,
+    TargetPlatform platform = TargetPlatform.windows,
   }) async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -32,7 +32,7 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
-          theme:ThemeData(platform:platform),
+          theme: ThemeData(platform: platform),
           home: Material(
             child: SingleChildScrollView(
               child: Align(
@@ -122,13 +122,15 @@ void main() {
     );
   });
 
-  testWidgets('touch record actions retain a minimum target at narrow width',(tester)async{
-    await pumpRecords(tester,width:316,platform:TargetPlatform.android);
+  testWidgets('touch record actions retain a minimum target at narrow width', (
+    tester,
+  ) async {
+    await pumpRecords(tester, width: 316, platform: TargetPlatform.android);
     await tester.pumpAndSettle();
-    for(final label in ['Добавить цитату','Редактировать']){
-      final target=tester.getSize(find.byTooltip(label));
-      expect(target.width,greaterThanOrEqualTo(48));
-      expect(target.height,greaterThanOrEqualTo(48));
+    for (final label in ['Добавить цитату', 'Редактировать']) {
+      final target = tester.getSize(find.byTooltip(label));
+      expect(target.width, greaterThanOrEqualTo(48));
+      expect(target.height, greaterThanOrEqualTo(48));
     }
   });
 
@@ -155,7 +157,10 @@ void main() {
       final button = tester.widget<IconButton>(
         find.ancestor(of: action, matching: find.byType(IconButton)),
       );
-      expect(button.style?.backgroundColor?.resolve({})??Colors.transparent,Colors.transparent);
+      expect(
+        button.style?.backgroundColor?.resolve({}) ?? Colors.transparent,
+        Colors.transparent,
+      );
       final title = tester.widget<Text>(
         find.descendant(of: panel, matching: find.byType(Text)).first,
       );

@@ -42,15 +42,27 @@ class PeopleSizeToggle extends ConsumerWidget {
       }
     }
 
-    return Row(mainAxisSize:MainAxisSize.min,children:[
-      for(final size in [PeopleCardSize.compact,PeopleCardSize.large])...[
-        if(size==PeopleCardSize.large)const SizedBox(width:Workspace.related),
-        IconButton.filledTonal(
-          tooltip:size==PeopleCardSize.large?t.detail.largeViewTooltip:t.detail.compactViewTooltip,
-          isSelected:isLarge==(size==PeopleCardSize.large),
-          onPressed:()=>setSize(size),
-          icon:Icon(size==PeopleCardSize.large?LucideIcons.layoutGrid:LucideIcons.list,size:Workspace.iconSmall)),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final size in [PeopleCardSize.compact, PeopleCardSize.large]) ...[
+          if (size == PeopleCardSize.large)
+            const SizedBox(width: Workspace.related),
+          IconButton.filledTonal(
+            tooltip: size == PeopleCardSize.large
+                ? t.detail.largeViewTooltip
+                : t.detail.compactViewTooltip,
+            isSelected: isLarge == (size == PeopleCardSize.large),
+            onPressed: () => setSize(size),
+            icon: Icon(
+              size == PeopleCardSize.large
+                  ? LucideIcons.layoutGrid
+                  : LucideIcons.list,
+              size: Workspace.iconSmall,
+            ),
+          ),
+        ],
       ],
-    ]);
+    );
   }
 }

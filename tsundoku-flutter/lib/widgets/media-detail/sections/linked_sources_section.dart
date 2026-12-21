@@ -337,11 +337,7 @@ class _LinkedSourcesSectionState extends ConsumerState<LinkedSourcesSection>
         children: [
           Row(
             children: [
-              Icon(
-                LucideIcons.link2,
-                size: 16,
-                color: th.accentSoft,
-              ),
+              Icon(LucideIcons.link2, size: 16, color: th.accentSoft),
               const SizedBox(width: 8), // gap-2
               Expanded(
                 child: Row(
@@ -579,14 +575,17 @@ class _AddSourceForm extends StatelessWidget {
                 const SizedBox(height: 4),
                 TsundokuTextField(
                   controller: idController,
-                  onChanged:onIdChanged,
-                  placeholder:t.mediaDetailUi.linkedSourceIdExample,
+                  onChanged: onIdChanged,
+                  placeholder: t.mediaDetailUi.linkedSourceIdExample,
                 ),
               ],
             ),
           ),
           const SizedBox(width: 8), // gap-2
-          FilledButton(onPressed:canSubmit?onSubmit:null,child:Text(t.detail.linkedSourcesLink)),
+          FilledButton(
+            onPressed: canSubmit ? onSubmit : null,
+            child: Text(t.detail.linkedSourcesLink),
+          ),
         ],
       ),
     );
@@ -785,7 +784,9 @@ class _LinkedSourceRow extends StatelessWidget {
                                   ),
                               ],
                             ),
-                            const SizedBox(height: Workspace.related), // space-y-1.5
+                            const SizedBox(
+                              height: Workspace.related,
+                            ), // space-y-1.5
                             Wrap(
                               spacing: 4, // gap-1
                               runSpacing: 4,
@@ -799,7 +800,8 @@ class _LinkedSourceRow extends StatelessWidget {
                                     t.detail.linkedSourcesTakenLabel,
                                     style: TextStyle(
                                       fontSize: 11, // text-[11px]
-                                      color: TsundokuTheme.of(context).textMuted,
+                                      color: TsundokuTheme.of(context)
+                                          .textMuted,
                                     ),
                                   ),
                                 ),
@@ -814,7 +816,8 @@ class _LinkedSourceRow extends StatelessWidget {
                                         4,
                                       ), // rounded
                                       border: Border.all(
-                                        color: TsundokuTheme.of(context).bgHover,
+                                        color: TsundokuTheme.of(context)
+                                            .bgHover,
                                       ),
                                       color: TsundokuTheme.of(context).bgHover,
                                     ),
@@ -822,7 +825,8 @@ class _LinkedSourceRow extends StatelessWidget {
                                       field,
                                       style: TextStyle(
                                         fontSize: 10, // text-[10px]
-                                        color: TsundokuTheme.of(context).textPrimary,
+                                        color: TsundokuTheme.of(context)
+                                            .textPrimary,
                                       ),
                                     ),
                                   ),
@@ -1084,7 +1088,8 @@ class _PlainIconButton extends StatelessWidget {
                 size: 14,
                 color: hovered
                     ? (danger
-                          ? TsundokuTheme.of(context).danger // hover:text-rose-400
+                          ? TsundokuTheme.of(context)
+                                .danger // hover:text-rose-400
                           : TsundokuTheme.of(context).textPrimary)
                     : TsundokuTheme.of(context).textMuted,
               ),

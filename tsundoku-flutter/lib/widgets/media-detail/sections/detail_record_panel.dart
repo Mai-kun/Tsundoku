@@ -37,7 +37,7 @@ class _DetailRecordPanelState extends State<DetailRecordPanel> {
     final panel = AnimatedContainer(
       duration: theme.motion(Workspace.settle),
       curve: Workspace.curve,
-      padding:EdgeInsets.all(theme.padding),
+      padding: EdgeInsets.all(theme.padding),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
@@ -49,12 +49,12 @@ class _DetailRecordPanelState extends State<DetailRecordPanel> {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing:Workspace.related,
+        spacing: Workspace.related,
         children: [
           ConstrainedBox(
             constraints: const BoxConstraints(minHeight: Workspace.section),
             child: Row(
-              spacing:Workspace.related,
+              spacing: Workspace.related,
               children: [
                 Icon(
                   widget.icon,
@@ -83,7 +83,7 @@ class _DetailRecordPanelState extends State<DetailRecordPanel> {
                       color: widget.iconColor ?? theme.textMuted,
                     ),
                   ),
-                if(widget.action!=null) widget.action!,
+                if (widget.action != null) widget.action!,
               ],
             ),
           ),
@@ -123,12 +123,26 @@ class DetailRecordIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final glyph=loading
-      ? const SizedBox.square(dimension:Workspace.iconSmall,child:CircularProgressIndicator(strokeWidth:2))
-      : Icon(icon,size:Workspace.iconSmall);
-    return SizedBox.square(dimension:TsundokuTheme.of(context).target(context),child:primary?
-      IconButton.filled(tooltip:tooltip,onPressed:loading?null:onPressed,icon:glyph):
-      IconButton(tooltip:tooltip,onPressed:loading?null:onPressed,icon:glyph));
+    final glyph = loading
+        ? const SizedBox.square(
+            dimension: Workspace.iconSmall,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : Icon(icon, size: Workspace.iconSmall);
+    return SizedBox.square(
+      dimension: TsundokuTheme.of(context).target(context),
+      child: primary
+          ? IconButton.filled(
+              tooltip: tooltip,
+              onPressed: loading ? null : onPressed,
+              icon: glyph,
+            )
+          : IconButton(
+              tooltip: tooltip,
+              onPressed: loading ? null : onPressed,
+              icon: glyph,
+            ),
+    );
   }
 }
 
@@ -150,8 +164,9 @@ class DetailRecordEditorActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Wrap(
-    alignment: WrapAlignment.end,runSpacing:Workspace.related,
-    spacing:Workspace.related,
+    alignment: WrapAlignment.end,
+    runSpacing: Workspace.related,
+    spacing: Workspace.related,
     children: [
       DetailRecordIconButton(
         tooltip: cancelLabel,

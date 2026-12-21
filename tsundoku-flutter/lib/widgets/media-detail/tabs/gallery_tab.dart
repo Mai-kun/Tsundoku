@@ -394,7 +394,14 @@ class _GalleryTabState extends ConsumerState<GalleryTab>
                     ),
                   ),
                   const SizedBox(width: 8), // gap-2
-                  OutlinedButton(onPressed:_uploading?null:_pickAndUpload,child:Text(_uploading?t.detail.galleryUploading:t.detail.galleryUpload)),
+                  OutlinedButton(
+                    onPressed: _uploading ? null : _pickAndUpload,
+                    child: Text(
+                      _uploading
+                          ? t.detail.galleryUploading
+                          : t.detail.galleryUpload,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 16), // space-y-4
@@ -504,9 +511,7 @@ class _GalleryCardState extends State<_GalleryCard> {
           height: widget.height,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12), // rounded-xl
-            border: Border.all(
-              color: TsundokuTheme.of(context).borderSubtle,
-            ),
+            border: Border.all(color: TsundokuTheme.of(context).borderSubtle),
             color: widget.th.bgHover, // bg-black/20
           ),
           clipBehavior: Clip.antiAlias,
@@ -522,28 +527,47 @@ class _GalleryCardState extends State<_GalleryCard> {
                 top: 4,
                 right: 4,
                 child: Builder(
-                  builder: (context) => Material(color:widget.th.bgElevated,shape:const CircleBorder(),child:IconButton(
-                    tooltip: widget.actionsLabel,
-                    icon: const Icon(LucideIcons.ellipsis, size: 20),
-                    onPressed: widget.deletingId == entry.id
-                        ? null
-                        : () {
-                            final box =
-                                context.findRenderObject()! as RenderBox;
-                            widget.onSecondaryTap(
-                              box.localToGlobal(
-                                box.size.bottomLeft(Offset.zero),
-                              ),
-                            );
-                          },
-                  )),
+                  builder: (context) => Material(
+                    color: widget.th.bgElevated,
+                    shape: const CircleBorder(),
+                    child: IconButton(
+                      tooltip: widget.actionsLabel,
+                      icon: const Icon(LucideIcons.ellipsis, size: 20),
+                      onPressed: widget.deletingId == entry.id
+                          ? null
+                          : () {
+                              final box =
+                                  context.findRenderObject()! as RenderBox;
+                              widget.onSecondaryTap(
+                                box.localToGlobal(
+                                  box.size.bottomLeft(Offset.zero),
+                                ),
+                              );
+                            },
+                    ),
+                  ),
                 ),
               ),
               if (_cardHovered || widget.deletingId == entry.id)
                 Positioned(
                   top: 8,
                   left: 8,
-                  child: Material(color:widget.th.bgElevated,shape:const CircleBorder(),child:IconButton(tooltip:widget.deleteConfirmLabel,onPressed:widget.deletingId==entry.id?null:widget.onDelete,icon:widget.deletingId==entry.id?const SizedBox.square(dimension:Workspace.iconSmall,child:CircularProgressIndicator(strokeWidth:2)):Icon(LucideIcons.trash2,color:widget.th.danger))),
+                  child: Material(
+                    color: widget.th.bgElevated,
+                    shape: const CircleBorder(),
+                    child: IconButton(
+                      tooltip: widget.deleteConfirmLabel,
+                      onPressed: widget.deletingId == entry.id
+                          ? null
+                          : widget.onDelete,
+                      icon: widget.deletingId == entry.id
+                          ? const SizedBox.square(
+                              dimension: Workspace.iconSmall,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Icon(LucideIcons.trash2, color: widget.th.danger),
+                    ),
+                  ),
                 ),
             ],
           ),

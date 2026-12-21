@@ -203,24 +203,55 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(spacing:Workspace.related,runSpacing:Workspace.related,crossAxisAlignment:WrapCrossAlignment.center,children:[
-            Semantics(header:true,child:Text(
-              widget.achievementsLoading ? title : '$title · $count${widget.achievementsTruncated ? ' *' : ''}',
-              semanticsLabel:widget.achievementsLoading?title:countLabel,
-              style:Theme.of(context).textTheme.titleMedium)),
-            if(showSearch)search,
-            Tooltip(message:allUnlocked?strings.clearAllTooltip:strings.markAllTooltip,
-              child:OutlinedButton(onPressed:widget.achievementsBusy||widget.achievements.isEmpty ? null : widget.onToggleAllAchievements,
-                child:Text(allUnlocked?strings.clearAll:strings.markAll))),
-            if(sync!=null)Tooltip(message:strings.syncTooltip,child:TsundokuButton(
-              variant:ButtonVariant.outline,
-              loading:widget.achievementsSyncing,
-              disabled:widget.achievementsBusy||widget.achievementsLoading,
-              onPressed:sync,
-              child:Text(strings.sync))),
-            if(widget.achievementsLoading)const SizedBox.square(dimension:Workspace.iconSmall,
-              child:CircularProgressIndicator(strokeWidth:2)),
-          ]),
+          Wrap(
+            spacing: Workspace.related,
+            runSpacing: Workspace.related,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  widget.achievementsLoading
+                      ? title
+                      : '$title · $count${widget.achievementsTruncated ? ' *' : ''}',
+                  semanticsLabel: widget.achievementsLoading
+                      ? title
+                      : countLabel,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              if (showSearch) search,
+              Tooltip(
+                message: allUnlocked
+                    ? strings.clearAllTooltip
+                    : strings.markAllTooltip,
+                child: OutlinedButton(
+                  onPressed:
+                      widget.achievementsBusy || widget.achievements.isEmpty
+                      ? null
+                      : widget.onToggleAllAchievements,
+                  child: Text(allUnlocked ? strings.clearAll : strings.markAll),
+                ),
+              ),
+              if (sync != null)
+                Tooltip(
+                  message: strings.syncTooltip,
+                  child: TsundokuButton(
+                    variant: ButtonVariant.outline,
+                    loading: widget.achievementsSyncing,
+                    disabled:
+                        widget.achievementsBusy || widget.achievementsLoading,
+                    onPressed: sync,
+                    child: Text(strings.sync),
+                  ),
+                ),
+              if (widget.achievementsLoading)
+                const SizedBox.square(
+                  dimension: Workspace.iconSmall,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+            ],
+          ),
           const SizedBox(height: 12), // space-y-3
           if (widget.achievementsLoading)
             Wrap(
@@ -338,7 +369,11 @@ class _GameDetailSectionState extends ConsumerState<GameDetailSection> {
         controller: _searchController,
         onChanged: _updateSearch,
         placeholder: t.detail.gameAchievements.searchPlaceholder,
-        prefixIcon: Icon(LucideIcons.search, size: Workspace.iconSmall, color: th.textMuted),
+        prefixIcon: Icon(
+          LucideIcons.search,
+          size: Workspace.iconSmall,
+          color: th.textMuted,
+        ),
         suffix: _searchQuery.isNotEmpty
             ? IconButton(
                 tooltip: t.settingsModal.sections.clearSearch,
@@ -384,11 +419,9 @@ class _AchievementCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8), // rounded-lg
             border: Border.all(
-              color: isUnlocked
-                  ? th.success
-                  : th.borderSubtle,
+              color: isUnlocked ? th.success : th.borderSubtle,
             ),
-            color:th.bgSurface,
+            color: th.bgSurface,
           ),
           child: Row(
             children: [
@@ -429,9 +462,7 @@ class _AchievementCard extends StatelessWidget {
                         child: Icon(
                           LucideIcons.trophy,
                           size: 16,
-                          color: isUnlocked
-                              ? th.success
-                              : th.warning,
+                          color: isUnlocked ? th.success : th.warning,
                         ),
                       ),
                     if (isUnlocked)
@@ -443,9 +474,13 @@ class _AchievementCard extends StatelessWidget {
                           height: 16,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color:th.bgSurface,
+                            color: th.bgSurface,
                           ),
-                          child:Icon(LucideIcons.circleCheck,size:Workspace.iconSmall,color:th.success),
+                          child: Icon(
+                            LucideIcons.circleCheck,
+                            size: Workspace.iconSmall,
+                            color: th.success,
+                          ),
                         ),
                       ),
                   ],
@@ -463,9 +498,7 @@ class _AchievementCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12, // text-xs
                         fontWeight: FontWeight.w600, // font-semibold
-                        color: isUnlocked
-                            ? th.success
-                            : th.textPrimary,
+                        color: isUnlocked ? th.success : th.textPrimary,
                       ),
                     ),
                     if (ach.description != null && ach.description!.isNotEmpty)
@@ -530,16 +563,30 @@ class _Pagination extends StatelessWidget {
           ),
           const SizedBox(height: Workspace.related), // gap-3 vertical
           Wrap(
-            spacing:Workspace.related, // gap-1.5
-            runSpacing:Workspace.related,
+            spacing: Workspace.related, // gap-1.5
+            runSpacing: Workspace.related,
             children: [
-              TextButton(onPressed:currentPage==1?null:()=>onGoToPage(currentPage-1),child:Text(previousLabel)),
-              for(final page in pages)
-                if(page is int)
-                  ChoiceChip(label:Text(page.toString()),selected:currentPage==page,onSelected:(_)=>onGoToPage(page))
+              TextButton(
+                onPressed: currentPage == 1
+                    ? null
+                    : () => onGoToPage(currentPage - 1),
+                child: Text(previousLabel),
+              ),
+              for (final page in pages)
+                if (page is int)
+                  ChoiceChip(
+                    label: Text(page.toString()),
+                    selected: currentPage == page,
+                    onSelected: (_) => onGoToPage(page),
+                  )
                 else
                   const Text('...'),
-              TextButton(onPressed:currentPage==totalPages?null:()=>onGoToPage(currentPage+1),child:Text(nextLabel)),
+              TextButton(
+                onPressed: currentPage == totalPages
+                    ? null
+                    : () => onGoToPage(currentPage + 1),
+                child: Text(nextLabel),
+              ),
             ],
           ),
         ],

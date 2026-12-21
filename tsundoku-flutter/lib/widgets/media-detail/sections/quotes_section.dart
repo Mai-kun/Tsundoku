@@ -334,11 +334,7 @@ class _QuoteCardState extends ConsumerState<DetailQuoteCard> {
       padding: const EdgeInsets.all(14), // p-3.5
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8), // rounded-lg
-        border: Border.all(
-          color: _hovered
-              ? th.borderStrong
-              : th.borderSubtle,
-        ),
+        border: Border.all(color: _hovered ? th.borderStrong : th.borderSubtle),
         color: _hovered ? th.bgHover : th.bgHover,
       ),
       child: Row(

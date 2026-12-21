@@ -314,9 +314,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                     height: 6, // h-1.5
                     width: double.infinity,
                     decoration: BoxDecoration(
-                      border: Border.all(
-                        color: th.borderSubtle,
-                      ),
+                      border: Border.all(color: th.borderSubtle),
                       color: th.roles.track,
                     ),
                     child: FractionallySizedBox(
@@ -346,9 +344,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
             Container(
               padding: const EdgeInsets.only(top: 12), // pt-3
               decoration: BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: th.borderSubtle),
-                ),
+                border: Border(top: BorderSide(color: th.borderSubtle)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

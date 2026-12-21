@@ -78,18 +78,23 @@ class _DetailTabsState extends ConsumerState<DetailTabs>
             isScrollable: true,
             tabAlignment: TabAlignment.start,
             onTap: (index) => widget.onSelect(_tabs[index]),
-            dividerColor:th.borderSubtle,
-            indicatorSize:TabBarIndicatorSize.label,
-            indicatorColor:th.roles.link,
-            labelColor:th.textPrimary,
-            unselectedLabelColor:th.textMuted,
-            labelStyle:Theme.of(context).textTheme.labelLarge,
-            labelPadding:const EdgeInsets.symmetric(horizontal:Workspace.field),
+            dividerColor: th.borderSubtle,
+            indicatorSize: TabBarIndicatorSize.label,
+            indicatorColor: th.roles.link,
+            labelColor: th.textPrimary,
+            unselectedLabelColor: th.textMuted,
+            labelStyle: Theme.of(context).textTheme.labelLarge,
+            labelPadding: const EdgeInsets.symmetric(
+              horizontal: Workspace.field,
+            ),
             tabs: [
               for (final tab in _tabs)
                 Tab(
-                  height: MediaQuery.textScalerOf(context).scale(Workspace.touch).clamp(Workspace.touch,double.infinity).toDouble(),
-                  child: _tabContent(t,th,tab),
+                  height: MediaQuery.textScalerOf(context)
+                      .scale(Workspace.touch)
+                      .clamp(Workspace.touch, double.infinity)
+                      .toDouble(),
+                  child: _tabContent(t, th, tab),
                 ),
             ],
           ),

@@ -574,9 +574,7 @@ class _PortraitCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12), // rounded-xl
-        border: Border.all(
-          color: TsundokuTheme.of(context).borderSubtle,
-        ),
+        border: Border.all(color: TsundokuTheme.of(context).borderSubtle),
         color: TsundokuTheme.of(context).bgHover,
       ),
       clipBehavior: Clip.antiAlias,
@@ -842,7 +840,9 @@ class _RowEntry extends ConsumerWidget {
                         width: photoW,
                         height: photoH,
                         decoration: BoxDecoration(
-                          border: Border.all(color: TsundokuTheme.of(context).borderSubtle),
+                          border: Border.all(
+                            color: TsundokuTheme.of(context).borderSubtle,
+                          ),
                         ),
                         child: TsundokuImage(
                           src: entry.voicePhotoUrl,

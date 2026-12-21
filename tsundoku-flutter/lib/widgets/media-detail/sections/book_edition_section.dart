@@ -95,11 +95,7 @@ class _BookEditionSectionState extends ConsumerState<BookEditionSection> {
         children: [
           Row(
             children: [
-              Icon(
-                LucideIcons.library,
-                size: 16,
-                color: th.accentSoft,
-              ),
+              Icon(LucideIcons.library, size: 16, color: th.accentSoft),
               const SizedBox(width: 8), // gap-2
               Text(
                 edition.heading.toUpperCase(),
@@ -131,10 +127,9 @@ class _BookEditionSectionState extends ConsumerState<BookEditionSection> {
                         ), // px-3 py-2
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(8), // rounded-lg
-                          border: Border.all(
-                            color: th.bgHover,
-                          ),
-                          color: TsundokuTheme.of(context).bgHover, // bg-black/15
+                          border: Border.all(color: th.bgHover),
+                          color: TsundokuTheme.of(context)
+                              .bgHover, // bg-black/15
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,

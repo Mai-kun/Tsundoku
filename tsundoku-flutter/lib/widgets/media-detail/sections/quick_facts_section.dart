@@ -153,9 +153,7 @@ class QuickFactsSection extends ConsumerWidget {
                 ), // px-3 py-1.5
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(8), // rounded-lg
-                  border: Border.all(
-                    color: th.borderSubtle,
-                  ),
+                  border: Border.all(color: th.borderSubtle),
                   color: th.bgSurface.withAlpha(153), // bg-surface/60
                 ),
                 child: Text(

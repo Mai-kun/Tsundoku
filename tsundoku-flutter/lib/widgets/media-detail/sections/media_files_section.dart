@@ -181,10 +181,15 @@ class _MediaFilesSectionState extends ConsumerState<MediaFilesSection> {
         count: widget.attachments.length,
         dragging: _isDragging,
         action: IconButton(
-          tooltip:t.detail.filesAttach,
-          onPressed:_uploading?null:_pickAndUpload,
-          icon:_uploading?const SizedBox.square(dimension:Workspace.iconSmall,child:CircularProgressIndicator(strokeWidth:2)):
-            const Icon(LucideIcons.plus)),
+          tooltip: t.detail.filesAttach,
+          onPressed: _uploading ? null : _pickAndUpload,
+          icon: _uploading
+              ? const SizedBox.square(
+                  dimension: Workspace.iconSmall,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(LucideIcons.plus),
+        ),
         child: widget.attachments.isEmpty
             ? Text(
                 t.detail.filesEmpty,
@@ -229,11 +234,7 @@ class DetailFilesPanel extends ConsumerWidget {
       padding: const EdgeInsets.all(Workspace.inset), // p-5
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12), // rounded-xl
-        border: Border.all(
-          color: dragging
-              ? th.accentSoft
-              : th.bgHover,
-        ),
+        border: Border.all(color: dragging ? th.accentSoft : th.bgHover),
         color: dragging ? th.bgCard : th.bgSurface, // panel-line
       ),
       child: Column(
@@ -241,11 +242,7 @@ class DetailFilesPanel extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(
-                LucideIcons.paperclip,
-                size: 16,
-                color: th.accentSoft,
-              ),
+              Icon(LucideIcons.paperclip, size: 16, color: th.accentSoft),
               const SizedBox(width: 8), // gap-2
               Expanded(
                 child: Text(
@@ -331,36 +328,93 @@ class DetailFileRow extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context,WidgetRef ref) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final th = TsundokuTheme.of(context);
     final t = ref.watch(tProvider);
     final size = formatLocalizedFileSize(t, attachment.fileSizeBytes);
     final subtitle = [?memberTitle, size].join(' · ');
 
-    final text=Theme.of(context).textTheme;
-    final metadata=Row(children:[
-      Icon(_iconFor(attachment.fileName),size:Workspace.icon,color:th.roles.link),
-      const SizedBox(width:Workspace.field),
-      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(attachment.fileName,maxLines:2,overflow:TextOverflow.ellipsis,style:text.labelLarge),
-        Text(subtitle,style:text.bodySmall?.copyWith(color:th.textMuted)),
-      ])),
-    ]);
-    final actions=Wrap(spacing:Workspace.related,runSpacing:Workspace.related,children:[
-      if(onOpen!=null)
-        IconButton(tooltip:t.detail.filesOpen,onPressed:busy?null:onOpen,
-          icon:busy?const SizedBox.square(dimension:Workspace.iconSmall,child:CircularProgressIndicator(strokeWidth:2)):const Icon(LucideIcons.eye)),
-      IconButton(tooltip:t.detail.filesDownload,onPressed:onDownload,icon:const Icon(LucideIcons.download)),
-      if(onDelete!=null)
-        IconButton(tooltip:t.detail.filesDelete,onPressed:busy?null:onDelete,
-          icon:Icon(LucideIcons.trash2,semanticLabel:t.detail.filesDelete,color:busy?null:th.danger)),
-    ]);
-    return Padding(padding:const EdgeInsets.symmetric(vertical:Workspace.related),
-      child:LayoutBuilder(builder:(context,constraints){
-        if(constraints.maxWidth<360||MediaQuery.textScalerOf(context).scale(16)>20){
-          return Column(crossAxisAlignment:CrossAxisAlignment.start,spacing:Workspace.related,children:[metadata,actions]);
-        }
-        return Row(children:[Expanded(child:metadata),const SizedBox(width:Workspace.field),actions]);
-      }));
+    final text = Theme.of(context).textTheme;
+    final metadata = Row(
+      children: [
+        Icon(
+          _iconFor(attachment.fileName),
+          size: Workspace.icon,
+          color: th.roles.link,
+        ),
+        const SizedBox(width: Workspace.field),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                attachment.fileName,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: text.labelLarge,
+              ),
+              Text(
+                subtitle,
+                style: text.bodySmall?.copyWith(color: th.textMuted),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    final actions = Wrap(
+      spacing: Workspace.related,
+      runSpacing: Workspace.related,
+      children: [
+        if (onOpen != null)
+          IconButton(
+            tooltip: t.detail.filesOpen,
+            onPressed: busy ? null : onOpen,
+            icon: busy
+                ? const SizedBox.square(
+                    dimension: Workspace.iconSmall,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(LucideIcons.eye),
+          ),
+        IconButton(
+          tooltip: t.detail.filesDownload,
+          onPressed: onDownload,
+          icon: const Icon(LucideIcons.download),
+        ),
+        if (onDelete != null)
+          IconButton(
+            tooltip: t.detail.filesDelete,
+            onPressed: busy ? null : onDelete,
+            icon: Icon(
+              LucideIcons.trash2,
+              semanticLabel: t.detail.filesDelete,
+              color: busy ? null : th.danger,
+            ),
+          ),
+      ],
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Workspace.related),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 360 ||
+              MediaQuery.textScalerOf(context).scale(16) > 20) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: Workspace.related,
+              children: [metadata, actions],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: metadata),
+              const SizedBox(width: Workspace.field),
+              actions,
+            ],
+          );
+        },
+      ),
+    );
   }
 }

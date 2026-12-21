@@ -136,19 +136,13 @@ class _RelationLoadButtonState extends ConsumerState<RelationLoadButton> {
                   padding: const EdgeInsets.symmetric(horizontal: 10), // px-2.5
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(Workspace.radius),
-                    border: Border.all(
-                      color: th.borderSubtle,
-                    ),
+                    border: Border.all(color: th.borderSubtle),
                     color: th.bgSurface,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        LucideIcons.link2,
-                        size: 13,
-                        color: th.accentSoft,
-                      ),
+                      Icon(LucideIcons.link2, size: 13, color: th.accentSoft),
                       const SizedBox(width: 8), // gap-2
                       Flexible(
                         child: Text(

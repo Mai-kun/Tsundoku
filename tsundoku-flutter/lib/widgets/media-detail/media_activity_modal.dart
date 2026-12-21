@@ -167,17 +167,11 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
                 vertical: 16,
               ), // px-5 py-4
               decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(color: th.borderSubtle),
-                ),
+                border: Border(bottom: BorderSide(color: th.borderSubtle)),
               ),
               child: Row(
                 children: [
-                  Icon(
-                    LucideIcons.history,
-                    size: 18,
-                    color: th.accentSoft,
-                  ),
+                  Icon(LucideIcons.history, size: 18, color: th.accentSoft),
                   const SizedBox(width: 12), // gap-3
                   Expanded(
                     child: Column(
@@ -203,7 +197,11 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
                       ],
                     ),
                   ),
-                  IconButton(tooltip:t.detail.activityModal.close,onPressed:widget.onClose,icon:const Icon(LucideIcons.x)),
+                  IconButton(
+                    tooltip: t.detail.activityModal.close,
+                    onPressed: widget.onClose,
+                    icon: const Icon(LucideIcons.x),
+                  ),
                 ],
               ),
             ),
@@ -214,9 +212,7 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
               ), // px-5 py-3
               decoration: BoxDecoration(
                 color: th.bgSurface.withAlpha(77), // bg-surface/30
-                border: Border(
-                  bottom: BorderSide(color: th.borderSubtle),
-                ),
+                border: Border(bottom: BorderSide(color: th.borderSubtle)),
               ),
               child: Row(
                 children: [
@@ -258,9 +254,7 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
                         ), // px-3 py-1.5
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(8), // rounded-lg
-                          border: Border.all(
-                            color: th.bgHover,
-                          ),
+                          border: Border.all(color: th.bgHover),
                           color: th.bgSurface, // bg-field
                         ),
                         child: Text(
@@ -344,7 +338,10 @@ class _MediaActivityModalState extends ConsumerState<MediaActivityModal> {
                               ),
                             ),
                             const SizedBox(height: 12), // gap-3
-                            OutlinedButton(onPressed:_retry,child:Text(t.common.retry)),
+                            OutlinedButton(
+                              onPressed: _retry,
+                              child: Text(t.common.retry),
+                            ),
                           ],
                         ),
                       )
@@ -522,7 +519,8 @@ class _ActivityRow extends StatelessWidget {
                       LucideIcons.trash2,
                       size: 13,
                       color: busy
-                          ? TsundokuTheme.of(context).textMuted // disabled:opacity-40
+                          ? TsundokuTheme.of(context)
+                                .textMuted // disabled:opacity-40
                           : th.textMuted,
                     ), // text-muted
             ),

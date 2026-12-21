@@ -38,18 +38,46 @@ class OverwriteConfirmModal extends ConsumerWidget {
       closable: !busy,
       onClose: onClose,
       size: ModalSize.md,
-      child:SingleChildScrollView(child:Column(
-        mainAxisSize: MainAxisSize.min, crossAxisAlignment:CrossAxisAlignment.stretch, children:[
-          Semantics(header:true, child:Text(t.detail.overwriteTitle,style:Theme.of(context).textTheme.titleMedium)),
-          const SizedBox(height:Workspace.related),
-          Text(t.detail.overwriteHint,style:Theme.of(context).textTheme.bodyMedium?.copyWith(color:th.textMuted)),
-          const SizedBox(height:Workspace.group),
-          TsundokuButton(variant:ButtonVariant.primary,disabled:busy,onPressed:onFillMissing,child:Text(t.detail.overwriteSafe)),
-          const SizedBox(height:Workspace.related),
-          TsundokuButton(variant:ButtonVariant.danger,disabled:busy,onPressed:onOverwrite,child:Text(t.detail.overwriteFull)),
-          const SizedBox(height:Workspace.related),
-          TextButton(onPressed:busy?null:onClose,child:Text(t.detail.overwriteCancel)),
-        ])),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                t.detail.overwriteTitle,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            const SizedBox(height: Workspace.related),
+            Text(
+              t.detail.overwriteHint,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: th.textMuted),
+            ),
+            const SizedBox(height: Workspace.group),
+            TsundokuButton(
+              variant: ButtonVariant.primary,
+              disabled: busy,
+              onPressed: onFillMissing,
+              child: Text(t.detail.overwriteSafe),
+            ),
+            const SizedBox(height: Workspace.related),
+            TsundokuButton(
+              variant: ButtonVariant.danger,
+              disabled: busy,
+              onPressed: onOverwrite,
+              child: Text(t.detail.overwriteFull),
+            ),
+            const SizedBox(height: Workspace.related),
+            TextButton(
+              onPressed: busy ? null : onClose,
+              child: Text(t.detail.overwriteCancel),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

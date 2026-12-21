@@ -19,7 +19,6 @@ import '../../shared/ui/text_field.dart';
 import '../../shared/ui/tsundoku_image.dart';
 import '../../shared/ui/tsundoku_scroll.dart';
 
-
 /// Anime is its own search bucket; anything the aggregator does not know
 /// becomes "all".
 const Set<String> _kSearchable = <String>{
@@ -311,9 +310,7 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
                   vertical: 12,
                 ), // px-5 py-3
                 decoration: BoxDecoration(
-                  border: Border(
-                    top: BorderSide(color: th.borderSubtle),
-                  ),
+                  border: Border(top: BorderSide(color: th.borderSubtle)),
                 ),
                 child: Text(
                   errorMessage(_linkError!, ref.read(i18nProvider)),
@@ -426,10 +423,7 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
               _scheduleSearch();
             },
             onSubmitted: (_) => _scheduleSearch(),
-            style: TextStyle(
-              fontSize: 14,
-              color: th.textPrimary,
-            ), // text-sm
+            style: TextStyle(fontSize: 14, color: th.textPrimary), // text-sm
             placeholder: t.mediaDetailUi.relink.titlePlaceholder,
             hintStyle: TextStyle(fontSize: 14, color: th.textMuted),
           ),
@@ -486,10 +480,7 @@ class _RelinkSourceModalState extends ConsumerState<RelinkSourceModal> {
                     const TextSpan(text: ': '),
                     TextSpan(
                       text: widget.currentSource,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: th.textPrimary,
-                      ),
+                      style: TextStyle(fontSize: 12, color: th.textPrimary),
                     ),
                   ],
                 ),
@@ -593,9 +584,7 @@ class _ResultRow extends StatelessWidget {
       padding: const EdgeInsets.all(10), // p-2.5
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8), // rounded-lg
-        border: Border.all(
-          color: th.borderSubtle,
-        ),
+        border: Border.all(color: th.borderSubtle),
         color: th.bgSurface, // --color-panel-line = var(--bg-surface)
       ),
       child: Row(

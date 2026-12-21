@@ -65,11 +65,7 @@ class _TrailerSectionState extends ConsumerState<TrailerSection> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              LucideIcons.film,
-              size: 26,
-              color: th.textMuted,
-            ),
+            Icon(LucideIcons.film, size: 26, color: th.textMuted),
             const SizedBox(height: 8), // mb-2
             Text(
               t.detail.trailerNotFound,
@@ -106,12 +102,17 @@ class _TrailerSectionState extends ConsumerState<TrailerSection> {
                     fit: BoxFit.cover,
                     errorWidget: Container(color: Colors.black),
                   ),
-                  ColoredBox(color:Colors.black.withAlpha(96)),
-                  Center(child:IconButton.filled(
-                    tooltip:t.detail.trailerTitle,
-                    onPressed:()=>setState(()=>_playing=true),
-                    icon:const Icon(LucideIcons.play,size:Workspace.iconLarge),
-                  )),
+                  ColoredBox(color: Colors.black.withAlpha(96)),
+                  Center(
+                    child: IconButton.filled(
+                      tooltip: t.detail.trailerTitle,
+                      onPressed: () => setState(() => _playing = true),
+                      icon: const Icon(
+                        LucideIcons.play,
+                        size: Workspace.iconLarge,
+                      ),
+                    ),
+                  ),
                   Positioned(
                     top: Workspace.related,
                     right: Workspace.related,

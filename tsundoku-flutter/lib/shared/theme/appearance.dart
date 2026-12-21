@@ -2,9 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../utils/ui_settings.dart';
+import 'system_accent.dart';
 import 'tsundoku_theme.dart';
 import 'tsundoku_tokens.dart';
 import 'visual_preferences.dart';
+
+export 'system_accent.dart' show systemAccentProvider;
 
 /// Transient picker state is never serialized. A stale page may only release
 /// the draft it published, never the draft of a subsequently opened page.
@@ -19,8 +22,6 @@ class VisualPreview extends Notifier<VisualPreferences?> {
 
 final visualPreviewProvider =
     NotifierProvider<VisualPreview, VisualPreferences?>(VisualPreview.new);
-
-final systemAccentProvider = Provider<Color?>((ref) => null);
 
 class _AccessibilityObserver with WidgetsBindingObserver {
   _AccessibilityObserver(this.onChange);

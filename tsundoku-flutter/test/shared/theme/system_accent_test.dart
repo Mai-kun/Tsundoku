@@ -33,34 +33,37 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  test('picker and theme share one read and release their last watch', () async {
-    final calls = <String>[];
-    final lateReply = Completer<int>();
-    messenger.setMockMethodCallHandler(_channel, (call) async {
-      calls.add(call.method);
-      if (calls.length == 1) return lateReply.future;
-      return 0x123456;
-    });
-    final container = ProviderContainer.test();
-    final first = container.listen(systemAccentProvider, (_, _) {});
-    final second = container.listen(systemAccentProvider, (_, _) {});
-    expect(first.read(), isNull);
-    expect(calls, ['read']);
-    await changed();
-    await settle(container);
-    expect(second.read(), const Color(0xff123456));
-    lateReply.complete(0xabcdef);
-    await settle(container);
-    expect(first.read(), const Color(0xff123456));
-    first.close();
-    await container.pump();
-    expect(calls, ['read', 'read']);
-    second.close();
-    await container.pump();
-    await settle(container);
-    await changed();
-    expect(calls, ['read', 'read', 'stop']);
-  });
+  test(
+    'picker and theme share one read and release their last watch',
+    () async {
+      final calls = <String>[];
+      final lateReply = Completer<int>();
+      messenger.setMockMethodCallHandler(_channel, (call) async {
+        calls.add(call.method);
+        if (calls.length == 1) return lateReply.future;
+        return 0x123456;
+      });
+      final container = ProviderContainer.test();
+      final first = container.listen(systemAccentProvider, (_, _) {});
+      final second = container.listen(systemAccentProvider, (_, _) {});
+      expect(first.read(), isNull);
+      expect(calls, ['read']);
+      await changed();
+      await settle(container);
+      expect(second.read(), const Color(0xff123456));
+      lateReply.complete(0xabcdef);
+      await settle(container);
+      expect(first.read(), const Color(0xff123456));
+      first.close();
+      await container.pump();
+      expect(calls, ['read', 'read']);
+      second.close();
+      await container.pump();
+      await settle(container);
+      await changed();
+      expect(calls, ['read', 'read', 'stop']);
+    },
+  );
 
   test('Linux portal absence or invalid samples revert to palette', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
@@ -74,7 +77,14 @@ void main() {
     final sample = container.listen(systemAccentProvider, (_, _) {});
     await settle(container);
     expect(sample.read(), const Color(0xff000000));
-    for (final expected in [null, const Color(0xffffffff), null, null, null, null]) {
+    for (final expected in [
+      null,
+      const Color(0xffffffff),
+      null,
+      null,
+      null,
+      null,
+    ]) {
       await changed();
       await settle(container);
       expect(sample.read(), expected);

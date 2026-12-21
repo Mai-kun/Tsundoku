@@ -162,7 +162,8 @@ class _HistoryViewState extends ConsumerState<HistoryView>
         if (page.version != start.version ||
             page.cycleIds.any(start.cycleIds.contains)) {
           // A correction or deletion can move every offset in a later page.
-          return _loadAllItems(++_itemsSequence);
+          await _loadAllItems(++_itemsSequence);
+          return;
         }
         page = _ChroniclePage(
           [...start.items, ...page.items],
@@ -435,8 +436,9 @@ class _HistoryViewState extends ConsumerState<HistoryView>
     if (_page.archived.contains((item.id, item.cycleOrdinal))) {
       return t.cycles.past(number: item.cycleOrdinal);
     }
-    if (item.cycleOrdinal > 1)
+    if (item.cycleOrdinal > 1) {
       return t.cycles.current(number: item.cycleOrdinal);
+    }
     return null;
   }
 

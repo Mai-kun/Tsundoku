@@ -15,6 +15,7 @@ import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 import 'package:tsundoku_flutter/views/franchise_group_detail_view.dart';
+import 'package:tsundoku_flutter/widgets/media-card/card_title_block.dart';
 import 'package:tsundoku_flutter/widgets/media-card/media_card.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/media_files_section.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/notes_section.dart';
@@ -1075,6 +1076,9 @@ void main() {
       );
       expect(cards, findsNWidgets(2));
       expect(tester.getSize(cards.first).width, greaterThan(200));
+      final size = tester.getSize(cards.first);
+      final caption = cardCaptionHeight(tester.element(cards.first), progress: false);
+      expect(size.height, closeTo(size.width * 1.5 + caption, 0.01));
       await tester.ensureVisible(cards.first);
       await tester.tap(cards.first);
       expect(opened, 'book-1');

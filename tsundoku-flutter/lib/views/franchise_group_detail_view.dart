@@ -21,7 +21,6 @@ import '../shared/api/franchises.dart';
 import '../shared/api/server_connections.dart';
 import '../shared/i18n/index.dart';
 import '../shared/platform/platform.dart';
-import '../shared/theme/tsundoku_theme.dart' show TsundokuPalette;
 import '../shared/theme/tsundoku_tokens.dart';
 import '../shared/types/index.dart';
 import '../shared/ui/button.dart';
@@ -31,6 +30,7 @@ import '../shared/ui/panel.dart';
 import '../shared/ui/popover_menu.dart';
 import '../shared/ui/toast.dart';
 import '../shared/ui/tsundoku_image.dart';
+import '../widgets/media-card/card_title_block.dart' show cardCaptionHeight;
 import '../widgets/media-card/card_types.dart';
 import '../widgets/media-card/media_card.dart';
 import '../widgets/media-detail/detail_characteristics_panel.dart';
@@ -521,15 +521,9 @@ class _FranchiseGroupDetailViewState
           children: [
             Text(
               group.summary.title,
-              style: const TextStyle(
-                fontSize: 30,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -.75,
-                height: 1.2,
-                color: Colors.white,
-              ),
+              style: Theme.of(context).textTheme.headlineSmall,
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: Workspace.tight),
             Text(
               t.franchise.partCount(count: group.summary.memberCount),
               style: _numbers.copyWith(

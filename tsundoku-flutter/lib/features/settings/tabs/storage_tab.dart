@@ -372,17 +372,17 @@ class _StorageTabState extends ConsumerState<StorageTab> {
               margin: const EdgeInsets.only(bottom: 16),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.red.withAlpha(25),
-                borderRadius: BorderRadius.circular(8),
+                color: theme.roles.subtle,
+                borderRadius: BorderRadius.circular(Workspace.radius),
               ),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(
                       _error!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: Color(0xFFFCA5A5),
+                        color: theme.danger,
                       ),
                     ),
                   ),
@@ -402,22 +402,22 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                 margin: const EdgeInsets.only(bottom: 16),
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0x1FF59E0B),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0x66F59E0B)),
+                  color: theme.roles.subtle,
+                  borderRadius: BorderRadius.circular(Workspace.radius),
+                  border: Border.all(color: theme.borderSubtle),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(top: 2),
                       child: Icon(
                         LucideIcons.shieldAlert,
                         size: 16,
-                        color: Color(0xFFFBBF24),
+                        color: theme.warning,
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: Workspace.related),
                     Expanded(
                       child: Text(
                         t.settingsModal.storage.devSandboxNotice,
@@ -453,7 +453,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                     color: theme.textMuted,
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: Workspace.group),
 
                 // Storage Mode Selection
                 Column(
@@ -516,7 +516,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                           color: theme.textSecondary,
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: Workspace.related),
                       TsundokuTextField(
                         controller: _customPathController,
                         enabled: !_isSavingStorage,
@@ -528,7 +528,6 @@ class _StorageTabState extends ConsumerState<StorageTab> {
 
                     const SizedBox(height: 16),
                     InkWell(
-                      hoverColor: Colors.transparent,
                       onTap: _isSavingStorage
                           ? null
                           : () => setState(
@@ -540,8 +539,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                         children: [
                           Checkbox(
                             value: _migrateExistingData,
-                            hoverColor: Colors.transparent,
-                            activeColor: theme.accent,
+
                             onChanged: _isSavingStorage
                                 ? null
                                 : (val) => setState(
@@ -561,9 +559,9 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                       ),
                     ),
 
-                    const SizedBox(height: 14),
-                    const Divider(color: Color(0x14FFFFFF)),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: Workspace.field),
+                    Divider(color: theme.borderSubtle),
+                    const SizedBox(height: Workspace.field),
 
                     // Current active paths
                     Builder(
@@ -595,39 +593,39 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                                 color: theme.textSecondary,
                               ),
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: Workspace.related),
                             _buildPathRow(
                               t.settingsModal.storage.dbPathLabel,
                               current.databaseFilePath,
                               theme,
                             ),
-                            const Divider(color: Color(0x0DFFFFFF), height: 1),
+                            Divider(color: theme.borderSubtle, height: 1),
                             _buildPathRow(
                               t.settingsModal.storage.coversPathLabel,
                               current.mediaDirectory,
                               theme,
                             ),
-                            const Divider(color: Color(0x0DFFFFFF), height: 1),
+                            Divider(color: theme.borderSubtle, height: 1),
                             _buildPathRow(
                               t.settingsModal.storage.logsPathLabel,
                               current.logsDirectory,
                               theme,
                             ),
-                            const Divider(color: Color(0x0DFFFFFF), height: 1),
+                            Divider(color: theme.borderSubtle, height: 1),
                             _buildPathRow(
                               t.settingsModal.storage.settingsFile,
                               settingsFilePath,
                               theme,
                             ),
-                            const Divider(color: Color(0x0DFFFFFF), height: 1),
+                            Divider(color: theme.borderSubtle, height: 1),
                             _buildPathRow(
                               t.settingsModal.storage.storageConfigFile,
                               storageConfigFilePath,
                               theme,
                             ),
                             if (showSeparateClientSettings) ...[
-                              const Divider(
-                                color: Color(0x0DFFFFFF),
+                              Divider(
+                                color: theme.borderSubtle,
                                 height: 1,
                               ),
                               _buildPathRow(
@@ -637,14 +635,14 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                               ),
                             ],
                             if (hasSelectionChange) ...[
-                              const SizedBox(height: 14),
+                              const SizedBox(height: Workspace.field),
                               Container(
                                 padding: const EdgeInsets.all(14),
                                 decoration: BoxDecoration(
-                                  color: theme.accent.withAlpha(22),
-                                  borderRadius: BorderRadius.circular(10),
+                                  color: theme.roles.subtle,
+                                  borderRadius: BorderRadius.circular(Workspace.radius),
                                   border: Border.all(
-                                    color: theme.accent.withAlpha(110),
+                                    color: theme.borderSubtle,
                                   ),
                                 ),
                                 child: Column(
@@ -654,10 +652,10 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                                       children: [
                                         Icon(
                                           LucideIcons.arrowRight,
-                                          size: 14,
+                                          size: Workspace.iconSmall,
                                           color: theme.accentSoft,
                                         ),
-                                        const SizedBox(width: 6),
+                                        const SizedBox(width: Workspace.related),
                                         Expanded(
                                           child: Text(
                                             t
@@ -681,8 +679,8 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                                         theme,
                                         highlight: true,
                                       ),
-                                      const Divider(
-                                        color: Color(0x0DFFFFFF),
+                                      Divider(
+                                        color: theme.borderSubtle,
                                         height: 1,
                                       ),
                                       _buildPathRow(
@@ -691,8 +689,8 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                                         theme,
                                         highlight: true,
                                       ),
-                                      const Divider(
-                                        color: Color(0x0DFFFFFF),
+                                      Divider(
+                                        color: theme.borderSubtle,
                                         height: 1,
                                       ),
                                       _buildPathRow(
@@ -708,7 +706,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                                             .storage
                                             .customPathPlaceholder,
                                         style: TextStyle(
-                                          fontSize: 11,
+                                          fontSize: 12,
                                           color: theme.textMuted,
                                         ),
                                       ),
@@ -721,19 +719,8 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                       },
                     ),
 
-                    const SizedBox(height: 20),
+                    const SizedBox(height: Workspace.group),
                     ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: theme.accent,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 12,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
                       onPressed: _canSaveStorage
                           ? () => _handleSaveStorage(t)
                           : null,
@@ -741,12 +728,12 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                           ? Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const SizedBox(
+                                SizedBox(
                                   width: 14,
                                   height: 14,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    color: Colors.white,
+                                    color: theme.roles.onAccent,
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -816,35 +803,16 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                     runSpacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFB92B42),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
+                      TsundokuButton(
+                        variant:ButtonVariant.danger,
+                        loading:_searchCacheClearing,
                         onPressed:
                             _searchCacheConfirming ||
                                 _searchCacheClearing ||
                                 maintenanceDisabled
                             ? null
                             : () => _handleClearSearchCache(t),
-                        icon: _searchCacheClearing
-                            ? const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Icon(LucideIcons.trash2, size: 14),
-                        label: Text(
+                        child: Text(
                           t.settingsModal.storage.searchCacheClearButton,
                           style: const TextStyle(
                             fontSize: 12,
@@ -929,7 +897,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
               mainAxisSize: MainAxisSize.min,
               spacing: 6,
               children: [
-                const Icon(LucideIcons.gitFork, size: 14),
+                const Icon(LucideIcons.gitFork, size: Workspace.iconSmall),
                 Flexible(child: Text(labels.franchiseRescanButton)),
               ],
             ),
@@ -1002,7 +970,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
             if (state.hasError)
               TextButton.icon(
                 onPressed: () => ref.invalidate(franchiseCountingProvider),
-                icon: const Icon(LucideIcons.refreshCw, size: 14),
+                icon: const Icon(LucideIcons.refreshCw, size: Workspace.iconSmall),
                 label: Text(t.common.retry),
               ),
           ],
@@ -1088,18 +1056,18 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                           style: TextStyle(
                             fontSize: 12,
                             color: highlight
-                                ? Colors.white
+                                ? theme.textPrimary
                                 : theme.textSecondary,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: Workspace.related),
                       Icon(
                         LucideIcons.copy,
                         size: 12,
-                        color: theme.textMuted.withAlpha(160),
+                        color: theme.roles.disabled,
                       ),
                     ],
                   ),

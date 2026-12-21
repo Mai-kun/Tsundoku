@@ -266,20 +266,15 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     Translations t,
   ) {
     final sizeMb = (byteSize / (1024 * 1024)).toStringAsFixed(2);
-    final theme = TsundokuTheme.of(context);
 
     return showDialog<bool>(
       context: context,
-      barrierColor: const Color(0xCC090B10),
-      builder: (dialogCtx) => Dialog(
-        backgroundColor: const Color(0xFF151A26),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: Colors.white.withAlpha(20)),
-        ),
+      builder: (dialogCtx) {
+       final theme = TsundokuTheme.of(dialogCtx);
+       return Dialog(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -292,17 +287,17 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: Colors.amber.withAlpha(30),
+                        color: theme.roles.subtle,
                         shape: BoxShape.circle,
                       ),
                       alignment: Alignment.center,
-                      child: const Icon(
+                      child: Icon(
                         LucideIcons.triangleAlert,
                         size: 20,
-                        color: Colors.amber,
+                        color: theme.warning,
                       ),
                     ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: Workspace.field),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -334,7 +329,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                               color: theme.bgSurface,
                               borderRadius: BorderRadius.circular(6),
                               border: Border.all(
-                                color: Colors.white.withAlpha(25),
+                                color: theme.borderSubtle,
                               ),
                             ),
                             child: Row(
@@ -346,7 +341,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                                     color: theme.textMuted,
                                   ),
                                 ),
-                                const SizedBox(width: 6),
+                                const SizedBox(width: Workspace.related),
                                 Expanded(
                                   child: Text(
                                     '$fileName (${t.detail.filesSizeMb(size: sizeMb)})',
@@ -368,10 +363,8 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                   ],
                 ),
                 const SizedBox(height: 24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TextButton(
+                Wrap(alignment: WrapAlignment.end, runSpacing: Workspace.related, children:[
+                    TextButton(autofocus:true,
                       onPressed: () => Navigator.of(dialogCtx).pop(false),
                       child: Text(
                         t.settingsModal.backup.cancelButton,
@@ -379,17 +372,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red.shade700,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      onPressed: () => Navigator.of(dialogCtx).pop(true),
-                      icon: const Icon(LucideIcons.triangleAlert, size: 14),
-                      label: Text(t.settingsModal.backup.confirmButton),
+                    TsundokuButton(variant:ButtonVariant.danger,onPressed: () => Navigator.of(dialogCtx).pop(true),child: Text(t.settingsModal.backup.confirmButton),
                     ),
                   ],
                 ),
@@ -397,7 +380,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
             ),
           ),
         ),
-      ),
+      );},
     );
   }
 
@@ -506,7 +489,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
               children: [
                 if (!_isExportingConfig) ...[
                   const Icon(LucideIcons.download, size: 16),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: Workspace.related),
                 ],
                 Text(
                   _isExportingConfig
@@ -531,7 +514,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
               children: [
                 if (!_isImportingConfig && !_isPickingConfig) ...[
                   const Icon(LucideIcons.upload, size: 16),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: Workspace.related),
                 ],
                 Text(
                   _isImportingConfig
@@ -588,8 +571,8 @@ class _BackupTabState extends ConsumerState<BackupTab> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (!_isExporting) ...[
-                const Icon(LucideIcons.arrowDown, size: 14),
-                const SizedBox(width: 6),
+                const Icon(LucideIcons.arrowDown, size: Workspace.iconSmall),
+                const SizedBox(width: Workspace.related),
               ],
               Text(
                 _isExporting
@@ -648,8 +631,8 @@ class _BackupTabState extends ConsumerState<BackupTab> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (!exportingJson) ...[
-                  const Icon(LucideIcons.fileText, size: 14),
-                  const SizedBox(width: 6),
+                  const Icon(LucideIcons.fileText, size: Workspace.iconSmall),
+                  const SizedBox(width: Workspace.related),
                 ],
                 Text(
                   exportingJson
@@ -675,8 +658,8 @@ class _BackupTabState extends ConsumerState<BackupTab> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (!exportingCsv) ...[
-                  const Icon(LucideIcons.arrowDown, size: 14),
-                  const SizedBox(width: 6),
+                  const Icon(LucideIcons.arrowDown, size: Workspace.iconSmall),
+                  const SizedBox(width: Workspace.related),
                 ],
                 Text(
                   exportingCsv
@@ -722,8 +705,8 @@ class _BackupTabState extends ConsumerState<BackupTab> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (!_isRestoring && !_isPickingRestore) ...[
-                  const Icon(LucideIcons.rotateCcw, size: 14),
-                  const SizedBox(width: 6),
+                  const Icon(LucideIcons.rotateCcw, size: Workspace.iconSmall),
+                  const SizedBox(width: Workspace.related),
                 ],
                 Text(
                   _isRestoring
@@ -788,8 +771,8 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (!_isResetting) ...[
-                        const Icon(LucideIcons.trash2, size: 14),
-                        const SizedBox(width: 6),
+                        const Icon(LucideIcons.trash2, size: Workspace.iconSmall),
+                        const SizedBox(width: Workspace.related),
                       ],
                       Flexible(
                         child: Text(
@@ -821,7 +804,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                 table,
                 const Divider(height: 32),
                 configuration,
-                const SizedBox(height: 20),
+                const SizedBox(height: Workspace.group),
                 reset,
               ]
             : [

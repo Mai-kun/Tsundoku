@@ -358,7 +358,7 @@ void main() {
       await tester.tap(clear);
       await tester.pumpAndSettle();
       await tester.tap(
-        find.widgetWithText(TsundokuButton, 'Очистить кэш поиска'),
+        find.widgetWithText(TsundokuButton, 'Очистить кэш поиска').hitTestable(),
       );
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.textContaining('0 записей, 0 картинок'), findsOneWidget);

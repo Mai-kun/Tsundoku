@@ -165,7 +165,10 @@ void main() {
       final idleDecoration = idleContainer.decoration! as BoxDecoration;
       expect(idleDecoration.color, TsundokuTheme.obsidian.bgCanvas);
       expect(
-        (idleDecoration.border! as Border).top.color,
+        ((idleContainer.foregroundDecoration! as BoxDecoration).border!
+                as Border)
+            .top
+            .color,
         TsundokuTheme.obsidian.roles.input,
       );
 
@@ -173,10 +176,11 @@ void main() {
       await tester.pumpAndSettle();
 
       final focusedContainer = tester.widget<Container>(containerFinder);
-      final focusedDecoration = focusedContainer.decoration! as BoxDecoration;
+      final focusedDecoration =
+          focusedContainer.foregroundDecoration! as BoxDecoration;
       expect(
         (focusedDecoration.border! as Border).top.color,
-        TsundokuTheme.obsidian.accent,
+        TsundokuTheme.obsidian.roles.ring,
       );
     },
   );

@@ -1374,13 +1374,18 @@ class SearchModalState extends ConsumerState<SearchModal>
                       Expanded(
                         child: Text(
                           t.searchModal.title,
-                          style: Theme.of(context).textTheme.titleLarge,maxLines:2,overflow:TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleLarge,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       if (widget.onCreateManually case final create?)
                         IconButton(
                           tooltip: t.searchModal.createManually,
-                          icon: const Icon(LucideIcons.plus, size: Workspace.icon),
+                          icon: const Icon(
+                            LucideIcons.plus,
+                            size: Workspace.icon,
+                          ),
                           onPressed: create,
                         ),
                       IconButton(
@@ -1392,8 +1397,13 @@ class SearchModalState extends ConsumerState<SearchModal>
                   ),
                 ),
                 ConstrainedBox(
-                  constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(context).height*.29),
-                  child:SingleChildScrollView(primary:false,child:_buildSearchControls(t)),
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * .29,
+                  ),
+                  child: SingleChildScrollView(
+                    primary: false,
+                    child: _buildSearchControls(t),
+                  ),
                 ),
                 const Divider(height: 1),
                 Expanded(
@@ -1450,10 +1460,15 @@ class SearchModalState extends ConsumerState<SearchModal>
                     horizontal: Workspace.inset,
                     vertical: 8,
                   ),
-                  child:SingleChildScrollView(scrollDirection:Axis.horizontal,primary:false,child: Text(
-                    t.searchModal.quickSearchShortcuts,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color:theme.textMuted),
-                  )),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    primary: false,
+                    child: Text(
+                      t.searchModal.quickSearchShortcuts,
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: theme.textMuted),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -1471,9 +1486,11 @@ class SearchModalState extends ConsumerState<SearchModal>
   }
 
   // Budget the same space in the row builder and keyboard scroll offsets.
-  double get _scale => math.max(1.0, MediaQuery.textScalerOf(context).scale(14)/14);
+  double get _scale =>
+      math.max(1.0, MediaQuery.textScalerOf(context).scale(14) / 14);
   bool get _narrow => MediaQuery.sizeOf(context).width < 660 || _scale > 1.28;
-  double _controlExtent(double extent)=> math.max(TsundokuTheme.of(context).target(context),extent*_scale);
+  double _controlExtent(double extent) =>
+      math.max(TsundokuTheme.of(context).target(context), extent * _scale);
 
   Widget _buildSearchControls(Translations t) {
     final badge = detectQueryBadge(_query.trim());
@@ -1542,13 +1559,20 @@ class SearchModalState extends ConsumerState<SearchModal>
               ),
             ],
           ),
-          if(badge!=null && _narrow)
-            Text(badge.type==QueryBadgeType.link?t.searchModal.badgeLink:t.searchModal.badgeIsbn,style:Theme.of(context).textTheme.bodySmall),
+          if (badge != null && _narrow)
+            Text(
+              badge.type == QueryBadgeType.link
+                  ? t.searchModal.badgeLink
+                  : t.searchModal.badgeIsbn,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           if (!_settingsOnly)
             Flex(
-              direction:_narrow?Axis.vertical:Axis.horizontal,
+              direction: _narrow ? Axis.vertical : Axis.horizontal,
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment:_narrow?CrossAxisAlignment.stretch:CrossAxisAlignment.center,
+              crossAxisAlignment: _narrow
+                  ? CrossAxisAlignment.stretch
+                  : CrossAxisAlignment.center,
               spacing: Workspace.related,
               children: [
                 Flexible(
@@ -1589,7 +1613,6 @@ class SearchModalState extends ConsumerState<SearchModal>
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: InputChip(
-
                 label: Text(
                   _settingsOnly
                       ? t.searchModal.settingsScope
@@ -1622,13 +1645,21 @@ class SearchModalState extends ConsumerState<SearchModal>
           child: Row(
             spacing: 8,
             children: [
-              if(_narrow)
-                IconButton(tooltip:t.searchModal.backToLocal,onPressed:_showLocal,icon:const Icon(LucideIcons.arrowLeft))
-              else Flexible(flex:3,child:TextButton.icon(
-                onPressed: _showLocal,
-                icon: const Icon(LucideIcons.arrowLeft, size: 15),
-                label: Text(t.searchModal.backToLocal),
-              )),
+              if (_narrow)
+                IconButton(
+                  tooltip: t.searchModal.backToLocal,
+                  onPressed: _showLocal,
+                  icon: const Icon(LucideIcons.arrowLeft),
+                )
+              else
+                Flexible(
+                  flex: 3,
+                  child: TextButton.icon(
+                    onPressed: _showLocal,
+                    icon: const Icon(LucideIcons.arrowLeft, size: 15),
+                    label: Text(t.searchModal.backToLocal),
+                  ),
+                ),
               Expanded(
                 child: Text(
                   t.searchModal.externalResults,
@@ -1810,7 +1841,7 @@ class SearchModalState extends ConsumerState<SearchModal>
   }
 
   _SearchRow _heading(String label, TsundokuTheme theme) => (
-    height: Workspace.section*_scale,
+    height: Workspace.section * _scale,
     activate: null,
     preview: null,
     build: (_) => Padding(
@@ -1837,7 +1868,7 @@ class SearchModalState extends ConsumerState<SearchModal>
     void open() => _openLibraryItem(match.item);
 
     return (
-      height: QuickSearchResult.height(context,narrow:_narrow),
+      height: QuickSearchResult.height(context, narrow: _narrow),
       activate: open,
       preview: _libraryPreview(match, t, locale),
       build: (selected) => QuickSearchResult(
@@ -2045,7 +2076,7 @@ class SearchModalState extends ConsumerState<SearchModal>
           : position.pixels;
       final target = offset.clamp(0.0, position.maxScrollExtent).toDouble();
       if (target != position.pixels) {
-        if(TsundokuTheme.of(context).reducedMotion){
+        if (TsundokuTheme.of(context).reducedMotion) {
           _resultsScroll.jumpTo(target);
           return KeyEventResult.handled;
         }
@@ -2066,26 +2097,30 @@ class SearchModalState extends ConsumerState<SearchModal>
     final targetId = _addedId(item);
     final isAdding = _addingKey == key;
 
-    if(targetId!=null){
+    if (targetId != null) {
       return Tooltip(
-        message:t.searchModal.goToTitle,
-        child:OutlinedButton.icon(
-          onPressed:isAdding?null:()=>_openAdded(item,targetId),
-          icon:const Icon(LucideIcons.check),
-          label:Text(t.searchModal.inLibrary),
+        message: t.searchModal.goToTitle,
+        child: OutlinedButton.icon(
+          onPressed: isAdding ? null : () => _openAdded(item, targetId),
+          icon: const Icon(LucideIcons.check),
+          label: Text(t.searchModal.inLibrary),
         ),
       );
     }
     return FilledButton.icon(
-      onPressed:isAdding?null:()=>_addResult(item),
-      icon:isAdding? _addingIndicator(): const Icon(LucideIcons.plus),
-      label:Text(isAdding?t.searchModal.actions.addingToLibrary:t.searchModal.actions.addToLibrary),
+      onPressed: isAdding ? null : () => _addResult(item),
+      icon: isAdding ? _addingIndicator() : const Icon(LucideIcons.plus),
+      label: Text(
+        isAdding
+            ? t.searchModal.actions.addingToLibrary
+            : t.searchModal.actions.addToLibrary,
+      ),
     );
   }
 
-  Widget _addingIndicator()=>const SizedBox.square(
-    dimension:Workspace.iconSmall,
-    child:CircularProgressIndicator(strokeWidth:Workspace.focusWidth),
+  Widget _addingIndicator() => const SizedBox.square(
+    dimension: Workspace.iconSmall,
+    child: CircularProgressIndicator(strokeWidth: Workspace.focusWidth),
   );
 
   Widget _failureNotice(Translations t) {
@@ -2172,24 +2207,54 @@ class SearchModalState extends ConsumerState<SearchModal>
     List<_SearchRow> rows,
     int selected,
   ) {
-    final theme=TsundokuTheme.of(context);
-    final type=Theme.of(context).textTheme;
-    Widget message(String title,String hint,{bool error=false})=>Center(
-      child:SingleChildScrollView(
-        primary:false,
-        padding:EdgeInsets.all(theme.padding),
-        child:Semantics(liveRegion:error,child:Column(mainAxisSize:MainAxisSize.min,spacing:Workspace.tight,children:[
-          Text(title,textAlign:TextAlign.center,style:type.titleSmall?.copyWith(color:error?theme.dangerText:theme.textPrimary)),
-          Text(hint,textAlign:TextAlign.center,style:type.bodySmall?.copyWith(color:theme.textMuted)),
-        ])),
+    final theme = TsundokuTheme.of(context);
+    final type = Theme.of(context).textTheme;
+    Widget message(String title, String hint, {bool error = false}) => Center(
+      child: SingleChildScrollView(
+        primary: false,
+        padding: EdgeInsets.all(theme.padding),
+        child: Semantics(
+          liveRegion: error,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: Workspace.tight,
+            children: [
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: type.titleSmall?.copyWith(
+                  color: error ? theme.dangerText : theme.textPrimary,
+                ),
+              ),
+              Text(
+                hint,
+                textAlign: TextAlign.center,
+                style: type.bodySmall?.copyWith(color: theme.textMuted),
+              ),
+            ],
+          ),
+        ),
       ),
     );
-    if (!canSearch) {return message(t.searchModal.emptyQueryTitle,t.searchModal.emptyQueryHint); }
-    if (_searching && _activeType != 'all' && _results.isEmpty) { return _buildSkeletons(); }
-    if (_searchError != null) { return message(_formatErrorMessage(_searchError,locale),t.searchModal.errorHint,error:true); }
-    if(_results.isEmpty && !_searching){
-      if(_failedCategories.isNotEmpty)return const SizedBox.shrink();
-      return message(t.searchModal.emptyTitle,t.searchModal.emptyHint);
+    if (!canSearch) {
+      return message(
+        t.searchModal.emptyQueryTitle,
+        t.searchModal.emptyQueryHint,
+      );
+    }
+    if (_searching && _activeType != 'all' && _results.isEmpty) {
+      return _buildSkeletons();
+    }
+    if (_searchError != null) {
+      return message(
+        _formatErrorMessage(_searchError, locale),
+        t.searchModal.errorHint,
+        error: true,
+      );
+    }
+    if (_results.isEmpty && !_searching) {
+      if (_failedCategories.isNotEmpty) return const SizedBox.shrink();
+      return message(t.searchModal.emptyTitle, t.searchModal.emptyHint);
     }
     return _buildResultsList(
       rows,
@@ -2202,7 +2267,7 @@ class SearchModalState extends ConsumerState<SearchModal>
   }
 
   Widget _buildSkeletons({bool shrinkWrap = false}) {
-    final placeholder=TsundokuTheme.of(context).roles.subdued;
+    final placeholder = TsundokuTheme.of(context).roles.subdued;
     return ListView.separated(
       controller: shrinkWrap ? null : _skeletonsScrollController,
       padding: shrinkWrap ? EdgeInsets.zero : const EdgeInsets.only(right: 14),
@@ -2213,7 +2278,10 @@ class SearchModalState extends ConsumerState<SearchModal>
       separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (_, _) {
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: Workspace.related),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 8,
+            vertical: Workspace.related,
+          ),
           child: Row(
             children: [
               Container(
@@ -2352,7 +2420,7 @@ class SearchModalState extends ConsumerState<SearchModal>
           : t.searchModal.inspectorOpen,
     );
     return (
-      height: (_narrow ? 176.0 : 106.0)*_scale,
+      height: (_narrow ? 176.0 : 106.0) * _scale,
       preview: preview,
       activate: () {
         if (mediaId == null) {
@@ -2390,93 +2458,207 @@ class SearchModalState extends ConsumerState<SearchModal>
 
     final meta = _metaLine(result);
     final count = _countLabel(result, t);
-    final theme=TsundokuTheme.of(context);
-    final type=Theme.of(context).textTheme;
-    final muted=type.bodySmall?.copyWith(color:theme.textMuted);
-    final provider=result.externalSource;
-    final missing=ColoredBox(color:theme.bgElevated,child:Icon(LucideIcons.image,size:Workspace.iconLarge,color:theme.textMuted));
-    final poster=ClipRRect(
-      borderRadius:BorderRadius.circular(Workspace.radius),
-      child:SizedBox.fromSize(
-        size:QuickSearchResult.posterSize,
-        child:preview.cover!=null && preview.cover!.isNotEmpty
-          ? TsundokuImage(src:preview.cover,blurred:preview.blurred,forceRefresh:_coverForceRefresh,fit:BoxFit.cover,errorWidget:missing)
-          : missing,
+    final theme = TsundokuTheme.of(context);
+    final type = Theme.of(context).textTheme;
+    final muted = type.bodySmall?.copyWith(color: theme.textMuted);
+    final provider = result.externalSource;
+    final missing = ColoredBox(
+      color: theme.bgElevated,
+      child: Icon(
+        LucideIcons.image,
+        size: Workspace.iconLarge,
+        color: theme.textMuted,
       ),
     );
-    final actions=Row(mainAxisSize:MainAxisSize.min,spacing:Workspace.related,children:[
-      if(targetId!=null)...[
-        IconButton(
-          tooltip:t.searchModal.added,
-          onPressed:isAdding?null:()=>_openAdded(result,targetId),
-          icon:isAdding?_addingIndicator():Icon(LucideIcons.check,color:theme.success),
+    final poster = ClipRRect(
+      borderRadius: BorderRadius.circular(Workspace.radius),
+      child: SizedBox.fromSize(
+        size: QuickSearchResult.posterSize,
+        child: preview.cover != null && preview.cover!.isNotEmpty
+            ? TsundokuImage(
+                src: preview.cover,
+                blurred: preview.blurred,
+                forceRefresh: _coverForceRefresh,
+                fit: BoxFit.cover,
+                errorWidget: missing,
+              )
+            : missing,
+      ),
+    );
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: Workspace.related,
+      children: [
+        if (targetId != null) ...[
+          IconButton(
+            tooltip: t.searchModal.added,
+            onPressed: isAdding ? null : () => _openAdded(result, targetId),
+            icon: isAdding
+                ? _addingIndicator()
+                : Icon(LucideIcons.check, color: theme.success),
+          ),
+          IconButton(
+            tooltip: t.searchModal.goToTitle,
+            onPressed: () => _openAdded(result, targetId),
+            icon: const Icon(LucideIcons.arrowRight),
+          ),
+        ] else
+          IconButton(
+            tooltip: t.searchModal.actions.addToLibrary,
+            onPressed: isAdding ? null : () => _addResult(result),
+            icon: isAdding ? _addingIndicator() : const Icon(LucideIcons.plus),
+          ),
+      ],
+    );
+    final caption = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          result.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: type.titleSmall,
         ),
-        IconButton(tooltip:t.searchModal.goToTitle,onPressed:()=>_openAdded(result,targetId),icon:const Icon(LucideIcons.arrowRight)),
-      ] else IconButton(
-        tooltip:t.searchModal.actions.addToLibrary,
-        onPressed:isAdding?null:()=>_addResult(result),
-        icon:isAdding?_addingIndicator():const Icon(LucideIcons.plus),
-      ),
-    ]);
-    final caption=Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text(result.title,maxLines:1,overflow:TextOverflow.ellipsis,style:type.titleSmall),
-      if(result.originalTitle case final original? when original.isNotEmpty && original!=result.title)
-        Text(original,maxLines:1,overflow:TextOverflow.ellipsis,style:muted),
-    ]);
-    // Keep every metadata field reachable, including long direct-link labels.
-    final facts=SingleChildScrollView(
-      scrollDirection:Axis.horizontal,
-      primary:false,
-      child:DefaultTextStyle.merge(style:muted,child:Row(spacing:Workspace.related,children:[
-        if(result.isDirectUrl==true) TsundokuBadge(size:BadgeSize.xs,tone:BadgeTone.success,child:Text(t.searchModal.foundViaDirectLink)),
-        if(provider!=null && provider.isNotEmpty) _sourceLabel(provider,theme),
-        if(isNovel) TsundokuBadge(size:BadgeSize.xs,child:Text(t.detail.formats.novel)),
-        if(result.rating!=null && (provider==null || !disabledSources.contains(provider.toLowerCase())))
-          Row(spacing:Workspace.micro,children:[
-            Icon(LucideIcons.star,size:Workspace.iconSmall,color:theme.warningText),
-            Text(result.rating!.toStringAsFixed(1),style:muted?.copyWith(color:theme.warningText,fontFeatures:const [FontFeature.tabularFigures()])),
-          ]),
-        if(meta.isNotEmpty) Text(meta),
-        if(count!=null)Text(count),
-      ])),
+        if (result.originalTitle case final original?
+            when original.isNotEmpty && original != result.title)
+          Text(
+            original,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: muted,
+          ),
+      ],
     );
-    final desc=_cleanDescription(result.description);
-    final description=desc==null?null:Text(desc,maxLines:1,overflow:TextOverflow.ellipsis,style:muted);
+    // Keep every metadata field reachable, including long direct-link labels.
+    final facts = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      primary: false,
+      child: DefaultTextStyle.merge(
+        style: muted,
+        child: Row(
+          spacing: Workspace.related,
+          children: [
+            if (result.isDirectUrl == true)
+              TsundokuBadge(
+                size: BadgeSize.xs,
+                tone: BadgeTone.success,
+                child: Text(t.searchModal.foundViaDirectLink),
+              ),
+            if (provider != null && provider.isNotEmpty)
+              _sourceLabel(provider, theme),
+            if (isNovel)
+              TsundokuBadge(
+                size: BadgeSize.xs,
+                child: Text(t.detail.formats.novel),
+              ),
+            if (result.rating != null &&
+                (provider == null ||
+                    !disabledSources.contains(provider.toLowerCase())))
+              Row(
+                spacing: Workspace.micro,
+                children: [
+                  Icon(
+                    LucideIcons.star,
+                    size: Workspace.iconSmall,
+                    color: theme.warningText,
+                  ),
+                  Text(
+                    result.rating!.toStringAsFixed(1),
+                    style: muted?.copyWith(
+                      color: theme.warningText,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            if (meta.isNotEmpty) Text(meta),
+            if (count != null) Text(count),
+          ],
+        ),
+      ),
+    );
+    final desc = _cleanDescription(result.description);
+    final description = desc == null
+        ? null
+        : Text(
+            desc,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: muted,
+          );
     return SearchResultSurface(
-      key:ValueKey(preview.id),selected:selected,
-      onTap:()=>_openPreview(result),
-      onHover:(hovered){
-        if(hovered){_scheduleHoverPrefetch(result);} else {_cancelHoverPrefetch(result);}
+      key: ValueKey(preview.id),
+      selected: selected,
+      onTap: () => _openPreview(result),
+      onHover: (hovered) {
+        if (hovered) {
+          _scheduleHoverPrefetch(result);
+        } else {
+          _cancelHoverPrefetch(result);
+        }
       },
-      child:Padding(
-        padding:const EdgeInsets.symmetric(horizontal:Workspace.related,vertical:Workspace.tight),
-        child:_narrow
-          ? Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.stretch,spacing:Workspace.tight,children:[
-              Row(spacing:Workspace.related,children:[
-                poster,
-                Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[caption,actions])),
-              ]),
-              facts,
-              ?description,
-            ])
-          : Row(spacing:Workspace.field,children:[
-              poster,
-              Expanded(child:Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.start,spacing:Workspace.tight,children:[
-                caption,
-                facts,
-                ?description,
-              ])),
-              actions,
-            ]),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: Workspace.related,
+          vertical: Workspace.tight,
+        ),
+        child: _narrow
+            ? Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: Workspace.tight,
+                children: [
+                  Row(
+                    spacing: Workspace.related,
+                    children: [
+                      poster,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [caption, actions],
+                        ),
+                      ),
+                    ],
+                  ),
+                  facts,
+                  ?description,
+                ],
+              )
+            : Row(
+                spacing: Workspace.field,
+                children: [
+                  poster,
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: Workspace.tight,
+                      children: [caption, facts, ?description],
+                    ),
+                  ),
+                  actions,
+                ],
+              ),
       ),
     );
   }
 
-  Widget _sourceLabel(String provider,TsundokuTheme theme){
-    final source=theme.sourceTheme(provider);
-    return ColoredBox(color:source.surface,child:Padding(
-      padding:const EdgeInsets.symmetric(horizontal:Workspace.tight,vertical:Workspace.micro),
-      child:Text(provider,style:Theme.of(context).textTheme.labelSmall?.copyWith(color:source.text)),
-    ));
+  Widget _sourceLabel(String provider, TsundokuTheme theme) {
+    final source = theme.sourceTheme(provider);
+    return ColoredBox(
+      color: source.surface,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: Workspace.tight,
+          vertical: Workspace.micro,
+        ),
+        child: Text(
+          provider,
+          style: Theme.of(context).textTheme.labelSmall
+              ?.copyWith(color: source.text),
+        ),
+      ),
+    );
   }
 }

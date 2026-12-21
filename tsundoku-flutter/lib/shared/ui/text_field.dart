@@ -358,6 +358,11 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
           decoration: BoxDecoration(
             color: widget.backgroundColor ?? th.bgCanvas,
             borderRadius: BorderRadius.circular(widget.borderRadius),
+          ),
+          // A painted border must not consume space reserved for the suffix
+          // target or shift text as the focused stroke grows.
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(widget.borderRadius),
             border: Border.all(
               color: borderColor,
               width: _isFocused ? Workspace.focusWidth : Workspace.hairline,

@@ -29,7 +29,9 @@ class SearchResultSurface extends StatelessWidget {
         color: selected ? theme.roles.selected : Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Workspace.radius),
-          side: selected ? BorderSide(color: theme.roles.ring,width:Workspace.focusWidth) : BorderSide.none,
+          side: selected
+              ? BorderSide(color: theme.roles.ring, width: Workspace.focusWidth)
+              : BorderSide.none,
         ),
         clipBehavior: Clip.antiAlias,
         child: ExcludeFocus(
@@ -37,9 +39,7 @@ class SearchResultSurface extends StatelessWidget {
             canRequestFocus: false,
             onTap: onTap,
             onHover: onHover,
-            hoverColor: selected
-                ? Colors.transparent
-                : theme.roles.subtle,
+            hoverColor: selected ? Colors.transparent : theme.roles.subtle,
             child: child,
           ),
         ),
@@ -149,10 +149,7 @@ class _InspectorContent extends StatelessWidget {
                 ),
               ),
             ),
-            Text(
-              data.title,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+            Text(data.title, style: Theme.of(context).textTheme.titleMedium),
             if (data.alternateTitle case final alternate?
                 when alternate.isNotEmpty && alternate != data.title)
               Text(alternate, style: muted),

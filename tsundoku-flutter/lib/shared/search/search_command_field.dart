@@ -174,7 +174,8 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
         final top = _highlighted * _optionHeight;
         final position = _optionsScroll.position;
         if (top < position.pixels ||
-            top + _optionHeight > position.pixels + position.viewportDimension) {
+            top + _optionHeight >
+                position.pixels + position.viewportDimension) {
           _optionsScroll.jumpTo(
             top.clamp(0, position.maxScrollExtent).toDouble(),
           );
@@ -219,7 +220,9 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
             ? searchCommandSuggestions(draft.token, aliases)
             : const <String>[];
         final field = TsundokuTextField(
-          contentPadding: const EdgeInsetsDirectional.only(start:Workspace.related),
+          contentPadding: const EdgeInsetsDirectional.only(
+            start: Workspace.related,
+          ),
           controller: widget.controller,
           focusNode: _focus,
           autofocus: widget.autofocus,
@@ -236,7 +239,11 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
                     widget.controller.clear();
                     _emit('');
                   },
-                  child: Icon(LucideIcons.x, size: Workspace.iconSmall, color: th.textMuted),
+                  child: Icon(
+                    LucideIcons.x,
+                    size: Workspace.iconSmall,
+                    color: th.textMuted,
+                  ),
                 ),
               _button(
                 tooltip: t.searchModal.commandHint,
@@ -258,7 +265,10 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
               controller: _portal,
               overlayLocation: OverlayChildLocation.rootOverlay,
               overlayChildBuilder: (context) => Positioned(
-                width: math.min(280.0,MediaQuery.sizeOf(context).width - 2*Workspace.inset),
+                width: math.min(
+                  280.0,
+                  MediaQuery.sizeOf(context).width - 2 * Workspace.inset,
+                ),
                 child: CompositedTransformFollower(
                   link: _anchor,
                   showWhenUnlinked: false,
@@ -368,12 +378,8 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
     required VoidCallback onPressed,
     required Widget child,
   }) => SizedBox.square(
-    dimension:TsundokuTheme.of(context).target(context),
-    child:IconButton(
-      tooltip: tooltip,
-      onPressed: onPressed,
-      icon: child,
-    ),
+    dimension: TsundokuTheme.of(context).target(context),
+    child: IconButton(tooltip: tooltip, onPressed: onPressed, icon: child),
   );
 }
 
@@ -403,7 +409,11 @@ class SearchSlashKey extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = TsundokuTheme.of(context);
-    return Text('/', style: Theme.of(context).textTheme.labelLarge?.copyWith(color:theme.textMuted));
+    return Text(
+      '/',
+      style: Theme.of(context).textTheme.labelLarge
+          ?.copyWith(color: theme.textMuted),
+    );
   }
 }
 
@@ -440,12 +450,12 @@ class SearchFilterChips extends ConsumerWidget {
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
     Widget chip(String key, String label, VoidCallback remove) => Tooltip(
-      message:t.searchModal.removeFilter(name: label),
+      message: t.searchModal.removeFilter(name: label),
       child: OutlinedButton.icon(
         key: ValueKey(key),
         onPressed: remove,
         icon: const Icon(LucideIcons.x),
-        label:Text(label),
+        label: Text(label),
       ),
     );
 

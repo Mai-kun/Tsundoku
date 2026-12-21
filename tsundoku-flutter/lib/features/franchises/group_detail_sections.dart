@@ -213,7 +213,7 @@ class _GroupLoadState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(Workspace.inset),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           spacing: 8,

@@ -403,7 +403,7 @@ class _AchievementCard extends StatelessWidget {
       child: InkWell(
         onTap: onToggle,
         child: Container(
-          padding: const EdgeInsets.all(10), // p-2.5
+          padding: const EdgeInsets.all(Workspace.field),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8), // rounded-lg
             border: Border.all(

@@ -1520,7 +1520,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
                       color: th.textMuted,
                     ),
                   ),
-                const SizedBox(width: 10),
+                const SizedBox(width: Workspace.field),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1544,7 +1544,7 @@ class _BackgroundJobsModalState extends ConsumerState<BackgroundJobsModal>
                         ),
                       ],
                       if (meta != null) ...[
-                        const SizedBox(height: 6),
+                        const SizedBox(height: Workspace.tight),
                         Text(
                           meta,
                           maxLines: 2,

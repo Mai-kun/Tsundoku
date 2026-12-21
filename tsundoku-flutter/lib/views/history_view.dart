@@ -814,7 +814,11 @@ class _HistoryViewState extends ConsumerState<HistoryView>
                       isFirstYear: index == 0,
                       lazyCollapseOlderYears: _allItems.length > 120,
                     ),
-                    const SliverToBoxAdapter(child: SizedBox(height: 40)),
+                    if (index + 1 < chronicle.years.length ||
+                        chronicle.undatedCompleted.isNotEmpty)
+                      const SliverToBoxAdapter(
+                        child: SizedBox(height: Workspace.section),
+                      ),
                   ],
                   if (chronicle.undatedCompleted.isNotEmpty)
                     _buildUndatedSection(chronicle.undatedCompleted, t, tokens),

@@ -452,7 +452,7 @@ class _ActivityRow extends StatelessWidget {
             ),
             child: Icon(icon, size: 16, color: th.accentSoft),
           ),
-          const SizedBox(width: 14), // gap-3.5
+          const SizedBox(width: Workspace.field),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

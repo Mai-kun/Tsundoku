@@ -140,7 +140,7 @@ class _ConfirmBody extends ConsumerWidget {
                 ),
                 child: Icon(style.icon, size: 19, color: style.text),
               ),
-              const SizedBox(width: 14), // gap-3.5
+              const SizedBox(width: Workspace.field),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.only(top: 2), // pt-0.5
@@ -156,7 +156,7 @@ class _ConfirmBody extends ConsumerWidget {
                           color: th.textPrimary, // text-ink
                         ),
                       ),
-                      const SizedBox(height: 6), // mt-1.5
+                      const SizedBox(height: Workspace.tight),
                       Text(
                         request.description ??
                             (request.danger

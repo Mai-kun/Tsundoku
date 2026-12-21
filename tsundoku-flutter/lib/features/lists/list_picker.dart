@@ -130,7 +130,7 @@ class _SelectionPickerState extends ConsumerState<_SelectionPicker> {
         child: SizedBox(
           width: 440,
           child: TsundokuSmoothScrollView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(Workspace.inset),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,

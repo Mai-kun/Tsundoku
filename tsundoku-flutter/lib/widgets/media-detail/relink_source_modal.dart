@@ -581,7 +581,7 @@ class _ResultRow extends StatelessWidget {
         : null;
 
     return Container(
-      padding: const EdgeInsets.all(10), // p-2.5
+      padding: const EdgeInsets.all(Workspace.field),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8), // rounded-lg
         border: Border.all(color: th.borderSubtle),

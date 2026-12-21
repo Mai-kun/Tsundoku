@@ -331,7 +331,7 @@ class _QuoteCardState extends ConsumerState<DetailQuoteCard> {
     final th = TsundokuTheme.of(context);
     return Container(
       margin: const EdgeInsets.only(top: 10), // space-y-2.5
-      padding: const EdgeInsets.all(14), // p-3.5
+      padding: const EdgeInsets.all(Workspace.field),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8), // rounded-lg
         border: Border.all(color: _hovered ? th.borderStrong : th.borderSubtle),

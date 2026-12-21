@@ -1043,7 +1043,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               _buildProviderBody(t, theme),
               const SizedBox(height: 24),
               Divider(color: theme.borderSubtle, height: 1),
-              const SizedBox(height: 20),
+              const SizedBox(height: Workspace.group),
 
               // Block 3: Common Options (Duplicates + Destination List)
               _buildCommonOptions(t, theme),
@@ -1168,7 +1168,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: Workspace.group),
           LayoutBuilder(
             builder: (context, constraints) {
               const gap = 12.0;
@@ -1819,7 +1819,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                 controller: _steamProfileController,
                 placeholder: t.importModal.steamProfilePlaceholder,
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: Workspace.field),
               Text(
                 t.importModal.steamApiKey,
                 style: TextStyle(

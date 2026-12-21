@@ -407,7 +407,7 @@ class _GalleryTabState extends ConsumerState<GalleryTab>
               const SizedBox(height: 16), // space-y-4
               if (widget.gallery.isEmpty)
                 Container(
-                  padding: const EdgeInsets.all(40), // p-10
+                  padding: const EdgeInsets.all(Workspace.section),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(12), // rounded-xl
                     border: Border.all(

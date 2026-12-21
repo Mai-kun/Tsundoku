@@ -159,7 +159,7 @@ class _RelatedPanelState extends ConsumerState<RelatedPanel> {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 10), // gap-2.5
+                            const SizedBox(width: Workspace.related),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
@@ -618,7 +618,7 @@ class _TimelineRow extends StatelessWidget {
             child: GestureDetector(
               onTap: onOpen,
               child: Container(
-                padding: const EdgeInsets.all(10), // p-2.5
+                padding: const EdgeInsets.all(Workspace.field),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12), // rounded-xl
                   border: Border.all(
@@ -666,7 +666,7 @@ class _TimelineRow extends StatelessWidget {
                               ),
                             ),
                     ),
-                    const SizedBox(width: 14), // gap-3.5
+                    const SizedBox(width: Workspace.field),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

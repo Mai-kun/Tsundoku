@@ -263,7 +263,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                 ),
               ],
             ),
-          const SizedBox(height: 14), // space-y-3.5
+          const SizedBox(height: Workspace.inset),
           if (summary != null)
             Column(
               children: [
@@ -335,7 +335,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
               ),
             ),
           if (widget.staff.isNotEmpty) ...[
-            const SizedBox(height: 14), // space-y-3.5
+            const SizedBox(height: Workspace.inset),
             Container(
               padding: const EdgeInsets.only(top: 12), // pt-3
               decoration: BoxDecoration(
@@ -358,7 +358,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10), // gap-2.5
+                  const SizedBox(height: Workspace.related),
                   LayoutBuilder(
                     builder: (context, constraints) {
                       // Use viewport width for the responsive layout.
@@ -374,7 +374,8 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                               idx < widget.staff.length;
                               idx++
                             ) ...[
-                              if (idx > 0) const SizedBox(height: 10),
+                              if (idx > Workspace.related)
+                                const SizedBox(height: Workspace.related),
                               _StaffCard(
                                 person: widget.staff[idx],
                                 large: largeStaff,
@@ -389,7 +390,8 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           for (var row = 0; row < rowCount; row++) ...[
-                            if (row > 0) const SizedBox(height: 10),
+                            if (row > Workspace.related)
+                              const SizedBox(height: Workspace.related),
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -400,7 +402,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
                                     th: th,
                                   ),
                                 ),
-                                const SizedBox(width: 10),
+                                const SizedBox(width: Workspace.related),
                                 Expanded(
                                   child: row * 2 + 1 < widget.staff.length
                                       ? _StaffCard(
@@ -422,7 +424,7 @@ class _CreatorSectionState extends ConsumerState<CreatorSection> {
             ),
           ],
           if (summary != null && summary.otherItems.isNotEmpty) ...[
-            const SizedBox(height: 14), // space-y-3.5
+            const SizedBox(height: Workspace.inset),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

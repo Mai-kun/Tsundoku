@@ -56,7 +56,7 @@ class _TrailerSectionState extends ConsumerState<TrailerSection> {
       return Container(
         // aspect-video w-full, min-h-[190px]; panel-line/40.
         constraints: const BoxConstraints(minHeight: 190),
-        padding: const EdgeInsets.all(20), // p-5
+        padding: const EdgeInsets.all(Workspace.inset),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12), // rounded-xl
           border: Border.all(color: th.borderSubtle), // white/5

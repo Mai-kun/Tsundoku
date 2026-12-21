@@ -230,7 +230,7 @@ class TrackerBadges extends ConsumerWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: Workspace.inset),
                     if (isUnlocked)
                       Container(
                         padding: const EdgeInsets.symmetric(

@@ -194,38 +194,39 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('relink replaces the cached detail before reopening suggestions', (
-    tester,
-  ) async {
-    final old = mediaPayload({
-      ...linked,
-      'recommendations': [rec],
-    });
-    final container = await pumpView(
-      tester,
-      initialSubTab: SubTab.recommendations,
-      handler: (request) => switch (request.uri.path) {
-        '/api/settings/sources' => jsonBody([recSource]),
-        '/api/media/m1' => jsonBody(old),
-        _ => jsonBody([]),
-      },
-    );
-    final cache = container.read(mediaDetailCacheProvider);
-    cache.set('m1', MediaDetail.fromJson(old));
-    tester.widget<DetailSidebar>(find.byType(DetailSidebar)).onRelink();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    final modal = tester.widget<RelinkSourceModal>(
-      find.byType(RelinkSourceModal),
-    );
-    final replacement = MediaDetail.fromJson(
-      mediaPayload({...linked, 'externalId': '55'}),
-    );
-    modal.onRelinked(replacement);
-    await tester.pumpAndSettle();
-    expect(cache.peek('m1')?.externalId, '55');
-    expect(find.text('Recommendation'), findsNothing);
-  });
+  testWidgets(
+    'relink replaces the cached detail before reopening suggestions',
+    (tester) async {
+      final old = mediaPayload({
+        ...linked,
+        'recommendations': [rec],
+      });
+      final container = await pumpView(
+        tester,
+        initialSubTab: SubTab.recommendations,
+        handler: (request) => switch (request.uri.path) {
+          '/api/settings/sources' => jsonBody([recSource]),
+          '/api/media/m1' => jsonBody(old),
+          _ => jsonBody([]),
+        },
+      );
+      final cache = container.read(mediaDetailCacheProvider);
+      cache.set('m1', MediaDetail.fromJson(old));
+      tester.widget<DetailSidebar>(find.byType(DetailSidebar)).onRelink();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final modal = tester.widget<RelinkSourceModal>(
+        find.byType(RelinkSourceModal),
+      );
+      final replacement = MediaDetail.fromJson(
+        mediaPayload({...linked, 'externalId': '55'}),
+      );
+      modal.onRelinked(replacement);
+      await tester.pumpAndSettle();
+      expect(cache.peek('m1')?.externalId, '55');
+      expect(find.text('Recommendation'), findsNothing);
+    },
+  );
 
   testWidgets(
     'recommendations distinguish unrequested, empty and failed refresh',

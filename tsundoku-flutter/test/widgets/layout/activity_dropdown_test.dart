@@ -121,9 +121,8 @@ void main() {
   testWidgets('F01a Back closes Activity and stops its rate-limit polling', (
     tester,
   ) async {
-    int polls() => adapter.seen
-        .where((o) => o.path == '/api/system/rate-limits')
-        .length;
+    int polls() =>
+        adapter.seen.where((o) => o.path == '/api/system/rate-limits').length;
     await pumpDropdown(tester);
     await tester.tap(find.byIcon(LucideIcons.activity));
     await tester.pumpAndSettle();

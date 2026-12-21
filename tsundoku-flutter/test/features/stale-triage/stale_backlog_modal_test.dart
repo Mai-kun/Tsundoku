@@ -15,6 +15,7 @@ import 'package:tsundoku_flutter/shared/types/index.dart';
 class _FakeTriageAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
   int pageAttempts = 0;
+  bool rejectFocus = false;
 
   @override
   Future<ResponseBody> fetch(
@@ -23,6 +24,26 @@ class _FakeTriageAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options);
+
+    if (options.method == 'PUT' && options.path == '$mediaEndpoint/item-1') {
+      if (rejectFocus) return ResponseBody.fromString('', 409);
+      final date = DateTime.now().toUtc().toIso8601String();
+      return ResponseBody.fromString(
+        jsonEncode({
+          'id': 'item-1',
+          'title': 'Steins;Gate',
+          'type': MediaType.tvshow.wire,
+          'status': 1,
+          'createdAt': '2024-01-01T00:00:00Z',
+          'updatedAt': date,
+          'lastActivityAt': date,
+        }),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
 
     if (options.method == 'GET' && options.path == mediaEndpoint) {
       final offset = options.queryParameters['offset'];
@@ -251,6 +272,36 @@ void main() {
       adapter.requests.any((r) => r.path.contains('/api/media/item-1')),
       isTrue,
     );
+  });
+
+  testWidgets('a Focus conflict restores the item without reporting success', (
+    tester,
+  ) async {
+    final adapter = _FakeTriageAdapter()..rejectFocus = true;
+    final item = _makeStaleItem(
+      id: 'item-1',
+      title: 'Steins;Gate',
+      type: MediaType.tvshow,
+      daysInactive: 200,
+    );
+    var changed = false;
+    await tester.pumpWidget(
+      _buildSubject(
+        items: [item],
+        adapter: adapter,
+        onMediaChanged: () => changed = true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('В фокус'));
+    await tester.pumpAndSettle();
+
+    expect(
+      adapter.requests.singleWhere((r) => r.method == 'PUT').path,
+      '$mediaEndpoint/item-1',
+    );
+    expect(find.text('Steins;Gate'), findsOneWidget);
+    expect(changed, isFalse);
   });
 
   testWidgets('clicking Pause pauses media status', (tester) async {

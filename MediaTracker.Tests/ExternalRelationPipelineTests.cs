@@ -258,7 +258,7 @@ public sealed class ExternalRelationPipelineTests
     {
         await using var db = CreateDb();
         using var cache = new MemoryCache(new MemoryCacheOptions());
-        var game = new VideoGame { Title = "Game", ExternalSource = "rawg", ExternalId = "7" };
+        var game = new VideoGame { Title = "Game", Platform = "PC", ExternalSource = "rawg", ExternalId = "7" };
         await db.SeedMediaAsync(game);
         using var http = new StubClient(_ => new(status));
         var handler = new GetRecommendationsHandler(db, CreateHandler(db, cache, http));

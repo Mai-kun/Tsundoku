@@ -205,8 +205,22 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(requestedYear, nextYear);
-    expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, nextYear.toString())).selected,isTrue);
-    expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, currentYear.toString())).selected,isFalse);
+    expect(
+      tester
+          .widget<ChoiceChip>(
+            find.widgetWithText(ChoiceChip, nextYear.toString()),
+          )
+          .selected,
+      isTrue,
+    );
+    expect(
+      tester
+          .widget<ChoiceChip>(
+            find.widgetWithText(ChoiceChip, currentYear.toString()),
+          )
+          .selected,
+      isFalse,
+    );
   });
 
   testWidgets('saving shows the returned year and ignores stale loads', (

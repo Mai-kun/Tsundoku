@@ -44,7 +44,9 @@ public static partial class SqliteSchemaInitializer
 
             CREATE TRIGGER IF NOT EXISTS TR_Events_StampCycle
             AFTER INSERT ON Events
-            WHEN NEW.CycleId IS NULL AND NEW.MediaId IS NOT NULL
+            -- Status and progress are attempt-specific. Ratings, achievements
+            -- and library membership remain attached to the work.
+            WHEN NEW.CycleId IS NULL AND NEW.MediaId IS NOT NULL AND NEW.Type IN (1, 3)
             BEGIN
                 UPDATE Events SET CycleId = (SELECT COALESCE(CycleId, Id) FROM MediaItems WHERE Id = NEW.MediaId)
                 WHERE Id = NEW.Id;

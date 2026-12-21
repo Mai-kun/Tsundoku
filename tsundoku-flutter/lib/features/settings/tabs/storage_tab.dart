@@ -397,7 +397,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
             if (storage.isDevSandbox) ...[
               Container(
                 margin: const EdgeInsets.only(bottom: 16),
-                padding: const EdgeInsets.all(14),
+                padding: EdgeInsets.all(theme.padding),
                 decoration: BoxDecoration(
                   color: theme.roles.subtle,
                   borderRadius: BorderRadius.circular(Workspace.radius),
@@ -631,7 +631,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                             if (hasSelectionChange) ...[
                               const SizedBox(height: Workspace.field),
                               Container(
-                                padding: const EdgeInsets.all(14),
+                                padding: EdgeInsets.all(theme.padding),
                                 decoration: BoxDecoration(
                                   color: theme.roles.subtle,
                                   borderRadius: BorderRadius.circular(

@@ -581,7 +581,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
 
                     // Amber warning box
                     Container(
-                      padding: const EdgeInsets.all(14),
+                      padding: EdgeInsets.all(theme.padding),
                       decoration: BoxDecoration(
                         color: theme.roles.subtle,
                         borderRadius: BorderRadius.circular(Workspace.radius),
@@ -1086,7 +1086,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
           if (_isLoadingTokens && !_hasLoadedTokens && _tokens.isEmpty)
             const Center(
               child: Padding(
-                padding: EdgeInsets.all(40),
+                padding: EdgeInsets.all(Workspace.section),
                 child: CircularProgressIndicator(),
               ),
             )
@@ -1094,7 +1094,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
             // Empty State
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(40),
+              padding: const EdgeInsets.all(Workspace.section),
               decoration: BoxDecoration(
                 color: theme.bgHover,
                 borderRadius: BorderRadius.circular(Workspace.panelRadius),
@@ -1133,7 +1133,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12, color: theme.textMuted),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: Workspace.inset),
                   ElevatedButton.icon(
                     onPressed: () => _showTokenFormDialog(t),
                     icon: const Icon(
@@ -1216,8 +1216,8 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                             ),
                             const SizedBox(height: 8),
                             Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
+                              spacing: Workspace.related,
+                              runSpacing: Workspace.related,
                               children: [
                                 _buildOperationsBadge(token, t, theme),
                                 _buildEndpointsBadge(token, t, theme),
@@ -1514,7 +1514,7 @@ class _TokenFormDialogState extends State<_TokenFormDialog> {
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: Workspace.inset),
 
               RichText(
                 text: TextSpan(
@@ -1797,6 +1797,8 @@ class _OperationCheckboxTile extends StatelessWidget {
   );
 }
 
+// A token's full allow/deny scope must wrap. TsundokuBadge truncates
+// ordinary status labels to one line, which could conceal permissions here.
 class _PermissionBadge extends StatelessWidget {
   final String label;
   final Color color;

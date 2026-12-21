@@ -616,24 +616,27 @@ class SettingsViewState extends ConsumerState<SettingsView>
           ),
           child: TextButton(
             onPressed: () => setTab(_lastTab[section] ?? section.tabs.first),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: Workspace.related,
-              children: [
-                Icon(
-                  selected ? LucideIcons.check : section.icon,
-                  size: Workspace.iconSmall,
-                  color: selected ? theme.accentSoft : theme.textMuted,
-                ),
-                Flexible(
-                  child: Text(
-                    section.copy(t).$1,
-                    style: TextStyle(
-                      color: selected ? theme.textPrimary : theme.textMuted,
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: Workspace.related,
+                children: [
+                  Icon(
+                    selected ? LucideIcons.check : section.icon,
+                    size: Workspace.iconSmall,
+                    color: selected ? theme.accentSoft : theme.textMuted,
+                  ),
+                  Flexible(
+                    child: Text(
+                      section.copy(t).$1,
+                      style: TextStyle(
+                        color: selected ? theme.textPrimary : theme.textMuted,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -767,10 +770,13 @@ class SettingsViewState extends ConsumerState<SettingsView>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  title,
-                  key: _headingFor(page),
-                  style: Theme.of(context).textTheme.titleLarge,
+                Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    key: _headingFor(page),
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -795,9 +801,9 @@ class SettingsViewState extends ConsumerState<SettingsView>
   List<Widget> _buildPanels(SettingsTab page) => switch (page) {
     SettingsTab.appearance || SettingsTab.reading => [
       const AppearanceTab(embedded: true),
-      const SizedBox(height: 16),
+      const SizedBox(height: Workspace.section),
       const SearchTab(embedded: true, section: SearchTabSection.sidebar),
-      const SizedBox(height: 16),
+      const SizedBox(height: Workspace.section),
       ReadingTab(key: _readingKey, embedded: true),
     ],
     SettingsTab.sources || SettingsTab.network => [
@@ -825,14 +831,14 @@ class SettingsViewState extends ConsumerState<SettingsView>
     SettingsTab.backup => [const BackupTab(embedded: true)],
     SettingsTab.apiTokens => [
       const DesktopTab(embedded: true, section: DesktopTabSection.servers),
-      const SizedBox(height: 16),
+      const SizedBox(height: Workspace.section),
       const ApiTokensTab(embedded: true),
     ],
     SettingsTab.desktop || SettingsTab.update => [
       const DesktopTab(embedded: true, section: DesktopTabSection.window),
-      const SizedBox(height: 16),
+      const SizedBox(height: Workspace.section),
       UpdateTab(key: _updateKey, embedded: true),
-      const SizedBox(height: 16),
+      const SizedBox(height: Workspace.section),
       const DesktopTab(embedded: true, section: DesktopTabSection.exit),
     ],
   };

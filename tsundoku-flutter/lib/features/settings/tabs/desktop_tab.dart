@@ -12,6 +12,7 @@ import '../../../shared/api/server_connections.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/platform/platform.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
+import '../../../shared/ui/badge.dart';
 import '../../../shared/ui/button.dart';
 import '../../../shared/ui/confirm_dialog.dart';
 import '../../../shared/ui/server_profile_actions.dart';
@@ -323,7 +324,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: Workspace.inset),
                     Text(
                       t.serverConnect.nameLabel,
                       style: TextStyle(
@@ -402,7 +403,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                     if (errorMsg != null) ...[
                       const SizedBox(height: 12),
                       Container(
-                        padding: const EdgeInsets.all(10),
+                        padding: EdgeInsets.all(theme.padding),
                         decoration: BoxDecoration(
                           color: theme.roles.subtle,
                           borderRadius: BorderRadius.circular(Workspace.radius),
@@ -667,7 +668,10 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                             ],
                           ),
                         ),
-                        _ActiveBadge(theme: theme),
+                        TsundokuBadge(
+                          tone: BadgeTone.success,
+                          child: Text(t.serverConnect.activeConnection),
+                        ),
                       ],
                     ),
                   )
@@ -844,33 +848,6 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
   }
 }
 
-class _ActiveBadge extends ConsumerWidget {
-  final TsundokuTheme theme;
-
-  const _ActiveBadge({required this.theme});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(tProvider);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: theme.roles.subtle,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: theme.borderSubtle),
-      ),
-      child: Text(
-        t.serverConnect.activeConnection,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: theme.success,
-        ),
-      ),
-    );
-  }
-}
-
 const _pendingIndicator = SizedBox.square(
   dimension: 14,
   child: CircularProgressIndicator(strokeWidth: 2),
@@ -938,7 +915,11 @@ class _ServerProfileRow extends ConsumerWidget {
                           color: theme.textPrimary,
                         ),
                       ),
-                      if (isActive) _ActiveBadge(theme: theme),
+                      if (isActive)
+                        TsundokuBadge(
+                          tone: BadgeTone.success,
+                          child: Text(t.serverConnect.activeConnection),
+                        ),
                       if (profile.apiToken != null &&
                           profile.apiToken!.isNotEmpty)
                         Icon(
@@ -948,7 +929,7 @@ class _ServerProfileRow extends ConsumerWidget {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: Workspace.tight),
                   Text(
                     profile.url,
                     style: TextStyle(

@@ -198,7 +198,7 @@ class _CoverBlurSourcesDialogState extends State<_CoverBlurSourcesDialog> {
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       constraints: const BoxConstraints(maxWidth: 520),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(Workspace.panelRadius),
         side: BorderSide(color: theme.borderSubtle),
       ),
       child: SizedBox(

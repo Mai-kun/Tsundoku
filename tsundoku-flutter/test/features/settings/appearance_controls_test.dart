@@ -111,6 +111,20 @@ void main() {
     expect(index.match('палитра контраст'), contains(SettingsTab.appearance));
   });
 
+  testWidgets('flavor options keep the palette grid anchored', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1080, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final recorder = await _mount(tester);
+    final palette = find.byKey(const ValueKey('appearance-catppuccin'));
+    final anchor = tester.getTopLeft(palette);
+    await tester.tap(palette);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(palette), anchor);
+    final flavor = _container(tester).read(app.tProvider).appearance.darkFlavor;
+    expect(tester.getTopLeft(find.text(flavor)).dy, greaterThan(anchor.dy));
+    expect(recorder.attempts, 0);
+  });
+
   testWidgets(
     'draft, invalid input and cancel never persist, valid apply writes once',
     (tester) async {
@@ -274,7 +288,7 @@ void main() {
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(320, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      await _mount(tester, scale: 2);
+      final recorder = await _mount(tester, scale: 2);
       final scope = _container(tester);
       final name = scope.read(app.tProvider).appearance.graphite;
       await tester.ensureVisible(
@@ -288,7 +302,18 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'width $width');
       }
+      await tester.binding.setSurfaceSize(const Size(320, 800));
+      await tester.pumpAndSettle();
+      final reset = find.byKey(const ValueKey('appearance-reset'));
+      await tester.ensureVisible(reset);
+      await tester.pumpAndSettle();
+      expect(reset.hitTestable(), findsOneWidget);
+      expect(tester.getSize(reset).height, greaterThanOrEqualTo(48));
+      await _tap(tester, 'reset');
+      expect(scope.read(visualPreviewProvider)?.palette, PaletteFamily.graphite);
       await _tap(tester, 'cancel');
+      expect(scope.read(visualPreviewProvider), isNull);
+      expect(recorder.attempts, 0);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );

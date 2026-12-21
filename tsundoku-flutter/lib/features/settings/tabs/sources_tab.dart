@@ -1627,7 +1627,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     if ((!_providersStarted || _sourcesLoading) && _sources.isEmpty) {
       return const Center(
         child: Padding(
-          padding: EdgeInsets.all(40),
+          padding: EdgeInsets.all(Workspace.section),
           child: CircularProgressIndicator(),
         ),
       );

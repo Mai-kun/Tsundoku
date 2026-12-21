@@ -502,7 +502,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                 const SizedBox(height: 12),
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.all(14),
+                  padding: EdgeInsets.all(theme.padding),
                   decoration: BoxDecoration(
                     color: theme.bgHover,
                     borderRadius: BorderRadius.circular(Workspace.radius),
@@ -844,7 +844,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                         valueListenable: _installProgress,
                         builder: (context, progress, _) => Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.all(14),
+                          padding: EdgeInsets.all(theme.padding),
                           decoration: BoxDecoration(
                             color: theme.bgHover,
                             borderRadius: BorderRadius.circular(
@@ -1344,7 +1344,7 @@ class _ReleaseHistoryItemCardState extends State<_ReleaseHistoryItemCard> {
           if (_expanded) ...[
             Divider(color: theme.borderSubtle, height: 1),
             Padding(
-              padding: const EdgeInsets.all(14),
+              padding: EdgeInsets.all(theme.padding),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

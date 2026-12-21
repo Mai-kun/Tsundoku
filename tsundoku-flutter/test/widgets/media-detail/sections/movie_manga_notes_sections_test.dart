@@ -64,12 +64,12 @@ void main() {
         statusLabel: 'Смотрю',
       );
 
-      expect(find.text('ХРОНОМЕТРАЖ И СТАТУС'), findsOneWidget);
+      expect(find.text('Хронометраж и статус'), findsOneWidget);
       expect(find.text('136 мин.'), findsOneWidget);
       expect(find.text('(~2 ч. 16 мин.)'), findsOneWidget);
     });
 
-    testWidgets('inProgress: пилюля статуса amber + тап planned/completed', (
+    testWidgets('inProgress: текущий статус + тап planned/completed', (
       tester,
     ) async {
       final changed = <MediaStatus>[];
@@ -80,7 +80,7 @@ void main() {
         onChangeStatus: changed.add,
       );
 
-      // Ни planned, ни completed → amber-пилюля со статусом.
+      // Ни planned, ни completed → текущий статус.
       expect(find.text('Смотрю'), findsOneWidget);
       expect(find.text('В планах'), findsOneWidget);
       expect(find.text('Завершено'), findsOneWidget);
@@ -93,7 +93,7 @@ void main() {
       expect(changed, [MediaStatus.planned, MediaStatus.completed]);
     });
 
-    testWidgets('completed: бейдж-пилюля с галочкой, watchedOn-строка', (
+    testWidgets('completed: выбран текущий статус, watchedOn-строка', (
       tester,
     ) async {
       await pumpMovie(
@@ -102,7 +102,7 @@ void main() {
         statusLabel: '',
       );
 
-      // amber-пилюли нет (статус из быстрых кнопок).
+      // дополнительной подписи нет (статус из быстрых кнопок).
       expect(find.text('Смотрю'), findsNothing);
       expect(find.textContaining('Где смотрено'), findsOneWidget);
       expect(find.text('Кинотеатр'), findsOneWidget);

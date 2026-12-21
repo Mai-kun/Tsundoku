@@ -4,6 +4,7 @@ using MediaTracker.Server.Domain.Common;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Rules;
 using MediaTracker.Server.Features.External.GetExternalRelations;
+using MediaTracker.Server.Features.Media.GetRecommendations;
 using MediaTracker.Server.Features.Media.MediaContract;
 using MediaTracker.Server.Infrastructure.ExternalApis.Common;
 using MediaTracker.Server.Infrastructure.ExternalApis.Providers.Rawg;
@@ -216,6 +217,54 @@ public sealed class ExternalRelationPipelineTests
         var stored = (await db.LoadMediaItemAsync(item.Id))!;
         Assert.Null(stored.RelationsCheckedAt);
         Assert.Null(stored.RelatedMediaJson);
+    }
+
+    [Fact]
+    public async Task RecommendationsUseLinkedSourceAndRefreshBothCaches()
+    {
+        await using var db = CreateDb();
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var movie = new Movie
+        {
+            Title = "Original",
+            ExternalSource = "Kinopoisk",
+            ExternalId = "99",
+            LinkedSourcesJson = LinkedSourceCatalog.Serialize([new("TMDb", "7", null, false, null, null)])
+        };
+        await db.SeedMediaAsync(movie);
+        var requests = 0;
+        using var http = new StubClient(request =>
+        {
+            Assert.Equal("/movie/7/recommendations", request.AbsolutePath);
+            return ++requests == 1
+                ? Json("""{"results":[]}""")
+                : Json("""{"results":[{"id":18,"title":"Other"}]}""");
+        });
+        var handler = new GetRecommendationsHandler(db, CreateHandler(db, cache, http));
+        var command = new GetRecommendationsCommand(movie.Id, "tmdb");
+        Assert.Empty((await handler.HandleAsync(command, default)).Value!);
+        Assert.NotNull((await db.LoadMediaItemAsync(movie.Id))!.RecommendationsUpdatedAt);
+        Assert.Empty((await handler.HandleAsync(command, default)).Value!);
+        Assert.Equal(1, requests);
+        var result = await handler.HandleAsync(command with { ForceRefresh = true }, default);
+        Assert.Equal("18", Assert.Single(result.Value!).Id);
+        Assert.Equal(2, requests);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(HttpStatusCode.NotFound)]
+    public async Task UnconfirmedRecommendationsDoNotCacheAnEmptyResponse(HttpStatusCode status)
+    {
+        await using var db = CreateDb();
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var game = new VideoGame { Title = "Game", ExternalSource = "rawg", ExternalId = "7" };
+        await db.SeedMediaAsync(game);
+        using var http = new StubClient(_ => new(status));
+        var handler = new GetRecommendationsHandler(db, CreateHandler(db, cache, http));
+        var result = await handler.HandleAsync(new(game.Id, "rawg"), default);
+        Assert.True(result.IsFailure);
+        Assert.Null((await db.LoadMediaItemAsync(game.Id))!.RecommendationsUpdatedAt);
     }
 
     private static AppDbContext CreateDb()

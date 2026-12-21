@@ -84,7 +84,7 @@ void main() {
     }
 
     expect(find.byType(EditMediaWorkspace), findsOneWidget);
-    expect(find.text('ОСНОВНЫЕ ДАННЫЕ И КАТЕГОРИЯ'), findsOneWidget);
+    expect(find.text('Основные данные и категория'), findsOneWidget);
   });
 
   testWidgets('hides content when isOpen is false', (tester) async {
@@ -95,7 +95,7 @@ void main() {
     await tester.pumpWidget(_buildTestSubject(isOpen: false));
     await tester.pumpAndSettle();
 
-    expect(find.text('ОСНОВНЫЕ ДАННЫЕ И КАТЕГОРИЯ'), findsNothing);
+    expect(find.text('Основные данные и категория'), findsNothing);
   });
 
   testWidgets('passes editingItem and renders item title', (tester) async {
@@ -110,6 +110,6 @@ void main() {
     }
 
     expect(find.widgetWithText(TextField, 'Elden Ring'), findsOneWidget);
-    expect(find.text('РЕДАКТИРОВАТЬ МЕДИА'), findsOneWidget);
+    expect(find.text('Редактировать медиа'), findsOneWidget);
   });
 }

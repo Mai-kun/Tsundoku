@@ -71,7 +71,7 @@ void main() {
       onDragStateChange: (_) {},
       onSettled: () {},
     );
-    expect(find.text('ОСНОВНОЕ'), findsOneWidget); // uppercase + tracking
+    expect(find.text('Основное'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
     expect(find.byIcon(LucideIcons.fileText), findsOneWidget);
     expect(find.byIcon(LucideIcons.chevronUp), findsOneWidget);
@@ -88,7 +88,7 @@ void main() {
       onDragStateChange: (v) => dragging = v,
       onSettled: () => settled = true,
     );
-    final header = find.text('ОСНОВНОЕ');
+    final header = find.text('Основное');
     final start = tester.getCenter(header);
     final gesture = await tester.startGesture(start);
     await tester.pump();
@@ -119,7 +119,7 @@ void main() {
       onSettled: () {},
     );
     final gesture = await tester.startGesture(
-      tester.getCenter(find.text('ОСНОВНОЕ')),
+      tester.getCenter(find.text('Основное')),
     );
     await tester.pump();
     // Вверх и влево за границы.

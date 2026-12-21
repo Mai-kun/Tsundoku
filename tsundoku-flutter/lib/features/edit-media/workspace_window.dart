@@ -18,11 +18,12 @@ const double _sideMargin = 16;
 const double _topBar = 64;
 const double _bottomMargin = 16;
 
-/// Collapsed height is the title bar height.
-const double _headerH = 40;
-
-/// Animate collapse only; interactive resizing applies immediately.
-const Duration _heightTransition = Duration(milliseconds: 220);
+/// Preserve a full collapse target even in compact touch mode.
+double workspaceHeaderHeight(BuildContext context) {
+  final target=TsundokuTheme.of(context).target(context);
+  final title=MediaQuery.textScalerOf(context).scale(16)*1.4;
+  return math.max(40.0,math.max(target,title)+2*Workspace.hairline);
+}
 
 class WorkspaceWindow extends ConsumerStatefulWidget {
   final String id; // WorkspaceWindowId
@@ -142,6 +143,8 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
     final t = ref.watch(tProvider);
     final th = TsundokuTheme.of(context);
     final collapsed = widget.collapsed;
+    final headerHeight=workspaceHeaderHeight(context);
+    final type=Theme.of(context).textTheme;
 
     return Positioned(
       left: widget.rect.x,
@@ -154,25 +157,14 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
         },
         child: AnimatedContainer(
           // Apply live resize updates without animating height.
-          duration: _resizing ? Duration.zero : _heightTransition,
-          curve: const Cubic(0.16, 1, 0.3, 1),
-          height: collapsed ? _headerH : widget.rect.h,
+          duration: _resizing ? Duration.zero : th.motion(Workspace.settle),
+          curve: Workspace.curve,
+          height: collapsed ? headerHeight : widget.rect.h,
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12), // rounded-xl
-            border: Border.all(
-              color: widget.highlighted
-                  ? th.accent.withAlpha(153) // border-accent/60
-                  : Colors.white.withAlpha(20), // border-white/[0.08]
-            ),
-            color: const Color(0xF212151C), // bg-[#12151c]/95
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x80000000), // shadow-2xl shadow-black/50
-                blurRadius: 25,
-                offset: Offset(0, 10),
-              ),
-            ],
+            borderRadius:BorderRadius.circular(Workspace.panelRadius),
+            border:Border.all(color:widget.highlighted?th.roles.ring:th.borderSubtle),
+            color:th.bgElevated,
           ),
           child: Stack(
             children: [
@@ -192,124 +184,44 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
                     onPanCancel: () => _finishDrag(),
                     child: Container(
                       // Subtract the border from the available height to keep the outer size stable.
-                      height: _headerH - 2,
-                      decoration: BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(
-                            color: Colors.white.withAlpha(15),
-                          ), // white/[0.06]
-                        ),
-                        color: Colors.white.withAlpha(8), // bg-white/[0.03]
-                      ),
-                      child: Row(
-                        children: [
-                          const SizedBox(width: 12), // px-3
-                          Container(
-                            width: 24, // size-6
-                            height: 24,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(
-                                6,
-                              ), // rounded-md
-                              color: Colors.white.withAlpha(
-                                13,
-                              ), // bg-white/[0.05]
-                            ),
-                            alignment: Alignment.center,
-                            child: Icon(
-                              widget.icon,
-                              size: 15,
-                              color: th.accentSoft,
-                            ),
-                          ),
-                          const SizedBox(width: 8), // gap-2
-                          Expanded(
-                            child: Text(
-                              widget.title.toUpperCase(),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12, // text-xs
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1.68, // tracking-[0.14em]
-                                color: th.textPrimary,
-                              ),
-                            ),
-                          ),
-                          if (widget.count != null && widget.count! > 0) ...[
-                            const SizedBox(width: 4),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ), // px-2 py-0.5
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(999),
-                                color: Colors.white.withAlpha(
-                                  15,
-                                ), // bg-white/[0.06]
-                              ),
-                              child: Text(
-                                '${widget.count}',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFFCBD5E1), // slate-300
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                          ],
-                          // Handle collapse without starting a drag on the title bar.
-                          Semantics(
-                            label: collapsed
-                                ? t.createModal.workspaceWindow.expand
-                                : t.createModal.workspaceWindow.collapse,
-                            button: true,
-                            child: GestureDetector(
-                              onTap: () =>
-                                  widget.onCollapsedChange?.call(!collapsed),
-                              child: SizedBox(
-                                width: 24, // size-6
-                                height: 24,
-                                child: AnimatedRotation(
-                                  turns: collapsed ? 0.5 : 0, // rotate-180
-                                  duration: const Duration(milliseconds: 200),
-                                  child: Icon(
-                                    LucideIcons.chevronUp,
-                                    size: 14,
-                                    color: th.textMuted,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12), // px-3
-                        ],
-                      ),
+                      height:headerHeight-2*Workspace.hairline,
+                      decoration:BoxDecoration(
+                        color:th.bgSurface,
+                        border:Border(bottom:BorderSide(color:th.borderSubtle))),
+                      padding:const EdgeInsets.only(left:Workspace.field),
+                      child:Row(spacing:Workspace.related,children:[
+                        Icon(widget.icon,size:Workspace.iconSmall,color:th.textMuted),
+                        Expanded(child:Tooltip(message:widget.title,child:Semantics(
+                          header:true,child:Text(widget.title,maxLines:1,
+                            overflow:TextOverflow.ellipsis,style:type.titleSmall)))),
+                        if((widget.count??0)>0)Text('${widget.count}',style:type.labelMedium),
+                        IconButton(tooltip:collapsed?t.createModal.workspaceWindow.expand:t.createModal.workspaceWindow.collapse,
+                          onPressed:widget.onCollapsedChange==null?null:()=>widget.onCollapsedChange!(!collapsed),
+                          icon:AnimatedRotation(turns:collapsed?0.5:0,duration:th.motion(Workspace.quick),curve:Workspace.curve,
+                            child:const Icon(LucideIcons.chevronUp))),
+                      ]),
                     ),
                   ),
-                  // --------------------------------------------------------
                   // Keep the body mounted so collapse preserves its state.
                   // --------------------------------------------------------
                   Expanded(
                     child: AnimatedOpacity(
-                      duration: const Duration(milliseconds: 200),
+                      duration: th.motion(Workspace.quick),
                       curve: Curves.easeOutCubic,
                       opacity: collapsed ? 0 : 1,
-                      child: IgnorePointer(
-                        ignoring: collapsed, // inert={collapsed}
+                      child: ExcludeFocus(excluding: collapsed,child:IgnorePointer(
+                        ignoring: collapsed,
                         child: Listener(
                           behavior: HitTestBehavior.translucent,
                           onPointerDown: (_) => widget.onFront(),
                           child: TsundokuSmoothScrollView(
-                            padding: const EdgeInsets.all(12),
+                            padding: EdgeInsets.all(th.padding),
                             child: widget.child,
                           ),
                         ),
                       ),
                     ),
-                  ),
+                  )),
                 ],
               ),
               // ------------------------------------------------------------
@@ -332,7 +244,7 @@ class _WorkspaceWindowState extends ConsumerState<WorkspaceWindow> {
                       height: 20,
                       child: CustomPaint(
                         painter: _ResizeGripPainter(
-                          color: th.textMuted.withAlpha(153), // text-muted/60
+                          color: th.textMuted,
                         ),
                       ),
                     ),

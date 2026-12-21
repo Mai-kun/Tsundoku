@@ -15,8 +15,10 @@ import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/index.dart';
 import 'package:tsundoku_flutter/shared/ui/button.dart';
+import 'package:tsundoku_flutter/shared/ui/media_cover_placeholder.dart';
 import 'package:tsundoku_flutter/shared/ui/modal.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/cover_manager_modal.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/detail_page_layout.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_sidebar.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_types.dart';
 
@@ -74,11 +76,12 @@ void main() {
     int? scoreValue,
     bool ratingOpen = false,
     double? sidebarWidth,
+    double? phoneWidth,
     List<SpecRow> specRows = const <SpecRow>[],
     ResponseBody Function(RequestOptions options)? handler,
   }) async {
     recorder.clear();
-    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.physicalSize = Size(phoneWidth ?? 1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     final dio = Dio()..options.baseUrl = 'http://127.0.0.1:5150';
@@ -146,17 +149,30 @@ void main() {
         child: MaterialApp(
           theme: buildTsundokuTheme(),
           home: Material(
-            child: SingleChildScrollView(
-              child: sidebarWidth != null
-                  ? Align(
-                      alignment: Alignment.topLeft,
-                      child: SizedBox(
-                        width: sidebarWidth,
-                        child: sidebarWidget,
-                      ),
-                    )
-                  : sidebarWidget,
-            ),
+            child: phoneWidth == null
+                ? SingleChildScrollView(
+                    child: sidebarWidth != null
+                        ? Align(
+                            alignment: Alignment.topLeft,
+                            child: SizedBox(
+                              width: sidebarWidth,
+                              child: sidebarWidget,
+                            ),
+                          )
+                        : sidebarWidget,
+                  )
+                : MediaQuery(
+                    data: MediaQueryData(
+                      size: Size(phoneWidth, 900),
+                      textScaler: const TextScaler.linear(2),
+                    ),
+                    child: DetailPageLayout(
+                      padding: const EdgeInsets.all(16),
+                      header: const SizedBox(height: 48),
+                      sidebar: sidebarWidget,
+                      content: const SizedBox.shrink(),
+                    ),
+                  ),
           ),
         ),
       ),
@@ -166,6 +182,38 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     return (container, adapter);
+  }
+
+  for (final width in [320.0, 390.0]) {
+    testWidgets('stacked title and rating at 200% text and $width', (
+      tester,
+    ) async {
+      await pumpSidebar(
+        tester,
+        phoneWidth: width,
+        media: media({
+          'detailedScoreJson': jsonEncode({'story': 10, 'visuals': 8}),
+          'score': 9,
+        }),
+      );
+      expect(tester.takeException(), isNull);
+      final cover = tester.getRect(
+        find.ancestor(
+          of: find.byType(MediaCoverPlaceholder),
+          matching: find.byType(AspectRatio),
+        ),
+      );
+      final action = tester.getRect(find.text('Обложки'));
+      final title = tester.getRect(find.text('Frieren'));
+      expect(cover.size, const Size(144, 216));
+      expect(action.top, greaterThanOrEqualTo(cover.bottom));
+      expect(title.top, greaterThanOrEqualTo(action.bottom));
+      expect(title.bottom, lessThan(600));
+      expect(
+        tester.getSize(find.text('10')).height,
+        tester.getSize(find.text('8')).height,
+      );
+    });
   }
 
   testWidgets('панели: заголовки, история (started/ended), статус-триггер', (

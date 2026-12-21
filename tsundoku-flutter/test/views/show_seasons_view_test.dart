@@ -133,6 +133,7 @@ void main() {
         );
         await tester.tap(find.bySemanticsLabel('Увеличить прогресс'));
         await tester.pump();
+        expect(find.text('4 / 7'), findsOneWidget);
         final writes = adapter.seen.where((request) => request.method == 'PUT');
         expect(writes, isEmpty);
         if (switchProfile) {
@@ -143,7 +144,9 @@ void main() {
           ));
         }
         await tester.pumpWidget(const SizedBox.shrink());
-        await tester.pump();
+        // Dio dispatches the disposal PUT via Future(() ...). Drain zero-time
+        // events without advancing to the three-second debounce deadline.
+        await tester.pump(Duration.zero);
         if (switchProfile) {
           expect(writes, isEmpty);
           expect(commits, 0);

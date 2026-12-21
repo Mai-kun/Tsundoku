@@ -33,32 +33,13 @@ public sealed class OpenLibraryMetadataProvider(
             ? $"search.json?isbn={Uri.EscapeDataString(isbnCandidate)}&limit=10&fields={SearchFields}"
             : $"search.json?q={Uri.EscapeDataString(query)}&limit=10&fields={SearchFields}";
 
-        try
-        {
-            ExternalApiLog.Querying(logger, Name, "book", query);
-            var sw = Stopwatch.StartNew();
-            var result = await client.GetFromJsonAsync(endpoint, AppJsonSerializerContext.Default.OpenLibraryResponse, ct);
-
-            if (result?.Docs is not { Count: > 0 } docs)
-            {
-                ExternalApiLog.Returned(logger, Name, 0, sw.ElapsedMilliseconds);
-                return [];
-            }
-
-            var mapped = docs.ConvertAll(MapDoc);
-
-            ExternalApiLog.Returned(logger, Name, mapped.Count, sw.ElapsedMilliseconds);
-            return mapped;
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (HttpRequestException ex)
-        {
-            ExternalApiLog.Failed(logger, Name, ex, client.BaseAddress + endpoint);
-            return [];
-        }
+        ExternalApiLog.Querying(logger, Name, "book", query);
+        var sw = Stopwatch.StartNew();
+        var result = await client.GetFromJsonAsync(endpoint, AppJsonSerializerContext.Default.OpenLibraryResponse, ct);
+        var docs = result?.Docs ?? throw new System.Text.Json.JsonException("OpenLibrary search requires a docs array.");
+        var mapped = docs.ConvertAll(MapDoc);
+        ExternalApiLog.Returned(logger, Name, mapped.Count, sw.ElapsedMilliseconds);
+        return mapped;
     }
 
     /// <summary>ISBN-10 (digits + optional check X) or ISBN-13 (13 digits), separators already stripped.</summary>
@@ -163,7 +144,7 @@ public sealed class OpenLibraryMetadataProvider(
 
         if (baseDto is null)
         {
-            var searchResults = await SearchAsync(title, ct);
+            var searchResults = await SearchForDetailsAsync(title, ct);
             baseDto = searchResults.FirstOrDefault(d => d.ExternalId == externalId) ?? (searchResults.Count > 0 ? searchResults[0] : null);
             if (baseDto is not null && string.IsNullOrWhiteSpace(workKey))
             {

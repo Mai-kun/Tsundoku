@@ -273,10 +273,8 @@ public sealed class MetadataAggregatorService(
             {
                 reportFailure?.Invoke(provider.Id);
                 cache.Remove(cacheKey);
-                ExternalApiLog.Failed(logger, source, ex, $"search '{normalizedQuery}'");
-                logger.LogDebug(ex, "[Aggregator] Source search '{Source}' failed for '{Query}': {Message}", source, normalizedQuery, ex.Message);
-                if (ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests } or SourceUnavailableException ||
-                    ex.Message.Contains("429"))
+                LogSearchFailure(source, ex);
+                if (ExternalApiRetry.IsRateLimited(ex))
                 {
                     throw new SourceUnavailableException(source, "429 Too Many Requests", ex);
                 }
@@ -1112,6 +1110,19 @@ public sealed class MetadataAggregatorService(
         : !string.IsNullOrWhiteSpace(externalId) ? $"id:{externalId}"
         : "(no id, no title)";
 
+    private void LogSearchFailure(string source, Exception error)
+    {
+        // Keep HTTP status or failure kind for diagnosis, never the request URI or upstream body.
+        if (error is HttpRequestException { StatusCode: { } status })
+        {
+            ExternalApiLog.Failed(logger, source, status, string.Empty);
+        }
+        else
+        {
+            ExternalApiLog.Failed(logger, source, error, string.Empty);
+        }
+    }
+
     private async Task<IReadOnlyList<ExternalMediaDto>> SearchProviderWithFallbackAsync(
         string type, string query, CancellationToken ct, bool byCreator, bool bypassCache,
         Action<string, string?> reportFailure)
@@ -1170,8 +1181,7 @@ public sealed class MetadataAggregatorService(
             catch (Exception ex)
             {
                 reportFailure(type, provider.Id);
-                ExternalApiLog.Failed(logger, source, ex, $"search '{query}'");
-                logger.LogDebug(ex, "[Aggregator] Search: source '{Source}' failed for '{Query}': {Message}", source, query, ex.Message);
+                LogSearchFailure(source, ex);
                 return [];
             }
         });
@@ -1219,7 +1229,7 @@ public sealed class MetadataAggregatorService(
         catch (Exception ex)
         {
             reportFailure(type, null);
-            logger.LogDebug(ex, "[Aggregator] Safe search for type '{Type}' failed: {Message}", type, ex.Message);
+            LogSearchFailure(type, ex);
             return [];
         }
     }

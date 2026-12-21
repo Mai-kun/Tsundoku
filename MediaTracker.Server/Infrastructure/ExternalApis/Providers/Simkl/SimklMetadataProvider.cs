@@ -84,38 +84,16 @@ public sealed class SimklMetadataProvider(
         var client = httpClientFactory.CreateClient(Id);
         var path = $"search/{SearchSegmentOf(_mediaType)}?q={Uri.EscapeDataString(query)}&extended=full";
 
-        try
-        {
-            ExternalApiLog.Querying(logger, Name, _mediaType, query);
-            var sw = Stopwatch.StartNew();
-            using var request = KeyedRequest(path);
-            using var resp = await client.SendAsync(request, ct);
-            if (!resp.IsSuccessStatusCode)
-            {
-                ExternalApiLog.Failed(logger, Name, resp.StatusCode, client.BaseAddress + Keyed(path));
-                return [];
-            }
-
-            var items = await resp.Content.ReadFromJsonAsync(AppJsonSerializerContext.Default.ListSimklItem, cancellationToken: ct);
-            if (items is null || items.Count == 0)
-            {
-                ExternalApiLog.Returned(logger, Name, 0, sw.ElapsedMilliseconds);
-                return [];
-            }
-
-            var mapped = items.ConvertAll(item => MapItem(item, _mediaType));
-            ExternalApiLog.Returned(logger, Name, mapped.Count, sw.ElapsedMilliseconds);
-            return mapped;
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (HttpRequestException ex)
-        {
-            ExternalApiLog.Failed(logger, Name, ex, client.BaseAddress + Keyed(path));
-            return [];
-        }
+        ExternalApiLog.Querying(logger, Name, _mediaType, query);
+        var sw = Stopwatch.StartNew();
+        using var request = KeyedRequest(path);
+        using var resp = await client.SendAsync(request, ct);
+        resp.EnsureSuccessStatusCode();
+        var items = await resp.Content.ReadFromJsonAsync(AppJsonSerializerContext.Default.ListSimklItem, cancellationToken: ct)
+            ?? throw new System.Text.Json.JsonException("Simkl search requires an array.");
+        var mapped = items.ConvertAll(item => MapItem(item, _mediaType));
+        ExternalApiLog.Returned(logger, Name, mapped.Count, sw.ElapsedMilliseconds);
+        return mapped;
     }
 
     /// <summary>
@@ -155,7 +133,7 @@ public sealed class SimklMetadataProvider(
 
         if (!string.IsNullOrWhiteSpace(title))
         {
-            var results = await SearchAsync(title, ct);
+            var results = await SearchForDetailsAsync(title, ct);
             var match = results.FirstOrDefault(r => r.ExternalId.Equals(externalId, StringComparison.OrdinalIgnoreCase))
                         ?? (results.Count > 0 ? results[0] : null);
 
@@ -169,7 +147,7 @@ public sealed class SimklMetadataProvider(
             return match;
         }
 
-        var fallback = await SearchAsync(externalId, ct);
+        var fallback = await SearchForDetailsAsync(externalId, ct);
         return fallback.FirstOrDefault(r => r.ExternalId.Equals(externalId, StringComparison.OrdinalIgnoreCase))
                ?? (fallback.Count > 0 ? fallback[0] : null);
     }

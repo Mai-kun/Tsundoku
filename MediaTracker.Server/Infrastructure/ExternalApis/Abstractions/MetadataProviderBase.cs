@@ -35,6 +35,21 @@ public abstract class MetadataProviderBase : IMetadataProvider
     public abstract Task<IReadOnlyList<ExternalMediaDto>> SearchAsync(string query, CancellationToken ct);
     public abstract Task<ExternalMediaDto?> GetDetailsAsync(string externalId, string title, CancellationToken ct);
 
+    // A best-effort lookup used only when resolving details can still yield no match.
+    // Interactive searches must let the aggregator distinguish failure from zero hits.
+    protected async Task<IReadOnlyList<ExternalMediaDto>> SearchForDetailsAsync(string title, CancellationToken ct)
+    {
+        try
+        {
+            return await SearchAsync(title, ct);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested &&
+            ex is HttpRequestException or System.Text.Json.JsonException or OperationCanceledException)
+        {
+            return [];
+        }
+    }
+
     /// <summary>
     /// A "works by this studio/author" search. Sources that can ask the upstream API natively
     /// (AniList by studio, the book services by author) override this; every other provider runs a
@@ -104,10 +119,22 @@ public abstract class MetadataProviderBase : IMetadataProvider
             return new ConnectionTestResult(false, (int)sw.ElapsedMilliseconds,
                 "Таймаут — сервис не отвечает (проверьте доступность из своей сети)");
         }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             sw.Stop();
-            return new ConnectionTestResult(false, (int)sw.ElapsedMilliseconds, ex.Message);
+            // This probe also runs the interactive search. Its message goes to Settings.
+            var message = ex switch
+            {
+                HttpRequestException { StatusCode: { } status } => $"HTTP {(int)status}",
+                HttpRequestException => "Provider request failed",
+                System.Text.Json.JsonException => "Invalid search response",
+                _ => "Provider search failed",
+            };
+            return new ConnectionTestResult(false, (int)sw.ElapsedMilliseconds, message);
         }
     }
 }

@@ -98,8 +98,8 @@ public sealed class SocialLibMetadataProvider(
         // carries names/covers/slugs, and the heavy fields are fetched by the detail call.
         var url = $"{BasePath}?q={Uri.EscapeDataString(effectiveQuery)}&site_id[]={SiteId}";
 
-        var json = await SendWithFallbackAsync(url, ct);
-        return string.IsNullOrWhiteSpace(json) ? [] : ParseResults(json);
+        var json = await SendWithFallbackAsync(url, ct, requireResponse: true);
+        return ParseResults(json ?? throw new JsonException("Missing SocialLib search response."));
     }
 
     public override async Task<ExternalMediaDto?> GetDetailsAsync(string externalId, string title, CancellationToken ct)
@@ -119,7 +119,7 @@ public sealed class SocialLibMetadataProvider(
             return null;
         }
 
-        var results = await SearchAsync(title, ct);
+        var results = await SearchForDetailsAsync(title, ct);
         var best = results.FirstOrDefault(r => string.Equals(r.ExternalId, externalId, StringComparison.OrdinalIgnoreCase))
             ?? (results.Count > 0 ? results[0] : null);
 
@@ -168,7 +168,7 @@ public sealed class SocialLibMetadataProvider(
     /// <summary>Manga, SlashLib, HentaiLib and RanobeLib live under /api/manga; AnimeLib uses /api/anime.</summary>
     private string BasePath => _mediaType == "anime" ? "anime" : "manga";
 
-    private async Task<string?> SendWithFallbackAsync(string relativeUrl, CancellationToken ct)
+    private async Task<string?> SendWithFallbackAsync(string relativeUrl, CancellationToken ct, bool requireResponse = false)
     {
         var client = httpClientFactory.CreateClient(Id);
 
@@ -196,6 +196,7 @@ public sealed class SocialLibMetadataProvider(
         {
             using var fallbackRequest = CreateRequest(relativeUrl, FallbackBaseUrl);
             using var fallbackResponse = await client.SendAsync(fallbackRequest, ct);
+            if (requireResponse) fallbackResponse.EnsureSuccessStatusCode();
             if (fallbackResponse.IsSuccessStatusCode)
             {
                 return await fallbackResponse.Content.ReadAsStringAsync(ct);
@@ -205,9 +206,9 @@ public sealed class SocialLibMetadataProvider(
         {
             throw;
         }
-        catch
+        catch when (!requireResponse)
         {
-            // Both hosts failed
+            // Both detail hosts failed. A title lookup may still resolve the work.
         }
 
         return null;
@@ -252,41 +253,29 @@ public sealed class SocialLibMetadataProvider(
 
     private IReadOnlyList<ExternalMediaDto> ParseResults(string json)
     {
-        if (string.IsNullOrWhiteSpace(json))
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("data", out var data))
         {
-            return [];
+            root = data;
         }
 
-        try
+        if (root.ValueKind != JsonValueKind.Array)
         {
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-            if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array)
-            {
-                root = data;
-            }
-
-            if (root.ValueKind != JsonValueKind.Array)
-            {
-                return [];
-            }
-
-            var results = new List<ExternalMediaDto>();
-            foreach (var elem in root.EnumerateArray())
-            {
-                var dto = MapElement(elem);
-                if (dto is not null && !string.IsNullOrWhiteSpace(dto.Title))
-                {
-                    results.Add(dto);
-                }
-            }
-
-            return results;
+            throw new JsonException("SocialLib search requires an array.");
         }
-        catch (JsonException)
+
+        var results = new List<ExternalMediaDto>();
+        foreach (var elem in root.EnumerateArray())
         {
-            return [];
+            var dto = MapElement(elem);
+            if (dto is not null && !string.IsNullOrWhiteSpace(dto.Title))
+            {
+                results.Add(dto);
+            }
         }
+
+        return results;
     }
 
     private ExternalMediaDto? MapElement(JsonElement elem)

@@ -50,11 +50,12 @@ public sealed class KinopoiskMetadataProvider(
             req.Headers.Add("X-API-KEY", key);
 
             using var resp = await client.SendAsync(req, ct);
-            if (!resp.IsSuccessStatusCode)
-                return [];
+            resp.EnsureSuccessStatusCode();
 
             var body = await resp.Content.ReadFromJsonAsync(AppJsonSerializerContext.Default.KinopoiskSearchResponse, ct);
-            if (body?.Films is null || body.Films.Count == 0)
+            if (body?.Films is null)
+                throw new System.Text.Json.JsonException("Kinopoisk search requires a films array.");
+            if (body.Films.Count == 0)
                 return [];
 
             // search-by-keyword returns films *and* series mixed together. Mapping the whole list to the

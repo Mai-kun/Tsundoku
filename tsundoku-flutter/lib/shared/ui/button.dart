@@ -30,35 +30,35 @@ class ButtonGeometry {
   static const ButtonGeometry xs = ButtonGeometry(
     height: 24,
     gap: 4,
-    radius: 6,
+    radius: Workspace.radius,
     padding: EdgeInsets.symmetric(horizontal: 8),
     fontSize: 11,
   );
   static const ButtonGeometry sm = ButtonGeometry(
     height: 32,
-    gap: 6,
-    radius: 6,
+    gap: Workspace.tight,
+    radius: Workspace.radius,
     padding: EdgeInsets.symmetric(horizontal: 12),
     fontSize: 12,
   );
   static const ButtonGeometry md = ButtonGeometry(
     height: 36,
     gap: 8,
-    radius: 8,
-    padding: EdgeInsets.symmetric(horizontal: 14),
+    radius: Workspace.radius,
+    padding: EdgeInsets.symmetric(horizontal: Workspace.inset),
     fontSize: 14,
   );
   static const ButtonGeometry lg = ButtonGeometry(
     height: 40,
     gap: 8,
-    radius: 8,
+    radius: Workspace.radius,
     padding: EdgeInsets.symmetric(horizontal: 16),
     fontSize: 14,
   );
   static const ButtonGeometry icon = ButtonGeometry(
     height: 36,
     gap: 0,
-    radius: 8,
+    radius: Workspace.radius,
     padding: EdgeInsets.zero,
     fontSize: 14,
   );
@@ -71,7 +71,7 @@ class ButtonGeometry {
 ) {
   switch (variant) {
     case ButtonVariant.primary:
-      return (background: th.accent, text: const Color(0xFFFFFFFF));
+      return (background: th.accent, text: th.roles.onAccent);
     case ButtonVariant.secondary:
       return (background: th.bgElevated, text: th.textPrimary);
     case ButtonVariant.ghost:
@@ -79,7 +79,10 @@ class ButtonGeometry {
     case ButtonVariant.outline:
       return (background: Colors.transparent, text: th.textPrimary);
     case ButtonVariant.danger:
-      return (background: th.danger, text: const Color(0xFFFFFFFF));
+      return (
+        background: th.danger,
+        text: th.danger.computeLuminance() > .179 ? Colors.black : Colors.white,
+      );
   }
 }
 
@@ -95,6 +98,10 @@ class TsundokuButton extends StatefulWidget {
   /// 0..1 hold-to-confirm fill (holdToDelete controller); null hides it.
   final double? holdProgress;
   final bool disabled;
+  final bool autofocus;
+
+  /// Opt into the local cover accent only for a detail primary action.
+  final bool detailAction;
   final VoidCallback? onPressed;
   final Widget child;
 
@@ -106,6 +113,8 @@ class TsundokuButton extends StatefulWidget {
     this.iconOnly = false,
     this.holdProgress,
     this.disabled = false,
+    this.autofocus = false,
+    this.detailAction = false,
     this.onPressed,
     required this.child,
   });
@@ -116,6 +125,7 @@ class TsundokuButton extends StatefulWidget {
 
 class _TsundokuButtonState extends State<TsundokuButton> {
   bool _pressed = false;
+  bool _focusVisible = false;
   bool _hovered = false;
 
   void _setPressed(bool value) {
@@ -140,39 +150,65 @@ class _TsundokuButtonState extends State<TsundokuButton> {
             ButtonSize.lg => ButtonGeometry.lg,
             ButtonSize.icon => ButtonGeometry.icon,
           };
-    final (:background, :text) = _variantColors(widget.variant, th);
-    final enabled = !widget.disabled && !widget.loading;
+    final local =
+        widget.detailAction && widget.variant == ButtonVariant.primary;
+    final (:background, :text) = local
+        ? (background: th.roles.local, text: th.roles.onLocal)
+        : _variantColors(widget.variant, th);
+    final enabled =
+        !widget.disabled && !widget.loading && widget.onPressed != null;
+    final target = th.target(context);
+    final iconOnly = widget.iconOnly || widget.size == ButtonSize.icon;
+    final height = widget.size == ButtonSize.lg && target < geometry.height
+        ? geometry.height
+        : target;
     final activeHover = enabled && _hovered;
 
-    final Color effectiveBg = activeHover
+    final Color effectiveBg = !enabled && !widget.loading
+        ? th.roles.subdued
+        : enabled && _pressed && widget.variant == ButtonVariant.primary
+        ? local
+              ? th.roles.localHover
+              : th.roles.pressed
+        : activeHover
         ? switch (widget.variant) {
-            ButtonVariant.primary => th.accentHover,
-            ButtonVariant.danger => th.danger.withValues(alpha: 0.88),
+            ButtonVariant.primary =>
+              local ? th.roles.localHover : th.accentHover,
+            ButtonVariant.danger => th.danger,
             _ => th.bgHover,
           }
         : background;
 
-    final Color effectiveText =
-        activeHover && widget.variant == ButtonVariant.ghost
+    final Color effectiveText = !enabled && !widget.loading
+        ? th.roles.muted
+        : activeHover && widget.variant == ButtonVariant.ghost
         ? th.textPrimary
         : text;
 
-    final BorderSide borderSide = switch (widget.variant) {
-      ButtonVariant.secondary => BorderSide(
-        color: activeHover ? th.borderStrong : th.borderSubtle,
-      ),
-      ButtonVariant.outline => BorderSide(
-        color: activeHover ? th.accent.withValues(alpha: 0.6) : th.borderStrong,
-      ),
-      _ => BorderSide.none,
-    };
+    final BorderSide borderSide = _focusVisible && enabled
+        ? BorderSide(
+            width: Workspace.focusWidth,
+            color: switch (widget.variant) {
+              ButtonVariant.primary || ButtonVariant.danger => effectiveText,
+              _ => th.roles.ring,
+            },
+          )
+        : switch (widget.variant) {
+            ButtonVariant.secondary => BorderSide(
+              color: activeHover ? th.borderStrong : th.borderSubtle,
+            ),
+            ButtonVariant.outline => BorderSide(
+              color: activeHover ? th.roles.ring : th.borderStrong,
+            ),
+            ButtonVariant.primary when enabled => BorderSide(
+              color: local ? th.roles.localEdge : th.roles.edge,
+            ),
+            _ => BorderSide.none,
+          };
 
     final Widget label = DefaultTextStyle.merge(
-      style: TextStyle(
-        fontSize: geometry.fontSize,
-        fontWeight: FontWeight.w500,
-        color: effectiveText,
-      ),
+      style: (Theme.of(context).textTheme.labelLarge ?? const TextStyle())
+          .copyWith(fontSize: geometry.fontSize, color: effectiveText),
       child: IconTheme.merge(
         data: IconThemeData(color: effectiveText),
         child: widget.child,
@@ -180,7 +216,7 @@ class _TsundokuButtonState extends State<TsundokuButton> {
     );
 
     Widget content = AnimatedSwitcher(
-      duration: const Duration(milliseconds: 140),
+      duration: th.motion(Workspace.quick),
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeInCubic,
       child: widget.loading
@@ -209,7 +245,7 @@ class _TsundokuButtonState extends State<TsundokuButton> {
       onExit: (_) => _setHovered(false),
       child: Material(
         color: effectiveBg,
-        animationDuration: const Duration(milliseconds: 150),
+        animationDuration: Duration.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(geometry.radius),
           side: borderSide,
@@ -218,7 +254,9 @@ class _TsundokuButtonState extends State<TsundokuButton> {
           mouseCursor: enabled
               ? SystemMouseCursors.click
               : SystemMouseCursors.basic,
-          canRequestFocus: false,
+          autofocus: widget.autofocus,
+          canRequestFocus: enabled,
+          onFocusChange: (value) => setState(() => _focusVisible = value),
           onTap: enabled ? widget.onPressed : null,
           onTapDown: enabled ? (_) => _setPressed(true) : null,
           onTapUp: enabled ? (_) => _setPressed(false) : null,
@@ -230,34 +268,26 @@ class _TsundokuButtonState extends State<TsundokuButton> {
           hoverColor: Colors.transparent,
           borderRadius: BorderRadius.circular(geometry.radius),
           child: Container(
-            height: geometry.height,
             // Icon-only buttons are square and have no padding.
             padding: (widget.iconOnly || widget.size == ButtonSize.icon)
                 ? EdgeInsets.zero
                 : geometry.padding,
             constraints: BoxConstraints(
-              minWidth: (widget.iconOnly || widget.size == ButtonSize.icon)
-                  ? geometry.height
-                  : 0,
-              minHeight: (widget.iconOnly || widget.size == ButtonSize.icon)
-                  ? geometry.height
-                  : 0,
+              minWidth: iconOnly ? height : 0,
+              minHeight: height,
             ),
-            child: Center(child: content),
+            child: Center(widthFactor: 1, heightFactor: 1, child: content),
           ),
         ),
       ),
     );
 
-    return AnimatedOpacity(
-      opacity: widget.disabled || widget.loading
-          ? 0.5
-          : 1.0, // disabled:opacity-50
-      duration: const Duration(milliseconds: 140),
-      curve: Curves.easeOutCubic,
+    return Semantics(
+      button: true,
+      enabled: enabled,
       child: AnimatedScale(
-        scale: enabled && _pressed ? 0.97 : 1.0,
-        duration: const Duration(milliseconds: 90),
+        scale: !th.reducedMotion && enabled && _pressed ? 0.97 : 1.0,
+        duration: th.motion(Workspace.quick),
         curve: Curves.easeOutCubic,
         child: Stack(
           children: [
@@ -268,7 +298,7 @@ class _TsundokuButtonState extends State<TsundokuButton> {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(geometry.radius),
                     child: AnimatedFractionallySizedBox(
-                      duration: const Duration(milliseconds: 60),
+                      duration: th.motion(Workspace.quick),
                       curve: Curves.easeOutCubic,
                       alignment: Alignment.centerLeft, // origin-left
                       widthFactor: widget.holdProgress!.clamp(0.0, 1.0),

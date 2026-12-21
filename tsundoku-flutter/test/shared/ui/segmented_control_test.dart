@@ -102,7 +102,7 @@ void main() {
   );
 
   testWidgets(
-    'TsundokuSectionHeader: renders uppercase text with 11px and letterSpacing 0.8',
+    'TsundokuSectionHeader: preserves casing and uses the section text style',
     (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
@@ -112,10 +112,12 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      final text = tester.widget<Text>(find.text('NAVIGATION TOOLS'));
-      expect(text.style?.fontSize, 11);
-      expect(text.style?.letterSpacing, 0.8);
-      expect(text.style?.fontWeight, FontWeight.w600);
+      final heading = find.text('Navigation tools');
+      final text = tester.widget<Text>(heading);
+      expect(
+        text.style,
+        Theme.of(tester.element(heading)).textTheme.titleMedium,
+      );
     },
   );
 }

@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/tsundoku_tokens.dart';
 
 /// Unified text input component adhering 1:1 to Svelte styling:
-/// - Single-line default: 36px height (= ButtonSize.md), font-size 13px, horizontal padding 12px
+/// - Single-line default follows button density, font-size 13px, horizontal padding 12px
 /// - Background #0f1219 (bg-field)
 /// - Border painted on the outer Container (`borderSubtle` idle, `accent` focused), radius 8px
 /// - Collapsed inner TextField (0px InputDecorator inset)
@@ -162,17 +162,19 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
   @override
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
-    final effectiveHeight = widget.multiline ? null : (widget.height ?? 36.0);
+    final effectiveHeight = widget.multiline
+        ? null
+        : (widget.height ?? th.target(context));
 
     final Color borderColor;
     if (!widget.enabled) {
-      borderColor = const Color(0x0DFFFFFF);
+      borderColor = th.roles.line;
     } else if (_isFocused) {
-      borderColor = widget.focusedBorderColor ?? th.accent;
+      borderColor = widget.focusedBorderColor ?? th.roles.ring;
     } else if (_isHovered) {
       borderColor = widget.borderColor ?? th.borderStrong;
     } else {
-      borderColor = widget.borderColor ?? th.borderSubtle;
+      borderColor = widget.borderColor ?? th.roles.input;
     }
 
     final baseTextStyle =
@@ -198,7 +200,7 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
         TextStyle(
           fontFamily: effectiveFontFamily,
           fontSize: effectiveFontSize,
-          color: th.textMuted.withValues(alpha: 0.6), // text-muted/60
+          color: th.textMuted,
           fontWeight: FontWeight.w400,
         );
     final TextStyle hintStyle = baseHintStyle.copyWith(
@@ -254,7 +256,7 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
       textAlignVertical: widget.multiline
           ? TextAlignVertical.top
           : TextAlignVertical.center,
-      cursorColor: th.accent,
+      cursorColor: th.roles.link,
       cursorHeight: effectiveFontSize,
       // Keep InputDecorator out of TsundokuTextField so EditableText is the single
       // text layout element and caret/glyph bounds never diverge across wrappers.
@@ -279,7 +281,7 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
           IgnorePointer(
             child: AnimatedOpacity(
               opacity: _isEmpty ? 1.0 : 0.0,
-              duration: const Duration(milliseconds: 120),
+              duration: th.motion(Workspace.quick),
               curve: Curves.easeOutCubic,
               child: Text(
                 widget.placeholder!,
@@ -337,23 +339,29 @@ class _TsundokuTextFieldState extends State<TsundokuTextField> {
               }
             : null,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
+          duration: Duration.zero,
           curve: Curves.easeOutCubic,
           width: widget.width,
-          height: effectiveHeight,
+          height: effectiveHeight?.clamp(
+            MediaQuery.textScalerOf(context).scale(textStyle.fontSize ?? 14) *
+                    effectiveLineHeight +
+                Workspace.related,
+            double.infinity,
+          ),
           alignment: widget.multiline ? Alignment.topLeft : Alignment.center,
           padding:
               widget.contentPadding ??
               EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: widget.multiline ? 10 : 0,
+                horizontal: Workspace.field,
+                vertical: widget.multiline ? Workspace.related : 0,
               ),
           decoration: BoxDecoration(
-            color:
-                widget.backgroundColor ??
-                const Color(0xFF0F1219), // #0f1219 / bg-field
+            color: widget.backgroundColor ?? th.bgCanvas,
             borderRadius: BorderRadius.circular(widget.borderRadius),
-            border: Border.all(color: borderColor),
+            border: Border.all(
+              color: borderColor,
+              width: _isFocused ? Workspace.focusWidth : Workspace.hairline,
+            ),
           ),
           child: innerContent,
         ),

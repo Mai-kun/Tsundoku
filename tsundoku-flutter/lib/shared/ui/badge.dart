@@ -22,7 +22,7 @@ enum BadgeSize { xs, sm }
     case BadgeTone.neutral:
       return (
         border: th.borderSubtle,
-        background: TsundokuPalette.subtleSurface,
+        background: th.bgHover,
         text: th.textSecondary,
       );
     case BadgeTone.accent:
@@ -35,22 +35,22 @@ enum BadgeSize { xs, sm }
     case BadgeTone.info:
       // border-info-line/30 bg-info-line/10 text-info-soft
       return (
-        border: TsundokuPalette.infoLine.withValues(alpha: 0.3),
-        background: TsundokuPalette.infoLine.withValues(alpha: 0.1),
-        text: TsundokuPalette.infoSoft,
+        border: th.roles.info.withValues(alpha: 0.3),
+        background: th.bgCard,
+        text: th.roles.info,
       );
     case BadgeTone.success:
       // border-success-line/30 bg-success-line/10 text-success-soft
       return (
-        border: TsundokuPalette.successLine.withValues(alpha: 0.3),
-        background: TsundokuPalette.successLine.withValues(alpha: 0.1),
-        text: TsundokuPalette.successSoft,
+        border: th.success.withValues(alpha: 0.3),
+        background: th.bgCard,
+        text: th.success,
       );
     case BadgeTone.warning:
       // border-warning-line/30 bg-warning-line/10 text-warning-text
       return (
-        border: TsundokuPalette.warningLine.withValues(alpha: 0.3),
-        background: TsundokuPalette.warningLine.withValues(alpha: 0.1),
+        border: th.warning.withValues(alpha: 0.3),
+        background: th.bgCard,
         text: th.warningText,
       );
     case BadgeTone.danger:

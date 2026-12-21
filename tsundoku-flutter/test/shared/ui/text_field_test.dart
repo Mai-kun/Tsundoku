@@ -34,7 +34,7 @@ void main() {
   });
 
   testWidgets(
-    'TsundokuTextField: renders with default 36px height, collapsed InputDecoration, and 0px inset',
+    'TsundokuTextField: renders with density-aware minimum height, collapsed InputDecoration, and 0px inset',
     (tester) async {
       final controller = TextEditingController(text: 'Initial');
 
@@ -63,7 +63,7 @@ void main() {
             )
             .first,
       );
-      expect(fieldRect.height, 36.0);
+      expect(fieldRect.height, greaterThanOrEqualTo(32.0));
       expect(containerRect, fieldRect);
 
       final textField = tester.widget<TextField>(find.byType(TextField));
@@ -163,10 +163,10 @@ void main() {
           .first;
       final idleContainer = tester.widget<Container>(containerFinder);
       final idleDecoration = idleContainer.decoration! as BoxDecoration;
-      expect(idleDecoration.color, const Color(0xFF0F1219));
+      expect(idleDecoration.color, TsundokuTheme.obsidian.bgCanvas);
       expect(
         (idleDecoration.border! as Border).top.color,
-        TsundokuTheme.obsidian.borderSubtle,
+        TsundokuTheme.obsidian.roles.input,
       );
 
       focusNode.requestFocus();

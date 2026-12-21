@@ -63,8 +63,8 @@ class _TsundokuSegmentedControlState<T>
     extends State<TsundokuSegmentedControl<T>> {
   static const _optionPadding = 12.0;
   static const _optionGap = 4.0;
-  static const _iconGap = 6.0;
-  double get _iconSize => widget.fontSize + 1;
+  static const _iconGap = Workspace.tight;
+  double get _iconSize => Workspace.iconSmall;
 
   final GlobalKey _stackKey = GlobalKey();
   late List<GlobalKey> _itemKeys = List.generate(
@@ -72,6 +72,7 @@ class _TsundokuSegmentedControlState<T>
     (_) => GlobalKey(),
   );
   int? _hoveredIndex;
+  int? _focusedIndex;
   double? _pillLeft;
   double? _pillWidth;
 
@@ -171,9 +172,15 @@ class _TsundokuSegmentedControlState<T>
     final th = TsundokuTheme.of(context);
     final bg = widget.backgroundColor ?? th.bgCard;
     final actBg = widget.activeColor ?? th.accent;
-    final actText = widget.activeTextColor ?? Colors.white;
+    final actText =
+        widget.activeTextColor ??
+        (widget.activeColor == null
+            ? th.roles.onAccent
+            : actBg.computeLuminance() > .179
+            ? Colors.black
+            : Colors.white);
     final inactText = widget.inactiveTextColor ?? th.textMuted;
-    final slide = widget.animateSelection && !vertical;
+    final slide = widget.animateSelection && !vertical && !th.reducedMotion;
     final hasMeasuredPill = slide && _pillLeft != null && _pillWidth != null;
 
     final children = <Widget>[];
@@ -206,24 +213,34 @@ class _TsundokuSegmentedControlState<T>
         child: InkWell(
           key: slide ? _itemKeys[i] : null,
           onTap: () => widget.onChanged(opt.value),
+          onFocusChange: (value) => setState(
+            () => _focusedIndex = value
+                ? i
+                : (_focusedIndex == i ? null : _focusedIndex),
+          ),
           splashFactory: NoSplash.splashFactory,
           splashColor: Colors.transparent,
           highlightColor: Colors.transparent,
           hoverColor: Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(Workspace.radius),
           child: AnimatedContainer(
-            duration: widget.animateSelection
-                ? const Duration(milliseconds: 160)
-                : Duration.zero,
+            duration: Duration.zero,
             curve: Curves.easeOutCubic,
             height: widget.adaptive ? null : widget.itemHeight,
             constraints: widget.adaptive
-                ? BoxConstraints(minHeight: widget.itemHeight ?? 0)
+                ? BoxConstraints(
+                    minHeight: (widget.itemHeight ?? 0).clamp(
+                      th.target(context),
+                      double.infinity,
+                    ),
+                  )
                 : null,
             alignment: widget.itemHeight != null ? Alignment.center : null,
             padding: EdgeInsets.symmetric(
               horizontal: _optionPadding,
-              vertical: widget.adaptive || widget.itemHeight == null ? 6 : 0,
+              vertical: widget.adaptive || widget.itemHeight == null
+                  ? Workspace.tight
+                  : 0,
             ),
             decoration: BoxDecoration(
               color: !hasMeasuredPill && isSelected
@@ -231,15 +248,12 @@ class _TsundokuSegmentedControlState<T>
                   : isHovered
                   ? Theme.of(context).hoverColor
                   : Colors.transparent,
-              borderRadius: BorderRadius.circular(8),
-              boxShadow: !hasMeasuredPill && isSelected
-                  ? [
-                      BoxShadow(
-                        color: Colors.black.withAlpha(51),
-                        blurRadius: 4,
-                        offset: const Offset(0, 1),
-                      ),
-                    ]
+              borderRadius: BorderRadius.circular(Workspace.radius),
+              border: _focusedIndex == i
+                  ? Border.all(
+                      color: isSelected ? actText : th.roles.ring,
+                      width: Workspace.focusWidth,
+                    )
                   : null,
             ),
             child: Row(
@@ -295,7 +309,7 @@ class _TsundokuSegmentedControlState<T>
       children: [
         if (hasMeasuredPill)
           AnimatedPositioned(
-            duration: const Duration(milliseconds: 180),
+            duration: th.motion(Workspace.settle),
             curve: Curves.easeOutCubic,
             left: _pillLeft!,
             top: 0,
@@ -305,14 +319,7 @@ class _TsundokuSegmentedControlState<T>
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: actBg,
-                  borderRadius: BorderRadius.circular(8),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withAlpha(51),
-                      blurRadius: 4,
-                      offset: const Offset(0, 1),
-                    ),
-                  ],
+                  borderRadius: BorderRadius.circular(Workspace.radius),
                 ),
               ),
             ),
@@ -326,7 +333,7 @@ class _TsundokuSegmentedControlState<T>
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0x14FFFFFF)), // white/8
+        border: Border.all(color: th.borderSubtle),
       ),
       child: widget.expand || vertical
           ? content
@@ -338,8 +345,7 @@ class _TsundokuSegmentedControlState<T>
   }
 }
 
-/// Unified section header:
-/// `UPPERCASE`, `11px`, `letterSpacing: 0.8`, `FontWeight.w600`, `text-muted`.
+/// Unified section header.
 class TsundokuSectionHeader extends StatelessWidget {
   final String title;
   final EdgeInsetsGeometry padding;
@@ -354,15 +360,9 @@ class TsundokuSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final th = TsundokuTheme.of(context);
-    final text = Text(
-      title.toUpperCase(),
-      style: TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.8,
-        color: th.textMuted,
-      ),
+    final text = Semantics(
+      header: true,
+      child: Text(title, style: Theme.of(context).textTheme.titleMedium),
     );
 
     if (trailing == null) {
@@ -373,7 +373,11 @@ class TsundokuSectionHeader extends StatelessWidget {
       padding: padding,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [text, trailing!],
+        children: [
+          Flexible(child: text),
+          const SizedBox(width: Workspace.related),
+          trailing!,
+        ],
       ),
     );
   }

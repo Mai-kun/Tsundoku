@@ -63,13 +63,17 @@ void main() {
 
   testWidgets('iconOnly: квадрат минимальной ширины = высоте', (tester) async {
     await pump(tester, iconOnly: true, size: ButtonSize.md);
-    // Внутренний Container держит constraints minWidth/minHeight = 36 (size-9).
+    final target =
+        Theme.of(tester.element(find.byType(TsundokuButton))).platform ==
+            TargetPlatform.android
+        ? 48.0
+        : 32.0;
     final container = tester.widget<Container>(
       find.byWidgetPredicate(
-        (w) => w is Container && w.constraints?.minWidth == 36,
+        (w) => w is Container && w.constraints?.minWidth == target,
       ),
     );
-    expect(container.constraints!.minHeight, 36);
+    expect(container.constraints!.minHeight, target);
   });
 
   testWidgets('golden: primary/md — 1440×900 эталон (Svelte-parity)', (

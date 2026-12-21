@@ -3,13 +3,11 @@
 /// active question while the user moves focus between choices.
 library;
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../i18n/index.dart';
-import '../theme/tsundoku_theme.dart';
 import '../theme/tsundoku_tokens.dart';
 import 'button.dart';
 import 'confirm_dialog.dart';
@@ -40,8 +38,8 @@ class _ConfirmStyle {
     }
     // Warning colors used by this dialog.
     return _ConfirmStyle(
-      border: const Color(0x4DD97706), // border-warning-line/30
-      background: const Color(0xFF281E0E), // bg-warning-surface
+      border: th.warning,
+      background: th.bgCard,
       text: th.warningText, // text-warning-text
       icon: LucideIcons.triangleAlert, // AlertTriangle size={19}
     );
@@ -179,13 +177,8 @@ class _ConfirmBody extends ConsumerWidget {
 
           // Memory choices: strictly one at a time, none pre-ticked.
           if (request.allowRemember)
-            Container(
-              margin: const EdgeInsets.only(top: 16), // mt-4
-              padding: const EdgeInsets.all(6), // p-1.5
-              decoration: BoxDecoration(
-                color: TsundokuPalette.subtleSurface.withAlpha(153),
-                borderRadius: BorderRadius.circular(8), // rounded-lg
-              ),
+            Padding(
+              padding: const EdgeInsets.only(top: Workspace.inset),
               child: Column(
                 children: [
                   _RememberRow(
@@ -205,30 +198,29 @@ class _ConfirmBody extends ConsumerWidget {
             ),
 
           Container(
-            margin: const EdgeInsets.only(top: 20), // mt-5
-            padding: const EdgeInsets.only(top: 16), // pt-4
-            decoration: const BoxDecoration(
-              border: Border(
-                top: BorderSide(color: Color(0x1AFFFFFF)), // border-subtle
-              ),
+            margin: const EdgeInsets.only(top: Workspace.group),
+            padding: const EdgeInsets.only(top: Workspace.inset),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: th.borderSubtle)),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: Workspace.related,
+              runSpacing: Workspace.related,
               children: [
-                _Choice(
+                TsundokuButton(
                   autofocus: request.danger,
                   variant: ButtonVariant.secondary,
                   onPressed: () => onChoose(false),
-                  label: request.cancelLabel ?? t.confirmDialog.cancel,
+                  child: Text(request.cancelLabel ?? t.confirmDialog.cancel),
                 ),
-                const SizedBox(width: 8),
-                _Choice(
+                TsundokuButton(
                   autofocus: !request.danger,
                   variant: request.danger
                       ? ButtonVariant.danger
                       : ButtonVariant.primary,
                   onPressed: () => onChoose(true),
-                  label: request.confirmLabel ?? t.confirmDialog.confirm,
+                  child: Text(request.confirmLabel ?? t.confirmDialog.confirm),
                 ),
               ],
             ),
@@ -239,59 +231,6 @@ class _ConfirmBody extends ConsumerWidget {
   }
 }
 
-/// Only the focused choice responds to keyboard activation.
-class _Choice extends StatelessWidget {
-  final bool autofocus;
-  final ButtonVariant variant;
-  final VoidCallback onPressed;
-  final String label;
-
-  const _Choice({
-    required this.autofocus,
-    required this.variant,
-    required this.onPressed,
-    required this.label,
-  });
-
-  @override
-  Widget build(BuildContext context) => Focus(
-    autofocus: autofocus,
-    onKeyEvent: (_, event) {
-      if (event.logicalKey != LogicalKeyboardKey.enter &&
-          event.logicalKey != LogicalKeyboardKey.numpadEnter &&
-          event.logicalKey != LogicalKeyboardKey.space) {
-        return KeyEventResult.ignored;
-      }
-      if (event is KeyDownEvent) onPressed();
-      return KeyEventResult.handled;
-    },
-    child: Builder(
-      builder: (context) => DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          border: Focus.of(context).hasPrimaryFocus
-              ? Border.all(
-                  color: TsundokuTheme.of(context).textPrimary,
-                  width: 2,
-                )
-              : null,
-        ),
-        child: Semantics(
-          button: true,
-          child: TsundokuButton(
-            variant: variant,
-            size: ButtonSize.lg,
-            onPressed: onPressed,
-            child: Text(label),
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-/// Accessible remember checkbox with a custom indicator.
 class _RememberRow extends StatelessWidget {
   final String label;
   final bool checked;
@@ -307,54 +246,15 @@ class _RememberRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onToggle,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 8,
-            vertical: 6,
-          ), // px-2 py-1.5
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(6), // rounded-md
-          ),
-          child: Row(
-            children: [
-              // Render the accent border and white check mark when selected.
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 150), // duration-150
-                curve: Curves.easeOutCubic,
-                width: 16, // size-4
-                height: 16,
-                decoration: BoxDecoration(
-                  color: checked ? th.accent : Colors.transparent,
-                  borderRadius: BorderRadius.circular(4), // rounded
-                  border: Border.all(
-                    color: checked ? th.accent : Colors.white.withAlpha(38),
-                  ),
-                ),
-                child: checked
-                    ? const Icon(
-                        LucideIcons.check,
-                        size: 11,
-                        color: Colors.white,
-                      )
-                    : const SizedBox.shrink(),
-              ),
-              const SizedBox(width: 10), // gap-2.5
-              Expanded(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12, // text-xs
-                    color: th.textSecondary, // text-secondary
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+    return CheckboxListTile(
+      value: checked,
+      onChanged: (_) => onToggle(),
+      controlAffinity: ListTileControlAffinity.leading,
+      contentPadding: const EdgeInsets.symmetric(horizontal: Workspace.related),
+      title: Text(
+        label,
+        style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(color: th.textSecondary),
       ),
     );
   }

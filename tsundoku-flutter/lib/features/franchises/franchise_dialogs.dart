@@ -962,7 +962,7 @@ class _ChoiceList extends ConsumerWidget {
   Widget _sectionHeading(BuildContext context, String label) =>
       SliverToBoxAdapter(
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(vertical: Workspace.related),
           child: Text(
             label,
             style: Theme.of(context).textTheme.labelMedium
@@ -1009,7 +1009,7 @@ class _ChoiceList extends ConsumerWidget {
       key: ValueKey(row.id),
       dense: true,
       minTileHeight: 54,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+      contentPadding: const EdgeInsets.symmetric(horizontal: Workspace.related),
       enabled: enabled,
       selected: checked,
       selectedTileColor: theme.bgHover,
@@ -1122,17 +1122,11 @@ class _DialogFrame extends StatelessWidget {
       },
       child: Dialog(
         insetPadding: const EdgeInsets.all(16),
-        elevation: 0,
-        backgroundColor: theme.bgCard,
-        shape: RoundedRectangleBorder(
-          side: BorderSide(color: theme.borderSubtle),
-          borderRadius: BorderRadius.circular(12),
-        ),
         child: SizedBox(
           width: width,
           height: height,
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.all(theme.padding),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

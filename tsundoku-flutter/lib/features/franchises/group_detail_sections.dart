@@ -84,50 +84,18 @@ String _mediaTypeLabel(String type, Translations t) => switch (type) {
 
 const _groupSidebarWidth = DetailPageLayout.sidebarWidth;
 
-class _GroupBack extends StatefulWidget {
+class _GroupBack extends StatelessWidget {
   const _GroupBack({required this.label, required this.onBack});
 
   final String label;
   final VoidCallback onBack;
 
   @override
-  State<_GroupBack> createState() => _GroupBackState();
-}
-
-class _GroupBackState extends State<_GroupBack> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final foreground = _hovered
-        ? Colors.white
-        : TsundokuTheme.of(context).textSecondary;
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(4),
-        splashFactory: NoSplash.splashFactory,
-        onTap: widget.onBack,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [
-            Icon(LucideIcons.arrowLeft, size: 16, color: foreground),
-            Text(
-              widget.label.toUpperCase(),
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                letterSpacing: .72,
-                color: foreground,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => TextButton.icon(
+    onPressed: onBack,
+    icon: const Icon(LucideIcons.arrowLeft),
+    label: Text(label),
+  );
 }
 
 class _GroupSkeletonPoster extends StatelessWidget {
@@ -143,7 +111,7 @@ class _GroupSkeletonPoster extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: TsundokuTheme.of(context).bgCard,
-            borderRadius: BorderRadius.circular(TsundokuPalette.radiusBox),
+            borderRadius: BorderRadius.circular(Workspace.panelRadius),
           ),
         ),
       ),
@@ -192,7 +160,7 @@ class _GroupOverviewColumns extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 20,
+    spacing: Workspace.group,
     children: [
       facts,
       LayoutBuilder(
@@ -282,12 +250,12 @@ class _GroupAction extends StatelessWidget {
       onPressed: onPressed,
       iconOnly: iconOnly,
       child: iconOnly
-          ? Icon(icon, size: 15)
+          ? Icon(icon, size: Workspace.iconSmall)
           : Row(
               mainAxisSize: MainAxisSize.min,
-              spacing: 6,
+              spacing: Workspace.related,
               children: [
-                if (icon != null) Icon(icon, size: 15),
+                if (icon != null) Icon(icon, size: Workspace.iconSmall),
                 Flexible(
                   child: Text(
                     label,
@@ -333,12 +301,7 @@ class _GroupSectionLabel extends StatelessWidget {
     header: true,
     child: Text(
       title.toUpperCase(),
-      style: const TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w700,
-        letterSpacing: .6,
-        color: Color(0xFFCBD5E1),
-      ),
+      style: Theme.of(context).textTheme.labelLarge,
     ),
   );
 }
@@ -490,61 +453,40 @@ class _GroupSidebarStatus extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = TsundokuTheme.of(context);
     final status = group.summary.completionStatus;
-    final colors = statusBadgeClasses(status);
+    final foreground = switch (status) {
+      MediaStatus.completed => theme.success,
+      MediaStatus.inProgress => theme.roles.info,
+      MediaStatus.planned => theme.textSecondary,
+      MediaStatus.onHold => theme.warning,
+      MediaStatus.dropped => theme.dangerText,
+    };
     final score = group.summary.userRating;
     final ratingLabel = group.userRatingOverride == null
         ? t.franchise.userAverage
         : t.franchise.userOverride;
-    return Row(
-      spacing: 8,
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: Workspace.related,
+      runSpacing: Workspace.tight,
       children: [
-        Expanded(
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 40),
-            alignment: AlignmentDirectional.centerStart,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: colors.border),
-              color: colors.background,
-            ),
-            child: Text(
-              statusLabel(status, t),
-              style: TextStyle(
-                color: colors.text,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
+        Text(
+          statusLabel(status, t),
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(color: foreground),
         ),
         Tooltip(
           message: ratingLabel,
-          child: Container(
-            height: 40,
-            padding: const EdgeInsets.symmetric(horizontal: 9),
-            decoration: BoxDecoration(
-              color: theme.bgSurface,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: theme.borderSubtle),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 5,
-              children: [
-                Icon(
-                  LucideIcons.star,
-                  size: 14,
-                  color: score == null
-                      ? theme.textMuted
-                      : const Color(0xFFFBBF24),
-                ),
-                Text(
-                  score?.toStringAsFixed(1) ?? '—',
-                  style: _numbers.copyWith(fontSize: 13),
-                ),
-              ],
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: Workspace.tight,
+            children: [
+              Icon(
+                LucideIcons.star,
+                size: Workspace.iconSmall,
+                color: score == null ? theme.textMuted : theme.warning,
+              ),
+              Text(score?.toStringAsFixed(1) ?? '\u2014', style: _numbers),
+            ],
           ),
         ),
       ],
@@ -1135,15 +1077,6 @@ class _GroupProgressPanel extends StatelessWidget {
   final ValueChanged<String> onOpen;
   final void Function(FranchiseMemberProgress, int) onStep;
 
-  static const _colors = [
-    Color(0xFF818CF8),
-    Color(0xFF38BDF8),
-    Color(0xFF34D399),
-    Color(0xFFFBBF24),
-    Color(0xFFF472B6),
-    Color(0xFFC084FC),
-  ];
-
   double _memberRatio(FranchiseMemberProgress member) =>
       member.totalProgress > 0
       ? (member.currentProgress / member.totalProgress).clamp(0.0, 1.0)
@@ -1154,6 +1087,8 @@ class _GroupProgressPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = TsundokuTheme.of(context);
+    final roles = theme.roles;
+    final colors = [roles.c0, roles.c1, roles.c2, roles.c3, roles.c4];
     final ratio = mixedUnits && members.isNotEmpty
         ? members.fold(0.0, (total, member) => total + _memberRatio(member)) /
               members.length
@@ -1173,7 +1108,7 @@ class _GroupProgressPanel extends StatelessWidget {
       if (minutes > 0) _groupMinutes(minutes, t),
     ].join(' · ');
     return TsundokuPanel(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(theme.padding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
@@ -1191,7 +1126,7 @@ class _GroupProgressPanel extends StatelessWidget {
                         value: ratio,
                         strokeWidth: 5,
                         strokeCap: StrokeCap.round,
-                        color: theme.accent,
+                        color: roles.progress,
                         backgroundColor: theme.borderSubtle,
                       ),
                     ),
@@ -1245,9 +1180,8 @@ class _GroupProgressPanel extends StatelessWidget {
                       child: LinearProgressIndicator(
                         borderRadius: BorderRadius.circular(3),
                         minHeight: 10,
-                        color: _colors[index % _colors.length],
-                        backgroundColor: _colors[index % _colors.length]
-                            .withValues(alpha: .28),
+                        color: colors[index % colors.length],
+                        backgroundColor: roles.track,
                         value: _memberRatio(member),
                       ),
                     ),
@@ -1259,7 +1193,7 @@ class _GroupProgressPanel extends StatelessWidget {
               t: t,
               progress: member,
               unitLabel: unit(member),
-              color: _colors[index % _colors.length],
+              color: colors[index % colors.length],
               busy: busy.contains(member.mediaId),
               onOpen: () => onOpen(member.mediaId),
               onStep: (delta) => onStep(member, delta),
@@ -1292,8 +1226,8 @@ class _GroupMemberProgressRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = TsundokuTheme.of(context);
-    return Row(
-      spacing: 8,
+    final title = Row(
+      spacing: Workspace.related,
       children: [
         Container(
           width: 4,
@@ -1315,6 +1249,12 @@ class _GroupMemberProgressRow extends StatelessWidget {
             ],
           ),
         ),
+      ],
+    );
+    final stepper = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: Workspace.related,
+      children: [
         _GroupAction(
           label: t.franchise.decreaseProgress(title: progress.title),
           icon: LucideIcons.minus,
@@ -1323,10 +1263,10 @@ class _GroupMemberProgressRow extends StatelessWidget {
               ? null
               : () => onStep(-1),
         ),
-        Text(
+        Flexible(child: Text(
           '${_groupProgressValue(progress.currentProgress, progress.totalProgress, t)} $unitLabel',
           style: _numbers,
-        ),
+        )),
         _GroupAction(
           label: t.franchise.increaseProgress(title: progress.title),
           icon: LucideIcons.plus,
@@ -1339,6 +1279,22 @@ class _GroupMemberProgressRow extends StatelessWidget {
               : () => onStep(1),
         ),
       ],
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        if (constraints.maxWidth < 360 * scale) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            spacing: Workspace.related,
+            children: [title, stepper],
+          );
+        }
+        return Row(
+          spacing: Workspace.related,
+          children: [Expanded(child: title), Flexible(child: stepper)],
+        );
+      },
     );
   }
 }
@@ -1515,8 +1471,12 @@ class _GroupRelated extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      const gap = 12.0;
-      final columns = columnsForWidth(constraints.maxWidth);
+      final gap = TsundokuTheme.of(context).padding;
+      final caption = cardCaptionHeight(context, progress: false);
+      final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+      final minimum = (Workspace.touch * 3 - Workspace.related) * scale.clamp(1.0, double.infinity);
+      final columns = ((constraints.maxWidth + gap) / (minimum + gap))
+          .floor().clamp(1, columnsForWidth(constraints.maxWidth));
       final width = (constraints.maxWidth - (columns - 1) * gap) / columns;
       return Wrap(
         key: const ValueKey('franchise-related-members'),
@@ -1527,15 +1487,13 @@ class _GroupRelated extends StatelessWidget {
           for (final member in members)
             SizedBox(
               width: width,
-              child: AspectRatio(
-                aspectRatio: 2 / 3,
-                child: MediaCard(
+              height: width * 1.5 + caption,
+              child: MediaCard(
                   key: ValueKey(member.id),
                   props: MediaCardProps(
                     item: member,
                     showProgress: false,
                     onOpen: (item) => onOpen(item.id),
-                  ),
                 ),
               ),
             ),
@@ -1571,7 +1529,7 @@ class _GroupRecommendations extends StatelessWidget {
       for (final item in recommendations)
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 10,
+          spacing: Workspace.related,
           children: [
             _GroupImage(
               url: item.coverUrl,
@@ -1583,7 +1541,7 @@ class _GroupRecommendations extends StatelessWidget {
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 6,
+                spacing: Workspace.related,
                 children: [
                   _GroupLink(
                     title: item.title,
@@ -1594,7 +1552,7 @@ class _GroupRecommendations extends StatelessWidget {
                       '${item.evidenceSummary} · ${t.backgroundJobs.matchScore(score: item.matchConfidence)}',
                     ),
                   Wrap(
-                    spacing: 6,
+                    spacing: Workspace.related,
                     runSpacing: 6,
                     children: [
                       _GroupAction(
@@ -1639,8 +1597,8 @@ class _GroupGallery extends StatelessWidget {
     children: [
       if (gallery.isEmpty) Text(t.franchise.noGallery),
       Wrap(
-        spacing: 10,
-        runSpacing: 10,
+        spacing: Workspace.related,
+        runSpacing: Workspace.related,
         children: [
           for (final entry in gallery)
             SizedBox(
@@ -1743,13 +1701,13 @@ class _GroupPeople extends StatelessWidget {
       children: [
         LayoutBuilder(
           builder: (context, constraints) {
-            final width = constraints.maxWidth < 260
+            final width = constraints.maxWidth < 260 * MediaQuery.textScalerOf(context).scale(14) / 14
                 ? constraints.maxWidth
-                : (constraints.maxWidth - 10) / 2;
+                : (constraints.maxWidth - Workspace.related) / 2;
             return Wrap(
               key: const ValueKey('franchise-staff-grid'),
-              spacing: 10,
-              runSpacing: 10,
+              spacing: Workspace.related,
+              runSpacing: Workspace.related,
               children: [
                 for (final (name, roles, image) in people.values)
                   SizedBox(

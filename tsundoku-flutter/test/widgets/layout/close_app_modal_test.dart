@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
+import 'package:tsundoku_flutter/shared/ui/button.dart';
+import 'package:tsundoku_flutter/shared/ui/modal.dart';
 import 'package:tsundoku_flutter/widgets/layout/close_app_modal.dart';
 
 /// Widget-тесты `CloseAppModal.svelte`: выбор tray/exit, Apply с биндингами,
@@ -35,7 +37,7 @@ void main() {
         ),
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
   }
 
   setUp(() {
@@ -51,6 +53,9 @@ void main() {
     expect(find.text('Сворачивать в трей'), findsOneWidget);
     expect(find.text('Полный выход из Tsundoku'), findsOneWidget);
     expect(find.text('Применить'), findsOneWidget);
+    expect(find.byType(TsundokuModal),findsOneWidget);
+    expect(find.byType(TsundokuButton),findsNWidgets(2));
+    expect(find.byType(CheckboxListTile),findsOneWidget);
 
     await tester.tap(find.text('Применить'));
     await tester.pump();

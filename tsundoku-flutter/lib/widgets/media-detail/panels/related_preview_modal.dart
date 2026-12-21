@@ -371,66 +371,72 @@ class RelatedPreviewModal extends ConsumerWidget {
                                 ],
                               ),
                               if (onAdd != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 8), // pt-2
-                                child: Wrap(
-                                  spacing: 12, // gap-3
-                                  runSpacing: 8,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Flexible(
-                                          child: Text(
-                                            t
-                                                .detail
-                                                .previewModal
-                                                .initialStatusLabel,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 12, // text-xs
-                                              fontWeight: FontWeight
-                                                  .w500, // font-medium
-                                              color: th.textMuted, // text-muted
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    top: 8,
+                                  ), // pt-2
+                                  child: Wrap(
+                                    spacing: 12, // gap-3
+                                    runSpacing: 8,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              t
+                                                  .detail
+                                                  .previewModal
+                                                  .initialStatusLabel,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 12, // text-xs
+                                                fontWeight: FontWeight
+                                                    .w500, // font-medium
+                                                color:
+                                                    th.textMuted, // text-muted
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                        const SizedBox(width: 8), // gap-2
-                                        SizedBox(
-                                          width: 200,
-                                          child: TsundokuSelect<MediaStatus>(
-                                            id: 'preview-status',
-                                            options: [
-                                              for (final opt in statusOptions)
-                                                PopoverOption(
-                                                  value: opt,
-                                                  label: statusLabel(opt, t),
-                                                ),
-                                            ],
-                                            value: status,
-                                            onChange: onStatusChange,
-                                            label: t
-                                                .detail
-                                                .previewModal
-                                                .initialStatus,
+                                          const SizedBox(width: 8), // gap-2
+                                          SizedBox(
+                                            width: 200,
+                                            child: TsundokuSelect<MediaStatus>(
+                                              id: 'preview-status',
+                                              options: [
+                                                for (final opt in statusOptions)
+                                                  PopoverOption(
+                                                    value: opt,
+                                                    label: statusLabel(opt, t),
+                                                  ),
+                                              ],
+                                              value: status,
+                                              onChange: onStatusChange,
+                                              label: t
+                                                  .detail
+                                                  .previewModal
+                                                  .initialStatus,
+                                            ),
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                                    _AddToLibraryButton(
-                                      adding: adding,
-                                      addingLabel:
-                                          t.detail.previewModal.addingToLibrary,
-                                      addLabel:
-                                          t.detail.previewModal.addToLibrary,
-                                      th: th,
-                                      onTap: () => onAdd!(status),
-                                    ),
-                                  ],
+                                        ],
+                                      ),
+                                      _AddToLibraryButton(
+                                        adding: adding,
+                                        addingLabel: t
+                                            .detail
+                                            .previewModal
+                                            .addingToLibrary,
+                                        addLabel:
+                                            t.detail.previewModal.addToLibrary,
+                                        th: th,
+                                        onTap: () => onAdd!(status),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
                             ],
                           ),
                         ),

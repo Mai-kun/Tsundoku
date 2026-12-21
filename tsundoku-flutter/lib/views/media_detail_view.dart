@@ -1418,19 +1418,19 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
       _recommendationsFailed = false;
     });
     try {
-      final result = await ref.read(apiClientProvider).loadRecommendations(
-        media.id,
-        source,
-        forceRefresh: refresh,
-      );
-      if (!_isCurrentSeries(media.id) || sequence != _recommendationsSequence) return;
+      final result = await ref
+          .read(apiClientProvider)
+          .loadRecommendations(media.id, source, forceRefresh: refresh);
+      if (!_isCurrentSeries(media.id) || sequence != _recommendationsSequence)
+        return;
       ref.read(mediaDetailCacheProvider).invalidate(media.id);
       setState(() {
         _recommendations = result;
         _recommendationsLoading = false;
       });
     } catch (_) {
-      if (!_isCurrentSeries(media.id) || sequence != _recommendationsSequence) return;
+      if (!_isCurrentSeries(media.id) || sequence != _recommendationsSequence)
+        return;
       setState(() {
         _recommendationsLoading = false;
         _recommendationsFailed = true;
@@ -1447,24 +1447,33 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
     final type = recommendationType(media);
     final library = ref.read(omniLibraryProvider);
     final index = library.isCurrent ? library.snapshot : null;
-    final id = index?.addedId(ExternalMedia.fromJson({
-      'type': type,
-      'externalId': rec.id,
-      'externalSource': rec.source,
-      'title': rec.title,
-    }));
+    final id = index?.addedId(
+      ExternalMedia.fromJson({
+        'type': type,
+        'externalId': rec.id,
+        'externalSource': rec.source,
+        'title': rec.title,
+      }),
+    );
     final local = id == null ? null : index?.itemById(id);
     final source = availableRecommendationSource(media, _availableSources);
-    unawaited(_handleRelatedClick(RelatedEntry(
-      id: rec.id,
-      externalSource: rec.source,
-      type: type,
-      title: rec.title,
-      coverUrl: rec.coverUrl,
-      score: rec.rating,
-      localItem: local,
-    ), recommendation: true, loadDetails: !ref.read(offlineModeProvider).isOffline &&
-        source?.id.toLowerCase() == rec.source.toLowerCase()));
+    unawaited(
+      _handleRelatedClick(
+        RelatedEntry(
+          id: rec.id,
+          externalSource: rec.source,
+          type: type,
+          title: rec.title,
+          coverUrl: rec.coverUrl,
+          score: rec.rating,
+          localItem: local,
+        ),
+        recommendation: true,
+        loadDetails:
+            !ref.read(offlineModeProvider).isOffline &&
+            source?.id.toLowerCase() == rec.source.toLowerCase(),
+      ),
+    );
   }
 
   Future<void> _handleRelatedClick(
@@ -3880,12 +3889,14 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
               onStatusChange: (v) => setState(() => _previewStatus = v),
               // Related media can join this franchise. Recommendations cannot
               // infer a franchise relationship from provider suggestions.
-              onAdd: _previewRecommendation ? null : (status) {
-                final rel = _previewRelatedItem;
-                if (rel != null) {
-                  unawaited(_addRelatedToLibrary(rel, status));
-                }
-              },
+              onAdd: _previewRecommendation
+                  ? null
+                  : (status) {
+                      final rel = _previewRelatedItem;
+                      if (rel != null) {
+                        unawaited(_addRelatedToLibrary(rel, status));
+                      }
+                    },
               onClose: () => setState(() => _previewRelatedItem = null),
             ),
           ),
@@ -4421,9 +4432,14 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
           },
         );
       case SubTab.recommendations:
-        final rows = st._recommendations ?? media.recommendations ?? const <ExternalRecommendation>[];
-        final requested = st._recommendations != null ||
-            media.recommendationsUpdatedAt != null || rows.isNotEmpty;
+        final rows =
+            st._recommendations ??
+            media.recommendations ??
+            const <ExternalRecommendation>[];
+        final requested =
+            st._recommendations != null ||
+            media.recommendationsUpdatedAt != null ||
+            rows.isNotEmpty;
         return RecommendationsTab(
           controls: RecommendationActions(
             media: media,
@@ -4437,12 +4453,19 @@ class _RightColumnState extends ConsumerState<_RightColumn> {
             requested: requested,
             loading: st._recommendationsLoading,
             failed: st._recommendationsFailed,
-            onLoad: (source) => unawaited(st._requestRecommendations(
-              media, source, refresh: requested || st._recommendationsFailed,
-            )),
+            onLoad: (source) => unawaited(
+              st._requestRecommendations(
+                media,
+                source,
+                refresh: requested || st._recommendationsFailed,
+              ),
+            ),
           ),
           onOpen: (rec) => st._openRecommendation(media, rec),
-          showEmpty: requested && !st._recommendationsLoading && !st._recommendationsFailed,
+          showEmpty:
+              requested &&
+              !st._recommendationsLoading &&
+              !st._recommendationsFailed,
           items: [
             for (final r in rows)
               RecommendationItem(

@@ -23,9 +23,12 @@ String? _providerId(MediaDetail media) {
     case 'anime':
     case 'manga':
       final linked = media.linkedSources?.any(
-        (s) => s.source.toLowerCase() == 'anilist' && s.externalId.trim().isNotEmpty,
+        (s) =>
+            s.source.toLowerCase() == 'anilist' &&
+            s.externalId.trim().isNotEmpty,
       );
-      final primary = media.externalSource?.toLowerCase() == 'anilist' &&
+      final primary =
+          media.externalSource?.toLowerCase() == 'anilist' &&
           (media.externalId?.trim().isNotEmpty ?? false);
       return primary || linked == true ? 'anilist' : null;
     case 'movie':
@@ -38,10 +41,19 @@ String? _providerId(MediaDetail media) {
   }
 }
 
-SourceInfo? availableRecommendationSource(MediaDetail media, List<SourceInfo> sources) {
+SourceInfo? availableRecommendationSource(
+  MediaDetail media,
+  List<SourceInfo> sources,
+) {
   final provider = _providerId(media);
-  return sources.where((s) => s.id.toLowerCase() == provider &&
-      s.isEnabled && (!s.requiresApiKey || s.isConfigured)).firstOrNull;
+  return sources
+      .where(
+        (s) =>
+            s.id.toLowerCase() == provider &&
+            s.isEnabled &&
+            (!s.requiresApiKey || s.isConfigured),
+      )
+      .firstOrNull;
 }
 
 class RecommendationActions extends ConsumerWidget {
@@ -85,7 +97,11 @@ class RecommendationActions extends ConsumerWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text(labels.sourcesFailed, style: muted),
-          TsundokuButton(size: ButtonSize.sm, onPressed: onRetrySources, child: Text(t.common.retry)),
+          TsundokuButton(
+            size: ButtonSize.sm,
+            onPressed: onRetrySources,
+            child: Text(t.common.retry),
+          ),
         ],
       );
     }
@@ -99,9 +115,11 @@ class RecommendationActions extends ConsumerWidget {
           size: ButtonSize.sm,
           loading: loading,
           onPressed: () => onLoad(source.id),
-          child: Text(requested
-              ? labels.refresh(source: source.name)
-              : labels.load(source: source.name)),
+          child: Text(
+            requested
+                ? labels.refresh(source: source.name)
+                : labels.load(source: source.name),
+          ),
         ),
         if (failed)
           Semantics(liveRegion: true, child: Text(labels.failed, style: muted))
@@ -139,7 +157,10 @@ class RecommendationsTab extends ConsumerWidget {
         if (items.isNotEmpty)
           _cards(th)
         else if (showEmpty)
-          Text(t.detail.noRecommendations, style: TextStyle(fontSize: 14, color: th.textMuted)),
+          Text(
+            t.detail.noRecommendations,
+            style: TextStyle(fontSize: 14, color: th.textMuted),
+          ),
       ],
     );
   }
@@ -170,7 +191,11 @@ class RecommendationsTab extends ConsumerWidget {
                   type: MaterialType.transparency,
                   child: InkWell(
                     onTap: onOpen == null ? null : () => onOpen!(rec),
-                    child: _RecommendationCard(rec: rec, width: cardWidth, th: th),
+                    child: _RecommendationCard(
+                      rec: rec,
+                      width: cardWidth,
+                      th: th,
+                    ),
                   ),
                 ),
               ),

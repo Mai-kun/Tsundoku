@@ -46,6 +46,9 @@ public sealed class UpdateMediaHandler(
             return Result<MediaDetailDto>.Failure(Error.NotFound($"Media item '{command.Id}' was not found."));
         }
 
+        if (request.CycleToken != item.CycleToken && (request.CycleToken is not null || request.ChangesTracking))
+            return Result<MediaDetailDto>.Failure(Error.Conflict("The consumption cycle has changed. Reload this item."));
+
         var previousStatus = item.Status;
         var previousScore = item.Score;
         var previousAchievements = item.UnlockedAchievements;
@@ -67,7 +70,7 @@ public sealed class UpdateMediaHandler(
 
         item.MarkUpdated();
 
-        await db.UpdateMediaItemAsync(item, ct, writeRelationCache: updatesRelations, transaction: transaction);
+        await db.UpdateMediaItemAsync(item, ct, writeRelationCache: updatesRelations, transaction: transaction, writeCycleProgress: true);
 
         // Insert events recorded during the update.
         foreach (var evt in events)
@@ -80,14 +83,14 @@ public sealed class UpdateMediaHandler(
         {
             foreach (var season in show.Seasons)
             {
-                await db.InsertTvSeasonAsync(season, ct, transaction);
+                await db.InsertTvSeasonAsync(season, ct, transaction, writeCycleProgress: true);
             }
         }
         if (item is Manga manga)
         {
             foreach (var volume in manga.Volumes)
             {
-                await db.InsertMangaVolumeAsync(volume, ct, transaction);
+                await db.InsertMangaVolumeAsync(volume, ct, transaction, writeCycleProgress: true);
             }
         }
 

@@ -384,7 +384,7 @@ public static class MediaEndpoints
                 UpdateStatusRequest request,
                 [FromServices] IUpdateStatusHandler handler,
                 CancellationToken ct) =>
-            handler.HandleAsync(new UpdateStatusCommand(id, request.Status, request.DropReason, request.DropNotes), ct).ToNoContent())
+            handler.HandleAsync(new UpdateStatusCommand(id, request.Status, request.DropReason, request.DropNotes, request.CycleToken), ct).ToNoContent())
             .WithTags("Медиатека / Media")
             .WithSummary("Сменить статус тайтла")
             .WithDescription("Меняет статус (0: Planned, 1: InProgress, 2: Completed, 3: OnHold, 4: Dropped). Поддерживает опциональные причину и заметку дропа.");
@@ -394,7 +394,7 @@ public static class MediaEndpoints
                 UpdateProgressRequest request,
                 [FromServices] IUpdateProgressHandler handler,
                 CancellationToken ct) =>
-            handler.HandleAsync(new UpdateProgressCommand(id, request.CurrentProgress, request.BookUnit), ct).ToNoContent())
+            handler.HandleAsync(new UpdateProgressCommand(id, request.CurrentProgress, request.BookUnit, request.CycleToken), ct).ToNoContent())
             .WithTags("Медиатека / Media")
             .WithSummary("Обновить прогресс (страницы, главы, часы)")
             .WithDescription("Принимает абсолютное число: текущую страницу книги, главу манги или наигранные часы игры. Фиксирует событие в истории.");

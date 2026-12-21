@@ -17,6 +17,10 @@ public record MediaListDto
 {
     public required Guid Id { get; init; }
 
+    /// <summary>Echo this opaque token on tracking writes once a repeat has started.</summary>
+    public string? CycleToken { get; init; }
+    public int? CycleOrdinal { get; init; }
+
     public required string Type { get; init; }
 
     public required string Title { get; init; }
@@ -449,6 +453,8 @@ public static class MediaResponseMapper
             AutoRefreshIntervalDays = listFields.AutoRefreshIntervalDays,
             AutoRefreshOverrideDays = listFields.AutoRefreshOverrideDays,
             LastAutoRefreshedAt = listFields.LastAutoRefreshedAt,
+            CycleToken = listFields.CycleToken,
+            CycleOrdinal = listFields.CycleOrdinal,
             ExternalId = listFields.ExternalId,
             ExternalSource = listFields.ExternalSource,
             ImportSource = listFields.ImportSource,
@@ -532,6 +538,8 @@ public static class MediaResponseMapper
         bool? isAnime = null) => new()
         {
             Id = item.Id,
+            CycleToken = item.CycleToken,
+            CycleOrdinal = item.CycleToken is null ? null : item.CycleOrdinal,
             Type = type,
             Title = item.Title,
             Status = item.Status,

@@ -77,12 +77,12 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
     }
 
     // Only application startup, self-checks and fixtures request migrations.
-    internal async Task EnsureSchemaAsync(CancellationToken ct = default)
+    internal async Task EnsureSchemaAsync(CancellationToken ct = default, bool packageTrial = false)
     {
         var alreadyOpen = _connection.State == System.Data.ConnectionState.Open;
         var connection = await OpenConnectionAsync(ct);
         var version = alreadyOpen ? SqliteSchemaInitializer.ReadSupportedSchemaVersion(connection) : _versionAtOpen;
-        await SqliteSchemaInitializer.InitializeSchemaAsync(connection, version, ct);
+        await SqliteSchemaInitializer.InitializeSchemaAsync(connection, version, ct, packageTrial: packageTrial);
     }
 
     public void Dispose()
@@ -161,7 +161,7 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
     private const string ListMediaItemColumns = """
         m.Id, m.Title, m.Status, m.Score, m.StartedAt, m.FinishedAt, m.LastActivityAt,
         m.DropReason, m.DropNotes, m.CoverUrl, m.IsCoverBlurred, m.SyncStatus, m.CreatedAt, m.UpdatedAt,
-        m.FranchiseId, m.FranchiseOrder, m.ExternalId, m.ExternalSource, m.ImportSource,
+        m.FranchiseId, m.FranchiseOrder, m.CycleToken, m.CycleOrdinal, m.ExternalId, m.ExternalSource, m.ImportSource,
         m.ExternalRating, m.ExternalRatingVotes, m.NextAutoRefreshAt, m.AutoRefreshIntervalDays, m.AutoRefreshOverrideDays, m.LastAutoRefreshedAt,
         m.ReleaseDate, m.ReleaseYear, m.EndDate, m.WatchedOn, m.ReleaseStatus, m.OriginalLanguage,
         m.CountryOfOrigin, m.OriginalTitle, m.Book_Format, m.TranslationLanguage, m.Genres, m.Tags,
@@ -210,6 +210,8 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
         public readonly int UpdatedAt = reader.GetOrdinal("UpdatedAt");
         public readonly int FranchiseId = reader.GetOrdinal("FranchiseId");
         public readonly int FranchiseOrder = reader.GetOrdinal("FranchiseOrder");
+        public readonly int CycleToken = reader.GetOrdinal("CycleToken");
+        public readonly int CycleOrdinal = reader.GetOrdinal("CycleOrdinal");
         public readonly int ExternalId = reader.GetOrdinal("ExternalId");
         public readonly int ExternalSource = reader.GetOrdinal("ExternalSource");
         public readonly int ImportSource = reader.GetOrdinal("ImportSource");
@@ -317,6 +319,8 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
             UpdatedAt = reader.GetDateTime(ordinals.UpdatedAt),
             FranchiseId = reader.IsDBNull(ordinals.FranchiseId) ? null : reader.GetString(ordinals.FranchiseId),
             FranchiseOrder = reader.IsDBNull(ordinals.FranchiseOrder) ? null : reader.GetInt32(ordinals.FranchiseOrder),
+            CycleToken = reader.IsDBNull(ordinals.CycleToken) ? null : reader.GetString(ordinals.CycleToken),
+            CycleOrdinal = reader.GetInt32(ordinals.CycleOrdinal),
             ExternalId = reader.IsDBNull(ordinals.ExternalId) ? null : reader.GetString(ordinals.ExternalId),
             ExternalSource = reader.IsDBNull(ordinals.ExternalSource) ? null : reader.GetString(ordinals.ExternalSource),
             ImportSource = reader.IsDBNull(ordinals.ImportSource) ? null : reader.GetString(ordinals.ImportSource),
@@ -964,18 +968,22 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
 
     /// <summary>Updates a media item while preserving concurrent relation checks unless the cache was explicitly edited.</summary>
     public async Task<int> UpdateMediaItemAsync(
-        MediaItem item, CancellationToken ct = default, bool writeRelationCache = false, SqliteTransaction? transaction = null)
+        MediaItem item, CancellationToken ct = default, bool writeRelationCache = false, SqliteTransaction? transaction = null,
+        bool writeCycleProgress = false)
     {
         var conn = await OpenConnectionAsync(ct);
 
         var row = MediaItemRow.FromEntity(item);
         row.WriteRelationCache = writeRelationCache;
+        // A metadata/import job can have read its entity before another request
+        // switched attempts. Only a fenced editor or status command owns tracking.
+        row.WriteCycleProgress = writeCycleProgress;
         var result = await conn.ExecuteAsync(
             """
             UPDATE MediaItems SET
-                Title = @Title, Status = @Status, Score = @Score, DetailedScoreJson = @DetailedScoreJson,
-                StartedAt = @StartedAt, FinishedAt = @FinishedAt, LastActivityAt = @LastActivityAt,
-                Notes = @Notes, DropReason = @DropReason, DropNotes = @DropNotes, QuotesJson = @QuotesJson,
+                Title = @Title, Status = CASE WHEN CycleToken IS NULL OR @WriteCycleProgress THEN @Status ELSE Status END, Score = @Score, DetailedScoreJson = @DetailedScoreJson,
+                StartedAt = CASE WHEN CycleToken IS NULL OR @WriteCycleProgress THEN @StartedAt ELSE StartedAt END, FinishedAt = CASE WHEN CycleToken IS NULL OR @WriteCycleProgress THEN @FinishedAt ELSE FinishedAt END, LastActivityAt = CASE WHEN CycleToken IS NULL OR @WriteCycleProgress THEN @LastActivityAt ELSE LastActivityAt END,
+                Notes = @Notes, DropReason = CASE WHEN CycleToken IS NULL OR @WriteCycleProgress THEN @DropReason ELSE DropReason END, DropNotes = CASE WHEN CycleToken IS NULL OR @WriteCycleProgress THEN @DropNotes ELSE DropNotes END, QuotesJson = @QuotesJson,
                 Description = @Description, TrailerVideoId = @TrailerVideoId, CoverUrl = @CoverUrl,
                 CoversJson = @CoversJson, AttachmentsJson = @AttachmentsJson, GalleryJson = @GalleryJson,
                 CreatorImageUrl = @CreatorImageUrl, SyncStatus = @SyncStatus, UpdatedAt = @UpdatedAt,
@@ -991,7 +999,7 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
                 LastAutoRefreshedAt = CASE WHEN AutoRefreshOverrideDays IS @AutoRefreshOverrideDays
                     THEN @LastAutoRefreshedAt ELSE LastAutoRefreshedAt END,
                 ReleaseDate = @ReleaseDate, ReleaseYear = @ReleaseYear,
-                EndDate = @EndDate, WatchedOn = @WatchedOn, ReleaseStatus = @ReleaseStatus,
+                EndDate = @EndDate, WatchedOn = CASE WHEN CycleToken IS NULL OR @WriteCycleProgress THEN @WatchedOn ELSE WatchedOn END, ReleaseStatus = @ReleaseStatus,
                 OriginalLanguage = @OriginalLanguage, CountryOfOrigin = @CountryOfOrigin,
                 OriginalTitle = @OriginalTitle, CastJson = @CastJson, StaffJson = @StaffJson,
                 TranslatedSynopsis = @TranslatedSynopsis, TranslationLanguage = @TranslationLanguage,
@@ -1011,10 +1019,10 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
                 AchievementsJson = @AchievementsJson, RecommendationsJson = @RecommendationsJson,
                 RecommendationsUpdatedAt = @RecommendationsUpdatedAt, IsCustomEdited = @IsCustomEdited,
                 MediaType = CASE WHEN FranchiseId IS NULL THEN @MediaType ELSE MediaType END,
-                Author = @Author, CurrentPage = @CurrentPage,
-                TotalPages = @TotalPages, CurrentChapter = @CurrentChapter, TotalChapters = @TotalChapters,
+                Author = @Author, CurrentPage = CASE WHEN CycleToken IS NULL OR @WriteCycleProgress THEN @CurrentPage ELSE CurrentPage END,
+                TotalPages = @TotalPages, CurrentChapter = CASE WHEN CycleToken IS NULL OR @WriteCycleProgress THEN @CurrentChapter ELSE CurrentChapter END, TotalChapters = @TotalChapters,
                 Manga_Author = @Manga_Author, Manga_RomajiTitle = @Manga_RomajiTitle,
-                Manga_Format = @Manga_Format, CurrentVolume = @CurrentVolume,
+                Manga_Format = @Manga_Format, CurrentVolume = CASE WHEN CycleToken IS NULL OR @WriteCycleProgress THEN @CurrentVolume ELSE CurrentVolume END,
                 Manga_TotalVolumes = @Manga_TotalVolumes, DurationMinutes = @DurationMinutes,
                 Director = @Director, Movie_IsAnime = CASE WHEN FranchiseId IS NULL THEN @Movie_IsAnime ELSE Movie_IsAnime END,
                 Movie_Studio = @Movie_Studio,
@@ -1023,7 +1031,7 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
                 TvShow_Studio = @TvShow_Studio,
                 TvShow_RomajiTitle = @TvShow_RomajiTitle,
                 TvShow_EpisodeDurationMinutes = @TvShow_EpisodeDurationMinutes,
-                Platform = @Platform, HoursPlayed = @HoursPlayed, Studio = @Studio,
+                Platform = @Platform, HoursPlayed = CASE WHEN CycleToken IS NULL OR @WriteCycleProgress THEN @HoursPlayed ELSE HoursPlayed END, Studio = @Studio,
                 SteamLastPlayedAt = CASE
                     WHEN SteamLastPlayedAt IS NULL OR @SteamLastPlayedAt > SteamLastPlayedAt THEN @SteamLastPlayedAt
                     ELSE SteamLastPlayedAt END,
@@ -1117,25 +1125,31 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
 
     /// <summary>Inserts or updates a TV season.</summary>
     public async Task InsertTvSeasonAsync(
-        TvSeason season, CancellationToken ct = default, SqliteTransaction? transaction = null)
+        TvSeason season, CancellationToken ct = default, SqliteTransaction? transaction = null,
+        bool writeCycleProgress = false)
     {
         var conn = await OpenConnectionAsync(ct);
 
         await conn.ExecuteAsync(
             """
+            WITH tracking(allowed) AS (
+                SELECT @writeCycleProgress OR CycleToken IS NULL FROM MediaItems WHERE Id = @TvShowId
+            )
             INSERT INTO TvSeasons (Id, SeasonNumber, Title, CoverUrl, CurrentEpisode, TotalEpisodes,
                 Status, Score, Notes, AirDate, EpisodesData, TvShowId)
-            VALUES (@Id, @SeasonNumber, @Title, @CoverUrl, @CurrentEpisode, @TotalEpisodes,
-                @Status, @Score, @Notes, @AirDate, @EpisodesData, @TvShowId)
+            VALUES (@Id, @SeasonNumber, @Title, @CoverUrl, CASE WHEN (SELECT allowed FROM tracking) THEN @CurrentEpisode ELSE 0 END, @TotalEpisodes,
+                CASE WHEN (SELECT allowed FROM tracking) THEN @Status ELSE 0 END, @Score, @Notes, @AirDate, @EpisodesData, @TvShowId)
             ON CONFLICT(Id) DO UPDATE SET
                 SeasonNumber = excluded.SeasonNumber, Title = excluded.Title,
-                CoverUrl = excluded.CoverUrl, CurrentEpisode = excluded.CurrentEpisode,
-                TotalEpisodes = excluded.TotalEpisodes, Status = excluded.Status,
+                CoverUrl = excluded.CoverUrl, CurrentEpisode = CASE WHEN (SELECT allowed FROM tracking) THEN excluded.CurrentEpisode ELSE TvSeasons.CurrentEpisode END,
+                TotalEpisodes = excluded.TotalEpisodes, Status = CASE WHEN (SELECT allowed FROM tracking) THEN excluded.Status ELSE TvSeasons.Status END,
                 Score = excluded.Score, Notes = excluded.Notes, AirDate = excluded.AirDate,
-                EpisodesData = excluded.EpisodesData;
+                EpisodesData = excluded.EpisodesData
+            WHERE TvSeasons.TvShowId = excluded.TvShowId;
             """,
             new
             {
+                writeCycleProgress,
                 Id = season.Id.ToString().ToUpperInvariant(),
                 season.SeasonNumber,
                 season.Title,
@@ -1153,25 +1167,31 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
 
     /// <summary>Inserts or updates a manga volume.</summary>
     public async Task InsertMangaVolumeAsync(
-        MangaVolume volume, CancellationToken ct = default, SqliteTransaction? transaction = null)
+        MangaVolume volume, CancellationToken ct = default, SqliteTransaction? transaction = null,
+        bool writeCycleProgress = false)
     {
         var conn = await OpenConnectionAsync(ct);
 
         await conn.ExecuteAsync(
             """
+            WITH tracking(allowed) AS (
+                SELECT @writeCycleProgress OR CycleToken IS NULL FROM MediaItems WHERE Id = @MangaId
+            )
             INSERT INTO MangaVolumes (Id, VolumeNumber, Title, CoverUrl, CurrentPage, TotalPages,
                 CurrentChapter, TotalChapters, Status, Score, Notes, ReleaseDate, MangaId)
-            VALUES (@Id, @VolumeNumber, @Title, @CoverUrl, @CurrentPage, @TotalPages,
-                @CurrentChapter, @TotalChapters, @Status, @Score, @Notes, @ReleaseDate, @MangaId)
+            VALUES (@Id, @VolumeNumber, @Title, @CoverUrl, CASE WHEN (SELECT allowed FROM tracking) THEN @CurrentPage ELSE 0 END, @TotalPages,
+                CASE WHEN (SELECT allowed FROM tracking) THEN @CurrentChapter ELSE 0 END, @TotalChapters, CASE WHEN (SELECT allowed FROM tracking) THEN @Status ELSE 0 END, @Score, @Notes, @ReleaseDate, @MangaId)
             ON CONFLICT(Id) DO UPDATE SET
                 VolumeNumber = excluded.VolumeNumber, Title = excluded.Title,
-                CoverUrl = excluded.CoverUrl, CurrentPage = excluded.CurrentPage,
-                TotalPages = excluded.TotalPages, CurrentChapter = excluded.CurrentChapter,
-                TotalChapters = excluded.TotalChapters, Status = excluded.Status,
-                Score = excluded.Score, Notes = excluded.Notes, ReleaseDate = excluded.ReleaseDate;
+                CoverUrl = excluded.CoverUrl, CurrentPage = CASE WHEN (SELECT allowed FROM tracking) THEN excluded.CurrentPage ELSE MangaVolumes.CurrentPage END,
+                TotalPages = excluded.TotalPages, CurrentChapter = CASE WHEN (SELECT allowed FROM tracking) THEN excluded.CurrentChapter ELSE MangaVolumes.CurrentChapter END,
+                TotalChapters = excluded.TotalChapters, Status = CASE WHEN (SELECT allowed FROM tracking) THEN excluded.Status ELSE MangaVolumes.Status END,
+                Score = excluded.Score, Notes = excluded.Notes, ReleaseDate = excluded.ReleaseDate
+            WHERE MangaVolumes.MangaId = excluded.MangaId;
             """,
             new
             {
+                writeCycleProgress,
                 Id = volume.Id.ToString().ToUpperInvariant(),
                 volume.VolumeNumber,
                 volume.Title,

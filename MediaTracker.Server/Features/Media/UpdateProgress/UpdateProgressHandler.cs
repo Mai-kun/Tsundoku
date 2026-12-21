@@ -13,7 +13,7 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace MediaTracker.Server.Features.Media.UpdateProgress;
 
-public sealed record UpdateProgressCommand(Guid Id, int CurrentProgress, string? BookUnit = null);
+public sealed record UpdateProgressCommand(Guid Id, int CurrentProgress, string? BookUnit = null, string? CycleToken = null);
 
 public interface IUpdateProgressHandler
 {
@@ -43,7 +43,7 @@ public sealed class UpdateProgressHandler(
         var idStr = command.Id.ToString().ToUpperInvariant();
         var item = await db.Connection.QueryFirstOrDefaultAsync<MediaItemRow>(
             """
-            SELECT Id, MediaType, Status, CurrentPage, TotalPages, CurrentChapter, TotalChapters,
+            SELECT Id, CycleToken, MediaType, Status, CurrentPage, TotalPages, CurrentChapter, TotalChapters,
                 CurrentVolume, Manga_TotalVolumes, Book_Format, HoursPlayed
             FROM MediaItems WHERE Id = @id
             """,
@@ -52,6 +52,9 @@ public sealed class UpdateProgressHandler(
         {
             return Result.Failure(Error.Unsupported("Progress is not supported for this media type."));
         }
+
+        if (command.CycleToken != item.CycleToken)
+            return Result.Failure(Error.Conflict("The consumption cycle has changed. Reload this item."));
 
         if (string.Equals(item.MediaType, SqliteSchemaInitializer.MediaTypes.Book, StringComparison.OrdinalIgnoreCase))
         {

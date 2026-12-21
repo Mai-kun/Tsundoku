@@ -36,6 +36,8 @@ public sealed class MediaItemRow
     public DateTime UpdatedAt { get; set; }
     public string? FranchiseId { get; set; }
     public int? FranchiseOrder { get; set; }
+    public string? CycleToken { get; set; }
+    public int CycleOrdinal { get; set; } = 1;
     public string? ExternalId { get; set; }
     public string? ExternalSource { get; set; }
     public string? ImportSource { get; set; }
@@ -65,6 +67,7 @@ public sealed class MediaItemRow
     public string? UserPlatform { get; set; }
     public string? RelatedMediaJson { get; set; }
     public string? RelationsCheckedAt { get; set; }
+    public bool WriteCycleProgress { get; set; }
     public bool WriteRelationCache { get; set; }
     public string? LinkedSourcesJson { get; set; }
     public string? PendingMatchesJson { get; set; }
@@ -204,6 +207,8 @@ public sealed class MediaItemRow
         item.Franchise = franchise;
         item.FranchiseId = FranchiseId is { } fid ? Guid.Parse(fid) : null;
         item.FranchiseOrder = FranchiseOrder;
+        item.CycleToken = CycleToken;
+        item.CycleOrdinal = CycleOrdinal;
         item.ExternalId = ExternalId;
         item.ExternalSource = ExternalSource;
         item.ImportSource = ImportSource;

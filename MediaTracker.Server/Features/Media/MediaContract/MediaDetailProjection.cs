@@ -90,6 +90,8 @@ public static class MediaDetailProjection
             AutoRefreshIntervalDays = listFields.AutoRefreshIntervalDays,
             AutoRefreshOverrideDays = listFields.AutoRefreshOverrideDays,
             LastAutoRefreshedAt = listFields.LastAutoRefreshedAt,
+            CycleToken = listFields.CycleToken,
+            CycleOrdinal = listFields.CycleOrdinal,
             ExternalId = listFields.ExternalId,
             ExternalSource = listFields.ExternalSource,
             ImportSource = listFields.ImportSource,

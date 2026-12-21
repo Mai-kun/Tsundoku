@@ -9,7 +9,7 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace MediaTracker.Server.Features.Media.UpdateStatus;
 
-public sealed record UpdateStatusCommand(Guid Id, MediaStatus Status, string? DropReason = null, string? DropNotes = null);
+public sealed record UpdateStatusCommand(Guid Id, MediaStatus Status, string? DropReason = null, string? DropNotes = null, string? CycleToken = null);
 
 public interface IUpdateStatusHandler
 {
@@ -44,6 +44,9 @@ public sealed class UpdateStatusHandler(
             return Result.Failure(Error.NotFound($"Media item '{command.Id}' was not found."));
         }
 
+        if (command.CycleToken != item.CycleToken)
+            return Result.Failure(Error.Conflict("The consumption cycle has changed. Reload this item."));
+
         var previousStatus = item.Status;
 
         // The entity sets timestamps and resets progress when leaving Completed.
@@ -75,13 +78,13 @@ public sealed class UpdateStatusHandler(
             item.LastActivityAt = DateTime.UtcNow;
         }
 
-        await db.UpdateMediaItemAsync(item, ct, transaction: transaction);
+        await db.UpdateMediaItemAsync(item, ct, transaction: transaction, writeCycleProgress: true);
 
         if (statusChanged && previousStatus == MediaStatus.Completed && item is TvShow show)
         {
             foreach (var season in show.Seasons)
             {
-                await db.InsertTvSeasonAsync(season, ct, transaction);
+                await db.InsertTvSeasonAsync(season, ct, transaction, writeCycleProgress: true);
             }
         }
 

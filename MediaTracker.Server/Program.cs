@@ -462,7 +462,8 @@ try
 
     app.UseResponseCompression();
 
-    await InitializeDatabaseAsync(app, installedBackup, installedBackup && restore.NeedsLegacySettings);
+    await InitializeDatabaseAsync(app, installedBackup, installedBackup && restore.NeedsLegacySettings,
+        packageTrial is { IsConfirmed: false });
     if (installedBackup)
     {
         Log.Information("Backup restore committed. Previous library retained in {Path}", restore.Commit());
@@ -818,7 +819,7 @@ static void MapAllEndpoints(WebApplication app, DesktopLinks links, AppPaths app
     app.MapSystemEndpoints(links, appPaths);
 }
 
-static async Task InitializeDatabaseAsync(WebApplication app, bool installedBackup, bool restoreLegacySettings)
+static async Task InitializeDatabaseAsync(WebApplication app, bool installedBackup, bool restoreLegacySettings, bool packageTrial)
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -826,7 +827,7 @@ static async Task InitializeDatabaseAsync(WebApplication app, bool installedBack
 
     // Initialize the schema using Dapper-based initializer (no EF Core migrations).
     Log.Information("Checking and initializing database schema...");
-    await db.EnsureSchemaAsync();
+    await db.EnsureSchemaAsync(packageTrial: packageTrial);
 
     await scope.ServiceProvider.GetRequiredService<StoredSettingsLoader>().LoadAsync();
 

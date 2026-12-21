@@ -6,6 +6,9 @@ public abstract class MediaItem
 {
     public Guid Id { get; set; } = Guid.NewGuid();
 
+    public string? CycleToken { get; internal set; }
+    public int CycleOrdinal { get; internal set; } = 1;
+
     public required string Title { get; set; }
 
     public MediaStatus Status { get; internal set; } = MediaStatus.Planned;

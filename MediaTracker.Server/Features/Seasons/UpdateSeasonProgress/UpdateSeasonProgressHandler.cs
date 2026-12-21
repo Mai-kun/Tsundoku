@@ -13,7 +13,7 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace MediaTracker.Server.Features.Seasons.UpdateSeasonProgress;
 
-public sealed record UpdateSeasonProgressCommand(Guid SeasonId, int CurrentEpisode);
+public sealed record UpdateSeasonProgressCommand(Guid SeasonId, int CurrentEpisode, string? CycleToken = null);
 
 public interface IUpdateSeasonProgressHandler
 {
@@ -41,13 +41,16 @@ public sealed class UpdateSeasonProgressHandler(
         // Stepper hot path: read only the scalars the decision needs, then UPDATE directly.
         var idStr = command.SeasonId.ToString().ToUpperInvariant();
         var season = await db.Connection.QueryFirstOrDefaultAsync<TvSeasonRow>(
-            "SELECT Id, TotalEpisodes, TvShowId, CurrentEpisode, Status, SeasonNumber FROM TvSeasons WHERE Id = @id",
+            "SELECT s.Id, s.TotalEpisodes, s.TvShowId, s.CurrentEpisode, s.Status, s.SeasonNumber, m.CycleToken FROM TvSeasons s JOIN MediaItems m ON m.Id = s.TvShowId WHERE s.Id = @id",
             new { id = idStr }, transaction);
 
         if (season is null)
         {
             return Result.Failure(Error.NotFound($"Season '{command.SeasonId}' was not found."));
         }
+
+        if (command.CycleToken != season.CycleToken)
+            return Result.Failure(Error.Conflict("The consumption cycle has changed. Reload this item."));
 
         var currentEpisode = TvSeason.Clamp(command.CurrentEpisode, season.TotalEpisodes);
         // Rule 1 for the season: only the exact 0 → 1 step flips the season to InProgress; every
@@ -154,6 +157,7 @@ public sealed class TvSeasonRow
 {
     public Guid Id { get; set; }
     public int TotalEpisodes { get; set; }
+    public string? CycleToken { get; set; }
     public Guid TvShowId { get; set; }
     public int CurrentEpisode { get; set; }
     public MediaStatus Status { get; set; }

@@ -4,6 +4,15 @@ namespace MediaTracker.Server.Features.Media.UpdateMedia;
 
 public sealed record UpdateMediaRequest
 {
+    internal bool ChangesTracking => Status is not null || StartedAt is not null || FinishedAt is not null
+        || ClearStartedAt || ClearFinishedAt || LastActivityAt is not null || CurrentPage is not null
+        || CurrentChapter is not null || CurrentVolume is not null || HoursPlayed is not null || ClearHoursPlayed
+        || WatchedOn is not null || ClearWatchedOn || DropReason is not null || DropNotes is not null
+        || ClearDropReason || Format is not null || TotalPages is not null || TotalChapters is not null
+        || TotalVolumes is not null || ClearTotalChapters || ClearTotalVolumes;
+
+    public string? CycleToken { get; init; }
+
     public string? Title { get; init; }
 
     public int? Score { get; init; }

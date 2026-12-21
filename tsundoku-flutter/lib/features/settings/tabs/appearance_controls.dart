@@ -143,13 +143,15 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
       final scope = ProviderScope.containerOf(host.context, listen: false);
       if (scope.read(serverSessionEpochProvider) != epoch) return;
       final t = scope.read(tProvider);
-      scope.read(toastStoreProvider.notifier).show(
-        ToastOptions(
-          title: t.toast.actionFailed,
-          description: t.appearance.failed,
-          type: ToastType.error,
-        ),
-      );
+      scope
+          .read(toastStoreProvider.notifier)
+          .show(
+            ToastOptions(
+              title: t.toast.actionFailed,
+              description: t.appearance.failed,
+              type: ToastType.error,
+            ),
+          );
       return;
     }
     if (mounted) _finish(_SaveState.saved);

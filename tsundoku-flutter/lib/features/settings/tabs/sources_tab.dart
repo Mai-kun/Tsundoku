@@ -882,276 +882,214 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     final databases = _offlineSummary?.databases ?? const [];
 
     return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Header Row
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final isNarrow = constraints.maxWidth < 550;
-              final headerInfo = Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 8,
-                          runSpacing: 4,
-                          children: [
-                            Text(
-                              t.settingsModal.sources.offline.title,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                color: theme.textPrimary,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Header Row
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final isNarrow = constraints.maxWidth < 550;
+            final headerInfo = Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          Text(
+                            t.settingsModal.sources.offline.title,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: theme.textPrimary,
+                            ),
+                          ),
+                          if (totalTitles > 0)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: theme.roles.subtle,
+                                borderRadius: BorderRadius.circular(
+                                  Workspace.panelRadius,
+                                ),
+                                border: Border.all(color: theme.borderSubtle),
+                              ),
+                              child: Text(
+                                t.settingsModal.sources.offline.titleCount(
+                                  count: totalTitles,
+                                ),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: theme.accentSoft,
+                                ),
                               ),
                             ),
-                            if (totalTitles > 0)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: theme.roles.subtle,
-                                  borderRadius: BorderRadius.circular(Workspace.panelRadius),
-                                  border: Border.all(
-                                    color: theme.borderSubtle,
-                                  ),
-                                ),
-                                child: Text(
-                                  t.settingsModal.sources.offline.titleCount(
-                                    count: totalTitles,
-                                  ),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: theme.accentSoft,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          t.settingsModal.sources.offline.subtitle,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: theme.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-
-              final isOfflineBusy = _offlineReindexing || _offlineLoading;
-              final reindexButton = OutlinedButton.icon(
-                onPressed: isOfflineBusy
-                    ? null
-                    : () => _handleReindexOffline(t),
-                icon: isOfflineBusy
-                    ? SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: theme.accentSoft,
-                        ),
-                      )
-                    : Icon(
-                        LucideIcons.refreshCw,
-                        size: Workspace.iconSmall,
-                        color: theme.accentSoft,
+                        ],
                       ),
-                label: Text(
-                  t.settingsModal.sources.offline.reindexBtn,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: theme.accentSoft,
+                      const SizedBox(height: 2),
+                      Text(
+                        t.settingsModal.sources.offline.subtitle,
+                        style: TextStyle(fontSize: 12, color: theme.textMuted),
+                      ),
+                    ],
                   ),
                 ),
-              );
+              ],
+            );
 
-              if (isNarrow) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    headerInfo,
-                    const SizedBox(height: 12),
-                    reindexButton,
-                  ],
-                );
-              }
-              return Row(
+            final isOfflineBusy = _offlineReindexing || _offlineLoading;
+            final reindexButton = OutlinedButton.icon(
+              onPressed: isOfflineBusy ? null : () => _handleReindexOffline(t),
+              icon: isOfflineBusy
+                  ? SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: theme.accentSoft,
+                      ),
+                    )
+                  : Icon(
+                      LucideIcons.refreshCw,
+                      size: Workspace.iconSmall,
+                      color: theme.accentSoft,
+                    ),
+              label: Text(
+                t.settingsModal.sources.offline.reindexBtn,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: theme.accentSoft,
+                ),
+              ),
+            );
+
+            if (isNarrow) {
+              return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(child: headerInfo),
-                  const SizedBox(width: 12),
+                  headerInfo,
+                  const SizedBox(height: 12),
                   reindexButton,
                 ],
               );
-            },
-          ),
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: headerInfo),
+                const SizedBox(width: 12),
+                reindexButton,
+              ],
+            );
+          },
+        ),
 
-          // Offline Autonomy Mode Toggle (if databases exist)
-          if (offlineState.hasDatabases || databases.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: theme.roles.subtle,
-                borderRadius: BorderRadius.circular(Workspace.panelRadius),
-
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              t.settingsModal.sources.offline.offlineModeTitle,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: theme.textPrimary,
-                              ),
-                            ),
-                            if (offlineState.isOffline) ...[
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: theme.roles.subtle,
-                                  borderRadius: BorderRadius.circular(Workspace.radius),
-                                  border: Border.all(
-                                    color: theme.borderSubtle,
-                                  ),
-                                ),
-                                child: Text(
-                                  t
-                                      .settingsModal
-                                      .sources
-                                      .offline
-                                      .offlineModeActive,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: theme.warning,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          t.settingsModal.sources.offline.offlineModeDesc,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: theme.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  _buildSwitch(
-                    value: offlineState.isOffline,
-                    label: t.settingsModal.sources.offline.offlineModeTitle,
-                    disabled: _offlineModeToggling || offlineState.loading,
-                    onChanged: (_) => _handleToggleOfflineMode(t),
-                  ),
-                ],
-              ),
-            ),
-          ],
-
-          // Raw Dumps Warning Banner
-          if (pendingDumps.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: theme.roles.subtle,
-                borderRadius: BorderRadius.circular(Workspace.panelRadius),
-                border: Border.all(color: theme.borderSubtle),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    LucideIcons.triangleAlert,
-                    size: 16,
-                    color: theme.warning,
-                  ),
-                  const SizedBox(width: Workspace.related),
-                  Expanded(
-                    child: Text(
-                      t.settingsModal.sources.offline.pendingDumpsWarning(
-                        files: pendingDumps.join(', '),
-                      ),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.warning,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-
-          // Databases Grid
-          if (_offlineLoadError case final error?)
-            _buildLoadError(error, t, _loadOfflineDatabases)
-          else if (!_showsProviders && _sourcesError != null)
-            _buildLoadError(_sourcesError!, t, () => _loadSources()),
-          if (databases.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final gap = theme.gap;
-                final colWidth = MediaQuery.textScalerOf(context).scale(14) * 17;
-                final columns = ((constraints.maxWidth+gap)/(colWidth+gap)).floor().clamp(1,3);
-                final width = (constraints.maxWidth-gap*(columns-1))/columns;
-                return Wrap(
-                  spacing:gap,
-                  runSpacing:gap,
-                  children:[
-                    for(final db in databases)
-                      SizedBox(width:width,child:_buildDatabaseCard(db,t,theme)),
-                  ],
-                );
-              },
-            ),
-          ],
-
-          // Bottom Directory Hint
+        // Offline Autonomy Mode Toggle (if databases exist)
+        if (offlineState.hasDatabases || databases.isNotEmpty) ...[
           const SizedBox(height: 16),
           Container(
-            padding: const EdgeInsets.only(top: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: theme.borderSubtle)),
+              color: theme.roles.subtle,
+              borderRadius: BorderRadius.circular(Workspace.panelRadius),
             ),
             child: Row(
               children: [
-                Icon(LucideIcons.folderOpen, size: Workspace.iconSmall, color: theme.textMuted),
-                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            t.settingsModal.sources.offline.offlineModeTitle,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: theme.textPrimary,
+                            ),
+                          ),
+                          if (offlineState.isOffline) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: theme.roles.subtle,
+                                borderRadius: BorderRadius.circular(
+                                  Workspace.radius,
+                                ),
+                                border: Border.all(color: theme.borderSubtle),
+                              ),
+                              child: Text(
+                                t
+                                    .settingsModal
+                                    .sources
+                                    .offline
+                                    .offlineModeActive,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: theme.warning,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        t.settingsModal.sources.offline.offlineModeDesc,
+                        style: TextStyle(fontSize: 12, color: theme.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                _buildSwitch(
+                  value: offlineState.isOffline,
+                  label: t.settingsModal.sources.offline.offlineModeTitle,
+                  disabled: _offlineModeToggling || offlineState.loading,
+                  onChanged: (_) => _handleToggleOfflineMode(t),
+                ),
+              ],
+            ),
+          ),
+        ],
+
+        // Raw Dumps Warning Banner
+        if (pendingDumps.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: theme.roles.subtle,
+              borderRadius: BorderRadius.circular(Workspace.panelRadius),
+              border: Border.all(color: theme.borderSubtle),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(LucideIcons.triangleAlert, size: 16, color: theme.warning),
+                const SizedBox(width: Workspace.related),
                 Expanded(
                   child: Text(
-                    t.settingsModal.sources.offline.hint,
-                    style: TextStyle(fontSize: 12, color: theme.textMuted),
+                    t.settingsModal.sources.offline.pendingDumpsWarning(
+                      files: pendingDumps.join(', '),
+                    ),
+                    style: TextStyle(fontSize: 12, color: theme.warning),
                   ),
                 ),
               ],
@@ -1159,6 +1097,62 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
           ),
         ],
 
+        // Databases Grid
+        if (_offlineLoadError case final error?)
+          _buildLoadError(error, t, _loadOfflineDatabases)
+        else if (!_showsProviders && _sourcesError != null)
+          _buildLoadError(_sourcesError!, t, () => _loadSources()),
+        if (databases.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final gap = theme.gap;
+              final colWidth = MediaQuery.textScalerOf(context).scale(14) * 17;
+              final columns = ((constraints.maxWidth + gap) / (colWidth + gap))
+                  .floor()
+                  .clamp(1, 3);
+              final width =
+                  (constraints.maxWidth - gap * (columns - 1)) / columns;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final db in databases)
+                    SizedBox(
+                      width: width,
+                      child: _buildDatabaseCard(db, t, theme),
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+
+        // Bottom Directory Hint
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.only(top: 12),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: theme.borderSubtle)),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                LucideIcons.folderOpen,
+                size: Workspace.iconSmall,
+                color: theme.textMuted,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  t.settingsModal.sources.offline.hint,
+                  style: TextStyle(fontSize: 12, color: theme.textMuted),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -1215,7 +1209,8 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
               ),
             ],
           ),
-          Wrap(crossAxisAlignment:WrapCrossAlignment.center,
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
                 t.settingsModal.sources.offline.titleCount(
@@ -1320,14 +1315,11 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   }
 
   Widget _buildLoadError(String message, Translations t, VoidCallback retry) {
- final theme = TsundokuTheme.of(context);
+    final theme = TsundokuTheme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          message,
-          style: TextStyle(color: theme.danger, fontSize: 12),
-        ),
+        Text(message, style: TextStyle(color: theme.danger, fontSize: 12)),
         TextButton(onPressed: retry, child: Text(t.common.retry)),
       ],
     );
@@ -1494,7 +1486,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                         height: 13,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(LucideIcons.refreshCw, size: Workspace.iconSmall),
+                    : const Icon(
+                        LucideIcons.refreshCw,
+                        size: Workspace.iconSmall,
+                      ),
                 label: Text(
                   _testingProxy
                       ? t.settingsModal.sources.proxy.testing
@@ -1586,7 +1581,8 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
               onChanged: (val) => setState(() => _sourceKindFilter = val),
             ),
             // Media Type Filter
-            Wrap(crossAxisAlignment: WrapCrossAlignment.center,
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
                   t.settingsModal.sources.filterLabelColon,
@@ -1658,11 +1654,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                 color: theme.roles.subtle,
                 borderRadius: BorderRadius.circular(24),
               ),
-              child: Icon(
-                LucideIcons.globe,
-                size: 24,
-                color: theme.accentSoft,
-              ),
+              child: Icon(LucideIcons.globe, size: 24, color: theme.accentSoft),
             ),
             const SizedBox(height: 12),
             Text(
@@ -1720,202 +1712,209 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            color: sTheme.accent,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        Text(
-                          source.name,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: theme.textPrimary,
-                          ),
-                        ),
-                        if (!source.isEnabled)
-                          TsundokuBadge(
-                            size: BadgeSize.sm,
-                            child: Text(t.settingsModal.sources.disabledBadge),
-                          )
-                        else if (source.isScraper)
-                          TsundokuBadge(
-                            tone: BadgeTone.info,
-                            size: BadgeSize.sm,
-                            child: Text(t.settingsModal.sources.scraperBadge),
-                          )
-                        else if (source.id == 'sociallib')
-                          TsundokuBadge(
-                            tone: BadgeTone.info,
-                            size: BadgeSize.sm,
-                            child: Text(
-                              t
-                                  .settingsModal
-                                  .sources
-                                  .browserSession
-                                  .socialLibTokenBadge,
-                            ),
-                          )
-                        else if (source.optionalApiKey &&
-                            !source.requiresApiKey)
-                          TsundokuBadge(
-                            tone: BadgeTone.info,
-                            size: BadgeSize.sm,
-                            child: Text(t.settingsModal.sources.optionalKey),
-                          )
-                        else if (source.requiresApiKey) ...[
-                          TsundokuBadge(
-                            tone: source.hasKey
-                                ? BadgeTone.success
-                                : BadgeTone.warning,
-                            size: BadgeSize.sm,
-                            child: Text(
-                              source.hasKey
-                                  ? t.settingsModal.sources.keyConfigured
-                                  : t.settingsModal.sources.keyRequired,
-                            ),
-                          ),
-                          if (source.id == 'simkl' && source.hasSession)
-                            TsundokuBadge(
-                              tone: BadgeTone.success,
-                              size: BadgeSize.sm,
-                              child: Text(
-                                t.settingsModal.sources.browserSession.active,
-                              ),
-                            ),
-                        ] else
-                          TsundokuBadge(
-                            tone: BadgeTone.info,
-                            size: BadgeSize.sm,
-                            child: Text(t.settingsModal.sources.noKeyRequired),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      source.description,
-                      style: TextStyle(fontSize: 12, color: theme.textMuted),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: source.mediaTypes.map((mt) {
-                        return Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: theme.bgHover,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            _categoryLabel(mt, t),
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: theme.textMuted,
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                    ],
-                ),
-              const SizedBox(height: Workspace.field),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Wrap(
-                spacing: Workspace.related,
-                runSpacing:Workspace.related,
+                spacing: 8,
+                runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
-                children:[
-                  if (source.id != 'offline') ...[
-                    // Proxy toggle button
-                    OutlinedButton.icon(
-                      onPressed: !proxyReady || _proxyMutationBusy
-                          ? null
-                          : () => _handleToggleSourceProxy(source, t),
-                      icon: togglingProxy
-                          ? const SizedBox(
-                              width: 12,
-                              height: 12,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Icon(
-                              isProxied?LucideIcons.check:LucideIcons.globe,
-                              size: Workspace.iconSmall,
-                              color: isProxied
-                                  ? theme.success
-                                  : theme.textMuted,
-                            ),
-                      label: Text(
-                        t.settingsModal.sources.proxy.perSourceToggle,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: isProxied
-                              ? theme.success
-                              : theme.textMuted,
+                children: [
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: sTheme.accent,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  Text(
+                    source.name,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: theme.textPrimary,
+                    ),
+                  ),
+                  if (!source.isEnabled)
+                    TsundokuBadge(
+                      size: BadgeSize.sm,
+                      child: Text(t.settingsModal.sources.disabledBadge),
+                    )
+                  else if (source.isScraper)
+                    TsundokuBadge(
+                      tone: BadgeTone.info,
+                      size: BadgeSize.sm,
+                      child: Text(t.settingsModal.sources.scraperBadge),
+                    )
+                  else if (source.id == 'sociallib')
+                    TsundokuBadge(
+                      tone: BadgeTone.info,
+                      size: BadgeSize.sm,
+                      child: Text(
+                        t
+                            .settingsModal
+                            .sources
+                            .browserSession
+                            .socialLibTokenBadge,
+                      ),
+                    )
+                  else if (source.optionalApiKey && !source.requiresApiKey)
+                    TsundokuBadge(
+                      tone: BadgeTone.info,
+                      size: BadgeSize.sm,
+                      child: Text(t.settingsModal.sources.optionalKey),
+                    )
+                  else if (source.requiresApiKey) ...[
+                    TsundokuBadge(
+                      tone: source.hasKey
+                          ? BadgeTone.success
+                          : BadgeTone.warning,
+                      size: BadgeSize.sm,
+                      child: Text(
+                        source.hasKey
+                            ? t.settingsModal.sources.keyConfigured
+                            : t.settingsModal.sources.keyRequired,
+                      ),
+                    ),
+                    if (source.id == 'simkl' && source.hasSession)
+                      TsundokuBadge(
+                        tone: BadgeTone.success,
+                        size: BadgeSize.sm,
+                        child: Text(
+                          t.settingsModal.sources.browserSession.active,
                         ),
                       ),
+                  ] else
+                    TsundokuBadge(
+                      tone: BadgeTone.info,
+                      size: BadgeSize.sm,
+                      child: Text(t.settingsModal.sources.noKeyRequired),
                     ),
-                    // Test Connection button
-                    OutlinedButton.icon(
-                      onPressed: isTesting
-                          ? null
-                          : () => _handleTestSource(source.id, t),
-                      icon: isTesting
-                          ? const SizedBox(
-                              width: 12,
-                              height: 12,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(LucideIcons.refreshCw, size: 12),
-                      label: Text(
-                        isTesting
-                            ? t.settingsModal.sources.testing
-                            : t.settingsModal.sources.testConnection,
-                        style: const TextStyle(fontSize: 11),
-                      ),
-                    ),
-                  ],
-
-                  // Master toggle switch
-                  _buildSwitch(
-                    value: pendingEnabled ?? source.isEnabled,
-                    label: source.name,
-                    disabled: _pendingEnabled.isNotEmpty || _sourcesLoading,
-                    onChanged: (_) => _handleToggleSource(source, t),
-                  ),
                 ],
               ),
+              const SizedBox(height: 4),
+              Text(
+                source.description,
+                style: TextStyle(fontSize: 12, color: theme.textMuted),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: source.mediaTypes.map((mt) {
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.bgHover,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      _categoryLabel(mt, t),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: theme.textMuted,
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+          const SizedBox(height: Workspace.field),
+          Wrap(
+            spacing: Workspace.related,
+            runSpacing: Workspace.related,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (source.id != 'offline') ...[
+                // Proxy toggle button
+                OutlinedButton.icon(
+                  onPressed: !proxyReady || _proxyMutationBusy
+                      ? null
+                      : () => _handleToggleSourceProxy(source, t),
+                  icon: togglingProxy
+                      ? const SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Icon(
+                          isProxied ? LucideIcons.check : LucideIcons.globe,
+                          size: Workspace.iconSmall,
+                          color: isProxied ? theme.success : theme.textMuted,
+                        ),
+                  label: Text(
+                    t.settingsModal.sources.proxy.perSourceToggle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: isProxied ? theme.success : theme.textMuted,
+                    ),
+                  ),
+                ),
+                // Test Connection button
+                OutlinedButton.icon(
+                  onPressed: isTesting
+                      ? null
+                      : () => _handleTestSource(source.id, t),
+                  icon: isTesting
+                      ? const SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(LucideIcons.refreshCw, size: 12),
+                  label: Text(
+                    isTesting
+                        ? t.settingsModal.sources.testing
+                        : t.settingsModal.sources.testConnection,
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                ),
+              ],
+
+              // Master toggle switch
+              _buildSwitch(
+                value: pendingEnabled ?? source.isEnabled,
+                label: source.name,
+                disabled: _pendingEnabled.isNotEmpty || _sourcesLoading,
+                onChanged: (_) => _handleToggleSource(source, t),
+              ),
+            ],
+          ),
 
           if (testRes != null) ...[
             const SizedBox(height: Workspace.related),
             Semantics(
               liveRegion: true,
-              child:Row(
+              child: Row(
                 spacing: Workspace.related,
-                children:[
-                  Icon(testRes.success ? LucideIcons.check : LucideIcons.circleAlert,
-                    size:Workspace.iconSmall,
-                    color:testRes.success ? theme.success:theme.danger),
-                  Expanded(child:Text(
-                    testRes.success ? t.settingsModal.sources.testSuccess(ms:testRes.latencyMs)
-                      : testRes.message.isNotEmpty ? testRes.message : t.settingsModal.sources.testFailed,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color:testRes.success ? theme.success:theme.danger),
-                  )),
+                children: [
+                  Icon(
+                    testRes.success
+                        ? LucideIcons.check
+                        : LucideIcons.circleAlert,
+                    size: Workspace.iconSmall,
+                    color: testRes.success ? theme.success : theme.danger,
+                  ),
+                  Expanded(
+                    child: Text(
+                      testRes.success
+                          ? t.settingsModal.sources.testSuccess(
+                              ms: testRes.latencyMs,
+                            )
+                          : testRes.message.isNotEmpty
+                          ? testRes.message
+                          : t.settingsModal.sources.testFailed,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: testRes.success ? theme.success : theme.danger,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -1947,20 +1946,14 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
           if (source.hasKey && source.maskedKey != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Wrap(crossAxisAlignment: WrapCrossAlignment.center,
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Icon(
-                    LucideIcons.check,
-                    size: 12,
-                    color: theme.success,
-                  ),
+                  Icon(LucideIcons.check, size: 12, color: theme.success),
                   const SizedBox(width: Workspace.related),
                   Text(
                     '${session.active}: ',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.success,
-                    ),
+                    style: TextStyle(fontSize: 12, color: theme.success),
                   ),
                   Text(
                     source.maskedKey!,
@@ -1997,7 +1990,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                           height: 13,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(LucideIcons.refreshCw, size: Workspace.iconSmall),
+                      : const Icon(
+                          LucideIcons.refreshCw,
+                          size: Workspace.iconSmall,
+                        ),
                   label: Text(
                     session.detect,
                     style: const TextStyle(fontSize: 12),
@@ -2031,20 +2027,14 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
           if (source.hasSession && source.maskedSession != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Wrap(crossAxisAlignment: WrapCrossAlignment.center,
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Icon(
-                    LucideIcons.check,
-                    size: 12,
-                    color: theme.success,
-                  ),
+                  Icon(LucideIcons.check, size: 12, color: theme.success),
                   const SizedBox(width: Workspace.related),
                   Text(
                     '${session.activeFor(source: 'Simkl')} ',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.success,
-                    ),
+                    style: TextStyle(fontSize: 12, color: theme.success),
                   ),
                   Text(
                     source.maskedSession!,
@@ -2078,7 +2068,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                           height: 13,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(LucideIcons.refreshCw, size: Workspace.iconSmall),
+                      : const Icon(
+                          LucideIcons.refreshCw,
+                          size: Workspace.iconSmall,
+                        ),
                   label: Text(
                     source.hasSession ? session.refresh : session.detect,
                     style: const TextStyle(fontSize: 12),
@@ -2132,24 +2125,26 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-              TsundokuTextField(
-                controller: controller,
-                obscureText: !showKey,
-                placeholder:
-                    customPlaceholder ??
-                    (source.hasKey
-                        ? t.settingsModal.sources.replaceKeyPlaceholder
-                        : t.settingsModal.sources.inputPlaceholder),
-                suffix: IconButton(
-                  tooltip:showKey ? t.appearance.hideSecret:t.appearance.showSecret,
-                  icon: Icon(
-                    showKey ? LucideIcons.eyeOff : LucideIcons.eye,
-                    size: Workspace.iconSmall,
-                  ),
-                  onPressed: () =>
-                      setState(() => _showKeys[source.id] = !showKey),
+            TsundokuTextField(
+              controller: controller,
+              obscureText: !showKey,
+              placeholder:
+                  customPlaceholder ??
+                  (source.hasKey
+                      ? t.settingsModal.sources.replaceKeyPlaceholder
+                      : t.settingsModal.sources.inputPlaceholder),
+              suffix: IconButton(
+                tooltip: showKey
+                    ? t.appearance.hideSecret
+                    : t.appearance.showSecret,
+                icon: Icon(
+                  showKey ? LucideIcons.eyeOff : LucideIcons.eye,
+                  size: Workspace.iconSmall,
                 ),
+                onPressed: () =>
+                    setState(() => _showKeys[source.id] = !showKey),
               ),
+            ),
             const SizedBox(height: Workspace.related),
             ElevatedButton.icon(
               onPressed:
@@ -2163,7 +2158,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                       height: 13,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(LucideIcons.shieldCheck, size: Workspace.iconSmall),
+                  : const Icon(
+                      LucideIcons.shieldCheck,
+                      size: Workspace.iconSmall,
+                    ),
               label: Text(
                 isSaving
                     ? t.settingsModal.sources.savingKey
@@ -2203,8 +2201,8 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     bool disabled = false,
   }) {
     return Semantics(
-       label:label,
-       child: Switch(value:value,onChanged:disabled?null:onChanged),
+      label: label,
+      child: Switch(value: value, onChanged: disabled ? null : onChanged),
     );
   }
 }

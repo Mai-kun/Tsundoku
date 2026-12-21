@@ -270,117 +270,123 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     return showDialog<bool>(
       context: context,
       builder: (dialogCtx) {
-       final theme = TsundokuTheme.of(dialogCtx);
-       return Dialog(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: theme.roles.subtle,
-                        shape: BoxShape.circle,
+        final theme = TsundokuTheme.of(dialogCtx);
+        return Dialog(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: theme.roles.subtle,
+                          shape: BoxShape.circle,
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          LucideIcons.triangleAlert,
+                          size: 20,
+                          color: theme.warning,
+                        ),
                       ),
-                      alignment: Alignment.center,
-                      child: Icon(
-                        LucideIcons.triangleAlert,
-                        size: 20,
-                        color: theme.warning,
-                      ),
-                    ),
-                    const SizedBox(width: Workspace.field),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            t.settingsModal.backup.confirmModalTitle,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: theme.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            t.settingsModal.backup.confirmModalWarning,
-                            style: TextStyle(
-                              fontSize: 12,
-                              height: 1.4,
-                              color: theme.textMuted,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              color: theme.bgSurface,
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: theme.borderSubtle,
+                      const SizedBox(width: Workspace.field),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              t.settingsModal.backup.confirmModalTitle,
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: theme.textPrimary,
                               ),
                             ),
-                            child: Row(
-                              children: [
-                                Text(
-                                  t.settingsModal.backup.selectedFileLabel,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: theme.textMuted,
-                                  ),
-                                ),
-                                const SizedBox(width: Workspace.related),
-                                Expanded(
-                                  child: Text(
-                                    '$fileName (${t.detail.filesSizeMb(size: sizeMb)})',
-                                    style: TextStyle(
-                                      fontFamily: 'monospace',
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: theme.textPrimary,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
+                            const SizedBox(height: 8),
+                            Text(
+                              t.settingsModal.backup.confirmModalWarning,
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.4,
+                                color: theme.textMuted,
+                              ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: theme.bgSurface,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: theme.borderSubtle),
+                              ),
+                              child: Row(
+                                children: [
+                                  Text(
+                                    t.settingsModal.backup.selectedFileLabel,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: theme.textMuted,
+                                    ),
+                                  ),
+                                  const SizedBox(width: Workspace.related),
+                                  Expanded(
+                                    child: Text(
+                                      '$fileName (${t.detail.filesSizeMb(size: sizeMb)})',
+                                      style: TextStyle(
+                                        fontFamily: 'monospace',
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: theme.textPrimary,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                Wrap(alignment: WrapAlignment.end, runSpacing: Workspace.related, children:[
-                    TextButton(autofocus:true,
-                      onPressed: () => Navigator.of(dialogCtx).pop(false),
-                      child: Text(
-                        t.settingsModal.backup.cancelButton,
-                        style: TextStyle(color: theme.textMuted),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    runSpacing: Workspace.related,
+                    children: [
+                      TextButton(
+                        autofocus: true,
+                        onPressed: () => Navigator.of(dialogCtx).pop(false),
+                        child: Text(
+                          t.settingsModal.backup.cancelButton,
+                          style: TextStyle(color: theme.textMuted),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    TsundokuButton(variant:ButtonVariant.danger,onPressed: () => Navigator.of(dialogCtx).pop(true),child: Text(t.settingsModal.backup.confirmButton),
-                    ),
-                  ],
-                ),
-              ],
+                      const SizedBox(width: 8),
+                      TsundokuButton(
+                        variant: ButtonVariant.danger,
+                        onPressed: () => Navigator.of(dialogCtx).pop(true),
+                        child: Text(t.settingsModal.backup.confirmButton),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-      );},
+        );
+      },
     );
   }
 
@@ -771,7 +777,10 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (!_isResetting) ...[
-                        const Icon(LucideIcons.trash2, size: Workspace.iconSmall),
+                        const Icon(
+                          LucideIcons.trash2,
+                          size: Workspace.iconSmall,
+                        ),
                         const SizedBox(width: Workspace.related),
                       ],
                       Flexible(

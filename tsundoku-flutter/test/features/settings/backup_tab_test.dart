@@ -617,11 +617,18 @@ void main() {
       final games = find.text('Игры');
       final books = find.text('Книги');
       final empty = find.widgetWithText(CheckboxListTile, 'Сериалы');
-      final delete = find.widgetWithText(TsundokuButton, 'Удалить выбранное (4)');
+      final delete = find.widgetWithText(
+        TsundokuButton,
+        'Удалить выбранное (4)',
+      );
       expect(tester.getTopLeft(games).dy, tester.getTopLeft(books).dy);
       expect(tester.widget<CheckboxListTile>(empty).value, isFalse);
       expect(
-        tester.widget<TsundokuButton>(find.byKey(const ValueKey('confirm-library-reset'))).onPressed,
+        tester
+            .widget<TsundokuButton>(
+              find.byKey(const ValueKey('confirm-library-reset')),
+            )
+            .onPressed,
         isNull,
       );
       await tester.tap(games);
@@ -662,7 +669,11 @@ void main() {
       await tester.enterText(field, 'УДАЛИТЬ');
       await tester.pumpAndSettle();
       expect(
-        tester.widget<TsundokuButton>(find.byKey(const ValueKey('confirm-library-reset'))).onPressed,
+        tester
+            .widget<TsundokuButton>(
+              find.byKey(const ValueKey('confirm-library-reset')),
+            )
+            .onPressed,
         isNull,
       );
     },

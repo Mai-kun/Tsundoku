@@ -207,7 +207,9 @@ class _LibraryResetDialogState extends ConsumerState<LibraryResetDialog> {
                             DecoratedBox(
                               decoration: BoxDecoration(
                                 color: theme.dangerSoft,
-                                borderRadius: BorderRadius.circular(Workspace.radius),
+                                borderRadius: BorderRadius.circular(
+                                  Workspace.radius,
+                                ),
                               ),
                               child: Padding(
                                 padding: const EdgeInsets.all(12),

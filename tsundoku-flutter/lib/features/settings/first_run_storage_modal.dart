@@ -263,183 +263,203 @@ class _FirstRunStorageModalState extends ConsumerState<FirstRunStorageModal>
             // Content
             Flexible(
               child: SingleChildScrollView(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children:[
-Text(t.settings.storageSetupRequired,style: Theme.of(context).textTheme.titleLarge),
-const SizedBox(height: Workspace.tight),
-Text(t.settingsModal.storage.description,style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: theme.textMuted)),
-const SizedBox(height: Workspace.inset),
-AnimatedSwitcher(
-                  duration: theme.motion(Workspace.settle),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeInCubic,
-                  child: _saving
-                      ? Padding(
-                          key: const ValueKey('storage-saving'),
-                          padding: const EdgeInsets.symmetric(vertical: 40),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const SizedBox(
-                                width: 32,
-                                height: 32,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 3,
-
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                t.settings.storageApplying,
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      : _loading
-                      ? const SizedBox(
-                          key: ValueKey('storage-loading'),
-                          height: 160,
-                          child: Center(
-                            child: SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-
-                              ),
-                            ),
-                          ),
-                        )
-                      : _pending != null
-                      ? Column(
-                          key: const ValueKey('storage-check'),
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Semantics(
-                              liveRegion: true,
-                              child: Text(t.settings.storageUnconfirmed),
-                            ),
-                            const SizedBox(height: 16),
-                            Wrap(
-                              spacing: 12,
-                              children: [
-                                TextButton(
-                                  onPressed: () {
-                                    if (!_saving) {
-                                      setState(() => _pending = null);
-                                    }
-                                  },
-                                  child: Text(t.common.back),
-                                ),
-                                ElevatedButton(
-                                  onPressed: () async {
-                                    if (_pending != null) await _handleSave();
-                                  },
-                                  child: Text(t.settings.storageCheckAgain),
-                                ),
-                              ],
-                            ),
-                          ],
-                        )
-                      : _settings == null
-                      ? Column(
-                          key: const ValueKey('storage-load-error'),
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (_error case final message?)
-                              Semantics(liveRegion: true, child: Text(message)),
-                            const SizedBox(height: 16),
-                            ElevatedButton(
-                              onPressed: _loadSettings,
-                              child: Text(t.common.retry),
-                            ),
-                          ],
-                        )
-                      : Column(
-                          key: const ValueKey('storage-options'),
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // Option cards
-                            Column(
-                              children: [
-                                _buildOptionCard(
-                                  mode: StorageMode.defaultMode,
-                                  icon: LucideIcons.server,
-                                  title: t.settings.storageDefault,
-                                  subtitle: _settings!.defaultDirectory,
-                                ),
-                                const SizedBox(height: Workspace.related),
-                                _buildOptionCard(
-                                  mode: StorageMode.portable,
-                                  icon: LucideIcons.archive,
-                                  title: t.settings.storagePortable,
-                                  subtitle: _settings!.portableDirectory,
-                                ),
-                                const SizedBox(height: Workspace.related),
-                                _buildOptionCard(
-                                  mode: StorageMode.custom,
-                                  icon: LucideIcons.folderOpen,
-                                  title: t.settings.storageCustom,
-                                  subtitle:
-                                      t.settingsModal.storage.customPathLabel,
-                                ),
-                                AnimatedSize(
-                                  duration: theme.motion(Workspace.settle),
-                                  curve: Curves.easeOutCubic,
-                                  child: _mode == StorageMode.custom
-                                      ? Padding(
-                                          padding: const EdgeInsets.only(
-                                            top: Workspace.related,
-                                          ),
-                                          child: TsundokuTextField(
-                                            controller: _customPathController,
-                                            placeholder: t
-                                                .settingsModal
-                                                .storage
-                                                .customPathPlaceholder,
-                                            onChanged: (_) => setState(() {}),
-                                          ),
-                                        )
-                                      : const SizedBox.shrink(),
-                                ),
-                              ],
-                            ),
-                            if (_error case final message?) ...[
-                              const SizedBox(height: 12),
-                              Semantics(liveRegion: true, child: Text(message)),
-                            ],
-                            const SizedBox(height: 24),
-
-                            // Action button
-                            Wrap(
-                              alignment: WrapAlignment.end,
-                              children: [
-                                ElevatedButton(
-                                  onPressed:
-                                      (_saving ||
-                                          (_mode == StorageMode.custom &&
-                                              _customPathController.text
-                                                  .trim()
-                                                  .isEmpty))
-                                      ? null
-                                      : _handleSave,
-                                  child: Text(
-                                    t.settings.storageConfirm,
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      t.settings.storageSetupRequired,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: Workspace.tight),
+                    Text(
+                      t.settingsModal.storage.description,
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: theme.textMuted),
+                    ),
+                    const SizedBox(height: Workspace.inset),
+                    AnimatedSwitcher(
+                      duration: theme.motion(Workspace.settle),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      child: _saving
+                          ? Padding(
+                              key: const ValueKey('storage-saving'),
+                              padding: const EdgeInsets.symmetric(vertical: 40),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const SizedBox(
+                                    width: 32,
+                                    height: 32,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 3,
                                     ),
                                   ),
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    t.settings.storageApplying,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : _loading
+                          ? const SizedBox(
+                              key: ValueKey('storage-loading'),
+                              height: 160,
+                              child: Center(
+                                child: SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                              ),
+                            )
+                          : _pending != null
+                          ? Column(
+                              key: const ValueKey('storage-check'),
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Semantics(
+                                  liveRegion: true,
+                                  child: Text(t.settings.storageUnconfirmed),
+                                ),
+                                const SizedBox(height: 16),
+                                Wrap(
+                                  spacing: 12,
+                                  children: [
+                                    TextButton(
+                                      onPressed: () {
+                                        if (!_saving) {
+                                          setState(() => _pending = null);
+                                        }
+                                      },
+                                      child: Text(t.common.back),
+                                    ),
+                                    ElevatedButton(
+                                      onPressed: () async {
+                                        if (_pending != null) {
+                                          await _handleSave();
+                                        }
+                                      },
+                                      child: Text(t.settings.storageCheckAgain),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            )
+                          : _settings == null
+                          ? Column(
+                              key: const ValueKey('storage-load-error'),
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (_error case final message?)
+                                  Semantics(
+                                    liveRegion: true,
+                                    child: Text(message),
+                                  ),
+                                const SizedBox(height: 16),
+                                ElevatedButton(
+                                  onPressed: _loadSettings,
+                                  child: Text(t.common.retry),
+                                ),
+                              ],
+                            )
+                          : Column(
+                              key: const ValueKey('storage-options'),
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // Option cards
+                                Column(
+                                  children: [
+                                    _buildOptionCard(
+                                      mode: StorageMode.defaultMode,
+                                      icon: LucideIcons.server,
+                                      title: t.settings.storageDefault,
+                                      subtitle: _settings!.defaultDirectory,
+                                    ),
+                                    const SizedBox(height: Workspace.related),
+                                    _buildOptionCard(
+                                      mode: StorageMode.portable,
+                                      icon: LucideIcons.archive,
+                                      title: t.settings.storagePortable,
+                                      subtitle: _settings!.portableDirectory,
+                                    ),
+                                    const SizedBox(height: Workspace.related),
+                                    _buildOptionCard(
+                                      mode: StorageMode.custom,
+                                      icon: LucideIcons.folderOpen,
+                                      title: t.settings.storageCustom,
+                                      subtitle: t
+                                          .settingsModal
+                                          .storage
+                                          .customPathLabel,
+                                    ),
+                                    AnimatedSize(
+                                      duration: theme.motion(Workspace.settle),
+                                      curve: Curves.easeOutCubic,
+                                      child: _mode == StorageMode.custom
+                                          ? Padding(
+                                              padding: const EdgeInsets.only(
+                                                top: Workspace.related,
+                                              ),
+                                              child: TsundokuTextField(
+                                                controller:
+                                                    _customPathController,
+                                                placeholder: t
+                                                    .settingsModal
+                                                    .storage
+                                                    .customPathPlaceholder,
+                                                onChanged: (_) =>
+                                                    setState(() {}),
+                                              ),
+                                            )
+                                          : const SizedBox.shrink(),
+                                    ),
+                                  ],
+                                ),
+                                if (_error case final message?) ...[
+                                  const SizedBox(height: 12),
+                                  Semantics(
+                                    liveRegion: true,
+                                    child: Text(message),
+                                  ),
+                                ],
+                                const SizedBox(height: 24),
+
+                                // Action button
+                                Wrap(
+                                  alignment: WrapAlignment.end,
+                                  children: [
+                                    ElevatedButton(
+                                      onPressed:
+                                          (_saving ||
+                                              (_mode == StorageMode.custom &&
+                                                  _customPathController.text
+                                                      .trim()
+                                                      .isEmpty))
+                                          ? null
+                                          : _handleSave,
+                                      child: Text(
+                                        t.settings.storageConfirm,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
-                          ],
-                        ),
-                ),]),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],

@@ -380,10 +380,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                   Expanded(
                     child: Text(
                       _error!,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.danger,
-                      ),
+                      style: TextStyle(fontSize: 12, color: theme.danger),
                     ),
                   ),
                   TextButton(
@@ -624,10 +621,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                               theme,
                             ),
                             if (showSeparateClientSettings) ...[
-                              Divider(
-                                color: theme.borderSubtle,
-                                height: 1,
-                              ),
+                              Divider(color: theme.borderSubtle, height: 1),
                               _buildPathRow(
                                 t.settingsModal.storage.clientLocalSettings,
                                 clientSettingsPath,
@@ -640,10 +634,10 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                                 padding: const EdgeInsets.all(14),
                                 decoration: BoxDecoration(
                                   color: theme.roles.subtle,
-                                  borderRadius: BorderRadius.circular(Workspace.radius),
-                                  border: Border.all(
-                                    color: theme.borderSubtle,
+                                  borderRadius: BorderRadius.circular(
+                                    Workspace.radius,
                                   ),
+                                  border: Border.all(color: theme.borderSubtle),
                                 ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -655,7 +649,9 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                                           size: Workspace.iconSmall,
                                           color: theme.accentSoft,
                                         ),
-                                        const SizedBox(width: Workspace.related),
+                                        const SizedBox(
+                                          width: Workspace.related,
+                                        ),
                                         Expanded(
                                           child: Text(
                                             t
@@ -804,8 +800,8 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       TsundokuButton(
-                        variant:ButtonVariant.danger,
-                        loading:_searchCacheClearing,
+                        variant: ButtonVariant.danger,
+                        loading: _searchCacheClearing,
                         onPressed:
                             _searchCacheConfirming ||
                                 _searchCacheClearing ||
@@ -970,7 +966,10 @@ class _StorageTabState extends ConsumerState<StorageTab> {
             if (state.hasError)
               TextButton.icon(
                 onPressed: () => ref.invalidate(franchiseCountingProvider),
-                icon: const Icon(LucideIcons.refreshCw, size: Workspace.iconSmall),
+                icon: const Icon(
+                  LucideIcons.refreshCw,
+                  size: Workspace.iconSmall,
+                ),
                 label: Text(t.common.retry),
               ),
           ],
@@ -997,8 +996,8 @@ class _StorageTabState extends ConsumerState<StorageTab> {
       icon: icon,
       selected: isSelected,
       onTap: disabled || _isSavingStorage || isSelected
-            ? null
-            : () => setState(() => _storageMode = mode),
+          ? null
+          : () => setState(() => _storageMode = mode),
     );
   }
 

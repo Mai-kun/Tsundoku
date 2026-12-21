@@ -282,8 +282,10 @@ void main() {
     expect(adapter.posts, 1);
   });
 
-  testWidgets('storage choices wrap and stay reachable at large text scale', (tester) async {
-    tester.view.physicalSize = const Size(320,800);
+  testWidgets('storage choices wrap and stay reachable at large text scale', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 800);
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.view.reset);

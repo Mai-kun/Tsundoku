@@ -367,99 +367,102 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
   }
 
   Future<_SelfLockoutAction?> _showSelfLockoutDialog(Translations t) {
-
     final i18n = t.settingsModal.apiTokens;
 
     return showDialog<_SelfLockoutAction>(
       context: context,
       builder: (dialogCtx) {
-       final theme = TsundokuTheme.of(dialogCtx);
-       return Dialog(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 500),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: theme.roles.subtle,
-                        shape: BoxShape.circle,
+        final theme = TsundokuTheme.of(dialogCtx);
+        return Dialog(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 500),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: theme.roles.subtle,
+                          shape: BoxShape.circle,
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          LucideIcons.triangleAlert,
+                          size: 20,
+                          color: theme.warning,
+                        ),
                       ),
-                      alignment: Alignment.center,
-                      child: Icon(
-                        LucideIcons.triangleAlert,
-                        size: 20,
-                        color: theme.warning,
-                      ),
-                    ),
-                    const SizedBox(width: Workspace.field),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            i18n.selfLockoutTitle,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: theme.textPrimary,
+                      const SizedBox(width: Workspace.field),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              i18n.selfLockoutTitle,
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: theme.textPrimary,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: Workspace.related),
-                          Text(
-                            i18n.selfLockoutDesc,
-                            style: TextStyle(
-                              fontSize: 12,
-                              height: 1.45,
-                              color: theme.textMuted,
+                            const SizedBox(height: Workspace.related),
+                            Text(
+                              i18n.selfLockoutDesc,
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.45,
+                                color: theme.textMuted,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: Workspace.group),
-                Wrap(
-                  alignment: WrapAlignment.end,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    TextButton(
-                      onPressed: () => Navigator.of(dialogCtx).pop(null),
-                      child: Text(
-                        i18n.cancel,
-                        style: TextStyle(color: theme.textMuted),
+                    ],
+                  ),
+                  const SizedBox(height: Workspace.group),
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.of(dialogCtx).pop(null),
+                        child: Text(
+                          i18n.cancel,
+                          style: TextStyle(color: theme.textMuted),
+                        ),
                       ),
-                    ),
-                    OutlinedButton(
-                      onPressed: () =>
-                          Navigator.of(dialogCtx)
-                              .pop(_SelfLockoutAction.enableWithoutToken),
-                      child: Text(i18n.selfLockoutConfirmOnlyButton),
-                    ),
-                    ElevatedButton.icon(
-                      onPressed: () =>
-                          Navigator.of(dialogCtx)
-                              .pop(_SelfLockoutAction.createAndBind),
-                      icon: const Icon(LucideIcons.keyRound, size: Workspace.iconSmall),
-                      label: Text(i18n.selfLockoutAutoCreateButton),
-                    ),
-                  ],
-                ),
-              ],
+                      OutlinedButton(
+                        onPressed: () =>
+                            Navigator.of(dialogCtx)
+                                .pop(_SelfLockoutAction.enableWithoutToken),
+                        child: Text(i18n.selfLockoutConfirmOnlyButton),
+                      ),
+                      ElevatedButton.icon(
+                        onPressed: () =>
+                            Navigator.of(dialogCtx)
+                                .pop(_SelfLockoutAction.createAndBind),
+                        icon: const Icon(
+                          LucideIcons.keyRound,
+                          size: Workspace.iconSmall,
+                        ),
+                        label: Text(i18n.selfLockoutAutoCreateButton),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-      );},
+        );
+      },
     );
   }
 
@@ -522,7 +525,7 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
       context: targetContext,
       builder: (dialogCtx) => StatefulBuilder(
         builder: (context, setDialogState) {
- final theme = TsundokuTheme.of(context);
+          final theme = TsundokuTheme.of(context);
           return Dialog(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 540),
@@ -705,113 +708,119 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogCtx) {
-       final theme = TsundokuTheme.of(dialogCtx);
-       return Dialog(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: theme.roles.subtle,
-                          shape: BoxShape.circle,
+          final theme = TsundokuTheme.of(dialogCtx);
+          return Dialog(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: theme.roles.subtle,
+                            shape: BoxShape.circle,
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(
+                            LucideIcons.triangleAlert,
+                            size: 20,
+                            color: theme.danger,
+                          ),
                         ),
-                        alignment: Alignment.center,
-                        child: Icon(
-                          LucideIcons.triangleAlert,
-                          size: 20,
-                          color: theme.danger,
-                        ),
-                      ),
-                      const SizedBox(width: Workspace.field),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              t.settingsModal.apiTokens.revokeConfirmTitle,
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: theme.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: Workspace.related),
-                            Text(
-                              t.settingsModal.apiTokens.revokeConfirmText,
-                              style: TextStyle(
-                                fontSize: 12,
-                                height: 1.4,
-                                color: theme.textMuted,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: theme.bgSurface,
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                  color: theme.borderSubtle,
+                        const SizedBox(width: Workspace.field),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                t.settingsModal.apiTokens.revokeConfirmTitle,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: theme.textPrimary,
                                 ),
                               ),
-                              child: Row(
-                                children: [
-                                  Text(
-                                    '${token.name}: ',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: theme.textMuted,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${token.tokenPrefix}••••••••',
-                                    style: TextStyle(
-                                      fontFamily: 'monospace',
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: theme.accentSoft,
-                                    ),
-                                  ),
-                                ],
+                              const SizedBox(height: Workspace.related),
+                              Text(
+                                t.settingsModal.apiTokens.revokeConfirmText,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  height: 1.4,
+                                  color: theme.textMuted,
+                                ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 12),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: theme.bgSurface,
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: theme.borderSubtle),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Text(
+                                      '${token.name}: ',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: theme.textMuted,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${token.tokenPrefix}••••••••',
+                                      style: TextStyle(
+                                        fontFamily: 'monospace',
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: theme.accentSoft,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  Wrap(alignment: WrapAlignment.end, runSpacing: Workspace.related, children:[
-                      TextButton(autofocus:true,
-                        onPressed: () => Navigator.of(dialogCtx).pop(false),
-                        child: Text(
-                          t.settingsModal.apiTokens.cancel,
-                          style: TextStyle(color: theme.textMuted),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      runSpacing: Workspace.related,
+                      children: [
+                        TextButton(
+                          autofocus: true,
+                          onPressed: () => Navigator.of(dialogCtx).pop(false),
+                          child: Text(
+                            t.settingsModal.apiTokens.cancel,
+                            style: TextStyle(color: theme.textMuted),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      TsundokuButton(variant:ButtonVariant.danger,onPressed: () => Navigator.of(dialogCtx).pop(true),child: Text(t.settingsModal.apiTokens.revokeButton),
-                      ),
-                    ],
-                  ),
-                ],
+                        const SizedBox(width: 8),
+                        TsundokuButton(
+                          variant: ButtonVariant.danger,
+                          onPressed: () => Navigator.of(dialogCtx).pop(true),
+                          child: Text(t.settingsModal.apiTokens.revokeButton),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        );},
+          );
+        },
       );
 
       if (!_isCurrent(connection)) return;
@@ -924,7 +933,9 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
 
                 pending:
                     !_confirmingPolicy && _pendingPolicy == options[i].mode,
-                onTap: _authRequirementMode != null && _pendingPolicy == null ? () => _handleSelectPolicy(options[i].mode, t) : null,
+                onTap: _authRequirementMode != null && _pendingPolicy == null
+                    ? () => _handleSelectPolicy(options[i].mode, t)
+                    : null,
               ),
             ],
           ],
@@ -1003,23 +1014,23 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-                    Text(
-                      t.settingsModal.apiTokens.title,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: theme.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      t.settingsModal.apiTokens.description,
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.4,
-                        color: theme.textMuted,
-                      ),
-                    ),
+              Text(
+                t.settingsModal.apiTokens.title,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: theme.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                t.settingsModal.apiTokens.description,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.4,
+                  color: theme.textMuted,
+                ),
+              ),
               const SizedBox(height: Workspace.field),
               Wrap(
                 spacing: Workspace.related,
@@ -1031,7 +1042,10 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                       onPressed: () => platformService.openExternalUrl(
                         ref.read(apiClientProvider).absoluteUrl('/api/docs'),
                       ),
-                      icon: const Icon(LucideIcons.externalLink, size: Workspace.iconSmall),
+                      icon: const Icon(
+                        LucideIcons.externalLink,
+                        size: Workspace.iconSmall,
+                      ),
                       label: Text(
                         t.settingsModal.apiTokens.docsButton,
                         style: const TextStyle(
@@ -1044,7 +1058,10 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                   if (_tokens.isNotEmpty)
                     ElevatedButton.icon(
                       onPressed: () => _showTokenFormDialog(t),
-                      icon: const Icon(LucideIcons.plus, size: Workspace.iconSmall),
+                      icon: const Icon(
+                        LucideIcons.plus,
+                        size: Workspace.iconSmall,
+                      ),
                       label: Text(
                         t.settingsModal.apiTokens.createButton,
                         style: const TextStyle(
@@ -1090,7 +1107,9 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                     height: 48,
                     decoration: BoxDecoration(
                       color: theme.roles.subtle,
-                      borderRadius: BorderRadius.circular(Workspace.panelRadius),
+                      borderRadius: BorderRadius.circular(
+                        Workspace.panelRadius,
+                      ),
                     ),
                     alignment: Alignment.center,
                     child: Icon(
@@ -1117,7 +1136,10 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
                   const SizedBox(height: 18),
                   ElevatedButton.icon(
                     onPressed: () => _showTokenFormDialog(t),
-                    icon: const Icon(LucideIcons.plus, size: Workspace.iconSmall),
+                    icon: const Icon(
+                      LucideIcons.plus,
+                      size: Workspace.iconSmall,
+                    ),
                     label: Text(
                       t.settingsModal.apiTokens.createButton,
                       style: const TextStyle(
@@ -1135,7 +1157,8 @@ class _ApiTokensTabState extends ConsumerState<ApiTokensTab> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: _tokens.length,
-              separatorBuilder: (_, _) => const SizedBox(height: Workspace.related),
+              separatorBuilder: (_, _) =>
+                  const SizedBox(height: Workspace.related),
               itemBuilder: (context, index) {
                 final token = _tokens[index];
                 final revoking = _revokingTokens.contains(token.id);
@@ -1551,10 +1574,7 @@ class _TokenFormDialogState extends State<_TokenFormDialog> {
                   const SizedBox(height: Workspace.related),
                   Text(
                     i18n.invalidExpirationDays,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.danger,
-                    ),
+                    style: TextStyle(fontSize: 12, color: theme.danger),
                   ),
                 ],
               ],
@@ -1683,16 +1703,16 @@ class _TokenFormDialogState extends State<_TokenFormDialog> {
                   const SizedBox(height: Workspace.related),
                   Text(
                     i18n.scopesValidationError,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.danger,
-                    ),
+                    style: TextStyle(fontSize: 12, color: theme.danger),
                   ),
                 ],
               ],
 
               const SizedBox(height: Workspace.group),
-              Wrap(alignment: WrapAlignment.end, runSpacing: Workspace.related, children:[
+              Wrap(
+                alignment: WrapAlignment.end,
+                runSpacing: Workspace.related,
+                children: [
                   TextButton(
                     onPressed: _isSubmitting
                         ? null
@@ -1767,9 +1787,13 @@ class _OperationCheckboxTile extends StatelessWidget {
   Widget build(BuildContext context) => CheckboxListTile(
     value: value,
     controlAffinity: ListTileControlAffinity.leading,
-    onChanged: (v)=>onChanged(v??false),
+    onChanged: (v) => onChanged(v ?? false),
     contentPadding: EdgeInsets.zero,
-    title: Text(label,style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: theme.textPrimary)),
+    title: Text(
+      label,
+      style: Theme.of(context).textTheme.bodyMedium
+          ?.copyWith(color: theme.textPrimary),
+    ),
   );
 }
 
@@ -1786,7 +1810,6 @@ class _PermissionBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: TsundokuTheme.of(context).roles.subtle,
         borderRadius: BorderRadius.circular(6),
-
       ),
       child: Text(
         label,

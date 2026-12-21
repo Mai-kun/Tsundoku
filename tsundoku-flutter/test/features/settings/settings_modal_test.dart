@@ -98,7 +98,7 @@ void main() {
     await pumpSubject(tester, isOpen: true, embedded: false);
 
     expect(find.text('Настройки'), findsWidgets);
-    expect(find.byIcon(LucideIcons.settings), findsOneWidget);
+    expect(find.byIcon(LucideIcons.settings), findsNothing);
     expect(find.byIcon(LucideIcons.x), findsOneWidget);
     expect(find.byType(SettingsView), findsOneWidget);
   });

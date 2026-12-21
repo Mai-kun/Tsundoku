@@ -252,7 +252,10 @@ class SettingsViewState extends ConsumerState<SettingsView>
     value: 1,
   );
   late final _paneOpacity = _paneTransition.drive(
-    Tween<double>(begin: 0.55, end: 1).chain(CurveTween(curve: Workspace.curve)),
+    Tween<double>(
+      begin: 0.55,
+      end: 1,
+    ).chain(CurveTween(curve: Workspace.curve)),
   );
   late SettingsTab _activeTab;
   final _mountedPages = <SettingsTab>{};
@@ -381,7 +384,8 @@ class SettingsViewState extends ConsumerState<SettingsView>
 
   void _updatePaneTransition(SettingsTab previous) {
     if (previous._section == _activeTab._section ||
-        MediaQuery.disableAnimationsOf(context) || TsundokuTheme.of(context).reducedMotion) {
+        MediaQuery.disableAnimationsOf(context) ||
+        TsundokuTheme.of(context).reducedMotion) {
       _paneTransition.value = 1;
     } else {
       _paneTransition.forward(from: 0);
@@ -402,7 +406,10 @@ class SettingsViewState extends ConsumerState<SettingsView>
 
   Widget _buildHeader(Translations t, TsundokuTheme theme, bool narrow) {
     _settingsSearch.update(t);
-    final title = Text(t.settingsModal.title,style: Theme.of(context).textTheme.titleLarge);
+    final title = Text(
+      t.settingsModal.title,
+      style: Theme.of(context).textTheme.titleLarge,
+    );
     final close = widget.onClose == null
         ? null
         : IconButton(
@@ -427,7 +434,9 @@ class SettingsViewState extends ConsumerState<SettingsView>
             ),
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final stackSearch = constraints.maxWidth < MediaQuery.textScalerOf(context).scale(14) * 31;
+                final stackSearch =
+                    constraints.maxWidth <
+                    MediaQuery.textScalerOf(context).scale(14) * 31;
                 final search = _buildHeaderSearch(t, theme);
                 if (stackSearch) {
                   return Column(
@@ -497,13 +506,22 @@ class SettingsViewState extends ConsumerState<SettingsView>
                           child: const Icon(LucideIcons.searchX, size: 16),
                         )
                       : const Icon(LucideIcons.search, size: 16),
-                  prefixIconConstraints: const BoxConstraints(minWidth: Workspace.section),
-                  suffixIconConstraints: BoxConstraints(minHeight: theme.target(context), minWidth: theme.target(context)),
+                  prefixIconConstraints: BoxConstraints(
+                    minHeight: theme.target(context),
+                    minWidth: Workspace.section,
+                  ),
+                  suffixIconConstraints: BoxConstraints(
+                    minHeight: theme.target(context),
+                    minWidth: theme.target(context),
+                  ),
                   suffixIcon: value.text.isNotEmpty
                       ? IconButton(
                           onPressed: controller.clear,
                           tooltip: t.settingsModal.sections.clearSearch,
-                          icon: const Icon(LucideIcons.x, size: Workspace.iconSmall),
+                          icon: const Icon(
+                            LucideIcons.x,
+                            size: Workspace.iconSmall,
+                          ),
                         )
                       : null,
                 ),
@@ -524,16 +542,28 @@ class SettingsViewState extends ConsumerState<SettingsView>
         selected: selected,
         child: Material(
           color: selected ? theme.bgActive : Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Workspace.radius)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Workspace.radius),
+          ),
           child: TextButton(
             onPressed: () => setTab(_lastTab[section] ?? section.tabs.first),
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               spacing: Workspace.related,
               children: [
-                Icon(selected ? LucideIcons.check : section.icon, size: Workspace.iconSmall,
-                  color: selected ? theme.accentSoft : theme.textMuted),
-                Flexible(child: Text(section.copy(t).$1,style: TextStyle(
-                  color: selected ? theme.textPrimary : theme.textMuted))),
+                Icon(
+                  selected ? LucideIcons.check : section.icon,
+                  size: Workspace.iconSmall,
+                  color: selected ? theme.accentSoft : theme.textMuted,
+                ),
+                Flexible(
+                  child: Text(
+                    section.copy(t).$1,
+                    style: TextStyle(
+                      color: selected ? theme.textPrimary : theme.textMuted,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -556,14 +586,23 @@ class SettingsViewState extends ConsumerState<SettingsView>
                 section == _SettingsSection.sources ||
                 section == _SettingsSection.access)
               Padding(
-                padding: const EdgeInsets.fromLTRB(Workspace.field, Workspace.inset, Workspace.field, Workspace.tight),
-                child: Text(switch (section) {
-                  _SettingsSection.general =>
-                    t.settingsModal.sections.applicationGroup,
-                  _SettingsSection.sources =>
-                    t.settingsModal.sections.contentGroup,
-                  _ => t.settingsModal.sections.systemGroup,
-                }, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: theme.textMuted)),
+                padding: const EdgeInsets.fromLTRB(
+                  Workspace.field,
+                  Workspace.inset,
+                  Workspace.field,
+                  Workspace.tight,
+                ),
+                child: Text(
+                  switch (section) {
+                    _SettingsSection.general =>
+                      t.settingsModal.sections.applicationGroup,
+                    _SettingsSection.sources =>
+                      t.settingsModal.sections.contentGroup,
+                    _ => t.settingsModal.sections.systemGroup,
+                  },
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: theme.textMuted),
+                ),
               ),
             _sectionButton(section, t, theme),
           ],
@@ -667,7 +706,8 @@ class SettingsViewState extends ConsumerState<SettingsView>
                 const SizedBox(height: 4),
                 Text(
                   description,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: theme.textMuted),
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: theme.textMuted),
                 ),
                 const SizedBox(height: Workspace.inset),
                 if (section.tabs.length > 1) ...[

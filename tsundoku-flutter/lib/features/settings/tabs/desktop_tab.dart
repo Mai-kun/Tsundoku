@@ -213,7 +213,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
       themes: InheritedTheme.capture(from: context, to: navigator.context),
       builder: (dialogCtx) => StatefulBuilder(
         builder: (context, setDialogState) {
- final theme = TsundokuTheme.of(context);
+          final theme = TsundokuTheme.of(context);
           void clearError(String _) {
             if (errorMsg != null) setDialogState(() => errorMsg = null);
           }
@@ -297,7 +297,9 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                           height: 38,
                           decoration: BoxDecoration(
                             color: theme.roles.subtle,
-                            borderRadius: BorderRadius.circular(Workspace.radius),
+                            borderRadius: BorderRadius.circular(
+                              Workspace.radius,
+                            ),
                           ),
                           alignment: Alignment.center,
                           child: Icon(
@@ -383,16 +385,18 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                       obscureText: obscureToken,
                       placeholder: t.serverConnect.tokenPlaceholder,
                       suffix: IconButton(
-                        tooltip:obscureToken?t.appearance.showSecret:t.appearance.hideSecret,
+                        tooltip: obscureToken
+                            ? t.appearance.showSecret
+                            : t.appearance.hideSecret,
                         onPressed: isSubmitting
                             ? null
                             : () => setDialogState(
                                 () => obscureToken = !obscureToken,
                               ),
                         icon: Icon(
-                            obscureToken ? LucideIcons.eye : LucideIcons.eyeOff,
-                            size: Workspace.iconSmall,
-                          ),
+                          obscureToken ? LucideIcons.eye : LucideIcons.eyeOff,
+                          size: Workspace.iconSmall,
+                        ),
                       ),
                     ),
                     if (errorMsg != null) ...[
@@ -402,21 +406,19 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                         decoration: BoxDecoration(
                           color: theme.roles.subtle,
                           borderRadius: BorderRadius.circular(Workspace.radius),
-                          border: Border.all(
-                            color: theme.borderSubtle,
-                          ),
+                          border: Border.all(color: theme.borderSubtle),
                         ),
                         child: Text(
                           errorMsg!,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: theme.danger,
-                          ),
+                          style: TextStyle(fontSize: 12, color: theme.danger),
                         ),
                       ),
                     ],
                     const SizedBox(height: Workspace.group),
-                    Wrap(alignment: WrapAlignment.end, runSpacing: Workspace.related, children:[
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      runSpacing: Workspace.related,
+                      children: [
                         TextButton(
                           onPressed: isSubmitting
                               ? null
@@ -438,7 +440,10 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                                     color: theme.roles.onAccent,
                                   ),
                                 )
-                              : const Icon(LucideIcons.plug, size: Workspace.iconSmall),
+                              : const Icon(
+                                  LucideIcons.plug,
+                                  size: Workspace.iconSmall,
+                                ),
                           label: Text(t.serverConnect.connectAndSave),
                         ),
                       ],
@@ -604,7 +609,10 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                       onPressed: _serverBusy || _exiting
                           ? null
                           : _showServerDialog,
-                      icon: const Icon(LucideIcons.plus, size: Workspace.iconSmall),
+                      icon: const Icon(
+                        LucideIcons.plus,
+                        size: Workspace.iconSmall,
+                      ),
                       label: Text(
                         t.serverConnect.addServer,
                         style: TextStyle(
@@ -622,12 +630,18 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: theme.bgSurface,
-                      borderRadius: BorderRadius.circular(Workspace.panelRadius),
+                      borderRadius: BorderRadius.circular(
+                        Workspace.panelRadius,
+                      ),
                       border: Border.all(color: theme.borderSubtle),
                     ),
                     child: Row(
                       children: [
-                        Icon(LucideIcons.server, size: 16, color: theme.accentSoft),
+                        Icon(
+                          LucideIcons.server,
+                          size: 16,
+                          color: theme.accentSoft,
+                        ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
@@ -719,7 +733,6 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                     onTap: _saving
                         ? null
                         : () => _selectCloseAction(OnCloseActionPref.ask),
-
                   ),
                   const SizedBox(height: Workspace.related),
                   SettingsChoice(
@@ -729,7 +742,6 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                     onTap: _saving
                         ? null
                         : () => _selectCloseAction(OnCloseActionPref.tray),
-
                   ),
                   const SizedBox(height: Workspace.related),
                   SettingsChoice(
@@ -739,7 +751,6 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                     onTap: _saving
                         ? null
                         : () => _selectCloseAction(OnCloseActionPref.exit),
-
                   ),
                 ],
                 const SizedBox(height: 24),
@@ -774,7 +785,10 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                             : null,
                         icon: _clearingMemory
                             ? _pendingIndicator
-                            : const Icon(LucideIcons.rotateCcw, size: Workspace.iconSmall),
+                            : const Icon(
+                                LucideIcons.rotateCcw,
+                                size: Workspace.iconSmall,
+                              ),
                         label: Text(
                           t.settingsModal.confirmMemory.clear,
                           style: const TextStyle(fontSize: 13),
@@ -790,29 +804,26 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
           if (hasExit)
             SettingsCard(
               danger: true,
-              child:Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          t.settingsModal.exitApp.title,
-                          style: TextStyle(
-                            color: theme.textPrimary,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        if (localServer)
-                          Text(
-                            t.settingsModal.exitApp.description,
-                            style: TextStyle(
-                              color: theme.textMuted,
-                              fontSize: 12,
-                            ),
-                          ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    t.settingsModal.exitApp.title,
+                    style: TextStyle(
+                      color: theme.textPrimary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (localServer)
+                    Text(
+                      t.settingsModal.exitApp.description,
+                      style: TextStyle(color: theme.textMuted, fontSize: 12),
+                    ),
                   const SizedBox(height: Workspace.field),
                   TsundokuButton(
-                    variant:ButtonVariant.danger,
-                    loading:_exiting,
+                    variant: ButtonVariant.danger,
+                    loading: _exiting,
                     onPressed: _exiting || _serverBusy ? null : _handleExitApp,
                     child: Text(
                       localServer
@@ -831,7 +842,6 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
       ),
     );
   }
-
 }
 
 class _ActiveBadge extends ConsumerWidget {
@@ -973,7 +983,11 @@ class _ServerProfileRow extends ConsumerWidget {
           IconButton(
             tooltip: t.serverConnect.delete,
             onPressed: onDelete,
-            icon: Icon(LucideIcons.trash2, size: Workspace.iconSmall, color: theme.dangerText),
+            icon: Icon(
+              LucideIcons.trash2,
+              size: Workspace.iconSmall,
+              color: theme.dangerText,
+            ),
           ),
         ],
       ),

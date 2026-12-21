@@ -506,16 +506,10 @@ void main() {
             .at(1),
         matching: find.byType(Switch),
       );
-      expect(
-        tester.widget<Switch>(databaseSwitch).value,
-        isFalse,
-      );
+      expect(tester.widget<Switch>(databaseSwitch).value, isFalse);
       await tester.tap(databaseSwitch);
       await tester.pump();
-      expect(
-        tester.widget<Switch>(databaseSwitch).value,
-        isTrue,
-      );
+      expect(tester.widget<Switch>(databaseSwitch).value, isTrue);
       response.complete(
         ResponseBody.fromString(
           '{"success":true,"isEnabled":true}',
@@ -526,10 +520,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<Switch>(databaseSwitch).value,
-        isTrue,
-      );
+      expect(tester.widget<Switch>(databaseSwitch).value, isTrue);
       expect(
         adapter.requests.where(
           (request) => request.path.endsWith('/offline-databases'),
@@ -605,10 +596,7 @@ void main() {
       expect(tester.widget<Switch>(sourceSwitch).value, isTrue);
       await tester.tap(sourceSwitch);
       await tester.pump();
-      expect(
-        tester.widget<Switch>(sourceSwitch).value,
-        isFalse,
-      );
+      expect(tester.widget<Switch>(sourceSwitch).value, isFalse);
 
       response.complete(
         ResponseBody.fromString(

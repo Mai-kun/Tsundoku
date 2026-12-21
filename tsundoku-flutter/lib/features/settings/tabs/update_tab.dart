@@ -418,7 +418,11 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(LucideIcons.fileText, size: Workspace.iconSmall, color: theme.accentSoft),
+                    Icon(
+                      LucideIcons.fileText,
+                      size: Workspace.iconSmall,
+                      color: theme.accentSoft,
+                    ),
                     const SizedBox(width: 8),
                     Text(
                       u.changelogTitle,
@@ -531,7 +535,11 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
             children: [
               Row(
                 children: [
-                  Icon(LucideIcons.history, size: Workspace.iconSmall, color: theme.accentSoft),
+                  Icon(
+                    LucideIcons.history,
+                    size: Workspace.iconSmall,
+                    color: theme.accentSoft,
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     u.changelogHistoryTitle,
@@ -755,7 +763,10 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                                   strokeWidth: 2,
                                 ),
                               )
-                            : const Icon(LucideIcons.refreshCw, size: Workspace.iconSmall),
+                            : const Icon(
+                                LucideIcons.refreshCw,
+                                size: Workspace.iconSmall,
+                              ),
                         label: Text(
                           u.checkButton,
                           style: const TextStyle(fontSize: 12),
@@ -793,7 +804,10 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                                     color: theme.roles.onAccent,
                                   ),
                                 )
-                              : const Icon(LucideIcons.download, size: Workspace.iconSmall),
+                              : const Icon(
+                                  LucideIcons.download,
+                                  size: Workspace.iconSmall,
+                                ),
                           label: Text(
                             u.installButton,
                             style: const TextStyle(
@@ -833,7 +847,9 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
                             color: theme.bgHover,
-                            borderRadius: BorderRadius.circular(Workspace.radius),
+                            borderRadius: BorderRadius.circular(
+                              Workspace.radius,
+                            ),
                             border: Border.all(color: theme.borderSubtle),
                           ),
                           child: Column(
@@ -916,9 +932,7 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                         decoration: BoxDecoration(
                           color: theme.roles.subtle,
                           borderRadius: BorderRadius.circular(Workspace.radius),
-                          border: Border.all(
-                            color: theme.borderSubtle,
-                          ),
+                          border: Border.all(color: theme.borderSubtle),
                         ),
                         child: Row(
                           children: [
@@ -942,7 +956,10 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                               onPressed: _isApplying || _isChecking
                                   ? null
                                   : _handleApplyUpdate,
-                              icon: const Icon(LucideIcons.rotateCcw, size: Workspace.iconSmall),
+                              icon: const Icon(
+                                LucideIcons.rotateCcw,
+                                size: Workspace.iconSmall,
+                              ),
                               label: Text(
                                 u.retryButton,
                                 style: const TextStyle(fontSize: 12),
@@ -962,7 +979,10 @@ class _UpdateTabState extends ConsumerState<UpdateTab> {
                       child: OutlinedButton.icon(
                         onPressed: () =>
                             platformService.openExternalUrl(update.releaseUrl!),
-                        icon: const Icon(LucideIcons.externalLink, size: Workspace.iconSmall),
+                        icon: const Icon(
+                          LucideIcons.externalLink,
+                          size: Workspace.iconSmall,
+                        ),
                         label: Text(u.openOnGithub),
                       ),
                     ),

@@ -116,40 +116,43 @@ class _SearchAliasesSectionState extends ConsumerState<SearchAliasesSection> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: Workspace.related,
         children: [
-                    Text(
-                      copy.title,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: theme.textPrimary,
-                      ),
+          Text(
+            copy.title,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: theme.textPrimary,
+            ),
+          ),
+          Text(copy.description(backslash: backslash), style: captionStyle),
+          Text(copy.examples(backslash: backslash), style: captionStyle),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Tooltip(
+              message: copy.resetHint,
+              child: TsundokuButton(
+                variant: ButtonVariant.secondary,
+                size: ButtonSize.sm,
+                onPressed: () {
+                  ref
+                      .read(uiSettingsProvider.notifier)
+                      .setSearchAliases(defaultSearchAliases);
+                  _cancel();
+                },
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: Workspace.related,
+                  children: [
+                    const Icon(
+                      LucideIcons.rotateCcw,
+                      size: Workspace.iconSmall,
                     ),
-                    Text(
-                      copy.description(backslash: backslash),
-                      style: captionStyle,
-                    ),
-                    Text(copy.examples(backslash: backslash),style: captionStyle),
-              Align(alignment: AlignmentDirectional.centerStart,child: Tooltip(
-                message: copy.resetHint,
-                child: TsundokuButton(
-                  variant: ButtonVariant.secondary,
-                  size: ButtonSize.sm,
-                  onPressed: () {
-                    ref
-                        .read(uiSettingsProvider.notifier)
-                        .setSearchAliases(defaultSearchAliases);
-                    _cancel();
-                  },
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: Workspace.related,
-                    children: [
-                      const Icon(LucideIcons.rotateCcw, size: Workspace.iconSmall),
-                      Flexible(child: Text(copy.reset)),
-                    ],
-                  ),
+                    Flexible(child: Text(copy.reset)),
+                  ],
                 ),
-              )),
+              ),
+            ),
+          ),
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TsundokuSegmentedControl<_AliasGroup>(
@@ -306,7 +309,10 @@ class _SearchAliasesSectionState extends ConsumerState<SearchAliasesSection> {
                         key: ValueKey('search-alias-add-$target'),
                         tooltip: addTooltip,
                         onPressed: () => _edit(target),
-                        icon: const Icon(LucideIcons.plus, size: Workspace.iconSmall),
+                        icon: const Icon(
+                          LucideIcons.plus,
+                          size: Workspace.iconSmall,
+                        ),
                       ),
                   ],
                 ),
@@ -351,7 +357,11 @@ class _SearchAliasesSectionState extends ConsumerState<SearchAliasesSection> {
             onPressed: _save,
             padding: EdgeInsets.zero,
 
-            icon: Icon(LucideIcons.check, size: Workspace.iconSmall, color: theme.accentSoft),
+            icon: Icon(
+              LucideIcons.check,
+              size: Workspace.iconSmall,
+              color: theme.accentSoft,
+            ),
           ),
         ),
       );

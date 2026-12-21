@@ -396,15 +396,11 @@ class _CoverSourceTile extends StatelessWidget {
     return Semantics(
       checked: selected,
       child: Material(
-        color: selected
-            ? theme.bgActive
-            : theme.bgElevated,
+        color: selected ? theme.bgActive : theme.bgElevated,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
           side: BorderSide(
-            color: selected
-                ? theme.roles.edge
-                : theme.borderSubtle,
+            color: selected ? theme.roles.edge : theme.borderSubtle,
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -431,7 +427,11 @@ class _CoverSourceTile extends StatelessWidget {
                 SizedBox(
                   width: 14,
                   child: selected
-                      ? Icon(LucideIcons.check, size: 14, color: theme.accentSoft)
+                      ? Icon(
+                          LucideIcons.check,
+                          size: 14,
+                          color: theme.accentSoft,
+                        )
                       : null,
                 ),
               ],

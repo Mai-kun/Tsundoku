@@ -285,13 +285,24 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final narrow = constraints.maxWidth < MediaQuery.textScalerOf(context).scale(14) * 38;
+          final narrow =
+              constraints.maxWidth <
+              MediaQuery.textScalerOf(context).scale(14) * 38;
           final controls = ValueListenableBuilder<TextEditingValue>(
             valueListenable: controller,
             builder: (context, value, _) {
               final current = _parseOrDefault(value.text, defaultValue);
-              return Wrap(crossAxisAlignment:WrapCrossAlignment.center,spacing: Workspace.related,runSpacing: Workspace.related, children:[ IconButton(
-                    tooltip:ref.read(tProvider).appearance.decreaseValue, icon:const Icon(LucideIcons.minus,size: Workspace.iconSmall),
+              return Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: Workspace.related,
+                runSpacing: Workspace.related,
+                children: [
+                  IconButton(
+                    tooltip: ref.read(tProvider).appearance.decreaseValue,
+                    icon: const Icon(
+                      LucideIcons.minus,
+                      size: Workspace.iconSmall,
+                    ),
                     onPressed: () =>
                         _setNumericValue(controller, current - step, min, max),
                   ),
@@ -308,7 +319,11 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
                     contentPadding: const EdgeInsets.symmetric(horizontal: 8),
                   ),
                   IconButton(
-                    tooltip:ref.read(tProvider).appearance.increaseValue, icon:const Icon(LucideIcons.plus,size: Workspace.iconSmall),
+                    tooltip: ref.read(tProvider).appearance.increaseValue,
+                    icon: const Icon(
+                      LucideIcons.plus,
+                      size: Workspace.iconSmall,
+                    ),
                     onPressed: () =>
                         _setNumericValue(controller, current + step, min, max),
                   ),
@@ -333,7 +348,9 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
                         color: theme.bgSurface,
                         borderRadius: BorderRadius.circular(Workspace.radius),
                         border: Border.all(
-                          color: ctx.isOpen ? theme.roles.ring : theme.borderStrong,
+                          color: ctx.isOpen
+                              ? theme.roles.ring
+                              : theme.borderStrong,
                         ),
                       ),
                       alignment: Alignment.center,
@@ -345,8 +362,8 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
                     ),
                   ),
                   Text(
-                      suffixText,
-                      style: TextStyle(fontSize: 12, color: theme.textMuted),
+                    suffixText,
+                    style: TextStyle(fontSize: 12, color: theme.textMuted),
                   ),
                 ],
               );
@@ -362,7 +379,7 @@ class _ReadingTabState extends ConsumerState<ReadingTab> {
             children: [
               Expanded(child: label),
               const SizedBox(width: 16),
-              Flexible(child:controls),
+              Flexible(child: controls),
             ],
           );
         },

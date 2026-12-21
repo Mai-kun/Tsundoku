@@ -18,7 +18,9 @@ class SettingsTabLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     if (embedded) return child;
     return TsundokuSmoothScrollView(
-      padding: EdgeInsets.all(Workspace.margin(MediaQuery.sizeOf(context).width)),
+      padding: EdgeInsets.all(
+        Workspace.margin(MediaQuery.sizeOf(context).width),
+      ),
       child: Align(
         alignment: Alignment.topLeft,
         child: ConstrainedBox(
@@ -44,9 +46,7 @@ class SettingsCard extends StatelessWidget {
       child: Material(
         color: danger ? theme.dangerSoft : theme.bgSurface,
         shape: RoundedRectangleBorder(
-          side: BorderSide(
-            color: danger ? theme.danger : theme.borderSubtle,
-          ),
+          side: BorderSide(color: danger ? theme.danger : theme.borderSubtle),
           borderRadius: BorderRadius.circular(Workspace.panelRadius),
         ),
         child: Padding(padding: EdgeInsets.all(theme.padding), child: child),
@@ -103,7 +103,9 @@ class SettingsChoice extends StatelessWidget {
       child: Material(
         color: selected ? theme.bgActive : Colors.transparent,
         shape: RoundedRectangleBorder(
-          side: BorderSide(color: selected ? theme.roles.edge : theme.borderSubtle),
+          side: BorderSide(
+            color: selected ? theme.roles.edge : theme.borderSubtle,
+          ),
           borderRadius: BorderRadius.circular(Workspace.radius),
         ),
         child: TextButton(
@@ -114,15 +116,30 @@ class SettingsChoice extends StatelessWidget {
               spacing: Workspace.related,
               children: [
                 if (icon case final glyph?)
-                  Icon(glyph, size: Workspace.iconSmall, color: theme.textMuted),
+                  Icon(
+                    glyph,
+                    size: Workspace.iconSmall,
+                    color: theme.textMuted,
+                  ),
                 Expanded(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: Workspace.tight,
                     children: [
-                      Text(title, style: text.titleSmall?.copyWith(color: theme.textPrimary)),
-                      if (description case final detail?) Text(detail,style: text.bodySmall?.copyWith(color: theme.textMuted)),
+                      Text(
+                        title,
+                        style: text.titleSmall?.copyWith(
+                          color: theme.textPrimary,
+                        ),
+                      ),
+                      if (description case final detail?)
+                        Text(
+                          detail,
+                          style: text.bodySmall?.copyWith(
+                            color: theme.textMuted,
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -132,8 +149,11 @@ class SettingsChoice extends StatelessWidget {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 else
-                  Icon(selected ? LucideIcons.circleCheck : LucideIcons.circle,
-                    size: Workspace.icon, color: selected ? theme.accentSoft : theme.textMuted),
+                  Icon(
+                    selected ? LucideIcons.circleCheck : LucideIcons.circle,
+                    size: Workspace.icon,
+                    color: selected ? theme.accentSoft : theme.textMuted,
+                  ),
               ],
             ),
           ),

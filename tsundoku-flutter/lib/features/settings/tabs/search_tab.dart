@@ -648,14 +648,11 @@ class _SearchTabState extends ConsumerState<SearchTab> {
   // ── Sections ────────────────────────────────────────────────────────────────
 
   Widget _buildLoadError(String message, Translations t, VoidCallback retry) {
- final theme = TsundokuTheme.of(context);
+    final theme = TsundokuTheme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          message,
-          style: TextStyle(color: theme.danger, fontSize: 12),
-        ),
+        Text(message, style: TextStyle(color: theme.danger, fontSize: 12)),
         TextButton(onPressed: retry, child: Text(t.common.retry)),
       ],
     );
@@ -761,7 +758,12 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                       ),
                       const SizedBox(width: 8),
                       // Up/Down action buttons
-                      IconButton(tooltip:t.settingsModal.search.moveUp,icon:const Icon(LucideIcons.chevronUp,size: Workspace.iconSmall),
+                      IconButton(
+                        tooltip: t.settingsModal.search.moveUp,
+                        icon: const Icon(
+                          LucideIcons.chevronUp,
+                          size: Workspace.iconSmall,
+                        ),
                         color: index == 0 || _orderSaving
                             ? theme.roles.disabled
                             : theme.textMuted,
@@ -769,7 +771,12 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                             ? null
                             : () => _moveCategory(index, 'up', t),
                       ),
-                      IconButton(tooltip:t.settingsModal.search.moveDown,icon:const Icon(LucideIcons.chevronDown,size: Workspace.iconSmall),
+                      IconButton(
+                        tooltip: t.settingsModal.search.moveDown,
+                        icon: const Icon(
+                          LucideIcons.chevronDown,
+                          size: Workspace.iconSmall,
+                        ),
                         color:
                             index == _categoryOrder.length - 1 || _orderSaving
                             ? theme.roles.disabled
@@ -1088,7 +1095,10 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                         onPressed: saving
                             ? null
                             : () => _handleAddCustomPromoted(t),
-                        icon: const Icon(LucideIcons.plus, size: Workspace.iconSmall),
+                        icon: const Icon(
+                          LucideIcons.plus,
+                          size: Workspace.iconSmall,
+                        ),
                         label: Text(
                           t.settingsModal.search.navCategories.addBtn,
                           style: const TextStyle(
@@ -1202,7 +1212,10 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(LucideIcons.trash2, size: Workspace.iconSmall),
+                        icon: const Icon(
+                          LucideIcons.trash2,
+                          size: Workspace.iconSmall,
+                        ),
                         color: theme.danger,
                         onPressed: saving
                             ? null
@@ -1338,7 +1351,9 @@ class _SearchTabState extends ConsumerState<SearchTab> {
             return Padding(
               key: ValueKey('prio-$mediaType-$provId'),
               padding: EdgeInsets.only(
-                bottom: pIdx == providers.length - 1 ? 0 : SettingsListRow.spacing,
+                bottom: pIdx == providers.length - 1
+                    ? 0
+                    : SettingsListRow.spacing,
               ),
               child: SettingsListRow(
                 child: Row(
@@ -1357,47 +1372,77 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                                 color: theme.roles.disabled,
                               ),
                               const SizedBox(width: 8),
-                              Text('${pIdx+1}',style:Theme.of(context).textTheme.labelSmall),
-                              const SizedBox(width:Workspace.related),
-                              Expanded(child:Wrap(
-                                crossAxisAlignment:WrapCrossAlignment.center,
-                                spacing: Workspace.related,
-                                runSpacing: Workspace.tight,
-                                children:[
-                              Container(
-                                width: 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  color: theme.sourceTheme(provId).accent,
-                                  shape: BoxShape.circle,
+                              Text(
+                                '${pIdx + 1}',
+                                style: Theme.of(context).textTheme.labelSmall,
+                              ),
+                              const SizedBox(width: Workspace.related),
+                              Expanded(
+                                child: Wrap(
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: Workspace.related,
+                                  runSpacing: Workspace.tight,
+                                  children: [
+                                    Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: BoxDecoration(
+                                        color: theme.sourceTheme(provId).accent,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    Text(
+                                      _getSourceName(provId, t),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelMedium
+                                          ?.copyWith(
+                                            color: disabled
+                                                ? theme.textMuted
+                                                : theme.textPrimary,
+                                          ),
+                                    ),
+                                    if (disabled)
+                                      Text(
+                                        t.settingsModal.sources.disabledBadge,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(color: theme.textMuted),
+                                      ),
+                                    if (isPrimary)
+                                      TsundokuBadge(
+                                        tone: BadgeTone.success,
+                                        size: BadgeSize.xs,
+                                        child: Text(
+                                          t.settingsModal.search.primary,
+                                        ),
+                                      )
+                                    else
+                                      TsundokuBadge(
+                                        tone: BadgeTone.neutral,
+                                        size: BadgeSize.xs,
+                                        child: Text(
+                                          t.settingsModal.search.fallback(
+                                            order: pIdx + 1,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
-                              Text(_getSourceName(provId,t),style:Theme.of(context).textTheme.labelMedium?.copyWith(color:disabled?theme.textMuted:theme.textPrimary)),
-                              if(disabled)
-                                Text(t.settingsModal.sources.disabledBadge,style:Theme.of(context).textTheme.bodySmall?.copyWith(color:theme.textMuted)),
-                              if (isPrimary)
-                                TsundokuBadge(
-                                  tone: BadgeTone.success,
-                                  size: BadgeSize.xs,
-                                  child: Text(t.settingsModal.search.primary),
-                                )
-                              else
-                                TsundokuBadge(
-                                  tone: BadgeTone.neutral,
-                                  size: BadgeSize.xs,
-                                  child: Text(
-                                    t.settingsModal.search.fallback(
-                                      order: pIdx + 1,
-                                    ),
-                                  ),
-                                ),
-                            ])),],
+                            ],
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 4),
-                    IconButton(tooltip:t.settingsModal.search.moveUp,icon:const Icon(LucideIcons.chevronUp,size: Workspace.iconSmall),
+                    IconButton(
+                      tooltip: t.settingsModal.search.moveUp,
+                      icon: const Icon(
+                        LucideIcons.chevronUp,
+                        size: Workspace.iconSmall,
+                      ),
                       color: pIdx == 0 || _prioritySaving
                           ? theme.roles.disabled
                           : theme.textMuted,
@@ -1405,7 +1450,12 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                           ? null
                           : () => _moveSourcePriority(mediaType, pIdx, 'up', t),
                     ),
-                    IconButton(tooltip:t.settingsModal.search.moveDown,icon:const Icon(LucideIcons.chevronDown,size: Workspace.iconSmall),
+                    IconButton(
+                      tooltip: t.settingsModal.search.moveDown,
+                      icon: const Icon(
+                        LucideIcons.chevronDown,
+                        size: Workspace.iconSmall,
+                      ),
                       color: pIdx == providers.length - 1 || _prioritySaving
                           ? theme.roles.disabled
                           : theme.textMuted,

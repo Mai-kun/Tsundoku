@@ -545,7 +545,14 @@ void main() {
 
       // Drag first category ("Аниме") down below second ("Манга") using grip handle
       final firstGrip = find.byIcon(LucideIcons.gripVertical).first;
-      await tester.drag(firstGrip, const Offset(0, 65));
+      final secondGrip = find.byIcon(LucideIcons.gripVertical).at(1);
+      final distance =
+          tester.getCenter(secondGrip).dy - tester.getCenter(firstGrip).dy;
+      await tester.timedDrag(
+        firstGrip,
+        Offset(0, distance + 12),
+        const Duration(milliseconds: 500),
+      );
       await tester.pumpAndSettle();
 
       final catPut = adapter.requests.lastWhere(

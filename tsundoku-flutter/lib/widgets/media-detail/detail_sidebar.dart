@@ -1475,6 +1475,7 @@ class _DropReasonPill extends ConsumerWidget {
               .open(
                 DropPromptTarget(
                   id: media.id,
+                  cycleToken: media.cycleToken,
                   title: media.title,
                   type: media.type.wire,
                   isAnime: media.isAnime,

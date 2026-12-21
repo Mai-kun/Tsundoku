@@ -1619,6 +1619,25 @@ void main() {
     await flushTimers(tester);
   });
 
+  testWidgets('repeat status and drop reason keep the original cycle token', (tester) async {
+    final writes = <Object?>[];
+    final container = await pumpView(
+      tester,
+      handler: (request) {
+        if (request.uri.path.endsWith('/status')) writes.add(request.data);
+        return request.uri.path == '/api/media/m1'
+            ? jsonBody(mediaPayload({'cycleToken': 'attempt-two', 'cycleOrdinal': 2}))
+            : jsonBody([]);
+      },
+    );
+    final sidebar = tester.widget<DetailSidebar>(find.byType(DetailSidebar));
+    await sidebar.onChangeStatus(MediaStatus.dropped);
+    await tester.pump();
+    expect(writes, [{'status': 4, 'cycleToken': 'attempt-two'}]);
+    expect(container.read(dropPromptStateProvider)?.cycleToken, 'attempt-two');
+    await flushTimers(tester);
+  });
+
   testWidgets('статус: выбор dropped → dropPromptState открыт', (tester) async {
     final container = await pumpView(
       tester,

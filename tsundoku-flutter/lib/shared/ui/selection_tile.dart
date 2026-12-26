@@ -113,14 +113,11 @@ class _SelectionTileState extends State<SelectionTile> {
             ? roles.subtle
             : roles.card,
         shape: RoundedRectangleBorder(
-          side: BorderSide(
-            color: focused
-                ? roles.ring
-                : hovered
-                ? roles.input
-                : roles.line,
-            width: focused ? Workspace.focusWidth : Workspace.hairline,
-          ),
+          side: focused
+              ? BorderSide(color: roles.ring, width: Workspace.focusWidth)
+              : selected
+              ? BorderSide.none
+              : BorderSide(color: roles.line),
           borderRadius: radius,
         ),
         animationDuration: Duration.zero,

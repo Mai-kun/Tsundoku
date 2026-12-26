@@ -1113,15 +1113,23 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
             builder: (context, constraints) {
               // Keep room for both the localized value and its disclosure.
               final em = MediaQuery.textScalerOf(context).scale(12);
-              if (constraints.maxWidth - th.target(context) < em * 16) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [caption, combo],
-                );
-              }
-              return Row(
-                spacing: Workspace.related,
-                children: [caption, Expanded(child: combo)],
+              final stack = constraints.maxWidth - th.target(context) < em * 16;
+              // Keep the focused editor and its overlay mounted across reflow.
+              return Flex(
+                direction: stack ? Axis.vertical : Axis.horizontal,
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: stack
+                    ? CrossAxisAlignment.stretch
+                    : CrossAxisAlignment.center,
+                spacing: stack ? 0 : Workspace.related,
+                children: [
+                  caption,
+                  Flexible(
+                    flex: stack ? 0 : 1,
+                    fit: stack ? FlexFit.loose : FlexFit.tight,
+                    child: combo,
+                  ),
+                ],
               );
             },
           ),

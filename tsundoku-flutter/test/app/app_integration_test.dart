@@ -980,7 +980,7 @@ void main() {
       expect(modal.forcePrompt, isTrue);
       expect(find.text('Запомнить мой выбор'), findsNothing);
       expect(
-        find.textContaining('Окно открыто по нажатию кнопки завершения'),
+        find.textContaining('Выбор действует один раз'),
         findsOneWidget,
       );
     },

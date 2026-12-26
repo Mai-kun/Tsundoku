@@ -123,8 +123,9 @@ class _TvShowCardState extends ConsumerState<TvShowCard> {
       progress: widget.props.showProgress
           ? (label: episodeText, current: watched, total: totalEpisodes)
           : null,
-      hoverBuilder: !props.showProgress || !showStepper ? null :
-          () => CardProgressControls(
+      hoverBuilder: !props.showProgress || !showStepper
+          ? null
+          : () => CardProgressControls(
               onStep: (delta) => unawaited(stepEpisode(delta)),
               decrementDisabled: watched <= 0,
               incrementDisabled: atLastEpisode,

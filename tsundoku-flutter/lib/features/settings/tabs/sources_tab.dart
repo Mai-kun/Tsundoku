@@ -1713,27 +1713,27 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       _ => labels.noKeyRequired,
     };
     final heading = Wrap(
-          spacing: Workspace.related,
-          runSpacing: Workspace.tight,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Semantics(
-              header: true,
-              child: Tooltip(
-                message: source.name,
-                excludeFromSemantics: true,
-                child: Text(
-                  source.name,
-                  style: type.titleSmall,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
+      spacing: Workspace.related,
+      runSpacing: Workspace.tight,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Semantics(
+          header: true,
+          child: Tooltip(
+            message: source.name,
+            excludeFromSemantics: true,
+            child: Text(
+              source.name,
+              style: type.titleSmall,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
-            if (!enabled) Text(labels.disabledBadge, style: caption),
-            if (source.isScraper) Text(labels.scraperBadge, style: caption),
-          ],
-        );
+          ),
+        ),
+        if (!enabled) Text(labels.disabledBadge, style: caption),
+        if (source.isScraper) Text(labels.scraperBadge, style: caption),
+      ],
+    );
     Widget details({required bool compact}) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: Workspace.tight,
@@ -1741,7 +1741,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         if (compact)
           Row(
             spacing: Workspace.related,
-            children: [Expanded(child: heading), toggle],
+            children: [
+              Expanded(child: heading),
+              toggle,
+            ],
           )
         else
           heading,
@@ -1763,15 +1766,20 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                   : caption,
             ),
             if (source.id == 'simkl' && source.hasSession)
-              Text(labels.browserSession.active,
-                  style: caption?.copyWith(color: theme.success)),
+              Text(
+                labels.browserSession.active,
+                style: caption?.copyWith(color: theme.success),
+              ),
           ],
         ),
       ],
     );
     final proxyEnabled = proxyReady && !_proxyMutationBusy;
-    final proxyColor = !proxyEnabled ? theme.roles.disabled :
-        isProxied ? theme.success : theme.textMuted;
+    final proxyColor = !proxyEnabled
+        ? theme.roles.disabled
+        : isProxied
+        ? theme.success
+        : theme.textMuted;
     final actions = [
       Semantics(
         toggled: isProxied,
@@ -1789,8 +1797,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                   size: Workspace.iconSmall,
                   color: proxyColor,
                 ),
-          label: Text(labels.proxy.perSourceToggle,
-              style: type.labelMedium?.copyWith(color: proxyColor)),
+          label: Text(
+            labels.proxy.perSourceToggle,
+            style: type.labelMedium?.copyWith(color: proxyColor),
+          ),
         ),
       ),
       OutlinedButton.icon(
@@ -2118,7 +2128,10 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
             if (constraints.maxWidth >= 34 * em) {
               return Row(
                 spacing: Workspace.related,
-                children: [Expanded(child: field), save],
+                children: [
+                  Expanded(child: field),
+                  save,
+                ],
               );
             }
             return Column(

@@ -214,9 +214,11 @@ void main() {
     final passive = find.byKey(const Key('passive'));
     final hover = find.byKey(const Key('hover-layer'));
     final original = tester.getRect(passive);
-    double visibility() => tester.widget<AnimatedOpacity>(
-      find.ancestor(of: hover, matching: find.byType(AnimatedOpacity)),
-    ).opacity;
+    double visibility() => tester
+        .widget<AnimatedOpacity>(
+          find.ancestor(of: hover, matching: find.byType(AnimatedOpacity)),
+        )
+        .opacity;
     expect(visibility(), 0);
     final center = tester.getCenter(find.byType(BaseCard));
     final gesture = await tester.createGesture(

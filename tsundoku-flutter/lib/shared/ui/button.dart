@@ -165,7 +165,9 @@ class _TsundokuButtonState extends State<TsundokuButton> {
     final activeHover = enabled && _hovered;
 
     final Color effectiveBg = !enabled && !widget.loading
-        ? widget.variant == ButtonVariant.ghost ? Colors.transparent : th.roles.subdued
+        ? widget.variant == ButtonVariant.ghost
+              ? Colors.transparent
+              : th.roles.subdued
         : enabled && _pressed && widget.variant == ButtonVariant.primary
         ? local
               ? th.roles.localHover

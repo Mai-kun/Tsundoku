@@ -190,7 +190,9 @@ class _TsundokuSegmentedControlState<T>
       final opt = widget.options[i];
       final isSelected = opt.value == widget.value;
       final isHovered = widget.enabled && _hoveredIndex == i && !isSelected;
-      final fgColor = !widget.enabled ? th.roles.disabled : isSelected
+      final fgColor = !widget.enabled
+          ? th.roles.disabled
+          : isSelected
           ? actText
           : isHovered
           ? th.textPrimary

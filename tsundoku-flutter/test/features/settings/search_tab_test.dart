@@ -455,7 +455,9 @@ void main() {
     },
   );
 
-  testWidgets('disabled primary keeps its rank and keyboard reordering', (tester) async {
+  testWidgets('disabled primary keeps its rank and keyboard reordering', (
+    tester,
+  ) async {
     final adapter = _CapturingAdapter(firstEnabled: false);
     await tester.binding.setSurfaceSize(const Size(1440, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -470,7 +472,10 @@ void main() {
     expect(inRow(first, 'Отключен'), findsOneWidget);
     expect(inRow(first, 'Включен'), findsNothing);
     expect(inRow(next, 'Включен'), findsOneWidget);
-    final down = find.descendant(of: first, matching: find.byIcon(LucideIcons.chevronDown));
+    final down = find.descendant(
+      of: first,
+      matching: find.byIcon(LucideIcons.chevronDown),
+    );
     Focus.of(tester.element(down)).requestFocus();
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -479,14 +484,21 @@ void main() {
     expect(inRow(first, 'Отключен'), findsOneWidget);
     expect(inRow(first, 'Основной'), findsNothing);
     expect(inRow(next, 'Основной'), findsOneWidget);
-    expect(tester.getTopLeft(first).dy, greaterThan(tester.getTopLeft(next).dy));
+    expect(
+      tester.getTopLeft(first).dy,
+      greaterThan(tester.getTopLeft(next).dy),
+    );
     final request = adapter.requests.singleWhere((r) => r.method == 'PATCH');
-    expect((request.data as Map)['sourcesAndSearch']['sourcePriorities'],
-        {'anime': ['anilist', 'shikimori', 'mal']});
+    expect((request.data as Map)['sourcesAndSearch']['sourcePriorities'], {
+      'anime': ['anilist', 'shikimori', 'mal'],
+    });
   });
 
-  testWidgets('narrow priority groups reflow without hiding availability', (tester) async {
-    const name = 'International Film and Animation Catalogue With Regional Editions';
+  testWidgets('narrow priority groups reflow without hiding availability', (
+    tester,
+  ) async {
+    const name =
+        'International Film and Animation Catalogue With Regional Editions';
     final adapter = _CapturingAdapter(firstEnabled: false, firstName: name);
     final dio = Dio()..httpClientAdapter = adapter;
     await tester.binding.setSurfaceSize(const Size(320, 4000));
@@ -497,7 +509,10 @@ void main() {
         child: MaterialApp(
           theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
           home: const MediaQuery(
-            data: MediaQueryData(size: Size(320, 4000), textScaler: TextScaler.linear(1.3)),
+            data: MediaQueryData(
+              size: Size(320, 4000),
+              textScaler: TextScaler.linear(1.3),
+            ),
             child: Scaffold(body: SearchTab(section: SearchTabSection.order)),
           ),
         ),
@@ -509,9 +524,18 @@ void main() {
     expect(tester.widget<Text>(find.text(name)).maxLines, 1);
     final row = find.byKey(const ValueKey('prio-anime-shikimori'));
     final next = find.byKey(const ValueKey('priority-heading-manga'));
-    expect(tester.getTopLeft(next).dy, greaterThan(tester.getBottomLeft(row).dy));
-    expect(find.descendant(of: row, matching: find.text('Отключен')), findsOneWidget);
-    expect(find.descendant(of: row, matching: find.byType(IconButton)), findsNWidgets(2));
+    expect(
+      tester.getTopLeft(next).dy,
+      greaterThan(tester.getBottomLeft(row).dy),
+    );
+    expect(
+      find.descendant(of: row, matching: find.text('Отключен')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: row, matching: find.byType(IconButton)),
+      findsNWidgets(2),
+    );
   });
 
   testWidgets('SearchTab moves category down and sends save request', (
@@ -632,9 +656,16 @@ void main() {
       // Drag first source priority item ("Shikimori") down onto "AniList"
       final shikiCenter = tester.getCenter(find.text('Shikimori'));
       final anilistCenter = tester.getCenter(find.text('AniList').first);
-      final touch = Theme.of(tester.element(firstGrip)).platform == TargetPlatform.android;
+      final touch =
+          Theme.of(tester.element(firstGrip)).platform ==
+          TargetPlatform.android;
       await tester.timedDrag(
-        touch ? find.descendant(of:find.byKey(const ValueKey('prio-anime-shikimori')),matching:find.byIcon(LucideIcons.gripVertical)) : find.text('Shikimori'),
+        touch
+            ? find.descendant(
+                of: find.byKey(const ValueKey('prio-anime-shikimori')),
+                matching: find.byIcon(LucideIcons.gripVertical),
+              )
+            : find.text('Shikimori'),
         Offset(0, (anilistCenter.dy - shikiCenter.dy) + 12),
         const Duration(milliseconds: 300),
       );
@@ -649,7 +680,11 @@ void main() {
       expect(prioMap.keys, ['anime']);
       expect((prioMap['anime'] as List)[0], 'anilist');
       expect((prioMap['anime'] as List)[1], 'shikimori');
-    }, variant: const TargetPlatformVariant({TargetPlatform.windows,TargetPlatform.android}),
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.windows,
+      TargetPlatform.android,
+    }),
   );
 
   testWidgets(

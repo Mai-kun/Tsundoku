@@ -107,7 +107,11 @@ class _SelectionTileState extends State<SelectionTile> {
       inMutuallyExclusiveGroup: !widget.multiple,
       enabled: enabled,
       child: Material(
-        color: selected ? roles.selected : hovered ? roles.subtle : roles.card,
+        color: selected
+            ? roles.selected
+            : hovered
+            ? roles.subtle
+            : roles.card,
         shape: RoundedRectangleBorder(
           side: BorderSide(
             color: focused
@@ -137,7 +141,9 @@ class _SelectionTileState extends State<SelectionTile> {
             ),
             child: Row(
               spacing: Workspace.related,
-              crossAxisAlignment: widget.multiple ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+              crossAxisAlignment: widget.multiple
+                  ? CrossAxisAlignment.start
+                  : CrossAxisAlignment.center,
               children: [
                 if (widget.multiple) indicator,
                 if (widget.icon case final glyph?)
@@ -157,7 +163,10 @@ class _SelectionTileState extends State<SelectionTile> {
                         ),
                       ),
                       if (widget.description case final detail?)
-                        Text(detail, style: text.bodySmall?.copyWith(color: hint)),
+                        Text(
+                          detail,
+                          style: text.bodySmall?.copyWith(color: hint),
+                        ),
                     ],
                   ),
                 ),

@@ -176,16 +176,12 @@ class AppearanceTab extends ConsumerWidget {
       height: Workspace.touch,
       fit: BoxFit.cover,
       errorBuilder: (_, _, _) => TsundokuImage(
-        imageUrl: iconId == 'default'
-            ? '/icons/default.png'
-            : '/icons/alt.png',
+        imageUrl: iconId == 'default' ? '/icons/default.png' : '/icons/alt.png',
         width: Workspace.touch,
         height: Workspace.touch,
         fit: BoxFit.cover,
         errorWidget: Icon(
-          iconId == 'default'
-              ? LucideIcons.box
-              : LucideIcons.sparkles,
+          iconId == 'default' ? LucideIcons.box : LucideIcons.sparkles,
           color: theme.roles.link,
         ),
       ),

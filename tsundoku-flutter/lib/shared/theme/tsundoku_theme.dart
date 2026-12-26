@@ -68,7 +68,11 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
     splashFactory: NoSplash.splashFactory,
     overlayColor: const WidgetStatePropertyAll(Colors.transparent),
     foregroundColor: WidgetStateProperty.resolveWith(
-      (states) => states.contains(WidgetState.disabled) ? r.disabled : states.contains(WidgetState.selected) ? r.link : r.text,
+      (states) => states.contains(WidgetState.disabled)
+          ? r.disabled
+          : states.contains(WidgetState.selected)
+          ? r.link
+          : r.text,
     ),
     backgroundColor: WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.disabled)) return Colors.transparent;
@@ -112,7 +116,11 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
         return BorderSide(width: 2, color: r.ring);
       }
       return BorderSide(
-        color: states.contains(WidgetState.hovered) && !states.contains(WidgetState.disabled) ? r.input : r.line,
+        color:
+            states.contains(WidgetState.hovered) &&
+                !states.contains(WidgetState.disabled)
+            ? r.input
+            : r.line,
       );
     }),
   );
@@ -209,11 +217,17 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
         ),
       ),
     ),
-    iconButtonTheme: IconButtonThemeData(style: buttons.copyWith(
-      foregroundColor: WidgetStateProperty.resolveWith((states) =>
-        states.contains(WidgetState.disabled) ? r.disabled :
-        states.contains(WidgetState.selected) ? r.link : r.icon),
-    )),
+    iconButtonTheme: IconButtonThemeData(
+      style: buttons.copyWith(
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? r.disabled
+              : states.contains(WidgetState.selected)
+              ? r.link
+              : r.icon,
+        ),
+      ),
+    ),
     checkboxTheme: CheckboxThemeData(
       overlayColor: stateLayer,
       fillColor: WidgetStateProperty.resolveWith((states) {

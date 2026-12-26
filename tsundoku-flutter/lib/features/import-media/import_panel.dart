@@ -1598,9 +1598,15 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
     );
   }
 
-  Widget _providerTile(ImportProvider provider, Translations t, TsundokuTheme theme) {
+  Widget _providerTile(
+    ImportProvider provider,
+    Translations t,
+    TsundokuTheme theme,
+  ) {
     final files = provider == ImportProvider.custom;
-    final selected = files ? ImportProvider.fileFormats.contains(_provider) : _provider == provider;
+    final selected = files
+        ? ImportProvider.fileFormats.contains(_provider)
+        : _provider == provider;
     final tile = SelectionTile(
       title: provider.labelFor(t),
       description: provider.subtitleFor(t),
@@ -1610,10 +1616,13 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
         child: Text(
           provider.iconText,
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(color: theme.textMuted),
+          style: Theme.of(context).textTheme.labelMedium
+              ?.copyWith(color: theme.textMuted),
         ),
       ),
-      onTap: _busy || _preview != null ? null : () => _selectImportProvider(provider, t),
+      onTap: _busy || _preview != null
+          ? null
+          : () => _selectImportProvider(provider, t),
     );
     if (!files) return tile;
     return Tooltip(
@@ -1690,7 +1699,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           animateSelection: false,
           value: _steamMode,
           options: [
-            SegmentedOption(value: 'profile', label: t.importModal.steamProfileTab),
+            SegmentedOption(
+              value: 'profile',
+              label: t.importModal.steamProfileTab,
+            ),
             SegmentedOption(value: 'file', label: t.importModal.steamFileTab),
           ],
           onChanged: (mode) {
@@ -1923,7 +1935,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                 spacing: Workspace.related,
                 runSpacing: Workspace.tight,
                 children: [
-                  Text(t.importModal.socialLibSites, style: Theme.of(context).textTheme.titleSmall),
+                  Text(
+                    t.importModal.socialLibSites,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
                   Semantics(
                     liveRegion: true,
                     child: Text(
@@ -1931,7 +1946,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                         selected: _mangalibSites.length,
                         total: _socialLibSites.length,
                       ),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: theme.textMuted),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: theme.textMuted),
                     ),
                   ),
                 ],
@@ -1946,7 +1962,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
                     title: site.name,
                     description: siteTags[site.id],
                     selected: _mangalibSites.contains(site.id),
-                    onTap: _busy || (_mangalibSites.length == 1 && _mangalibSites.contains(site.id))
+                    onTap:
+                        _busy ||
+                            (_mangalibSites.length == 1 &&
+                                _mangalibSites.contains(site.id))
                         ? null
                         : () => _toggleMangalibSite(site.id),
                   ),
@@ -2199,8 +2218,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               for (final format in ImportProvider.fileFormats)
                 SelectionTile(
                   title: format == ImportProvider.custom
-                        ? t.importModal.subtitleCustom
-                        : format.labelFor(t),
+                      ? t.importModal.subtitleCustom
+                      : format.labelFor(t),
                   selected: format == _provider,
                   onTap: _busy ? null : () => _selectImportProvider(format, t),
                 ),
@@ -2582,13 +2601,16 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 TsundokuSegmentedControl<String>(
-          enabled: !_busy,
+                  enabled: !_busy,
                   adaptive: true,
                   animateSelection: false,
                   value: _listMode,
                   options: [
                     SegmentedOption(value: 'new', label: t.importModal.newList),
-                    SegmentedOption(value: 'existing', label: t.importModal.existingList),
+                    SegmentedOption(
+                      value: 'existing',
+                      label: t.importModal.existingList,
+                    ),
                   ],
                   onChanged: (mode) {
                     if (_listMode == mode || _busy) return;

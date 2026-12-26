@@ -44,16 +44,18 @@ class CardProgressControls extends ConsumerWidget {
       onPressed: incrementDisabled ? null : () => onStep(1),
       icon: const Icon(LucideIcons.plus, size: Workspace.icon),
     );
-    final value = text == null ? null : Text(
-      text!,
-      textAlign: TextAlign.center,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-        color: th.textPrimary,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      ),
-    );
+    final value = text == null
+        ? null
+        : Text(
+            text!,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: th.textPrimary,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          );
     return Material(
       type: MaterialType.transparency,
       child: Column(
@@ -66,32 +68,33 @@ class CardProgressControls extends ConsumerWidget {
               children: [stepDown, stepUp],
             )
           else
-          LayoutBuilder(
-            builder: (context, constraints) {
-              // Reserve enough room for both full hit areas, even when a
-              // translated progress label must sit above rather than between.
-              final textWidth = MediaQuery.textScalerOf(context).scale(12) * 9;
-              if (constraints.maxWidth < stepSize * 2 + textWidth) {
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
+            LayoutBuilder(
+              builder: (context, constraints) {
+                // Reserve enough room for both full hit areas, even when a
+                // translated progress label must sit above rather than between.
+                final textWidth =
+                    MediaQuery.textScalerOf(context).scale(12) * 9;
+                if (constraints.maxWidth < stepSize * 2 + textWidth) {
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      value,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [stepDown, stepUp],
+                      ),
+                    ],
+                  );
+                }
+                return Row(
                   children: [
-                    value,
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [stepDown, stepUp],
-                    ),
+                    stepDown,
+                    Expanded(child: value),
+                    stepUp,
                   ],
                 );
-              }
-              return Row(
-                children: [
-                  stepDown,
-                  Expanded(child: value),
-                  stepUp,
-                ],
-              );
-            },
-          ),
+              },
+            ),
           if (error != null)
             Semantics(
               liveRegion: true,

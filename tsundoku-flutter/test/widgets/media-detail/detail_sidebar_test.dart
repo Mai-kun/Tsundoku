@@ -194,7 +194,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('poster only reveals its control on hover or focus', (tester) async {
+  testWidgets('poster only reveals its control on hover or focus', (
+    tester,
+  ) async {
     await pumpSidebar(tester, media: media({}), sidebarWidth: 320);
     final poster = find.byKey(const ValueKey('detail-poster'));
     final bounds = tester.getRect(poster);
@@ -267,14 +269,22 @@ void main() {
     expect(find.text('Дополнить данные…'), findsOneWidget);
   });
 
-  testWidgets('busy refresh keeps feedback visible and prevents a second request', (tester) async {
-    await pumpSidebar(tester, media: media({}), sidebarWidth: 320, refreshBusy: true);
-    expect(find.text('Syncing'), findsOneWidget);
-    await openMore(tester);
-    expect(find.text('Обновить метаданные'), findsNothing);
-    expect(find.text('Дополнить данные…'), findsNothing);
-    expect(find.text('В списки'), findsOneWidget);
-  });
+  testWidgets(
+    'busy refresh keeps feedback visible and prevents a second request',
+    (tester) async {
+      await pumpSidebar(
+        tester,
+        media: media({}),
+        sidebarWidth: 320,
+        refreshBusy: true,
+      );
+      expect(find.text('Syncing'), findsOneWidget);
+      await openMore(tester);
+      expect(find.text('Обновить метаданные'), findsNothing);
+      expect(find.text('Дополнить данные…'), findsNothing);
+      expect(find.text('В списки'), findsOneWidget);
+    },
+  );
 
   testWidgets('место прохождения предлагает подходящий магазин', (
     tester,

@@ -1441,7 +1441,9 @@ void main() {
     final sidebar = find.byType(DetailSidebar);
     final header = find.byType(DetailHeader);
     final headerTop = tester.getTopLeft(header);
-    final actions = find.byKey(const ValueKey('detail-actions-more')).hitTestable();
+    final actions = find
+        .byKey(const ValueKey('detail-actions-more'))
+        .hitTestable();
     expect(actions, findsNothing);
     expect(
       find.ancestor(of: sidebar, matching: find.byType(Scrollbar)),
@@ -1967,7 +1969,9 @@ void main() {
     );
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
-    await mouse.moveTo(tester.getCenter(find.byKey(const ValueKey('detail-poster'))));
+    await mouse.moveTo(
+      tester.getCenter(find.byKey(const ValueKey('detail-poster'))),
+    );
     await tester.pumpAndSettle();
     await tester.tap(coverButton);
     await mouse.removePointer();

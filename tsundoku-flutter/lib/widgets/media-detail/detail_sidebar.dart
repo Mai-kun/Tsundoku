@@ -43,7 +43,16 @@ import 'media_activity_modal.dart';
 import 'sections/quick_facts_section.dart';
 
 /// Secondary commands remain reachable from the compact menu.
-enum _MoreAction { covers, lists, relink, activity, cycles, refresh, fill, check }
+enum _MoreAction {
+  covers,
+  lists,
+  relink,
+  activity,
+  cycles,
+  refresh,
+  fill,
+  check,
+}
 
 class DetailSidebar extends ConsumerStatefulWidget {
   final MediaDetail media;
@@ -423,7 +432,8 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       case _MoreAction.refresh:
         if (!widget.refreshBusy) unawaited(widget.onRefreshMetadata());
       case _MoreAction.fill:
-        if (!widget.refreshBusy && !widget.fillMissingBusy) widget.onFillMissing();
+        if (!widget.refreshBusy && !widget.fillMissingBusy)
+          widget.onFillMissing();
       case _MoreAction.check:
         if (_isOngoing) unawaited(_handleAutoRefresh());
       case _MoreAction.covers:
@@ -619,7 +629,9 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
     }
 
     final touch = switch (Theme.of(context).platform) {
-      TargetPlatform.android || TargetPlatform.iOS || TargetPlatform.fuchsia => true,
+      TargetPlatform.android ||
+      TargetPlatform.iOS ||
+      TargetPlatform.fuchsia => true,
       _ => false,
     };
     final covers = TextButton.icon(
@@ -642,17 +654,22 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
           color: th.bgSurface,
         ),
         clipBehavior: Clip.antiAlias,
-        child: stacked && touch ? coverArea : _PosterAction(
-          artwork: coverArea,
-          alwaysVisible: touch,
-          action: stacked
-              ? IconButton(
-                  tooltip: t.coversModal.openCovers,
-                  onPressed: covers.onPressed,
-                  icon: const Icon(LucideIcons.image, size: Workspace.iconSmall),
-                )
-              : covers,
-        ),
+        child: stacked && touch
+            ? coverArea
+            : _PosterAction(
+                artwork: coverArea,
+                alwaysVisible: touch,
+                action: stacked
+                    ? IconButton(
+                        tooltip: t.coversModal.openCovers,
+                        onPressed: covers.onPressed,
+                        icon: const Icon(
+                          LucideIcons.image,
+                          size: Workspace.iconSmall,
+                        ),
+                      )
+                    : covers,
+              ),
       ),
     );
     if (!stacked) return poster;
@@ -1165,12 +1182,18 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 PopoverOption(value: 'covers', label: t.coversModal.openCovers),
                 PopoverOption(value: 'lists', label: t.views.listAddTo),
                 if (!widget.refreshBusy) ...[
-                  PopoverOption(value: 'refresh', label: t.detail.updateMetadata),
+                  PopoverOption(
+                    value: 'refresh',
+                    label: t.detail.updateMetadata,
+                  ),
                   if (!widget.fillMissingBusy)
                     PopoverOption(value: 'fill', label: t.detail.fillMissing),
                 ],
                 if (_isOngoing && !_autoRefreshBusy)
-                  PopoverOption(value: 'check', label: t.detail.autoRefreshCheckNow),
+                  PopoverOption(
+                    value: 'check',
+                    label: t.detail.autoRefreshCheckNow,
+                  ),
                 PopoverOption(value: 'relink', label: t.detail.changeSource),
                 PopoverOption(value: 'activity', label: t.detail.activity),
                 if (widget.onCycles != null)
@@ -1194,7 +1217,11 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(Workspace.radius),
-                      color: ctx.isOpen ? th.roles.selected : hovered ? th.bgHover : Colors.transparent,
+                      color: ctx.isOpen
+                          ? th.roles.selected
+                          : hovered
+                          ? th.bgHover
+                          : Colors.transparent,
                     ),
                     child: Icon(
                       LucideIcons.ellipsis,
@@ -1212,7 +1239,9 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (widget.refreshBusy || widget.fillMissingBusy || _autoRefreshBusy)
+              if (widget.refreshBusy ||
+                  widget.fillMissingBusy ||
+                  _autoRefreshBusy)
                 Semantics(
                   liveRegion: true,
                   child: Text(

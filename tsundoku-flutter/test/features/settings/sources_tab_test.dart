@@ -330,7 +330,8 @@ Widget _buildSubject({
     child: MaterialApp(
       theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(scale)),
         child: child!,
       ),
       home: Scaffold(
@@ -341,41 +342,51 @@ Widget _buildSubject({
 }
 
 void main() {
-  testWidgets('wide provider settings pair controls with identity and key input', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(1440, 960));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(_buildSubject(section: SourcesTabSection.providers));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'wide provider settings pair controls with identity and key input',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1440, 960));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        _buildSubject(section: SourcesTabSection.providers),
+      );
+      await tester.pumpAndSettle();
 
-    final card = find.byKey(const ValueKey('anilist'));
-    Rect bounds(Finder control) => tester.getRect(find.descendant(of: card, matching: control));
-    expect(find.text('Anime and manga database'), findsNothing);
-    final detail = bounds(find.text('Каталог и оценки аниме и манги'));
-    final test = bounds(find.text('Проверить связь'));
-    final toggle = bounds(find.byType(Switch));
-    expect(test.left, greaterThan(detail.right));
-    expect(toggle.left, greaterThan(test.right));
-    expect(toggle.top, lessThan(test.center.dy));
-    expect(toggle.bottom, greaterThan(test.center.dy));
-    final key = bounds(find.byType(TextField));
-    final save = bounds(find.text('Сохранить ключ'));
-    expect(save.left, greaterThan(key.right));
-    expect(key.top, lessThan(save.center.dy));
-    expect(key.bottom, greaterThan(save.center.dy));
-  });
+      final card = find.byKey(const ValueKey('anilist'));
+      Rect bounds(Finder control) =>
+          tester.getRect(find.descendant(of: card, matching: control));
+      expect(find.text('Anime and manga database'), findsNothing);
+      final detail = bounds(find.text('Каталог и оценки аниме и манги'));
+      final test = bounds(find.text('Проверить связь'));
+      final toggle = bounds(find.byType(Switch));
+      expect(test.left, greaterThan(detail.right));
+      expect(toggle.left, greaterThan(test.right));
+      expect(toggle.top, lessThan(test.center.dy));
+      expect(toggle.bottom, greaterThan(test.center.dy));
+      final key = bounds(find.byType(TextField));
+      final save = bounds(find.text('Сохранить ключ'));
+      expect(save.left, greaterThan(key.right));
+      expect(key.top, lessThan(save.center.dy));
+      expect(key.bottom, greaterThan(save.center.dy));
+    },
+  );
 
-  testWidgets('narrow provider settings reflow at large text scale', (tester) async {
+  testWidgets('narrow provider settings reflow at large text scale', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(320, 1600));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final adapter = _CapturingAdapter()
       ..providerName = 'Synthetic catalog with an unusually long provider name'
       ..includeBrowserSession = true;
-    await tester.pumpWidget(_buildSubject(
-      adapter: adapter,
-      section: SourcesTabSection.providers,
-      scale: 2,
-      locale: app.Locale.en,
-    ));
+    await tester.pumpWidget(
+      _buildSubject(
+        adapter: adapter,
+        section: SourcesTabSection.providers,
+        scale: 2,
+        locale: app.Locale.en,
+      ),
+    );
     await tester.pumpAndSettle();
     final description = find.text('Catalog and ratings for anime and manga');
     expect(description, findsOneWidget);
@@ -383,9 +394,14 @@ void main() {
     final card = find.byKey(const ValueKey('anilist'));
     final test = find.descendant(
       of: card,
-      matching: find.text(app.translationsFor(app.Locale.en).settingsModal.sources.testConnection),
+      matching: find.text(
+        app.translationsFor(app.Locale.en).settingsModal.sources.testConnection,
+      ),
     );
-    expect(tester.getTopLeft(test).dy, greaterThan(tester.getBottomLeft(description).dy));
+    expect(
+      tester.getTopLeft(test).dy,
+      greaterThan(tester.getBottomLeft(description).dy),
+    );
     expect(tester.takeException(), isNull);
   });
 

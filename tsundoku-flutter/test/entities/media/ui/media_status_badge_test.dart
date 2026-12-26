@@ -51,7 +51,10 @@ void main() {
     final badge = find.byType(MediaStatusBadge);
     final context = tester.element(badge);
     final theme = TsundokuTheme.of(context);
-    expect(tester.getSize(badge).shortestSide, greaterThanOrEqualTo(theme.target(context)));
+    expect(
+      tester.getSize(badge).shortestSide,
+      greaterThanOrEqualTo(theme.target(context)),
+    );
     final disk = tester.widget<Container>(
       find.descendant(of: badge, matching: find.byType(Container)),
     );

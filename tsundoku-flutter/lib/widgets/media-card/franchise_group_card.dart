@@ -196,7 +196,11 @@ class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
                 ),
                 if (props.showProgress)
                   CardProgressReadout((
-                    label: total > 0 ? '$current / $total' : current > 0 ? '$current' : '',
+                    label: total > 0
+                        ? '$current / $total'
+                        : current > 0
+                        ? '$current'
+                        : '',
                     current: current,
                     total: total,
                   )),

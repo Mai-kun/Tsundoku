@@ -45,7 +45,10 @@ final class Oklab {
   int toArgb({required double maxChroma}) {
     double cube(double v) => v * v * v;
     int byte(double v) =>
-        (255 * (v <= .0031308 ? 12.92 * v : 1.055 * math.pow(v, 1 / 2.4) - .055))
+        (255 *
+                (v <= .0031308
+                    ? 12.92 * v
+                    : 1.055 * math.pow(v, 1 / 2.4) - .055))
             .round();
     final c = chroma;
     var high = c > maxChroma ? maxChroma / c : 1.0;

@@ -459,22 +459,22 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                   children: [
                     SelectionTileGroup(
                       children: [
-                          _buildModeCard(
-                            mode: StorageMode.defaultMode,
-                            icon: LucideIcons.server,
-                            label: t.settingsModal.storage.modeDefault,
-                            disabled: storage.isDevSandbox,
-                          ),
-                          _buildModeCard(
-                            mode: StorageMode.portable,
-                            icon: LucideIcons.archive,
-                            label: t.settingsModal.storage.modePortable,
-                          ),
-                          _buildModeCard(
-                            mode: StorageMode.custom,
-                            icon: LucideIcons.folderOpen,
-                            label: t.settingsModal.storage.modeCustom,
-                          ),
+                        _buildModeCard(
+                          mode: StorageMode.defaultMode,
+                          icon: LucideIcons.server,
+                          label: t.settingsModal.storage.modeDefault,
+                          disabled: storage.isDevSandbox,
+                        ),
+                        _buildModeCard(
+                          mode: StorageMode.portable,
+                          icon: LucideIcons.archive,
+                          label: t.settingsModal.storage.modePortable,
+                        ),
+                        _buildModeCard(
+                          mode: StorageMode.custom,
+                          icon: LucideIcons.folderOpen,
+                          label: t.settingsModal.storage.modeCustom,
+                        ),
                       ],
                     ),
 

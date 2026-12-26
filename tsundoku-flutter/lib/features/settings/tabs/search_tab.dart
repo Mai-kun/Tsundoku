@@ -1092,7 +1092,6 @@ class _SearchTabState extends ConsumerState<SearchTab> {
         .where((e) => e.value.length > 1)
         .toList();
 
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1126,8 +1125,11 @@ class _SearchTabState extends ConsumerState<SearchTab> {
               final scale = MediaQuery.textScalerOf(context);
               // Leave room for the grip, both actions, and the localized
               // priority and availability labels in each column.
-              final minWidth = 3 * theme.target(context) + 2 * theme.padding +
-                  Workspace.related + scale.scale(216);
+              final minWidth =
+                  3 * theme.target(context) +
+                  2 * theme.padding +
+                  Workspace.related +
+                  scale.scale(216);
               final twoColumns = constraints.maxWidth >= minWidth * 2 + gap;
               final width = twoColumns
                   ? (constraints.maxWidth - gap) / 2
@@ -1217,7 +1219,9 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                 _ => sources.enabledBadge,
               };
               return _RankedRow(
-                key: ValueKey(mediaType == null ? 'cat-$id' : 'prio-$mediaType-$id'),
+                key: ValueKey(
+                  mediaType == null ? 'cat-$id' : 'prio-$mediaType-$id',
+                ),
                 index: index,
                 saving: saving,
                 last: index == items.length - 1,
@@ -1225,8 +1229,11 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                 name: name,
                 disabled: source?.isEnabled == false,
                 labels: t,
-                priority: mediaType == null ? null :
-                    index == 0 ? labels.primary : labels.fallback(order: index + 1),
+                priority: mediaType == null
+                    ? null
+                    : index == 0
+                    ? labels.primary
+                    : labels.fallback(order: index + 1),
                 availability: availability,
               );
             },
@@ -1273,9 +1280,7 @@ class _RankedRow extends StatelessWidget {
       child: Text(
         name,
         style: text.labelLarge?.copyWith(
-          color: disabled
-              ? theme.textMuted
-              : theme.textPrimary,
+          color: disabled ? theme.textMuted : theme.textPrimary,
         ),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -1294,9 +1299,7 @@ class _RankedRow extends StatelessWidget {
         IconButton(
           tooltip: labels.settingsModal.search.moveDown,
           icon: const Icon(LucideIcons.chevronDown, size: Workspace.iconSmall),
-          onPressed: last || saving
-              ? null
-              : () => onReorder(index, index + 1),
+          onPressed: last || saving ? null : () => onReorder(index, index + 1),
         ),
       ],
     );
@@ -1309,7 +1312,8 @@ class _RankedRow extends StatelessWidget {
             // Move actions below the name when the scaled label
             // would have less than a short word of space.
             final scale = MediaQuery.textScalerOf(context);
-            final stacked = constraints.maxWidth <
+            final stacked =
+                constraints.maxWidth <
                 target * 3 + scale.scale(112) + Workspace.related;
             final touch = switch (Theme.of(context).platform) {
               TargetPlatform.android || TargetPlatform.iOS => true,
@@ -1321,51 +1325,59 @@ class _RankedRow extends StatelessWidget {
               child: child,
             );
             final grip = SizedBox.square(
-              dimension:target,
-              child:Icon(LucideIcons.gripVertical,size:Workspace.iconSmall,color:theme.textMuted),
+              dimension: target,
+              child: Icon(
+                LucideIcons.gripVertical,
+                size: Workspace.iconSmall,
+                color: theme.textMuted,
+              ),
             );
             final body = MouseRegion(
-                cursor: saving ? SystemMouseCursors.basic : SystemMouseCursors.grab,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: theme.rowHeight),
-                  child: Row(
-                    children: [
-                      if(touch) draggable(grip) else grip,
-                      SizedBox(
-                        width: scale.scale(Workspace.group),
-                        child: Text(
-                          '${index + 1}',
-                          style: text.labelMedium?.copyWith(
-                            color: theme.textMuted,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
+              cursor: saving
+                  ? SystemMouseCursors.basic
+                  : SystemMouseCursors.grab,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: theme.rowHeight),
+                child: Row(
+                  children: [
+                    if (touch) draggable(grip) else grip,
+                    SizedBox(
+                      width: scale.scale(Workspace.group),
+                      child: Text(
+                        '${index + 1}',
+                        style: text.labelMedium?.copyWith(
+                          color: theme.textMuted,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: Workspace.tight),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              label,
-                              if (priority case final rank?)
-                                Wrap(
-                                  alignment: WrapAlignment.spaceBetween,
-                                  spacing: Workspace.related,
-                                  children: [
-                                    Text(rank, style: caption),
-                                    if (availability case final state?)
-                                      Text(state, style: caption),
-                                  ],
-                                ),
-                            ],
-                          ),
+                    ),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: Workspace.tight,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            label,
+                            if (priority case final rank?)
+                              Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                spacing: Workspace.related,
+                                children: [
+                                  Text(rank, style: caption),
+                                  if (availability case final state?)
+                                    Text(state, style: caption),
+                                ],
+                              ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              );
+              ),
+            );
             final content = touch ? body : draggable(body);
             return stacked
                 ? Column(
@@ -1374,7 +1386,10 @@ class _RankedRow extends StatelessWidget {
                   )
                 : Row(
                     spacing: Workspace.related,
-                    children: [Expanded(child: content), actions],
+                    children: [
+                      Expanded(child: content),
+                      actions,
+                    ],
                   );
           },
         ),

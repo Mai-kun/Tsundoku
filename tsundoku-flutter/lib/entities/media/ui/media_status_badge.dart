@@ -155,7 +155,8 @@ class _StatusTriggerState extends State<_StatusTrigger> {
     final th = TsundokuTheme.of(context);
     final roles = th.roles;
     final (icon, _) = mediaStatusMark(widget.status, th);
-    final focused = widget.isOpen || (Focus.maybeOf(context)?.hasFocus ?? false);
+    final focused =
+        widget.isOpen || (Focus.maybeOf(context)?.hasFocus ?? false);
 
     return MouseRegion(
       onEnter: (_) => _setHovered(true),

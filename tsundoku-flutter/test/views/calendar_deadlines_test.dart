@@ -18,11 +18,8 @@ class _DeadlinesApi extends TsundokuApi {
     String? from,
     String? to,
     CancelToken? cancelToken,
-  }) async => const CalendarScheduleDto(
-    from: '2026-11-01',
-    to: '2026-11-30',
-    days: [],
-  );
+  }) async =>
+      const CalendarScheduleDto(from: '2026-11-01', to: '2026-11-30', days: []);
 
   @override
   Future<List<BacklogDeadlineDto>> getBacklogDeadlines({
@@ -76,45 +73,48 @@ Future<void> _pump(
 }
 
 void main() {
-  testWidgets(
-    'the nearest deadlines stay compact and all 15 can be opened',
-    (tester) async {
-      final t = translationsFor(Locale.en);
-      String? opened;
-      await _pump(tester, const Size(1440, 960), t, (id) => opened = id);
-      final panel = find.byKey(const ValueKey('calendar-deadlines'));
-      final preview = tester.getSize(panel).height;
-      expect(find.text('15'), findsOneWidget);
-      expect(find.text('Title 0'), findsOneWidget);
-      expect(find.textContaining('5 / 12'), findsOneWidget);
-      expect(find.textContaining(t.views.calendarBacklogPacePerDay(
-        rate: '4',
-        unit: t.views.calendarEpisodeUnit,
-      )), findsOneWidget);
-      expect(find.text('Title 14'), findsNothing);
+  testWidgets('the nearest deadlines stay compact and all 15 can be opened', (
+    tester,
+  ) async {
+    final t = translationsFor(Locale.en);
+    String? opened;
+    await _pump(tester, const Size(1440, 960), t, (id) => opened = id);
+    final panel = find.byKey(const ValueKey('calendar-deadlines'));
+    final preview = tester.getSize(panel).height;
+    expect(find.text('15'), findsOneWidget);
+    expect(find.text('Title 0'), findsOneWidget);
+    expect(find.textContaining('5 / 12'), findsOneWidget);
+    expect(
+      find.textContaining(
+        t.views.calendarBacklogPacePerDay(
+          rate: '4',
+          unit: t.views.calendarEpisodeUnit,
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Title 14'), findsNothing);
 
-      Focus.of(tester.element(find.text(t.common.expand))).requestFocus();
-      await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Title '), findsNWidgets(15));
-      expect(preview, lessThan(tester.getSize(panel).height * .6));
-      final last = find.text('Title 14');
-      await tester.ensureVisible(last);
-      await tester.pumpAndSettle();
-      await tester.tap(last);
-      expect(opened, 'm14');
+    Focus.of(tester.element(find.text(t.common.expand))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Title '), findsNWidgets(15));
+    expect(preview, lessThan(tester.getSize(panel).height * .6));
+    final last = find.text('Title 14');
+    await tester.ensureVisible(last);
+    await tester.pumpAndSettle();
+    await tester.tap(last);
+    expect(opened, 'm14');
 
-      final collapse = find.text(t.common.collapse);
-      await tester.ensureVisible(collapse);
-      await tester.pumpAndSettle();
-      await tester.tap(collapse);
-      await tester.pumpAndSettle();
-      expect(find.text('Title 14'), findsNothing);
-      expect(tester.getSize(panel).height, preview);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.windows),
-  );
+    final collapse = find.text(t.common.collapse);
+    await tester.ensureVisible(collapse);
+    await tester.pumpAndSettle();
+    await tester.tap(collapse);
+    await tester.pumpAndSettle();
+    expect(find.text('Title 14'), findsNothing);
+    expect(tester.getSize(panel).height, preview);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets(
     'at 320 dp and double text size a prerequisite wraps above the due date',

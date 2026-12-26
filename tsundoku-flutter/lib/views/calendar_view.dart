@@ -569,9 +569,8 @@ class _CalendarViewState extends ConsumerState<CalendarView>
     Locale locale,
     TsundokuTheme tokens,
   ) {
-    final style = Theme.of(context).textTheme.bodySmall?.copyWith(
-      color: tokens.textMuted,
-    );
+    final style = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: tokens.textMuted);
     if (item.kind == CalendarEventKind.airDate) {
       final behind = _formatBacklogBehind(item, t);
       final pace = _formatBacklogPace(item, t);
@@ -584,7 +583,10 @@ class _CalendarViewState extends ConsumerState<CalendarView>
           if (behind != null) behind,
           if (pace != null) pace,
           if (season != null && episode != null)
-            t.mediaDetailUi.seasonEpisodeNumber(season: season, episode: episode),
+            t.mediaDetailUi.seasonEpisodeNumber(
+              season: season,
+              episode: episode,
+            ),
         ].join(' · '),
         style: style,
       );
@@ -822,13 +824,17 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                     mainAxisSize: MainAxisSize.min,
                     spacing: Workspace.related,
                     children: [
-                      Flexible(child: TsundokuSectionHeader(t.views.backlogTitle)),
+                      Flexible(
+                        child: TsundokuSectionHeader(t.views.backlogTitle),
+                      ),
                       Text('$count', style: typography.titleSmall),
                     ],
                   ),
                   Text(
                     t.views.backlogSubtitle,
-                    style: typography.bodySmall?.copyWith(color: tokens.textMuted),
+                    style: typography.bodySmall?.copyWith(
+                      color: tokens.textMuted,
+                    ),
                   ),
                   if (count > preview)
                     Semantics(
@@ -844,7 +850,9 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                           size: Workspace.iconSmall,
                         ),
                         label: Text(
-                          _backlogExpanded ? t.common.collapse : t.common.expand,
+                          _backlogExpanded
+                              ? t.common.collapse
+                              : t.common.expand,
                         ),
                       ),
                     ),
@@ -904,7 +912,9 @@ class _CalendarViewState extends ConsumerState<CalendarView>
             child: SizedBox(
               width: 32,
               height: 48,
-              child: item.coverUrl != null && !_brokenCovers.contains(item.coverUrl)
+              child:
+                  item.coverUrl != null &&
+                      !_brokenCovers.contains(item.coverUrl)
                   ? TsundokuImage(
                       src: item.coverUrl,
                       fit: BoxFit.cover,

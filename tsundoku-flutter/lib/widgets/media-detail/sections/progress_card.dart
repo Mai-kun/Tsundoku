@@ -213,7 +213,9 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
     final finishEstimate = planning && widget.paceOptions.isNotEmpty
         ? _finishEstimate(t, locale)
         : null;
-    final unitDurationCaption = planning ? _unitDurationCaption(t, locale) : null;
+    final unitDurationCaption = planning
+        ? _unitDurationCaption(t, locale)
+        : null;
     final finishedDateLabel = isCompleted ? _finishedDateLabel(locale) : null;
     final caption = type.bodySmall?.copyWith(
       color: th.textMuted,
@@ -263,7 +265,8 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                       else
                         _ProgressCounter(
                           value: widget.value,
-                          text: widget.counterText ??
+                          text:
+                              widget.counterText ??
                               formatNumber(widget.value, locale),
                           title: t.progress.manualInputTitle,
                           onTap: _startEditing,
@@ -273,7 +276,9 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                           message: widget.totalTooltip ?? '',
                           child: Text(
                             '/ ${formatNumber(widget.total, locale)} ${widget.unitShort}',
-                            style: type.bodyMedium?.copyWith(color: th.textMuted),
+                            style: type.bodyMedium?.copyWith(
+                              color: th.textMuted,
+                            ),
                           ),
                         ),
                     ],

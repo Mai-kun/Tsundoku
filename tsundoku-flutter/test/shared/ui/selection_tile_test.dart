@@ -15,8 +15,12 @@ void main() {
     find.descendant(of: tiles.at(index), matching: find.byType(Material)).first,
   );
 
-  Future<void> pumpTiles(WidgetTester tester, VoidCallback onTap,
-      {double width = 720, double scale = 1}) async {
+  Future<void> pumpTiles(
+    WidgetTester tester,
+    VoidCallback onTap, {
+    double width = 720,
+    double scale = 1,
+  }) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
@@ -58,38 +62,43 @@ void main() {
     );
   }
 
-  testWidgets('selection persists through hover, focus and keyboard activation', (tester) async {
-    int taps = 0;
-    await pumpTiles(tester, () => taps++);
-    final initial = tester.getRect(tiles.first);
-    expect(initial.height, tester.getSize(tiles.at(1)).height);
-    expect(initial.height, tester.getSize(tiles.last).height);
-    expect(surface(tester, 0).color, roles.selected);
-    expect(surface(tester, 1).color, roles.card);
-    expect(find.byIcon(LucideIcons.squareCheck), findsOneWidget);
-    expect(find.byIcon(LucideIcons.square), findsOneWidget);
-    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    await mouse.addPointer(location: Offset.zero);
-    await mouse.moveTo(tester.getCenter(tiles.at(1)));
-    await tester.pumpAndSettle();
-    expect(surface(tester, 0).color, roles.selected);
-    expect(surface(tester, 1).color, roles.subtle);
-    await mouse.removePointer();
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pumpAndSettle();
-    final shape = surface(tester, 0).shape! as RoundedRectangleBorder;
-    expect(shape.side.color, roles.ring);
-    expect(shape.side.width, Workspace.focusWidth);
-    expect(tester.getRect(tiles.first), initial);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(taps, 1);
-    await tester.tap(tiles.last);
-    await tester.pumpAndSettle();
-    expect(taps, 1);
-  });
+  testWidgets(
+    'selection persists through hover, focus and keyboard activation',
+    (tester) async {
+      int taps = 0;
+      await pumpTiles(tester, () => taps++);
+      final initial = tester.getRect(tiles.first);
+      expect(initial.height, tester.getSize(tiles.at(1)).height);
+      expect(initial.height, tester.getSize(tiles.last).height);
+      expect(surface(tester, 0).color, roles.selected);
+      expect(surface(tester, 1).color, roles.card);
+      expect(find.byIcon(LucideIcons.squareCheck), findsOneWidget);
+      expect(find.byIcon(LucideIcons.square), findsOneWidget);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(tiles.at(1)));
+      await tester.pumpAndSettle();
+      expect(surface(tester, 0).color, roles.selected);
+      expect(surface(tester, 1).color, roles.subtle);
+      await mouse.removePointer();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      final shape = surface(tester, 0).shape! as RoundedRectangleBorder;
+      expect(shape.side.color, roles.ring);
+      expect(shape.side.width, Workspace.focusWidth);
+      expect(tester.getRect(tiles.first), initial);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(taps, 1);
+      await tester.tap(tiles.last);
+      await tester.pumpAndSettle();
+      expect(taps, 1);
+    },
+  );
 
-  testWidgets('large text reflows into content-sized touch targets', (tester) async {
+  testWidgets('large text reflows into content-sized touch targets', (
+    tester,
+  ) async {
     int taps = 0;
     await pumpTiles(tester, () => taps++, width: 288, scale: 2);
     final first = tester.getRect(tiles.first);

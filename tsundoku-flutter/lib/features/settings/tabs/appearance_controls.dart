@@ -570,8 +570,11 @@ class _PaletteGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, bounds) {
         // Both selected and unselected labels have the same room to wrap.
-        final minWidth = MediaQuery.textScalerOf(context).scale(128) +
-            2 * Workspace.related + Workspace.iconSmall + Workspace.tight;
+        final minWidth =
+            MediaQuery.textScalerOf(context).scale(128) +
+            2 * Workspace.related +
+            Workspace.iconSmall +
+            Workspace.tight;
         final gap = theme.gap;
         final columns = ((bounds.maxWidth + gap) / (minWidth + gap))
             .floor()
@@ -641,9 +644,7 @@ class _PaletteCardState extends State<_PaletteCard> {
       child: Material(
         color: selected ? th.roles.selected : th.bgCard,
         shape: RoundedRectangleBorder(
-          side: BorderSide(
-            color: selected ? th.roles.edge : th.borderSubtle,
-          ),
+          side: BorderSide(color: selected ? th.roles.edge : th.borderSubtle),
           borderRadius: radius,
         ),
         child: InkWell(

@@ -61,9 +61,13 @@ void main() {
     (tester) async {
       await pump(tester, onPressed: () {});
       final button = find.byType(TsundokuButton);
-      final material = find.descendant(of: button, matching: find.byType(Material));
+      final material = find.descendant(
+        of: button,
+        matching: find.byType(Material),
+      );
       BorderSide edge() =>
-          (tester.widget<Material>(material).shape! as RoundedRectangleBorder).side;
+          (tester.widget<Material>(material).shape! as RoundedRectangleBorder)
+              .side;
 
       final bounds = tester.getRect(button);
       final label = tester.getRect(find.text('OK'));

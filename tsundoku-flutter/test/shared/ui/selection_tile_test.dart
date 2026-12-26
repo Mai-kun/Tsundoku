@@ -72,17 +72,23 @@ void main() {
       expect(initial.height, tester.getSize(tiles.last).height);
       expect(surface(tester, 0).color, roles.selected);
       expect(surface(tester, 1).color, roles.card);
-      expect(tester.getSemantics(find.text('MangaLib')), isSemantics(
-        isInMutuallyExclusiveGroup: false,
-        isChecked: true,
-        hasTapAction: true,
-      ));
-      expect(tester.getSemantics(find.text('Disabled')), isSemantics(
-        isInMutuallyExclusiveGroup: true,
-        isChecked: false,
-        isEnabled: false,
-        hasTapAction: false,
-      ));
+      expect(
+        tester.getSemantics(find.text('MangaLib')),
+        isSemantics(
+          isInMutuallyExclusiveGroup: false,
+          isChecked: true,
+          hasTapAction: true,
+        ),
+      );
+      expect(
+        tester.getSemantics(find.text('Disabled')),
+        isSemantics(
+          isInMutuallyExclusiveGroup: true,
+          isChecked: false,
+          isEnabled: false,
+          hasTapAction: false,
+        ),
+      );
       expect(find.byIcon(LucideIcons.squareCheck), findsOneWidget);
       expect(find.byIcon(LucideIcons.square), findsOneWidget);
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);

@@ -328,11 +328,7 @@ class FilterTrigger extends StatelessWidget {
                   spacing: Workspace.related,
                   children: [
                     if (icon != null)
-                      Icon(
-                        icon,
-                        size: Workspace.icon,
-                        color: th.textPrimary,
-                      ),
+                      Icon(icon, size: Workspace.icon, color: th.textPrimary),
                     Flexible(
                       child: Text(
                         label!,

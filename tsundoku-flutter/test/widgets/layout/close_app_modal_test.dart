@@ -37,7 +37,8 @@ void main() {
         child: MaterialApp(
           theme: buildTsundokuTheme(),
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
             child: child!,
           ),
           home: CloseAppModal(
@@ -137,10 +138,7 @@ void main() {
       await pumpModal(tester, forcePrompt: false);
 
       expect(find.text('Запомнить мой выбор'), findsOneWidget);
-      expect(
-        find.textContaining('Выбор действует один раз'),
-        findsNothing,
-      );
+      expect(find.textContaining('Выбор действует один раз'), findsNothing);
 
       await tester.tap(find.text('Запомнить мой выбор'));
       await tester.pump();
@@ -165,10 +163,7 @@ void main() {
       await pumpModal(tester, forcePrompt: true);
 
       expect(find.text('Запомнить мой выбор'), findsNothing);
-      expect(
-        find.textContaining('Выбор действует один раз'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Выбор действует один раз'), findsOneWidget);
       expect(find.textContaining('Настройки → Приложение'), findsOneWidget);
 
       await tester.tap(find.text('Полный выход из Tsundoku'));
@@ -191,9 +186,14 @@ void main() {
       final exit = find.text('Полный выход из Tsundoku');
       final remember = find.text('Запомнить мой выбор');
       final initial = tester.getRect(tray);
-      expect(tester.getSemantics(tray), isSemantics(
-        isInMutuallyExclusiveGroup: true, isChecked: true, hasTapAction: true,
-      ));
+      expect(
+        tester.getSemantics(tray),
+        isSemantics(
+          isInMutuallyExclusiveGroup: true,
+          isChecked: true,
+          hasTapAction: true,
+        ),
+      );
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
       expect(tester.getSemantics(tray), isSemantics(isFocused: true));
@@ -201,52 +201,64 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
       expect(tester.getSemantics(tray), isSemantics(isChecked: false));
-      expect(tester.getSemantics(exit), isSemantics(
-        isInMutuallyExclusiveGroup: true, isChecked: true, isFocused: true,
-      ));
+      expect(
+        tester.getSemantics(exit),
+        isSemantics(
+          isInMutuallyExclusiveGroup: true,
+          isChecked: true,
+          isFocused: true,
+        ),
+      );
       expect(find.text('Выйти'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.pumpAndSettle();
-      expect(tester.getSemantics(remember), isSemantics(
-        isChecked: true, isInMutuallyExclusiveGroup: false,
-      ));
+      expect(
+        tester.getSemantics(remember),
+        isSemantics(isChecked: true, isInMutuallyExclusiveGroup: false),
+      );
       expect(closed, 0);
-      expect(container.read(uiSettingsProvider).onCloseAction, OnCloseActionPref.ask);
+      expect(
+        container.read(uiSettingsProvider).onCloseAction,
+        OnCloseActionPref.ask,
+      );
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
 
-  testWidgets('a hovered alternative stays distinct and applying locks both rows', (tester) async {
-    final pending = Completer<void>();
-    await pumpModal(tester, beforeExit: () => pending.future);
-    final tiles = find.byType(ListTile);
-    ListTile tile(int index) => tester.widget<ListTile>(tiles.at(index));
-    final roles = TsundokuTheme.of(tester.element(tiles.first)).roles;
-    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    await mouse.addPointer(location: Offset.zero);
-    final edge = tester.getRect(tiles.at(1)).centerRight - const Offset(8, 0);
-    await mouse.moveTo(edge);
-    await tester.pumpAndSettle();
-    expect(tile(0).selected, isTrue);
-    expect(tile(0).selectedTileColor, roles.selected);
-    expect(tile(1).selected, isFalse);
-    expect(Theme.of(tester.element(tiles.at(1))).hoverColor, roles.subtle);
-    await mouse.removePointer();
-    await tester.tapAt(edge);
-    await tester.pumpAndSettle();
-    expect(tile(1).selected, isTrue);
-    await tester.tap(find.text('Выйти'));
-    await tester.pump();
-    expect(tile(0).enabled, isFalse);
-    expect(tile(1).enabled, isFalse);
-    expect(tile(2).enabled, isFalse);
-    expect(closed, 0);
-    pending.complete();
-    await tester.pumpAndSettle();
-    expect(tile(1).enabled, isTrue);
-  });
+  testWidgets(
+    'a hovered alternative stays distinct and applying locks both rows',
+    (tester) async {
+      final pending = Completer<void>();
+      await pumpModal(tester, beforeExit: () => pending.future);
+      final tiles = find.byType(ListTile);
+      ListTile tile(int index) => tester.widget<ListTile>(tiles.at(index));
+      final roles = TsundokuTheme.of(tester.element(tiles.first)).roles;
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      final edge = tester.getRect(tiles.at(1)).centerRight - const Offset(8, 0);
+      await mouse.moveTo(edge);
+      await tester.pumpAndSettle();
+      expect(tile(0).selected, isTrue);
+      expect(tile(0).selectedTileColor, roles.selected);
+      expect(tile(1).selected, isFalse);
+      expect(Theme.of(tester.element(tiles.at(1))).hoverColor, roles.subtle);
+      await mouse.removePointer();
+      await tester.tapAt(edge);
+      await tester.pumpAndSettle();
+      expect(tile(1).selected, isTrue);
+      await tester.tap(find.text('Выйти'));
+      await tester.pump();
+      expect(tile(0).enabled, isFalse);
+      expect(tile(1).enabled, isFalse);
+      expect(tile(2).enabled, isFalse);
+      expect(closed, 0);
+      pending.complete();
+      await tester.pumpAndSettle();
+      expect(tile(1).enabled, isTrue);
+    },
+  );
 
   testWidgets(
     'English power choices wrap and stay reachable at double text size',

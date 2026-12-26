@@ -1141,9 +1141,12 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
                       Flexible(
                         child: Text(
                           p.selectAllVisible,
-                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            color: visible.isEmpty ? th.roles.disabled : th.textPrimary,
-                          ),
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(
+                                color: visible.isEmpty
+                                    ? th.roles.disabled
+                                    : th.textPrimary,
+                              ),
                         ),
                       ),
                     ],

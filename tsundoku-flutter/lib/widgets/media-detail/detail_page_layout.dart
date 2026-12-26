@@ -41,8 +41,12 @@ class DetailPageLayout extends StatelessWidget {
       final sidebar = this.sidebar;
       // Shell history and this page share the same margins. The scrollbar
       // clearance belongs to detail content only.
-      final hideBack = hasShellBack &&
-          Header.hasRoomForHistory(context, constraints.maxWidth - padding.horizontal);
+      final hideBack =
+          hasShellBack &&
+          Header.hasRoomForHistory(
+            context,
+            constraints.maxWidth - padding.horizontal,
+          );
       final localBack = hideBack ? null : back;
       final actions = <Widget>[?localBack, ?header];
       final navigation = actions.isEmpty
@@ -93,7 +97,10 @@ class DetailPageLayout extends StatelessWidget {
           children: [
             if (navigation != null)
               Padding(
-                padding: EdgeInsets.only(right: rightInset, bottom: Workspace.field),
+                padding: EdgeInsets.only(
+                  right: rightInset,
+                  bottom: Workspace.field,
+                ),
                 child: navigation,
               ),
             Expanded(

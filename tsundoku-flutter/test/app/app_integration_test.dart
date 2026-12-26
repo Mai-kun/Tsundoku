@@ -979,10 +979,7 @@ void main() {
       final modal = tester.widget<CloseAppModal>(find.byType(CloseAppModal));
       expect(modal.forcePrompt, isTrue);
       expect(find.text('Запомнить мой выбор'), findsNothing);
-      expect(
-        find.textContaining('Выбор действует один раз'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Выбор действует один раз'), findsOneWidget);
     },
   );
 

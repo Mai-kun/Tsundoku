@@ -58,7 +58,11 @@ class _DetailRecordPanelState extends State<DetailRecordPanel> {
             child: Row(
               spacing: Workspace.related,
               children: [
-                Icon(widget.icon, size: Workspace.iconField, color: theme.textMuted),
+                Icon(
+                  widget.icon,
+                  size: Workspace.iconField,
+                  color: theme.textMuted,
+                ),
                 Expanded(
                   child: Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
@@ -80,10 +84,13 @@ class _DetailRecordPanelState extends State<DetailRecordPanel> {
                       if (widget.count > 0)
                         Text(
                           '${widget.count}',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                            color: theme.textMuted,
-                          ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                                color: theme.textMuted,
+                              ),
                         ),
                     ],
                   ),
@@ -98,7 +105,9 @@ class _DetailRecordPanelState extends State<DetailRecordPanel> {
     );
     return MouseRegion(
       cursor: onEmptyTap == null ? MouseCursor.defer : SystemMouseCursors.click,
-      onEnter: onEmptyTap == null ? null : (_) => setState(() => _hovered = true),
+      onEnter: onEmptyTap == null
+          ? null
+          : (_) => setState(() => _hovered = true),
       onExit: _hovered ? (_) => setState(() => _hovered = false) : null,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,

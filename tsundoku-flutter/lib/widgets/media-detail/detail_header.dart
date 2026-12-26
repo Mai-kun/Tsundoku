@@ -120,7 +120,8 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
     final showTitles = _showTitles && titles.isNotEmpty;
 
     final stacked = DetailPageLayout.isStacked(context);
-    final hasSubtitle = titles.isNotEmpty || (widget.originalTitle?.isNotEmpty ?? false);
+    final hasSubtitle =
+        titles.isNotEmpty || (widget.originalTitle?.isNotEmpty ?? false);
     return DetailHeroPanel(
       child: Column(
         mainAxisSize: MainAxisSize.min,

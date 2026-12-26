@@ -178,7 +178,8 @@ class _TsundokuSegmentedControlState<T>
             ? Colors.black
             : Colors.white);
     final inactText = widget.inactiveTextColor ?? th.textMuted;
-    final slide = widget.animateSelection &&
+    final slide =
+        widget.animateSelection &&
         !vertical &&
         !th.reducedMotion &&
         !MediaQuery.disableAnimationsOf(context);
@@ -242,13 +243,20 @@ class _TsundokuSegmentedControlState<T>
                   ? Workspace.tight
                   : 0,
             ),
-            foregroundDecoration: focused || (isSelected && !widget.showCheckmark)
+            foregroundDecoration:
+                focused || (isSelected && !widget.showCheckmark)
                 ? BoxDecoration(
                     border: Border.all(
                       color: focused
-                          ? (isSelected && widget.activeColor != null ? actText : th.roles.ring)
-                          : widget.enabled ? th.roles.edge : th.roles.line,
-                      width: focused ? Workspace.focusWidth : Workspace.hairline,
+                          ? (isSelected && widget.activeColor != null
+                                ? actText
+                                : th.roles.ring)
+                          : widget.enabled
+                          ? th.roles.edge
+                          : th.roles.line,
+                      width: focused
+                          ? Workspace.focusWidth
+                          : Workspace.hairline,
                     ),
                     borderRadius: BorderRadius.circular(Workspace.radius),
                   )

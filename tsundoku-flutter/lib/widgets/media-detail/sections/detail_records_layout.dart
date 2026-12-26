@@ -92,7 +92,10 @@ class DetailRecordEntry extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: Workspace.related,
-      children: [Expanded(child: child), ?actions],
+      children: [
+        Expanded(child: child),
+        ?actions,
+      ],
     );
   }
 }

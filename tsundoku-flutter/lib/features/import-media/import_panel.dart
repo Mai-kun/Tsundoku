@@ -2295,7 +2295,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
               ),
               label: Text(
                 copied ? t.common.copied : t.common.copy,
-                semanticsLabel: '${copied ? t.common.copied : t.common.copy} · $label',
+                semanticsLabel:
+                    '${copied ? t.common.copied : t.common.copy} · $label',
               ),
             ),
           ],

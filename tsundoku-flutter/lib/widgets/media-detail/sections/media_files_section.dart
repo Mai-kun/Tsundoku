@@ -190,7 +190,8 @@ class _MediaFilesSectionState extends ConsumerState<MediaFilesSection> {
         child: widget.attachments.isEmpty
             ? Text(
                 t.detail.filesEmpty,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: th.textMuted),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: th.textMuted),
               )
             : Column(
                 children: [

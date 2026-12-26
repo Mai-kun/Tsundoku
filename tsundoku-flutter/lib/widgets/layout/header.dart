@@ -76,7 +76,11 @@ class Header extends ConsumerWidget {
           // Keep the search centered and reserve space for the title.
           final showHistory =
               (onBack != null || onForward != null) &&
-              hasRoomForHistory(context, width, allowWrap: !constraints.hasBoundedHeight);
+              hasRoomForHistory(
+                context,
+                width,
+                allowWrap: !constraints.hasBoundedHeight,
+              );
           // Allow space on both sides for the title and trailing buttons.
           final searchWidth = (width - 448 - 46 - (isOffline ? 128 : 0))
               .clamp(0.0, vpWidth >= Workspace.desktop ? 512.0 : 448.0)
@@ -378,7 +382,9 @@ class _CenteredSearch extends ConsumerWidget {
                           ),
                           decoration: BoxDecoration(
                             color: th.bgCanvas,
-                            borderRadius: BorderRadius.circular(Workspace.tight),
+                            borderRadius: BorderRadius.circular(
+                              Workspace.tight,
+                            ),
                           ),
                           child: Text(
                             t.common.searchShortcut,

@@ -97,15 +97,27 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getRect(find.text('+1')), target);
       expect(buttons.map(tester.getRect).toList(), geometry);
-      expect(tester.widget<TsundokuButton>(step('+5')).onPressed != null, n <= 15);
-      expect(tester.widget<TsundokuButton>(step('+1')).onPressed != null, n < 20);
+      expect(
+        tester.widget<TsundokuButton>(step('+5')).onPressed != null,
+        n <= 15,
+      );
+      expect(
+        tester.widget<TsundokuButton>(step('+1')).onPressed != null,
+        n < 20,
+      );
     }
   });
 
   testWidgets('planning follows the scrubber and keeps metric labels aligned', (
     tester,
   ) async {
-    await pumpCard(tester, value: 5, total: 20, minsPerUnit: 24, paceOptions: [1, 2]);
+    await pumpCard(
+      tester,
+      value: 5,
+      total: 20,
+      minsPerUnit: 24,
+      paceOptions: [1, 2],
+    );
     final bar = tester.getRect(find.byKey(const ValueKey('progress-bar')));
     final remain = tester.getRect(find.text('Осталось смотреть'));
     expect(remain.top, greaterThan(bar.bottom));
@@ -205,7 +217,12 @@ void main() {
       final rect = tester.getRect(step(label));
       expect(rect.width, greaterThanOrEqualTo(48));
       expect(rect.height, greaterThanOrEqualTo(48));
-      expect(rect.bottom, lessThan(tester.getRect(find.byKey(const ValueKey('progress-bar'))).top));
+      expect(
+        rect.bottom,
+        lessThan(
+          tester.getRect(find.byKey(const ValueKey('progress-bar'))).top,
+        ),
+      );
     }
     await tester.tap(plus);
     expect(steps, [1]);
@@ -251,9 +268,7 @@ void main() {
     expect(stepped, 1);
   });
 
-  testWidgets('бегущая карточка: +1/+5 → onStep', (
-    tester,
-  ) async {
+  testWidgets('бегущая карточка: +1/+5 → onStep', (tester) async {
     final steps = <int>[];
     await pumpCard(tester, value: 6, total: 12, onStep: steps.add);
 
@@ -268,7 +283,9 @@ void main() {
     expect(steps, [1, 5]);
   });
 
-  testWidgets('shortcuts never cross the total, correction stays available', (tester) async {
+  testWidgets('shortcuts never cross the total, correction stays available', (
+    tester,
+  ) async {
     final steps = <int>[];
     await pumpCard(tester, value: 9, total: 12, onStep: steps.add);
     await tester.tap(step('+5'), warnIfMissed: false);

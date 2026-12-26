@@ -40,9 +40,14 @@ void main() {
       expect(first.height, greaterThanOrEqualTo(Workspace.touch));
       expect(first.height, second.height);
       BoxDecoration? outline(Finder option) {
-        final box = find.descendant(of: option, matching: find.byType(Container));
-        return tester.widget<Container>(box.first).foregroundDecoration as BoxDecoration?;
+        final box = find.descendant(
+          of: option,
+          matching: find.byType(Container),
+        );
+        return tester.widget<Container>(box.first).foregroundDecoration
+            as BoxDecoration?;
       }
+
       expect(outline(options.first), isNull);
       for (var i = 0; i < 2; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);

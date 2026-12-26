@@ -4121,7 +4121,11 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
               icon: const Icon(LucideIcons.arrowLeft, size: Workspace.icon),
               label: Text(t.detail.backToLibrary),
             ),
-            header: switch ((media?.franchiseId, media?.franchiseName, widget.onOpenFranchise)) {
+            header: switch ((
+              media?.franchiseId,
+              media?.franchiseName,
+              widget.onOpenFranchise,
+            )) {
               (final id?, final title?, final open?) => TextButton.icon(
                 onPressed: () => open(id),
                 icon: const Icon(LucideIcons.layers, size: Workspace.icon),

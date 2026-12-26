@@ -187,7 +187,8 @@ class _CloseAppModalState extends ConsumerState<CloseAppModal> {
                 contentPadding: inset,
                 horizontalTitleGap: Workspace.tight,
                 shape: shape(_rememberFocused),
-                onFocusChange: (value) => setState(() => _rememberFocused = value),
+                onFocusChange: (value) =>
+                    setState(() => _rememberFocused = value),
                 title: Text(labels.rememberChoice, style: type.bodyMedium),
                 onChanged: _isApplying
                     ? null

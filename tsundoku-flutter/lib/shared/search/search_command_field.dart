@@ -229,7 +229,11 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
           focusNode: _focus,
           autofocus: widget.autofocus,
           placeholder: widget.placeholder,
-          prefixIcon: Icon(LucideIcons.search, size: Workspace.iconField, color: th.textMuted),
+          prefixIcon: Icon(
+            LucideIcons.search,
+            size: Workspace.iconField,
+            color: th.textMuted,
+          ),
           suffix: Row(
             mainAxisSize: MainAxisSize.min,
             children: [

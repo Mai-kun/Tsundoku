@@ -835,7 +835,8 @@ class _GroupQuickFacts extends StatelessWidget {
         t.detail.factsEpisodes(count: summary.totalEpisodes),
       if (summary.totalChapters > 0)
         t.detail.factsChapters(count: summary.totalChapters),
-      if (summary.totalPages > 0) t.detail.factsPages(count: summary.totalPages),
+      if (summary.totalPages > 0)
+        t.detail.factsPages(count: summary.totalPages),
     ],
   );
 }
@@ -1064,7 +1065,10 @@ class _GroupProgressPanel extends StatelessWidget {
               }
               return Row(
                 spacing: Workspace.field,
-                children: [ring, Expanded(child: stats)],
+                children: [
+                  ring,
+                  Expanded(child: stats),
+                ],
               );
             },
           ),
@@ -1160,7 +1164,10 @@ class _GroupMemberProgressRow extends StatelessWidget {
               Container(
                 width: Workspace.related,
                 height: Workspace.related,
-                decoration: BoxDecoration(color: marker, shape: BoxShape.circle),
+                decoration: BoxDecoration(
+                  color: marker,
+                  shape: BoxShape.circle,
+                ),
               ),
             Expanded(
               child: Column(
@@ -1218,7 +1225,10 @@ class _GroupMemberProgressRow extends StatelessWidget {
               title,
               Row(
                 spacing: Workspace.related,
-                children: [Expanded(child: count), steps],
+                children: [
+                  Expanded(child: count),
+                  steps,
+                ],
               ),
             ],
           );
@@ -1593,9 +1603,8 @@ class _GroupFiles extends StatelessWidget {
         if (files.isEmpty)
           Text(
             t.franchise.noFiles,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: TsundokuTheme.of(context).textMuted,
-            ),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: TsundokuTheme.of(context).textMuted),
           ),
         for (final entry in files)
           DetailFileRow(

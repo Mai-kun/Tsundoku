@@ -200,7 +200,10 @@ void main() {
           findsOneWidget,
         );
         expect(tester.getSize(action), const Size.square(36));
-        expect(tester.getRect(panel).contains(tester.getCenter(action)), isTrue);
+        expect(
+          tester.getRect(panel).contains(tester.getCenter(action)),
+          isTrue,
+        );
         expect(
           find.descendant(of: action, matching: find.text(label)),
           findsNothing,

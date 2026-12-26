@@ -19,7 +19,8 @@ import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart' show tProvider;
 import 'package:tsundoku_flutter/shared/search/omni_library.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
-import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart' show Workspace;
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart'
+    show Workspace;
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/confirm_dialog.dart';
@@ -1473,19 +1474,25 @@ void main() {
     await flushTimers(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-  testWidgets('shell Back leaves the distinct franchise action available', (tester) async {
+  testWidgets('shell Back leaves the distinct franchise action available', (
+    tester,
+  ) async {
     String? opened;
     final container = await pumpView(
       tester,
       hasShellBack: true,
       onOpenFranchise: (id) => opened = id,
       handler: (request) => request.uri.path == '/api/media/m1'
-          ? jsonBody(mediaPayload({'franchiseId': 'g1', 'franchiseName': 'Frieren'}))
+          ? jsonBody(
+              mediaPayload({'franchiseId': 'g1', 'franchiseName': 'Frieren'}),
+            )
           : jsonBody([]),
     );
     final t = container.read(tProvider);
     expect(find.text(t.detail.backToLibrary), findsNothing);
-    await tester.tap(find.text(t.franchiseNavigation.partOfGroup(title: 'Frieren')));
+    await tester.tap(
+      find.text(t.franchiseNavigation.partOfGroup(title: 'Frieren')),
+    );
     expect(opened, 'g1');
     await flushTimers(tester);
   });
@@ -1526,14 +1533,18 @@ void main() {
       if (isWide) {
         expect(facts.left, greaterThan(header.right));
         expect(facts.top, closeTo(header.top, 1));
-        final title = tester.getTopLeft(find.descendant(
-          of: find.byType(DetailHeader),
-          matching: find.text('Frieren'),
-        ));
-        final heading = tester.getTopLeft(find.descendant(
-          of: characteristics,
-          matching: find.text('Характеристики'),
-        ));
+        final title = tester.getTopLeft(
+          find.descendant(
+            of: find.byType(DetailHeader),
+            matching: find.text('Frieren'),
+          ),
+        );
+        final heading = tester.getTopLeft(
+          find.descendant(
+            of: characteristics,
+            matching: find.text('Характеристики'),
+          ),
+        );
         expect(heading.dy, title.dy);
         expect(heading.dx - facts.left, closeTo(title.dx - header.left, .01));
         expect(heading.dy, greaterThan(facts.top));

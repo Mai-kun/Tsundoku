@@ -475,7 +475,12 @@ class _FranchiseGroupDetailViewState
 
     final margin = Workspace.margin(MediaQuery.sizeOf(context).width);
     return DetailPageLayout(
-      padding: EdgeInsets.fromLTRB(margin, Workspace.inset, margin, Workspace.group),
+      padding: EdgeInsets.fromLTRB(
+        margin,
+        Workspace.inset,
+        margin,
+        Workspace.group,
+      ),
       hasShellBack: widget.hasShellBack,
       back: _GroupBack(label: t.detail.backToLibrary, onBack: widget.onBack),
       sidebar: sidebar == null
@@ -520,29 +525,29 @@ class _FranchiseGroupDetailViewState
         primary: DetailHeroPanel(
           key: const ValueKey('franchise-hero-primary'),
           child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              group.summary.title,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: Workspace.tight),
-            _GroupQuickFacts(t: t, summary: group.summary),
-            const SizedBox(height: Workspace.inset),
-            Flexible(
-              child: _GroupSynopsisPanel(
-                t: t,
-                synopses: _availableSynopses(group),
-                selectedId: _showAllSynopses ? null : _selectedSynopsisId,
-                onSelect: (id) => setState(() {
-                  _showAllSynopses = id == null;
-                  _selectedSynopsisId = id;
-                }),
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                group.summary.title,
+                style: Theme.of(context).textTheme.headlineSmall,
               ),
-            ),
-          ],
-        ),
+              const SizedBox(height: Workspace.tight),
+              _GroupQuickFacts(t: t, summary: group.summary),
+              const SizedBox(height: Workspace.inset),
+              Flexible(
+                child: _GroupSynopsisPanel(
+                  t: t,
+                  synopses: _availableSynopses(group),
+                  selectedId: _showAllSynopses ? null : _selectedSynopsisId,
+                  onSelect: (id) => setState(() {
+                    _showAllSynopses = id == null;
+                    _selectedSynopsisId = id;
+                  }),
+                ),
+              ),
+            ],
+          ),
         ),
         characteristics: KeyedSubtree(
           key: const ValueKey('franchise-hero-characteristics'),

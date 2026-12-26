@@ -133,11 +133,7 @@ class QuickFactsSection extends ConsumerWidget {
 
 /// Short metadata below the title of a single work or a franchise.
 class DetailQuickFacts extends StatelessWidget {
-  const DetailQuickFacts({
-    super.key,
-    required this.label,
-    required this.facts,
-  });
+  const DetailQuickFacts({super.key, required this.label, required this.facts});
 
   final String label;
   final List<String> facts;

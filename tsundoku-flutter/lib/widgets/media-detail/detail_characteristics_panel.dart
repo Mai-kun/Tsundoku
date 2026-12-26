@@ -84,21 +84,17 @@ class _DetailCharacteristicsPanelState
                     Flexible(
                       child: Text(
                         t.detail.genresLabel,
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: th.textMuted,
-                        ),
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(color: th.textMuted),
                       ),
                     ),
                     if (hiddenGenreCount > 0)
                       IconButton(
                         tooltip: _showAllGenres
                             ? t.detail.collapse
-                            : t.detail.genresMore(
-                                count: hiddenGenreCount,
-                              ),
-                        onPressed: () => setState(
-                          () => _showAllGenres = !_showAllGenres,
-                        ),
+                            : t.detail.genresMore(count: hiddenGenreCount),
+                        onPressed: () =>
+                            setState(() => _showAllGenres = !_showAllGenres),
                         icon: AnimatedRotation(
                           turns: _showAllGenres ? 0.5 : 0,
                           duration: th.motion(Workspace.settle),
@@ -145,7 +141,8 @@ class _DetailCharacteristicsPanelState
             builder: (context, constraints) {
               // Preserve aligned pairs when both columns can fit a readable value.
               final cellWidth = MediaQuery.textScalerOf(context).scale(12) * 9;
-              final single = constraints.maxWidth < 2 * cellWidth + Workspace.field;
+              final single =
+                  constraints.maxWidth < 2 * cellWidth + Workspace.field;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: th.gap,

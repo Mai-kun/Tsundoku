@@ -332,9 +332,8 @@ class DetailQuoteCard extends ConsumerWidget {
           if (position != null && position.isNotEmpty)
             Text(
               '— $position',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: theme.textMuted,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: theme.textMuted),
             ),
         ],
       ),

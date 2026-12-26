@@ -1346,7 +1346,10 @@ class _AppRouterState extends ConsumerState<_AppRouter>
       confirmDialogProvider.select((s) => s.current != null),
     );
 
-    final Widget? transientView = _buildTransientView(rendered, canGoBack: canGoBack);
+    final Widget? transientView = _buildTransientView(
+      rendered,
+      canGoBack: canGoBack,
+    );
     final int activeIndex = _cachedViewKeys.indexOf(_cachedKey(rendered));
     final Widget mainContent = Stack(
       fit: StackFit.expand,

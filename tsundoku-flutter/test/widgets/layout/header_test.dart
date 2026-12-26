@@ -81,25 +81,30 @@ void main() {
     addTearDown(container.dispose);
   });
 
-  testWidgets(
-    'history, search and power use a common desktop action size',
-    (tester) async {
-      await pumpHeader(tester, onBack: () {});
-      final back = find.widgetWithIcon(IconButton, LucideIcons.arrowLeft);
-      final power = find.widgetWithIcon(TsundokuButton, LucideIcons.power);
-      final search = find.widgetWithIcon(TsundokuButton, LucideIcons.search);
-      final target = tester.getSize(back);
-      expect(target.height, inInclusiveRange(36, 40));
-      expect(target.width, target.height);
-      expect(tester.getSize(power), target);
-      expect(tester.getSize(search).height, target.height);
-      expect(tester.getCenter(power).dy, tester.getCenter(back).dy);
-      for (final icon in [LucideIcons.power, LucideIcons.languages, LucideIcons.search]) {
-        expect(tester.widget<Icon>(find.byIcon(icon)).size, inInclusiveRange(18, 20));
-      }
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.windows),
-  );
+  testWidgets('history, search and power use a common desktop action size', (
+    tester,
+  ) async {
+    await pumpHeader(tester, onBack: () {});
+    final back = find.widgetWithIcon(IconButton, LucideIcons.arrowLeft);
+    final power = find.widgetWithIcon(TsundokuButton, LucideIcons.power);
+    final search = find.widgetWithIcon(TsundokuButton, LucideIcons.search);
+    final target = tester.getSize(back);
+    expect(target.height, inInclusiveRange(36, 40));
+    expect(target.width, target.height);
+    expect(tester.getSize(power), target);
+    expect(tester.getSize(search).height, target.height);
+    expect(tester.getCenter(power).dy, tester.getCenter(back).dy);
+    for (final icon in [
+      LucideIcons.power,
+      LucideIcons.languages,
+      LucideIcons.search,
+    ]) {
+      expect(
+        tester.widget<Icon>(find.byIcon(icon)).size,
+        inInclusiveRange(18, 20),
+      );
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('рендерит заголовок, поиск с Ctrl K, язык RU, Power', (
     tester,

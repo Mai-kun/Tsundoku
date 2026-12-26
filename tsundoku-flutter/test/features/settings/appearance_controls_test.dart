@@ -229,13 +229,16 @@ void main() {
 
       await tester.ensureVisible(row);
       await tester.pumpAndSettle();
-      expect(tester.getSemantics(row), isSemantics(
-        label: a.picker,
-        isButton: true,
-        hasTapAction: true,
-        hasExpandedState: true,
-        isExpanded: false,
-      ));
+      expect(
+        tester.getSemantics(row),
+        isSemantics(
+          label: a.picker,
+          isButton: true,
+          hasTapAction: true,
+          hasExpandedState: true,
+          isExpanded: false,
+        ),
+      );
       expect(hex, findsNothing);
       expectEffective();
       Focus.of(tester.element(find.text(a.picker))).requestFocus();
@@ -266,7 +269,8 @@ void main() {
     (tester) async {
       final recorder = await _mount(
         tester,
-        stored: '{"version":1,"accentSource":"system","customAccent":"#FF00FF"}',
+        stored:
+            '{"version":1,"accentSource":"system","customAccent":"#FF00FF"}',
       );
       final scope = _container(tester);
       final a = scope.read(app.tProvider).appearance;

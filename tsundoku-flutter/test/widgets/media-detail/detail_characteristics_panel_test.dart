@@ -7,7 +7,9 @@ import 'package:tsundoku_flutter/widgets/media-detail/detail_characteristics_pan
 import 'package:tsundoku_flutter/widgets/media-detail/detail_types.dart';
 
 void main() {
-  testWidgets('large text stacks pairs and skips missing values', (tester) async {
+  testWidgets('large text stacks pairs and skips missing values', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(
       const ProviderScope(

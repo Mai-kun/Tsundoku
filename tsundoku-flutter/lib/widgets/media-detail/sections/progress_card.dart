@@ -523,7 +523,8 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
                       ? widget.remainLabel
                       : t.progress.remainingTimeLabel,
                   '${_formatDuration(_remainingMinutes, t)} · '
-                  '${formatNumber(_remainingUnits, locale)} ${widget.unitShort}'.trim(),
+                          '${formatNumber(_remainingUnits, locale)} ${widget.unitShort}'
+                      .trim(),
                 ),
                 metric(
                   widget.doneLabel,

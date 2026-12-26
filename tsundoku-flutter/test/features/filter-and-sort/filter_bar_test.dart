@@ -79,28 +79,34 @@ void main() {
       final sort = find.byType(SortPriorityPopover);
       final target = tester.getSize(filters.first).height;
       expect(target, inInclusiveRange(36, 40));
-      for(final control in [filters.last,field,sort]){
+      for (final control in [filters.last, field, sort]) {
         expect(tester.getSize(control).height, target);
-        expect(tester.getCenter(control).dy, tester.getCenter(filters.first).dy);
+        expect(
+          tester.getCenter(control).dy,
+          tester.getCenter(filters.first).dy,
+        );
       }
-      expect(tester.widget<Icon>(find.byIcon(LucideIcons.arrowUpDown)).size, inInclusiveRange(18,20));
+      expect(
+        tester.widget<Icon>(find.byIcon(LucideIcons.arrowUpDown)).size,
+        inInclusiveRange(18, 20),
+      );
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
 
-  testWidgets(
-    'the phone toolbar preserves touch targets',
-    (tester) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(320, 800);
-      addTearDown(tester.view.reset);
-      await pumpBar(tester,scale:1.3);
-      for(final control in [find.byType(FilterTrigger).first,find.byType(TsundokuTextField),find.byType(SortPriorityPopover)]){
-        expect(tester.getSize(control).height, greaterThanOrEqualTo(48));
-      }
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.android),
-  );
+  testWidgets('the phone toolbar preserves touch targets', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 800);
+    addTearDown(tester.view.reset);
+    await pumpBar(tester, scale: 1.3);
+    for (final control in [
+      find.byType(FilterTrigger).first,
+      find.byType(TsundokuTextField),
+      find.byType(SortPriorityPopover),
+    ]) {
+      expect(tester.getSize(control).height, greaterThanOrEqualTo(48));
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('search keeps its own row inside narrow Home insets', (
     tester,

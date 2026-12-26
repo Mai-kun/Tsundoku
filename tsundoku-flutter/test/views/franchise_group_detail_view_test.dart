@@ -329,9 +329,8 @@ Future<void> _pumpGroup(
       child: MaterialApp(
         theme: buildTsundokuTheme(),
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: TextScaler.linear(textScale),
-          ),
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
         home: Scaffold(
@@ -373,12 +372,17 @@ void main() {
         final text = tester.widget<Text>(content);
         expect(text.maxLines, isNull);
         expect(text.style?.height, greaterThanOrEqualTo(1.4));
-        final divider = find.descendant(of: panel, matching: find.byType(Divider));
+        final divider = find.descendant(
+          of: panel,
+          matching: find.byType(Divider),
+        );
         expect(divider, findsOneWidget);
         final bounds = tester.getRect(content);
         expect(bounds.bottom, lessThan(tester.getCenter(divider).dy));
         expect(bounds.width, greaterThan(tester.getSize(panel).width * .75));
-        final delete = find.descendant(of: panel, matching: find.byTooltip('Delete')).first;
+        final delete = find
+            .descendant(of: panel, matching: find.byTooltip('Delete'))
+            .first;
         expect(tester.getSize(delete), const Size.square(48));
       }
       final reference = find.text('— $context');
@@ -402,10 +406,9 @@ void main() {
     final container = ProviderScope.containerOf(tester.element(notes));
     final dialogs = container.read(confirmDialogProvider.notifier);
     for (final (panel, record) in [(notes, 'note'), (quotes, 'quote')]) {
-      final delete = find.descendant(
-        of: panel,
-        matching: find.byTooltip('Delete'),
-      ).first;
+      final delete = find
+          .descendant(of: panel, matching: find.byTooltip('Delete'))
+          .first;
       for (final confirm in [false, true]) {
         await tester.ensureVisible(delete);
         await tester.tap(delete);
@@ -691,7 +694,8 @@ void main() {
         matching: find.text('Hollow Knight'),
       );
       final titleOrigin = tester.getTopLeft(title) - tester.getTopLeft(hero);
-      final factsOrigin = tester.getTopLeft(fact(t.detail.detailsTitle)) -
+      final factsOrigin =
+          tester.getTopLeft(fact(t.detail.detailsTitle)) -
           tester.getTopLeft(characteristics);
       expect(titleOrigin, factsOrigin);
       final format = tester.getTopLeft(fact(t.detail.formatLabel));
@@ -1116,7 +1120,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getSize(plus).shortestSide, greaterThanOrEqualTo(48));
       expect(tester.getCenter(plus).dy, tester.getCenter(minus).dy);
-      expect(tester.getTopRight(count).dx, lessThan(tester.getTopLeft(minus).dx));
+      expect(
+        tester.getTopRight(count).dx,
+        lessThan(tester.getTopLeft(minus).dx),
+      );
       expect(tester.getCenter(count).dy, closeTo(tester.getCenter(plus).dy, 1));
       expect(tester.takeException(), isNull);
     },

@@ -42,6 +42,7 @@ class _NotesSectionState extends ConsumerState<NotesSection> {
             )
           : DetailNoteText(
               text: hasNotes ? widget.notes! : t.detail.notesPlaceholder,
+              placeholder: !hasNotes,
               onTap: hasNotes ? _startEdit : null,
             ),
     );
@@ -82,26 +83,32 @@ class DetailNotesPanel extends ConsumerWidget {
 }
 
 class DetailNoteText extends StatelessWidget {
-  const DetailNoteText({super.key, required this.text, this.onTap});
+  const DetailNoteText({
+    super.key,
+    required this.text,
+    this.onTap,
+    this.placeholder = false,
+  });
 
   final String text;
   final VoidCallback? onTap;
+  final bool placeholder;
 
   @override
   Widget build(BuildContext context) {
+    final theme = TsundokuTheme.of(context);
     final label = Text(
       text,
-      style: TextStyle(
-        fontSize: 14,
-        height: 1.625,
-        color: TsundokuTheme.of(context).textSecondary,
+      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+        height: 1.5,
+        color: placeholder ? theme.textMuted : theme.textPrimary,
       ),
     );
     if (onTap == null) return label;
     return InkWell(
       onTap: onTap,
       splashFactory: NoSplash.splashFactory,
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(Workspace.tight),
       child: SizedBox(width: double.infinity, child: label),
     );
   }
@@ -161,7 +168,7 @@ class _InlineNoteEditorState extends ConsumerState<InlineNoteEditor> {
     final changed = _draft.text.trim() != widget.initialText.trim();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
+      spacing: Workspace.related,
       children: [
         TsundokuTextField(
           controller: _draft,

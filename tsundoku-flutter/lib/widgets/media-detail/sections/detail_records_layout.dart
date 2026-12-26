@@ -6,6 +6,96 @@ import 'package:material_ui/material_ui.dart';
 import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/utils/ui_settings.dart';
+import 'detail_record_panel.dart';
+
+/// Keep separators between records, clear of the panel heading and footer.
+class DetailRecordList extends StatelessWidget {
+  const DetailRecordList({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = TsundokuTheme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (index, child) in children.indexed) ...[
+          if (index > 0)
+            Divider(height: Workspace.inset, color: theme.borderSubtle),
+          child,
+        ],
+      ],
+    );
+  }
+}
+
+/// Keep member actions beside the source title so the full width remains
+/// available for prose. A narrow split pane can wrap the entire action pair.
+class DetailRecordEntry extends StatelessWidget {
+  const DetailRecordEntry({
+    super.key,
+    required this.child,
+    required this.editLabel,
+    required this.deleteLabel,
+    this.memberTitle,
+    this.onEdit,
+    this.onDelete,
+  });
+
+  final Widget child;
+  final String? memberTitle;
+  final String editLabel;
+  final String deleteLabel;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final actions = onEdit == null && onDelete == null
+        ? null
+        : Wrap(
+            spacing: Workspace.tight,
+            children: [
+              if (onEdit != null)
+                DetailRecordIconButton(
+                  tooltip: editLabel,
+                  icon: LucideIcons.pencil,
+                  onPressed: onEdit,
+                ),
+              if (onDelete != null)
+                DetailRecordIconButton(
+                  tooltip: deleteLabel,
+                  icon: LucideIcons.trash2,
+                  onPressed: onDelete,
+                ),
+            ],
+          );
+    if (memberTitle case final title?) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Workspace.tight,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: Workspace.related,
+            children: [
+              Text(title, style: Theme.of(context).textTheme.titleSmall),
+              ?actions,
+            ],
+          ),
+          child,
+        ],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: Workspace.related,
+      children: [Expanded(child: child), ?actions],
+    );
+  }
+}
 
 /// Keeps both editors mounted while the splitter changes their available space.
 class DetailRecordsLayout extends ConsumerStatefulWidget {

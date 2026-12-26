@@ -13,6 +13,8 @@ import '../../../shared/types/index.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
 import 'detail_record_panel.dart';
+import 'detail_records_layout.dart';
+import 'notes_section.dart';
 
 class QuotesSection extends ConsumerStatefulWidget {
   final MediaDetail media;
@@ -163,24 +165,18 @@ class _QuotesSectionState extends ConsumerState<QuotesSection> {
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(tProvider);
-    final th = TsundokuTheme.of(context);
-
     final empty = _quotes.isEmpty && !_isAdding;
     void toggleEditor() => setState(() => _isAdding = !_isAdding);
     return DetailQuotePanel(
       count: _quotes.length,
       onAdd: _isAdding || _isSaving ? null : toggleEditor,
       onEmptyTap: empty && !_isSaving ? toggleEditor : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: DetailRecordList(
         children: [
           if (_isAdding)
             InlineQuoteEditor(onSave: _handleSave, onCancel: toggleEditor)
           else if (empty)
-            Text(
-              t.detail.quotesEmpty,
-              style: TextStyle(fontSize: 14, color: th.textMuted),
-            ),
+            DetailNoteText(text: t.detail.quotesEmpty, placeholder: true),
           for (final quote in _quotes)
             DetailQuoteCard(
               quote: quote,
@@ -212,7 +208,6 @@ class DetailQuotePanel extends ConsumerWidget {
     return DetailRecordPanel(
       title: t.detail.quotesTitle,
       icon: LucideIcons.quote,
-      iconColor: TsundokuTheme.of(context).warning,
       count: count,
       onEmptyTap: onEmptyTap,
       action: onAdd == null
@@ -268,7 +263,7 @@ class _InlineQuoteEditorState extends ConsumerState<InlineQuoteEditor> {
     final text = _text.text.trim();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
+      spacing: Workspace.related,
       children: [
         ?widget.member,
         TsundokuTextField(
@@ -276,14 +271,13 @@ class _InlineQuoteEditorState extends ConsumerState<InlineQuoteEditor> {
           autofocus: true,
           multiline: true,
           minLines: 3,
-          maxLines: 3,
+          maxLines: 8,
           placeholder: t.detail.quotesPlaceholder,
           enabled: !widget.saving,
           onChanged: (_) => setState(() {}),
         ),
         TsundokuTextField(
           controller: _position,
-          height: 32,
           placeholder: t.detail.quotesContextPlaceholder,
           enabled: !widget.saving,
         ),
@@ -304,7 +298,7 @@ class _InlineQuoteEditorState extends ConsumerState<InlineQuoteEditor> {
   }
 }
 
-class DetailQuoteCard extends ConsumerStatefulWidget {
+class DetailQuoteCard extends ConsumerWidget {
   final MediaQuote quote;
   final String? memberTitle;
   final VoidCallback? onEdit;
@@ -319,118 +313,39 @@ class DetailQuoteCard extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<DetailQuoteCard> createState() => _QuoteCardState();
-}
-
-class _QuoteCardState extends ConsumerState<DetailQuoteCard> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
-    final th = TsundokuTheme.of(context);
-    return Container(
-      margin: const EdgeInsets.only(top: 10), // space-y-2.5
-      padding: const EdgeInsets.all(Workspace.field),
+    final theme = TsundokuTheme.of(context);
+    final position = quote.pageOrContext;
+    final body = Container(
+      padding: const EdgeInsetsDirectional.only(start: Workspace.field),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8), // rounded-lg
-        border: Border.all(color: _hovered ? th.borderStrong : th.borderSubtle),
-        color: _hovered ? th.bgHover : th.bgHover,
+        border: BorderDirectional(
+          start: BorderSide(color: theme.borderStrong, width: Workspace.micro),
+        ),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: Workspace.tight,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (widget.memberTitle case final title?)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: th.textMuted),
-                    ),
-                  ),
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: '“',
-                        style: TextStyle(
-                          fontSize: 16, // text-base
-                          height: 1.0, // leading-none
-                          color: th.warning, // amber-400/40
-                        ),
-                      ),
-                      TextSpan(
-                        text: ' ${widget.quote.text} ',
-                        style: TextStyle(
-                          fontSize: 14, // text-sm
-                          height: 1.625, // leading-relaxed
-                          fontStyle: FontStyle.italic, // italic
-                          color: th.textPrimary,
-                        ),
-                      ),
-                      TextSpan(
-                        text: '”',
-                        style: TextStyle(
-                          fontSize: 16,
-                          height: 1.0,
-                          color: th.warning,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (widget.quote.pageOrContext != null &&
-                    widget.quote.pageOrContext!.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6), // space-y-1.5
-                    child: Text(
-                      '— ${widget.quote.pageOrContext}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12, // text-xs
-                        fontWeight: FontWeight.w500, // font-medium
-                        color: th.warning,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (widget.onEdit case final edit?)
-            IconButton(
-              tooltip: t.detailModal.edit,
-              visualDensity: VisualDensity.compact,
-              icon: Icon(LucideIcons.pencil, size: 15, color: th.textMuted),
-              onPressed: edit,
-            ),
-          if (widget.onDelete case final delete?)
-            MouseRegion(
-              onEnter: (_) => setState(() => _hovered = true),
-              onExit: (_) => setState(() => _hovered = false),
-              child: IconButton(
-                tooltip: t.detail.quotesDeleteConfirmBtn,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(
-                  width: 32,
-                  height: 32,
-                ),
-                icon: Icon(
-                  LucideIcons.trash2,
-                  size: 15,
-                  color: _hovered ? th.danger : th.textMuted,
-                ),
-                onPressed: delete,
+          DetailNoteText(text: quote.text),
+          if (position != null && position.isNotEmpty)
+            Text(
+              '— $position',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: theme.textMuted,
               ),
             ),
         ],
       ),
+    );
+    return DetailRecordEntry(
+      memberTitle: memberTitle,
+      editLabel: t.detailModal.edit,
+      deleteLabel: t.detail.quotesDeleteConfirmBtn,
+      onEdit: onEdit,
+      onDelete: onDelete,
+      child: body,
     );
   }
 }

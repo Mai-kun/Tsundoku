@@ -80,8 +80,7 @@ class _GroupRecordsState extends State<_GroupRecords> {
             )
           : Text(
               edited.memberTitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleSmall,
             ),
       saving: _savingQuote,
       saveEnabled: memberExists && !widget.busy.contains(_memberId),
@@ -101,14 +100,15 @@ class _GroupRecordsState extends State<_GroupRecords> {
       quotes: DetailQuotePanel(
         count: quotes.length,
         onAdd: _editingQuote || group.members.isEmpty ? null : _editQuote,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 8,
+        onEmptyTap: !_editingQuote && quotes.isEmpty && group.members.isNotEmpty
+            ? _editQuote
+            : null,
+        child: DetailRecordList(
           children: [
             if (_editingQuote)
               _quoteEditor()
             else if (quotes.isEmpty)
-              DetailNoteText(text: t.detail.quotesEmpty),
+              DetailNoteText(text: t.detail.quotesEmpty, placeholder: true),
             for (final (index, entry) in quotes.indexed)
               if (!_editingQuote ||
                   entry.mediaId != _quote?.mediaId ||
@@ -207,114 +207,55 @@ class _GroupNotesState extends State<_GroupNotes> {
     return DetailNotesPanel(
       onAction: member == null && members.isNotEmpty ? _add : null,
       editAction: members.length == 1 && notes.isNotEmpty,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 8,
+      onEmptyTap: !adding && notes.isEmpty && members.isNotEmpty ? _add : null,
+      child: DetailRecordList(
         children: [
-          if (adding) ...[
-            if (_chooseMember)
-              TsundokuSelect<String>(
-                id: 'franchise-note-member',
-                label: t.franchise.chooseMember,
-                value: member.id,
-                disabled: widget.busy.contains(member.id),
-                options: [
-                  for (final part in members)
-                    PopoverOption(value: part.id, label: part.title),
-                ],
-                onChange: (id) => _edit(id, chooseMember: true),
-              ),
-            _editor(member.id, existing?.notes ?? ''),
-          ],
-          if (notes.isEmpty && !adding)
-            DetailNoteText(
-              text: t.detail.notesHint,
-              onTap: members.isNotEmpty ? _add : null,
+          if (adding)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: Workspace.related,
+              children: [
+                if (_chooseMember)
+                  TsundokuSelect<String>(
+                    id: 'franchise-note-member',
+                    label: t.franchise.chooseMember,
+                    value: member.id,
+                    disabled: widget.busy.contains(member.id),
+                    options: [
+                      for (final part in members)
+                        PopoverOption(value: part.id, label: part.title),
+                    ],
+                    onChange: (id) => _edit(id, chooseMember: true),
+                  ),
+                _editor(member.id, existing?.notes ?? ''),
+              ],
             ),
+          if (notes.isEmpty && !adding)
+            DetailNoteText(text: t.detail.notesHint, placeholder: true),
           for (final note in notes)
             if (note.mediaId != member?.id)
-              _GroupNote(
-                title: note.memberTitle,
-                text: note.notes,
+              DetailRecordEntry(
+                memberTitle: note.memberTitle,
                 editLabel: t.franchise.editNote,
                 deleteLabel: t.common.delete,
                 onEdit: () => _edit(note.mediaId),
                 onDelete: () => widget.onDeleteNote(note),
+                child: DetailNoteText(
+                  text: note.notes,
+                  onTap: () => _edit(note.mediaId),
+                ),
               )
-            else if (!adding) ...[
-              Text(
-                note.memberTitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w600),
+            else if (!adding)
+              DetailRecordEntry(
+                memberTitle: note.memberTitle,
+                editLabel: t.franchise.editNote,
+                deleteLabel: t.common.delete,
+                child: _editor(note.mediaId, note.notes),
               ),
-              _editor(note.mediaId, note.notes),
-            ],
         ],
       ),
     );
   }
-}
-
-class _GroupNote extends StatelessWidget {
-  const _GroupNote({
-    required this.title,
-    required this.text,
-    required this.editLabel,
-    required this.deleteLabel,
-    required this.onEdit,
-    required this.onDelete,
-  });
-
-  final String title;
-  final String text;
-  final String editLabel;
-  final String deleteLabel;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(
-      border: Border(
-        top: BorderSide(color: TsundokuTheme.of(context).borderSubtle),
-      ),
-    ),
-    padding: const EdgeInsets.only(top: 6),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 6,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 4,
-            children: [
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              DetailNoteText(text: text, onTap: onEdit),
-            ],
-          ),
-        ),
-        _GroupAction(
-          label: editLabel,
-          icon: LucideIcons.pencil,
-          iconOnly: true,
-          onPressed: onEdit,
-        ),
-        _GroupAction(
-          label: deleteLabel,
-          icon: LucideIcons.trash2,
-          iconOnly: true,
-          onPressed: onDelete,
-        ),
-      ],
-    ),
-  );
 }
 
 class _RecordInput {

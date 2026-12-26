@@ -11,6 +11,7 @@ import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/ui/button.dart';
+import 'package:tsundoku_flutter/shared/ui/confirm_dialog.dart';
 import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
@@ -347,6 +348,89 @@ Future<void> _pumpGroup(
 }
 
 void main() {
+  testWidgets(
+    'member text and sources wrap above the next record at double scale',
+    (tester) async {
+      const body = 'Город за рекой.\n\nThe journey continues between chapters.';
+      const context = 'На платформе, перед отправлением. Chapter twelve.';
+      final adapter = _GroupAdapter();
+      adapter.memberNotes['book-2'] = body;
+      adapter.memberNotes['book-1'] = 'Short note.';
+      adapter.memberQuotes['book-1']!.first
+        ..['text'] = body
+        ..['pageOrContext'] = context;
+      await _pumpGroup(
+        tester,
+        adapter,
+        size: const Size(390, 920),
+        textScale: 2,
+      );
+      final notes = find.byType(DetailNotesPanel);
+      final quotes = find.byType(DetailQuotePanel);
+      for (final panel in [notes, quotes]) {
+        final content = find.descendant(of: panel, matching: find.text(body));
+        final text = tester.widget<Text>(content);
+        expect(text.maxLines, isNull);
+        expect(text.style?.height, greaterThanOrEqualTo(1.4));
+        final divider = find.descendant(of: panel, matching: find.byType(Divider));
+        expect(divider, findsOneWidget);
+        final bounds = tester.getRect(content);
+        expect(bounds.bottom, lessThan(tester.getCenter(divider).dy));
+        expect(bounds.width, greaterThan(tester.getSize(panel).width * .75));
+        final delete = find.descendant(of: panel, matching: find.byTooltip('Delete')).first;
+        expect(tester.getSize(delete), const Size.square(48));
+      }
+      final reference = find.text('— $context');
+      expect(tester.widget<Text>(reference).maxLines, isNull);
+      expect(
+        tester.getBottomLeft(reference).dy,
+        lessThan(tester.getTopLeft(find.text('Second quote')).dy),
+      );
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  testWidgets('member deletion always requires a fresh confirmation', (
+    tester,
+  ) async {
+    final adapter = _GroupAdapter();
+    await _pumpGroup(tester, adapter);
+    final notes = find.byType(DetailNotesPanel);
+    final quotes = find.byType(DetailQuotePanel);
+    final container = ProviderScope.containerOf(tester.element(notes));
+    final dialogs = container.read(confirmDialogProvider.notifier);
+    for (final (panel, record) in [(notes, 'note'), (quotes, 'quote')]) {
+      final delete = find.descendant(
+        of: panel,
+        matching: find.byTooltip('Delete'),
+      ).first;
+      for (final confirm in [false, true]) {
+        await tester.ensureVisible(delete);
+        await tester.tap(delete);
+        await tester.pumpAndSettle();
+        final request = container.read(confirmDialogProvider).current!.request;
+        expect(request.key, 'delete-franchise-member-$record');
+        expect(request.danger, isTrue);
+        expect(request.allowRemember, isFalse);
+        if (confirm) {
+          await dialogs.settle(true, ConfirmRemember.none);
+        } else {
+          dialogs.cancel();
+        }
+        await tester.pumpAndSettle();
+        expect(
+          find.text(record == 'note' ? 'A member note' : 'First quote'),
+          confirm ? findsNothing : findsOneWidget,
+        );
+        expect(find.text('Second quote'), findsOneWidget);
+      }
+    }
+    expect(adapter.memberNotes['book-2'], isEmpty);
+    expect(adapter.memberQuotes['book-1']!.single['id'], 'quote-2');
+    expect(adapter.requests.where((r) => r.method == 'PUT'), hasLength(2));
+  });
+
   testWidgets('edits and adds franchise member notes inline', (tester) async {
     final adapter = _GroupAdapter();
     await _pumpGroup(tester, adapter);
@@ -366,14 +450,15 @@ void main() {
     expect(tester.widget<TextField>(editor).controller?.text, 'A member note');
     expect(tester.getSize(panel).height, tester.getSize(quotes).height);
     expect(find.byType(Dialog), findsNothing);
-    await tester.enterText(editor, 'Updated member note');
+    const updatedNote = 'Updated member note\n\nСравнить с первой главой.';
+    await tester.enterText(editor, updatedNote);
     await tester.pump();
     await tester.tap(
       find.descendant(of: panel, matching: find.byTooltip('Save')),
     );
     await tester.pumpAndSettle();
-    expect(adapter.memberNotes['book-2'], 'Updated member note');
-    expect(find.text('Updated member note'), findsOneWidget);
+    expect(adapter.memberNotes['book-2'], updatedNote);
+    expect(find.text(updatedNote), findsOneWidget);
 
     await tester.tap(
       find.descendant(of: panel, matching: find.byTooltip('Add')),

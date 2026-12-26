@@ -36,6 +36,12 @@ class _SmartDestinationSettings extends UiSettingsController {
 class _ImportPicker implements PlatformService {
   String? next;
   List<String>? extensions;
+  String? copied;
+
+  @override
+  Future<void> copyText(String text) async {
+    copied = text;
+  }
 
   @override
   Future<({String name, Uint8List bytes})?> pickFile({
@@ -511,6 +517,43 @@ void main() {
     ]) {
       expect(find.text(name), findsOneWidget);
     }
+  });
+
+  testWidgets('file templates disclose together and confirm the copied format', (
+    tester,
+  ) async {
+    final previous = platformService;
+    addTearDown(() => platformService = previous);
+    final picker = _ImportPicker();
+    platformService = picker;
+    await _pumpSubject(tester);
+    await tester.tap(find.text('Свой файл'));
+    await tester.pumpAndSettle();
+    final row = find.byKey(const ValueKey('import-templates'));
+    final labels = app_i18n.translationsFor(app_i18n.Locale.ru);
+    final copy = find.text(labels.common.copy);
+    final copied = find.text(labels.common.copied);
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(row), isSemantics(isExpanded: false));
+    await tester.tapAt(tester.getRect(row).centerRight - const Offset(12, 0));
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(row), isSemantics(isExpanded: true));
+    expect(copy, findsNWidgets(2));
+    await tester.ensureVisible(copy.last);
+    await tester.pumpAndSettle();
+    await tester.tap(copy.last);
+    await tester.pumpAndSettle();
+    expect(picker.copied, startsWith('title,type,status,'));
+    final csv = find.text(labels.importModal.templateCsvLabel);
+    expect(tester.getCenter(copied).dy, closeTo(tester.getCenter(csv).dy, 1));
+    await tester.pump(const Duration(seconds: 2));
+    expect(copy, findsNWidgets(2));
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(csv, findsNothing);
   });
 
   for (final (label, provider, file, extensions) in [

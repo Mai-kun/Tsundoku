@@ -9,6 +9,7 @@ import '../../../shared/theme/appearance.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/theme/visual_preferences.dart';
 import '../../../shared/theme/visual_roles.dart';
+import '../../../shared/ui/disclosure_button.dart';
 import '../../../shared/ui/segmented_control.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
@@ -60,8 +61,11 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
 
   void _edit(VisualPreferences next, {bool syncText = false}) {
     if (_status == _SaveState.saving) return;
-    if (syncText) _hex.text = next.customHex;
     setState(() {
+      if (syncText) {
+        _hex.text = next.customHex;
+        _picker = next.accentSource == AccentSource.custom;
+      }
       _invalid = VisualPreferences.parseHex(_hex.text) == null;
       _status = _SaveState.idle;
       // Use a distinct instance even on reset, for ownership-safe cleanup.
@@ -97,6 +101,11 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
 
   Future<void> _apply() async {
     if (_invalid) {
+      if (!_picker) {
+        setState(() => _picker = true);
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted || !_invalid) return;
+      }
       _hexFocus.requestFocus();
       final target = _hexFocus.context;
       if (target != null) await Scrollable.ensureVisible(target, alignment: .5);
@@ -190,6 +199,7 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
     final saving = _status == _SaveState.saving;
     final light = th.brightness == Brightness.light;
     final black = prefs.surface == SurfaceTreatment.deepBlack;
+    final custom = prefs.accentSource == AccentSource.custom;
     final unavailable =
         prefs.accentSource == AccentSource.system && system == null;
     final gap = th.gap;
@@ -284,7 +294,11 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
             const Divider(height: Workspace.hairline),
             _Setting(
               title: t.settingsModal.appearance.accentColorTitle,
-              description: unavailable ? a.unavailable : a.paletteDefault,
+              description: unavailable
+                  ? a.unavailable
+                  : custom
+                  ? a.paletteDefault
+                  : null,
               control: _choices(prefs.accentSource, {
                 AccentSource.palette: a.palette,
                 AccentSource.custom: a.custom,
@@ -292,78 +306,86 @@ class _AppearanceControlsState extends ConsumerState<AppearanceControls> {
                   AccentSource.system: a.system,
               }, (v) => _edit(prefs.copyWith(accentSource: v), syncText: true)),
             ),
-            _Setting(
-              title: a.color,
-              description: a.colorHint,
-              control: Wrap(
-                spacing: Workspace.related,
-                runSpacing: Workspace.related,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  for (final seed in _swatches)
-                    _Swatch(
-                      color: seed,
-                      label: a.swatch(value: _code(seed)),
-                      onTap: () => pick(seed),
-                      selected:
-                          prefs.accentSource == AccentSource.custom &&
-                          seed == prefs.customAccent,
-                    ),
-                  SizedBox(
-                    width: MediaQuery.textScalerOf(context).scale(120),
-                    child: Semantics(
-                      label: a.hex,
-                      child: TsundokuTextField(
-                        key: const ValueKey('appearance-hex'),
-                        focusNode: _hexFocus,
-                        controller: _hex,
-                        borderColor: _invalid ? th.roles.error : null,
-                        onChanged: (input) {
-                          final parsed = VisualPreferences.parseHex(input);
-                          _edit(
-                            parsed == null
-                                ? prefs
-                                : prefs.copyWith(
-                                    accentSource: AccentSource.custom,
-                                    customAccent: parsed,
-                                  ),
-                          );
-                        },
+            Row(
+              spacing: Workspace.related,
+              children: [
+                Container(
+                  height: Workspace.icon,
+                  width: Workspace.iconLarge,
+                  decoration: BoxDecoration(
+                    color: th.roles.accent,
+                    borderRadius: BorderRadius.circular(Workspace.radius),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    a.effectiveColor(value: _code(th.roles.accent)),
+                    style: text.bodyMedium,
+                  ),
+                ),
+              ],
+            ),
+            DisclosureButton(
+              key: const ValueKey('appearance-picker'),
+              label: a.picker,
+              expanded: _picker,
+              onPressed: saving
+                  ? null
+                  : () => setState(() => _picker = !_picker),
+            ),
+            if (_picker) ...[
+              _Setting(
+                title: custom ? a.color : a.inactiveColor,
+                description: custom ? a.colorHint : a.switchColorHint,
+                control: Wrap(
+                  spacing: Workspace.related,
+                  runSpacing: Workspace.related,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    for (final seed in _swatches)
+                      _Swatch(
+                        color: seed,
+                        label: a.swatch(value: _code(seed)),
+                        onTap: () => pick(seed),
+                        selected: custom && seed == prefs.customAccent,
+                      ),
+                    SizedBox(
+                      width: MediaQuery.textScalerOf(context).scale(120),
+                      child: Semantics(
+                        label: a.hex,
+                        child: TsundokuTextField(
+                          key: const ValueKey('appearance-hex'),
+                          focusNode: _hexFocus,
+                          controller: _hex,
+                          borderColor: _invalid ? th.roles.error : null,
+                          onChanged: (input) {
+                            final parsed = VisualPreferences.parseHex(input);
+                            _edit(
+                              parsed == null
+                                  ? prefs
+                                  : prefs.copyWith(
+                                      accentSource: AccentSource.custom,
+                                      customAccent: parsed,
+                                    ),
+                            );
+                          },
+                        ),
                       ),
                     ),
-                  ),
-                  TextButton.icon(
-                    icon: Icon(_picker ? Icons.expand_less : Icons.expand_more),
-                    label: Text(a.picker),
-                    onPressed: () => setState(() => _picker = !_picker),
-                  ),
-                ],
-              ),
-            ),
-            if (_invalid)
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  a.invalid,
-                  style: text.bodyMedium?.copyWith(color: th.roles.error),
+                  ],
                 ),
               ),
-            if (_picker) ...[
+              if (_invalid)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    a.invalid,
+                    style: text.bodyMedium?.copyWith(color: th.roles.error),
+                  ),
+                ),
               _Mixer(color: prefs.customAccent, onPick: pick, labels: t),
               Text(a.legacyHint, style: text.bodySmall),
             ],
-            _Setting(
-              title: a.effectiveColor(value: _code(th.roles.accent)),
-              control: Container(
-                height: Workspace.iconLarge,
-                width: Workspace.spacious,
-                decoration: BoxDecoration(
-                  color: th.roles.accent,
-                  border: Border.all(color: th.roles.edge),
-                  borderRadius: BorderRadius.circular(Workspace.radius),
-                ),
-              ),
-            ),
             const Divider(height: Workspace.hairline),
             _Setting(
               title: a.artwork,
@@ -643,13 +665,15 @@ class _PaletteCardState extends State<_PaletteCard> {
       excludeSemantics: true,
       child: Material(
         color: selected ? th.roles.selected : th.bgCard,
-        shape: RoundedRectangleBorder(
-          side: BorderSide(color: selected ? th.roles.edge : th.borderSubtle),
-          borderRadius: radius,
-        ),
+        borderRadius: radius,
+        animationDuration: Duration.zero,
         child: InkWell(
           onTap: widget.onTap,
           onFocusChange: (v) => setState(() => _focus = v),
+          hoverColor: selected ? Colors.transparent : th.roles.subtle,
+          focusColor: Colors.transparent,
+          highlightColor: th.roles.focusOverlay,
+          splashFactory: NoSplash.splashFactory,
           borderRadius: radius,
           child: Container(
             padding: const EdgeInsets.all(Workspace.related),

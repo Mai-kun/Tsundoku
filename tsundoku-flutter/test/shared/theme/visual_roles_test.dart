@@ -33,7 +33,7 @@ const _artwork = [
 ];
 
 void main() {
-  test('all 66 recipes and 22 stress inputs satisfy 220 contrast pairs', () {
+  test('all 66 recipes and 22 stress inputs satisfy 256 contrast pairs', () {
     var pairs = 0;
     for (final (prefs, mode) in _recipes()) {
       final label = '${prefs.palette} ${prefs.flavor} ${prefs.surface} $mode';
@@ -90,7 +90,7 @@ void main() {
         );
       }
     }
-    expect(pairs, 66 * 23 * 220);
+    expect(pairs, 66 * 23 * 256);
   });
 
   test('extreme accents preserve hue and apply independent role limits', () {
@@ -209,7 +209,7 @@ void main() {
     expect(detail.ring, overridden.ring);
     expect(detail.local, isNot(const Color(0xff00ffff)));
     expect(detail.local, isNot(detail.accent));
-    expect(_verify(detail, 'custom plus artwork'), 220);
+    expect(_verify(detail, 'custom plus artwork'), 256);
   });
 }
 
@@ -273,7 +273,7 @@ int _verify(VisualRoles r, String label) {
   check([r.icon, r.localIcon, r.accent, r.local], surfaces, 3);
   check([r.progress, r.localProgress], [...surfaces, r.track], 3);
   final focused = [
-    for (final base in [r.bg, r.card, r.pan])
+    for (final base in [r.bg, r.card, r.pan, r.selected, r.subtle])
       Color.alphaBlend(r.focusOverlay, base),
   ];
   check(

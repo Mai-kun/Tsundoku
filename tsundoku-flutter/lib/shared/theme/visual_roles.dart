@@ -218,7 +218,7 @@ final class VisualRoles {
     final tint = _mix(bg, wash, .07);
     final canvas = [bg, card, pan, subdued, pick, tint, header];
     final focus = _Backings(canvas).fit(colors.focus, 3);
-    canvas.addAll(_focused(focus));
+    canvas.addAll(_focused(focus, pick, tint));
     final ink = _Backings(canvas);
     // LogisticOne can have dark navigation even in a light workspace.
     final darkSide = side.computeLuminance() < .28;
@@ -267,8 +267,8 @@ final class VisualRoles {
     );
   }
 
-  List<Color> _focused(Color focus) => [
-    for (final surface in [bg, card, pan])
+  List<Color> _focused(Color focus, Color selection, Color hoverSurface) => [
+    for (final surface in [bg, card, pan, selection, hoverSurface])
       Color(Color.alphaBlend(_focusOverlay(focus), surface).toARGB32()),
   ];
 
@@ -310,7 +310,7 @@ final class VisualRoles {
       selected,
       subtle,
       backing,
-      ..._focused(ring),
+      ..._focused(ring, selected, subtle),
     ];
     final ink = _Backings(canvas);
     final bars = _Backings([...canvas, track]);

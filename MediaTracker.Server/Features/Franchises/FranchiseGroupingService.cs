@@ -403,8 +403,9 @@ public sealed class FranchiseGroupingService(
     private async Task<Guid?> FindLegacyGroupAsync(SqliteTransaction tx, IReadOnlyCollection<Guid> ids)
     {
         if (ids.Count < 2) return null;
-        var id = await Connection.ExecuteScalarAsync<string>(
-            """
+        using var command = Connection.CreateCommand();
+        command.Transaction = tx;
+        command.CommandText = """
             SELECT f.Id FROM Franchises f
             WHERE f.Id = (SELECT FranchiseId FROM MediaItems WHERE Id = @first)
                 AND f.IsUserConfirmed = 0
@@ -413,8 +414,11 @@ public sealed class FranchiseGroupingService(
                     SELECT 1 FROM MediaItems WHERE FranchiseId = f.Id
                         AND Id NOT IN (SELECT value FROM json_each(@members))
                 );
-            """, new { first = Key(ids.First()), count = ids.Count, members = WriteKeys(ids) }, tx);
-        return id is null ? null : Guid.Parse(id);
+            """;
+        command.Parameters.AddWithValue("@first", Key(ids.First()));
+        command.Parameters.AddWithValue("@count", ids.Count);
+        command.Parameters.AddWithValue("@members", WriteKeys(ids));
+        return await command.ExecuteScalarAsync() is string id ? Guid.Parse(id) : null;
     }
 
     private Task ConfirmLegacyGroupAsync(SqliteTransaction tx, Guid id, string type, string? title) =>
@@ -486,9 +490,9 @@ public sealed class FranchiseGroupingService(
                 );
             """, new { target = Key(target), members = WriteKeys(ids) }, tx);
 
-    private const string MembershipQuery = """
+    private const string MembershipQuery = $"""
         SELECT m.Id, m.Title, f.Id AS FranchiseId, m.FranchiseOrder,
-            CASE WHEN m.Movie_IsAnime = 1 OR m.TvShow_IsAnime = 1 THEN 'anime' ELSE lower(m.MediaType) END AS MediaType
+            {SqliteSchemaInitializer.FranchiseCategorySql} AS MediaType
         FROM MediaItems m
         LEFT JOIN Franchises f ON f.Id = m.FranchiseId AND f.IsUserConfirmed = 1
         """;

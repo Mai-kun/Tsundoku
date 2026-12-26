@@ -1,7 +1,7 @@
-using Dapper;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
 using MediaTracker.Server.Features.Franchises;
+using MediaTracker.Server.Features.Media.GetCreatorSummary;
 using MediaTracker.Server.Features.Media.GetMediaList;
 using MediaTracker.Server.Features.Media.GetMediaStats;
 using MediaTracker.Server.Infrastructure.Persistence;
@@ -26,7 +26,7 @@ public sealed class LegacyFranchiseMigrationTests
         await SeedGroupsAsync(db);
 
         // Recreate the v0.9.0 franchise columns and absence of review tables.
-        await db.Connection.ExecuteAsync("""
+        await db.ExecuteFixtureSqlAsync("""
             DROP TABLE FranchisePendingSuggestions;
             DROP TABLE FranchiseSuggestionBlacklist;
             ALTER TABLE Franchises DROP COLUMN MediaType;
@@ -42,26 +42,26 @@ public sealed class LegacyFranchiseMigrationTests
         if (interrupt)
         {
             // Fail the next transaction after the franchise step commits.
-            await db.Connection.ExecuteAsync("""
+            await db.ExecuteFixtureSqlAsync("""
                 DROP INDEX IX_MediaItems_CycleId;
                 CREATE TABLE IX_MediaItems_CycleId (Collision INTEGER);
                 """);
             var error = await Assert.ThrowsAsync<SqliteException>(() => db.EnsureSchemaAsync());
             Assert.Contains("IX_MediaItems_CycleId", error.Message);
-            Assert.Equal(3, await db.Connection.ExecuteScalarAsync<int>("PRAGMA user_version;"));
+            Assert.Equal(3L, await db.FixtureScalarAsync("PRAGMA user_version;"));
             Assert.Equal(before, await RelationshipsAsync(db));
-            await db.Connection.ExecuteAsync("DROP TABLE IX_MediaItems_CycleId;");
+            await db.ExecuteFixtureSqlAsync("DROP TABLE IX_MediaItems_CycleId;");
         }
 
         for (var pass = 0; pass < 2; pass++)
         {
             await db.EnsureSchemaAsync();
-            Assert.Equal(SqliteSchemaInitializer.CurrentSchemaVersion,
-                await db.Connection.ExecuteScalarAsync<int>("PRAGMA user_version;"));
+            Assert.Equal((long)SqliteSchemaInitializer.CurrentSchemaVersion,
+                await db.FixtureScalarAsync("PRAGMA user_version;"));
             Assert.Equal(before, await RelationshipsAsync(db));
             Assert.All(await db.GetAllFranchisesAsync(), group => Assert.False(group.IsUserConfirmed));
-            Assert.Empty(await db.Connection.QueryAsync<string>("PRAGMA foreign_key_check;"));
-            Assert.Equal("ok", await db.Connection.ExecuteScalarAsync<string>("PRAGMA integrity_check;"));
+            Assert.Null(await db.FixtureScalarAsync("PRAGMA foreign_key_check;"));
+            Assert.Equal("ok", await db.FixtureScalarAsync("PRAGMA integrity_check;"));
         }
     }
 
@@ -75,7 +75,7 @@ public sealed class LegacyFranchiseMigrationTests
         for (var i = 5; i <= 7; i++)
             await db.InsertMediaItemAsync(new Book { Id = Id(i), Title = $"Northern Cycle, Volume {i}", Author = "North" });
 
-        await db.Connection.ExecuteAsync($"""
+        await db.ExecuteFixtureSqlAsync($"""
             ALTER TABLE Franchises DROP COLUMN IsUserConfirmed;
             INSERT INTO FranchisePendingSuggestions
                 (Id, TargetFranchiseId, MediaType, MemberItemIdsJson, MatchConfidence, EvidenceSummary, Status, CreatedAt)
@@ -95,17 +95,17 @@ public sealed class LegacyFranchiseMigrationTests
             FROM FranchiseSuggestionBlacklist WHERE SourceKey LIKE 'franchise:%'
             """;
         var before = await RelationshipsAsync(db);
-        var suggestions = await db.Connection.QueryAsync<string>(review);
-        var blacklist = await db.Connection.QuerySingleAsync<string>(rejection);
+        var suggestions = await RowsAsync(db, review);
+        var blacklist = await db.FixtureScalarAsync(rejection);
 
         await db.EnsureSchemaAsync();
 
-        var pending = (await db.Connection.QueryAsync<string>(review)).ToArray();
+        var pending = await RowsAsync(db, review);
         Assert.Equal(suggestions, pending.Skip(1));
         Assert.Contains("Reading order", pending[0]);
-        Assert.Equal(2, await db.Connection.ExecuteScalarAsync<int>(
+        Assert.Equal(2L, await db.FixtureScalarAsync(
             "SELECT count(*) FROM FranchiseSuggestionBlacklist WHERE SourceKey LIKE 'item:%'"));
-        Assert.Equal(blacklist, await db.Connection.QuerySingleAsync<string>(rejection));
+        Assert.Equal(blacklist, await db.FixtureScalarAsync(rejection));
         Assert.Equal(before, await RelationshipsAsync(db));
         var migrated = Assert.Single(await db.GetAllFranchisesAsync(), group => group.Id == Id(8));
         Assert.False(migrated.IsUserConfirmed);
@@ -128,13 +128,13 @@ public sealed class LegacyFranchiseMigrationTests
         await using var db = new AppDbContext("Data Source=:memory:");
         await db.EnsureSchemaAsync();
         await SeedGroupsAsync(db);
-        await db.Connection.ExecuteAsync($"PRAGMA user_version = {version};");
+        await db.ExecuteFixtureSqlAsync($"PRAGMA user_version = {version};");
         var before = await RelationshipsAsync(db);
 
         if (version > SqliteSchemaInitializer.CurrentSchemaVersion)
         {
             await Assert.ThrowsAsync<UnsupportedSqliteSchemaVersionException>(() => db.EnsureSchemaAsync());
-            Assert.Equal(version, await db.Connection.ExecuteScalarAsync<int>("PRAGMA user_version;"));
+            Assert.Equal((long)version, await db.FixtureScalarAsync("PRAGMA user_version;"));
         }
         else
         {
@@ -197,10 +197,10 @@ public sealed class LegacyFranchiseMigrationTests
         Assert.False((await service.UpdateAsync(Id(8), new() { AddMemberIds = [Id(4)] }, default)).IsSuccess);
         Assert.Equal(links, await RelationshipsAsync(db));
         Assert.True((await service.UngroupAsync(Id(8), default)).IsSuccess);
-        Assert.Equal(2, await db.Connection.ExecuteScalarAsync<int>(
+        Assert.Equal(2L, await db.FixtureScalarAsync(
             "SELECT COUNT(*) FROM MediaItems WHERE FranchiseId IS NULL AND FranchiseOrder IS NULL"));
         Assert.Equal(1, await db.DeleteMediaItemAsync(Id(4)));
-        Assert.Equal(1, await db.Connection.ExecuteScalarAsync<int>(
+        Assert.Equal(1L, await db.FixtureScalarAsync(
             "SELECT COUNT(*) FROM MediaItems WHERE FranchiseId IS NOT NULL AND FranchiseOrder = 1"));
     }
 
@@ -242,13 +242,39 @@ public sealed class LegacyFranchiseMigrationTests
         movie.IsAnime = true;
         await db.UpdateMediaItemAsync(movie);
         Assert.True(Assert.IsType<Movie>(await db.LoadMediaItemAsync(Id(4))).IsAnime);
-        Assert.Equal(5, await db.Connection.ExecuteScalarAsync<int>(
+        Assert.Equal(5L, await db.FixtureScalarAsync(
             "SELECT COUNT(*) FROM MediaItems WHERE FranchiseId IS NOT NULL"));
+    }
+
+    [Fact]
+    public async Task MixedLegacyMembersWithStaleAnimeFlagsRemainSeparateInReviewAndCreatorCards()
+    {
+        await using var db = MediaFixtures.CreateDatabase("Data Source=:memory:");
+        await SeedGroupsAsync(db);
+        await db.ExecuteFixtureSqlAsync($"UPDATE MediaItems SET Movie_IsAnime = 1 WHERE FranchiseId = '{Id(9)}';");
+        var before = await RelationshipsAsync(db);
+        await MigrateAsync(db);
+        var service = new FranchiseGroupingService(db);
+        Assert.Equal(Id(8), Assert.Single((await service.GetSuggestionsAsync(default)).Suggestions).Id);
+        Assert.False((await service.CreateAsync(new([Id(4), Id(3)]), default)).IsSuccess);
+        var creator = new GetCreatorSummaryHandler(db);
+        var summary = await creator.HandleAsync("North", "author", null, default);
+        Assert.Equal(2, summary.TotalCount);
+        Assert.All(summary.OtherItems, item =>
+        {
+            Assert.Null(item.FranchiseId);
+            Assert.Null(item.FranchiseOrder);
+        });
+        Assert.True((await service.AcceptAsync(Id(8), default)).IsSuccess);
+        var grouped = await creator.HandleAsync("North", "author", null, default);
+        Assert.Equal(1, grouped.TotalCount);
+        Assert.All(grouped.OtherItems, item => Assert.Equal(Id(8), item.FranchiseId));
+        Assert.Equal(before, await RelationshipsAsync(db));
     }
 
     private static async Task MigrateAsync(AppDbContext db)
     {
-        await db.Connection.ExecuteAsync("ALTER TABLE Franchises DROP COLUMN IsUserConfirmed; PRAGMA user_version = 4;");
+        await db.ExecuteFixtureSqlAsync("ALTER TABLE Franchises DROP COLUMN IsUserConfirmed; PRAGMA user_version = 4;");
         await db.EnsureSchemaAsync();
     }
 
@@ -272,8 +298,18 @@ public sealed class LegacyFranchiseMigrationTests
 
     // Public library projections may hide unknown provenance. Inspect the stored links directly.
     private static async Task<string[]> RelationshipsAsync(AppDbContext db) =>
-        (await db.Connection.QueryAsync<string>("""
+        await RowsAsync(db, """
             SELECT json_array(m.Id, m.MediaType, m.FranchiseId, m.FranchiseOrder, f.Id, f.Name, f.Description, f.CoverUrl)
             FROM MediaItems m LEFT JOIN Franchises f ON f.Id = m.FranchiseId ORDER BY m.Id
-            """)).ToArray();
+            """);
+
+    private static async Task<string[]> RowsAsync(AppDbContext db, string sql)
+    {
+        using var command = db.Connection.CreateCommand();
+        command.CommandText = sql;
+        using var reader = await command.ExecuteReaderAsync();
+        var rows = new List<string>();
+        while (await reader.ReadAsync()) rows.Add(reader.GetString(0));
+        return rows.ToArray();
+    }
 }

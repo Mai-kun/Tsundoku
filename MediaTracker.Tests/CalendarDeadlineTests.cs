@@ -3,6 +3,7 @@ using System.Text.Json;
 using FluentAssertions;
 using MediaTracker.Server.Domain.Entities;
 using MediaTracker.Server.Domain.Enums;
+using MediaTracker.Server.Features.Franchises;
 using MediaTracker.Server.Features.Media.Calendar;
 using MediaTracker.Server.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,6 +13,30 @@ namespace MediaTracker.Tests;
 
 public class CalendarDeadlineTests(CustomWebApplicationFactory factory) : IClassFixture<CustomWebApplicationFactory>
 {
+    [Fact]
+    public async Task LegacyOrderOnlyCreatesASequelDeadlineAfterConfirmation()
+    {
+        using var client = factory.CreateClient();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var franchise = new Franchise { Id = Guid.NewGuid(), Name = "Legacy" };
+        await db.CreateFranchiseAsync(franchise);
+        var first = new Movie { Title = "Original", FranchiseId = franchise.Id, FranchiseOrder = 3 };
+        var sequel = new Movie
+        {
+            Title = "Sequel", FranchiseId = franchise.Id, FranchiseOrder = 20,
+            Status = MediaStatus.Planned, ReleaseDate = DateTime.UtcNow.AddDays(3),
+        };
+        await db.SeedMediaAsync(first, sequel);
+        const string url = "/api/media/calendar/backlog-deadlines";
+        var before = await client.GetFromJsonAsync<List<BacklogDeadlineDto>>(url);
+        Assert.DoesNotContain(before!, item => item.MediaId == sequel.Id);
+        var service = new FranchiseGroupingService(db);
+        Assert.Equal(franchise.Id, (await service.CreateAsync(new([first.Id, sequel.Id]), default)).Value);
+        var after = await client.GetFromJsonAsync<List<BacklogDeadlineDto>>(url);
+        Assert.Contains(after!, item => item.MediaId == sequel.Id);
+    }
+
     [Theory]
     [InlineData(4, 0, 3)]
     [InlineData(16, 1, 2)]

@@ -523,7 +523,10 @@ public static class CalendarEndpoints
         var conn = await db.OpenConnectionAsync(ct);
 
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT * FROM MediaItems WHERE FranchiseId = @fid;";
+        cmd.CommandText = """
+            SELECT m.* FROM MediaItems m JOIN Franchises f ON f.Id = m.FranchiseId
+            WHERE f.Id = @fid AND f.IsUserConfirmed = 1;
+            """;
         cmd.Parameters.Add(new SqliteParameter("@fid", upcoming.FranchiseId!.Value.ToString().ToUpperInvariant()));
         using var reader = await cmd.ExecuteReaderAsync(ct);
 

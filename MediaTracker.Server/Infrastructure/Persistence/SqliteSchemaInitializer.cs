@@ -286,6 +286,14 @@ public static partial class SqliteSchemaInitializer
 
     }
 
+    // Staged restores run on standalone connections without the matching UDF. Only the active
+    // subtype's flag contributes to the category, just as in AppDbContext.Matching.
+    internal const string FranchiseCategorySql = """
+        CASE WHEN (lower(trim(m.MediaType)) = 'movie' AND m.Movie_IsAnime <> 0)
+               OR (lower(trim(m.MediaType)) = 'tvshow' AND m.TvShow_IsAnime <> 0)
+             THEN 'anime' ELSE lower(trim(m.MediaType)) END
+        """;
+
     private static async Task MigrateFranchisesAsync(DbConnection connection, CancellationToken ct)
     {
         await using var tx = await connection.BeginTransactionAsync(ct);
@@ -323,7 +331,7 @@ public static partial class SqliteSchemaInitializer
             // ranks. While library reads project them as singles, also enforce rejections per item.
             using var review = connection.CreateCommand();
             review.Transaction = tx;
-            review.CommandText = """
+            review.CommandText = $"""
                 INSERT OR IGNORE INTO FranchiseSuggestionBlacklist (Id, MediaType, SourceKey, RejectedItemId, CreatedAt)
                 SELECT lower(hex(randomblob(16))), b.MediaType, 'item:' || lower(m.Id), b.RejectedItemId, b.CreatedAt
                 FROM FranchiseSuggestionBlacklist b
@@ -334,9 +342,8 @@ public static partial class SqliteSchemaInitializer
                 -- Use the original group ID for its review. No target is visible until confirmation.
                 -- Match the scanner's sorted GUID JSON so a dismissed or pending set stays unique.
                 WITH members AS (
-                    SELECT FranchiseId, Id,
-                        CASE WHEN Movie_IsAnime = 1 OR TvShow_IsAnime = 1 THEN 'anime' ELSE lower(MediaType) END AS category
-                    FROM MediaItems WHERE FranchiseId IS NOT NULL
+                    SELECT m.FranchiseId, m.Id, {FranchiseCategorySql} AS category
+                    FROM MediaItems m WHERE m.FranchiseId IS NOT NULL
                 )
                 INSERT OR IGNORE INTO FranchisePendingSuggestions
                     (Id, MediaType, MemberItemIdsJson, MatchConfidence, EvidenceSummary, Status, CreatedAt)

@@ -14,9 +14,14 @@ namespace MediaTracker.Server.Infrastructure.Persistence;
 
 public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
 {
+    // Stored legacy links are inactive until confirmed. Check current state inside the write
+    // so stale import or editor entities cannot change a newly confirmed group's category.
+    private const string ConfirmedMember =
+        "FranchiseId IS NOT NULL AND EXISTS (SELECT 1 FROM Franchises WHERE Id = MediaItems.FranchiseId AND IsUserConfirmed = 1)";
+
     // Group cards use the member's UpdatedAt to sort live progress activity.
     internal const string ProgressActivityColumns =
-        "LastActivityAt = @now, UpdatedAt = CASE WHEN FranchiseId IS NOT NULL THEN @now ELSE UpdatedAt END";
+        $"LastActivityAt = @now, UpdatedAt = CASE WHEN {ConfirmedMember} THEN @now ELSE UpdatedAt END";
 
     public AppDbContext(string connectionString)
     {
@@ -979,7 +984,7 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
         // switched attempts. Only a fenced editor or status command owns tracking.
         row.WriteCycleProgress = writeCycleProgress;
         var result = await conn.ExecuteAsync(
-            """
+            $"""
             UPDATE MediaItems SET
                 Title = @Title, Status = CASE WHEN CycleToken IS NULL OR @WriteCycleProgress THEN @Status ELSE Status END, Score = @Score, DetailedScoreJson = @DetailedScoreJson,
                 StartedAt = CASE WHEN CycleToken IS NULL OR @WriteCycleProgress THEN @StartedAt ELSE StartedAt END, FinishedAt = CASE WHEN CycleToken IS NULL OR @WriteCycleProgress THEN @FinishedAt ELSE FinishedAt END, LastActivityAt = CASE WHEN CycleToken IS NULL OR @WriteCycleProgress THEN @LastActivityAt ELSE LastActivityAt END,
@@ -1018,22 +1023,16 @@ public sealed partial class AppDbContext : IDisposable, IAsyncDisposable
                     ELSE RelationsCheckedAt END,
                 AchievementsJson = @AchievementsJson, RecommendationsJson = @RecommendationsJson,
                 RecommendationsUpdatedAt = @RecommendationsUpdatedAt, IsCustomEdited = @IsCustomEdited,
-                MediaType = CASE WHEN FranchiseId IS NULL OR EXISTS (
-                    SELECT 1 FROM Franchises WHERE Id = MediaItems.FranchiseId AND IsUserConfirmed = 0
-                ) THEN @MediaType ELSE MediaType END,
+                MediaType = CASE WHEN {ConfirmedMember} THEN MediaType ELSE @MediaType END,
                 Author = @Author, CurrentPage = CASE WHEN CycleToken IS NULL OR @WriteCycleProgress THEN @CurrentPage ELSE CurrentPage END,
                 TotalPages = @TotalPages, CurrentChapter = CASE WHEN CycleToken IS NULL OR @WriteCycleProgress THEN @CurrentChapter ELSE CurrentChapter END, TotalChapters = @TotalChapters,
                 Manga_Author = @Manga_Author, Manga_RomajiTitle = @Manga_RomajiTitle,
                 Manga_Format = @Manga_Format, CurrentVolume = CASE WHEN CycleToken IS NULL OR @WriteCycleProgress THEN @CurrentVolume ELSE CurrentVolume END,
                 Manga_TotalVolumes = @Manga_TotalVolumes, DurationMinutes = @DurationMinutes,
-                Director = @Director, Movie_IsAnime = CASE WHEN FranchiseId IS NULL OR EXISTS (
-                    SELECT 1 FROM Franchises WHERE Id = MediaItems.FranchiseId AND IsUserConfirmed = 0
-                ) THEN @Movie_IsAnime ELSE Movie_IsAnime END,
+                Director = @Director, Movie_IsAnime = CASE WHEN {ConfirmedMember} THEN Movie_IsAnime ELSE @Movie_IsAnime END,
                 Movie_Studio = @Movie_Studio,
                 Movie_RomajiTitle = @Movie_RomajiTitle, Network = @Network,
-                TvShow_IsAnime = CASE WHEN FranchiseId IS NULL OR EXISTS (
-                    SELECT 1 FROM Franchises WHERE Id = MediaItems.FranchiseId AND IsUserConfirmed = 0
-                ) THEN @TvShow_IsAnime ELSE TvShow_IsAnime END,
+                TvShow_IsAnime = CASE WHEN {ConfirmedMember} THEN TvShow_IsAnime ELSE @TvShow_IsAnime END,
                 TvShow_Studio = @TvShow_Studio,
                 TvShow_RomajiTitle = @TvShow_RomajiTitle,
                 TvShow_EpisodeDurationMinutes = @TvShow_EpisodeDurationMinutes,

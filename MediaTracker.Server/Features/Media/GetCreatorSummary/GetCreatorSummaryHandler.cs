@@ -67,18 +67,29 @@ public sealed class GetCreatorSummaryHandler(AppDbContext db) : IGetCreatorSumma
 
         var matches = rows.Select(row => row.ToEntity()).ToArray();
         IReadOnlyCollection<MediaItem> counted = matches;
-        if (role == "author" && matches.Any(item => item.FranchiseId is not null)
-            && await FranchiseCountingSettings.ReadAsync(db, ct) == FranchiseCountingSettings.GroupAsOne)
+        if (matches.Any(item => item.FranchiseId.HasValue))
         {
-            var groupIds = matches.Where(item => item.FranchiseId.HasValue)
-                .Select(item => item.FranchiseId!.Value).ToHashSet();
-            var franchises = (await db.GetAllFranchisesAsync(ct, confirmedOnly: true))
-                .Where(group => groupIds.Contains(group.Id)).ToList();
-            var knownIds = franchises.Select(group => group.Id).ToHashSet();
-            var allMembers = await db.LoadAllMediaItemsAsync(ct, includeDetailBlobs: false);
-            var relevant = allMembers.Where(item => item.FranchiseId is { } id && knownIds.Contains(id))
-                .Concat(matches.Where(item => item.FranchiseId is not { } id || !knownIds.Contains(id))).ToArray();
-            counted = FranchiseStatistics.ProjectTitles(relevant, franchises);
+            var confirmed = (await db.GetAllFranchisesAsync(ct, confirmedOnly: true)).ToDictionary(group => group.Id);
+            var knownIds = new HashSet<Guid>();
+            foreach (var item in matches)
+            {
+                if (item.FranchiseId is not { } id) continue;
+                if (confirmed.ContainsKey(id)) knownIds.Add(id);
+                else
+                {
+                    item.FranchiseId = null;
+                    item.FranchiseOrder = null;
+                }
+            }
+
+            if (role == "author" && knownIds.Count > 0
+                && await FranchiseCountingSettings.ReadAsync(db, ct) == FranchiseCountingSettings.GroupAsOne)
+            {
+                var allMembers = await db.LoadAllMediaItemsAsync(ct, includeDetailBlobs: false);
+                var relevant = allMembers.Where(item => item.FranchiseId is { } id && knownIds.Contains(id))
+                    .Concat(matches.Where(item => item.FranchiseId is null)).ToArray();
+                counted = FranchiseStatistics.ProjectTitles(relevant, knownIds.Select(id => confirmed[id]).ToArray());
+            }
         }
 
         var completedCount = 0;

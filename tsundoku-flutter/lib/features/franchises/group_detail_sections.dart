@@ -217,46 +217,29 @@ class _GroupLoadState extends StatelessWidget {
 }
 
 class _GroupAction extends StatelessWidget {
-  const _GroupAction({
-    required this.label,
-    this.icon,
-    this.onPressed,
-    this.iconOnly = false,
-  });
+  const _GroupAction({required this.label, this.icon, this.onPressed});
 
   final String label;
   final IconData? icon;
   final VoidCallback? onPressed;
-  final bool iconOnly;
 
   @override
   Widget build(BuildContext context) {
     final visual = TsundokuButton(
       size: ButtonSize.sm,
-      variant: ButtonVariant.outline,
+      variant: ButtonVariant.secondary,
       disabled: onPressed == null,
       onPressed: onPressed,
-      iconOnly: iconOnly,
-      child: iconOnly
-          ? Icon(icon, size: Workspace.iconSmall)
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: Workspace.related,
-              children: [
-                if (icon != null) Icon(icon, size: Workspace.iconSmall),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: Workspace.related,
+        children: [
+          if (icon != null) Icon(icon, size: Workspace.iconField),
+          Flexible(child: Text(label)),
+        ],
+      ),
     );
-    return iconOnly
-        ? Tooltip(message: label, child: visual)
-        : IntrinsicWidth(child: visual);
+    return IntrinsicWidth(child: visual);
   }
 }
 
@@ -829,8 +812,7 @@ class _GroupQuickFacts extends StatelessWidget {
     facts: [
       t.franchise.partCount(count: summary.memberCount),
       _mediaTypeLabel(summary.mediaType, t),
-      if (_groupReleaseLabel(summary.releaseStatus, t) case final status?)
-        status,
+      ?_groupReleaseLabel(summary.releaseStatus, t),
       if (summary.totalEpisodes > 0)
         t.detail.factsEpisodes(count: summary.totalEpisodes),
       if (summary.totalChapters > 0)

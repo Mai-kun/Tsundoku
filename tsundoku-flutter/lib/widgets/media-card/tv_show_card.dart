@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../entities/media/model/media_labels.dart';
-import '../../entities/media/ui/media_status_badge.dart';
 import '../../features/update-progress/optimistic_progress.dart';
 import '../../features/update-progress/series_progress_controller.dart';
 import '../../shared/i18n/index.dart';
@@ -124,20 +123,11 @@ class _TvShowCardState extends ConsumerState<TvShowCard> {
       progress: widget.props.showProgress
           ? (label: episodeText, current: watched, total: totalEpisodes)
           : null,
-      hoverBuilder: !props.showProgress ? null : () => showStepper
-          ? CardProgressControls(
+      hoverBuilder: !props.showProgress || !showStepper ? null :
+          () => CardProgressControls(
               onStep: (delta) => unawaited(stepEpisode(delta)),
               decrementDisabled: watched <= 0,
               incrementDisabled: atLastEpisode,
-            )
-          : MediaStatusBadge(
-              id: 'status-hover-${item.id}',
-              status: item.status,
-              onSelect: (next) {
-                if (props.onStatusChange != null) {
-                  BaseCard.changeStatus(context, props, next);
-                }
-              },
             ),
       children: CardTitleBlock(
         title: item.title,

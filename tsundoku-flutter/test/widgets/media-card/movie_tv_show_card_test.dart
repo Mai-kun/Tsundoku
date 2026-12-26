@@ -477,7 +477,7 @@ void main() {
       },
     );
 
-    testWidgets('F05a hover badge cancellation preserves completed progress', (
+    testWidgets('F05a poster badge cancellation preserves completed progress', (
       tester,
     ) async {
       final statuses = <MediaStatus>[];
@@ -495,7 +495,7 @@ void main() {
       );
       final badge = tester
           .widgetList<MediaStatusBadge>(find.byType(MediaStatusBadge))
-          .singleWhere((b) => b.id.startsWith('status-hover-'));
+          .single;
       badge.onSelect(MediaStatus.planned);
       await tester.pump();
       expect(container.read(confirmDialogProvider).current, isNotNull);
@@ -505,7 +505,7 @@ void main() {
       expect(adapter.seen.where((request) => request.method == 'PUT'), isEmpty);
     });
 
-    testWidgets('без onEpisodeStep → hover-слой с MediaStatusBadge', (
+    testWidgets('без onEpisodeStep остаётся одна кнопка статуса', (
       tester,
     ) async {
       await pump(
@@ -516,8 +516,8 @@ void main() {
           ),
         ),
       );
-      // Бейдж статуса в hover-слое (inProgress → Play) + бейдж в постере.
-      expect(find.byIcon(LucideIcons.play), findsNWidgets(2));
+      expect(find.byType(MediaStatusBadge), findsOneWidget);
+      expect(find.byIcon(LucideIcons.play), findsOneWidget);
       // Степперных кнопок нет.
       expect(find.byIcon(LucideIcons.plus), findsNothing);
     });

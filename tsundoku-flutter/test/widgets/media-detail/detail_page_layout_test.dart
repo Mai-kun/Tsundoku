@@ -4,6 +4,51 @@ import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/detail_page_layout.dart';
 
 void main() {
+  testWidgets('only a visible history action replaces the local Back', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final (width, available, scale, history, local) in [
+      (1440.0, 1200.0, 1.0, true, false),
+      (1440.0, 1200.0, 1.0, false, true),
+      (1440.0, 1200.0, 1.8, true, true),
+      (1024.0, 784.0, 1.0, true, false),
+      (1024.0, 740.0, 1.0, true, true),
+      (390.0, 390.0, 1.0, true, true),
+    ]) {
+      await tester.binding.setSurfaceSize(Size(width, 720));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTsundokuTheme(),
+          home: Material(
+            child: Align(
+              alignment: AlignmentDirectional.topStart,
+              child: SizedBox(
+                width: available,
+                child: MediaQuery(
+                  data: MediaQueryData(size: Size(width, 720), textScaler: TextScaler.linear(scale)),
+                  child: DetailPageLayout(
+                    padding: const EdgeInsets.all(24),
+                    hasShellBack: history,
+                    back: const Text('Back'),
+                    sidebar: const Text('Sidebar'),
+                    content: const Text('Content'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Back'), local ? findsOneWidget : findsNothing);
+      final sidebarY = tester.getTopLeft(find.text('Sidebar')).dy;
+      if (local) {
+        expect(sidebarY, greaterThan(tester.getBottomLeft(find.text('Back')).dy));
+      } else {
+        expect(sidebarY, 24);
+      }
+    }
+  });
+
   testWidgets('only a stacked sidebar takes over the detail title', (
     tester,
   ) async {

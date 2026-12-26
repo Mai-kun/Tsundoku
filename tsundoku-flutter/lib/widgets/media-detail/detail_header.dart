@@ -11,6 +11,7 @@ import '../../shared/i18n/index.dart';
 import '../../entities/media/model/media_labels.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
 import '../../shared/ui/button.dart';
+import 'detail_hero_columns.dart';
 import 'detail_page_layout.dart';
 import 'detail_synopsis_body.dart';
 import 'detail_synopsis_tab.dart';
@@ -118,17 +119,14 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
     );
     final showTitles = _showTitles && titles.isNotEmpty;
 
-    return Container(
-      padding: EdgeInsets.all(th.padding),
-      decoration: BoxDecoration(
-        color: th.roles.header,
-        borderRadius: BorderRadius.circular(Workspace.panelRadius),
-      ),
+    final stacked = DetailPageLayout.isStacked(context);
+    final hasSubtitle = titles.isNotEmpty || (widget.originalTitle?.isNotEmpty ?? false);
+    return DetailHeroPanel(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!DetailPageLayout.isStacked(context)) ...[
+          if (!stacked) ...[
             Semantics(
               header: true,
               child: Text(
@@ -142,7 +140,7 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
               facts,
             ],
           ],
-          if (titles.isNotEmpty || (widget.originalTitle?.isNotEmpty ?? false))
+          if (hasSubtitle)
             Padding(
               padding: const EdgeInsets.only(top: Workspace.tight),
               child: _subtitle(t, th),
@@ -163,7 +161,8 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
               ],
             ),
           ],
-          const SizedBox(height: 16),
+          if (!stacked || hasSubtitle || visibleRatings.isNotEmpty)
+            const SizedBox(height: Workspace.inset),
           Flexible(
             child: DetailSynopsisBody(
               t: t,

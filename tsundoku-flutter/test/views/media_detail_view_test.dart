@@ -19,6 +19,7 @@ import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart' show tProvider;
 import 'package:tsundoku_flutter/shared/search/omni_library.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart' show Workspace;
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/types/models.dart';
 import 'package:tsundoku_flutter/shared/ui/confirm_dialog.dart';
@@ -127,6 +128,8 @@ void main() {
     VoidCallback? onUpdate,
     SubTab initialSubTab = SubTab.overview,
     void Function(MediaItem)? onOpenRelated,
+    bool hasShellBack = false,
+    ValueChanged<String>? onOpenFranchise,
     Size size = const Size(1440, 900),
   }) async {
     tester.view.physicalSize = size;
@@ -159,6 +162,8 @@ void main() {
               onEdit: (_) {},
               initialSubTab: initialSubTab,
               onOpenRelated: onOpenRelated ?? (_) {},
+              hasShellBack: hasShellBack,
+              onOpenFranchise: onOpenFranchise,
               onSearch: (_) {},
               onOpenLists: () {},
             ),
@@ -1468,6 +1473,23 @@ void main() {
     await flushTimers(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
+  testWidgets('shell Back leaves the distinct franchise action available', (tester) async {
+    String? opened;
+    final container = await pumpView(
+      tester,
+      hasShellBack: true,
+      onOpenFranchise: (id) => opened = id,
+      handler: (request) => request.uri.path == '/api/media/m1'
+          ? jsonBody(mediaPayload({'franchiseId': 'g1', 'franchiseName': 'Frieren'}))
+          : jsonBody([]),
+    );
+    final t = container.read(tProvider);
+    expect(find.text(t.detail.backToLibrary), findsNothing);
+    await tester.tap(find.text(t.franchiseNavigation.partOfGroup(title: 'Frieren')));
+    expect(opened, 'g1');
+    await flushTimers(tester);
+  });
+
   for (final (label, size, isWide) in [
     ('wide', const Size(1440, 900), true),
     ('compact', const Size(390, 844), false),
@@ -1504,6 +1526,17 @@ void main() {
       if (isWide) {
         expect(facts.left, greaterThan(header.right));
         expect(facts.top, closeTo(header.top, 1));
+        final title = tester.getTopLeft(find.descendant(
+          of: find.byType(DetailHeader),
+          matching: find.text('Frieren'),
+        ));
+        final heading = tester.getTopLeft(find.descendant(
+          of: characteristics,
+          matching: find.text('Характеристики'),
+        ));
+        expect(heading.dy, title.dy);
+        expect(heading.dx - facts.left, closeTo(title.dx - header.left, .01));
+        expect(heading.dy, greaterThan(facts.top));
         expect(tabs.top, greaterThan(header.bottom));
         expect(facts.width / (facts.width + header.width), closeTo(0.4, 0.03));
       } else {
@@ -1511,6 +1544,10 @@ void main() {
         expect(facts.left, closeTo(header.left, 1));
       }
       expect(tabs.top, greaterThan(facts.bottom));
+      expect(
+        tabs.top - header.expandToInclude(facts).bottom,
+        closeTo(Workspace.field, .01),
+      );
       if (!isWide) {
         final sidebar = find.byType(DetailSidebar);
         final sidebarTop = tester.getTopLeft(sidebar).dy;

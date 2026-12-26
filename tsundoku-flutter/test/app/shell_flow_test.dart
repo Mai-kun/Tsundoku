@@ -217,6 +217,21 @@ void main() {
     expect(closeCount, 1);
   });
 
+  testWidgets('desktop detail uses the shell Back to return to the library', (tester) async {
+    final container = await _pumpShell(tester);
+    final labels = container.read(i18n.tProvider);
+    tester.widget<HomeView>(find.byType(HomeView)).onOpen(MediaItem.fromJson(_book));
+    await tester.pumpAndSettle();
+    expect(find.byType(MediaDetailView), findsOneWidget);
+    expect(find.text(labels.detail.backToLibrary), findsNothing);
+    final history = find.byTooltip(labels.arrowsFlow.back);
+    expect(history, findsOneWidget);
+    await tester.tap(history);
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeView), findsOneWidget);
+    expect(container.read(navigationHistoryProvider).canGoForward, isTrue);
+  });
+
   testWidgets('F01a nested detail overlays consume Back before the detail', (
     tester,
   ) async {

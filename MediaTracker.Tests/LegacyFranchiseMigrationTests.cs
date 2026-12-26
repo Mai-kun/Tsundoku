@@ -1,0 +1,161 @@
+using Dapper;
+using MediaTracker.Server.Domain.Entities;
+using MediaTracker.Server.Features.Franchises;
+using MediaTracker.Server.Infrastructure.Persistence;
+using Microsoft.Data.Sqlite;
+using Xunit;
+
+namespace MediaTracker.Tests;
+
+public sealed class LegacyFranchiseMigrationTests
+{
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SchemaThreeKeepsUnknownGroupsAndExactPositionsAcrossStartupAndRetry(bool interrupt)
+    {
+        await using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
+        await SeedGroupsAsync(db);
+
+        // Recreate the v0.9.0 franchise columns and absence of review tables.
+        await db.Connection.ExecuteAsync("""
+            DROP TABLE FranchisePendingSuggestions;
+            DROP TABLE FranchiseSuggestionBlacklist;
+            ALTER TABLE Franchises DROP COLUMN MediaType;
+            ALTER TABLE Franchises DROP COLUMN CustomTitle;
+            ALTER TABLE Franchises DROP COLUMN PrimaryCoverMediaId;
+            ALTER TABLE Franchises DROP COLUMN CustomCoverUrl;
+            ALTER TABLE Franchises DROP COLUMN UserRatingOverride;
+            ALTER TABLE Franchises DROP COLUMN UpdatedAt;
+            ALTER TABLE Franchises DROP COLUMN IsUserConfirmed;
+            PRAGMA user_version = 3;
+            """);
+        var before = await RelationshipsAsync(db);
+        if (interrupt)
+        {
+            // Fail the next transaction after the franchise step commits.
+            await db.Connection.ExecuteAsync("""
+                DROP INDEX IX_MediaItems_CycleId;
+                CREATE TABLE IX_MediaItems_CycleId (Collision INTEGER);
+                """);
+            var error = await Assert.ThrowsAsync<SqliteException>(() => db.EnsureSchemaAsync());
+            Assert.Contains("IX_MediaItems_CycleId", error.Message);
+            Assert.Equal(3, await db.Connection.ExecuteScalarAsync<int>("PRAGMA user_version;"));
+            Assert.Equal(before, await RelationshipsAsync(db));
+            await db.Connection.ExecuteAsync("DROP TABLE IX_MediaItems_CycleId;");
+        }
+
+        for (var pass = 0; pass < 2; pass++)
+        {
+            await db.EnsureSchemaAsync();
+            Assert.Equal(SqliteSchemaInitializer.CurrentSchemaVersion,
+                await db.Connection.ExecuteScalarAsync<int>("PRAGMA user_version;"));
+            Assert.Equal(before, await RelationshipsAsync(db));
+            Assert.All(await db.GetAllFranchisesAsync(), group => Assert.False(group.IsUserConfirmed));
+            Assert.Empty(await db.Connection.QueryAsync<string>("PRAGMA foreign_key_check;"));
+            Assert.Equal("ok", await db.Connection.ExecuteScalarAsync<string>("PRAGMA integrity_check;"));
+        }
+    }
+
+    [Fact]
+    public async Task SchemaFourKeepsPresentationPendingSuggestionsDismissalsAndRejections()
+    {
+        await using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
+        await SeedGroupsAsync(db);
+        var presentation = Assert.Single(await db.GetAllFranchisesAsync(), group => group.Id == Id(8));
+        for (var i = 5; i <= 7; i++)
+            await db.InsertMediaItemAsync(new Book { Id = Id(i), Title = $"Northern Cycle, Volume {i}", Author = "North" });
+
+        await db.Connection.ExecuteAsync($"""
+            ALTER TABLE Franchises DROP COLUMN IsUserConfirmed;
+            INSERT INTO FranchisePendingSuggestions
+                (Id, TargetFranchiseId, MediaType, MemberItemIdsJson, MatchConfidence, EvidenceSummary, Status, CreatedAt)
+            VALUES
+                ('{Id(11)}', NULL, 'book', '["{Id(5)}","{Id(6)}"]', 95, 'Series', 'Pending', '2026-01-01'),
+                ('{Id(12)}', '{Id(8)}', 'book', '["{Id(1)}","{Id(2)}","{Id(7)}"]', 85, 'Series', 'Dismissed', '2026-01-01');
+            INSERT INTO FranchiseSuggestionBlacklist (Id, MediaType, SourceKey, RejectedItemId, CreatedAt)
+            VALUES ('{Id(13)}', 'book', 'franchise:{Id(8)}', '{Id(7)}', '2026-01-02');
+            PRAGMA user_version = 4;
+            """);
+        const string review = """
+            SELECT json_array(Id, TargetFranchiseId, MediaType, MemberItemIdsJson, MatchConfidence,
+                EvidenceSummary, Status, CreatedAt) FROM FranchisePendingSuggestions ORDER BY Id
+            """;
+        const string rejection = """
+            SELECT json_array(Id, MediaType, SourceKey, RejectedItemId, CreatedAt)
+            FROM FranchiseSuggestionBlacklist WHERE SourceKey LIKE 'franchise:%'
+            """;
+        var before = await RelationshipsAsync(db);
+        var suggestions = await db.Connection.QueryAsync<string>(review);
+        var blacklist = await db.Connection.QuerySingleAsync<string>(rejection);
+
+        await db.EnsureSchemaAsync();
+
+        Assert.Equal(suggestions, await db.Connection.QueryAsync<string>(review));
+        Assert.Equal(blacklist, await db.Connection.QuerySingleAsync<string>(rejection));
+        Assert.Equal(before, await RelationshipsAsync(db));
+        var migrated = Assert.Single(await db.GetAllFranchisesAsync(), group => group.Id == Id(8));
+        Assert.False(migrated.IsUserConfirmed);
+        Assert.Equal(presentation.MediaType, migrated.MediaType);
+        Assert.Equal(presentation.CustomTitle, migrated.CustomTitle);
+        Assert.Equal(presentation.CustomCoverUrl, migrated.CustomCoverUrl);
+        Assert.Equal(presentation.PrimaryCoverMediaId, migrated.PrimaryCoverMediaId);
+        Assert.Equal(presentation.UserRatingOverride, migrated.UserRatingOverride);
+        Assert.Equal(presentation.UpdatedAt, migrated.UpdatedAt);
+        var service = new FranchiseGroupingService(db);
+        Assert.Contains((await service.GetSuggestionsAsync(default)).Suggestions, suggestion => suggestion.Id == Id(11));
+    }
+
+    [Theory]
+    [InlineData(9)]
+    [InlineData(10)]
+    [InlineData(SqliteSchemaInitializer.CurrentSchemaVersion + 1)]
+    public async Task ExistingConfirmationFlagsAndRelationshipsAreNeverReinterpreted(int version)
+    {
+        await using var db = new AppDbContext("Data Source=:memory:");
+        await db.EnsureSchemaAsync();
+        await SeedGroupsAsync(db);
+        await db.Connection.ExecuteAsync($"PRAGMA user_version = {version};");
+        var before = await RelationshipsAsync(db);
+
+        if (version > SqliteSchemaInitializer.CurrentSchemaVersion)
+        {
+            await Assert.ThrowsAsync<UnsupportedSqliteSchemaVersionException>(() => db.EnsureSchemaAsync());
+            Assert.Equal(version, await db.Connection.ExecuteScalarAsync<int>("PRAGMA user_version;"));
+        }
+        else
+        {
+            await db.EnsureSchemaAsync();
+        }
+
+        Assert.Equal(before, await RelationshipsAsync(db));
+        Assert.Equal(Id(8), Assert.Single(await db.GetAllFranchisesAsync(confirmedOnly: true)).Id);
+    }
+
+    private static Guid Id(int number) => Guid.Parse($"00000000-0000-0000-0000-{number:D12}");
+
+    private static async Task SeedGroupsAsync(AppDbContext db)
+    {
+        await db.CreateFranchiseAsync(new Franchise
+        {
+            Id = Id(8), Name = "Northern Cycle", Description = "Original", CoverUrl = "archive.png",
+            MediaType = "book", CustomTitle = "Reading order", PrimaryCoverMediaId = Id(2),
+            CustomCoverUrl = "custom.png", UserRatingOverride = 8.5, UpdatedAt = DateTime.UnixEpoch,
+            IsUserConfirmed = true,
+        });
+        await db.CreateFranchiseAsync(new Franchise { Id = Id(9), Name = "Cross-media collection" });
+        await db.InsertMediaItemAsync(new Book { Id = Id(1), Title = "Epilogue", Author = "North", FranchiseId = Id(8), FranchiseOrder = 20 });
+        await db.InsertMediaItemAsync(new Book { Id = Id(2), Title = "Journey", Author = "North", FranchiseId = Id(8), FranchiseOrder = 3 });
+        await db.InsertMediaItemAsync(new Book { Id = Id(3), Title = "Source", Author = "South", FranchiseId = Id(9), FranchiseOrder = 1 });
+        await db.InsertMediaItemAsync(new Movie { Id = Id(4), Title = "Adaptation", FranchiseId = Id(9), FranchiseOrder = null });
+    }
+
+    // Public library projections may hide unknown provenance. Inspect the stored links directly.
+    private static async Task<string[]> RelationshipsAsync(AppDbContext db) =>
+        (await db.Connection.QueryAsync<string>("""
+            SELECT json_array(m.Id, m.MediaType, m.FranchiseId, m.FranchiseOrder, f.Id, f.Name, f.Description, f.CoverUrl)
+            FROM MediaItems m LEFT JOIN Franchises f ON f.Id = m.FranchiseId ORDER BY m.Id
+            """)).ToArray();
+}

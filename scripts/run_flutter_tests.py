@@ -11,25 +11,8 @@ import subprocess
 import sys
 
 
-# Each pair is the matcher-produced masterImage/testImage SHA-256 from Phase 3.3.
-# An identical image pair gives the identical visual difference.
-KNOWN = {
-    ("media_detail_view_golden_test.dart", "media_detail_view golden"): (
-        "media_detail_view", 102292,
-        "3bafd836293168a8a781315c5e1835c30157770a11938aab802b1dc177c14ff6",
-        "1871167afdf4dcc965ce73b59d2076c864aac8d930a11ef86afcd31de07157fb",
-    ),
-    ("view_screenshots_test.dart", "golden 09_settings_import"): (
-        "09_settings_import", 537248,
-        "64588d87a3af0e0d8a9191268ff227fbc523121f266e2e980292a285a3a254e0",
-        "8ac42e59958673677750439fe60fe4f88368845d1cbcd7d8ca8f6d0ecac5b611",
-    ),
-    ("view_screenshots_test.dart", "golden 10_media_detail_view"): (
-        "10_media_detail_view", 756,
-        "a669e21841600e1faaf53683670a34198367361a675509b744a0bb1430367028",
-        "b9461e4ac36485adc3afd83da34b3c7bf3e6966f87304a79265030f8bee36f7e",
-    ),
-}
+# No historical pairs remain applicable after the approved redesign.
+KNOWN = {}
 EXCEPTION = "EXCEPTION CAUGHT BY "
 
 

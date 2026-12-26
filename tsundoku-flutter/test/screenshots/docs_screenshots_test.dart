@@ -402,6 +402,11 @@ void main() {
     await pumpReal(tester);
 
     // 28. 28_detail_noragami_fill_missing.png
+    final more = find.byKey(const ValueKey('detail-actions-more'));
+    await tester.ensureVisible(more);
+    await pumpReal(tester);
+    await tester.tap(more);
+    await pumpReal(tester);
     await tapText(tester, t.detail.fillMissing);
     final fillMissing = find.byType(FillMissingModal);
     expect(fillMissing, findsOneWidget);
@@ -420,7 +425,10 @@ void main() {
     expect(fillMissing, findsNothing);
 
     // 29. 29_detail_noragami_covers.png
-    await tapText(tester, t.coversModal.openCovers);
+    await tester.tap(more);
+    await pumpReal(tester);
+    await tester.tap(find.text(t.coversModal.openCovers).hitTestable().last);
+    await pumpReal(tester);
     final covers = find.byType(CoverManagerModal);
     expect(covers, findsOneWidget);
     await pumpReal(tester, wait: const Duration(milliseconds: 550), steps: 6);

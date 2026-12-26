@@ -2005,47 +2005,28 @@ class _CalendarViewState extends ConsumerState<CalendarView>
   }
 
   Widget _buildEmptyBox(Translations t, TsundokuTheme tokens) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 288),
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: tokens.bgSurface,
-        borderRadius: BorderRadius.circular(Workspace.radius),
-      ),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: tokens.bgCard,
-                borderRadius: BorderRadius.circular(Workspace.radius),
-              ),
-              child: Icon(
-                LucideIcons.calendarDays,
-                size: 22,
-                color: tokens.textMuted,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              t.views.calendarEmptyTitle,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: tokens.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              t.views.calendarEmptyHint,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: tokens.textMuted),
-            ),
-          ],
-        ),
+    final typography = Theme.of(context).textTheme;
+    return Padding(
+      padding: EdgeInsets.all(tokens.padding),
+      child: Column(
+        spacing: Workspace.tight,
+        children: [
+          Icon(
+            LucideIcons.calendarDays,
+            size: Workspace.iconLarge,
+            color: tokens.textMuted,
+          ),
+          Text(
+            t.views.calendarEmptyTitle,
+            textAlign: TextAlign.center,
+            style: typography.titleMedium,
+          ),
+          Text(
+            t.views.calendarEmptyHint,
+            textAlign: TextAlign.center,
+            style: typography.bodyMedium?.copyWith(color: tokens.textMuted),
+          ),
+        ],
       ),
     );
   }

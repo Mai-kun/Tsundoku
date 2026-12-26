@@ -220,6 +220,7 @@ class _SearchCommandFieldState extends ConsumerState<SearchCommandField> {
             ? searchCommandSuggestions(draft.token, aliases)
             : const <String>[];
         final field = TsundokuTextField(
+          borderColor: th.borderSubtle,
           contentPadding: const EdgeInsetsDirectional.only(
             start: Workspace.related,
           ),

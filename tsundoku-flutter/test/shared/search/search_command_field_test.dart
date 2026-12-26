@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/search/search_command_field.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
+import 'package:tsundoku_flutter/shared/ui/text_field.dart';
 
 void main() {
   testWidgets(
@@ -48,6 +50,9 @@ void main() {
           ),
         ),
       );
+      final field = find.byType(TsundokuTextField);
+      final theme = TsundokuTheme.of(tester.element(field));
+      expect(tester.widget<TsundokuTextField>(field).borderColor, theme.borderSubtle);
       await tester.pumpAndSettle();
       final actions = find.byType(IconButton);
       final category = find.byKey(const ValueKey('search-category-filter'));

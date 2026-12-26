@@ -287,9 +287,7 @@ class _ActivityButtonState extends State<_ActivityButton>
         clipBehavior: Clip.none,
         children: [
           TsundokuButton(
-            variant: widget.compact
-                ? ButtonVariant.ghost
-                : ButtonVariant.secondary,
+            variant: ButtonVariant.ghost,
             size: ButtonSize.icon,
             iconOnly: true,
             onPressed: widget.onPressed,

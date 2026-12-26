@@ -14,7 +14,7 @@ class SegmentedOption<T> {
 /// full-width unless [expand] is explicitly set to true).
 /// Matches Svelte styling:
 /// - Background `bgCard` or `#131720` / `white/[0.04]`, border `white/5`, rounded 12px, padding 3px/4px.
-/// - Selected tab: `bgAccent` (or custom [activeColor]), font-weight 600, text white.
+/// - Selected tab uses the selected surface and strong text.
 /// - Inactive tabs: transparent, text-muted, font-weight 500, hover: text-ink.
 class TsundokuSegmentedControl<T> extends StatefulWidget {
   final List<SegmentedOption<T>> options;
@@ -171,11 +171,11 @@ class _TsundokuSegmentedControlState<T>
   Widget _buildControl(BuildContext context, {required bool vertical}) {
     final th = TsundokuTheme.of(context);
     final bg = widget.backgroundColor ?? th.bgCard;
-    final actBg = widget.activeColor ?? th.accent;
+    final actBg = widget.activeColor ?? th.roles.selected;
     final actText =
         widget.activeTextColor ??
         (widget.activeColor == null
-            ? th.roles.onAccent
+            ? th.textPrimary
             : actBg.computeLuminance() > .179
             ? Colors.black
             : Colors.white);

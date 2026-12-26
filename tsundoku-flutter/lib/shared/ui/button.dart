@@ -165,7 +165,7 @@ class _TsundokuButtonState extends State<TsundokuButton> {
     final activeHover = enabled && _hovered;
 
     final Color effectiveBg = !enabled && !widget.loading
-        ? th.roles.subdued
+        ? widget.variant == ButtonVariant.ghost ? Colors.transparent : th.roles.subdued
         : enabled && _pressed && widget.variant == ButtonVariant.primary
         ? local
               ? th.roles.localHover
@@ -180,7 +180,7 @@ class _TsundokuButtonState extends State<TsundokuButton> {
         : background;
 
     final Color effectiveText = !enabled && !widget.loading
-        ? th.roles.muted
+        ? th.roles.disabled
         : activeHover && widget.variant == ButtonVariant.ghost
         ? th.textPrimary
         : text;
@@ -198,7 +198,7 @@ class _TsundokuButtonState extends State<TsundokuButton> {
               color: activeHover ? th.borderStrong : th.borderSubtle,
             ),
             ButtonVariant.outline => BorderSide(
-              color: activeHover ? th.roles.ring : th.borderStrong,
+              color: activeHover ? th.borderStrong : th.borderSubtle,
             ),
             ButtonVariant.primary when enabled => BorderSide(
               color: local ? th.roles.localEdge : th.roles.edge,

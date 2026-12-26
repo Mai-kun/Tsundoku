@@ -108,6 +108,16 @@ void main() {
       final fill = data.filledButtonTheme.style!;
       expect(fill.backgroundColor!.resolve(hovered), r.hover);
       expect(fill.backgroundColor!.resolve(pressed), r.pressed);
+      final toolbar = data.iconButtonTheme.style!;
+      expect(toolbar.foregroundColor!.resolve({}), r.icon);
+      expect(toolbar.backgroundColor!.resolve(disabled), Colors.transparent);
+      expect(toolbar.foregroundColor!.resolve(disabled), r.disabled);
+      expect(toolbar.backgroundColor!.resolve(selected), r.selected);
+      expect(toolbar.foregroundColor!.resolve(selected), r.link);
+      expect(toolbar.backgroundColor!.resolve(hovered), r.subtle);
+      expect(toolbar.backgroundColor!.resolve(pressed), r.selected);
+      expect(toolbar.side!.resolve(focused)!.color, r.ring);
+      expect(data.outlinedButtonTheme.style!.side!.resolve({})!.color, r.line);
       expect(fill.backgroundColor!.resolve(disabled), r.subdued);
       expect(fill.foregroundColor!.resolve(disabled), r.disabled);
       expect(fill.side!.resolve(focused)!.width, 2);

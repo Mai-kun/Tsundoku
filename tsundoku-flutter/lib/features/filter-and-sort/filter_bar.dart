@@ -314,8 +314,8 @@ class FilterTrigger extends StatelessWidget {
       child: Container(
         constraints: BoxConstraints(minHeight: target, minWidth: target),
         decoration: BoxDecoration(
-          color: open ? th.roles.selected : th.bgElevated,
-          border: Border.all(color: open ? th.roles.ring : th.borderStrong),
+          color: open ? th.roles.selected : th.bgCard,
+          border: Border.all(color: open ? th.roles.ring : th.borderSubtle),
           borderRadius: BorderRadius.circular(Workspace.radius),
         ),
         child: label == null

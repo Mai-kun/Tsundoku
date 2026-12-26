@@ -68,10 +68,10 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
     splashFactory: NoSplash.splashFactory,
     overlayColor: const WidgetStatePropertyAll(Colors.transparent),
     foregroundColor: WidgetStateProperty.resolveWith(
-      (states) => states.contains(WidgetState.disabled) ? r.disabled : r.link,
+      (states) => states.contains(WidgetState.disabled) ? r.disabled : states.contains(WidgetState.selected) ? r.link : r.text,
     ),
     backgroundColor: WidgetStateProperty.resolveWith((states) {
-      if (states.contains(WidgetState.disabled)) return r.subdued;
+      if (states.contains(WidgetState.disabled)) return Colors.transparent;
       if (states.contains(WidgetState.pressed) ||
           states.contains(WidgetState.selected)) {
         return r.selected;
@@ -112,7 +112,7 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
         return BorderSide(width: 2, color: r.ring);
       }
       return BorderSide(
-        color: states.contains(WidgetState.disabled) ? r.line : r.input,
+        color: states.contains(WidgetState.hovered) && !states.contains(WidgetState.disabled) ? r.input : r.line,
       );
     }),
   );
@@ -120,7 +120,7 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
   final stateLayer = WidgetStateProperty.resolveWith<Color>((states) {
     if (states.contains(WidgetState.disabled)) return Colors.transparent;
     if (states.contains(WidgetState.focused)) {
-      return r.ring.withValues(alpha: .22);
+      return r.focusOverlay;
     }
     if (states.contains(WidgetState.pressed)) return r.selected;
     return states.contains(WidgetState.hovered) ? r.subtle : Colors.transparent;
@@ -171,7 +171,7 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
     cardColor: r.card,
     secondaryHeaderColor: r.subdued,
     hoverColor: r.subtle,
-    focusColor: r.ring.withValues(alpha: .22),
+    focusColor: r.focusOverlay,
     splashFactory: NoSplash.splashFactory,
     splashColor: Colors.transparent,
     highlightColor: Colors.transparent,
@@ -209,7 +209,11 @@ ThemeData buildTsundokuTheme({TsundokuTheme? tokens}) {
         ),
       ),
     ),
-    iconButtonTheme: IconButtonThemeData(style: buttons),
+    iconButtonTheme: IconButtonThemeData(style: buttons.copyWith(
+      foregroundColor: WidgetStateProperty.resolveWith((states) =>
+        states.contains(WidgetState.disabled) ? r.disabled :
+        states.contains(WidgetState.selected) ? r.link : r.icon),
+    )),
     checkboxTheme: CheckboxThemeData(
       overlayColor: stateLayer,
       fillColor: WidgetStateProperty.resolveWith((states) {

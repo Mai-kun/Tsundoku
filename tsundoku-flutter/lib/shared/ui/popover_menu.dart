@@ -621,11 +621,7 @@ class TsundokuSelect<T> extends StatelessWidget {
           color: disabled ? th.roles.subdued : th.bgCard,
           borderRadius: BorderRadius.circular(Workspace.radius),
           border: Border.all(
-            color: disabled
-                ? th.borderSubtle
-                : ctx.isOpen
-                ? th.roles.ring
-                : th.roles.input,
+            color: !disabled && ctx.isOpen ? th.roles.ring : th.borderSubtle,
           ),
         ),
         child: Row(

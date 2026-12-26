@@ -142,9 +142,7 @@ class Header extends ConsumerWidget {
                 Tooltip(
                   message: t.header.exit,
                   child: TsundokuButton(
-                    variant: compact
-                        ? ButtonVariant.ghost
-                        : ButtonVariant.secondary,
+                    variant: ButtonVariant.ghost,
                     size: ButtonSize.icon,
                     iconOnly: true,
                     onPressed: onExitClick,
@@ -210,8 +208,6 @@ class Header extends ConsumerWidget {
                               LucideIcons.arrowLeft,
                               size: Workspace.icon,
                             ),
-                            color: th.textPrimary,
-                            disabledColor: th.roles.disabled,
                             onPressed: onBack,
                           ),
                           IconButton(
@@ -220,8 +216,6 @@ class Header extends ConsumerWidget {
                               LucideIcons.arrowRight,
                               size: Workspace.icon,
                             ),
-                            color: th.textPrimary,
-                            disabledColor: th.roles.disabled,
                             onPressed: onForward,
                           ),
                           const SizedBox(width: 8),
@@ -320,9 +314,7 @@ class _CenteredSearch extends ConsumerWidget {
               return Tooltip(
                 message: searchTooltip,
                 child: TsundokuButton(
-                  variant: compact
-                      ? ButtonVariant.ghost
-                      : ButtonVariant.secondary,
+                  variant: ButtonVariant.ghost,
                   size: ButtonSize.icon,
                   iconOnly: true,
                   onPressed: onSearch,

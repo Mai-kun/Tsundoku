@@ -16,6 +16,7 @@ import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/index.dart';
 import '../../../shared/ui/button.dart';
+import '../../../shared/ui/selection_tile.dart';
 import '../../../shared/ui/tsundoku_scroll.dart';
 import '../detail_types.dart';
 import '../../../shared/utils/ui_settings.dart';
@@ -845,33 +846,41 @@ class _SeasonRibbonCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return SelectionSurface(
+      selected: active,
       onTap: onTap,
       child: Container(
-        width: 112, // w-28
+        width: 112,
         padding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 8,
-        ), // px-3 py-2
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8), // rounded-lg
-          border: Border.all(
-            color: active ? th.roles.localProgress : th.borderSubtle,
-          ),
-          color: active ? th.bgActive : th.bgSurface,
+          horizontal: Workspace.field,
+          vertical: Workspace.related,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              t.progress.seasonN(n: season.seasonNumber),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700, // font-bold
-                color: th.textPrimary,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    selected: active,
+                    child: Text(
+                      t.progress.seasonN(n: season.seasonNumber),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: th.textPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+                Icon(
+                  active ? LucideIcons.check : null,
+                  size: Workspace.iconSmall,
+                  color: th.roles.link,
+                ),
+              ],
             ),
             Text(
               t.card.episodes(

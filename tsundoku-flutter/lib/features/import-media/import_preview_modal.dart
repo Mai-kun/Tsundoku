@@ -18,6 +18,7 @@ import 'package:tsundoku_flutter/shared/types/dtos.dart';
 import 'package:tsundoku_flutter/shared/types/import_file_report.dart';
 import 'package:tsundoku_flutter/shared/ui/modal.dart';
 import 'package:tsundoku_flutter/shared/ui/popover_menu.dart';
+import 'package:tsundoku_flutter/shared/ui/selection_tile.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_image.dart';
 import 'package:tsundoku_flutter/shared/ui/tsundoku_scroll.dart';
 
@@ -1516,19 +1517,15 @@ class _GroupCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 4),
-      decoration: BoxDecoration(
-        color: active ? th.bgHover : Colors.transparent,
-        borderRadius: BorderRadius.circular(Workspace.radius),
-        border: Border.all(color: active ? th.accent : Colors.transparent),
-      ),
-      child: InkWell(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Workspace.tight),
+      child: SelectionSurface(
+        selected: active,
         onTap: onTapCard,
-        hoverColor: th.bgHover,
-        borderRadius: BorderRadius.circular(Workspace.radius),
+        outlined: false,
+        background: Colors.transparent,
         child: Padding(
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.all(Workspace.related),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1541,18 +1538,26 @@ class _GroupCard extends StatelessWidget {
                   ),
                   const SizedBox(width: Workspace.related),
                   Expanded(
-                    child: Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: th.textPrimary,
+                    child: Semantics(
+                      selected: active,
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: th.textPrimary,
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  Icon(
+                    active ? LucideIcons.listFilter : null,
+                    size: Workspace.iconSmall,
+                    color: th.roles.link,
+                  ),
+                  const SizedBox(width: Workspace.related),
                   Text(
                     '$selectedCount / $totalCount',
                     style: TextStyle(

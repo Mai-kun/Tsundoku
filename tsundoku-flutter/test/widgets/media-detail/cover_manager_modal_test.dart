@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/index.dart';
 import 'package:tsundoku_flutter/shared/ui/toast.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/cover_manager_modal.dart';
@@ -144,6 +145,24 @@ void main() {
     expect(find.text('Управление обложками'), findsOneWidget);
     expect(find.text('2'), findsOneWidget); // счётчик
     expect(find.text('Активная'), findsOneWidget); // c1 активная
+    final active = find.byKey(const ValueKey('c1'));
+    final roles = TsundokuTheme.of(tester.element(active)).roles;
+    final card = tester.firstWidget<Material>(
+      find.descendant(of: active, matching: find.byType(Material)),
+    );
+    expect(
+      (card.shape! as RoundedRectangleBorder).side,
+      BorderSide(color: roles.line),
+    );
+    expect(
+      find.ancestor(
+        of: find.text('Активная'),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Material && widget.color == roles.selected,
+        ),
+      ),
+      findsOneWidget,
+    );
     expect(find.byIcon(LucideIcons.trash2), findsNWidgets(2));
     // Источник виден и без наведения.
     expect(find.text('AniList'), findsOneWidget);

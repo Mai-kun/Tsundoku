@@ -401,6 +401,22 @@ void main() {
       expect(tester.widget<TsundokuBadge>(active).tone, BadgeTone.success);
       expect(find.text('Переключиться'), findsOneWidget);
 
+      BoxDecoration profile(String id) {
+        final row = tester.firstWidget<Container>(
+          find.descendant(
+            of: find.byKey(ValueKey(id)),
+            matching: find.byType(Container),
+          ),
+        );
+        return row.decoration! as BoxDecoration;
+      }
+
+      final roles = TsundokuTheme.of(tester.element(active)).roles;
+      expect(profile('local').color, roles.selected);
+      expect(profile('nas').color, roles.card);
+      expect(profile('local').border, Border.all(color: roles.line));
+      expect(profile('nas').border, profile('local').border);
+
       final probesOnStartup = pings;
       await tester.tap(
         find.descendant(

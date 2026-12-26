@@ -10,8 +10,7 @@ class SegmentedOption<T> {
   const SegmentedOption({required this.value, required this.label, this.icon});
 }
 
-/// One shared surface. The selected segment uses either a checkmark or
-/// an edge. Keyboard focus is painted over the control without resizing it.
+/// A check or underline marks selection. Only focus outlines the segment.
 class TsundokuSegmentedControl<T> extends StatefulWidget {
   final List<SegmentedOption<T>> options;
   final T value;
@@ -243,22 +242,19 @@ class _TsundokuSegmentedControlState<T>
                   ? Workspace.tight
                   : 0,
             ),
-            foregroundDecoration:
-                focused || (isSelected && !widget.showCheckmark)
+            foregroundDecoration: focused
                 ? BoxDecoration(
                     border: Border.all(
-                      color: focused
-                          ? (isSelected && widget.activeColor != null
-                                ? actText
-                                : th.roles.ring)
-                          : widget.enabled
-                          ? th.roles.edge
-                          : th.roles.line,
-                      width: focused
-                          ? Workspace.focusWidth
-                          : Workspace.hairline,
+                      color: isSelected && widget.activeColor != null
+                          ? actText
+                          : th.roles.ring,
+                      width: Workspace.focusWidth,
                     ),
                     borderRadius: BorderRadius.circular(Workspace.radius),
+                  )
+                : isSelected && !widget.showCheckmark
+                ? BoxDecoration(
+                    border: Border(bottom: BorderSide(color: fgColor)),
                   )
                 : null,
             decoration: BoxDecoration(

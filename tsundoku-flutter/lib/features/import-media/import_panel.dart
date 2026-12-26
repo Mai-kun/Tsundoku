@@ -1514,22 +1514,21 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   }) {
     final active = _activeResultTab == tab;
     final theme = TsundokuTheme.of(context);
-    return InkWell(
+    return SelectionSurface(
+      selected: active,
       onTap: () => setState(() => _activeResultTab = active ? null : tab),
-      borderRadius: BorderRadius.circular(Workspace.radius),
-      child: Container(
+      child: Padding(
         padding: const EdgeInsets.all(Workspace.field),
-        decoration: BoxDecoration(
-          color: active ? theme.bgActive : theme.bgCard,
-          borderRadius: BorderRadius.circular(Workspace.radius),
-          border: Border.all(
-            color: active ? theme.roles.ring : theme.borderSubtle,
-          ),
-        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: TextStyle(fontSize: 12, color: theme.textMuted)),
+            Semantics(
+              expanded: active,
+              child: Text(
+                label,
+                style: TextStyle(fontSize: 12, color: theme.textMuted),
+              ),
+            ),
             const SizedBox(height: 4),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,

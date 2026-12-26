@@ -575,10 +575,7 @@ class _CoverTile extends StatelessWidget {
       child: Material(
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          side: BorderSide(
-            color: active ? th.success : th.borderSubtle,
-            width: active ? 2 : 1,
-          ),
+          side: BorderSide(color: th.borderSubtle),
           borderRadius: BorderRadius.circular(Workspace.radius),
         ),
         child: Stack(
@@ -605,7 +602,7 @@ class _CoverTile extends StatelessWidget {
             Align(
               alignment: Alignment.topCenter,
               child: Material(
-                color: th.bgSurface,
+                color: active ? th.roles.selected : th.bgSurface,
                 child: Row(
                   children: [
                     if (active) ...[

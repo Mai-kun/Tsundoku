@@ -28,6 +28,7 @@ import '../shared/ui/confirm_dialog.dart';
 import '../shared/ui/lightbox.dart';
 import '../shared/ui/panel.dart';
 import '../shared/ui/popover_menu.dart';
+import '../shared/ui/selection_tile.dart';
 import '../shared/ui/toast.dart';
 import '../shared/ui/tsundoku_image.dart';
 import '../widgets/media-card/card_title_block.dart' show cardCaptionHeight;

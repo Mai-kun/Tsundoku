@@ -304,13 +304,11 @@ class _LibraryResetDialogState extends ConsumerState<LibraryResetDialog> {
       horizontalTitleGap: 4,
       minTileHeight: 44,
       selected: selected,
-      selectedTileColor: theme.bgActive,
+      selectedTileColor: theme.roles.selected,
       tileColor: theme.bgSurface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Workspace.radius),
-        side: BorderSide(
-          color: selected ? theme.accentSoft : theme.borderSubtle,
-        ),
+        side: selected ? BorderSide.none : BorderSide(color: theme.roles.line),
       ),
       title: Row(
         children: [

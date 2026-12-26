@@ -570,34 +570,45 @@ class _GroupCoverViewer extends StatelessWidget {
                   final isSelected = cover.id == selected?.mediaId;
                   return Tooltip(
                     message: cover.title,
-                    child: Material(
-                      type: MaterialType.transparency,
-                      borderRadius: BorderRadius.circular(7),
-                      clipBehavior: Clip.antiAlias,
-                      child: Semantics(
+                    child: Semantics(
+                      selected: isSelected,
+                      button: true,
+                      child: SelectionSurface(
                         selected: isSelected,
-                        button: true,
-                        child: InkWell(
-                          splashFactory: NoSplash.splashFactory,
-                          onTap: () => onCover(cover.id),
-                          child: Container(
-                            padding: const EdgeInsets.all(2),
-                            decoration: BoxDecoration(
-                              border: Border.all(
-                                color: isSelected
-                                    ? theme.accentSoft
-                                    : theme.borderSubtle,
+                        onTap: () => onCover(cover.id),
+                        outlined: false,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            SizedBox(
+                              width: 32,
+                              child: Center(
+                                child: _GroupImage(
+                                  url: cover.url,
+                                  width: 26,
+                                  height: 38,
+                                  label: cover.title,
+                                  blurred: cover.blurred,
+                                ),
                               ),
-                              borderRadius: BorderRadius.circular(7),
                             ),
-                            child: _GroupImage(
-                              url: cover.url,
-                              width: 26,
-                              height: 38,
-                              label: cover.title,
-                              blurred: cover.blurred,
-                            ),
-                          ),
+                            if (isSelected)
+                              PositionedDirectional(
+                                end: Workspace.tight,
+                                bottom: Workspace.tight,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: theme.roles.selected,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    LucideIcons.check,
+                                    size: Workspace.iconSmall,
+                                    color: theme.roles.text,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ),

@@ -49,7 +49,7 @@ class SelectionTileGroup extends StatelessWidget {
 
 /// One focus and activation target. The caller owns selection, confirmation
 /// and pending state. Multi-select uses a leading checkbox for scanning.
-class SelectionTile extends StatefulWidget {
+class SelectionTile extends StatelessWidget {
   const SelectionTile({
     super.key,
     required this.title,
@@ -72,31 +72,19 @@ class SelectionTile extends StatefulWidget {
   final bool multiple;
 
   @override
-  State<SelectionTile> createState() => _SelectionTileState();
-}
-
-class _SelectionTileState extends State<SelectionTile> {
-  bool _focused = false;
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
     final theme = TsundokuTheme.of(context);
     final roles = theme.roles;
     final text = Theme.of(context).textTheme;
-    final enabled = widget.onTap != null && !widget.pending;
-    final focused = enabled && _focused;
-    final hovered = enabled && _hovered;
-    final selected = widget.selected;
+    final enabled = onTap != null && !pending;
     final hint = enabled ? roles.muted : roles.disabled;
-    final radius = BorderRadius.circular(Workspace.radius);
-    final indicator = widget.pending
+    final indicator = pending
         ? const SizedBox.square(
             dimension: Workspace.icon,
             child: CircularProgressIndicator(strokeWidth: 2),
           )
         : Icon(
-            widget.multiple
+            multiple
                 ? (selected ? LucideIcons.squareCheck : LucideIcons.square)
                 : (selected ? LucideIcons.circleCheck : LucideIcons.circle),
             size: Workspace.icon,
@@ -104,74 +92,112 @@ class _SelectionTileState extends State<SelectionTile> {
           );
     return Semantics(
       checked: selected,
-      inMutuallyExclusiveGroup: !widget.multiple,
+      inMutuallyExclusiveGroup: !multiple,
       enabled: enabled,
-      child: Material(
-        color: selected
-            ? roles.selected
-            : hovered
-            ? roles.subtle
-            : roles.card,
-        shape: RoundedRectangleBorder(
-          side: focused
-              ? BorderSide(color: roles.ring, width: Workspace.focusWidth)
-              : selected
-              ? BorderSide.none
-              : BorderSide(color: roles.line),
-          borderRadius: radius,
-        ),
-        animationDuration: Duration.zero,
-        child: InkWell(
-          onTap: enabled ? widget.onTap : null,
-          onFocusChange: (value) => setState(() => _focused = value),
-          onHover: (value) => setState(() => _hovered = value),
-          borderRadius: radius,
-          hoverColor: Colors.transparent,
-          focusColor: Colors.transparent,
-          highlightColor: roles.focusOverlay,
-          splashFactory: NoSplash.splashFactory,
-          child: Container(
-            constraints: BoxConstraints(minHeight: theme.target(context)),
-            padding: const EdgeInsets.symmetric(
-              horizontal: Workspace.field,
-              vertical: Workspace.related,
-            ),
-            child: Row(
-              spacing: Workspace.related,
-              crossAxisAlignment: widget.multiple
-                  ? CrossAxisAlignment.start
-                  : CrossAxisAlignment.center,
-              children: [
-                if (widget.multiple) indicator,
-                if (widget.icon case final glyph?)
-                  Icon(glyph, size: Workspace.iconSmall, color: hint),
-                if (widget.leading case final leading?)
-                  ExcludeSemantics(child: leading),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: Workspace.tight,
-                    children: [
-                      Text(
-                        widget.title,
-                        style: text.titleSmall?.copyWith(
-                          color: enabled ? roles.text : roles.disabled,
-                        ),
+      child: SelectionSurface(
+        selected: selected,
+        onTap: enabled ? onTap : null,
+        child: Container(
+          constraints: BoxConstraints(minHeight: theme.target(context)),
+          padding: const EdgeInsets.symmetric(
+            horizontal: Workspace.field,
+            vertical: Workspace.related,
+          ),
+          child: Row(
+            spacing: Workspace.related,
+            crossAxisAlignment: multiple
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.center,
+            children: [
+              if (multiple) indicator,
+              if (icon case final glyph?)
+                Icon(glyph, size: Workspace.iconSmall, color: hint),
+              if (leading case final prefix?) ExcludeSemantics(child: prefix),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: Workspace.tight,
+                  children: [
+                    Text(
+                      title,
+                      style: text.titleSmall?.copyWith(
+                        color: enabled ? roles.text : roles.disabled,
                       ),
-                      if (widget.description case final detail?)
-                        Text(
-                          detail,
-                          style: text.bodySmall?.copyWith(color: hint),
-                        ),
-                    ],
-                  ),
+                    ),
+                    if (description case final detail?)
+                      Text(
+                        detail,
+                        style: text.bodySmall?.copyWith(color: hint),
+                      ),
+                  ],
                 ),
-                if (!widget.multiple) indicator,
-              ],
-            ),
+              ),
+              if (!multiple) indicator,
+            ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Shared hover, selection and keyboard focus for choices with custom content.
+/// The caller supplies the indicator and semantics for its selection model.
+class SelectionSurface extends StatefulWidget {
+  const SelectionSurface({
+    super.key,
+    required this.selected,
+    required this.onTap,
+    required this.child,
+    this.background,
+    this.outlined = true,
+  });
+
+  final bool selected;
+  final VoidCallback? onTap;
+  final Widget child;
+  final Color? background;
+  final bool outlined;
+
+  @override
+  State<SelectionSurface> createState() => _SelectionSurfaceState();
+}
+
+class _SelectionSurfaceState extends State<SelectionSurface> {
+  bool _focused = false;
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final roles = TsundokuTheme.of(context).roles;
+    final enabled = widget.onTap != null;
+    final radius = BorderRadius.circular(Workspace.radius);
+    return Material(
+      color: widget.selected
+          ? roles.selected
+          : enabled && _hovered
+          ? roles.subtle
+          : widget.background ?? roles.card,
+      shape: RoundedRectangleBorder(
+        side: enabled && _focused
+            ? BorderSide(color: roles.ring, width: Workspace.focusWidth)
+            : widget.selected || !widget.outlined
+            ? BorderSide.none
+            : BorderSide(color: roles.line),
+        borderRadius: radius,
+      ),
+      animationDuration: Duration.zero,
+      child: InkWell(
+        onTap: widget.onTap,
+        onFocusChange: (value) => setState(() => _focused = value),
+        onHover: (value) => setState(() => _hovered = value),
+        borderRadius: radius,
+        hoverColor: Colors.transparent,
+        focusColor: Colors.transparent,
+        highlightColor: roles.focusOverlay,
+        splashFactory: NoSplash.splashFactory,
+        child: widget.child,
       ),
     );
   }

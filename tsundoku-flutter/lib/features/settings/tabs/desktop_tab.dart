@@ -630,7 +630,7 @@ class _DesktopTabState extends ConsumerState<DesktopTab> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: theme.bgSurface,
+                      color: theme.roles.selected,
                       borderRadius: BorderRadius.circular(
                         Workspace.panelRadius,
                       ),
@@ -879,12 +879,9 @@ class _ServerProfileRow extends ConsumerWidget {
     return Container(
       padding: EdgeInsets.all(theme.padding),
       decoration: BoxDecoration(
-        color: isActive ? theme.roles.subtle : theme.bgSurface,
+        color: isActive ? theme.roles.selected : theme.bgSurface,
         borderRadius: BorderRadius.circular(Workspace.panelRadius),
-        border: Border.all(
-          color: isActive ? theme.roles.edge : theme.borderSubtle,
-          width: isActive ? 1.5 : 1.0,
-        ),
+        border: Border.all(color: theme.borderSubtle),
       ),
       child: ServerProfileActions(
         details: Row(
@@ -958,7 +955,7 @@ class _ServerProfileRow extends ConsumerWidget {
             icon: Icon(
               LucideIcons.pencil,
               size: Workspace.iconSmall,
-              color: theme.textSecondary,
+              color: onEdit == null ? theme.roles.disabled : theme.roles.muted,
             ),
           ),
           IconButton(
@@ -967,7 +964,7 @@ class _ServerProfileRow extends ConsumerWidget {
             icon: Icon(
               LucideIcons.trash2,
               size: Workspace.iconSmall,
-              color: theme.dangerText,
+              color: onDelete == null ? theme.roles.disabled : theme.dangerText,
             ),
           ),
         ],

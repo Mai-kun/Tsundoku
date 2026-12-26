@@ -621,14 +621,8 @@ class _TimelineRow extends StatelessWidget {
                 padding: const EdgeInsets.all(Workspace.field),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12), // rounded-xl
-                  border: Border.all(
-                    color: isCurrent
-                        ? th.accent.withAlpha(153) // border-accent/60
-                        : th.borderSubtle,
-                  ),
-                  color: isCurrent
-                      ? th.accent.withAlpha(26) // bg-accent/10
-                      : th.bgSurface, // panel-line
+                  border: Border.all(color: th.borderSubtle),
+                  color: isCurrent ? th.roles.selected : th.bgSurface,
                 ),
                 child: Row(
                   children: [
@@ -701,13 +695,7 @@ class _TimelineRow extends StatelessWidget {
                                 ),
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(4),
-                                  color: isCurrent
-                                      ? th
-                                            .accent // bg-accent
-                                      : th.bgHover,
-                                  border: isCurrent
-                                      ? null
-                                      : Border.all(color: th.bgHover),
+                                  color: isCurrent ? th.bgSurface : th.bgHover,
                                 ),
                                 child: Text(
                                   item.relationType,
@@ -715,9 +703,7 @@ class _TimelineRow extends StatelessWidget {
                                     fontSize: 10, // text-[10px]
                                     fontWeight:
                                         FontWeight.w600, // font-semibold
-                                    color: isCurrent
-                                        ? th.roles.onAccent
-                                        : th.textPrimary, // slate-300
+                                    color: th.textPrimary,
                                   ),
                                 ),
                               ),

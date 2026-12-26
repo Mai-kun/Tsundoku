@@ -517,8 +517,9 @@ class _FranchiseGroupDetailViewState
       if (_loadError case final error?)
         _GroupLoadState(t: t, error: error, onRetry: () => unawaited(_load())),
       DetailHeroColumns(
-        primary: Column(
+        primary: DetailHeroPanel(
           key: const ValueKey('franchise-hero-primary'),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -541,6 +542,7 @@ class _FranchiseGroupDetailViewState
               ),
             ),
           ],
+        ),
         ),
         characteristics: KeyedSubtree(
           key: const ValueKey('franchise-hero-characteristics'),

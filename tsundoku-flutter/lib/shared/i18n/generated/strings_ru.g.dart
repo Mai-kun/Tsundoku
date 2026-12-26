@@ -798,12 +798,29 @@ class _Translations$cycles$ru extends Translations$cycles$en {
 	@override String get play => 'Играть заново';
 	@override String get watched => 'Повторный просмотр';
 	@override String current({required num number}) => 'Текущий цикл ${number}';
+	@override String latest({required num number}) => 'Последний цикл ${number}';
 	@override String past({required num number}) => 'Цикл ${number}';
 	@override String get earlier => 'Предыдущие циклы';
-	@override String count({required num count}) => 'Завершённых циклов: ${count}';
-	@override String get first => 'Первый цикл';
-	@override String get previous => 'Ранее завершено';
-	@override String get continueHint => 'На странице произведения меняйте прогресс и статус, чтобы продолжить, завершить или бросить этот цикл.';
+	@override String readCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count,
+		one: 'Прочитано ${count} раз',
+		few: 'Прочитано ${count} раза',
+		many: 'Прочитано ${count} раз',
+		other: 'Прочитано ${count} раза',
+	);
+	@override String watchCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count,
+		one: 'Просмотрено ${count} раз',
+		few: 'Просмотрено ${count} раза',
+		many: 'Просмотрено ${count} раз',
+		other: 'Просмотрено ${count} раза',
+	);
+	@override String playCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count,
+		one: 'Пройдено ${count} раз',
+		few: 'Пройдено ${count} раза',
+		many: 'Пройдено ${count} раз',
+		other: 'Пройдено ${count} раза',
+	);
+	@override String includingRepeats({required String summary}) => '${summary} с учётом повторов';
+	@override String get continueHint => 'Прогресс и статус можно изменить на странице произведения.';
 	@override String get start => 'Дата начала';
 	@override String get finish => 'Дата окончания';
 	@override String get unknown => 'Неизвестно';
@@ -838,7 +855,7 @@ class _Translations$cycles$ru extends Translations$cycles$en {
 	@override String get invalid => 'Проверьте прогресс и даты. Циклы должны следовать друг за другом.';
 	@override String get reload => 'Обновить историю';
 	@override String get unavailable => 'История недоступна. Проверьте, поддерживает ли сервер повторы и не удалено ли произведение.';
-	@override String editing({required num number}) => 'Изменение прошлого цикла ${number}';
+	@override String editing({required num number}) => 'Изменить прошлый цикл ${number}';
 	@override String get denied => 'Сервер отклонил операцию.';
 	@override String get bounds => 'Введите допустимое целое число';
 	@override String get dismissDraft => 'Обновить и сбросить изменения';
@@ -5875,12 +5892,14 @@ extension on TranslationsRu {
 			'cycles.play' => 'Играть заново',
 			'cycles.watched' => 'Повторный просмотр',
 			'cycles.current' => ({required num number}) => 'Текущий цикл ${number}',
+			'cycles.latest' => ({required num number}) => 'Последний цикл ${number}',
 			'cycles.past' => ({required num number}) => 'Цикл ${number}',
 			'cycles.earlier' => 'Предыдущие циклы',
-			'cycles.count' => ({required num count}) => 'Завершённых циклов: ${count}',
-			'cycles.first' => 'Первый цикл',
-			'cycles.previous' => 'Ранее завершено',
-			'cycles.continueHint' => 'На странице произведения меняйте прогресс и статус, чтобы продолжить, завершить или бросить этот цикл.',
+			'cycles.readCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, one: 'Прочитано ${count} раз', few: 'Прочитано ${count} раза', many: 'Прочитано ${count} раз', other: 'Прочитано ${count} раза', ), 
+			'cycles.watchCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, one: 'Просмотрено ${count} раз', few: 'Просмотрено ${count} раза', many: 'Просмотрено ${count} раз', other: 'Просмотрено ${count} раза', ), 
+			'cycles.playCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ru'))(count, one: 'Пройдено ${count} раз', few: 'Пройдено ${count} раза', many: 'Пройдено ${count} раз', other: 'Пройдено ${count} раза', ), 
+			'cycles.includingRepeats' => ({required String summary}) => '${summary} с учётом повторов',
+			'cycles.continueHint' => 'Прогресс и статус можно изменить на странице произведения.',
 			'cycles.start' => 'Дата начала',
 			'cycles.finish' => 'Дата окончания',
 			'cycles.unknown' => 'Неизвестно',
@@ -5915,7 +5934,7 @@ extension on TranslationsRu {
 			'cycles.invalid' => 'Проверьте прогресс и даты. Циклы должны следовать друг за другом.',
 			'cycles.reload' => 'Обновить историю',
 			'cycles.unavailable' => 'История недоступна. Проверьте, поддерживает ли сервер повторы и не удалено ли произведение.',
-			'cycles.editing' => ({required num number}) => 'Изменение прошлого цикла ${number}',
+			'cycles.editing' => ({required num number}) => 'Изменить прошлый цикл ${number}',
 			'cycles.denied' => 'Сервер отклонил операцию.',
 			'cycles.bounds' => 'Введите допустимое целое число',
 			'cycles.dismissDraft' => 'Обновить и сбросить изменения',
@@ -6004,10 +6023,10 @@ extension on TranslationsRu {
 			'detail.fillMissing' => 'Дополнить данные…',
 			'detail.fillMissingCancel' => 'Отмена',
 			'detail.fillMissingDone' => 'Пустые поля дополнены из источника.',
-			'detail.fillMissingHint' => 'Заполнит только пустые поля из выбранного источника. Уже заполненное не изменится.',
-			'detail.fillMissingRunning' => 'Дополняю поля…',
 			_ => null,
 		} ?? switch (path) {
+			'detail.fillMissingHint' => 'Заполнит только пустые поля из выбранного источника. Уже заполненное не изменится.',
+			'detail.fillMissingRunning' => 'Дополняю поля…',
 			'detail.fillMissingSource' => 'Источник',
 			'detail.fillMissingSourcesFailed' => 'Не удалось загрузить список источников.',
 			'detail.fillMissingTitle' => 'Дополнить данные',
@@ -6518,10 +6537,10 @@ extension on TranslationsRu {
 			'genres.genres.school' => 'Школа',
 			'genres.genres.sci_fi' => 'Фантастика',
 			'genres.genres.science' => 'Наука',
-			'genres.genres.seinen' => 'Сэйнэн',
-			'genres.genres.self_help' => 'Саморазвитие',
 			_ => null,
 		} ?? switch (path) {
+			'genres.genres.seinen' => 'Сэйнэн',
+			'genres.genres.self_help' => 'Саморазвитие',
 			'genres.genres.shooter' => 'Шутер',
 			'genres.genres.short' => 'Короткометражка',
 			'genres.genres.shoujo' => 'Сёдзё',
@@ -7032,10 +7051,10 @@ extension on TranslationsRu {
 			'mediaDetailUi.fillMissing.cast' => 'Актёры',
 			'mediaDetailUi.fillMissing.preview' => 'Предпросмотр данных',
 			'mediaDetailUi.fillMissing.checking' => 'Проверка источника...',
-			'mediaDetailUi.fillMissing.allFilled' => '✓ Все основные поля тайтла уже заполнены.',
-			'mediaDetailUi.fillMissing.noSourceData' => 'нет данных в источнике',
 			_ => null,
 		} ?? switch (path) {
+			'mediaDetailUi.fillMissing.allFilled' => '✓ Все основные поля тайтла уже заполнены.',
+			'mediaDetailUi.fillMissing.noSourceData' => 'нет данных в источнике',
 			'mediaDetailUi.fillMissing.willFill' => 'будет заполнено',
 			'mediaDetailUi.creator.averageScore' => ({required String score}) => 'Средняя оценка: ${score}',
 			'mediaDetailUi.creator.searchOtherWorks' => 'Искать другие работы в базе',
@@ -7546,10 +7565,10 @@ extension on TranslationsRu {
 			'settingsModal.sources.offline.activeBadge' => '✓ Активно (0.3 мс)',
 			'settingsModal.sources.offline.confirmDeleteBtn' => 'Удалить',
 			'settingsModal.sources.offline.dbDisableTitle' => 'Отключить эту базу из поиска',
-			'settingsModal.sources.offline.dbEnableTitle' => 'Включить эту базу в поиск',
-			'settingsModal.sources.offline.deleteDumpBtn' => 'Удалить исходный файл',
 			_ => null,
 		} ?? switch (path) {
+			'settingsModal.sources.offline.dbEnableTitle' => 'Включить эту базу в поиск',
+			'settingsModal.sources.offline.deleteDumpBtn' => 'Удалить исходный файл',
 			'settingsModal.sources.offline.deleteDumpConfirm' => ({required String file}) => 'Удалить исходный дамп «${file}»? База .db останется рабочей, но для переиндексации понадобится снова скачать дамп.',
 			'settingsModal.sources.offline.deleteDumpDone' => 'Исходный дамп удалён',
 			'settingsModal.sources.offline.deleteDumpTooltip' => 'Удалить исходный файл (освободить место) — индексированная база останется',
@@ -8060,10 +8079,10 @@ extension on TranslationsRu {
 			'timeBudget.options.all' => 'Все',
 			'timeBudget.options.h1' => '1 ч',
 			'timeBudget.options.h1_5' => '1.5 ч',
-			'timeBudget.options.h2_plus' => '2 ч+',
-			'timeBudget.options.m15' => '15 м',
 			_ => null,
 		} ?? switch (path) {
+			'timeBudget.options.h2_plus' => '2 ч+',
+			'timeBudget.options.m15' => '15 м',
 			'timeBudget.options.m30' => '30 м',
 			'timeBudget.options.m45' => '45 м',
 			'timeBudget.reset' => 'Сбросить',

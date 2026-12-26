@@ -1407,23 +1407,38 @@ class Translations$cycles$en {
 	/// en: 'Current cycle {number: num}'
 	String current({required num number}) => 'Current cycle ${number}';
 
+	/// en: 'Latest cycle {number: num}'
+	String latest({required num number}) => 'Latest cycle ${number}';
+
 	/// en: 'Cycle {number: num}'
 	String past({required num number}) => 'Cycle ${number}';
 
 	/// en: 'Previous cycles'
 	String get earlier => 'Previous cycles';
 
-	/// en: 'Completed cycles: {count: num}'
-	String count({required num count}) => 'Completed cycles: ${count}';
+	/// en: '(one) {{count: num} completed reading} (other) {{count: num} completed readings}'
+	String readCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} completed reading',
+		other: '${count} completed readings',
+	);
 
-	/// en: 'First cycle'
-	String get first => 'First cycle';
+	/// en: '(one) {{count: num} completed viewing} (other) {{count: num} completed viewings}'
+	String watchCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} completed viewing',
+		other: '${count} completed viewings',
+	);
 
-	/// en: 'Previously completed'
-	String get previous => 'Previously completed';
+	/// en: '(one) {{count: num} completed playthrough} (other) {{count: num} completed playthroughs}'
+	String playCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '${count} completed playthrough',
+		other: '${count} completed playthroughs',
+	);
 
-	/// en: 'Use progress and status on the detail page to continue, finish or drop this cycle.'
-	String get continueHint => 'Use progress and status on the detail page to continue, finish or drop this cycle.';
+	/// en: '{summary: String}, including repeats'
+	String includingRepeats({required String summary}) => '${summary}, including repeats';
+
+	/// en: 'Update progress and status on the detail page.'
+	String get continueHint => 'Update progress and status on the detail page.';
 
 	/// en: 'Start date'
 	String get start => 'Start date';
@@ -1527,8 +1542,8 @@ class Translations$cycles$en {
 	/// en: 'History is unavailable. Check that the server supports repeats and that the work still exists.'
 	String get unavailable => 'History is unavailable. Check that the server supports repeats and that the work still exists.';
 
-	/// en: 'Editing past cycle {number: num}'
-	String editing({required num number}) => 'Editing past cycle ${number}';
+	/// en: 'Edit past cycle {number: num}'
+	String editing({required num number}) => 'Edit past cycle ${number}';
 
 	/// en: 'This server did not allow the operation.'
 	String get denied => 'This server did not allow the operation.';
@@ -10870,12 +10885,14 @@ extension on Translations {
 			'cycles.play' => 'Play again',
 			'cycles.watched' => 'Watched again',
 			'cycles.current' => ({required num number}) => 'Current cycle ${number}',
+			'cycles.latest' => ({required num number}) => 'Latest cycle ${number}',
 			'cycles.past' => ({required num number}) => 'Cycle ${number}',
 			'cycles.earlier' => 'Previous cycles',
-			'cycles.count' => ({required num count}) => 'Completed cycles: ${count}',
-			'cycles.first' => 'First cycle',
-			'cycles.previous' => 'Previously completed',
-			'cycles.continueHint' => 'Use progress and status on the detail page to continue, finish or drop this cycle.',
+			'cycles.readCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} completed reading', other: '${count} completed readings', ), 
+			'cycles.watchCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} completed viewing', other: '${count} completed viewings', ), 
+			'cycles.playCount' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: '${count} completed playthrough', other: '${count} completed playthroughs', ), 
+			'cycles.includingRepeats' => ({required String summary}) => '${summary}, including repeats',
+			'cycles.continueHint' => 'Update progress and status on the detail page.',
 			'cycles.start' => 'Start date',
 			'cycles.finish' => 'End date',
 			'cycles.unknown' => 'Unknown',
@@ -10910,7 +10927,7 @@ extension on Translations {
 			'cycles.invalid' => 'Check the progress and dates. Cycles must follow each other in order.',
 			'cycles.reload' => 'Reload history',
 			'cycles.unavailable' => 'History is unavailable. Check that the server supports repeats and that the work still exists.',
-			'cycles.editing' => ({required num number}) => 'Editing past cycle ${number}',
+			'cycles.editing' => ({required num number}) => 'Edit past cycle ${number}',
 			'cycles.denied' => 'This server did not allow the operation.',
 			'cycles.bounds' => 'Enter a valid whole number',
 			'cycles.dismissDraft' => 'Reload and discard draft',
@@ -10999,10 +11016,10 @@ extension on Translations {
 			'detail.fillMissing' => 'Fill missing data…',
 			'detail.fillMissingCancel' => 'Cancel',
 			'detail.fillMissingDone' => 'Empty fields filled from the source.',
-			'detail.fillMissingHint' => 'Only empty fields are filled from the chosen source. Anything already filled stays as is.',
-			'detail.fillMissingRunning' => 'Filling gaps…',
 			_ => null,
 		} ?? switch (path) {
+			'detail.fillMissingHint' => 'Only empty fields are filled from the chosen source. Anything already filled stays as is.',
+			'detail.fillMissingRunning' => 'Filling gaps…',
 			'detail.fillMissingSource' => 'Source',
 			'detail.fillMissingSourcesFailed' => 'Could not load the source list.',
 			'detail.fillMissingTitle' => 'Fill missing data',
@@ -11513,10 +11530,10 @@ extension on Translations {
 			'genres.genres.school' => 'School',
 			'genres.genres.sci_fi' => 'Sci-Fi',
 			'genres.genres.science' => 'Science',
-			'genres.genres.seinen' => 'Seinen',
-			'genres.genres.self_help' => 'Self-Help',
 			_ => null,
 		} ?? switch (path) {
+			'genres.genres.seinen' => 'Seinen',
+			'genres.genres.self_help' => 'Self-Help',
 			'genres.genres.shooter' => 'Shooter',
 			'genres.genres.short' => 'Short',
 			'genres.genres.shoujo' => 'Shoujo',
@@ -12027,10 +12044,10 @@ extension on Translations {
 			'mediaDetailUi.fillMissing.cast' => 'Cast',
 			'mediaDetailUi.fillMissing.preview' => 'Preview missing fields',
 			'mediaDetailUi.fillMissing.checking' => 'Checking source...',
-			'mediaDetailUi.fillMissing.allFilled' => '✓ All main fields are already filled.',
-			'mediaDetailUi.fillMissing.noSourceData' => 'no data in source',
 			_ => null,
 		} ?? switch (path) {
+			'mediaDetailUi.fillMissing.allFilled' => '✓ All main fields are already filled.',
+			'mediaDetailUi.fillMissing.noSourceData' => 'no data in source',
 			'mediaDetailUi.fillMissing.willFill' => 'will fill',
 			'mediaDetailUi.creator.averageScore' => ({required String score}) => 'Average score: ${score}',
 			'mediaDetailUi.creator.searchOtherWorks' => 'Search other works',
@@ -12541,10 +12558,10 @@ extension on Translations {
 			'settingsModal.sources.providerDescriptions.shikimori' => 'Anime and manga catalog with community ratings',
 			'settingsModal.sources.providerDescriptions.simkl' => 'Tracking and ratings for anime, films and TV series',
 			'settingsModal.sources.providerDescriptions.sociallib' => 'Combined MangaLib, RanobeLib and AnimeLib catalogs',
-			'settingsModal.sources.providerDescriptions.steam' => 'PC games and achievements. A Web API key adds the full achievement catalog and syncs unlocked achievements by SteamID64.',
-			'settingsModal.sources.providerDescriptions.tmdb' => 'Film and television catalog and ratings',
 			_ => null,
 		} ?? switch (path) {
+			'settingsModal.sources.providerDescriptions.steam' => 'PC games and achievements. A Web API key adds the full achievement catalog and syncs unlocked achievements by SteamID64.',
+			'settingsModal.sources.providerDescriptions.tmdb' => 'Film and television catalog and ratings',
 			'settingsModal.sources.browserSession.active' => 'Session active',
 			'settingsModal.sources.browserSession.activeFor' => ({required String source}) => '${source} session active:',
 			'settingsModal.sources.browserSession.detected' => ({required String source}) => 'Picked up ${source} authorization from the browser',
@@ -13055,10 +13072,10 @@ extension on Translations {
 			'stats.taste.traits.serial_enthusiast' => 'Serial enthusiast',
 			'stats.taste.traits.stress_free_comfort' => 'Stress-free comfort',
 			'stats.taste.traits.studio_connoisseur' => 'Studio connoisseur',
-			'stats.taste.traits.tech_and_space' => 'Tech and space',
-			'stats.taste.traits.treasure_hunter' => 'Treasure hunter',
 			_ => null,
 		} ?? switch (path) {
+			'stats.taste.traits.tech_and_space' => 'Tech and space',
+			'stats.taste.traits.treasure_hunter' => 'Treasure hunter',
 			'stats.taste.traits.uncompromising_taste' => 'Uncompromising taste',
 			'stats.taste.traits.visual_language' => 'Visual language',
 			'stats.taste.traits.visual_pacing' => 'Visual pacing',

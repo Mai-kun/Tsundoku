@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsundoku_flutter/features/filter-and-sort/filter_bar.dart';
 import 'package:tsundoku_flutter/features/filter-and-sort/sort_priority_popover.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
 import 'package:tsundoku_flutter/shared/ui/segmented_control.dart';
 import 'package:tsundoku_flutter/shared/ui/text_field.dart';
@@ -78,7 +79,13 @@ void main() {
       final field = find.byType(TsundokuTextField);
       final sort = find.byType(SortPriorityPopover);
       final target = tester.getSize(filters.first).height;
-      expect(target, inInclusiveRange(36, 40));
+      expect(target, 36);
+      final group = tester.getRect(filters.first);
+      final status = tester.getRect(filters.last);
+      final search = tester.getRect(field);
+      expect(status.left - group.right, Workspace.tight);
+      expect(search.left - status.right, Workspace.related);
+      expect(tester.getRect(sort).left - search.right, Workspace.tight);
       for (final control in [filters.last, field, sort]) {
         expect(tester.getSize(control).height, target);
         expect(

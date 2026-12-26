@@ -406,7 +406,7 @@ void main() {
       expect(find.text('Сериал'), findsOneWidget);
     });
 
-    testWidgets('текст эпизодов: «N / total» и голый N без total', (
+    testWidgets('текст эпизодов: «N / total» и «N эп.» без total', (
       tester,
     ) async {
       await pump(
@@ -431,7 +431,8 @@ void main() {
           ),
         ),
       );
-      expect(find.text('5'), findsOneWidget);
+      expect(find.text('5 эп.'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
     });
 
     testWidgets(

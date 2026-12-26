@@ -154,7 +154,7 @@ void main() {
     final footerContent = tester.getRect(find.byKey(const Key('passive')));
     final card = tester.getRect(find.byType(BaseCard));
 
-    expect(footerContent.top - poster.bottom, 8);
+    expect(footerContent.top - poster.bottom, 4);
     expect(card.bottom, greaterThanOrEqualTo(footerContent.bottom));
     final clip = find.ancestor(
       of: find.byType(MediaPoster),

@@ -75,7 +75,6 @@ void main() {
       );
 
       final firstCover = tester.getRect(find.byKey(const ValueKey(0)));
-      final gap = TsundokuTheme.of(tester.element(find.text('Short'))).gap;
       for (final (index, title) in titles.indexed) {
         final subtitle = find.text('Author $index');
         expect(
@@ -86,12 +85,12 @@ void main() {
         expect(cover.height, closeTo(firstCover.height, 1));
         expect(
           tester.getTopLeft(find.text(title)).dy - cover.bottom,
-          closeTo(gap, .001),
+          closeTo(Workspace.tight, .001),
         );
         expect(
           tester.getTopLeft(subtitle).dy -
               tester.getBottomLeft(find.text(title)).dy,
-          closeTo(2, .001),
+          closeTo(0, .001),
         );
       }
     },

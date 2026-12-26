@@ -109,6 +109,25 @@ void main() {
     expect(find.byType(Tooltip), findsNothing);
   });
 
+  testWidgets(
+    'desktop keeps compact row gaps within each navigation group',
+    (tester) async {
+      await pumpSidebar(tester, activeView: 'home');
+      Rect row(String id) => tester.getRect(find.byKey(ValueKey(id)));
+      for (final (first, next) in [('home', 'tvshow'), ('stats', 'lists')]) {
+        expect(row(first).height, 36);
+        expect(row(next).top - row(first).bottom, Workspace.micro);
+      }
+      expect(
+        tester.getTopLeft(find.text('Инструменты')).dy - row('comics').bottom,
+        Workspace.inset + Workspace.micro,
+      );
+      await tester.tap(find.byKey(const ValueKey('lists')));
+      expect(navigated, ['lists']);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
   testWidgets('активный пункт — «Главная»: onNavigate по клику', (
     tester,
   ) async {

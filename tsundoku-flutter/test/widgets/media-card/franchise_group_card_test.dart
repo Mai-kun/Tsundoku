@@ -202,7 +202,7 @@ void main() {
         expect(
           tester.getTopLeft(find.text(label)).dy -
               tester.getBottomLeft(titles[index]).dy,
-          closeTo(2, 0.001),
+          closeTo(0, 0.001),
         );
       }
     },

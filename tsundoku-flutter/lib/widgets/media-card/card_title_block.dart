@@ -3,10 +3,15 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import '../../entities/media/model/media_labels.dart';
+import '../../entities/media/model/progress_rules.dart';
+import '../../shared/i18n/index.dart';
 import '../../shared/theme/tsundoku_tokens.dart';
+import '../../shared/types/enums.dart';
+import '../../shared/types/models.dart';
 
 const _titleLeading = 1.2;
 const _bodyLeading = 1.4;
+const cardCaptionGap = Workspace.tight;
 
 // The same two scaled lines determine both the grid extent and the actual
 // title slot. Flutter rounds lines independently, including fractional scales.
@@ -21,15 +26,42 @@ double cardCaptionHeight(BuildContext context, {required bool progress}) {
   final size = Theme.of(context).textTheme.bodySmall!.fontSize!;
   final scaled = MediaQuery.textScalerOf(context).scale(size);
   final body = (scaled * _bodyLeading).ceilToDouble();
-  return TsundokuTheme.of(context).gap +
+  return cardCaptionGap +
       _titleHeight(context) +
-      Workspace.micro +
       body +
-      (progress ? Workspace.tight * 2 + Workspace.micro + body : 0);
+      (progress ? body + Workspace.micro + Workspace.tight : 0);
 }
 
 /// An absent total means unbounded progress, never a false 0% or completion.
 typedef ProgressCaption = ({String label, int current, int? total});
+
+String unboundedProgressLabel(MediaItem item, int current, Translations t) {
+  switch (item.type) {
+    case MediaType.game:
+      return t.card.hours(hours: current);
+    case MediaType.tvshow:
+      return '$current ${t.progress.unitShortEp}';
+    case MediaType.manga:
+      return '$current ${t.progress.unitShortCh}';
+    case MediaType.book:
+      // A group can combine pages, chapters and volumes. The first member's
+      // format alone cannot identify the summed unit.
+      if (item.isGroup && current > 0) {
+        if (item.currentPage == current) {
+          return '$current ${t.progress.unitShortPg}';
+        }
+        if (item.currentChapter == current) {
+          return '$current ${t.progress.unitShortCh}';
+        }
+        return '$current · ${t.franchise.progressUnits}';
+      }
+      return usesNovelChapters(item)
+          ? '$current ${t.progress.unitShortCh}'
+          : '$current ${t.progress.unitShortPg}';
+    case MediaType.movie:
+      return '$current · ${t.stats.moviesCompleted}';
+  }
+}
 
 class CardProgressReadout extends StatelessWidget {
   final ProgressCaption progress;
@@ -48,48 +80,47 @@ class CardProgressReadout extends StatelessWidget {
       height: _bodyLeading,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
-    return Padding(
-      padding: const EdgeInsets.only(top: Workspace.tight),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: Workspace.tight,
-            child: fraction == null
-                ? null
-                : ExcludeSemantics(
-                    child: LinearProgressIndicator(
-                      value: fraction,
-                      backgroundColor: roles.track,
-                      color: roles.progress,
-                      borderRadius: BorderRadius.circular(Workspace.micro),
-                    ),
-                  ),
-          ),
-          const SizedBox(height: Workspace.micro),
-          Row(
-            children: [
-              Expanded(
+    // Keep the numbers on the same baseline even in mixed rows. Only a
+    // determinate count has a track below it.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: Workspace.micro,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                progress.label,
+                style: style,
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+              ),
+            ),
+            if (known)
+              Padding(
+                padding: const EdgeInsets.only(left: Workspace.tight),
                 child: Text(
-                  progress.label,
-                  style: style,
-                  overflow: TextOverflow.ellipsis,
+                  '${(progress.current * 100 ~/ total).clamp(0, 100)}%',
                   maxLines: 1,
+                  style: style.copyWith(fontWeight: FontWeight.w600),
                 ),
               ),
-              if (known)
-                Padding(
-                  padding: const EdgeInsets.only(left: Workspace.tight),
-                  child: Text(
-                    '${(progress.current * 100 ~/ total).clamp(0, 100)}%',
-                    maxLines: 1,
-                    style: style.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                ),
-            ],
+          ],
+        ),
+        if (fraction != null)
+          SizedBox(
+            height: Workspace.tight,
+            child: ExcludeSemantics(
+              child: LinearProgressIndicator(
+                value: fraction,
+                backgroundColor: roles.track,
+                color: roles.progress,
+                borderRadius: BorderRadius.circular(Workspace.micro),
+              ),
+            ),
           ),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -139,16 +170,13 @@ class CardTitleBlock extends StatelessWidget {
               ? _LazyTitleTooltip(message: tooltipMessage, child: titleText)
               : Tooltip(message: tooltipMessage, child: titleText),
         ),
-        Padding(
-          padding: const EdgeInsets.only(top: Workspace.micro),
-          child: Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: type.bodySmall!.copyWith(
-              height: _bodyLeading,
-              color: th.textMuted,
-            ),
+        Text(
+          subtitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: type.bodySmall!.copyWith(
+            height: _bodyLeading,
+            color: th.textMuted,
           ),
         ),
       ],

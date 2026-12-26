@@ -81,7 +81,7 @@ class _TvShowCardState extends ConsumerState<TvShowCard> {
 
     final episodeText = totalEpisodes != null
         ? '$watched / $totalEpisodes'
-        : '$watched';
+        : unboundedProgressLabel(item, watched, t);
 
     final atLastEpisode = totalEpisodes != null && watched >= totalEpisodes;
 

@@ -148,6 +148,20 @@ void main() {
     expect(progressCalls.first.method, 'PUT');
   });
 
+  testWidgets('unknown totals use pages or novel chapters without a meter', (
+    tester,
+  ) async {
+    await pumpBook(tester, item({'currentPage': 10}));
+    expect(find.text('10 стр.'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    await pumpBook(
+      tester,
+      item({'id': 'novel', 'format': 'web_novel', 'currentChapter': 3}),
+    );
+    expect(find.text('3 гл.'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
   testWidgets('обычная книга: текст в страницах', (tester) async {
     await pumpBook(tester, item({'currentPage': 100, 'totalPages': 300}));
     final center = tester.getCenter(find.byType(BookCard));

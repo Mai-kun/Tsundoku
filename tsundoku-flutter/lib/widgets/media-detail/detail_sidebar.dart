@@ -1091,28 +1091,39 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       );
     }
 
-    // Voice/reading combobox.
     final comboScope = _comboScope;
     if (comboScope != null) {
+      final reading = comboScope == VoiceOptionScope.read;
+      final label = reading
+          ? t.detail.readingFormatLabel
+          : t.detail.voiceStudioLabel;
+      final caption = Text(
+        label,
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: th.textMuted,
+        ),
+      );
+      final combo = _VoiceCombo(state: this, t: t, th: th, label: label);
       addRow(
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: Workspace.related),
-          child: Row(
-            children: [
-              Text(
-                t[comboScope == VoiceOptionScope.read
-                        ? 'detail.readingFormatLabel'
-                        : 'detail.voiceStudioLabel']
-                    as String,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, color: th.textMuted),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _VoiceCombo(state: this, t: t, th: th),
-              ),
-            ],
+          padding: reading
+              ? EdgeInsets.zero
+              : const EdgeInsets.symmetric(vertical: Workspace.related),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // Keep room for both the localized value and its disclosure.
+              final em = MediaQuery.textScalerOf(context).scale(12);
+              if (constraints.maxWidth - th.target(context) < em * 16) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [caption, combo],
+                );
+              }
+              return Row(
+                spacing: Workspace.related,
+                children: [caption, Expanded(child: combo)],
+              );
+            },
           ),
         ),
       );
@@ -1821,8 +1832,14 @@ class _VoiceCombo extends ConsumerStatefulWidget {
   final _DetailSidebarState state;
   final Translations t;
   final TsundokuTheme th;
+  final String label;
 
-  const _VoiceCombo({required this.state, required this.t, required this.th});
+  const _VoiceCombo({
+    required this.state,
+    required this.t,
+    required this.th,
+    required this.label,
+  });
 
   @override
   ConsumerState<_VoiceCombo> createState() => _VoiceComboState();
@@ -1925,13 +1942,9 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
     final th = widget.th;
     final state = widget.state;
     final t = widget.t;
-    final comboLabel =
-        t[state._comboScope == VoiceOptionScope.read
-                ? 'detail.readingFormatLabel'
-                : 'detail.voiceStudioLabel']
-            as String;
     final watchedOnInput = state.widget.watchedOnInput;
     final scope = state._comboScope;
+    final reading = scope == VoiceOptionScope.read;
     if (_isOpen && scope != null) {
       // The menu stays open when starring an option. Refresh its order and
       // accessible action label without subscribing the rest of the sidebar.
@@ -2025,9 +2038,9 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
         groupId: _tapGroupId,
         child: CompositedTransformTarget(
           link: _comboLink,
-          child: ConstrainedBox(
+          child: Semantics(
             key: _comboKey,
-            constraints: const BoxConstraints(maxWidth: 208), // max-w-[13rem]
+            label: widget.label,
             child: TsundokuTextField(
               controller: _controller,
               focusNode: _focusNode,
@@ -2036,34 +2049,35 @@ class _VoiceComboState extends ConsumerState<_VoiceCombo> {
                 state.widget.onWatchedOnDirty();
                 _openMenu(filterByInput: value.trim().isNotEmpty);
               },
-              onSubmitted: (_) {
-                // Submitting uses the same commit path as losing focus.
+              onSubmitted: (value) {
                 _closeMenu();
                 FocusScope.of(context).unfocus();
-                state._commitComboValue(state.widget.watchedOnInput);
+                state._commitComboValue(value);
               },
               textAlign: TextAlign.right,
-              placeholder: t.detail.watchedOnPlaceholder,
-              style: TextStyle(fontSize: 12, color: th.textPrimary),
-              contentPadding: const EdgeInsets.only(left: 12, right: 4),
+              placeholder: reading && !_focusNode.hasFocus
+                  ? '—'
+                  : t.detail.watchedOnPlaceholder,
+              style: Theme.of(context).textTheme.bodySmall,
+              backgroundColor: reading ? Colors.transparent : null,
+              borderColor: reading ? Colors.transparent : null,
+              contentPadding: reading
+                  ? EdgeInsets.zero
+                  : const EdgeInsets.only(left: Workspace.field),
               suffix: Semantics(
-                button: true,
-                label: comboLabel,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _toggleMenu,
-                  child: SizedBox(
-                    width: 28,
-                    height: 36,
-                    child: Center(
-                      child: AnimatedRotation(
-                        turns: _isOpen ? 0.5 : 0,
-                        duration: th.motion(Workspace.quick),
-                        child: Icon(
-                          LucideIcons.chevronDown,
-                          size: Workspace.iconSmall,
-                          color: _isOpen ? th.textPrimary : th.textMuted,
-                        ),
+                expanded: _isOpen,
+                child: SizedBox.square(
+                  dimension: th.target(context),
+                  child: IconButton(
+                    tooltip: widget.label,
+                    onPressed: _toggleMenu,
+                    icon: AnimatedRotation(
+                      turns: _isOpen ? 0.5 : 0,
+                      duration: th.motion(Workspace.quick),
+                      child: Icon(
+                        LucideIcons.chevronDown,
+                        size: Workspace.iconSmall,
+                        color: _isOpen ? th.textPrimary : th.textMuted,
                       ),
                     ),
                   ),

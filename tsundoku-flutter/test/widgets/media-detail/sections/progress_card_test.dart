@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tsundoku_flutter/shared/ui/button.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/progress_card.dart';
 
 /// Тесты полного цикла `ProgressCard.svelte`: заголовок/кольцо, кнопки
@@ -75,17 +76,48 @@ void main() {
       .widget<CircularProgressIndicator>(find.byType(CircularProgressIndicator))
       .value!;
 
-  testWidgets('increment target stays put at digit and shortcut boundaries', (
+  Finder step(String label) => find.widgetWithText(TsundokuButton, label);
+
+  testWidgets('steps stay put at digit, shortcut and completion boundaries', (
     tester,
   ) async {
     await pumpCard(tester, value: 9, total: 20, percent: 45);
     final target = tester.getRect(find.text('+1'));
-    for (final n in [10, 15, 16]) {
+    final buttons = [step('-1'), step('+1'), step('+5')];
+    final geometry = buttons.map(tester.getRect).toList();
+    final bar = tester.getRect(find.byKey(const ValueKey('progress-bar')));
+    final ring = tester.getRect(find.byType(CircularProgressIndicator));
+    expect(geometry.last.right, closeTo(bar.right, .01));
+    expect(bar.top, greaterThan(ring.bottom));
+    for (final rect in geometry) {
+      expect(rect.center.dy, closeTo(ring.center.dy, .01));
+    }
+    for (final n in [10, 15, 16, 20]) {
       await pumpCard(tester, value: n, total: 20, percent: n * 5.0);
       await tester.pumpAndSettle();
       expect(tester.getRect(find.text('+1')), target);
-      expect(find.text('+5'), n <= 15 ? findsOneWidget : findsNothing);
+      expect(buttons.map(tester.getRect).toList(), geometry);
+      expect(tester.widget<TsundokuButton>(step('+5')).onPressed != null, n <= 15);
+      expect(tester.widget<TsundokuButton>(step('+1')).onPressed != null, n < 20);
     }
+  });
+
+  testWidgets('planning follows the scrubber and keeps metric labels aligned', (
+    tester,
+  ) async {
+    await pumpCard(tester, value: 5, total: 20, minsPerUnit: 24, paceOptions: [1, 2]);
+    final bar = tester.getRect(find.byKey(const ValueKey('progress-bar')));
+    final remain = tester.getRect(find.text('Осталось смотреть'));
+    expect(remain.top, greaterThan(bar.bottom));
+    expect(tester.getRect(find.text('Просмотрено')).top, remain.top);
+    expect(tester.getRect(find.text('Всего')).top, remain.top);
+    expect(find.text('6 ч · 15 эп.'), findsOneWidget);
+    expect(find.text('120 мин'), findsOneWidget);
+    expect(find.text('8 ч'), findsOneWidget);
+    expect(
+      tester.getRect(find.textContaining('закончите')).top,
+      greaterThan(tester.getRect(find.text('6 ч · 15 эп.')).bottom),
+    );
   });
 
   testWidgets('ring starts at rest, interpolates only changes, then idles', (
@@ -146,6 +178,10 @@ void main() {
     expect(find.byType(ChoiceChip), findsNothing);
     expect(find.text('42'), findsOneWidget);
     expect(find.text('+1'), findsOneWidget);
+    final target = tester.getRect(step('+1'));
+    await pumpCard(tester, value: 1000, total: 0);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(step('+1')), target);
   });
 
   testWidgets('narrow scaled progress keeps steps and pace available', (
@@ -165,6 +201,12 @@ void main() {
     expect(find.byType(ChoiceChip), findsNWidgets(3));
     final plus = find.text('+1');
     await tester.ensureVisible(plus);
+    for (final label in ['-1', '+1', '+5']) {
+      final rect = tester.getRect(step(label));
+      expect(rect.width, greaterThanOrEqualTo(48));
+      expect(rect.height, greaterThanOrEqualTo(48));
+      expect(rect.bottom, lessThan(tester.getRect(find.byKey(const ValueKey('progress-bar'))).top));
+    }
     await tester.tap(plus);
     expect(steps, [1]);
     final bar = find.byKey(const ValueKey('progress-bar'));
@@ -209,7 +251,7 @@ void main() {
     expect(stepped, 1);
   });
 
-  testWidgets('бегущая карточка: +1/+5 → onStep; − disabled на нуле', (
+  testWidgets('бегущая карточка: +1/+5 → onStep', (
     tester,
   ) async {
     final steps = <int>[];
@@ -226,10 +268,22 @@ void main() {
     expect(steps, [1, 5]);
   });
 
-  testWidgets('+5 скрыт, когда до конца меньше 5', (tester) async {
-    await pumpCard(tester, value: 9, total: 12);
-    expect(find.text('+5'), findsNothing);
-    expect(find.text('+1'), findsOneWidget);
+  testWidgets('shortcuts never cross the total, correction stays available', (tester) async {
+    final steps = <int>[];
+    await pumpCard(tester, value: 9, total: 12, onStep: steps.add);
+    await tester.tap(step('+5'), warnIfMissed: false);
+    expect(steps, isEmpty);
+    await tester.tap(step('+1'));
+    expect(steps, [1]);
+    await pumpCard(tester, value: 12, total: 12, onStep: steps.add);
+    await tester.pumpAndSettle();
+    await tester.tap(step('+5'), warnIfMissed: false);
+    await tester.tap(step('+1'), warnIfMissed: false);
+    expect(steps, [1]);
+    await tester.tap(step('-1'));
+    expect(steps, [1, -1]);
+    await pumpCard(tester, value: 2, total: 5);
+    expect(step('+5'), findsNothing);
   });
 
   testWidgets('ручной ввод: тап по счётчику → поле → value клампится к total', (
@@ -352,7 +406,8 @@ void main() {
     expect(find.text('Всего'), findsOneWidget); // totalTimeLabel
     expect(find.textContaining('4 ч 48 мин'), findsOneWidget); // 12*24=288мин
     expect(find.text('Дата окончания'), findsOneWidget);
-    expect(find.text('+1'), findsNothing); // кнопки − только
+    expect(tester.widget<TsundokuButton>(step('+1')).onPressed, isNull);
+    expect(tester.widget<TsundokuButton>(step('-1')).onPressed, isNotNull);
   });
 
   testWidgets('error → errorMessage в цвете ошибки', (tester) async {

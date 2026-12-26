@@ -130,22 +130,6 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
     return t.progress.finishAt(date: label, days: days);
   }
 
-  String? _unitDurationCaption(Translations t, Locale locale) {
-    final minsPerUnit = widget.minsPerUnit;
-    if (minsPerUnit == null ||
-        minsPerUnit <= 0 ||
-        widget.unitNoun == null ||
-        widget.total <= 0) {
-      return null;
-    }
-    final mins = t.progress.minutesValue(minutes: minsPerUnit.round());
-    return t.progress.unitAndTotalDuration(
-      noun: widget.unitNoun!,
-      unitDuration: mins,
-      totalDuration: _formatDuration(_totalMinutes, t),
-    );
-  }
-
   String? _finishedDateLabel(Locale locale) {
     final finishedAt = widget.finishedAt;
     if (finishedAt == null || finishedAt.isEmpty) return null;
@@ -214,109 +198,132 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
     final finishEstimate = planning && widget.paceOptions.isNotEmpty
         ? _finishEstimate(t, locale)
         : null;
-    final unitDurationCaption = planning
-        ? _unitDurationCaption(t, locale)
-        : null;
     final finishedDateLabel = isCompleted ? _finishedDateLabel(locale) : null;
     final caption = type.bodySmall?.copyWith(
       color: th.textMuted,
       fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final figure = type.titleSmall?.copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+
+    Widget metric(String label, String value) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: Workspace.micro,
+      children: [
+        Text(label, style: caption),
+        Text(value, style: figure),
+      ],
+    );
+
+    Widget step(int delta, String label, {required bool enabled}) =>
+        TsundokuButton(
+          variant: delta == 1 ? ButtonVariant.primary : ButtonVariant.secondary,
+          detailAction: delta == 1,
+          onPressed: enabled ? () => widget.onStep(delta) : null,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: Workspace.touch - ButtonGeometry.md.padding.horizontal,
+            ),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              semanticsLabel: switch (delta) {
+                -1 => t.card.decrement,
+                1 => t.card.increment,
+                _ => '${t.card.increment} $label',
+              },
+            ),
+          ),
+        );
+
+    final totalLabel = widget.total > 0
+        ? formatNumber(widget.total, locale)
+        : null;
+    final count = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(widget.label, style: type.titleMedium),
+        ),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: Workspace.tight,
+          children: [
+            if (_isEditing)
+              _EditValueField(
+                value: widget.value,
+                onCommit: _commitEditing,
+                onCancel: () => setState(() => _isEditing = false),
+              )
+            else
+              _ProgressCounter(
+                value: widget.value,
+                maximum: totalLabel,
+                text: widget.counterText ?? formatNumber(widget.value, locale),
+                title: t.progress.manualInputTitle,
+                onTap: _startEditing,
+              ),
+            if (totalLabel != null)
+              Tooltip(
+                message: widget.totalTooltip ?? '',
+                child: Text(
+                  '/ $totalLabel ${widget.unitShort}'.trim(),
+                  style: type.bodyMedium?.copyWith(color: th.textMuted),
+                ),
+              ),
+          ],
+        ),
+      ],
     );
 
     return TsundokuPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
+          // Keep the readout and step controls intact when they need
+          // separate lines. The trailing actions stay put at completion.
+          OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
+            overflowAlignment: OverflowBarAlignment.start,
             spacing: Workspace.inset,
-            runSpacing: Workspace.related,
+            overflowSpacing: Workspace.field,
             children: [
-              if (widget.total > 0) CompletionRing(percent: _pct),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: Workspace.related,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: Text(widget.label, style: type.titleMedium),
-                      ),
-                      if (isCompleted)
-                        Text(
-                          t.progress.completedBadge,
-                          style: type.labelMedium?.copyWith(color: th.success),
-                        ),
-                    ],
-                  ),
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: Workspace.tight,
-                    children: [
-                      if (_isEditing)
-                        _EditValueField(
-                          value: widget.value,
-                          total: widget.total,
-                          onCommit: _commitEditing,
-                          onCancel: () => setState(() => _isEditing = false),
-                        )
-                      else
-                        _ProgressCounter(
-                          value: widget.value,
-                          maximum: widget.total > 0
-                              ? formatNumber(widget.total, locale)
-                              : null,
-                          text:
-                              widget.counterText ??
-                              formatNumber(widget.value, locale),
-                          title: t.progress.manualInputTitle,
-                          onTap: _startEditing,
-                        ),
-                      if (widget.total > 0)
-                        Tooltip(
-                          message: widget.totalTooltip ?? '',
-                          child: Text(
-                            '/ ${formatNumber(widget.total, locale)} ${widget.unitShort}',
-                            style: type.bodyMedium?.copyWith(
-                              color: th.textMuted,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
               Wrap(
-                spacing: Workspace.related,
-                runSpacing: Workspace.related,
                 crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: Workspace.inset,
+                runSpacing: Workspace.related,
                 children: [
-                  if (!_isEmpty)
-                    TsundokuButton(
-                      onPressed: widget.value <= 0
-                          ? null
-                          : () => widget.onStep(-1),
-                      child: Text('-1', semanticsLabel: t.card.decrement),
-                    ),
-                  if (!isCompleted)
-                    TsundokuButton(
-                      variant: ButtonVariant.primary,
-                      detailAction: true,
-                      onPressed: () => widget.onStep(1),
-                      child: Text(_isEmpty ? t.progress.startButton : '+1'),
-                    ),
-                  if (!_isEmpty &&
-                      !isCompleted &&
-                      (widget.total == 0 || widget.total - widget.value >= 5))
-                    TsundokuButton(
-                      onPressed: () => widget.onStep(5),
-                      child: const Text('+5'),
-                    ),
+                  if (widget.total > 0) CompletionRing(percent: _pct),
+                  count,
                 ],
               ),
+              if (_isEmpty)
+                TsundokuButton(
+                  variant: ButtonVariant.primary,
+                  detailAction: true,
+                  onPressed: () => widget.onStep(1),
+                  child: Text(t.progress.startButton),
+                )
+              else
+                Wrap(
+                  spacing: Workspace.related,
+                  runSpacing: Workspace.related,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    step(-1, '-1', enabled: widget.value > 0),
+                    step(1, '+1', enabled: !isCompleted),
+                    if (widget.total == 0 || widget.total > 5)
+                      step(
+                        5,
+                        '+5',
+                        enabled: widget.total == 0 || _remainingUnits >= 5,
+                      ),
+                  ],
+                ),
             ],
           ),
 
@@ -333,6 +340,7 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
             ),
 
           if (widget.total > 0) ...[
+            const SizedBox(height: Workspace.related),
             // Keep the seek target full height even with a thin track.
             // role="slider": aria-valuenow/min/max.
             Semantics(
@@ -482,110 +490,101 @@ class _ProgressCardState extends ConsumerState<ProgressCard> {
             ),
           ],
 
+          if (widget.total > 0 || _isEmpty)
+            const SizedBox(height: Workspace.tight),
           if (_isEmpty)
             Text(widget.startHint, style: caption)
           else if (isCompleted)
             Wrap(
               spacing: Workspace.group,
               runSpacing: Workspace.related,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
+                Text(
+                  t.progress.completedBadge,
+                  style: type.labelLarge?.copyWith(color: th.success),
+                ),
                 if (timed)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(t.progress.totalTimeLabel, style: caption),
-                      Text(
-                        _formatDuration(_totalMinutes, t),
-                        style: type.titleMedium,
-                      ),
-                    ],
+                  metric(
+                    t.progress.totalTimeLabel,
+                    _formatDuration(_totalMinutes, t),
                   ),
                 if (finishedDateLabel != null)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(t.progress.finishedOn, style: caption),
-                      Text(finishedDateLabel, style: type.titleMedium),
-                    ],
-                  ),
+                  metric(t.progress.finishedOn, finishedDateLabel),
               ],
             )
-          else if (widget.total > 0) ...[
+          else if (planning) ...[
             Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: Workspace.related,
-              runSpacing: Workspace.tight,
+              spacing: Workspace.group,
+              runSpacing: Workspace.related,
               children: [
-                if (timed) ...[
-                  Text(
-                    widget.remainLabel.isNotEmpty
-                        ? widget.remainLabel
-                        : t.progress.remainingTimeLabel,
-                    style: type.bodyMedium,
-                  ),
-                  Text(
-                    _formatDuration(_remainingMinutes, t),
-                    style: type.titleMedium,
-                  ),
-                ],
-                Text(
-                  t.progress.remainingOf(
-                    remaining: _remainingUnits,
-                    total: widget.total,
-                  ),
-                  style: caption,
+                metric(
+                  widget.remainLabel.isNotEmpty
+                      ? widget.remainLabel
+                      : t.progress.remainingTimeLabel,
+                  '${_formatDuration(_remainingMinutes, t)} · '
+                  '${formatNumber(_remainingUnits, locale)} ${widget.unitShort}'.trim(),
                 ),
+                metric(
+                  widget.doneLabel,
+                  '${formatNumber(_watchedMinutes, locale)} ${t.progress.minShort}',
+                ),
+                metric(
+                  t.progress.totalTimeLabel,
+                  _formatDuration(_totalMinutes, t),
+                ),
+                if (widget.unitNoun case final noun?)
+                  metric(
+                    noun,
+                    t.progress.minutesValue(minutes: widget.minsPerUnit!.round()),
+                  ),
               ],
             ),
-            if (timed)
-              Wrap(
-                spacing: Workspace.inset,
-                runSpacing: Workspace.tight,
-                children: [
-                  Text(
-                    t.progress.doneMinutes(
-                      verb: widget.doneLabel,
-                      minutes: formatNumber(_watchedMinutes, locale),
-                    ),
-                    style: caption,
-                  ),
-                  if (unitDurationCaption != null)
-                    Text(unitDurationCaption, style: caption),
-                ],
-              ),
             if (finishEstimate != null) ...[
-              const SizedBox(height: Workspace.related),
-              Text(finishEstimate, style: type.bodyMedium),
+              const SizedBox(height: Workspace.field),
               Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: Workspace.related,
-                runSpacing: Workspace.tight,
+                spacing: Workspace.field,
+                runSpacing: Workspace.related,
                 children: [
-                  Text(t.progress.paceLabel, style: type.labelMedium),
-                  for (final p in widget.paceOptions)
-                    ChoiceChip(
-                      label: Text(p.toString()),
-                      selected: _pace == p,
-                      onSelected: (_) {
-                        setState(() => _pace = p);
-                        final kind = widget.paceKind;
-                        if (kind != null) {
-                          unawaited(
-                            ref
-                                .read(uiSettingsProvider.notifier)
-                                .setPace(kind, p),
-                          );
-                        }
-                      },
-                    ),
                   Text(
-                    t.progress.pacePerDay(unit: widget.unitShort),
-                    style: caption,
+                    '${t.progress.paceLabel} · ${t.progress.pacePerDay(unit: widget.unitShort)}',
+                    style: type.labelMedium,
                   ),
+                  Wrap(
+                    spacing: Workspace.related,
+                    runSpacing: Workspace.related,
+                    children: [
+                      for (final p in widget.paceOptions)
+                        ChoiceChip(
+                          label: Text(p.toString()),
+                          selected: _pace == p,
+                          onSelected: (_) {
+                            setState(() => _pace = p);
+                            final kind = widget.paceKind;
+                            if (kind != null) {
+                              unawaited(
+                                ref
+                                    .read(uiSettingsProvider.notifier)
+                                    .setPace(kind, p),
+                              );
+                            }
+                          },
+                        ),
+                    ],
+                  ),
+                  Text(finishEstimate, style: caption),
                 ],
               ),
             ],
-          ],
+          ] else if (widget.total > 0)
+            Text(
+              t.progress.remainingOf(
+                remaining: _remainingUnits,
+                total: widget.total,
+              ),
+              style: caption,
+            ),
         ],
       ),
     );
@@ -633,7 +632,7 @@ class _ProgressCounterState extends State<_ProgressCounter> {
       message: widget.title,
       child: TextButton(
         onPressed: widget.onTap,
-        // The action group must not move as a known count crosses 9 or 99.
+        // Keep the denominator stationary as the count crosses 9 or 99.
         child: Stack(
           alignment: Alignment.center,
           children: [
@@ -667,13 +666,11 @@ class _ProgressCounterState extends State<_ProgressCounter> {
 
 class _EditValueField extends StatefulWidget {
   final int value;
-  final int total;
   final void Function(String value) onCommit;
   final VoidCallback onCancel;
 
   const _EditValueField({
     required this.value,
-    required this.total,
     required this.onCommit,
     required this.onCancel,
   });
@@ -720,7 +717,6 @@ class _EditValueFieldState extends State<_EditValueField> {
     final th = TsundokuTheme.of(context);
     return TsundokuTextField(
       width: 96,
-      height: 54,
       controller: _controller,
       focusNode: _focusNode,
       autofocus: true, // use:focusOnMount

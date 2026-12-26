@@ -191,14 +191,12 @@ class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
               children: [
                 CardTitleBlock(
                   title: item.title,
-                  subtitle: props.showProgress && total > 0
-                      ? '$current / $total'
-                      : count,
+                  subtitle: count,
                   deferTooltip: props.deferHover,
                 ),
                 if (props.showProgress)
                   CardProgressReadout((
-                    label: total > 0 ? count : '',
+                    label: total > 0 ? '$current / $total' : current > 0 ? '$current' : '',
                     current: current,
                     total: total,
                   )),

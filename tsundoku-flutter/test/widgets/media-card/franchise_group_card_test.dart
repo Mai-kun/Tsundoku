@@ -26,7 +26,7 @@ void main() {
       'createdAt': '2026-01-01T00:00:00Z',
       'isGroup': true,
       'memberCount': 13,
-      if (rated) 'score': 10,
+      if (rated) 'userRating': 10.0,
       'isCoverBlurred': true,
       'coverMediaId': '54cfb11c-8f4b-4ee9-8077-841dc665c122',
     });
@@ -174,7 +174,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(plus, findsNothing);
       expect(tester.getRect(readouts.last), before);
-      for (final (index, label) in ['4 / 12', 'An author'].indexed) {
+      final count = tester.widget<CardTitleBlock>(find.byType(CardTitleBlock).first).subtitle;
+      expect(tester.getTopLeft(find.text('4 / 12')).dy, tester.getTopLeft(find.text('33%')).dy);
+      for (final (index, label) in [count, 'An author'].indexed) {
         expect(
           tester.getTopLeft(find.text(label)).dy -
               tester.getBottomLeft(titles[index]).dy,

@@ -1119,30 +1119,30 @@ class _ImportPreviewModalState extends ConsumerState<ImportPreviewModal> {
           ),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final selectAllControl = InkWell(
-                onTap: visible.isEmpty ? null : () => _toggleVisible(visible),
-                borderRadius: BorderRadius.circular(Workspace.radius),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
+              // Preserve the natural width in the Wrap. As in CheckboxListTile,
+              // expose one focus target for both the label and the indicator.
+              final selectAllControl = MergeSemantics(
+                child: InkWell(
+                  onTap: visible.isEmpty ? null : () => _toggleVisible(visible),
+                  borderRadius: BorderRadius.circular(Workspace.radius),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Checkbox(
-                        tristate: true,
-                        value: visibleState,
-                        onChanged: visible.isEmpty
-                            ? null
-                            : (_) => _toggleVisible(visible),
+                      ExcludeFocus(
+                        child: Checkbox(
+                          tristate: true,
+                          value: visibleState,
+                          onChanged: visible.isEmpty
+                              ? null
+                              : (_) => _toggleVisible(visible),
+                        ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: Workspace.related),
                       Flexible(
                         child: Text(
                           p.selectAllVisible,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: th.textPrimary,
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            color: visible.isEmpty ? th.roles.disabled : th.textPrimary,
                           ),
                         ),
                       ),

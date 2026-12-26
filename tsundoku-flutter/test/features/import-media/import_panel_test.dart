@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -395,6 +396,18 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    final selectAll = find.text('Выбрать все видимые');
+    await tester.ensureVisible(selectAll);
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(selectAll), isSemantics(isChecked: true, hasTapAction: true));
+    Focus.of(tester.element(selectAll)).requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(selectAll), isSemantics(isChecked: false));
+    await tester.tap(selectAll);
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(selectAll), isSemantics(isChecked: true));
     final action = find.descendant(
       of: find.byType(ImportPreviewModal),
       matching: find.byType(FilledButton),

@@ -334,6 +334,15 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(_buildSubject(adapter: adapter));
     await tester.pumpAndSettle();
+    final migrate = find.text('Перенести существующие данные в новое место');
+    final row = find.widgetWithText(CheckboxListTile, 'Перенести существующие данные в новое место');
+    expect(tester.getSemantics(migrate), isSemantics(isChecked: false, hasTapAction: true));
+    await tester.tapAt(tester.getRect(row).centerRight - const Offset(12, 0));
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(migrate), isSemantics(isChecked: true));
+    await tester.tap(migrate);
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(migrate), isSemantics(isChecked: false));
     final save = find.widgetWithText(
       ElevatedButton,
       'Сохранить и перезапустить',

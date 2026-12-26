@@ -22,6 +22,7 @@ import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/models.dart';
 import '../../../shared/ui/button.dart';
 import '../../../shared/ui/confirm_dialog.dart';
+import '../../../shared/ui/selection_tile.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
 import '../../../shared/utils/settings_jsonc_file.dart';
@@ -456,11 +457,8 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 3 mode radio cards
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final isNarrow = constraints.maxWidth < 600;
-                        final cards = [
+                    SelectionTileGroup(
+                      children: [
                           _buildModeCard(
                             mode: StorageMode.defaultMode,
                             icon: LucideIcons.server,
@@ -477,30 +475,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
                             icon: LucideIcons.folderOpen,
                             label: t.settingsModal.storage.modeCustom,
                           ),
-                        ];
-
-                        if (isNarrow) {
-                          return Column(
-                            children: cards
-                                .map(
-                                  (c) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 8),
-                                    child: c,
-                                  ),
-                                )
-                                .toList(),
-                          );
-                        }
-                        return Row(
-                          children: [
-                            Expanded(child: cards[0]),
-                            const SizedBox(width: 8),
-                            Expanded(child: cards[1]),
-                            const SizedBox(width: 8),
-                            Expanded(child: cards[2]),
-                          ],
-                        );
-                      },
+                      ],
                     ),
 
                     if (_storageMode == StorageMode.custom) ...[
@@ -995,7 +970,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
       title: label,
       icon: icon,
       selected: isSelected,
-      onTap: disabled || _isSavingStorage || isSelected
+      onTap: disabled || _isSavingStorage
           ? null
           : () => setState(() => _storageMode = mode),
     );

@@ -1,0 +1,107 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
+import 'package:tsundoku_flutter/shared/ui/selection_tile.dart';
+
+void main() {
+  final tiles = find.byType(SelectionTile);
+  final roles = TsundokuTheme.obsidian.roles;
+
+  Material surface(WidgetTester tester, int index) => tester.widget<Material>(
+    find.descendant(of: tiles.at(index), matching: find.byType(Material)).first,
+  );
+
+  Future<void> pumpTiles(WidgetTester tester, VoidCallback onTap,
+      {double width = 720, double scale = 1}) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+        home: MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+          child: Scaffold(
+            body: SingleChildScrollView(
+              child: SizedBox(
+                width: width,
+                child: SelectionTileGroup(
+                  children: [
+                    SelectionTile(
+                      title: 'MangaLib',
+                      description: 'Read',
+                      selected: true,
+                      multiple: true,
+                      onTap: onTap,
+                    ),
+                    SelectionTile(
+                      title: 'AnimeLib',
+                      description: 'A much longer description that wraps on several lines',
+                      selected: false,
+                      multiple: true,
+                      onTap: onTap,
+                    ),
+                    const SelectionTile(
+                      title: 'Disabled',
+                      icon: LucideIcons.archive,
+                      selected: false,
+                      onTap: null,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  testWidgets('selection persists through hover, focus and keyboard activation', (tester) async {
+    int taps = 0;
+    await pumpTiles(tester, () => taps++);
+    final initial = tester.getRect(tiles.first);
+    expect(initial.height, tester.getSize(tiles.at(1)).height);
+    expect(initial.height, tester.getSize(tiles.last).height);
+    expect(surface(tester, 0).color, roles.selected);
+    expect(surface(tester, 1).color, roles.card);
+    expect(find.byIcon(LucideIcons.squareCheck), findsOneWidget);
+    expect(find.byIcon(LucideIcons.square), findsOneWidget);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(tiles.at(1)));
+    await tester.pumpAndSettle();
+    expect(surface(tester, 0).color, roles.selected);
+    expect(surface(tester, 1).color, roles.subtle);
+    await mouse.removePointer();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    final shape = surface(tester, 0).shape! as RoundedRectangleBorder;
+    expect(shape.side.color, roles.ring);
+    expect(shape.side.width, Workspace.focusWidth);
+    expect(tester.getRect(tiles.first), initial);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(taps, 1);
+    await tester.tap(tiles.last);
+    await tester.pumpAndSettle();
+    expect(taps, 1);
+  });
+
+  testWidgets('large text reflows into content-sized touch targets', (tester) async {
+    int taps = 0;
+    await pumpTiles(tester, () => taps++, width: 288, scale: 2);
+    final first = tester.getRect(tiles.first);
+    final second = tester.getRect(tiles.at(1));
+    expect(first.height, greaterThanOrEqualTo(Workspace.touch));
+    expect(second.top, greaterThan(first.bottom));
+    expect(second.height, greaterThan(first.height));
+    expect(second.left, first.left);
+    await tester.ensureVisible(tiles.at(1));
+    await tester.tap(tiles.at(1));
+    await tester.pumpAndSettle();
+    expect(taps, 1);
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+}

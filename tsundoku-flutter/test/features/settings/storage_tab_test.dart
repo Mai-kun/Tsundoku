@@ -14,6 +14,7 @@ import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/ui/button.dart';
 import 'package:tsundoku_flutter/shared/ui/confirm_modal.dart';
+import 'package:tsundoku_flutter/shared/ui/selection_tile.dart';
 
 class _CapturingAdapter implements HttpClientAdapter {
   _CapturingAdapter({this.isDevSandbox = false, this.initialMode = 'default'});
@@ -302,6 +303,25 @@ void main() {
       expect(find.textContaining('42 записей, 10 картинок'), findsNothing);
     },
   );
+
+  testWidgets('storage options align despite uneven labels and selection changes', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1024, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_buildSubject());
+    await tester.pumpAndSettle();
+    final choices = find.byType(SelectionTile);
+    expect(choices, findsNWidgets(3));
+    final first = tester.getRect(choices.first);
+    for (final option in [choices.at(1), choices.last]) {
+      final rect = tester.getRect(option);
+      expect(rect.top, first.top);
+      expect(rect.height, first.height);
+    }
+    await tester.tap(choices.last);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SelectionTile>(choices.last).selected, isTrue);
+    expect(tester.getRect(choices.first), first);
+  });
 
   testWidgets('unchanged storage and blank custom paths cannot submit', (
     tester,

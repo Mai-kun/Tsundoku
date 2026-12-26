@@ -18,6 +18,8 @@ void main() {
     required int total,
     double percent = 50,
     bool narrow = false,
+    bool disableAnimations = false,
+    bool ticking = true,
     String label = 'Эпизоды',
     String unitShort = 'эп.',
     double? minsPerUnit,
@@ -36,9 +38,11 @@ void main() {
       ProviderScope(
         child: MaterialApp(
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: TextScaler.linear(narrow ? 2 : 1)),
-            child: child!,
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(narrow ? 2 : 1),
+              disableAnimations: disableAnimations,
+            ),
+            child: TickerMode(enabled: ticking, child: child!),
           ),
           home: Material(
             child: SingleChildScrollView(
@@ -66,6 +70,66 @@ void main() {
     await tester.pump();
     await tester.pump();
   }
+
+  double ringValue(WidgetTester tester) => tester
+      .widget<CircularProgressIndicator>(find.byType(CircularProgressIndicator))
+      .value!;
+
+  testWidgets('ring starts at rest, interpolates only changes, then idles', (
+    tester,
+  ) async {
+    await pumpCard(tester, value: 1, total: 4, percent: 25);
+    expect(ringValue(tester), .25);
+    expect(find.text('25%'), findsOneWidget);
+    final ring = find.byType(CircularProgressIndicator);
+    final position = tester.getRect(ring);
+    expect(position.contains(tester.getCenter(find.text('25%'))), isTrue);
+    expect(position.right, lessThan(tester.getRect(find.text('/ 4 эп.')).left));
+
+    await pumpCard(tester, value: 3, total: 4, percent: 75);
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(ringValue(tester), allOf(greaterThan(.25), lessThan(.75)));
+    expect(tester.getRect(ring), position);
+    expect(find.text('75%'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(ringValue(tester), .75);
+    expect(tester.binding.transientCallbackCount, 0);
+  });
+
+  testWidgets('reduced motion and muted tickers show the new value directly', (
+    tester,
+  ) async {
+    await pumpCard(tester, value: 0, total: 10, percent: 0);
+    expect(ringValue(tester), 0);
+    await pumpCard(
+      tester,
+      value: 5,
+      total: 10,
+      percent: 50,
+      disableAnimations: true,
+    );
+    expect(ringValue(tester), .5);
+    await pumpCard(tester, value: 10, total: 10, percent: 100, ticking: false);
+    expect(ringValue(tester), 1);
+    expect(find.text('100%'), findsOneWidget);
+  });
+
+  testWidgets('unknown totals have no ring, scrubber or invented estimates', (
+    tester,
+  ) async {
+    await pumpCard(
+      tester,
+      value: 42,
+      total: 0,
+      minsPerUnit: 60,
+      paceOptions: [1, 2],
+    );
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byKey(const ValueKey('progress-bar')), findsNothing);
+    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.text('42'), findsOneWidget);
+    expect(find.text('+1'), findsOneWidget);
+  });
 
   testWidgets('narrow scaled progress keeps steps and pace available', (
     tester,

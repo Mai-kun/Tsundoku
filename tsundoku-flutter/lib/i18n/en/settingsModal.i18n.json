@@ -263,7 +263,7 @@
     "primary": "Primary",
     "prioritySaved": "Source priority saved",
     "saved": "Order saved",
-    "sourcePriorityHint": "If no results are found in the primary source, search automatically falls back to the next one.",
+    "sourcePriorityHint": "The order is saved even for disabled sources. Search skips disabled sources and tries the next one if there are no results.",
     "sourcePriorityTitle": "Source priority by media type",
     "kinopoisk": "Kinopoisk",
     "offlineDatabase": "Offline Database"

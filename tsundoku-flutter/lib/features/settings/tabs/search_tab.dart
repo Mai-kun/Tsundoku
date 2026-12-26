@@ -198,23 +198,6 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     }
   }
 
-  Future<void> _moveCategory(
-    int index,
-    String direction,
-    Translations t,
-  ) async {
-    if (_orderSaving) return;
-    final nextList = [..._categoryOrder];
-    final targetIndex = direction == 'up' ? index - 1 : index + 1;
-    if (targetIndex < 0 || targetIndex >= nextList.length) return;
-
-    final temp = nextList[index];
-    nextList[index] = nextList[targetIndex];
-    nextList[targetIndex] = temp;
-
-    await _saveCategoryOrder(nextList, t);
-  }
-
   Future<void> _reorderCategory(
     int oldIndex,
     int newIndex,
@@ -500,29 +483,6 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     }
   }
 
-  Future<void> _moveSourcePriority(
-    String mediaType,
-    int index,
-    String direction,
-    Translations t,
-  ) async {
-    if (_prioritySaving) return;
-    final rawList = _sourcePriority[mediaType] ?? const <String>[];
-    final currentList = [..._visibleProviders(rawList)];
-    final targetIndex = direction == 'up' ? index - 1 : index + 1;
-    if (targetIndex < 0 || targetIndex >= currentList.length) return;
-
-    final temp = currentList[index];
-    currentList[index] = currentList[targetIndex];
-    currentList[targetIndex] = temp;
-
-    await _saveSourcePriority(
-      mediaType,
-      _restoreHiddenProviders(rawList, currentList),
-      t,
-    );
-  }
-
   Future<void> _reorderSourcePriority(
     String mediaType,
     int oldIndex,
@@ -565,9 +525,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     Animation<double> animation,
   ) {
     return Material(
-      color: Colors.transparent,
-      elevation: 6,
-      shadowColor: Colors.black54,
+      color: TsundokuTheme.of(context).bgElevated,
       borderRadius: BorderRadius.circular(Workspace.radius),
       child: child,
     );
@@ -605,10 +563,6 @@ class _SearchTabState extends ConsumerState<SearchTab> {
       'offline' => t.settingsModal.search.offlineDatabase,
       _ => provId,
     };
-  }
-
-  bool _isSourceDisabled(String provId) {
-    return _sources[provId]?.isEnabled == false;
   }
 
   @override
@@ -686,111 +640,12 @@ class _SearchTabState extends ConsumerState<SearchTab> {
         else if (_orderError case final error?)
           _buildLoadError(error, t, _loadOrder)
         else
-          ReorderableListView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            buildDefaultDragHandles: false,
-            proxyDecorator: _dragProxyDecorator,
-            itemCount: _categoryOrder.length,
-            onReorderItem: (oldIndex, newIndex) =>
-                _reorderCategory(oldIndex, newIndex, t),
-            itemBuilder: (context, index) {
-              final cat = _categoryOrder[index];
-              return Padding(
-                key: ValueKey('cat-$cat'),
-                padding: EdgeInsets.only(
-                  bottom: index == _categoryOrder.length - 1
-                      ? 0
-                      : SettingsListRow.spacing,
-                ),
-                child: SettingsListRow(
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: ReorderableDragStartListener(
-                          index: index,
-                          enabled: !_orderSaving,
-                          child: MouseRegion(
-                            cursor: SystemMouseCursors.grab,
-                            child: Row(
-                              children: [
-                                Icon(
-                                  LucideIcons.gripVertical,
-                                  size: 16,
-                                  color: theme.roles.disabled,
-                                ),
-                                const SizedBox(width: Workspace.related),
-                                // Position number
-                                Container(
-                                  width: 24,
-                                  height: 24,
-                                  decoration: BoxDecoration(
-                                    color: theme.borderSubtle,
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: Text(
-                                    '${index + 1}',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: theme.textMuted,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                // Category title
-                                Expanded(
-                                  child: Text(
-                                    _categoryLabel(cat, t),
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                      color: theme.textPrimary,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      // Up/Down action buttons
-                      IconButton(
-                        tooltip: t.settingsModal.search.moveUp,
-                        icon: const Icon(
-                          LucideIcons.chevronUp,
-                          size: Workspace.iconSmall,
-                        ),
-                        color: index == 0 || _orderSaving
-                            ? theme.roles.disabled
-                            : theme.textMuted,
-                        onPressed: index == 0 || _orderSaving
-                            ? null
-                            : () => _moveCategory(index, 'up', t),
-                      ),
-                      IconButton(
-                        tooltip: t.settingsModal.search.moveDown,
-                        icon: const Icon(
-                          LucideIcons.chevronDown,
-                          size: Workspace.iconSmall,
-                        ),
-                        color:
-                            index == _categoryOrder.length - 1 || _orderSaving
-                            ? theme.roles.disabled
-                            : theme.textMuted,
-                        onPressed:
-                            index == _categoryOrder.length - 1 || _orderSaving
-                            ? null
-                            : () => _moveCategory(index, 'down', t),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
+          _rankedList(
+            t,
+            theme,
+            items: _categoryOrder,
+            saving: _orderSaving,
+            onReorder: (from, to) => _reorderCategory(from, to, t),
           ),
         if (_orderSuccess)
           Padding(
@@ -1236,7 +1091,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
         .map((e) => MapEntry(e.key, _visibleProviders(e.value)))
         .where((e) => e.value.length > 1)
         .toList();
-    final isTwoColumns = MediaQuery.sizeOf(context).width >= 1024;
+
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1264,210 +1119,260 @@ class _SearchTabState extends ConsumerState<SearchTab> {
           )
         else if (_priorityError case final error?)
           _buildLoadError(error, t, _loadPriority)
-        else if (isTwoColumns) ...[
-          for (int i = 0; i < priorityEntries.length; i += 2) ...[
-            if (i > 0) const SizedBox(height: Workspace.group),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: _buildSourcePriorityCategoryBlock(
-                    priorityEntries[i].key,
-                    priorityEntries[i].value,
-                    t,
-                    theme,
-                  ),
-                ),
-                const SizedBox(width: Workspace.group),
-                Expanded(
-                  child: i + 1 < priorityEntries.length
-                      ? _buildSourcePriorityCategoryBlock(
-                          priorityEntries[i + 1].key,
-                          priorityEntries[i + 1].value,
-                          t,
-                          theme,
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ],
-            ),
-          ],
-        ] else ...[
-          for (int i = 0; i < priorityEntries.length; i++) ...[
-            if (i > 0) const SizedBox(height: Workspace.group),
-            _buildSourcePriorityCategoryBlock(
-              priorityEntries[i].key,
-              priorityEntries[i].value,
-              t,
-              theme,
-            ),
-          ],
-        ],
+        else
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final gap = theme.padding;
+              final scale = MediaQuery.textScalerOf(context);
+              // Leave room for the grip, both actions, and the localized
+              // priority and availability labels in each column.
+              final minWidth = 3 * theme.target(context) + 2 * theme.padding +
+                  Workspace.related + scale.scale(216);
+              final twoColumns = constraints.maxWidth >= minWidth * 2 + gap;
+              final width = twoColumns
+                  ? (constraints.maxWidth - gap) / 2
+                  : constraints.maxWidth;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final entry in priorityEntries)
+                    SizedBox(
+                      width: width,
+                      child: _rankedList(
+                        t,
+                        theme,
+                        mediaType: entry.key,
+                        items: entry.value,
+                        saving: _prioritySaving,
+                        onReorder: (from, to) =>
+                            _reorderSourcePriority(entry.key, from, to, t),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
       ],
     );
   }
 
-  Widget _buildSourcePriorityCategoryBlock(
-    String mediaType,
-    List<String> providers,
+  /// Rank reflects the configured order. Source availability is independent
+  /// and may be unknown if the providers request failed.
+  Widget _rankedList(
     Translations t,
-    TsundokuTheme theme,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Text(
-              _categoryLabel(mediaType, t).toUpperCase(),
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 0.8,
-                color: theme.accentSoft,
-              ),
+    TsundokuTheme theme, {
+    String? mediaType,
+    required List<String> items,
+    required bool saving,
+    required void Function(int, int) onReorder,
+  }) {
+    final text = Theme.of(context).textTheme;
+    final labels = t.settingsModal.search;
+    final sources = t.settingsModal.sources;
+    final caption = text.bodySmall?.copyWith(color: theme.textMuted);
+    return SettingsCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (mediaType != null) ...[
+            Wrap(
+              spacing: Workspace.related,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    _categoryLabel(mediaType, t),
+                    key: ValueKey('priority-heading-$mediaType'),
+                    style: text.titleSmall,
+                  ),
+                ),
+                Text(
+                  '· ${sources.providersCount(count: items.length)}',
+                  style: caption,
+                ),
+              ],
             ),
-            const SizedBox(width: Workspace.related),
-            Text(
-              '· ${t.settingsModal.sources.providersCount(count: providers.length)}',
-              style: TextStyle(fontSize: 12, color: theme.textMuted),
-            ),
+            Divider(height: Workspace.inset, color: theme.borderSubtle),
           ],
-        ),
-        const SizedBox(height: 8),
-        ReorderableListView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          buildDefaultDragHandles: false,
-          proxyDecorator: _dragProxyDecorator,
-          itemCount: providers.length,
-          onReorderItem: (oldIndex, newIndex) =>
-              _reorderSourcePriority(mediaType, oldIndex, newIndex, t),
-          itemBuilder: (context, pIdx) {
-            final provId = providers[pIdx];
-            final isPrimary = pIdx == 0;
-            final disabled = _isSourceDisabled(provId);
+          ReorderableListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            buildDefaultDragHandles: false,
+            proxyDecorator: _dragProxyDecorator,
+            itemCount: items.length,
+            onReorderItem: onReorder,
+            itemBuilder: (context, index) {
+              final id = items[index];
+              final name = mediaType == null
+                  ? _categoryLabel(id, t)
+                  : _getSourceName(id, t);
+              final source = mediaType == null ? null : _sources[id];
+              final availability = switch (source) {
+                null => null,
+                SourceInfo(isEnabled: false) => sources.disabledBadge,
+                SourceInfo(requiresApiKey: true, isConfigured: false) =>
+                  sources.keyMissing,
+                _ => sources.enabledBadge,
+              };
+              return _RankedRow(
+                key: ValueKey(mediaType == null ? 'cat-$id' : 'prio-$mediaType-$id'),
+                index: index,
+                saving: saving,
+                last: index == items.length - 1,
+                onReorder: onReorder,
+                name: name,
+                disabled: source?.isEnabled == false,
+                labels: t,
+                priority: mediaType == null ? null :
+                    index == 0 ? labels.primary : labels.fallback(order: index + 1),
+                availability: availability,
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
 
-            return Padding(
-              key: ValueKey('prio-$mediaType-$provId'),
-              padding: EdgeInsets.only(
-                bottom: pIdx == providers.length - 1
-                    ? 0
-                    : SettingsListRow.spacing,
-              ),
-              child: SettingsListRow(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: ReorderableDragStartListener(
-                        index: pIdx,
-                        enabled: !_prioritySaving,
-                        child: MouseRegion(
-                          cursor: SystemMouseCursors.grab,
-                          child: Row(
+class _RankedRow extends StatelessWidget {
+  const _RankedRow({
+    required super.key,
+    required this.index,
+    required this.saving,
+    required this.last,
+    required this.onReorder,
+    required this.name,
+    required this.disabled,
+    required this.labels,
+    this.priority,
+    this.availability,
+  });
+
+  final int index;
+  final bool saving;
+  final bool last;
+  final void Function(int, int) onReorder;
+  final String name;
+  final bool disabled;
+  final Translations labels;
+  final String? priority;
+  final String? availability;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = TsundokuTheme.of(context);
+    final target = theme.target(context);
+    final text = Theme.of(context).textTheme;
+    final caption = text.bodySmall?.copyWith(color: theme.textMuted);
+    final label = Tooltip(
+      message: name,
+      excludeFromSemantics: true,
+      child: Text(
+        name,
+        style: text.labelLarge?.copyWith(
+          color: disabled
+              ? theme.textMuted
+              : theme.textPrimary,
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          tooltip: labels.settingsModal.search.moveUp,
+          icon: const Icon(LucideIcons.chevronUp, size: Workspace.iconSmall),
+          onPressed: index == 0 || saving
+              ? null
+              : () => onReorder(index, index - 1),
+        ),
+        IconButton(
+          tooltip: labels.settingsModal.search.moveDown,
+          icon: const Icon(LucideIcons.chevronDown, size: Workspace.iconSmall),
+          onPressed: last || saving
+              ? null
+              : () => onReorder(index, index + 1),
+        ),
+      ],
+    );
+    return Column(
+      children: [
+        if (index != 0)
+          Divider(height: Workspace.hairline, color: theme.borderSubtle),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            // Move actions below the name when the scaled label
+            // would have less than a short word of space.
+            final scale = MediaQuery.textScalerOf(context);
+            final stacked = constraints.maxWidth <
+                target * 3 + scale.scale(112) + Workspace.related;
+            final content = ReorderableDragStartListener(
+              index: index,
+              enabled: !saving,
+              child: MouseRegion(
+                cursor: saving ? SystemMouseCursors.basic : SystemMouseCursors.grab,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: theme.rowHeight),
+                  child: Row(
+                    children: [
+                      SizedBox.square(
+                        dimension: target,
+                        child: Icon(
+                          LucideIcons.gripVertical,
+                          size: Workspace.iconSmall,
+                          color: theme.textMuted,
+                        ),
+                      ),
+                      SizedBox(
+                        width: scale.scale(Workspace.group),
+                        child: Text(
+                          '${index + 1}',
+                          style: text.labelMedium?.copyWith(
+                            color: theme.textMuted,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: Workspace.tight),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Icon(
-                                LucideIcons.gripVertical,
-                                size: Workspace.iconSmall,
-                                color: theme.roles.disabled,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                '${pIdx + 1}',
-                                style: Theme.of(context).textTheme.labelSmall,
-                              ),
-                              const SizedBox(width: Workspace.related),
-                              Expanded(
-                                child: Wrap(
-                                  crossAxisAlignment: WrapCrossAlignment.center,
+                              label,
+                              if (priority case final rank?)
+                                Wrap(
+                                  alignment: WrapAlignment.spaceBetween,
                                   spacing: Workspace.related,
-                                  runSpacing: Workspace.tight,
                                   children: [
-                                    Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: BoxDecoration(
-                                        color: theme.sourceTheme(provId).accent,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                    Text(
-                                      _getSourceName(provId, t),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelMedium
-                                          ?.copyWith(
-                                            color: disabled
-                                                ? theme.textMuted
-                                                : theme.textPrimary,
-                                          ),
-                                    ),
-                                    if (disabled)
-                                      Text(
-                                        t.settingsModal.sources.disabledBadge,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall
-                                            ?.copyWith(color: theme.textMuted),
-                                      ),
-                                    if (isPrimary)
-                                      TsundokuBadge(
-                                        tone: BadgeTone.success,
-                                        size: BadgeSize.xs,
-                                        child: Text(
-                                          t.settingsModal.search.primary,
-                                        ),
-                                      )
-                                    else
-                                      TsundokuBadge(
-                                        tone: BadgeTone.neutral,
-                                        size: BadgeSize.xs,
-                                        child: Text(
-                                          t.settingsModal.search.fallback(
-                                            order: pIdx + 1,
-                                          ),
-                                        ),
-                                      ),
+                                    Text(rank, style: caption),
+                                    if (availability case final state?)
+                                      Text(state, style: caption),
                                   ],
                                 ),
-                              ),
                             ],
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 4),
-                    IconButton(
-                      tooltip: t.settingsModal.search.moveUp,
-                      icon: const Icon(
-                        LucideIcons.chevronUp,
-                        size: Workspace.iconSmall,
-                      ),
-                      color: pIdx == 0 || _prioritySaving
-                          ? theme.roles.disabled
-                          : theme.textMuted,
-                      onPressed: pIdx == 0 || _prioritySaving
-                          ? null
-                          : () => _moveSourcePriority(mediaType, pIdx, 'up', t),
-                    ),
-                    IconButton(
-                      tooltip: t.settingsModal.search.moveDown,
-                      icon: const Icon(
-                        LucideIcons.chevronDown,
-                        size: Workspace.iconSmall,
-                      ),
-                      color: pIdx == providers.length - 1 || _prioritySaving
-                          ? theme.roles.disabled
-                          : theme.textMuted,
-                      onPressed: pIdx == providers.length - 1 || _prioritySaving
-                          ? null
-                          : () =>
-                                _moveSourcePriority(mediaType, pIdx, 'down', t),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             );
+            return stacked
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [content, actions],
+                  )
+                : Row(
+                    spacing: Workspace.related,
+                    children: [Expanded(child: content), actions],
+                  );
           },
         ),
       ],

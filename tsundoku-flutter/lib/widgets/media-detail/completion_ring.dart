@@ -3,12 +3,59 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/theme/tsundoku_tokens.dart';
+import '../../shared/ui/panel.dart';
 
 bool shouldAnimateProgress(BuildContext context) =>
     TickerMode.valuesOf(context).enabled &&
     ModalRoute.isCurrentOf(context) != false &&
     !MediaQuery.disableAnimationsOf(context) &&
     !TsundokuTheme.of(context).reducedMotion;
+
+/// Keeps the readout separate from the seek target or member distribution.
+/// Both columns keep their state when the panel reflows during an edit.
+class ProgressLayout extends StatelessWidget {
+  const ProgressLayout({
+    super.key,
+    this.ring,
+    required this.summary,
+    required this.details,
+  });
+
+  final CompletionRing? ring;
+  final Widget summary;
+  final Widget details;
+
+  @override
+  Widget build(BuildContext context) => TsundokuPanel(
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        // Reserve room for the count and a full row of adjustment buttons.
+        final summaryWidth = 160 * scale;
+        final remaining = width - summaryWidth - Workspace.group;
+        final stacked = remaining < 240 * scale;
+        return Wrap(
+          spacing: Workspace.group,
+          runSpacing: Workspace.field,
+          children: [
+            SizedBox(
+              width: stacked ? width : summaryWidth,
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: Workspace.inset,
+                runSpacing: Workspace.related,
+                children: [?ring, summary],
+              ),
+            ),
+            SizedBox(width: stacked ? width : remaining, child: details),
+          ],
+        );
+      },
+    ),
+  );
+}
 
 /// The same completion readout is used for individual works and franchises.
 class CompletionRing extends StatelessWidget {
@@ -20,13 +67,13 @@ class CompletionRing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
-    final style = Theme.of(context).textTheme.labelLarge;
+    final style = Theme.of(context).textTheme.titleMedium;
     final fontSize = style?.fontSize ?? 14;
     final scale = MediaQuery.textScalerOf(context).scale(fontSize) / fontSize;
     final fraction = percent / 100;
     Widget arc(double value) => CircularProgressIndicator(
       value: value,
-      strokeWidth: Workspace.tight,
+      strokeWidth: 6,
       strokeCap: StrokeCap.round,
       strokeAlign: CircularProgressIndicator.strokeAlignInside,
       color: color ?? th.roles.localProgress,
@@ -34,7 +81,7 @@ class CompletionRing extends StatelessWidget {
     );
 
     return SizedBox.square(
-      dimension: Workspace.spacious * scale,
+      dimension: 96 * scale,
       child: Stack(
         fit: StackFit.expand,
         children: [

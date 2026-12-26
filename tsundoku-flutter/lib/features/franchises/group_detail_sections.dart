@@ -990,70 +990,61 @@ class _GroupProgressPanel extends StatelessWidget {
         ? (progress.sumCurrent / progress.sumTotal).clamp(0.0, 1.0)
         : progress.totalMembers > 0
         ? (progress.completedMembers / progress.totalMembers).clamp(0.0, 1.0)
-        : 0.0;
+        : null;
     final minutes = progress.totalTimeMinutes.round();
     String unit(FranchiseMemberProgress member) =>
         _groupProgressUnitLabel(unitById[member.mediaId], t, compact: true);
-    final totalLabel = [
+    final byMember = mixedUnits || progress.sumTotal <= 0;
+    final completed = t.franchise.membersCompleted(
+      current: progress.completedMembers,
+      total: progress.totalMembers,
+    );
+    final count = _groupProgressValue(
+      progress.sumCurrent,
+      progress.sumTotal,
+      t,
+    );
+    final stats = [
+      if (!byMember) completed,
       if (isGame && !mixedUnits)
         _groupHours(progress.sumCurrent, t)
-      else if (!mixedUnits)
-        '$unitLabel · ${_groupProgressValue(progress.sumCurrent, progress.sumTotal, t)}',
+      else if (!mixedUnits && byMember)
+        '$unitLabel · $count',
       if (minutes > 0 && (!isGame || mixedUnits)) _groupMinutes(minutes, t),
     ].join(' · ');
-    final ring = Padding(
-      padding: const EdgeInsets.all(Workspace.tight),
-      child: CompletionRing(percent: ratio * 100, color: roles.progress),
-    );
-    final stats = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: Workspace.tight,
-      children: [
-        _GroupSectionLabel(title: t.franchise.progressTitle),
-        Text(
-          t.franchise.membersCompleted(
-            current: progress.completedMembers,
-            total: progress.totalMembers,
-          ),
-        ),
-        if (totalLabel.isNotEmpty)
-          Tooltip(
-            message: minutes == 0
-                ? ''
-                : isGame && !mixedUnits
-                ? '${t.franchise.timeSpent} · ${_groupMinutes(minutes, t)}'
-                : t.franchise.timeSpent,
-            child: Text(
-              totalLabel,
-              style: _numbers.copyWith(color: theme.textSecondary),
-            ),
-          ),
-      ],
-    );
-    return TsundokuPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: Workspace.inset,
+    return ProgressLayout(
+      ring: ratio == null
+          ? null
+          : CompletionRing(percent: ratio * 100, color: roles.progress),
+      summary: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: Workspace.tight,
         children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              // Keep a readable measure beside the scaled ring.
-              final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-              if (constraints.maxWidth < 240 * scale) {
-                return Column(
-                  spacing: Workspace.related,
-                  children: [ring, stats],
-                );
-              }
-              return Row(
-                spacing: Workspace.field,
-                children: [
-                  ring,
-                  Expanded(child: stats),
-                ],
-              );
-            },
-          ),
+          _GroupSectionLabel(title: t.franchise.progressTitle),
+          if (ratio != null)
+            Text(
+              byMember ? completed : '$unitLabel · $count',
+              textAlign: TextAlign.center,
+              style: _numbers,
+            ),
+        ],
+      ),
+      details: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Workspace.field,
+        children: [
+          if (stats.isNotEmpty)
+            Tooltip(
+              message: minutes == 0
+                  ? ''
+                  : isGame && !mixedUnits
+                  ? '${t.franchise.timeSpent} · ${_groupMinutes(minutes, t)}'
+                  : t.franchise.timeSpent,
+              child: Text(
+                stats,
+                style: _numbers.copyWith(color: theme.textSecondary),
+              ),
+            ),
           if (members.length > 1)
             LayoutBuilder(
               builder: (context, constraints) => Row(

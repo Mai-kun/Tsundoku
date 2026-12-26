@@ -87,10 +87,14 @@ void main() {
     final geometry = buttons.map(tester.getRect).toList();
     final bar = tester.getRect(find.byKey(const ValueKey('progress-bar')));
     final ring = tester.getRect(find.byType(CircularProgressIndicator));
-    expect(geometry.last.right, closeTo(bar.right, .01));
-    expect(bar.top, greaterThan(ring.bottom));
+    expect(ring.width, inInclusiveRange(88, 112));
+    expect(ring.height, ring.width);
+    expect(geometry.first.left, closeTo(bar.left, .01));
+    expect(bar.left, greaterThan(ring.right));
+    expect(bar.top, lessThan(ring.bottom));
     for (final rect in geometry) {
-      expect(rect.center.dy, closeTo(ring.center.dy, .01));
+      expect(rect.center.dy, geometry.first.center.dy);
+      expect(rect.bottom, lessThan(bar.top));
     }
     for (final n in [10, 15, 16, 20]) {
       await pumpCard(tester, value: n, total: 20, percent: n * 5.0);
@@ -121,6 +125,7 @@ void main() {
     final bar = tester.getRect(find.byKey(const ValueKey('progress-bar')));
     final remain = tester.getRect(find.text('Осталось смотреть'));
     expect(remain.top, greaterThan(bar.bottom));
+    expect(remain.left, closeTo(bar.left, .01));
     expect(tester.getRect(find.text('Просмотрено')).top, remain.top);
     expect(tester.getRect(find.text('Всего')).top, remain.top);
     expect(find.text('6 ч · 15 эп.'), findsOneWidget);
@@ -145,7 +150,9 @@ void main() {
     );
     final position = tester.getRect(ring);
     expect(position.contains(tester.getCenter(find.text('25%'))), isTrue);
-    expect(position.right, lessThan(tester.getRect(find.text('/ 4 эп.')).left));
+    final total = tester.getRect(find.text('/ 4 эп.'));
+    expect(total.top, greaterThan(position.bottom));
+    expect(total.right, lessThan(tester.getTopLeft(step('-1')).dx));
 
     await pumpCard(tester, value: 3, total: 4, percent: 75);
     await tester.pump(const Duration(milliseconds: 60));
@@ -213,6 +220,9 @@ void main() {
     expect(find.byType(ChoiceChip), findsNWidgets(3));
     final plus = find.text('+1');
     await tester.ensureVisible(plus);
+    final ring = tester.getRect(find.byType(CircularProgressIndicator));
+    expect(ring.bottom, lessThan(tester.getTopLeft(step('-1')).dy));
+    expect(ring.contains(tester.getCenter(find.text('50%'))), isTrue);
     for (final label in ['-1', '+1', '+5']) {
       final rect = tester.getRect(step(label));
       expect(rect.width, greaterThanOrEqualTo(48));
@@ -228,6 +238,27 @@ void main() {
     expect(steps, [1]);
     final bar = find.byKey(const ValueKey('progress-bar'));
     expect(tester.getSize(bar).height, greaterThanOrEqualTo(48));
+    expect(tester.getSize(bar).width, greaterThan(ring.width));
+  });
+
+  testWidgets('resizing during manual input keeps the draft until submission', (
+    tester,
+  ) async {
+    final changes = <int>[];
+    await pumpCard(tester, value: 6, total: 12, onCounterChange: changes.add);
+    await tester.tap(find.text('6'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '11');
+    tester.view.physicalSize = const Size(390, 800);
+    await tester.pumpAndSettle();
+    final field = tester.getRect(find.byType(TextField));
+    expect(tester.getTopLeft(step('-1')).dy, greaterThan(field.bottom));
+    expect(find.text('11'), findsOneWidget);
+    expect(changes, isEmpty);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(changes, [11]);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('шапка: label, счётчик, /total, проценты', (tester) async {

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -14,10 +15,14 @@ import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 class _CapturingAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
   final pending = <String, Completer<ResponseBody>>{};
+  final bool firstEnabled;
+  final String firstName;
   final bool includeOfflineInPriority;
   final List<Map<String, dynamic>> offlineDatabases;
 
   _CapturingAdapter({
+    this.firstEnabled = true,
+    this.firstName = 'Shikimori',
     this.includeOfflineInPriority = false,
     this.offlineDatabases = const [],
   });
@@ -145,7 +150,7 @@ class _CapturingAdapter implements HttpClientAdapter {
         jsonEncode([
           {
             'id': 'shikimori',
-            'name': 'Shikimori',
+            'name': firstName,
             'description': '',
             'mediaTypes': ['anime'],
             'requiresApiKey': false,
@@ -153,7 +158,7 @@ class _CapturingAdapter implements HttpClientAdapter {
             'isConfigured': true,
             'hasKey': false,
             'maskedKey': null,
-            'isEnabled': true,
+            'isEnabled': firstEnabled,
             'isScraper': false,
             'isProxied': false,
           },
@@ -450,6 +455,65 @@ void main() {
     },
   );
 
+  testWidgets('disabled primary keeps its rank and keyboard reordering', (tester) async {
+    final adapter = _CapturingAdapter(firstEnabled: false);
+    await tester.binding.setSurfaceSize(const Size(1440, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_buildSubject(adapter: adapter));
+    await tester.pumpAndSettle();
+
+    final first = find.byKey(const ValueKey('prio-anime-shikimori'));
+    final next = find.byKey(const ValueKey('prio-anime-anilist'));
+    Finder inRow(Finder row, String value) =>
+        find.descendant(of: row, matching: find.text(value));
+    expect(inRow(first, 'Основной'), findsOneWidget);
+    expect(inRow(first, 'Отключен'), findsOneWidget);
+    expect(inRow(first, 'Включен'), findsNothing);
+    expect(inRow(next, 'Включен'), findsOneWidget);
+    final down = find.descendant(of: first, matching: find.byIcon(LucideIcons.chevronDown));
+    Focus.of(tester.element(down)).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    expect(inRow(first, 'Отключен'), findsOneWidget);
+    expect(inRow(first, 'Основной'), findsNothing);
+    expect(inRow(next, 'Основной'), findsOneWidget);
+    expect(tester.getTopLeft(first).dy, greaterThan(tester.getTopLeft(next).dy));
+    final request = adapter.requests.singleWhere((r) => r.method == 'PATCH');
+    expect((request.data as Map)['sourcesAndSearch']['sourcePriorities'],
+        {'anime': ['anilist', 'shikimori', 'mal']});
+  });
+
+  testWidgets('narrow priority groups reflow without hiding availability', (tester) async {
+    const name = 'International Film and Animation Catalogue With Regional Editions';
+    final adapter = _CapturingAdapter(firstEnabled: false, firstName: name);
+    final dio = Dio()..httpClientAdapter = adapter;
+    await tester.binding.setSurfaceSize(const Size(320, 4000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+        child: MaterialApp(
+          theme: buildTsundokuTheme(tokens: TsundokuTheme.obsidian),
+          home: const MediaQuery(
+            data: MediaQueryData(size: Size(320, 4000), textScaler: TextScaler.linear(1.3)),
+            child: Scaffold(body: SearchTab(section: SearchTabSection.order)),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byTooltip(name), findsOneWidget);
+    expect(tester.widget<Text>(find.text(name)).maxLines, 1);
+    final row = find.byKey(const ValueKey('prio-anime-shikimori'));
+    final next = find.byKey(const ValueKey('priority-heading-manga'));
+    expect(tester.getTopLeft(next).dy, greaterThan(tester.getBottomLeft(row).dy));
+    expect(find.descendant(of: row, matching: find.text('Отключен')), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.byType(IconButton)), findsNWidgets(2));
+  });
+
   testWidgets('SearchTab moves category down and sends save request', (
     tester,
   ) async {
@@ -529,9 +593,10 @@ void main() {
       await tester.pumpWidget(_buildSubject(adapter: adapter));
       await tester.pumpAndSettle();
 
-      // 2-column check: "АНИМЕ" and "МАНГА" category headers share the same vertical row
-      final animeHeader = find.text('АНИМЕ');
-      final mangaHeader = find.text('МАНГА');
+      final animeHeader = find.byKey(const ValueKey('priority-heading-anime'));
+      final mangaHeader = find.byKey(const ValueKey('priority-heading-manga'));
+      expect(tester.widget<Text>(animeHeader).data, 'Аниме');
+      expect(tester.widget<Text>(mangaHeader).data, 'Манга');
       expect(animeHeader, findsOneWidget);
       expect(mangaHeader, findsOneWidget);
       expect(

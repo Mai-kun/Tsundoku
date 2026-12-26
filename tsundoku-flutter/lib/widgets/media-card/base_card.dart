@@ -89,6 +89,7 @@ class _BaseCardState extends ConsumerState<BaseCard>
   bool _hoverActivated = false;
   ValueNotifier<bool>? _isScrollingNotifier;
   late HoverPrefetchScheduler _hoverPrefetch;
+  VoidCallback? _cancelPrefetch;
 
   bool get _hoverActive => _hovered || _focused;
 
@@ -108,6 +109,7 @@ class _BaseCardState extends ConsumerState<BaseCard>
 
   @override
   void dispose() {
+    _cancelPrefetch?.call();
     _isScrollingNotifier?.removeListener(_handleScrollStateChanged);
     super.dispose();
   }
@@ -132,6 +134,9 @@ class _BaseCardState extends ConsumerState<BaseCard>
     }
     if (hovered) {
       _schedulePrefetch();
+    } else {
+      _cancelPrefetch?.call();
+      _cancelPrefetch = null;
     }
   }
 
@@ -435,9 +440,10 @@ class _BaseCardState extends ConsumerState<BaseCard>
 
   void _schedulePrefetch() {
     final item = widget.props.item;
-    // onpointerenter/onfocus → schedulePrefetchMediaDetail(item.id).
-    _hoverPrefetch.schedule(item.id, (id) {
-      if (!mounted || (_isScrollingNotifier?.value ?? false)) return;
+    _cancelPrefetch = _hoverPrefetch.schedule(item.id, (id) {
+      _cancelPrefetch = null;
+      if (!mounted || widget.props.item.id != id) return;
+      if (_isScrollingNotifier?.value ?? false) return;
       prefetchMediaDetail(
         ref.read(mediaDetailCacheProvider),
         ref.read(apiClientProvider),

@@ -247,12 +247,17 @@ void main() {
         addTearDown(container.dispose);
         final scheduler = container.read(hoverPrefetchSchedulerProvider);
         final prefetched = <String>[];
-        scheduler.schedule('a', (id) => prefetched.add(id));
-        scheduler.schedule('b', (id) => prefetched.add(id));
+        final leaveFirst = scheduler.schedule('a', prefetched.add);
+        scheduler.schedule('b', prefetched.add);
+        leaveFirst!();
         drain(async, time: const Duration(milliseconds: 200));
         expect(prefetched, [
           'b',
         ], reason: 'один общий таймер: запросит только последняя');
+        final leaveLast = scheduler.schedule('c', prefetched.add);
+        leaveLast!();
+        drain(async, time: const Duration(milliseconds: 200));
+        expect(prefetched, ['b']);
       });
     });
 

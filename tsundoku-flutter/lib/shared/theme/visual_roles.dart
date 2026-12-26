@@ -3,12 +3,13 @@ import 'dart:ui' show ColorSpace;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
+import 'oklab.dart';
 import 'visual_preferences.dart';
 
 part 'visual_recipes.dart';
 
-/// The role order follows Design/roles.csv. Built-in recipes use constant
-/// colors. Only explicit overrides need runtime contrast resolution.
+/// The first 42 entries follow Design/roles.csv. Extra roles are appended
+/// when resolving the immutable recipes, keeping the source tables intact.
 @immutable
 final class VisualRoles {
   const VisualRoles._(this._colors);
@@ -58,7 +59,13 @@ final class VisualRoles {
   Color get c3 => _colors[40];
   Color get c4 => _colors[41];
 
+  Color get focusOverlay => _focusOverlay(ring);
+  Color get icon => _colors.length > 42 ? _colors[42] : edge;
+  Color get localIcon => _colors.length > 43 ? _colors[43] : localEdge;
+
   VisualRoles copyWith({
+    Color? icon,
+    Color? localIcon,
     Color? bg,
     Color? card,
     Color? pan,
@@ -144,6 +151,8 @@ final class VisualRoles {
     c2 ?? this.c2,
     c3 ?? this.c3,
     c4 ?? this.c4,
+    icon ?? this.icon,
+    localIcon ?? this.localIcon,
   ]);
 
   @override
@@ -171,6 +180,9 @@ final class VisualRoles {
     ]);
   }
 
+  // Cache only the finite set of constant recipes, never personal inputs.
+  static final _palettes = Map<VisualRoles, VisualRoles>.identity();
+
   static VisualRoles resolve(
     VisualPreferences preferences,
     Brightness brightness, {
@@ -188,36 +200,47 @@ final class VisualRoles {
       AccentSource.system => systemAccent,
       AccentSource.custom => preferences.customAccent,
     });
-    final global = source == null || source == recipe.accent
-        ? recipe
+    final global = source == null
+        ? _palettes.putIfAbsent(
+            recipe,
+            () => recipe._withAccent(recipe.accent, brightness),
+          )
         : recipe._withAccent(source, brightness);
     final detail = preferences.artwork ? _opaque(artwork) : null;
-    return detail == null ? global : global._withArtwork(detail);
+    return detail == null ? global : global._withArtwork(detail, brightness);
   }
 
   VisualRoles _withAccent(Color seed, Brightness brightness) {
-    final fill = _Fill(seed);
-    final pick = _mix(card, seed, brightness == Brightness.dark ? .18 : .12);
-    final tint = _mix(bg, seed, .07);
-    final canvas = [bg, card, pan, subdued, pick, tint];
+    final dark = brightness == Brightness.dark;
+    final colors = _Accent(seed, dark);
+    final wash = colors.wash;
+    final pick = _mix(card, wash, dark ? .18 : .12);
+    final tint = _mix(bg, wash, .07);
+    final canvas = [bg, card, pan, subdued, pick, tint, header];
+    final focus = _Backings(canvas).fit(colors.focus, 3);
+    canvas.addAll(_focused(focus));
     final ink = _Backings(canvas);
     // LogisticOne can have dark navigation even in a light workspace.
-    final navPick = _mix(side, seed, side.computeLuminance() < .28 ? .21 : .12);
+    final darkSide = side.computeLuminance() < .28;
+    final nav = darkSide == dark ? colors : _Accent(seed, darkSide);
+    final navPick = _mix(side, nav.wash, darkSide ? .21 : .12);
     final navigation = _Backings([side, navPick]);
     final bars = _Backings([...canvas, track]);
     if (!ink.supports(4.5) || !navigation.supports(4.5) || !bars.supports(3)) {
-      return this;
+      return copyWith();
     }
-    final actionInk = ink.fit(seed, 4.5);
-    final boundary = ink.fit(seed, 3);
-    final bar = bars.fit(seed, 3);
+    final fill = _Fill(ink.fit(colors.fill, 3));
+    final actionInk = ink.fit(colors.link, 4.5);
+    final glyph = ink.fit(colors.icon, 3);
+    final boundary = ink.fit(colors.edge, 3);
+    final bar = bars.fit(colors.progress, 3);
     return copyWith(
       sidePick: navPick,
-      sideInk: navigation.fit(seed, 4.5),
-      sideFocus: navigation.fit(seed, 3),
+      sideInk: navigation.fit(nav.link, 4.5),
+      sideFocus: navigation.fit(nav.focus, 3),
       text: ink.fit(text, 4.5),
       muted: ink.fit(muted, 4.5),
-      accent: seed,
+      accent: fill.seed,
       onAccent: fill.foreground,
       selected: pick,
       subtle: tint,
@@ -226,7 +249,9 @@ final class VisualRoles {
       link: actionInk,
       action: actionInk,
       edge: boundary,
-      ring: boundary,
+      ring: focus,
+      icon: glyph,
+      localIcon: glyph,
       input: ink.fit(input, 3),
       disabled: ink.fit(disabled, 3),
       progress: bar,
@@ -235,18 +260,25 @@ final class VisualRoles {
       warning: ink.fit(warning, 4.5),
       error: ink.fit(error, 4.5),
       info: ink.fit(info, 4.5),
-      local: seed,
+      local: fill.seed,
       onLocal: fill.foreground,
       localEdge: boundary,
       localHover: fill.state(.10),
     );
   }
 
-  VisualRoles _withArtwork(Color seed) {
+  List<Color> _focused(Color focus) => [
+    for (final surface in [bg, card, pan])
+      Color(Color.alphaBlend(_focusOverlay(focus), surface).toARGB32()),
+  ];
+
+  VisualRoles _withArtwork(Color seed, Brightness brightness) {
+    final colors = _Accent(seed, brightness == Brightness.dark);
+    final wash = colors.wash;
     // Drop header tint before compromising any global ink or focus role.
     var backing = card;
     for (final amount in const [.06, .03]) {
-      final tint = _mix(card, seed, amount);
+      final tint = _mix(card, wash, amount);
       final contrast = _Backings([tint]);
       if ([
             text,
@@ -258,6 +290,8 @@ final class VisualRoles {
             info,
           ].every((color) => contrast.passes(color, 4.5)) &&
           [
+            accent,
+            icon,
             input,
             disabled,
             ring,
@@ -268,22 +302,57 @@ final class VisualRoles {
         break;
       }
     }
-    final canvas = [bg, card, pan, subdued, selected, subtle, backing];
+    final canvas = [
+      bg,
+      card,
+      pan,
+      subdued,
+      selected,
+      subtle,
+      backing,
+      ..._focused(ring),
+    ];
     final ink = _Backings(canvas);
     final bars = _Backings([...canvas, track]);
     if (!ink.supports(4.5) || !bars.supports(3)) return this;
-    final fill = _Fill(seed);
+    final fill = _Fill(ink.fit(colors.artwork, 3));
     return copyWith(
       header: backing,
-      action: ink.fit(seed, 4.5),
-      local: seed,
+      action: ink.fit(colors.link, 4.5),
+      localIcon: ink.fit(colors.icon, 3),
+      local: fill.seed,
       onLocal: fill.foreground,
-      localEdge: ink.fit(seed, 3),
+      localEdge: ink.fit(colors.edge, 3),
       localHover: fill.state(.10),
-      localProgress: bars.fit(seed, 3),
+      localProgress: bars.fit(colors.progress, 3),
     );
   }
 }
+
+/// Bound lightness separately from chroma before checking actual contrast.
+/// Neutral seeds stay neutral. Use the same hue for all interaction states.
+final class _Accent {
+  _Accent(Color seed, this.dark) : lab = Oklab.fromArgb(seed.toARGB32());
+
+  final Oklab lab;
+  final bool dark;
+
+  Color _tone(double low, double high, double chroma) {
+    final l = lab.lightness.clamp(low, high).toDouble();
+    return Color(Oklab(l, lab.a, lab.b).toArgb(maxChroma: chroma));
+  }
+
+  Color get fill => dark ? _tone(.65, .70, .082) : _tone(.44, .52, .095);
+  Color get artwork => dark ? _tone(.64, .69, .075) : _tone(.45, .52, .085);
+  Color get wash => dark ? _tone(.62, .68, .065) : _tone(.45, .53, .075);
+  Color get link => dark ? _tone(.74, .82, .11) : _tone(.41, .50, .125);
+  Color get icon => dark ? _tone(.67, .74, .07) : _tone(.46, .54, .08);
+  Color get edge => dark ? _tone(.63, .69, .06) : _tone(.49, .56, .07);
+  Color get focus => dark ? _tone(.73, .81, .13) : _tone(.43, .52, .145);
+  Color get progress => dark ? _tone(.67, .72, .09) : _tone(.46, .54, .10);
+}
+
+Color _focusOverlay(Color ring) => ring.withValues(alpha: .12);
 
 Color? _opaque(Color? color) {
   if (color == null ||
@@ -297,7 +366,7 @@ Color? _opaque(Color? color) {
 
 // Validate the exact opaque display bytes, including intermediate mixes.
 Color _mix(Color base, Color tint, double amount) =>
-    Color(Color.lerp(base, tint, amount)!.toARGB32());
+    Color(Color.alphaBlend(tint.withValues(alpha: amount), base).toARGB32());
 
 const _black = Color(0xff000000);
 const _white = Color(0xffffffff);

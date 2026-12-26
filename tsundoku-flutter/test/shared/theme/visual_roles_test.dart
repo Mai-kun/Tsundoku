@@ -1,9 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsundoku_flutter/shared/theme/oklab.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/theme/visual_preferences.dart';
 import 'package:tsundoku_flutter/shared/theme/visual_roles.dart';
 
 const _custom = [
+  0xffff0000,
+  0xff0000ff,
+  0xffff00ff,
   0xff000000,
   0xffffffff,
   0xffffff00,
@@ -28,7 +33,7 @@ const _artwork = [
 ];
 
 void main() {
-  test('all 66 recipes and 19 stress inputs satisfy the 138 design pairs', () {
+  test('all 66 recipes and 22 stress inputs satisfy 220 contrast pairs', () {
     var pairs = 0;
     for (final (prefs, mode) in _recipes()) {
       final label = '${prefs.palette} ${prefs.flavor} ${prefs.surface} $mode';
@@ -43,7 +48,15 @@ void main() {
         );
         final colors = VisualRoles.resolve(custom, mode);
         pairs += _verify(colors, '$label custom ${Color(seed)}');
-        expect(colors.accent, Color(seed));
+        expect(custom.customAccent, Color(seed));
+        expect(
+          VisualRoles.resolve(
+            prefs.copyWith(accentSource: AccentSource.system),
+            mode,
+            systemAccent: Color(seed),
+          ),
+          colors,
+        );
         expect({colors.accent, colors.hover, colors.pressed}, hasLength(3));
         expect(colors.c0, base.c0);
       }
@@ -54,13 +67,21 @@ void main() {
           artwork: Color(seed),
         );
         pairs += _verify(detail, '$label artwork ${Color(seed)}');
-        expect(detail.local, Color(seed));
+        expect(
+          TsundokuTheme.resolve(
+            prefs.copyWith(artwork: true),
+            mode,
+            artwork: Color(seed),
+          ).artwork,
+          Color(seed),
+        );
         expect(
           detail,
           base.copyWith(
             header: detail.header,
             action: detail.action,
             local: detail.local,
+            localIcon: detail.localIcon,
             onLocal: detail.onLocal,
             localEdge: detail.localEdge,
             localHover: detail.localHover,
@@ -69,14 +90,57 @@ void main() {
         );
       }
     }
-    expect(pairs, 9108 + 173052);
+    expect(pairs, 66 * 23 * 220);
+  });
+
+  test('extreme accents preserve hue and apply independent role limits', () {
+    for (final (prefs, mode) in _recipes()) {
+      final dark = mode == Brightness.dark;
+      for (final seed in _custom) {
+        final color = Color(seed);
+        final theme = TsundokuTheme.resolve(
+          prefs.copyWith(
+            accentSource: AccentSource.custom,
+            customAccent: color,
+            artwork: true,
+          ),
+          mode,
+          artwork: color,
+        );
+        final r = theme.roles;
+        expect(theme.preferences.customAccent, color);
+        final source = Oklab.fromArgb(seed);
+        for (final (role, cap) in [
+          (r.accent, dark ? .082 : .095),
+          (r.progress, dark ? .09 : .10),
+          (r.local, dark ? .075 : .085),
+          (r.icon, dark ? .07 : .08),
+          (r.edge, dark ? .06 : .07),
+          (r.ring, dark ? .13 : .145),
+        ]) {
+          final lab = Oklab.fromArgb(role.toARGB32());
+          // Allow a single channel step of quantization in the measured cap.
+          expect(lab.chroma, lessThanOrEqualTo(cap + .004));
+          if (source.chroma > .10) {
+            final dot = source.a * lab.a + source.b * lab.b;
+            expect(dot, greaterThan(.95 * source.chroma * lab.chroma));
+          } else if (source.chroma < .001) {
+            expect(lab.chroma, lessThan(.001));
+          }
+        }
+        expect(r.selected, isNot(r.card));
+        expect(r.sidePick, isNot(r.side));
+        expect({r.success, r.warning, r.error}, hasLength(3));
+        _verify(r, '$mode ${prefs.palette} $color plus artwork');
+      }
+    }
   });
 
   test('paired families, light fallback and independent navigation colors', () {
     const defaults = VisualPreferences();
     final dark = VisualRoles.resolve(defaults, Brightness.dark);
     final light = VisualRoles.resolve(defaults, Brightness.light);
-    expect(dark.accent, const Color(0xff68d6d1));
+    expect(dark.accent, const Color(0xff5bafab));
     expect(light.accent, const Color(0xff006d72));
     expect(dark.lerp(light, .25), dark);
     expect(dark.lerp(light, .75), light);
@@ -141,10 +205,11 @@ void main() {
       Brightness.light,
       artwork: const Color(0xff00ffff),
     );
-    expect(detail.accent, color);
+    expect(detail.accent, overridden.accent);
     expect(detail.ring, overridden.ring);
-    expect(detail.local, const Color(0xff00ffff));
-    expect(_verify(detail, 'custom plus artwork'), 138);
+    expect(detail.local, isNot(const Color(0xff00ffff)));
+    expect(detail.local, isNot(detail.accent));
+    expect(_verify(detail, 'custom plus artwork'), 220);
   });
 }
 
@@ -205,7 +270,33 @@ int _verify(VisualRoles r, String label) {
     4.5,
   );
   check([r.input, r.disabled, r.ring, r.edge, r.localEdge], surfaces, 3);
+  check([r.icon, r.localIcon, r.accent, r.local], surfaces, 3);
   check([r.progress, r.localProgress], [...surfaces, r.track], 3);
+  final focused = [
+    for (final base in [r.bg, r.card, r.pan])
+      Color.alphaBlend(r.focusOverlay, base),
+  ];
+  check(
+    [r.text, r.muted, r.link, r.action, r.success, r.warning, r.error, r.info],
+    focused,
+    4.5,
+  );
+  check(
+    [
+      r.input,
+      r.disabled,
+      r.edge,
+      r.localEdge,
+      r.icon,
+      r.localIcon,
+      r.accent,
+      r.local,
+      r.progress,
+      r.localProgress,
+    ],
+    focused,
+    3,
+  );
   check([r.onAccent], [r.accent, r.hover, r.pressed], 4.5);
   check([r.onLocal], [r.local, r.localHover], 4.5);
   check([r.sideText, r.sideMuted], [r.side], 4.5);

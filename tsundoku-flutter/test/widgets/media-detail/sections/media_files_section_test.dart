@@ -11,6 +11,7 @@ import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/types/index.dart';
 import 'package:tsundoku_flutter/shared/ui/confirm_modal.dart';
 import 'package:tsundoku_flutter/shared/ui/toast.dart';
+import 'package:tsundoku_flutter/widgets/media-detail/sections/detail_record_panel.dart';
 import 'package:tsundoku_flutter/widgets/media-detail/sections/media_files_section.dart';
 
 class StubAdapter implements HttpClientAdapter {
@@ -102,6 +103,50 @@ void main() {
     await tester.pump();
     return container;
   }
+
+  testWidgets('drag feedback leaves attachment content and count in place', (
+    tester,
+  ) async {
+    Future<void> pump(bool dragging) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Material(
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: 320,
+                  child: DetailFilesPanel(
+                    count: 2,
+                    dragging: dragging,
+                    child: const Text('A long attachment name.pdf'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await pump(false);
+    final content = find.text('A long attachment name.pdf');
+    final shape = find.descendant(
+      of: find.byType(DetailRecordPanel),
+      matching: find.byType(AnimatedContainer),
+    );
+    BoxDecoration surface() =>
+        tester.widget<AnimatedContainer>(shape).decoration! as BoxDecoration;
+    final idle = surface();
+    final body = tester.getRect(content);
+    final count = tester.getRect(find.text('2'));
+    await pump(true);
+    expect(surface().border, isNot(idle.border));
+    expect(surface().color, isNot(idle.color));
+    expect(tester.getRect(content), body);
+    expect(tester.getRect(find.text('2')), count);
+  });
 
   testWidgets('пусто: «Пока нет прикреплённых файлов»', (tester) async {
     await pumpFiles(tester, attachments: [], stubBuilder: (stub) => stub);

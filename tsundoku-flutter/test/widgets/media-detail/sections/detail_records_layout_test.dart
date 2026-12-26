@@ -127,7 +127,7 @@ void main() {
   ) async {
     await pumpRecords(tester, width: 316, platform: TargetPlatform.android);
     await tester.pumpAndSettle();
-    for (final label in ['Добавить цитату', 'Редактировать']) {
+    for (final label in ['Добавить цитату', 'Редактировать', 'Удалить']) {
       final target = tester.getSize(find.byTooltip(label));
       expect(target.width, greaterThanOrEqualTo(48));
       expect(target.height, greaterThanOrEqualTo(48));
@@ -199,7 +199,8 @@ void main() {
           find.descendant(of: action, matching: find.byIcon(icon)),
           findsOneWidget,
         );
-        expect(tester.getSize(action).width, lessThanOrEqualTo(32));
+        expect(tester.getSize(action), const Size.square(36));
+        expect(tester.getRect(panel).contains(tester.getCenter(action)), isTrue);
         expect(
           find.descendant(of: action, matching: find.text(label)),
           findsNothing,

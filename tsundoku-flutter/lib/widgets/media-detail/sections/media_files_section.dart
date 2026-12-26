@@ -14,6 +14,7 @@ import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/index.dart';
 import '../../../shared/ui/confirm_dialog.dart';
 import '../../../shared/ui/toast.dart';
+import 'detail_record_panel.dart';
 
 class MediaFilesSection extends ConsumerStatefulWidget {
   final String mediaId;
@@ -180,20 +181,16 @@ class _MediaFilesSectionState extends ConsumerState<MediaFilesSection> {
       child: DetailFilesPanel(
         count: widget.attachments.length,
         dragging: _isDragging,
-        action: IconButton(
+        action: DetailRecordIconButton(
           tooltip: t.detail.filesAttach,
-          onPressed: _uploading ? null : _pickAndUpload,
-          icon: _uploading
-              ? const SizedBox.square(
-                  dimension: Workspace.iconSmall,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(LucideIcons.plus),
+          onPressed: _pickAndUpload,
+          loading: _uploading,
+          icon: LucideIcons.plus,
         ),
         child: widget.attachments.isEmpty
             ? Text(
                 t.detail.filesEmpty,
-                style: TextStyle(fontSize: 14, color: th.textMuted),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: th.textMuted),
               )
             : Column(
                 children: [
@@ -229,57 +226,13 @@ class DetailFilesPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(tProvider);
-    final th = TsundokuTheme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(Workspace.inset), // p-5
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12), // rounded-xl
-        border: Border.all(color: dragging ? th.accentSoft : th.bgHover),
-        color: dragging ? th.bgCard : th.bgSurface, // panel-line
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(LucideIcons.paperclip, size: 16, color: th.accentSoft),
-              const SizedBox(width: 8), // gap-2
-              Expanded(
-                child: Text(
-                  t.detail.filesTitle,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-              ),
-              if (count > 0)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ), // px-2 py-0.5
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(999), // rounded-full
-                    color: th.bgHover,
-                  ),
-                  child: Text(
-                    '$count',
-                    style: TextStyle(
-                      fontFeatures: [FontFeature.tabularFigures()],
-                      fontSize: 10, // text-[10px]
-                      fontWeight: FontWeight.w700, // font-bold
-                      color: th.textPrimary,
-                    ),
-                  ),
-                ),
-              if (action case final button?) ...[
-                const SizedBox(width: 8),
-                button,
-              ],
-            ],
-          ),
-          const SizedBox(height: 12), // space-y-3
-          child,
-        ],
-      ),
+    return DetailRecordPanel(
+      icon: LucideIcons.paperclip,
+      title: t.detail.filesTitle,
+      count: count,
+      action: action,
+      dragging: dragging,
+      child: child,
     );
   }
 }
@@ -335,7 +288,7 @@ class DetailFileRow extends ConsumerWidget {
         Icon(
           _iconFor(attachment.fileName),
           size: Workspace.icon,
-          color: th.roles.link,
+          color: th.textMuted,
         ),
         const SizedBox(width: Workspace.field),
         Expanded(

@@ -9,19 +9,19 @@ class DetailRecordPanel extends StatefulWidget {
     required this.title,
     required this.icon,
     required this.child,
-    this.iconColor,
     this.action,
     this.count = 0,
     this.onEmptyTap,
+    this.dragging = false,
   });
 
   final String title;
   final IconData icon;
-  final Color? iconColor;
   final Widget child;
   final Widget? action;
   final int count;
   final VoidCallback? onEmptyTap;
+  final bool dragging;
 
   @override
   State<DetailRecordPanel> createState() => _DetailRecordPanelState();
@@ -39,13 +39,15 @@ class _DetailRecordPanelState extends State<DetailRecordPanel> {
       curve: Workspace.curve,
       padding: EdgeInsets.all(theme.padding),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(Workspace.panelRadius),
         border: Border.all(
-          color: onEmptyTap != null && _hovered
+          color: widget.dragging
+              ? theme.roles.ring
+              : onEmptyTap != null && _hovered
               ? theme.borderHover
               : theme.borderSubtle,
         ),
-        color: theme.bgSurface,
+        color: widget.dragging ? theme.roles.selected : theme.bgSurface,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -56,33 +58,36 @@ class _DetailRecordPanelState extends State<DetailRecordPanel> {
             child: Row(
               spacing: Workspace.related,
               children: [
-                Icon(
-                  widget.icon,
-                  size: 16,
-                  color: widget.iconColor ?? theme.textMuted,
-                ),
+                Icon(widget.icon, size: Workspace.iconField, color: theme.textMuted),
                 Expanded(
-                  child: Text(
-                    widget.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: theme.textPrimary,
-                    ),
+                  child: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: Workspace.related,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Tooltip(
+                          message: widget.title,
+                          excludeFromSemantics: true,
+                          child: Text(
+                            widget.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                        ),
+                      ),
+                      if (widget.count > 0)
+                        Text(
+                          '${widget.count}',
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: theme.textMuted,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                if (widget.count > 0)
-                  Text(
-                    '${widget.count}',
-                    style: TextStyle(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: widget.iconColor ?? theme.textMuted,
-                    ),
-                  ),
                 if (widget.action != null) widget.action!,
               ],
             ),
@@ -93,8 +98,8 @@ class _DetailRecordPanelState extends State<DetailRecordPanel> {
     );
     return MouseRegion(
       cursor: onEmptyTap == null ? MouseCursor.defer : SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
+      onEnter: onEmptyTap == null ? null : (_) => setState(() => _hovered = true),
+      onExit: _hovered ? (_) => setState(() => _hovered = false) : null,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         excludeFromSemantics: true,

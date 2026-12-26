@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,7 +10,9 @@ import 'package:tsundoku_flutter/features/settings/tabs/appearance_controls.dart
 import 'package:tsundoku_flutter/shared/api/server_session.dart';
 import 'package:tsundoku_flutter/shared/i18n/index.dart' as app;
 import 'package:tsundoku_flutter/shared/theme/appearance.dart';
+import 'package:tsundoku_flutter/shared/theme/tsundoku_tokens.dart';
 import 'package:tsundoku_flutter/shared/theme/visual_preferences.dart';
+import 'package:tsundoku_flutter/shared/ui/segmented_control.dart';
 import 'package:tsundoku_flutter/shared/ui/toast.dart';
 import 'package:tsundoku_flutter/shared/utils/ui_settings.dart';
 import 'package:tsundoku_flutter/views/settings_view.dart';
@@ -197,6 +200,87 @@ void main() {
   });
 
   testWidgets(
+    'accent disclosure separates the effective color from an inactive draft',
+    (tester) async {
+      const saved = '{"version":1,"customAccent":"#00FF00","palette":"fjord"}';
+      final recorder = await _mount(tester, stored: saved);
+      final scope = _container(tester);
+      final a = scope.read(app.tProvider).appearance;
+      final row = find.byKey(const ValueKey('appearance-picker'));
+      final hex = find.byKey(const ValueKey('appearance-hex'));
+      final source = find.byType(TsundokuSegmentedControl<AccentSource>);
+      Future<void> choose(String label) async {
+        final option = find.descendant(of: source, matching: find.text(label));
+        await tester.ensureVisible(option);
+        await tester.pumpAndSettle();
+        await tester.tap(option);
+        await tester.pumpAndSettle();
+      }
+
+      void expectEffective() {
+        final th = TsundokuTheme.of(tester.element(row));
+        final effective = VisualPreferences(customAccent: th.roles.accent);
+        expect(effective.customHex, isNot('#00FF00'));
+        expect(
+          find.text(a.effectiveColor(value: effective.customHex)),
+          findsOneWidget,
+        );
+      }
+
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(row), isSemantics(
+        label: a.picker,
+        isButton: true,
+        hasTapAction: true,
+        hasExpandedState: true,
+        isExpanded: false,
+      ));
+      expect(hex, findsNothing);
+      expectEffective();
+      Focus.of(tester.element(find.text(a.picker))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(row), isSemantics(isExpanded: true));
+      expect(find.text(a.inactiveColor), findsOneWidget);
+      expect(find.text('#00FF00'), findsOneWidget);
+      expect(scope.read(visualPreviewProvider), isNull);
+      await choose(a.custom);
+      expect(find.text(a.inactiveColor), findsNothing);
+      expectEffective();
+      await choose(a.palette);
+      expect(hex, findsNothing);
+      expect(scope.read(visualPreviewProvider)?.palette, PaletteFamily.fjord);
+      expect(scope.read(visualPreviewProvider)?.customHex, '#00FF00');
+      await choose(a.custom);
+      expect(find.text('#00FF00'), findsOneWidget);
+      expect(recorder.attempts, 0);
+      expect((await SharedPreferences.getInstance()).getString(_key), saved);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'unavailable system accent uses the palette and retains the custom value',
+    (tester) async {
+      final recorder = await _mount(
+        tester,
+        stored: '{"version":1,"accentSource":"system","customAccent":"#FF00FF"}',
+      );
+      final scope = _container(tester);
+      final a = scope.read(app.tProvider).appearance;
+      expect(find.text(a.unavailable), findsOneWidget);
+      expect(find.text('#FF00FF'), findsNothing);
+      await _tap(tester, 'picker');
+      expect(find.text('#FF00FF'), findsOneWidget);
+      expect(find.text(a.inactiveColor), findsOneWidget);
+      expect(scope.read(visualPreviewProvider), isNull);
+      expect(recorder.attempts, 0);
+    },
+  );
+
+  testWidgets(
     'draft, invalid input and cancel never persist, valid apply writes once',
     (tester) async {
       final recorder = await _mount(tester);
@@ -207,13 +291,17 @@ void main() {
         scope.read(visualPreviewProvider)?.palette,
         PaletteFamily.catppuccin,
       );
+      await _tap(tester, 'picker');
       await tester.ensureVisible(hex);
       await tester.enterText(hex, '#473bb8');
       await tester.pumpAndSettle();
       expect(scope.read(visualPreviewProvider)?.customHex, '#473BB8');
       await tester.enterText(hex, '#12345678');
       await tester.pumpAndSettle();
+      await _tap(tester, 'picker');
+      expect(hex, findsNothing);
       await _tap(tester, 'apply');
+      expect(hex.hitTestable(), findsOneWidget);
       expect(recorder.attempts, 0);
       expect(scope.read(visualPreviewProvider)?.customHex, '#473BB8');
       await _tap(tester, 'cancel');
@@ -368,6 +456,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.bySemanticsLabel(name), findsOneWidget);
       await _tap(tester, 'catppuccin');
+      await _tap(tester, 'picker');
+      final picker = find.byKey(const ValueKey('appearance-picker'));
+      expect(tester.getSize(picker).height, greaterThanOrEqualTo(48));
+      expect(tester.getSize(picker).width, 320 - 2 * 16);
       for (final width in [320, 390, 768, 1023, 1024, 1440]) {
         await tester.binding.setSurfaceSize(Size(width.toDouble(), 840));
         await tester.pumpAndSettle();

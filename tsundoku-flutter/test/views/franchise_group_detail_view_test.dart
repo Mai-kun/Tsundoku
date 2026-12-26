@@ -602,7 +602,7 @@ void main() {
           find.descendant(of: characteristics, matching: find.text(label));
       final title = find.descendant(
         of: hero,
-        matching: find.text('Collected stories'),
+        matching: find.text('Hollow Knight'),
       );
       final titleOrigin = tester.getTopLeft(title) - tester.getTopLeft(hero);
       final factsOrigin = tester.getTopLeft(fact(t.detail.detailsTitle)) -

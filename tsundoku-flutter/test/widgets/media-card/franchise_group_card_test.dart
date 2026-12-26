@@ -13,7 +13,8 @@ import 'package:tsundoku_flutter/widgets/media-card/media_card.dart';
 import 'package:tsundoku_flutter/widgets/media-card/poster_card_surface.dart';
 
 void main() {
-  testWidgets('a group renders a layered poster and opens its own card', (
+  for (final rated in [false,true]) {
+  testWidgets('a layered poster keeps blur, count and rating clear (rated $rated)', (
     tester,
   ) async {
     final item = MediaItem.fromJson({
@@ -25,6 +26,7 @@ void main() {
       'createdAt': '2026-01-01T00:00:00Z',
       'isGroup': true,
       'memberCount': 13,
+      if (rated) 'score': 10,
       'isCoverBlurred': true,
       'coverMediaId': '54cfb11c-8f4b-4ee9-8077-841dc665c122',
     });
@@ -35,7 +37,7 @@ void main() {
           theme: buildTsundokuTheme(),
           home: Scaffold(
             body: SizedBox(
-              width: 150,
+              width: rated ? 136 : 150,
               child: MediaCard(
                 props: MediaCardProps(
                   item: item,
@@ -67,15 +69,21 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(control, findsOneWidget);
+    if (rated){
+      expect(tester.getTopLeft(control).dy,greaterThan(tester.getBottomLeft(find.text('13')).dy));
+      expect(tester.getTopLeft(control).dy,greaterThan(tester.getBottomLeft(find.byType(MediaScoreBadge)).dy));
+    }else{
     expect(
       tester.getTopRight(control).dx,
       lessThan(tester.getTopLeft(find.byIcon(LucideIcons.layers)).dx),
     );
+    }
     await mouse.removePointer();
     await tester.pumpAndSettle();
     await tester.tap(find.text('A reading cycle'));
     expect(opened, same(item));
-  });
+  }, variant:TargetPlatformVariant.only(TargetPlatform.android));
+  }
 
   testWidgets(
     'group and regular posters align artwork and titles, with metadata directly below each title',

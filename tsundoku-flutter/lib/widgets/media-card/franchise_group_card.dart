@@ -128,6 +128,14 @@ class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
                         : const Placeholder404(),
                   ),
                 ),
+                // Keep the full blur target clear of both the score and the
+                // count on narrow posters, even when its opacity is zero.
+                if (rating != null && blurControl != null)
+                  Positioned(
+                    top: theme.target(context) + Workspace.related,
+                    right: Workspace.field,
+                    child: blurControl,
+                  ),
                 Positioned(
                   top: Workspace.tight,
                   left: Workspace.tight,
@@ -146,7 +154,7 @@ class _FranchiseGroupCardState extends ConsumerState<FranchiseGroupCard>
                             ),
                           ),
                         ),
-                      ?blurControl,
+                      if (rating == null && blurControl != null) blurControl,
                       Tooltip(
                         message: count,
                         child: Container(

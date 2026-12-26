@@ -75,6 +75,7 @@ void main() {
     required MediaDetail media,
     int? scoreValue,
     bool ratingOpen = false,
+    bool refreshBusy = false,
     double? sidebarWidth,
     double? phoneWidth,
     List<SpecRow> specRows = const <SpecRow>[],
@@ -127,7 +128,8 @@ void main() {
         onWatchedOnDirty: () {},
         onSaveWatchedOn: () async => recorder['watchedOnSaved'] = true,
         onSelectPlatform: (value) async => recorder['playLocation'] = value,
-        refreshBusy: false,
+        refreshBusy: refreshBusy,
+        syncStep: refreshBusy ? 'Syncing' : null,
         refreshError: null,
         onRefreshMetadata: () async {},
         fillMissingBusy: false,
@@ -184,6 +186,36 @@ void main() {
     return (container, adapter);
   }
 
+  Future<void> openMore(WidgetTester tester) async {
+    final more = find.byKey(const ValueKey('detail-actions-more'));
+    await tester.ensureVisible(more);
+    await tester.pumpAndSettle();
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('poster only reveals its control on hover or focus', (tester) async {
+    await pumpSidebar(tester, media: media({}), sidebarWidth: 320);
+    final poster = find.byKey(const ValueKey('detail-poster'));
+    final bounds = tester.getRect(poster);
+    final control = find.text('Обложки');
+    expect(control.hitTestable(), findsNothing);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: bounds.bottomRight + const Offset(8, 8));
+    await mouse.moveTo(bounds.center);
+    await tester.pumpAndSettle();
+    expect(control.hitTestable(), findsOneWidget);
+    expect(tester.getRect(poster), bounds);
+    await mouse.moveTo(bounds.bottomRight + const Offset(8, 8));
+    await tester.pumpAndSettle();
+    expect(control.hitTestable(), findsNothing);
+    Focus.of(tester.element(control)).requestFocus();
+    await tester.pumpAndSettle();
+    expect(control.hitTestable(), findsOneWidget);
+    expect(tester.getRect(poster), bounds);
+    await mouse.removePointer();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   for (final width in [320.0, 390.0]) {
     testWidgets('stacked title and rating at 200% text and $width', (
       tester,
@@ -215,7 +247,7 @@ void main() {
         tester.getSize(find.text('10')).height,
         tester.getSize(find.text('8')).height,
       );
-    });
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   }
 
   testWidgets('панели: заголовки, история (started/ended), статус-триггер', (
@@ -227,8 +259,21 @@ void main() {
     expect(find.text('Действия'), findsOneWidget);
     expect(find.text('Характеристики'), findsOneWidget);
     expect(find.text('Начало'), findsOneWidget); // startedLabel
+    expect(find.text('Редактировать'), findsOneWidget);
+    expect(find.text('Обновить метаданные'), findsNothing);
+    expect(find.text('Дополнить данные…'), findsNothing);
+    await openMore(tester);
     expect(find.text('Обновить метаданные'), findsOneWidget);
-    // «…»-меню опций закрыто — проверяются только лицевые кнопки.
+    expect(find.text('Дополнить данные…'), findsOneWidget);
+  });
+
+  testWidgets('busy refresh keeps feedback visible and prevents a second request', (tester) async {
+    await pumpSidebar(tester, media: media({}), sidebarWidth: 320, refreshBusy: true);
+    expect(find.text('Syncing'), findsOneWidget);
+    await openMore(tester);
+    expect(find.text('Обновить метаданные'), findsNothing);
+    expect(find.text('Дополнить данные…'), findsNothing);
+    expect(find.text('В списки'), findsOneWidget);
   });
 
   testWidgets('место прохождения предлагает подходящий магазин', (
@@ -421,6 +466,7 @@ void main() {
       },
     );
 
+    await openMore(tester);
     expect(find.text('Проверить обновления'), findsOneWidget);
     await tester.ensureVisible(find.text('Проверить обновления'));
     await tester.pump(const Duration(milliseconds: 100));
@@ -447,6 +493,7 @@ void main() {
     );
 
     expect(find.text('Автообновление'), findsNothing);
+    await openMore(tester);
     expect(find.text('Проверить обновления'), findsNothing);
     expect(find.text('Настроить автообновление'), findsNothing);
     expect(find.textContaining('раз в 10'), findsNothing);
@@ -498,14 +545,17 @@ void main() {
         isNot(same(initialCache)),
       );
 
-      final action = find.text('Настроить автообновление');
-      await tester.ensureVisible(action);
-      await tester.tap(action);
+      expect(find.text('Настроить автообновление'), findsNothing);
+      await tester.ensureVisible(history);
+      await tester.tap(history);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Отключено'));
       await tester.pumpAndSettle();
       expect(find.text('Отключено'), findsOneWidget);
+      await openMore(tester);
       expect(find.text('Проверить обновления'), findsOneWidget);
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
 
       await tester.ensureVisible(history);
       await tester.tap(history);
@@ -703,10 +753,9 @@ void main() {
       await pumpSidebar(tester, media: media({}));
       await tester.pumpAndSettle();
 
-      // Кнопка «Обновить метаданные» обёрнута в TsundokuButton (имеет hover-подсветку InkWell)
       expect(
         find.ancestor(
-          of: find.text('Обновить метаданные'),
+          of: find.text('Редактировать'),
           matching: find.byType(TsundokuButton),
         ),
         findsOneWidget,

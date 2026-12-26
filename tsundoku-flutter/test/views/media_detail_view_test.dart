@@ -173,6 +173,14 @@ void main() {
     return container;
   }
 
+  Future<void> openDetailActions(WidgetTester tester) async {
+    final more = find.byKey(const ValueKey('detail-actions-more'));
+    await tester.ensureVisible(more);
+    await tester.pumpAndSettle();
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('detail actions open repeat history for this work', (
     tester,
   ) async {
@@ -1433,7 +1441,7 @@ void main() {
     final sidebar = find.byType(DetailSidebar);
     final header = find.byType(DetailHeader);
     final headerTop = tester.getTopLeft(header);
-    final actions = find.text('Обновить метаданные').hitTestable();
+    final actions = find.byKey(const ValueKey('detail-actions-more')).hitTestable();
     expect(actions, findsNothing);
     expect(
       find.ancestor(of: sidebar, matching: find.byType(Scrollbar)),
@@ -1494,7 +1502,7 @@ void main() {
       if (isWide) {
         expect(facts.left, greaterThan(header.right));
         expect(facts.top, closeTo(header.top, 1));
-        expect(facts.bottom, closeTo(header.bottom, 1));
+        expect(tabs.top, greaterThan(header.bottom));
         expect(facts.width / (facts.width + header.width), closeTo(0.4, 0.03));
       } else {
         expect(facts.top, greaterThan(header.bottom));
@@ -1693,6 +1701,7 @@ void main() {
     expect(find.text('Перевести'), findsOneWidget);
     expect(find.text('Alternate title 3'), findsNothing);
     final collapsedHeight = tester.getSize(header).height;
+    final initialFacts = tester.getSize(facts);
     final overview = find.byType(DetailTabs);
     final tabsY = tester.getTopLeft(overview).dy;
     final body = find.byKey(const ValueKey('detail-synopsis-body'));
@@ -1720,10 +1729,8 @@ void main() {
     expect(tester.getSize(header).height, greaterThan(collapsedHeight));
     final expandedTabsY = tester.getTopLeft(overview).dy;
     expect(expandedTabsY - tabsY, inInclusiveRange(0, 300 - previewHeight + 1));
-    expect(
-      tester.getRect(facts).bottom,
-      closeTo(tester.getRect(header).bottom, 1),
-    );
+    expect(tester.getSize(facts), initialFacts);
+    expect(tester.getRect(facts).top, tester.getRect(header).top);
     final innerScroll = find.descendant(
       of: body,
       matching: find.byType(Scrollable),
@@ -1761,10 +1768,8 @@ void main() {
       find.descendant(of: facts, matching: find.textContaining('title')),
       findsNothing,
     );
-    expect(
-      tester.getRect(facts).bottom,
-      closeTo(tester.getRect(header).bottom, 1),
-    );
+    expect(tester.getSize(facts), initialFacts);
+    expect(tester.getRect(facts).top, tester.getRect(header).top);
 
     await tester.tap(synopsisTab);
     await tester.pumpAndSettle();
@@ -1960,7 +1965,12 @@ void main() {
       of: sidebar,
       matching: find.text('Обложки'),
     );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.byKey(const ValueKey('detail-poster'))));
+    await tester.pumpAndSettle();
     await tester.tap(coverButton);
+    await mouse.removePointer();
     await tester.pumpAndSettle();
 
     final title = find.text('Управление обложками');
@@ -1970,7 +1980,7 @@ void main() {
       greaterThan(tester.getTopRight(sidebar).dx),
     );
     await flushTimers(tester);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('watchedOn: ввод + save → PUT updateMedia (movie-комбо)', (
     tester,
@@ -2241,7 +2251,7 @@ void main() {
       handler: (options) => jsonBody(mediaPayload({'isCustomEdited': true})),
     );
 
-    // Кнопка «Обновить метаданные» в sidebar → requestRefresh → промпт.
+    await openDetailActions(tester);
     await tester.tap(find.text('Обновить метаданные'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
@@ -2275,6 +2285,7 @@ void main() {
       },
     );
 
+    await openDetailActions(tester);
     final action = find.text('Дополнить данные…');
     await tester.ensureVisible(action);
     await tester.pumpAndSettle();

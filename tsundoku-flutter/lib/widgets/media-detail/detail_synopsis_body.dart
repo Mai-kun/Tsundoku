@@ -149,11 +149,11 @@ class _DetailSynopsisBodyState extends State<DetailSynopsisBody> {
       child: widget.content,
     );
     final body = AnimatedSize(
-      duration: DetailSynopsisBody.duration,
+      duration: theme.motion(DetailSynopsisBody.duration),
       curve: DetailSynopsisBody.curve,
       alignment: Alignment.topCenter,
       child: AnimatedSwitcher(
-        duration: DetailSynopsisBody.duration,
+        duration: theme.motion(DetailSynopsisBody.duration),
         switchInCurve: DetailSynopsisBody.curve,
         switchOutCurve: DetailSynopsisBody.curve,
         layoutBuilder: DetailSynopsisBody.transitionLayout,

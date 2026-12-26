@@ -43,7 +43,7 @@ import 'media_activity_modal.dart';
 import 'sections/quick_facts_section.dart';
 
 /// Secondary commands remain reachable from the compact menu.
-enum _MoreAction { covers, lists, relink, activity, cycles }
+enum _MoreAction { covers, lists, relink, activity, cycles, refresh, fill, check }
 
 class DetailSidebar extends ConsumerStatefulWidget {
   final MediaDetail media;
@@ -396,13 +396,12 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
 
   Widget _autoRefreshMenu(
     Translations t,
-    String entry,
     Widget Function(bool isOpen) trigger,
   ) {
     if (_autoRefreshSettingsBusy) return trigger(false);
 
     return TsundokuPopoverMenu<int?>(
-      id: 'detail-auto-refresh-$entry-${widget.media.id}',
+      id: 'detail-auto-refresh-history-${widget.media.id}',
       options: [
         for (final days in const [null, 1, 3, 7, 10, 0])
           PopoverOption(value: days, label: _autoRefreshLabel(t, days)),
@@ -422,6 +421,12 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
 
   void _runMoreAction(_MoreAction value) {
     switch (value) {
+      case _MoreAction.refresh:
+        if (!widget.refreshBusy) unawaited(widget.onRefreshMetadata());
+      case _MoreAction.fill:
+        if (!widget.refreshBusy && !widget.fillMissingBusy) widget.onFillMissing();
+      case _MoreAction.check:
+        if (_isOngoing) unawaited(_handleAutoRefresh());
       case _MoreAction.covers:
         setState(() => _isCoverManagerOpen = true);
       case _MoreAction.lists:
@@ -614,6 +619,10 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       coverArea = const MediaCoverPlaceholder();
     }
 
+    final touch = switch (Theme.of(context).platform) {
+      TargetPlatform.android || TargetPlatform.iOS || TargetPlatform.fuchsia => true,
+      _ => false,
+    };
     final covers = TextButton.icon(
       onPressed: () => setState(() => _isCoverManagerOpen = true),
       icon: const Icon(LucideIcons.image, size: Workspace.iconSmall),
@@ -625,6 +634,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       ),
     );
     final poster = AspectRatio(
+      key: const ValueKey('detail-poster'),
       aspectRatio: 2 / 3,
       child: Container(
         decoration: BoxDecoration(
@@ -633,25 +643,16 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
           color: th.bgSurface,
         ),
         clipBehavior: Clip.antiAlias,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            coverArea,
-            if (!stacked)
-              Positioned(
-                top: Workspace.related,
-                right: Workspace.related,
-                left: Workspace.related,
-                child: Align(
-                  alignment: AlignmentDirectional.topEnd,
-                  child: Material(
-                    color: th.bgOverlay,
-                    borderRadius: BorderRadius.circular(Workspace.radius),
-                    child: covers,
-                  ),
-                ),
-              ),
-          ],
+        child: stacked && touch ? coverArea : _PosterAction(
+          artwork: coverArea,
+          alwaysVisible: touch,
+          action: stacked
+              ? IconButton(
+                  tooltip: t.coversModal.openCovers,
+                  onPressed: covers.onPressed,
+                  icon: const Icon(LucideIcons.image, size: Workspace.iconSmall),
+                )
+              : covers,
         ),
       ),
     );
@@ -679,7 +680,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 spacing: Workspace.inset,
                 children: [
                   thumbnail,
-                  Flexible(child: covers),
+                  if (touch) Flexible(child: covers),
                 ],
               ),
               title,
@@ -696,7 +697,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: Workspace.related,
-                children: [title, facts, covers],
+                children: [title, facts, if (touch) covers],
               ),
             ),
           ],
@@ -1040,7 +1041,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       addRow(
         _autoRefreshMenu(
           t,
-          'history',
           (isOpen) => dlRow(
             left: Text(
               t.detail.autoRefreshTitle,
@@ -1160,10 +1160,18 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
               ),
             ),
             TsundokuPopoverMenu<String>(
+              key: const ValueKey('detail-actions-more'),
               id: 'detail-actions-more-${widget.media.id}',
               options: [
                 PopoverOption(value: 'covers', label: t.coversModal.openCovers),
                 PopoverOption(value: 'lists', label: t.views.listAddTo),
+                if (!widget.refreshBusy) ...[
+                  PopoverOption(value: 'refresh', label: t.detail.updateMetadata),
+                  if (!widget.fillMissingBusy)
+                    PopoverOption(value: 'fill', label: t.detail.fillMissing),
+                ],
+                if (_isOngoing && !_autoRefreshBusy)
+                  PopoverOption(value: 'check', label: t.detail.autoRefreshCheckNow),
                 PopoverOption(value: 'relink', label: t.detail.changeSource),
                 PopoverOption(value: 'activity', label: t.detail.activity),
                 if (widget.onCycles != null)
@@ -1177,7 +1185,9 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
               placement: PopoverPlacement.bottomEnd,
               matchTriggerWidth: false,
               optionClass: 'text-xs',
-              trigger: (context, ctx) => IgnorePointer(
+              trigger: (context, ctx) => Tooltip(
+                message: t.detail.actionsMore,
+                excludeFromSemantics: true,
                 child: _HoverBuilder(
                   builder: (context, hovered) => Container(
                     width: th.target(context),
@@ -1185,7 +1195,7 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(Workspace.radius),
-                      color: hovered ? th.bgHover : Colors.transparent,
+                      color: ctx.isOpen ? th.roles.selected : hovered ? th.bgHover : Colors.transparent,
                     ),
                     child: Icon(
                       LucideIcons.ellipsis,
@@ -1203,21 +1213,16 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _ActionRow(
-                th: th,
-                icon: LucideIcons.refreshCw,
-                iconColor: th.success,
-                spin: widget.refreshBusy,
-                label: t.detail.updateMetadata,
-                disabled: widget.refreshBusy,
-                onTap: () => unawaited(widget.onRefreshMetadata()),
-              ),
-              if (widget.refreshBusy && widget.syncStep != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
+              if (widget.refreshBusy || widget.fillMissingBusy || _autoRefreshBusy)
+                Semantics(
+                  liveRegion: true,
                   child: Text(
-                    widget.syncStep!,
-                    style: TextStyle(fontSize: 11, color: th.textMuted),
+                    widget.refreshBusy
+                        ? widget.syncStep ?? t.detail.updateMetadata
+                        : widget.fillMissingBusy
+                        ? t.detail.fillMissingRunning
+                        : t.views.calendarChecking,
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
               if (widget.refreshError != null)
@@ -1228,48 +1233,9 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                     style: TextStyle(fontSize: 12, color: th.dangerText),
                   ),
                 ),
-              if (_isOngoing)
-                _ActionRow(
-                  th: th,
-                  icon: LucideIcons.refreshCw,
-                  iconColor: th.accentSoft,
-                  spin: _autoRefreshBusy,
-                  label: _autoRefreshBusy
-                      ? t.views.calendarChecking
-                      : t.detail.autoRefreshCheckNow,
-                  disabled: _autoRefreshBusy,
-                  onTap: () => unawaited(_handleAutoRefresh()),
-                ),
-              if (_hasAutoRefreshSettings)
-                _autoRefreshMenu(
-                  t,
-                  'actions',
-                  (isOpen) => IgnorePointer(
-                    child: _ActionRow(
-                      th: th,
-                      icon: LucideIcons.calendarClock,
-                      iconColor: isOpen ? th.textPrimary : th.textMuted,
-                      label: t.detail.autoRefreshSettings,
-                      disabled: _autoRefreshSettingsBusy,
-                      onTap: () {},
-                    ),
-                  ),
-                ),
-              _ActionRow(
-                th: th,
-                icon: LucideIcons.sparkles,
-                iconColor: th.accentSoft,
-                pulse: widget.fillMissingBusy,
-                label: widget.fillMissingBusy
-                    ? t.detail.fillMissingRunning
-                    : t.detail.fillMissing,
-                disabled: widget.fillMissingBusy || widget.refreshBusy,
-                onTap: widget.onFillMissing,
-              ),
               _ActionRow(
                 th: th,
                 icon: LucideIcons.pencil,
-                iconColor: th.roles.info,
                 label: t.detailModal.edit,
                 onTap: widget.onStartEdit,
               ),
@@ -1277,7 +1243,6 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
                 _ActionRow(
                   th: th,
                   icon: LucideIcons.layers,
-                  iconColor: th.accentSoft,
                   label: t.franchiseNavigation.manualGrouping,
                   onTap: groupTitles,
                 ),
@@ -1304,6 +1269,56 @@ class _DetailSidebarState extends ConsumerState<DetailSidebar> {
       ],
     );
   }
+}
+
+/// Keep the action in keyboard traversal without blocking the lightbox at rest.
+class _PosterAction extends StatelessWidget {
+  const _PosterAction({
+    required this.artwork,
+    required this.action,
+    required this.alwaysVisible,
+  });
+
+  final Widget artwork;
+  final Widget action;
+  final bool alwaysVisible;
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    child: _HoverBuilder(
+      builder: (context, hovered) {
+        final visible = alwaysVisible || hovered || Focus.of(context).hasFocus;
+        final th = TsundokuTheme.of(context);
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            artwork,
+            Positioned(
+              top: Workspace.related,
+              right: Workspace.related,
+              left: Workspace.related,
+              child: Align(
+                alignment: AlignmentDirectional.topEnd,
+                child: IgnorePointer(
+                  ignoring: !visible,
+                  child: AnimatedOpacity(
+                    opacity: visible ? 1 : 0,
+                    duration: th.motion(Workspace.quick),
+                    child: Material(
+                      color: th.bgOverlay,
+                      borderRadius: BorderRadius.circular(Workspace.radius),
+                      child: action,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
 }
 
 /// MouseRegion-hover builder.
@@ -2140,21 +2155,13 @@ class _PlayLocationFieldState extends State<_PlayLocationField> {
 class _ActionRow extends StatelessWidget {
   final TsundokuTheme th;
   final IconData icon;
-  final Color iconColor;
   final String label;
-  final bool disabled;
-  final bool spin;
-  final bool pulse;
   final VoidCallback onTap;
 
   const _ActionRow({
     required this.th,
     required this.icon,
-    required this.iconColor,
     required this.label,
-    this.disabled = false,
-    this.spin = false,
-    this.pulse = false,
     required this.onTap,
   });
 
@@ -2163,17 +2170,12 @@ class _ActionRow extends StatelessWidget {
     return TsundokuButton(
       variant: ButtonVariant.ghost,
       size: ButtonSize.sm,
-      disabled: disabled,
       onPressed: onTap,
       child: Align(
         alignment: Alignment.centerLeft,
         child: Row(
           children: [
-            AnimatedRotation(
-              turns: spin ? 1 : 0,
-              duration: spin ? th.motion(Workspace.settle) : Duration.zero,
-              child: Icon(icon, size: Workspace.iconSmall, color: iconColor),
-            ),
+            Icon(icon, size: Workspace.iconSmall, color: th.textMuted),
             const SizedBox(width: 8),
             Flexible(
               child: Text(

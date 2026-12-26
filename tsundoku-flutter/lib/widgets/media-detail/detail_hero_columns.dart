@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/theme/tsundoku_tokens.dart';
+
 /// Keeps title and synopsis beside characteristics when both have room.
 class DetailHeroColumns extends StatelessWidget {
   const DetailHeroColumns({
@@ -18,26 +20,22 @@ class DetailHeroColumns extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        return AnimatedSize(
-          duration: const Duration(milliseconds: 240),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
-          child: constraints.maxWidth < 600
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 16,
-                  children: [primary, card],
-                )
-              : IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 24,
-                    children: [
-                      Expanded(flex: 3, child: primary),
-                      Expanded(flex: 2, child: card),
-                    ],
-                  ),
-                ),
+        if (constraints.maxWidth < 600) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: Workspace.inset,
+            children: [primary, card],
+          );
+        }
+        // Each column ends at its own content. Expanding one should never
+        // introduce a blank region inside the other panel.
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: Workspace.group,
+          children: [
+            Expanded(flex: 3, child: primary),
+            Expanded(flex: 2, child: card),
+          ],
         );
       },
     );

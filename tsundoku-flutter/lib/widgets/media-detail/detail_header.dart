@@ -186,11 +186,11 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
                 body: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: minContentHeight),
                   child: AnimatedSize(
-                    duration: DetailSynopsisBody.duration,
+                    duration: th.motion(DetailSynopsisBody.duration),
                     curve: DetailSynopsisBody.curve,
                     alignment: Alignment.topCenter,
                     child: AnimatedSwitcher(
-                      duration: DetailSynopsisBody.duration,
+                      duration: th.motion(DetailSynopsisBody.duration),
                       switchInCurve: DetailSynopsisBody.curve,
                       switchOutCurve: DetailSynopsisBody.curve,
                       layoutBuilder: DetailSynopsisBody.transitionLayout,
@@ -307,8 +307,6 @@ class _DetailHeaderState extends ConsumerState<DetailHeader> {
             ),
           )
         : const Icon(LucideIcons.languages, size: 15);
-    // A fixed header height lets the hero measure its intrinsic height while
-    // the row adapts to the width left by the adjacent characteristics card.
     final underlineSpacing = titles.isEmpty
         ? 0.0
         : DetailSynopsisTabs.underlineSpacing;

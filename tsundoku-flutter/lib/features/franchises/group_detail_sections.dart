@@ -1218,8 +1218,11 @@ class _GroupMemberProgressRow extends StatelessWidget {
         return Row(
           spacing: Workspace.related,
           children: [
-            Expanded(flex: 3, child: title),
-            Expanded(flex: 2, child: count),
+            Expanded(child: title),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: constraints.maxWidth * .4),
+              child: count,
+            ),
             steps,
           ],
         );

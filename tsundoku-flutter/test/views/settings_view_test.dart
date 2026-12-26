@@ -279,9 +279,15 @@ void main() {
     await tester.tap(find.text('Импорт'));
     await tester.pumpAndSettle();
     expect(find.byType(ImportTab), findsOneWidget);
-    final choices = find.descendant(of:find.byType(ImportTab), matching:find.byType(SelectionTileGroup));
+    final choices = find.descendant(
+      of: find.byType(ImportTab),
+      matching: find.byType(SelectionTileGroup),
+    );
     expect(choices, findsOneWidget);
-    expect(find.descendant(of:choices, matching:find.byType(SelectionTile)), findsNWidgets(5));
+    expect(
+      find.descendant(of: choices, matching: find.byType(SelectionTile)),
+      findsNWidgets(5),
+    );
     final customSource = find.text('Свой файл');
     await tester.tap(customSource);
     await tester.pumpAndSettle();

@@ -94,7 +94,9 @@ void main() {
         find.text('Профиль пользователя'),
       );
       expect(subtitleText.maxLines, isNull);
-      final paragraph = tester.renderObject<RenderParagraph>(find.text('Профиль пользователя'));
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.text('Профиль пользователя'),
+      );
       expect(paragraph.didExceedMaxLines, isFalse);
       expect(subtitleText.overflow, isNull);
       await tester.tap(find.text('Свой файл'));

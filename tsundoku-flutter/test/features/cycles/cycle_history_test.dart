@@ -1,17 +1,18 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsundoku_flutter/features/cycles/cycle_history.dart';
-import 'package:tsundoku_flutter/shared/ui/button.dart';
 import 'package:tsundoku_flutter/shared/api/api.dart';
 import 'package:tsundoku_flutter/shared/api/server_session.dart';
-import 'package:tsundoku_flutter/shared/i18n/index.dart' show tProvider;
+import 'package:tsundoku_flutter/shared/i18n/index.dart' as i18n;
 import 'package:tsundoku_flutter/shared/theme/tsundoku_theme.dart';
 import 'package:tsundoku_flutter/shared/types/enums.dart';
+import 'package:tsundoku_flutter/shared/ui/button.dart';
 
 import '../../views/media_detail_view_test.dart' show StubAdapter, jsonBody;
 
@@ -48,12 +49,15 @@ Future<ProviderContainer> _open(
   WidgetTester tester,
   StubAdapter adapter, {
   MediaType type = MediaType.book,
+  String title = 'The Time Machine',
+  i18n.Locale locale = i18n.Locale.ru,
+  double textScale = 1,
   VoidCallback? onChanged,
   bool narrow = false,
   bool pending = false,
 }) async {
   tester.view.physicalSize = narrow
-      ? const Size(344, 580)
+      ? const Size(320, 580)
       : const Size(1200, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -61,7 +65,10 @@ Future<ProviderContainer> _open(
     ..options.baseUrl = 'http://127.0.0.1:5150'
     ..httpClientAdapter = adapter;
   final container = ProviderContainer(
-    overrides: [apiClientProvider.overrideWithValue(TsundokuApi(dio))],
+    overrides: [
+      apiClientProvider.overrideWithValue(TsundokuApi(dio)),
+      i18n.i18nProvider.overrideWith(() => i18n.I18nController(locale)),
+    ],
   );
   addTearDown(container.dispose);
   await tester.pumpWidget(
@@ -69,10 +76,16 @@ Future<ProviderContainer> _open(
       container: container,
       child: MaterialApp(
         theme: buildTsundokuTheme(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
+          ),
+          child: child!,
+        ),
         home: Scaffold(
           body: CycleHistoryDialog(
             mediaId: 'item',
-            title: 'The Time Machine',
+            title: title,
             type: type,
             onChanged: onChanged ?? () {},
           ),
@@ -98,6 +111,161 @@ Future<void> _press(WidgetTester tester, Finder finder) async {
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  testWidgets('first reading keeps unknown dates and totals explicit', (
+    tester,
+  ) async {
+    final adapter = StubAdapter((_) => jsonBody({
+      ..._firstPage,
+      'completedCount': 0,
+      'current': {
+        ..._second,
+        'ordinal': 1,
+        'progress': {'mediaType': 'Manga', 'currentChapter': 7},
+      },
+    }));
+    final container = await _open(
+      tester,
+      adapter,
+      type: MediaType.manga,
+      locale: i18n.Locale.en,
+    );
+    final c = container.read(i18n.tProvider).cycles;
+    expect(find.text('0 completed readings'), findsOneWidget);
+    expect(find.text(c.current(number: 1)), findsOneWidget);
+    expect(find.text('${c.start} · ${c.unknown}'), findsOneWidget);
+    expect(find.text('${c.chapters} · 7'), findsOneWidget);
+    expect(find.text(c.continueHint), findsOneWidget);
+    expect(find.text(c.read), findsNothing);
+    expect(find.text(c.remove), findsNothing);
+    expect(find.text(c.earlier), findsNothing);
+    await tester.pump(const Duration(seconds: 16));
+  });
+
+  testWidgets('dropped repeat keeps completion count and newest-first edits', (
+    tester,
+  ) async {
+    const game = {
+      'mediaType': 'VideoGame',
+      'hoursPlayed': 82,
+      'cumulativeHours': true,
+    };
+    final adapter = StubAdapter((_) => jsonBody({
+      ..._repeating,
+      'current': {
+        'id': 'third',
+        'ordinal': 3,
+        'status': 4,
+        'progress': {...game, 'dropNotes': 'Stopped at the tower'},
+      },
+      'total': 2,
+      'completedCount': 2,
+      'history': [
+        {..._second, 'status': 2, 'progress': game},
+        {..._first, 'progress': game},
+      ],
+    }));
+    final container = await _open(
+      tester,
+      adapter,
+      type: MediaType.game,
+      locale: i18n.Locale.en,
+    );
+    final t = container.read(i18n.tProvider);
+    final c = t.cycles;
+    expect(
+      find.text('2 completed playthroughs, including repeats'),
+      findsOneWidget,
+    );
+    expect(find.text(c.latest(number: 3)), findsOneWidget);
+    expect(find.text(t.status.dropped), findsOneWidget);
+    expect(find.text('Stopped at the tower'), findsOneWidget);
+    expect(find.text('${c.steam} · 82'), findsNWidgets(3));
+    expect(find.textContaining('June 8, 2017'), findsOneWidget);
+    expect(find.text(c.play), findsOneWidget);
+    expect(find.byTooltip(c.correct(number: 3)), findsNothing);
+    expect(
+      tester.getTopLeft(find.text(c.past(number: 2))).dy,
+      lessThan(tester.getTopLeft(find.text(c.past(number: 1))).dy),
+    );
+    await _press(tester, find.byTooltip(c.correct(number: 2)));
+    expect(find.text(c.editing(number: 2)), findsOneWidget);
+    expect(find.byType(TextFormField), findsNothing);
+    await _press(tester, find.text(t.status.dropped));
+    await _press(tester, find.widgetWithText(FilledButton, t.common.save));
+    expect(adapter.seen.last.path, '/api/media/item/cycles/second');
+    expect(adapter.seen.last.data, {
+      'currentId': 'third',
+      'revision': 1,
+      'status': 4,
+      'startedAt': null,
+      'finishedAt': null,
+      'progress': game,
+    });
+    await tester.pump(const Duration(seconds: 16));
+  });
+
+  testWidgets('series and anime retain expandable season progress at 200%', (
+    tester,
+  ) async {
+    final title = 'A long series title ' * 12;
+    final adapter = StubAdapter((_) => jsonBody({
+      ..._firstPage,
+      'current': {
+        ..._first,
+        'progress': {
+          'mediaType': 'TvShow',
+          'seasons': [
+            for (var n = 1; n <= 5; n++)
+              {'number': n, 'currentEpisode': 12, 'totalEpisodes': 12},
+          ],
+        },
+      },
+    }));
+    final container = await _open(
+      tester,
+      adapter,
+      type: MediaType.tvshow,
+      title: title,
+      narrow: true,
+      textScale: 2,
+    );
+    final t = container.read(i18n.tProvider);
+    final c = t.cycles;
+    expect(find.byTooltip(title), findsOneWidget);
+    expect(find.text(c.watchCount(count: 1)), findsOneWidget);
+    expect(find.textContaining(c.season(number: 1)), findsOneWidget);
+    final last = find.text('${c.season(number: 5)} · ${c.episodes} · 12 / 12');
+    expect(last, findsNothing);
+    await _press(tester, find.text(t.stats.progress));
+    expect(last, findsOneWidget);
+    await _press(tester, find.widgetWithText(FilledButton, c.watch));
+    expect(find.text(c.startHint), findsOneWidget);
+    expect(adapter.seen, hasLength(1));
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 16));
+  });
+
+  testWidgets('removal focuses Cancel and Escape returns without writing', (
+    tester,
+  ) async {
+    final adapter = StubAdapter((_) => jsonBody(_repeating));
+    final container = await _open(tester, adapter, narrow: true);
+    final t = container.read(i18n.tProvider);
+    final c = t.cycles;
+    final remove = find.widgetWithText(TsundokuButton, c.remove);
+    expect(tester.widget<TsundokuButton>(remove).variant, ButtonVariant.ghost);
+    await _press(tester, remove);
+    final cancel = find.widgetWithText(TextButton, t.common.cancel);
+    expect(tester.widget<TextButton>(cancel).focusNode?.hasFocus, isTrue);
+    expect(find.text(c.restore), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text(c.heading), findsOneWidget);
+    expect(find.text(c.removeHint), findsNothing);
+    expect(adapter.seen, hasLength(1));
+    await tester.pump(const Duration(seconds: 16));
+  });
+
   testWidgets('a large mutation reply does not duplicate the next page', (
     tester,
   ) async {
@@ -117,22 +285,30 @@ void main() {
       });
     });
     final container = await _open(tester, adapter);
-    final c = container.read(tProvider).cycles;
+    final c = container.read(i18n.tProvider).cycles;
     await _press(tester, find.widgetWithText(FilledButton, c.read));
     final cancel = tester.getRect(
-      find.widgetWithText(TextButton, container.read(tProvider).common.cancel),
+      find.widgetWithText(
+        TextButton,
+        container.read(i18n.tProvider).common.cancel,
+      ),
     );
     final confirm = tester.getRect(find.widgetWithText(FilledButton, c.read));
     expect(cancel.center.dy, closeTo(confirm.center.dy, 1));
     expect(cancel.right, lessThan(confirm.left));
     await _press(tester, find.widgetWithText(FilledButton, c.read));
-    expect(find.text(c.correct(number: 11)), findsOneWidget);
-    expect(find.text(c.correct(number: 10)), findsNothing);
+    expect(
+      find.text(c.includingRepeats(summary: c.readCount(count: 20))),
+      findsOneWidget,
+    );
+    expect(find.byTooltip(c.correct(number: 11)), findsOneWidget);
+    expect(find.byTooltip(c.correct(number: 10)), findsNothing);
     await _press(tester, find.text(c.older));
     expect(adapter.seen.last.queryParameters, {'limit': 10, 'offset': 10});
-    expect(find.text(c.correct(number: 11)), findsNothing);
-    expect(find.text(c.correct(number: 10)), findsOneWidget);
-    expect(find.text(c.correct(number: 1)), findsOneWidget);
+    expect(find.byTooltip(c.correct(number: 11)), findsNothing);
+    expect(find.byTooltip(c.correct(number: 10)), findsOneWidget);
+    expect(find.byTooltip(c.correct(number: 1)), findsOneWidget);
+    expect(find.text(c.remove), findsNothing);
     expect(find.text(c.older), findsNothing);
     await tester.pump(const Duration(seconds: 16));
   });
@@ -154,8 +330,13 @@ void main() {
       narrow: true,
       onChanged: () => changes++,
     );
-    final t = container.read(tProvider);
+    final t = container.read(i18n.tProvider);
     final c = t.cycles;
+    expect(find.text(c.latest(number: 1)), findsOneWidget);
+    expect(find.text(c.readCount(count: 1)), findsOneWidget);
+    expect(find.textContaining('8 июня 2017'), findsOneWidget);
+    expect(find.textContaining('3 января 2018'), findsOneWidget);
+    expect(find.text(c.earlier), findsNothing);
     expect(find.text(c.remove), findsNothing);
     expect(adapter.seen.single.queryParameters, {'limit': 10, 'offset': 0});
     await _press(tester, find.widgetWithText(FilledButton, c.read));
@@ -168,7 +349,11 @@ void main() {
     expect(body['currentId'], 'original');
     expect(body['revision'], 0);
     expect(body['complete'], isFalse);
-    expect(find.text(c.previous), findsOneWidget);
+    expect(find.text(c.current(number: 2)), findsOneWidget);
+    expect(find.text(t.status.inProgress), findsOneWidget);
+    expect(find.text(c.readCount(count: 1)), findsOneWidget);
+    expect(find.text('${c.pages} · 5 / 100'), findsOneWidget);
+    expect(find.text(c.earlier), findsOneWidget);
     expect(find.text(c.read), findsNothing);
     expect(changes, 1);
     await _press(tester, find.text(c.undo));
@@ -196,9 +381,11 @@ void main() {
     (tester) async {
       final adapter = StubAdapter((_) => jsonBody(_repeating));
       final container = await _open(tester, adapter);
-      final t = container.read(tProvider);
+      final t = container.read(i18n.tProvider);
       final c = t.cycles;
-      await _press(tester, find.text(c.correct(number: 1)));
+      await _press(tester, find.byTooltip(c.correct(number: 1)));
+      expect(find.text(c.editing(number: 1)), findsOneWidget);
+      expect(find.textContaining('8 июня 2017'), findsOneWidget);
       await _press(tester, find.byTooltip(c.clear(label: c.start)));
       await tester.enterText(find.byType(TextFormField), '101');
       await _press(tester, find.widgetWithText(FilledButton, t.common.save));
@@ -235,7 +422,8 @@ void main() {
             : jsonBody({}, 409),
       );
       final container = await _open(tester, adapter, type: MediaType.movie);
-      final c = container.read(tProvider).cycles;
+      final c = container.read(i18n.tProvider).cycles;
+      expect(find.text(c.watchCount(count: 1)), findsOneWidget);
       await _press(tester, find.widgetWithText(FilledButton, c.watched));
       await _press(tester, find.widgetWithText(FilledButton, c.watched));
       expect((adapter.seen.last.data as Map)['complete'], isTrue);
@@ -254,7 +442,7 @@ void main() {
       final result = Completer<ResponseBody>();
       final adapter = StubAdapter((_) => result.future);
       final container = await _open(tester, adapter, pending: true);
-      final c = container.read(tProvider).cycles;
+      final c = container.read(i18n.tProvider).cycles;
       container.read(serverSessionProvider.notifier).activate((
         profileId: 'other',
         url: 'https://other.invalid',

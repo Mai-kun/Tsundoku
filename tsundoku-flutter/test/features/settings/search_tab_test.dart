@@ -632,8 +632,9 @@ void main() {
       // Drag first source priority item ("Shikimori") down onto "AniList"
       final shikiCenter = tester.getCenter(find.text('Shikimori'));
       final anilistCenter = tester.getCenter(find.text('AniList').first);
+      final touch = Theme.of(tester.element(firstGrip)).platform == TargetPlatform.android;
       await tester.timedDrag(
-        find.text('Shikimori'),
+        touch ? find.descendant(of:find.byKey(const ValueKey('prio-anime-shikimori')),matching:find.byIcon(LucideIcons.gripVertical)) : find.text('Shikimori'),
         Offset(0, (anilistCenter.dy - shikiCenter.dy) + 12),
         const Duration(milliseconds: 300),
       );
@@ -648,7 +649,7 @@ void main() {
       expect(prioMap.keys, ['anime']);
       expect((prioMap['anime'] as List)[0], 'anilist');
       expect((prioMap['anime'] as List)[1], 'shikimori');
-    },
+    }, variant: const TargetPlatformVariant({TargetPlatform.windows,TargetPlatform.android}),
   );
 
   testWidgets(

@@ -1311,23 +1311,26 @@ class _RankedRow extends StatelessWidget {
             final scale = MediaQuery.textScalerOf(context);
             final stacked = constraints.maxWidth <
                 target * 3 + scale.scale(112) + Workspace.related;
-            final content = ReorderableDragStartListener(
+            final touch = switch (Theme.of(context).platform) {
+              TargetPlatform.android || TargetPlatform.iOS => true,
+              _ => false,
+            };
+            Widget draggable(Widget child) => ReorderableDragStartListener(
               index: index,
               enabled: !saving,
-              child: MouseRegion(
+              child: child,
+            );
+            final grip = SizedBox.square(
+              dimension:target,
+              child:Icon(LucideIcons.gripVertical,size:Workspace.iconSmall,color:theme.textMuted),
+            );
+            final body = MouseRegion(
                 cursor: saving ? SystemMouseCursors.basic : SystemMouseCursors.grab,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: theme.rowHeight),
                   child: Row(
                     children: [
-                      SizedBox.square(
-                        dimension: target,
-                        child: Icon(
-                          LucideIcons.gripVertical,
-                          size: Workspace.iconSmall,
-                          color: theme.textMuted,
-                        ),
-                      ),
+                      if(touch) draggable(grip) else grip,
                       SizedBox(
                         width: scale.scale(Workspace.group),
                         child: Text(
@@ -1362,8 +1365,8 @@ class _RankedRow extends StatelessWidget {
                     ],
                   ),
                 ),
-              ),
-            );
+              );
+            final content = touch ? body : draggable(body);
             return stacked
                 ? Column(
                     crossAxisAlignment: CrossAxisAlignment.end,

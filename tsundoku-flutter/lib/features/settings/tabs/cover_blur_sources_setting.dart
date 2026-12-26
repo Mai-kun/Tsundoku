@@ -9,6 +9,7 @@ import '../../../shared/i18n/index.dart';
 import '../../../shared/theme/tsundoku_tokens.dart';
 import '../../../shared/types/dtos.dart';
 import '../../../shared/ui/button.dart';
+import '../../../shared/ui/selection_tile.dart';
 import '../../../shared/ui/toast.dart';
 
 class CoverBlurSourcesSetting extends ConsumerStatefulWidget {
@@ -395,47 +396,38 @@ class _CoverSourceTile extends StatelessWidget {
     final theme = TsundokuTheme.of(context);
     return Semantics(
       checked: selected,
-      child: Material(
-        color: selected ? theme.bgActive : theme.bgElevated,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: BorderSide(
-            color: selected ? theme.roles.edge : theme.borderSubtle,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          hoverColor: theme.bgHover,
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Row(
-              spacing: 6,
-              children: [
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: theme.textPrimary,
-                    ),
+      child: SelectionSurface(
+        selected: selected,
+        onTap: onTap,
+        background: theme.bgElevated,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(
+            spacing: 6,
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: theme.textPrimary,
                   ),
                 ),
-                SizedBox(
-                  width: 14,
-                  child: selected
-                      ? Icon(
-                          LucideIcons.check,
-                          size: 14,
-                          color: theme.accentSoft,
-                        )
-                      : null,
-                ),
-              ],
-            ),
+              ),
+              SizedBox(
+                width: 14,
+                child: selected
+                    ? Icon(
+                        LucideIcons.check,
+                        size: 14,
+                        color: theme.accentSoft,
+                      )
+                    : null,
+              ),
+            ],
           ),
         ),
       ),

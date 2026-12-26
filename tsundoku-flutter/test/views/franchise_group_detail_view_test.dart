@@ -1163,6 +1163,12 @@ void main() {
     expect(find.byTooltip('Next cover'), findsNothing);
     final strip = find.byKey(const ValueKey('franchise-cover-strip'));
     expect(tester.getSize(strip).height, 44);
+    final selectedCover = find.descendant(
+      of: strip,
+      matching: find.byIcon(LucideIcons.check),
+    );
+    expect(selectedCover, findsOneWidget);
+    final firstMark = tester.getCenter(selectedCover);
     final poster = find.byKey(const ValueKey('franchise-cover-poster'));
     final makePrimary = find.descendant(
       of: poster,
@@ -1171,6 +1177,8 @@ void main() {
     expect(makePrimary, findsNothing);
     await tester.tap(find.byTooltip('Second book'));
     await tester.pumpAndSettle();
+    expect(selectedCover, findsOneWidget);
+    expect(tester.getCenter(selectedCover), isNot(firstMark));
     expect(makePrimary, findsOneWidget);
     final action = find.ancestor(
       of: makePrimary,

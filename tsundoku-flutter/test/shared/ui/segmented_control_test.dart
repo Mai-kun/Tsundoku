@@ -177,6 +177,21 @@ void main() {
       expect(find.text('First'), findsOneWidget);
       expect(find.text('Second'), findsOneWidget);
 
+      BoxBorder? marker(String label) {
+        final option = find.ancestor(
+          of: find.text(label),
+          matching: find.byType(InkWell),
+        );
+        final box = tester.firstWidget<Container>(
+          find.descendant(of: option, matching: find.byType(Container)),
+        );
+        return (box.foregroundDecoration as BoxDecoration?)?.border;
+      }
+
+      expect(marker('First')?.top, BorderSide.none);
+      expect(marker('First')?.bottom.style, BorderStyle.solid);
+      expect(marker('Second'), isNull);
+
       // Verify root Row of segmented control has MainAxisSize.min (expand is false)
       final rootRow = tester.widget<Row>(
         find
@@ -193,6 +208,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(selected, 'opt2');
+      expect(marker('First'), isNull);
+      expect(marker('Second')?.bottom.style, BorderStyle.solid);
     },
   );
 

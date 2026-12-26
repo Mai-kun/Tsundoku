@@ -21,6 +21,7 @@ import '../shared/types/dtos.dart';
 import '../shared/ui/media_cover_placeholder.dart';
 import '../shared/ui/panel.dart';
 import '../shared/ui/segmented_control.dart';
+import '../shared/ui/selection_tile.dart';
 import '../shared/ui/tsundoku_image.dart';
 import '../shared/ui/popover_menu.dart';
 import '../shared/ui/toast.dart';
@@ -1301,42 +1302,33 @@ class _CalendarViewState extends ConsumerState<CalendarView>
 
           final visibleItems = cellItems.take(previewCount).toList();
           final remaining = cellItems.length - visibleItems.length;
-          final dayNumber = Text(
-            cell.dayOfMonth.toString(),
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: isToday ? FontWeight.bold : FontWeight.w600,
-              color: isToday
-                  ? tokens.roles.onAccent
-                  : isSelected
-                  ? tokens.accentSoft
-                  : tokens.textPrimary,
-              fontFeatures: const [FontFeature.tabularFigures()],
+          final dayNumber = Semantics(
+            selected: isSelected,
+            child: Text(
+              cell.dayOfMonth.toString(),
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: isToday ? FontWeight.bold : FontWeight.w600,
+                color: isToday
+                    ? tokens.roles.onAccent
+                    : isSelected
+                    ? tokens.accentSoft
+                    : tokens.textPrimary,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           );
 
-          return InkWell(
+          return SelectionSurface(
             key: ValueKey('calendar-day-${cell.date}'),
+            selected: isSelected,
+            background: cellItems.isNotEmpty
+                ? tokens.roles.subdued
+                : tokens.roles.card,
+            outlined: cellItems.isNotEmpty,
             onTap: () => setState(() => _selectedDay = cell.date),
-            borderRadius: BorderRadius.circular(Workspace.radius),
-            child: Container(
+            child: Padding(
               padding: EdgeInsets.all(cellPadding),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? tokens.roles.selected
-                    : cellItems.isNotEmpty
-                    ? tokens.roles.subdued
-                    : tokens.roles.card,
-                borderRadius: BorderRadius.circular(Workspace.radius),
-                border: Border.all(
-                  color: isSelected
-                      ? tokens.roles.ring
-                      : cellItems.isNotEmpty
-                      ? tokens.roles.line
-                      : tokens.roles.subdued,
-                  width: isSelected ? 2 : 1,
-                ),
-              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -1350,8 +1342,11 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: AlignmentDirectional.centerStart,
-                            child: isToday
-                                ? Container(
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (isToday)
+                                  Container(
                                     width: 20,
                                     height: 20,
                                     alignment: Alignment.center,
@@ -1361,7 +1356,16 @@ class _CalendarViewState extends ConsumerState<CalendarView>
                                     ),
                                     child: dayNumber,
                                   )
-                                : dayNumber,
+                                else
+                                  dayNumber,
+                                if (isSelected)
+                                  Icon(
+                                    LucideIcons.check,
+                                    size: Workspace.iconSmall,
+                                    color: tokens.roles.link,
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                         if (remaining > 0)

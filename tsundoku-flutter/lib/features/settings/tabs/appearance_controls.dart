@@ -11,6 +11,7 @@ import '../../../shared/theme/visual_preferences.dart';
 import '../../../shared/theme/visual_roles.dart';
 import '../../../shared/ui/disclosure_button.dart';
 import '../../../shared/ui/segmented_control.dart';
+import '../../../shared/ui/selection_tile.dart';
 import '../../../shared/ui/text_field.dart';
 import '../../../shared/ui/toast.dart';
 import '../../../shared/utils/ui_settings.dart';
@@ -634,7 +635,7 @@ class _PaletteGrid extends StatelessWidget {
   }
 }
 
-class _PaletteCard extends StatefulWidget {
+class _PaletteCard extends StatelessWidget {
   const _PaletteCard({
     required super.key,
     required this.recipe,
@@ -648,75 +649,47 @@ class _PaletteCard extends StatefulWidget {
   final VoidCallback onTap;
 
   @override
-  State<_PaletteCard> createState() => _PaletteCardState();
-}
-
-class _PaletteCardState extends State<_PaletteCard> {
-  bool _focus = false;
-
-  @override
   Widget build(BuildContext context) {
     final th = TsundokuTheme.of(context);
-    final selected = widget.selected;
-    final radius = BorderRadius.circular(Workspace.radius);
     return Semantics(
       button: true,
       selected: selected,
-      label: widget.title,
-      onTap: widget.onTap,
+      label: title,
+      onTap: onTap,
       excludeSemantics: true,
-      child: Material(
-        color: selected ? th.roles.selected : th.bgCard,
-        borderRadius: radius,
-        animationDuration: Duration.zero,
-        child: InkWell(
-          onTap: widget.onTap,
-          onFocusChange: (v) => setState(() => _focus = v),
-          hoverColor: selected ? Colors.transparent : th.roles.subtle,
-          focusColor: Colors.transparent,
-          highlightColor: th.roles.focusOverlay,
-          splashFactory: NoSplash.splashFactory,
-          borderRadius: radius,
-          child: Container(
-            padding: const EdgeInsets.all(Workspace.related),
-            decoration: _focus
-                ? BoxDecoration(
-                    borderRadius: radius,
-                    border: Border.all(
-                      color: th.roles.ring,
-                      width: Workspace.focusWidth,
-                      strokeAlign: BorderSide.strokeAlignOutside,
+      child: SelectionSurface(
+        selected: selected,
+        onTap: onTap,
+        outlined: false,
+        child: Padding(
+          padding: const EdgeInsets.all(Workspace.related),
+          child: Column(
+            spacing: Workspace.related,
+            children: [
+              ExcludeSemantics(
+                child: SizedBox(
+                  height: Workspace.touch,
+                  width: double.infinity,
+                  child: CustomPaint(painter: _MiniWorkspace(recipe)),
+                ),
+              ),
+              Row(
+                spacing: Workspace.tight,
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: Theme.of(context).textTheme.labelLarge,
                     ),
-                  )
-                : null,
-            child: Column(
-              spacing: Workspace.related,
-              children: [
-                ExcludeSemantics(
-                  child: SizedBox(
-                    height: Workspace.touch,
-                    width: double.infinity,
-                    child: CustomPaint(painter: _MiniWorkspace(widget.recipe)),
                   ),
-                ),
-                Row(
-                  spacing: Workspace.tight,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        widget.title,
-                        style: Theme.of(context).textTheme.labelLarge,
-                      ),
-                    ),
-                    Icon(
-                      selected ? Icons.check : null,
-                      size: Workspace.iconSmall,
-                      color: th.roles.link,
-                    ),
-                  ],
-                ),
-              ],
-            ),
+                  Icon(
+                    selected ? Icons.check : null,
+                    size: Workspace.iconSmall,
+                    color: th.roles.link,
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),

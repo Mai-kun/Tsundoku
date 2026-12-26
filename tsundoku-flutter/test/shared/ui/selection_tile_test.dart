@@ -102,6 +102,18 @@ void main() {
       expect(edge(0), BorderSide.none);
       expect(edge(1).color, roles.line);
       expect(find.byIcon(LucideIcons.squareCheck), findsOneWidget);
+      await mouse.moveTo(tester.getCenter(tiles.first));
+      await tester.pumpAndSettle();
+      expect(surface(tester, 0).color, roles.selected);
+      expect(edge(0), BorderSide.none);
+      expect(surface(tester, 1).color, roles.card);
+      await mouse.moveTo(tester.getCenter(tiles.last));
+      await tester.pumpAndSettle();
+      expect(surface(tester, 2).color, roles.card);
+      expect(
+        tester.widget<Text>(find.text('Disabled')).style?.color,
+        roles.disabled,
+      );
       await mouse.removePointer();
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();

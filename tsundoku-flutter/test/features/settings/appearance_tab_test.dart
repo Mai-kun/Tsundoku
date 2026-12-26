@@ -243,6 +243,13 @@ void main() {
       tester.getTopLeft(inDialog('HentaiLib')).dy,
     );
     expect(checked('hentailib'), isTrue);
+    final chosen = find.byKey(const ValueKey('cover-blur-source-hentailib'));
+    final surface = tester.firstWidget<Material>(
+      find.descendant(of: chosen, matching: find.byType(Material)),
+    );
+    final roles = TsundokuTheme.of(tester.element(chosen)).roles;
+    expect(surface.color, roles.selected);
+    expect((surface.shape! as RoundedRectangleBorder).side, BorderSide.none);
     expect(inDialog('Выбрано: 1'), findsOneWidget);
 
     await tester.tap(inDialog('MangaLib'));

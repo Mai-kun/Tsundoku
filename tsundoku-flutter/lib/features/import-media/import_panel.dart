@@ -22,6 +22,7 @@ import 'package:tsundoku_flutter/shared/types/dtos.dart';
 import 'package:tsundoku_flutter/shared/ui/badge.dart';
 import 'package:tsundoku_flutter/shared/ui/button.dart';
 import 'package:tsundoku_flutter/shared/ui/context_menu_controller.dart';
+import 'package:tsundoku_flutter/shared/ui/disclosure_button.dart';
 import 'package:tsundoku_flutter/shared/ui/modal.dart';
 import 'package:tsundoku_flutter/shared/ui/segmented_control.dart';
 import 'package:tsundoku_flutter/shared/ui/selection_tile.dart';
@@ -181,7 +182,8 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   String? _dumpUrl;
   String? _dumpFileName;
   String? _activeResultTab;
-  bool _templateCopied = false;
+  String? _copiedTemplate;
+  Timer? _copyFeedbackTimer;
 
   /// Debounce preset writes while the user edits a source profile.
   Timer? _presetSaveTimer;
@@ -224,6 +226,7 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
 
   @override
   void dispose() {
+    _copyFeedbackTimer?.cancel();
     _presetSaveTimer?.cancel();
     _profileController?.removeListener(_onTextFieldChanged);
     _anilistUsernameController.dispose();
@@ -566,9 +569,10 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
   Future<void> _copyTemplate(String content) async {
     await platformService.copyText(content);
     if (mounted) {
-      setState(() => _templateCopied = true);
-      Future.delayed(const Duration(seconds: 2), () {
-        if (mounted) setState(() => _templateCopied = false);
+      _copyFeedbackTimer?.cancel();
+      setState(() => _copiedTemplate = content);
+      _copyFeedbackTimer = Timer(const Duration(seconds: 2), () {
+        setState(() => _copiedTemplate = null);
       });
     }
   }
@@ -2249,179 +2253,64 @@ class ImportPanelState extends ConsumerState<ImportPanel> {
           ),
         ],
         if (_provider == ImportProvider.custom) ...[
-          const SizedBox(height: 12),
-          Container(
-            decoration: BoxDecoration(
-              color: theme.bgCard,
-              borderRadius: BorderRadius.circular(Workspace.panelRadius),
-              border: Border.all(color: theme.borderSubtle),
-            ),
-            child: Column(
-              children: [
-                InkWell(
-                  onTap: () => setState(() => _showTemplate = !_showTemplate),
-                  borderRadius: BorderRadius.circular(Workspace.panelRadius),
-                  child: Padding(
-                    padding: const EdgeInsets.all(Workspace.field),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              LucideIcons.fileText,
-                              size: 16,
-                              color: st.accent,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              _showTemplate
-                                  ? t.importModal.hideTemplate
-                                  : t.importModal.showTemplate,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: theme.textPrimary,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Icon(
-                          _showTemplate
-                              ? LucideIcons.chevronUp
-                              : LucideIcons.chevronDown,
-                          size: 16,
-                          color: theme.textMuted,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (_showTemplate) ...[
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: theme.bgElevated,
-                      border: Border(
-                        top: BorderSide(color: theme.borderSubtle),
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              t.importModal.templateJsonLabel.toUpperCase(),
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 0.8,
-                                color: theme.textMuted,
-                              ),
-                            ),
-                            TsundokuButton(
-                              variant: ButtonVariant.secondary,
-                              size: ButtonSize.xs,
-                              onPressed: () => _copyTemplate(_templateJson),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    _templateCopied
-                                        ? LucideIcons.check
-                                        : LucideIcons.copy,
-                                    size: 12,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    _templateCopied
-                                        ? t.importModal.templateCopied
-                                        : t.importModal.copyTemplate,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: Workspace.related),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: theme.bgHover,
-                            borderRadius: BorderRadius.circular(
-                              Workspace.radius,
-                            ),
-                            border: Border.all(color: theme.borderSubtle),
-                          ),
-                          child: Text(
-                            _templateJson,
-                            style: TextStyle(
-                              fontFamily: 'monospace',
-                              fontSize: 12,
-                              color: theme.success,
-                              height: 1.4,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              t.importModal.templateCsvLabel.toUpperCase(),
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 0.8,
-                                color: theme.textMuted,
-                              ),
-                            ),
-                            TsundokuButton(
-                              variant: ButtonVariant.secondary,
-                              size: ButtonSize.xs,
-                              onPressed: () => _copyTemplate(_templateCsv),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(LucideIcons.copy, size: 12),
-                                  const SizedBox(width: 4),
-                                  Text(t.importModal.copyTemplate),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: Workspace.related),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(Workspace.related),
-                          decoration: BoxDecoration(
-                            color: theme.bgHover,
-                            borderRadius: BorderRadius.circular(
-                              Workspace.radius,
-                            ),
-                            border: Border.all(color: theme.borderSubtle),
-                          ),
-                          child: Text(
-                            _templateCsv,
-                            style: TextStyle(
-                              fontFamily: 'monospace',
-                              fontSize: 12,
-                              color: theme.success,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
+          const SizedBox(height: Workspace.field),
+          DisclosureButton(
+            key: const ValueKey('import-templates'),
+            label: _showTemplate
+                ? t.importModal.hideTemplate
+                : t.importModal.showTemplate,
+            expanded: _showTemplate,
+            onPressed: () => setState(() => _showTemplate = !_showTemplate),
           ),
+          if (_showTemplate)
+            for (final (label, content) in [
+              (t.importModal.templateJsonLabel, _templateJson),
+              (t.importModal.templateCsvLabel, _templateCsv),
+            ])
+              _templateExample(t, label, content),
         ],
+      ],
+    );
+  }
+
+  Widget _templateExample(Translations t, String label, String content) {
+    final copied = _copiedTemplate == content;
+    final text = Theme.of(context).textTheme;
+    final theme = TsundokuTheme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: Workspace.related,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: Workspace.related,
+          children: [
+            Text(label, style: text.titleSmall),
+            TextButton.icon(
+              onPressed: () => _copyTemplate(content),
+              icon: Icon(
+                copied ? LucideIcons.check : LucideIcons.copy,
+                size: Workspace.iconSmall,
+              ),
+              label: Text(
+                copied ? t.common.copied : t.common.copy,
+                semanticsLabel: '${copied ? t.common.copied : t.common.copy} · $label',
+              ),
+            ),
+          ],
+        ),
+        Container(
+          padding: const EdgeInsets.all(Workspace.field),
+          decoration: BoxDecoration(
+            color: theme.bgCard,
+            borderRadius: BorderRadius.circular(Workspace.radius),
+          ),
+          child: Text(
+            content,
+            style: text.bodySmall?.copyWith(fontFamily: 'monospace'),
+          ),
+        ),
       ],
     );
   }

@@ -5,12 +5,23 @@
   "play": "Play again",
   "watched": "Watched again",
   "current": "Current cycle {number: num}",
+  "latest": "Latest cycle {number: num}",
   "past": "Cycle {number: num}",
   "earlier": "Previous cycles",
-  "count": "Completed cycles: {count: num}",
-  "first": "First cycle",
-  "previous": "Previously completed",
-  "continueHint": "Use progress and status on the detail page to continue, finish or drop this cycle.",
+  "readCount(param=count)": {
+    "one": "{count: num} completed reading",
+    "other": "{count: num} completed readings"
+  },
+  "watchCount(param=count)": {
+    "one": "{count: num} completed viewing",
+    "other": "{count: num} completed viewings"
+  },
+  "playCount(param=count)": {
+    "one": "{count: num} completed playthrough",
+    "other": "{count: num} completed playthroughs"
+  },
+  "includingRepeats": "{summary: String}, including repeats",
+  "continueHint": "Update progress and status on the detail page.",
   "start": "Start date",
   "finish": "End date",
   "unknown": "Unknown",
@@ -45,7 +56,7 @@
   "invalid": "Check the progress and dates. Cycles must follow each other in order.",
   "reload": "Reload history",
   "unavailable": "History is unavailable. Check that the server supports repeats and that the work still exists.",
-  "editing": "Editing past cycle {number: num}",
+  "editing": "Edit past cycle {number: num}",
   "denied": "This server did not allow the operation.",
   "bounds": "Enter a valid whole number",
   "dismissDraft": "Reload and discard draft"

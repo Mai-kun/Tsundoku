@@ -33,6 +33,19 @@ class Header extends ConsumerWidget {
     this.showSearchShortcut = true,
   });
 
+  static bool _scaled(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(12) > 16;
+
+  /// The shell can wrap at large text sizes, leaving only the title and actions.
+  static bool hasRoomForHistory(
+    BuildContext context,
+    double innerWidth, {
+    bool allowWrap = true,
+  }) =>
+      MediaQuery.sizeOf(context).width >= Workspace.desktop &&
+      innerWidth >= 720 &&
+      !(allowWrap && _scaled(context));
+
   static Widget _activityFade(Widget child, Animation<double> animation) =>
       FadeTransition(opacity: animation, child: child);
 
@@ -58,13 +71,12 @@ class Header extends ConsumerWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
-          final scaled = MediaQuery.textScalerOf(context).scale(12) > 16;
+          final scaled = _scaled(context);
           final compact = width < 440 || scaled;
           // Keep the search centered and reserve space for the title.
           final showHistory =
-              vpWidth >= Workspace.desktop &&
-              width >= 720 &&
-              (onBack != null || onForward != null);
+              (onBack != null || onForward != null) &&
+              hasRoomForHistory(context, width, allowWrap: !constraints.hasBoundedHeight);
           // Allow space on both sides for the title and trailing buttons.
           final searchWidth = (width - 448 - 46 - (isOffline ? 128 : 0))
               .clamp(0.0, vpWidth >= Workspace.desktop ? 512.0 : 448.0)

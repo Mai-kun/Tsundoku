@@ -58,6 +58,7 @@ class FranchiseGroupDetailView extends ConsumerStatefulWidget {
     required this.franchiseId,
     required this.onOpenMember,
     required this.onBack,
+    this.hasShellBack = false,
     required this.onLibraryChanged,
     this.refreshKey = 0,
     this.initialTab = 'overview',
@@ -68,6 +69,7 @@ class FranchiseGroupDetailView extends ConsumerStatefulWidget {
   final String franchiseId;
   final ValueChanged<String> onOpenMember;
   final VoidCallback onBack;
+  final bool hasShellBack;
   final VoidCallback onLibraryChanged;
   final int refreshKey;
   final String initialTab;
@@ -469,12 +471,11 @@ class _FranchiseGroupDetailViewState
       _ => (_buildSidebar(group, t), _buildContent(group, t)),
     };
 
+    final margin = Workspace.margin(MediaQuery.sizeOf(context).width);
     return DetailPageLayout(
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
-      header: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: _GroupBack(label: t.detail.backToLibrary, onBack: widget.onBack),
-      ),
+      padding: EdgeInsets.fromLTRB(margin, Workspace.inset, margin, Workspace.group),
+      hasShellBack: widget.hasShellBack,
+      back: _GroupBack(label: t.detail.backToLibrary, onBack: widget.onBack),
       sidebar: sidebar == null
           ? null
           : KeyedSubtree(

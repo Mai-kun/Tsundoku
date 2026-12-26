@@ -1236,8 +1236,18 @@ class _AppRouterState extends ConsumerState<_AppRouter>
     );
   }
 
-  Widget? _buildTransientView(AppView rendered) {
+  Widget? _buildTransientView(AppView rendered, {required bool canGoBack}) {
     final id = _selectedMediaId;
+    // History may reference a category that no longer exists.
+    // Keep the detail fallback if the shell cannot reach a valid destination.
+    bool hasHistoryBack() {
+      if (!canGoBack) return false;
+      final navigation = ref.read(navigationHistoryProvider);
+      return navigation.history
+          .take(navigation.currentIndex)
+          .any((entry) => _isValidView(entry.view));
+    }
+
     if (rendered == AppViews.franchise && id != null) {
       return FranchiseGroupDetailView(
         key: ValueKey('franchise-$id'),
@@ -1247,6 +1257,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
         onTabChanged: (tab) => _rememberDetailTab(rendered, id, tab),
         onOpenMember: openDetailById,
         onBack: _closeDetail,
+        hasShellBack: hasHistoryBack(),
         onUngrouped: _closeUngroupedFranchise,
         onLibraryChanged: _franchiseChanged,
       );
@@ -1262,6 +1273,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
         refreshKey: _mediaRevision,
         scrollController: _detailScroll,
         onBack: _closeDetail,
+        hasShellBack: hasHistoryBack(),
         onUpdate: mediaChanged,
         onDelete: _deleteFromDetail,
         onEdit: (item) => openCreate(item),
@@ -1334,7 +1346,7 @@ class _AppRouterState extends ConsumerState<_AppRouter>
       confirmDialogProvider.select((s) => s.current != null),
     );
 
-    final Widget? transientView = _buildTransientView(rendered);
+    final Widget? transientView = _buildTransientView(rendered, canGoBack: canGoBack);
     final int activeIndex = _cachedViewKeys.indexOf(_cachedKey(rendered));
     final Widget mainContent = Stack(
       fit: StackFit.expand,

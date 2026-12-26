@@ -5,13 +5,16 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/theme/tsundoku_theme.dart' show TsundokuPalette;
 import '../../shared/theme/tsundoku_tokens.dart' show Workspace;
 import '../../shared/ui/tsundoku_scroll.dart';
+import '../layout/header.dart';
 
 /// Keeps the sidebar in its own viewport when the detail columns fit side by side.
 class DetailPageLayout extends StatelessWidget {
   const DetailPageLayout({
     super.key,
     required this.padding,
-    required this.header,
+    this.header,
+    this.back,
+    this.hasShellBack = false,
     required this.sidebar,
     required this.content,
     this.contentScrollController,
@@ -25,7 +28,9 @@ class DetailPageLayout extends StatelessWidget {
       context.dependOnInheritedWidgetOfExactType<_StackedDetails>() != null;
 
   final EdgeInsets padding;
-  final Widget header;
+  final Widget? header;
+  final Widget? back;
+  final bool hasShellBack;
   final Widget? sidebar;
   final Widget content;
   final SmoothScrollController? contentScrollController;
@@ -34,6 +39,19 @@ class DetailPageLayout extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final sidebar = this.sidebar;
+      // Shell history and this page share the same margins. The scrollbar
+      // clearance belongs to detail content only.
+      final hideBack = hasShellBack &&
+          Header.hasRoomForHistory(context, constraints.maxWidth - padding.horizontal);
+      final localBack = hideBack ? null : back;
+      final actions = <Widget>[?localBack, ?header];
+      final navigation = actions.isEmpty
+          ? null
+          : Wrap(
+              spacing: Workspace.related,
+              runSpacing: Workspace.tight,
+              children: actions,
+            );
       final rightInset = switch (Theme.of(context).platform) {
         TargetPlatform.windows ||
         TargetPlatform.linux ||
@@ -49,8 +67,10 @@ class DetailPageLayout extends StatelessWidget {
         final body = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            header,
-            const SizedBox(height: Workspace.inset),
+            if (navigation != null) ...[
+              navigation,
+              const SizedBox(height: Workspace.field),
+            ],
             if (sidebar != null) ...[
               sidebar,
               const SizedBox(height: Workspace.group),
@@ -71,11 +91,11 @@ class DetailPageLayout extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: EdgeInsets.only(right: rightInset),
-              child: header,
-            ),
-            const SizedBox(height: Workspace.inset),
+            if (navigation != null)
+              Padding(
+                padding: EdgeInsets.only(right: rightInset, bottom: Workspace.field),
+                child: navigation,
+              ),
             Expanded(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

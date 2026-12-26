@@ -128,6 +128,8 @@ void main() {
     VoidCallback? onUpdate,
     SubTab initialSubTab = SubTab.overview,
     void Function(MediaItem)? onOpenRelated,
+    bool hasShellBack = false,
+    ValueChanged<String>? onOpenFranchise,
     Size size = const Size(1440, 900),
   }) async {
     tester.view.physicalSize = size;
@@ -160,6 +162,8 @@ void main() {
               onEdit: (_) {},
               initialSubTab: initialSubTab,
               onOpenRelated: onOpenRelated ?? (_) {},
+              hasShellBack: hasShellBack,
+              onOpenFranchise: onOpenFranchise,
               onSearch: (_) {},
               onOpenLists: () {},
             ),
@@ -1468,6 +1472,23 @@ void main() {
     expect(tester.getTopLeft(header), headerTop);
     await flushTimers(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('shell Back leaves the distinct franchise action available', (tester) async {
+    String? opened;
+    final container = await pumpView(
+      tester,
+      hasShellBack: true,
+      onOpenFranchise: (id) => opened = id,
+      handler: (request) => request.uri.path == '/api/media/m1'
+          ? jsonBody(mediaPayload({'franchiseId': 'g1', 'franchiseName': 'Frieren'}))
+          : jsonBody([]),
+    );
+    final t = container.read(tProvider);
+    expect(find.text(t.detail.backToLibrary), findsNothing);
+    await tester.tap(find.text(t.franchiseNavigation.partOfGroup(title: 'Frieren')));
+    expect(opened, 'g1');
+    await flushTimers(tester);
+  });
 
   for (final (label, size, isWide) in [
     ('wide', const Size(1440, 900), true),

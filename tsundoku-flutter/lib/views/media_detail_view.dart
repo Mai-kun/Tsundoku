@@ -495,6 +495,7 @@ class MediaDetailView extends ConsumerStatefulWidget {
   final int refreshKey;
   final SmoothScrollController? scrollController;
   final VoidCallback onBack;
+  final bool hasShellBack;
   final VoidCallback onUpdate;
   final Future<void> Function(String id) onDelete;
   final void Function(MediaItem item) onEdit;
@@ -513,6 +514,7 @@ class MediaDetailView extends ConsumerStatefulWidget {
     required this.refreshKey,
     this.scrollController,
     required this.onBack,
+    this.hasShellBack = false,
     required this.onUpdate,
     required this.onDelete,
     required this.onEdit,
@@ -4113,37 +4115,20 @@ class _MediaDetailViewState extends ConsumerState<MediaDetailView>
               Workspace.touch,
             ),
             contentScrollController: widget.scrollController,
-            header: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton.icon(
-                    onPressed: widget.onBack,
-                    icon: const Icon(
-                      LucideIcons.arrowLeft,
-                      size: Workspace.iconSmall,
-                    ),
-                    label: Text(t.detail.backToLibrary),
-                  ),
-                ),
-                if (media?.franchiseId case final franchiseId?)
-                  if (media?.franchiseName case final franchiseTitle?)
-                    if (widget.onOpenFranchise case final openFranchise?)
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: TextButton.icon(
-                          onPressed: () => openFranchise(franchiseId),
-                          icon: const Icon(LucideIcons.layers, size: 14),
-                          label: Text(
-                            t.franchiseNavigation.partOfGroup(
-                              title: franchiseTitle,
-                            ),
-                          ),
-                        ),
-                      ),
-              ],
+            hasShellBack: widget.hasShellBack,
+            back: TextButton.icon(
+              onPressed: widget.onBack,
+              icon: const Icon(LucideIcons.arrowLeft, size: Workspace.icon),
+              label: Text(t.detail.backToLibrary),
             ),
+            header: switch ((media?.franchiseId, media?.franchiseName, widget.onOpenFranchise)) {
+              (final id?, final title?, final open?) => TextButton.icon(
+                onPressed: () => open(id),
+                icon: const Icon(LucideIcons.layers, size: Workspace.icon),
+                label: Text(t.franchiseNavigation.partOfGroup(title: title)),
+              ),
+              _ => null,
+            },
             sidebar: sidebar,
             content: content,
           ),
